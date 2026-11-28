@@ -1,8 +1,8 @@
-"""Request and response models for the /opt-outs API (Pydantic v2, M3-B1).
+"""Request and response models for the compliance APIs: opt-outs, erase and eligibility (M3).
 
-Needed so the opt-out endpoints have a fixed, documented shape in openapi.json and the
-generated frontend client used by the Opt-outs page. Free-text fields are length-limited here;
-blank-after-trimming checks live in the service.
+Needed so the opt-out (M3-B1), erase (M3-B6) and eligibility (M3-B7) endpoints have a fixed,
+documented shape in openapi.json and the generated frontend client. Free-text fields are
+length-limited here; blank-after-trimming checks live in the service.
 """
 
 import uuid
@@ -82,6 +82,17 @@ class ErasureResponse(BaseModel):
     erased_at: datetime
     removed_counts: dict[str, int]
     opt_outs_added: int
+
+
+class EligibilityResponse(BaseModel):
+    """Whether a lead may be contacted (M3-B7): all blocking reasons, plus non-blocking cautions."""
+
+    # Codes are the string values of EligibilityReason and EligibilityWarning (compliance/
+    # contracts.py). Plain strings, not the enums: this file belongs to lane W2 and must not
+    # import W1's contracts (test_m3_lane_isolation.py); the API test checks the codes match.
+    eligible: bool
+    reasons: list[str]
+    warnings: list[str]
 
 
 class RemoveOptOutRequest(BaseModel):

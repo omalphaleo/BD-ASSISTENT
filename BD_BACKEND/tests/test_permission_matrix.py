@@ -164,6 +164,7 @@ EXPECTED_REAL_ROUTES = {
     ("GET", "/people/{person_id}"): "view_all_leads",
     ("GET", "/people/{person_id}/timeline"): "view_all_leads",
     ("POST", "/people/{person_id}/erase"): "erase_person",
+    ("GET", "/people/{person_id}/eligibility"): "view_all_leads",  # M3-B7, D-066, D-073
     ("GET", "/companies/{company_id}"): "view_all_leads",
     ("GET", "/companies/{company_id}/people"): "view_all_leads",
 }
