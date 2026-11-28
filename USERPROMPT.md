@@ -2621,3 +2621,9 @@ Status update: Needs input (2026-11-28)
 - Summary: FlagsControl now takes an optional onChange callback fired after a flag is set or cleared; LeadPage bumps the EligibilityPanel reload key from it (and from the owner change). New Vitest case LeadPageEligibility.test.tsx: setting Qualified makes the panel ask again. Docs updated. Nothing committed.
 - Status update (2026-11-29): Completed.
 - Status: Completed
+
+## T-152: M3-B7 Part 2, the Playwright demo journey (2026-11-29)
+- Prompt: "Stay on m3/dev-b. Do M3-B7 Part 2: tests/e2e/demo-journey.spec.ts, copying the pattern of import-journey.spec.ts. Steps: log in as the admin, import a small synthetic CSV with unique emails per run, search and filter, save a segment, open a lead, check the eligibility panel, set a flag and check the panel updates, assign an owner, export the CSV, erase the lead. Skip the natural-language step: there is no way to switch on the fake AI. Read A's search components for the real button labels first. Only add the spec file and docs; change no app code. Then tell me the exact commands to run it, and don't commit anything."
+- Summary: Added tests/e2e/demo-journey.spec.ts (import, search and filter, segment, export, lead page, eligibility panel, Qualified flag, owner, erase), written from A's and B's real component labels. tsc, ESLint and playwright --list pass; the journey itself was not run (needs the stack, worker and E2E admin). No app code changed. Docs updated.
+- Status update (2026-11-29): Completed (spec written, not run). Nothing committed.
+- Status: Completed
