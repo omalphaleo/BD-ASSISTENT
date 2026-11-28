@@ -2481,3 +2481,95 @@ Status: Needs input
 
 Summary: Found no task named M3-A7 in m3.md (W1 ends at M3-A6; the only A7 is M2-A7); asked the user what M3-A7 should be before planning.
 Status update: Needs input (2026-11-28)
+
+## T-129: Explain M3-A1 and M3-B1 fully (2026-11-27, backfilled)
+- Prompt: "Explain what M3-A1 and M3-B1 are explain in the chat fully both tasks"
+- Summary: Explained both tasks in chat. Nothing changed.
+- Status update (2026-11-27): Completed.
+- Status: Completed
+
+## T-130: Delete only the rows of industry_mappings (2026-11-27, backfilled)
+- Prompt: "SELECT source_name, standard_industry, naics_sector FROM industry_mappings ORDER BY source_name; this is the query i run , i want to delete only the data which has inside it , only the data not the table"
+- Summary: Explained DELETE FROM versus TRUNCATE and DROP, with a transaction example. Nothing changed.
+- Status update (2026-11-27): Completed.
+- Status: Completed
+
+## T-131: What does seed_reference_data.py do (2026-11-27, backfilled)
+- Prompt: "c:\Users\srustib\BD-ASSISTENT\BD_BACKEND\app\leads\seed_reference_data.py what does this file do"
+- Summary: Explained the idempotent seed of industry and state mappings. Nothing changed.
+- Status update (2026-11-27): Completed.
+- Status: Completed
+
+## T-132: What the Duplicates page does and why it is admin-only (2026-11-27, backfilled)
+- Prompt: "[screenshot of the Duplicates page] what this page does and this is only in the admin screen not in the rep one"
+- Summary: Explained the Duplicates screen and the REVIEW_DUPLICATES role rule. Nothing changed.
+- Status update (2026-11-27): Completed.
+- Status: Completed
+
+## T-133: When is a pair flagged as a duplicate (2026-11-27, backfilled)
+- Prompt: "it is only when gmail is different or , first name is diff but gmail is same then"
+- Summary: Explained the matching rules in matching.py: same email is a certain match; first name, last name and company domain together make a possible duplicate. Nothing changed.
+- Status update (2026-11-27): Completed.
+- Status: Completed
+
+## T-134: What does M3-B1 do (2026-11-27, backfilled)
+- Prompt: "what does m3-b1 does"
+- Summary: Explained M3-B1 (opt-out service, API and page). Nothing changed.
+- Status update (2026-11-27): Completed.
+- Status: Completed
+
+## T-135: Implement M3-B1 opt-outs (2026-11-27)
+- Prompt: "ok implement b1"
+- Summary: Read the B6 service, API, schema and test patterns and designed the opt-out service, schemas and three endpoints. Could not write `app/compliance/opt_outs.py`, `compliance_schemas.py` or `opt_outs_api.py`: edits under `app/compliance/` are denied by the permission settings again. No M3-B1 file was created.
+- Follow-up prompts: "b1 is completed?" (answered: not yet, blocked) and "try now" (deny rule lifted).
+- Follow-up result: Implemented M3-B1: `opt_outs.py`, `compliance_schemas.py`, 3 `/opt-outs` endpoints, tests (service and API), permission-matrix route rows, `openapi.json` and client regenerated, Opt-outs page with filters, add and remove, Vitest tests, docs. ruff, 1487 pytest, tsc, ESLint and 190 Vitest passed.
+- Status update (2026-11-27): Completed. Nothing committed.
+- Status: Completed
+
+## T-136: Start M3-B2, what is it about (2026-11-27, backfilled)
+- Prompt: "start m3-b2 what is that about?"
+- Summary: Explained M3-B2 (status flags: service, endpoints on /people, flags control). Nothing changed.
+- Status update (2026-11-27): Completed.
+- Status: Completed
+
+## T-137: Implement M3-B2 status flags (2026-11-27)
+- Prompt: "do with that"
+- Summary: Implemented M3-B2: `flags.py`, `record_schemas.py`, 3 `/people/{id}/flags` endpoints (set, clear, list) with timeline and audit events, tests, permission-matrix rows, `openapi.json` and client regenerated, standalone FlagsControl with Vitest tests, docs. ruff, 1507 pytest, tsc, ESLint and 198 Vitest passed.
+- Status update (2026-11-27): Completed. Nothing committed.
+- Status: Completed
+
+## T-138: Start M3-B3, what is it about (2026-11-27, backfilled)
+- Prompt: "start m3-b3 what is that about?"
+- Summary: Explained M3-B3 (assignment service, unassigned list, bulk assign). Nothing changed.
+- Status update (2026-11-27): Completed.
+- Status: Completed
+
+## T-139: Which milestone has email composition and review (2026-11-27, backfilled)
+- Prompt: "In which milestone will email composition (AI-generated email sequences) and email review/approval be implemented?"
+- Summary: Answered from docs/plan.md: M4 (drafting, validators, review queue, campaign wizard). Nothing changed.
+- Status update (2026-11-27): Completed.
+- Status: Completed
+
+## T-140: Implement M3-B3 and M3-B4 (2026-11-27)
+- Prompt: "start with b3 and b4"
+- Summary: Implemented M3-B3 (assignment service, unassigned list, single and bulk assign, Unassigned screen) and M3-B4 (notes, contact history, same-account note, notes and history panels). 7 new /people endpoints, tests, permission-matrix rows, openapi.json and client regenerated, docs. ruff, 1547 pytest, tsc, ESLint and 226 Vitest passed.
+- Status update (2026-11-27): Completed. Nothing committed.
+- Status: Completed
+
+## T-141: What do M3-B5 and M3-B6 do (2026-11-27, backfilled)
+- Prompt: "what b5 and b6 do?"
+- Summary: Explained M3-B5 (lead and company pages) and M3-B6 (erase person). Nothing changed.
+- Status update (2026-11-27): Completed.
+- Status: Completed
+
+## T-142: Are B5 and B6 independent of Developer A (2026-11-27, backfilled)
+- Prompt: "are these both are independent of dev a?"
+- Summary: Confirmed both are independent of lane A; only M3-B7 needs A's eligibility service. Nothing changed.
+- Status update (2026-11-27): Completed.
+- Status: Completed
+
+## T-143: Implement M3-B5 and M3-B6 (2026-11-27)
+- Prompt: "start with b5 and b6"
+- Summary: Implemented M3-B5 (lead and company pages: records service, 5 read endpoints, LeadPage, CompanyPage, owner control, timeline) and M3-B6 (erase person: service with cascade counts, admin-only endpoint, two-step erase action, tests that scan every table for leftovers). Permission-matrix rows, openapi.json and client regenerated, docs. ruff, 1579 pytest, tsc, ESLint and 253 Vitest passed.
+- Status update (2026-11-27): Completed. Nothing committed.
+- Status: Completed

@@ -1,13 +1,12 @@
 /**
- * Empty shell for the Unassigned leads screen (task M3-0).
+ * Unassigned leads route (task M3-B3; the shell came from M3-0).
  *
- * Needed so the route and its menu link exist now; the unassigned-lead view arrives in M3-B.
+ * Needed so the menu link "Unassigned" opens the list of leads without an owner. The page only
+ * renders the client component; every rule and permission is enforced by the server.
  */
-import PlaceholderPage from "@/components/PlaceholderPage";
+import UnassignedScreen from "@/components/lead/UnassignedScreen";
 
-/** Renders the placeholder for Unassigned leads. */
+/** Renders the Unassigned leads screen. */
 export default function UnassignedLeadsPage() {
-  return (
-    <PlaceholderPage title="Unassigned leads" availability="The unassigned view arrives in M3." />
-  );
+  return <UnassignedScreen />;
 }

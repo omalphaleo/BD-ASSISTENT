@@ -55,6 +55,8 @@ def test_m3_router_is_empty_prefixed_and_mounted(
     assert router.prefix == prefix
     assert router.tags == [tag]
     if module not in ROUTERS_WITH_ENDPOINTS:
+        # M3-B1 gave /opt-outs its first routes; M3-B2 gave /people its own.
+    if module not in (opt_outs_api, people_api, companies_api):
         assert router.routes == []
     assert getattr(main_module, main_name) is router
 

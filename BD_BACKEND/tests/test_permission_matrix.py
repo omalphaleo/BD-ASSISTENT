@@ -143,6 +143,29 @@ EXPECTED_REAL_ROUTES = {
     ("GET", "/reference-mappings/states"): "manage_source_profiles",
     ("POST", "/reference-mappings/states"): "manage_source_profiles",
     ("PATCH", "/reference-mappings/states/{mapping_id}"): "manage_source_profiles",
+    # M3-B1: opt-outs (list and add for every role, remove for manager and admin, D-066, D-067).
+    ("GET", "/opt-outs"): "view_opt_outs",
+    ("POST", "/opt-outs"): "add_opt_out",
+    ("POST", "/opt-outs/{opt_out_id}/remove"): "remove_opt_out",
+    # M3-B2: lead status flags (every role, D-101).
+    ("GET", "/people/{person_id}/flags"): "view_all_leads",
+    ("POST", "/people/{person_id}/flags"): "set_lead_status_flag",
+    ("DELETE", "/people/{person_id}/flags/{flag_type}"): "set_lead_status_flag",
+    # M3-B3: assignment and the Unassigned pool (manager and admin, D-075).
+    ("GET", "/people/unassigned"): "assign_leads",
+    ("POST", "/people/owner"): "assign_leads",
+    ("POST", "/people/{person_id}/owner"): "assign_leads",
+    # M3-B4: notes, contact history and the same-account note (every role, D-026, D-027).
+    ("GET", "/people/{person_id}/notes"): "view_all_leads",
+    ("POST", "/people/{person_id}/notes"): "add_note",
+    ("GET", "/people/{person_id}/contact-history"): "view_all_leads",
+    ("GET", "/people/{person_id}/same-account"): "view_all_leads",
+    # M3-B5: lead and company pages (every role). M3-B6: erase person (admin only, D-099).
+    ("GET", "/people/{person_id}"): "view_all_leads",
+    ("GET", "/people/{person_id}/timeline"): "view_all_leads",
+    ("POST", "/people/{person_id}/erase"): "erase_person",
+    ("GET", "/companies/{company_id}"): "view_all_leads",
+    ("GET", "/companies/{company_id}/people"): "view_all_leads",
 }
 
 
