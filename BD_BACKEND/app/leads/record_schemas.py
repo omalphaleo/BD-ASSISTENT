@@ -80,7 +80,7 @@ class UnassignedListResponse(BaseModel):
     offset: int
 
 
-class AssignOwnerRequest(BaseModel):
+class AssignLeadOwnerRequest(BaseModel):
     """Body of POST /people/{id}/owner: the user who becomes the owner."""
 
     model_config = ConfigDict(extra="forbid")
@@ -97,7 +97,7 @@ class BulkAssignOwnerRequest(BaseModel):
     owner_id: uuid.UUID
 
 
-class AssignOwnerResponse(BaseModel):
+class AssignLeadOwnerResponse(BaseModel):
     """How many leads changed owner and how many already had that owner."""
 
     assigned: int

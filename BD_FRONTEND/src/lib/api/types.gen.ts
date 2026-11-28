@@ -5,6 +5,62 @@ export type ClientOptions = {
 };
 
 /**
+ * AddNoteRequest
+ *
+ * Body of POST /people/{id}/notes.
+ */
+export type AddNoteRequest = {
+    /**
+     * Body
+     */
+    body: string;
+};
+
+/**
+ * AddOptOutRequest
+ *
+ * Body of POST /opt-outs: the address and an optional reason.
+ */
+export type AddOptOutRequest = {
+    /**
+     * Email
+     */
+    email: string;
+    /**
+     * Reason
+     */
+    reason?: string | null;
+};
+
+/**
+ * AssignLeadOwnerRequest
+ *
+ * Body of POST /people/{id}/owner: the user who becomes the owner.
+ */
+export type AssignLeadOwnerRequest = {
+    /**
+     * Owner Id
+     */
+    owner_id: string;
+};
+
+/**
+ * AssignLeadOwnerResponse
+ *
+ * How many leads changed owner and how many already had that owner.
+ */
+export type AssignLeadOwnerResponse = {
+    /**
+     * Assigned
+     */
+    assigned: number;
+    /**
+     * Unchanged
+     */
+    unchanged: number;
+};
+
+/**
  * AssignOwnerRequest
  *
  * Assign every still-unowned lead of one owner text (owner_group) to one user.
@@ -58,6 +114,22 @@ export type AssignableUserResponse = {
  * Labels shown on a result row. The five approved ones (Q-LEADS-07, D-067, D-106).
  */
 export type Badge = 'cooling_off' | 'replied' | 'possible_duplicate' | 'unverified_email' | 'opted_out';
+
+/**
+ * BulkAssignOwnerRequest
+ *
+ * Body of POST /people/owner: the leads and the one user who becomes their owner.
+ */
+export type BulkAssignOwnerRequest = {
+    /**
+     * Owner Id
+     */
+    owner_id: string;
+    /**
+     * Person Ids
+     */
+    person_ids: Array<string>;
+};
 
 /**
  * CellWarningResponse
@@ -125,6 +197,186 @@ export type ChooseProfileRequest = {
 };
 
 /**
+ * ColleagueResponse
+ *
+ * A colleague who already contacted people at the lead's company.
+ */
+export type ColleagueResponse = {
+    /**
+     * Email
+     */
+    email: string;
+    /**
+     * Last Contact At
+     */
+    last_contact_at: string;
+    /**
+     * People Contacted
+     */
+    people_contacted: number;
+    /**
+     * User Id
+     */
+    user_id: string;
+};
+
+/**
+ * CompanyPeopleResponse
+ *
+ * One page of the people of a company.
+ */
+export type CompanyPeopleResponse = {
+    /**
+     * Items
+     */
+    items: Array<CompanyPersonResponse>;
+    /**
+     * Limit
+     */
+    limit: number;
+    /**
+     * Offset
+     */
+    offset: number;
+    /**
+     * Total
+     */
+    total: number;
+};
+
+/**
+ * CompanyPersonResponse
+ *
+ * One person of a company.
+ */
+export type CompanyPersonResponse = {
+    /**
+     * First Name
+     */
+    first_name: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Last Contacted At
+     */
+    last_contacted_at: string | null;
+    /**
+     * Last Name
+     */
+    last_name: string | null;
+    /**
+     * Owner Email
+     */
+    owner_email: string | null;
+    /**
+     * Replied At
+     */
+    replied_at: string | null;
+    /**
+     * Title
+     */
+    title: string | null;
+};
+
+/**
+ * CompanyRecordResponse
+ *
+ * Everything the company page shows about a company.
+ */
+export type CompanyRecordResponse = {
+    /**
+     * Annual Revenue
+     */
+    annual_revenue: string | null;
+    /**
+     * Channels
+     */
+    channels: Array<ContactChannelResponse>;
+    /**
+     * Domain
+     */
+    domain: string | null;
+    /**
+     * Employee Count
+     */
+    employee_count: number | null;
+    /**
+     * Founded Year
+     */
+    founded_year: number | null;
+    /**
+     * Funding Stage
+     */
+    funding_stage: string | null;
+    /**
+     * Hq City
+     */
+    hq_city: string | null;
+    /**
+     * Hq Country
+     */
+    hq_country: string | null;
+    /**
+     * Hq State
+     */
+    hq_state: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Industry
+     */
+    industry: string;
+    /**
+     * Keywords
+     */
+    keywords: Array<string>;
+    /**
+     * Latest Funding Date
+     */
+    latest_funding_date: string | null;
+    /**
+     * Latest Funding Round Type
+     */
+    latest_funding_round_type: string | null;
+    /**
+     * Naics
+     */
+    naics: string | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Name Is Derived
+     */
+    name_is_derived: boolean;
+    /**
+     * People Total
+     */
+    people_total: number;
+    /**
+     * Sic
+     */
+    sic: string | null;
+    /**
+     * Technologies
+     */
+    technologies: Array<string>;
+    /**
+     * Total Funding
+     */
+    total_funding: string | null;
+    /**
+     * Uses Salesforce
+     */
+    uses_salesforce: boolean;
+};
+
+/**
  * CompanySummary
  *
  * The company facts a result row shows.
@@ -158,6 +410,110 @@ export type CompanySummary = {
      * Name
      */
     name: string;
+};
+
+/**
+ * CompanySummaryResponse
+ *
+ * The company of a lead, enough to link to its page.
+ */
+export type CompanySummaryResponse = {
+    /**
+     * Domain
+     */
+    domain: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
+ * ContactChannelResponse
+ *
+ * A generic company channel such as info@.
+ */
+export type ContactChannelResponse = {
+    channel_type: ContactChannelType;
+    /**
+     * Value
+     */
+    value: string;
+};
+
+/**
+ * ContactChannelType
+ *
+ * Kind of company-level channel (such as info@ or a main phone line).
+ */
+export type ContactChannelType = 'email' | 'phone';
+
+/**
+ * ContactEntryResponse
+ *
+ * One contact with a lead (D-026).
+ */
+export type ContactEntryResponse = {
+    /**
+     * Campaign Id
+     */
+    campaign_id: string | null;
+    /**
+     * Channel
+     */
+    channel: string;
+    /**
+     * Direction
+     */
+    direction: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Occurred At
+     */
+    occurred_at: string;
+    /**
+     * Rep Email
+     */
+    rep_email: string | null;
+    /**
+     * Rep Id
+     */
+    rep_id: string | null;
+    /**
+     * Status
+     */
+    status: string;
+};
+
+/**
+ * ContactHistoryResponse
+ *
+ * One page of a lead's contact history, newest first.
+ */
+export type ContactHistoryResponse = {
+    /**
+     * Items
+     */
+    items: Array<ContactEntryResponse>;
+    /**
+     * Limit
+     */
+    limit: number;
+    /**
+     * Offset
+     */
+    offset: number;
+    /**
+     * Total
+     */
+    total: number;
 };
 
 /**
@@ -340,11 +696,82 @@ export type DuplicateStatus = 'open' | 'merged' | 'not_duplicate';
 export type DuplicateStatusFilter = 'open' | 'not_duplicate';
 
 /**
+ * EmailAddressResponse
+ *
+ * One address of a lead.
+ */
+export type EmailAddressResponse = {
+    /**
+     * Address
+     */
+    address: string;
+    /**
+     * Is Invalid
+     */
+    is_invalid: boolean;
+    /**
+     * Is Primary
+     */
+    is_primary: boolean;
+    type: EmailType;
+    verification_status: EmailVerificationStatus;
+};
+
+/**
+ * EmailType
+ *
+ * Kind of address: only 'work' addresses are used for outreach (D-072).
+ */
+export type EmailType = 'work' | 'personal' | 'generic';
+
+/**
  * EmailVerificationStatus
  *
  * Source verification state; unverified addresses stay eligible with a warning (D-042).
  */
 export type EmailVerificationStatus = 'verified' | 'unverified';
+
+/**
+ * ErasePersonRequest
+ *
+ * Body of POST /people/{id}/erase: why the person is erased (do not name the person).
+ */
+export type ErasePersonRequest = {
+    /**
+     * Reason
+     */
+    reason: string;
+};
+
+/**
+ * ErasureResponse
+ *
+ * What an erase removed: counts per table only, never personal data.
+ */
+export type ErasureResponse = {
+    /**
+     * Erased At
+     */
+    erased_at: string;
+    /**
+     * Former Person Id
+     */
+    former_person_id: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Opt Outs Added
+     */
+    opt_outs_added: number;
+    /**
+     * Removed Counts
+     */
+    removed_counts: {
+        [key: string]: number;
+    };
+};
 
 /**
  * ErrorResponse
@@ -673,6 +1100,35 @@ export type FixQuarantineRequest = {
     values: {
         [key: string]: string | number | number | boolean | null;
     };
+};
+
+/**
+ * FlagListResponse
+ *
+ * Every flag currently set on a person.
+ */
+export type FlagListResponse = {
+    /**
+     * Items
+     */
+    items: Array<FlagResponse>;
+};
+
+/**
+ * FlagResponse
+ *
+ * One flag currently set on a person, with who set it and when.
+ */
+export type FlagResponse = {
+    flag_type: LeadStatusFlagType;
+    /**
+     * Set At
+     */
+    set_at: string;
+    /**
+     * Set By
+     */
+    set_by: string | null;
 };
 
 /**
@@ -1092,6 +1548,141 @@ export type NlInterpretResponse = {
 };
 
 /**
+ * NoteListResponse
+ *
+ * One page of a lead's notes, newest first.
+ */
+export type NoteListResponse = {
+    /**
+     * Items
+     */
+    items: Array<NoteResponse>;
+    /**
+     * Limit
+     */
+    limit: number;
+    /**
+     * Offset
+     */
+    offset: number;
+    /**
+     * Total
+     */
+    total: number;
+};
+
+/**
+ * NoteResponse
+ *
+ * One note on a lead, with its author.
+ */
+export type NoteResponse = {
+    /**
+     * Author Email
+     */
+    author_email: string;
+    /**
+     * Author Id
+     */
+    author_id: string;
+    /**
+     * Body
+     */
+    body: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Id
+     */
+    id: string;
+};
+
+/**
+ * OptOutListResponse
+ *
+ * One page of opt-outs.
+ */
+export type OptOutListResponse = {
+    /**
+     * Items
+     */
+    items: Array<OptOutResponse>;
+    /**
+     * Limit
+     */
+    limit: number;
+    /**
+     * Offset
+     */
+    offset: number;
+    /**
+     * Total
+     */
+    total: number;
+};
+
+/**
+ * OptOutResponse
+ *
+ * One opt-out row; `is_active` is false once it has been removed.
+ */
+export type OptOutResponse = {
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Created By
+     */
+    created_by: string | null;
+    /**
+     * Email
+     */
+    email: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Is Active
+     */
+    is_active: boolean;
+    /**
+     * Reason
+     */
+    reason: string | null;
+    /**
+     * Removal Reason
+     */
+    removal_reason: string | null;
+    /**
+     * Removed At
+     */
+    removed_at: string | null;
+    /**
+     * Removed By
+     */
+    removed_by: string | null;
+    source: OptOutSource;
+};
+
+/**
+ * OptOutSource
+ *
+ * Where an opt-out came from (D-066).
+ */
+export type OptOutSource = 'manual' | 'imported' | 'reply';
+
+/**
+ * OptOutStatus
+ *
+ * Which opt-outs a list shows: still in force, removed, or both.
+ */
+export type OptOutStatus = 'active' | 'removed' | 'all';
+
+/**
  * OwnerSummary
  *
  * The rep who owns the lead; the user's sign-in email is the only display name stored.
@@ -1139,6 +1730,127 @@ export type PersonCardResponse = {
      * Updated At
      */
     updated_at: string;
+};
+
+/**
+ * PersonRecordResponse
+ *
+ * Everything the lead page shows about a person (raw facts, not eligibility).
+ */
+export type PersonRecordResponse = {
+    /**
+     * City
+     */
+    city: string | null;
+    company: CompanySummaryResponse | null;
+    /**
+     * Country
+     */
+    country: string | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Department
+     */
+    department: string | null;
+    /**
+     * Email Bounced
+     */
+    email_bounced: boolean;
+    /**
+     * Emails
+     */
+    emails: Array<EmailAddressResponse>;
+    /**
+     * First Name
+     */
+    first_name: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Last Contacted At
+     */
+    last_contacted_at: string | null;
+    /**
+     * Last Name
+     */
+    last_name: string | null;
+    /**
+     * Linkedin Url
+     */
+    linkedin_url: string | null;
+    /**
+     * Lists
+     */
+    lists: Array<string>;
+    /**
+     * Opted Out Addresses
+     */
+    opted_out_addresses: Array<string>;
+    /**
+     * Owner Email
+     */
+    owner_email: string | null;
+    /**
+     * Owner Id
+     */
+    owner_id: string | null;
+    /**
+     * Phones
+     */
+    phones: Array<PhoneResponse>;
+    /**
+     * Replied At
+     */
+    replied_at: string | null;
+    /**
+     * Seniority
+     */
+    seniority: string | null;
+    /**
+     * Social Profiles
+     */
+    social_profiles: Array<SocialProfileResponse>;
+    /**
+     * Source Stage
+     */
+    source_stage: string | null;
+    /**
+     * Source Status
+     */
+    source_status: string | null;
+    /**
+     * State
+     */
+    state: string | null;
+    /**
+     * Timezone
+     */
+    timezone: string | null;
+    /**
+     * Title
+     */
+    title: string | null;
+};
+
+/**
+ * PhoneResponse
+ *
+ * One phone number of a lead.
+ */
+export type PhoneResponse = {
+    /**
+     * Number
+     */
+    number: string;
+    /**
+     * Type
+     */
+    type: string | null;
 };
 
 /**
@@ -1367,6 +2079,18 @@ export type ReleaseQuarantineResponse = {
 };
 
 /**
+ * RemoveOptOutRequest
+ *
+ * Body of POST /opt-outs/{id}/remove: why the address may be contacted again.
+ */
+export type RemoveOptOutRequest = {
+    /**
+     * Reason
+     */
+    reason: string;
+};
+
+/**
  * RemoveProfileColumnsRequest
  *
  * Body of POST /source-profiles/{id}/remove-columns: saved headers to forget.
@@ -1384,6 +2108,22 @@ export type RemoveProfileColumnsRequest = {
  * Why a row must be quarantined. The values are stored in QuarantineRecord.issues.
  */
 export type RowIssue = 'no_work_email' | 'personal_email_only' | 'generic_email_only' | 'bad_email_format' | 'missing_first_name';
+
+/**
+ * SameAccountResponse
+ *
+ * Colleagues already engaging this lead's company; an empty list means no note (D-027).
+ */
+export type SameAccountResponse = {
+    /**
+     * Colleagues
+     */
+    colleagues: Array<ColleagueResponse>;
+    /**
+     * Company Id
+     */
+    company_id: string | null;
+};
 
 /**
  * SaveDefaultRequest
@@ -1644,11 +2384,36 @@ export type SessionUserResponse = {
 };
 
 /**
+ * SetFlagRequest
+ *
+ * Body of POST /people/{id}/flags: which flag to set.
+ */
+export type SetFlagRequest = {
+    flag_type: LeadStatusFlagType;
+};
+
+/**
  * SizeBand
  *
  * Company size profile by employee count (D-085).
  */
 export type SizeBand = 'smb' | 'mid_market' | 'enterprise';
+
+/**
+ * SocialProfileResponse
+ *
+ * One social profile link of a lead.
+ */
+export type SocialProfileResponse = {
+    /**
+     * Network
+     */
+    network: string;
+    /**
+     * Url
+     */
+    url: string;
+};
 
 /**
  * SortDirection
@@ -1836,6 +2601,118 @@ export type TargetFieldResponse = {
      * Value Type
      */
     value_type: string;
+};
+
+/**
+ * TimelineEntryResponse
+ *
+ * One event on a lead's timeline.
+ */
+export type TimelineEntryResponse = {
+    /**
+     * Actor Email
+     */
+    actor_email: string | null;
+    /**
+     * Actor Id
+     */
+    actor_id: string | null;
+    /**
+     * Detail
+     */
+    detail: unknown;
+    /**
+     * Event Type
+     */
+    event_type: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Occurred At
+     */
+    occurred_at: string;
+};
+
+/**
+ * TimelineResponse
+ *
+ * One page of a lead's timeline, newest first.
+ */
+export type TimelineResponse = {
+    /**
+     * Items
+     */
+    items: Array<TimelineEntryResponse>;
+    /**
+     * Limit
+     */
+    limit: number;
+    /**
+     * Offset
+     */
+    offset: number;
+    /**
+     * Total
+     */
+    total: number;
+};
+
+/**
+ * UnassignedLeadResponse
+ *
+ * One lead without an owner.
+ */
+export type UnassignedLeadResponse = {
+    /**
+     * Company Name
+     */
+    company_name: string | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * First Name
+     */
+    first_name: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Last Name
+     */
+    last_name: string | null;
+    /**
+     * Title
+     */
+    title: string | null;
+};
+
+/**
+ * UnassignedListResponse
+ *
+ * One page of unassigned leads.
+ */
+export type UnassignedListResponse = {
+    /**
+     * Items
+     */
+    items: Array<UnassignedLeadResponse>;
+    /**
+     * Limit
+     */
+    limit: number;
+    /**
+     * Offset
+     */
+    offset: number;
+    /**
+     * Total
+     */
+    total: number;
 };
 
 /**
@@ -2187,6 +3064,99 @@ export type MeAuthMeGetResponses = {
 };
 
 export type MeAuthMeGetResponse = MeAuthMeGetResponses[keyof MeAuthMeGetResponses];
+
+export type GetCompanyCompaniesCompanyIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Company Id
+         */
+        company_id: string;
+    };
+    query?: never;
+    url: '/companies/{company_id}';
+};
+
+export type GetCompanyCompaniesCompanyIdGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * No such company.
+     */
+    404: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type GetCompanyCompaniesCompanyIdGetError = GetCompanyCompaniesCompanyIdGetErrors[keyof GetCompanyCompaniesCompanyIdGetErrors];
+
+export type GetCompanyCompaniesCompanyIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: CompanyRecordResponse;
+};
+
+export type GetCompanyCompaniesCompanyIdGetResponse = GetCompanyCompaniesCompanyIdGetResponses[keyof GetCompanyCompaniesCompanyIdGetResponses];
+
+export type ListCompanyPeopleCompaniesCompanyIdPeopleGetData = {
+    body?: never;
+    path: {
+        /**
+         * Company Id
+         */
+        company_id: string;
+    };
+    query?: {
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+    };
+    url: '/companies/{company_id}/people';
+};
+
+export type ListCompanyPeopleCompaniesCompanyIdPeopleGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * No such company.
+     */
+    404: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type ListCompanyPeopleCompaniesCompanyIdPeopleGetError = ListCompanyPeopleCompaniesCompanyIdPeopleGetErrors[keyof ListCompanyPeopleCompaniesCompanyIdPeopleGetErrors];
+
+export type ListCompanyPeopleCompaniesCompanyIdPeopleGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: CompanyPeopleResponse;
+};
+
+export type ListCompanyPeopleCompaniesCompanyIdPeopleGetResponse = ListCompanyPeopleCompaniesCompanyIdPeopleGetResponses[keyof ListCompanyPeopleCompaniesCompanyIdPeopleGetResponses];
 
 export type ListDuplicatesDuplicatesGetData = {
     body?: never;
@@ -3246,6 +4216,739 @@ export type ChooseWorksheetImportsImportIdWorksheetPostResponses = {
 };
 
 export type ChooseWorksheetImportsImportIdWorksheetPostResponse = ChooseWorksheetImportsImportIdWorksheetPostResponses[keyof ChooseWorksheetImportsImportIdWorksheetPostResponses];
+
+export type ListOptOutsOptOutsGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Search
+         *
+         * Text inside the address
+         */
+        search?: string | null;
+        /**
+         * Reason
+         *
+         * Text inside the reason
+         */
+        reason?: string | null;
+        /**
+         * Source
+         */
+        source?: OptOutSource | null;
+        status?: OptOutStatus;
+        /**
+         * Created From
+         */
+        created_from?: string | null;
+        /**
+         * Created To
+         */
+        created_to?: string | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+    };
+    url: '/opt-outs';
+};
+
+export type ListOptOutsOptOutsGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type ListOptOutsOptOutsGetError = ListOptOutsOptOutsGetErrors[keyof ListOptOutsOptOutsGetErrors];
+
+export type ListOptOutsOptOutsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: OptOutListResponse;
+};
+
+export type ListOptOutsOptOutsGetResponse = ListOptOutsOptOutsGetResponses[keyof ListOptOutsOptOutsGetResponses];
+
+export type AddOptOutOptOutsPostData = {
+    body: AddOptOutRequest;
+    path?: never;
+    query?: never;
+    url: '/opt-outs';
+};
+
+export type AddOptOutOptOutsPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * The address is already opted out.
+     */
+    409: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type AddOptOutOptOutsPostError = AddOptOutOptOutsPostErrors[keyof AddOptOutOptOutsPostErrors];
+
+export type AddOptOutOptOutsPostResponses = {
+    /**
+     * Successful Response
+     */
+    201: OptOutResponse;
+};
+
+export type AddOptOutOptOutsPostResponse = AddOptOutOptOutsPostResponses[keyof AddOptOutOptOutsPostResponses];
+
+export type RemoveOptOutOptOutsOptOutIdRemovePostData = {
+    body: RemoveOptOutRequest;
+    path: {
+        /**
+         * Opt Out Id
+         */
+        opt_out_id: string;
+    };
+    query?: never;
+    url: '/opt-outs/{opt_out_id}/remove';
+};
+
+export type RemoveOptOutOptOutsOptOutIdRemovePostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such opt-out.
+     */
+    404: unknown;
+    /**
+     * The opt-out was already removed.
+     */
+    409: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type RemoveOptOutOptOutsOptOutIdRemovePostError = RemoveOptOutOptOutsOptOutIdRemovePostErrors[keyof RemoveOptOutOptOutsOptOutIdRemovePostErrors];
+
+export type RemoveOptOutOptOutsOptOutIdRemovePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: OptOutResponse;
+};
+
+export type RemoveOptOutOptOutsOptOutIdRemovePostResponse = RemoveOptOutOptOutsOptOutIdRemovePostResponses[keyof RemoveOptOutOptOutsOptOutIdRemovePostResponses];
+
+export type AssignOwnerInBulkPeopleOwnerPostData = {
+    body: BulkAssignOwnerRequest;
+    path?: never;
+    query?: never;
+    url: '/people/owner';
+};
+
+export type AssignOwnerInBulkPeopleOwnerPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * A lead was not found.
+     */
+    404: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type AssignOwnerInBulkPeopleOwnerPostError = AssignOwnerInBulkPeopleOwnerPostErrors[keyof AssignOwnerInBulkPeopleOwnerPostErrors];
+
+export type AssignOwnerInBulkPeopleOwnerPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: AssignLeadOwnerResponse;
+};
+
+export type AssignOwnerInBulkPeopleOwnerPostResponse = AssignOwnerInBulkPeopleOwnerPostResponses[keyof AssignOwnerInBulkPeopleOwnerPostResponses];
+
+export type ListUnassignedPeopleUnassignedGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Search
+         *
+         * Text inside the lead
+         */
+        search?: string | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+    };
+    url: '/people/unassigned';
+};
+
+export type ListUnassignedPeopleUnassignedGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type ListUnassignedPeopleUnassignedGetError = ListUnassignedPeopleUnassignedGetErrors[keyof ListUnassignedPeopleUnassignedGetErrors];
+
+export type ListUnassignedPeopleUnassignedGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: UnassignedListResponse;
+};
+
+export type ListUnassignedPeopleUnassignedGetResponse = ListUnassignedPeopleUnassignedGetResponses[keyof ListUnassignedPeopleUnassignedGetResponses];
+
+export type GetPersonPeoplePersonIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Person Id
+         */
+        person_id: string;
+    };
+    query?: never;
+    url: '/people/{person_id}';
+};
+
+export type GetPersonPeoplePersonIdGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * No such lead.
+     */
+    404: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type GetPersonPeoplePersonIdGetError = GetPersonPeoplePersonIdGetErrors[keyof GetPersonPeoplePersonIdGetErrors];
+
+export type GetPersonPeoplePersonIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: PersonRecordResponse;
+};
+
+export type GetPersonPeoplePersonIdGetResponse = GetPersonPeoplePersonIdGetResponses[keyof GetPersonPeoplePersonIdGetResponses];
+
+export type GetContactHistoryPeoplePersonIdContactHistoryGetData = {
+    body?: never;
+    path: {
+        /**
+         * Person Id
+         */
+        person_id: string;
+    };
+    query?: {
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+    };
+    url: '/people/{person_id}/contact-history';
+};
+
+export type GetContactHistoryPeoplePersonIdContactHistoryGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * No such lead.
+     */
+    404: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type GetContactHistoryPeoplePersonIdContactHistoryGetError = GetContactHistoryPeoplePersonIdContactHistoryGetErrors[keyof GetContactHistoryPeoplePersonIdContactHistoryGetErrors];
+
+export type GetContactHistoryPeoplePersonIdContactHistoryGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ContactHistoryResponse;
+};
+
+export type GetContactHistoryPeoplePersonIdContactHistoryGetResponse = GetContactHistoryPeoplePersonIdContactHistoryGetResponses[keyof GetContactHistoryPeoplePersonIdContactHistoryGetResponses];
+
+export type ErasePersonPeoplePersonIdErasePostData = {
+    body: ErasePersonRequest;
+    path: {
+        /**
+         * Person Id
+         */
+        person_id: string;
+    };
+    query?: never;
+    url: '/people/{person_id}/erase';
+};
+
+export type ErasePersonPeoplePersonIdErasePostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such lead.
+     */
+    404: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type ErasePersonPeoplePersonIdErasePostError = ErasePersonPeoplePersonIdErasePostErrors[keyof ErasePersonPeoplePersonIdErasePostErrors];
+
+export type ErasePersonPeoplePersonIdErasePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: ErasureResponse;
+};
+
+export type ErasePersonPeoplePersonIdErasePostResponse = ErasePersonPeoplePersonIdErasePostResponses[keyof ErasePersonPeoplePersonIdErasePostResponses];
+
+export type ListFlagsPeoplePersonIdFlagsGetData = {
+    body?: never;
+    path: {
+        /**
+         * Person Id
+         */
+        person_id: string;
+    };
+    query?: never;
+    url: '/people/{person_id}/flags';
+};
+
+export type ListFlagsPeoplePersonIdFlagsGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * No such lead.
+     */
+    404: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type ListFlagsPeoplePersonIdFlagsGetError = ListFlagsPeoplePersonIdFlagsGetErrors[keyof ListFlagsPeoplePersonIdFlagsGetErrors];
+
+export type ListFlagsPeoplePersonIdFlagsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: FlagListResponse;
+};
+
+export type ListFlagsPeoplePersonIdFlagsGetResponse = ListFlagsPeoplePersonIdFlagsGetResponses[keyof ListFlagsPeoplePersonIdFlagsGetResponses];
+
+export type SetFlagPeoplePersonIdFlagsPostData = {
+    body: SetFlagRequest;
+    path: {
+        /**
+         * Person Id
+         */
+        person_id: string;
+    };
+    query?: never;
+    url: '/people/{person_id}/flags';
+};
+
+export type SetFlagPeoplePersonIdFlagsPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such lead.
+     */
+    404: unknown;
+    /**
+     * The flag is already set.
+     */
+    409: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type SetFlagPeoplePersonIdFlagsPostError = SetFlagPeoplePersonIdFlagsPostErrors[keyof SetFlagPeoplePersonIdFlagsPostErrors];
+
+export type SetFlagPeoplePersonIdFlagsPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: FlagListResponse;
+};
+
+export type SetFlagPeoplePersonIdFlagsPostResponse = SetFlagPeoplePersonIdFlagsPostResponses[keyof SetFlagPeoplePersonIdFlagsPostResponses];
+
+export type ClearFlagPeoplePersonIdFlagsFlagTypeDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Person Id
+         */
+        person_id: string;
+        flag_type: LeadStatusFlagType;
+    };
+    query?: never;
+    url: '/people/{person_id}/flags/{flag_type}';
+};
+
+export type ClearFlagPeoplePersonIdFlagsFlagTypeDeleteErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such lead.
+     */
+    404: unknown;
+    /**
+     * The flag is not set.
+     */
+    409: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type ClearFlagPeoplePersonIdFlagsFlagTypeDeleteError = ClearFlagPeoplePersonIdFlagsFlagTypeDeleteErrors[keyof ClearFlagPeoplePersonIdFlagsFlagTypeDeleteErrors];
+
+export type ClearFlagPeoplePersonIdFlagsFlagTypeDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    200: FlagListResponse;
+};
+
+export type ClearFlagPeoplePersonIdFlagsFlagTypeDeleteResponse = ClearFlagPeoplePersonIdFlagsFlagTypeDeleteResponses[keyof ClearFlagPeoplePersonIdFlagsFlagTypeDeleteResponses];
+
+export type ListNotesPeoplePersonIdNotesGetData = {
+    body?: never;
+    path: {
+        /**
+         * Person Id
+         */
+        person_id: string;
+    };
+    query?: {
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+    };
+    url: '/people/{person_id}/notes';
+};
+
+export type ListNotesPeoplePersonIdNotesGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * No such lead.
+     */
+    404: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type ListNotesPeoplePersonIdNotesGetError = ListNotesPeoplePersonIdNotesGetErrors[keyof ListNotesPeoplePersonIdNotesGetErrors];
+
+export type ListNotesPeoplePersonIdNotesGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: NoteListResponse;
+};
+
+export type ListNotesPeoplePersonIdNotesGetResponse = ListNotesPeoplePersonIdNotesGetResponses[keyof ListNotesPeoplePersonIdNotesGetResponses];
+
+export type AddNotePeoplePersonIdNotesPostData = {
+    body: AddNoteRequest;
+    path: {
+        /**
+         * Person Id
+         */
+        person_id: string;
+    };
+    query?: never;
+    url: '/people/{person_id}/notes';
+};
+
+export type AddNotePeoplePersonIdNotesPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such lead.
+     */
+    404: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type AddNotePeoplePersonIdNotesPostError = AddNotePeoplePersonIdNotesPostErrors[keyof AddNotePeoplePersonIdNotesPostErrors];
+
+export type AddNotePeoplePersonIdNotesPostResponses = {
+    /**
+     * Successful Response
+     */
+    201: NoteResponse;
+};
+
+export type AddNotePeoplePersonIdNotesPostResponse = AddNotePeoplePersonIdNotesPostResponses[keyof AddNotePeoplePersonIdNotesPostResponses];
+
+export type AssignOwnerPeoplePersonIdOwnerPostData = {
+    body: AssignLeadOwnerRequest;
+    path: {
+        /**
+         * Person Id
+         */
+        person_id: string;
+    };
+    query?: never;
+    url: '/people/{person_id}/owner';
+};
+
+export type AssignOwnerPeoplePersonIdOwnerPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * A lead was not found.
+     */
+    404: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type AssignOwnerPeoplePersonIdOwnerPostError = AssignOwnerPeoplePersonIdOwnerPostErrors[keyof AssignOwnerPeoplePersonIdOwnerPostErrors];
+
+export type AssignOwnerPeoplePersonIdOwnerPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: AssignLeadOwnerResponse;
+};
+
+export type AssignOwnerPeoplePersonIdOwnerPostResponse = AssignOwnerPeoplePersonIdOwnerPostResponses[keyof AssignOwnerPeoplePersonIdOwnerPostResponses];
+
+export type GetSameAccountNotePeoplePersonIdSameAccountGetData = {
+    body?: never;
+    path: {
+        /**
+         * Person Id
+         */
+        person_id: string;
+    };
+    query?: never;
+    url: '/people/{person_id}/same-account';
+};
+
+export type GetSameAccountNotePeoplePersonIdSameAccountGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * No such lead.
+     */
+    404: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type GetSameAccountNotePeoplePersonIdSameAccountGetError = GetSameAccountNotePeoplePersonIdSameAccountGetErrors[keyof GetSameAccountNotePeoplePersonIdSameAccountGetErrors];
+
+export type GetSameAccountNotePeoplePersonIdSameAccountGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: SameAccountResponse;
+};
+
+export type GetSameAccountNotePeoplePersonIdSameAccountGetResponse = GetSameAccountNotePeoplePersonIdSameAccountGetResponses[keyof GetSameAccountNotePeoplePersonIdSameAccountGetResponses];
+
+export type GetTimelinePeoplePersonIdTimelineGetData = {
+    body?: never;
+    path: {
+        /**
+         * Person Id
+         */
+        person_id: string;
+    };
+    query?: {
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+    };
+    url: '/people/{person_id}/timeline';
+};
+
+export type GetTimelinePeoplePersonIdTimelineGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * No such lead.
+     */
+    404: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type GetTimelinePeoplePersonIdTimelineGetError = GetTimelinePeoplePersonIdTimelineGetErrors[keyof GetTimelinePeoplePersonIdTimelineGetErrors];
+
+export type GetTimelinePeoplePersonIdTimelineGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: TimelineResponse;
+};
+
+export type GetTimelinePeoplePersonIdTimelineGetResponse = GetTimelinePeoplePersonIdTimelineGetResponses[keyof GetTimelinePeoplePersonIdTimelineGetResponses];
 
 export type ListQuarantineQuarantineGetData = {
     body?: never;

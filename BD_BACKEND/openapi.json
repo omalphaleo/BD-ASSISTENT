@@ -1,6 +1,87 @@
 {
   "components": {
     "schemas": {
+      "AddNoteRequest": {
+        "additionalProperties": false,
+        "description": "Body of POST /people/{id}/notes.",
+        "properties": {
+          "body": {
+            "maxLength": 5000,
+            "minLength": 1,
+            "title": "Body",
+            "type": "string"
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "title": "AddNoteRequest",
+        "type": "object"
+      },
+      "AddOptOutRequest": {
+        "additionalProperties": false,
+        "description": "Body of POST /opt-outs: the address and an optional reason.",
+        "properties": {
+          "email": {
+            "maxLength": 320,
+            "minLength": 1,
+            "title": "Email",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "AddOptOutRequest",
+        "type": "object"
+      },
+      "AssignLeadOwnerRequest": {
+        "additionalProperties": false,
+        "description": "Body of POST /people/{id}/owner: the user who becomes the owner.",
+        "properties": {
+          "owner_id": {
+            "format": "uuid",
+            "title": "Owner Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "owner_id"
+        ],
+        "title": "AssignLeadOwnerRequest",
+        "type": "object"
+      },
+      "AssignLeadOwnerResponse": {
+        "description": "How many leads changed owner and how many already had that owner.",
+        "properties": {
+          "assigned": {
+            "title": "Assigned",
+            "type": "integer"
+          },
+          "unchanged": {
+            "title": "Unchanged",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "assigned",
+          "unchanged"
+        ],
+        "title": "AssignLeadOwnerResponse",
+        "type": "object"
+      },
       "AssignOwnerRequest": {
         "description": "Assign every still-unowned lead of one owner text (owner_group) to one user.",
         "properties": {
@@ -72,6 +153,33 @@
         ],
         "title": "Badge",
         "type": "string"
+      },
+      "BulkAssignOwnerRequest": {
+        "additionalProperties": false,
+        "description": "Body of POST /people/owner: the leads and the one user who becomes their owner.",
+        "properties": {
+          "owner_id": {
+            "format": "uuid",
+            "title": "Owner Id",
+            "type": "string"
+          },
+          "person_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Person Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "person_ids",
+          "owner_id"
+        ],
+        "title": "BulkAssignOwnerRequest",
+        "type": "object"
       },
       "CellWarningResponse": {
         "description": "A cell that could not be converted to its field's type; the value became null.",
@@ -170,6 +278,372 @@
         "title": "ChooseProfileRequest",
         "type": "object"
       },
+      "ColleagueResponse": {
+        "description": "A colleague who already contacted people at the lead's company.",
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "last_contact_at": {
+            "format": "date-time",
+            "title": "Last Contact At",
+            "type": "string"
+          },
+          "people_contacted": {
+            "title": "People Contacted",
+            "type": "integer"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "email",
+          "last_contact_at",
+          "people_contacted"
+        ],
+        "title": "ColleagueResponse",
+        "type": "object"
+      },
+      "CompanyPeopleResponse": {
+        "description": "One page of the people of a company.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CompanyPersonResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "CompanyPeopleResponse",
+        "type": "object"
+      },
+      "CompanyPersonResponse": {
+        "description": "One person of a company.",
+        "properties": {
+          "first_name": {
+            "title": "First Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_contacted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Contacted At"
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name"
+          },
+          "owner_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Email"
+          },
+          "replied_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replied At"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "id",
+          "first_name",
+          "last_name",
+          "title",
+          "owner_email",
+          "last_contacted_at",
+          "replied_at"
+        ],
+        "title": "CompanyPersonResponse",
+        "type": "object"
+      },
+      "CompanyRecordResponse": {
+        "description": "Everything the company page shows about a company.",
+        "properties": {
+          "annual_revenue": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annual Revenue"
+          },
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/ContactChannelResponse"
+            },
+            "title": "Channels",
+            "type": "array"
+          },
+          "domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Domain"
+          },
+          "employee_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employee Count"
+          },
+          "founded_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Founded Year"
+          },
+          "funding_stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Funding Stage"
+          },
+          "hq_city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hq City"
+          },
+          "hq_country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hq Country"
+          },
+          "hq_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hq State"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "industry": {
+            "title": "Industry",
+            "type": "string"
+          },
+          "keywords": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Keywords",
+            "type": "array"
+          },
+          "latest_funding_date": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Funding Date"
+          },
+          "latest_funding_round_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Funding Round Type"
+          },
+          "naics": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Naics"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "name_is_derived": {
+            "title": "Name Is Derived",
+            "type": "boolean"
+          },
+          "people_total": {
+            "title": "People Total",
+            "type": "integer"
+          },
+          "sic": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sic"
+          },
+          "technologies": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Technologies",
+            "type": "array"
+          },
+          "total_funding": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Funding"
+          },
+          "uses_salesforce": {
+            "title": "Uses Salesforce",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "domain",
+          "name_is_derived",
+          "industry",
+          "naics",
+          "sic",
+          "employee_count",
+          "annual_revenue",
+          "funding_stage",
+          "latest_funding_round_type",
+          "total_funding",
+          "latest_funding_date",
+          "technologies",
+          "keywords",
+          "uses_salesforce",
+          "hq_city",
+          "hq_state",
+          "hq_country",
+          "founded_year",
+          "channels",
+          "people_total"
+        ],
+        "title": "CompanyRecordResponse",
+        "type": "object"
+      },
       "CompanySummary": {
         "description": "The company facts a result row shows.",
         "properties": {
@@ -241,6 +715,171 @@
           "hq_country"
         ],
         "title": "CompanySummary",
+        "type": "object"
+      },
+      "CompanySummaryResponse": {
+        "description": "The company of a lead, enough to link to its page.",
+        "properties": {
+          "domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Domain"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "domain"
+        ],
+        "title": "CompanySummaryResponse",
+        "type": "object"
+      },
+      "ContactChannelResponse": {
+        "description": "A generic company channel such as info@.",
+        "properties": {
+          "channel_type": {
+            "$ref": "#/components/schemas/ContactChannelType"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "channel_type",
+          "value"
+        ],
+        "title": "ContactChannelResponse",
+        "type": "object"
+      },
+      "ContactChannelType": {
+        "description": "Kind of company-level channel (such as info@ or a main phone line).",
+        "enum": [
+          "email",
+          "phone"
+        ],
+        "title": "ContactChannelType",
+        "type": "string"
+      },
+      "ContactEntryResponse": {
+        "description": "One contact with a lead (D-026).",
+        "properties": {
+          "campaign_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Id"
+          },
+          "channel": {
+            "title": "Channel",
+            "type": "string"
+          },
+          "direction": {
+            "title": "Direction",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "rep_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rep Email"
+          },
+          "rep_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rep Id"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "channel",
+          "direction",
+          "status",
+          "occurred_at",
+          "rep_id",
+          "rep_email",
+          "campaign_id"
+        ],
+        "title": "ContactEntryResponse",
+        "type": "object"
+      },
+      "ContactHistoryResponse": {
+        "description": "One page of a lead's contact history, newest first.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ContactEntryResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "ContactHistoryResponse",
         "type": "object"
       },
       "CreateIndustryMappingRequest": {
@@ -531,6 +1170,48 @@
         "title": "DuplicateStatusFilter",
         "type": "string"
       },
+      "EmailAddressResponse": {
+        "description": "One address of a lead.",
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "is_invalid": {
+            "title": "Is Invalid",
+            "type": "boolean"
+          },
+          "is_primary": {
+            "title": "Is Primary",
+            "type": "boolean"
+          },
+          "type": {
+            "$ref": "#/components/schemas/EmailType"
+          },
+          "verification_status": {
+            "$ref": "#/components/schemas/EmailVerificationStatus"
+          }
+        },
+        "required": [
+          "address",
+          "type",
+          "verification_status",
+          "is_primary",
+          "is_invalid"
+        ],
+        "title": "EmailAddressResponse",
+        "type": "object"
+      },
+      "EmailType": {
+        "description": "Kind of address: only 'work' addresses are used for outreach (D-072).",
+        "enum": [
+          "work",
+          "personal",
+          "generic"
+        ],
+        "title": "EmailType",
+        "type": "string"
+      },
       "EmailVerificationStatus": {
         "description": "Source verification state; unverified addresses stay eligible with a warning (D-042).",
         "enum": [
@@ -539,6 +1220,63 @@
         ],
         "title": "EmailVerificationStatus",
         "type": "string"
+      },
+      "ErasePersonRequest": {
+        "additionalProperties": false,
+        "description": "Body of POST /people/{id}/erase: why the person is erased (do not name the person).",
+        "properties": {
+          "reason": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "ErasePersonRequest",
+        "type": "object"
+      },
+      "ErasureResponse": {
+        "description": "What an erase removed: counts per table only, never personal data.",
+        "properties": {
+          "erased_at": {
+            "format": "date-time",
+            "title": "Erased At",
+            "type": "string"
+          },
+          "former_person_id": {
+            "format": "uuid",
+            "title": "Former Person Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "opt_outs_added": {
+            "title": "Opt Outs Added",
+            "type": "integer"
+          },
+          "removed_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Removed Counts",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "former_person_id",
+          "erased_at",
+          "removed_counts",
+          "opt_outs_added"
+        ],
+        "title": "ErasureResponse",
+        "type": "object"
       },
       "ErrorResponse": {
         "additionalProperties": false,
@@ -1162,6 +1900,55 @@
           "values"
         ],
         "title": "FixQuarantineRequest",
+        "type": "object"
+      },
+      "FlagListResponse": {
+        "description": "Every flag currently set on a person.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FlagResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "FlagListResponse",
+        "type": "object"
+      },
+      "FlagResponse": {
+        "description": "One flag currently set on a person, with who set it and when.",
+        "properties": {
+          "flag_type": {
+            "$ref": "#/components/schemas/LeadStatusFlagType"
+          },
+          "set_at": {
+            "format": "date-time",
+            "title": "Set At",
+            "type": "string"
+          },
+          "set_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Set By"
+          }
+        },
+        "required": [
+          "flag_type",
+          "set_by",
+          "set_at"
+        ],
+        "title": "FlagResponse",
         "type": "object"
       },
       "ImportFileResponse": {
@@ -1795,6 +2582,225 @@
         "title": "NlInterpretResponse",
         "type": "object"
       },
+      "NoteListResponse": {
+        "description": "One page of a lead's notes, newest first.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/NoteResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "NoteListResponse",
+        "type": "object"
+      },
+      "NoteResponse": {
+        "description": "One note on a lead, with its author.",
+        "properties": {
+          "author_email": {
+            "title": "Author Email",
+            "type": "string"
+          },
+          "author_id": {
+            "format": "uuid",
+            "title": "Author Id",
+            "type": "string"
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "author_id",
+          "author_email",
+          "body",
+          "created_at"
+        ],
+        "title": "NoteResponse",
+        "type": "object"
+      },
+      "OptOutListResponse": {
+        "description": "One page of opt-outs.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OptOutResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "OptOutListResponse",
+        "type": "object"
+      },
+      "OptOutResponse": {
+        "description": "One opt-out row; `is_active` is false once it has been removed.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "removal_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Removal Reason"
+          },
+          "removed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Removed At"
+          },
+          "removed_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Removed By"
+          },
+          "source": {
+            "$ref": "#/components/schemas/OptOutSource"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "source",
+          "reason",
+          "created_by",
+          "created_at",
+          "removed_at",
+          "removed_by",
+          "removal_reason",
+          "is_active"
+        ],
+        "title": "OptOutResponse",
+        "type": "object"
+      },
+      "OptOutSource": {
+        "description": "Where an opt-out came from (D-066).",
+        "enum": [
+          "manual",
+          "imported",
+          "reply"
+        ],
+        "title": "OptOutSource",
+        "type": "string"
+      },
+      "OptOutStatus": {
+        "description": "Which opt-outs a list shows: still in force, removed, or both.",
+        "enum": [
+          "active",
+          "removed",
+          "all"
+        ],
+        "title": "OptOutStatus",
+        "type": "string"
+      },
       "OwnerSummary": {
         "description": "The rep who owns the lead; the user's sign-in email is the only display name stored.",
         "properties": {
@@ -1882,6 +2888,297 @@
           "updated_at"
         ],
         "title": "PersonCardResponse",
+        "type": "object"
+      },
+      "PersonRecordResponse": {
+        "description": "Everything the lead page shows about a person (raw facts, not eligibility).",
+        "properties": {
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "company": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CompanySummaryResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "department": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department"
+          },
+          "email_bounced": {
+            "title": "Email Bounced",
+            "type": "boolean"
+          },
+          "emails": {
+            "items": {
+              "$ref": "#/components/schemas/EmailAddressResponse"
+            },
+            "title": "Emails",
+            "type": "array"
+          },
+          "first_name": {
+            "title": "First Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_contacted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Contacted At"
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name"
+          },
+          "linkedin_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linkedin Url"
+          },
+          "lists": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Lists",
+            "type": "array"
+          },
+          "opted_out_addresses": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Opted Out Addresses",
+            "type": "array"
+          },
+          "owner_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Email"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "phones": {
+            "items": {
+              "$ref": "#/components/schemas/PhoneResponse"
+            },
+            "title": "Phones",
+            "type": "array"
+          },
+          "replied_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replied At"
+          },
+          "seniority": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seniority"
+          },
+          "social_profiles": {
+            "items": {
+              "$ref": "#/components/schemas/SocialProfileResponse"
+            },
+            "title": "Social Profiles",
+            "type": "array"
+          },
+          "source_stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Stage"
+          },
+          "source_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Status"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "id",
+          "first_name",
+          "last_name",
+          "title",
+          "seniority",
+          "department",
+          "city",
+          "state",
+          "country",
+          "timezone",
+          "source_status",
+          "source_stage",
+          "lists",
+          "linkedin_url",
+          "owner_id",
+          "owner_email",
+          "company",
+          "last_contacted_at",
+          "replied_at",
+          "email_bounced",
+          "created_at",
+          "emails",
+          "phones",
+          "social_profiles",
+          "opted_out_addresses"
+        ],
+        "title": "PersonRecordResponse",
+        "type": "object"
+      },
+      "PhoneResponse": {
+        "description": "One phone number of a lead.",
+        "properties": {
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          }
+        },
+        "required": [
+          "number",
+          "type"
+        ],
+        "title": "PhoneResponse",
         "type": "object"
       },
       "PreviewResponse": {
@@ -2270,6 +3567,23 @@
         "title": "ReleaseQuarantineResponse",
         "type": "object"
       },
+      "RemoveOptOutRequest": {
+        "additionalProperties": false,
+        "description": "Body of POST /opt-outs/{id}/remove: why the address may be contacted again.",
+        "properties": {
+          "reason": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "RemoveOptOutRequest",
+        "type": "object"
+      },
       "RemoveProfileColumnsRequest": {
         "additionalProperties": false,
         "description": "Body of POST /source-profiles/{id}/remove-columns: saved headers to forget.",
@@ -2301,6 +3615,36 @@
         ],
         "title": "RowIssue",
         "type": "string"
+      },
+      "SameAccountResponse": {
+        "description": "Colleagues already engaging this lead's company; an empty list means no note (D-027).",
+        "properties": {
+          "colleagues": {
+            "items": {
+              "$ref": "#/components/schemas/ColleagueResponse"
+            },
+            "title": "Colleagues",
+            "type": "array"
+          },
+          "company_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Id"
+          }
+        },
+        "required": [
+          "company_id",
+          "colleagues"
+        ],
+        "title": "SameAccountResponse",
+        "type": "object"
       },
       "SaveDefaultRequest": {
         "additionalProperties": false,
@@ -2772,6 +4116,20 @@
         "title": "SessionUserResponse",
         "type": "object"
       },
+      "SetFlagRequest": {
+        "additionalProperties": false,
+        "description": "Body of POST /people/{id}/flags: which flag to set.",
+        "properties": {
+          "flag_type": {
+            "$ref": "#/components/schemas/LeadStatusFlagType"
+          }
+        },
+        "required": [
+          "flag_type"
+        ],
+        "title": "SetFlagRequest",
+        "type": "object"
+      },
       "SizeBand": {
         "description": "Company size profile by employee count (D-085).",
         "enum": [
@@ -2781,6 +4139,25 @@
         ],
         "title": "SizeBand",
         "type": "string"
+      },
+      "SocialProfileResponse": {
+        "description": "One social profile link of a lead.",
+        "properties": {
+          "network": {
+            "title": "Network",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "network",
+          "url"
+        ],
+        "title": "SocialProfileResponse",
+        "type": "object"
       },
       "SortDirection": {
         "description": "Ascending or descending order.",
@@ -3034,6 +4411,187 @@
           "required"
         ],
         "title": "TargetFieldResponse",
+        "type": "object"
+      },
+      "TimelineEntryResponse": {
+        "description": "One event on a lead's timeline.",
+        "properties": {
+          "actor_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Email"
+          },
+          "actor_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Id"
+          },
+          "detail": {
+            "title": "Detail"
+          },
+          "event_type": {
+            "title": "Event Type",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "event_type",
+          "detail",
+          "actor_id",
+          "actor_email",
+          "occurred_at"
+        ],
+        "title": "TimelineEntryResponse",
+        "type": "object"
+      },
+      "TimelineResponse": {
+        "description": "One page of a lead's timeline, newest first.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineEntryResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "TimelineResponse",
+        "type": "object"
+      },
+      "UnassignedLeadResponse": {
+        "description": "One lead without an owner.",
+        "properties": {
+          "company_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "first_name": {
+            "title": "First Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "id",
+          "first_name",
+          "last_name",
+          "title",
+          "company_name",
+          "created_at"
+        ],
+        "title": "UnassignedLeadResponse",
+        "type": "object"
+      },
+      "UnassignedListResponse": {
+        "description": "One page of unassigned leads.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UnassignedLeadResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "UnassignedListResponse",
         "type": "object"
       },
       "UnmappedColumnResponse": {
@@ -3626,6 +5184,163 @@
         "summary": "Me",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/companies/{company_id}": {
+      "get": {
+        "description": "Show one company: facts, generic channels and how many people it has.",
+        "operationId": "get_company_companies__company_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyRecordResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "404": {
+            "description": "No such company."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Get Company",
+        "tags": [
+          "companies"
+        ]
+      }
+    },
+    "/companies/{company_id}/people": {
+      "get": {
+        "description": "List the people of a company by name.",
+        "operationId": "list_company_people_companies__company_id__people_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyPeopleResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "404": {
+            "description": "No such company."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "List Company People",
+        "tags": [
+          "companies"
         ]
       }
     },
@@ -5465,6 +7180,1340 @@
         "summary": "Choose Worksheet",
         "tags": [
           "imports"
+        ]
+      }
+    },
+    "/opt-outs": {
+      "get": {
+        "description": "List opt-outs, newest first; by default only those still in force.",
+        "operationId": "list_opt_outs_opt_outs_get",
+        "parameters": [
+          {
+            "description": "Text inside the address",
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 320,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Text inside the address",
+              "title": "Search"
+            }
+          },
+          {
+            "description": "Text inside the reason",
+            "in": "query",
+            "name": "reason",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Text inside the reason",
+              "title": "Reason"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/OptOutSource"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/OptOutStatus",
+              "default": "active"
+            }
+          },
+          {
+            "in": "query",
+            "name": "created_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Created From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "created_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Created To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptOutListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "List Opt Outs",
+        "tags": [
+          "opt-outs"
+        ]
+      },
+      "post": {
+        "description": "Add a manual opt-out; the address is stored lowercase.",
+        "operationId": "add_opt_out_opt_outs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddOptOutRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptOutResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "409": {
+            "description": "The address is already opted out."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Add Opt Out",
+        "tags": [
+          "opt-outs"
+        ]
+      }
+    },
+    "/opt-outs/{opt_out_id}/remove": {
+      "post": {
+        "description": "Remove an opt-out (soft): the row stays with who, when and why.",
+        "operationId": "remove_opt_out_opt_outs__opt_out_id__remove_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "opt_out_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Opt Out Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveOptOutRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptOutResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "No such opt-out."
+          },
+          "409": {
+            "description": "The opt-out was already removed."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Remove Opt Out",
+        "tags": [
+          "opt-outs"
+        ]
+      }
+    },
+    "/people/owner": {
+      "post": {
+        "description": "Make one user the owner of many leads, all or nothing.",
+        "operationId": "assign_owner_in_bulk_people_owner_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkAssignOwnerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignLeadOwnerResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "A lead was not found."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Assign Owner In Bulk",
+        "tags": [
+          "people"
+        ]
+      }
+    },
+    "/people/unassigned": {
+      "get": {
+        "description": "List leads that have no owner (manager and admin).",
+        "operationId": "list_unassigned_people_unassigned_get",
+        "parameters": [
+          {
+            "description": "Text inside the lead",
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Text inside the lead",
+              "title": "Search"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnassignedListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "List Unassigned",
+        "tags": [
+          "people"
+        ]
+      }
+    },
+    "/people/{person_id}": {
+      "get": {
+        "description": "Show one lead: addresses, phones, profiles, company, owner, raw facts and opt-outs.",
+        "operationId": "get_person_people__person_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Person Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonRecordResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "404": {
+            "description": "No such lead."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Get Person",
+        "tags": [
+          "people"
+        ]
+      }
+    },
+    "/people/{person_id}/contact-history": {
+      "get": {
+        "description": "List the contacts with a lead, newest first; visible to every rep (D-026).",
+        "operationId": "get_contact_history_people__person_id__contact_history_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Person Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactHistoryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "404": {
+            "description": "No such lead."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Get Contact History",
+        "tags": [
+          "people"
+        ]
+      }
+    },
+    "/people/{person_id}/erase": {
+      "post": {
+        "description": "Erase a lead and all their data (admin only); their addresses stay opted out.",
+        "operationId": "erase_person_people__person_id__erase_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Person Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ErasePersonRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErasureResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "No such lead."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Erase Person",
+        "tags": [
+          "people"
+        ]
+      }
+    },
+    "/people/{person_id}/flags": {
+      "get": {
+        "description": "List the flags currently set on a lead.",
+        "operationId": "list_flags_people__person_id__flags_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Person Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "404": {
+            "description": "No such lead."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "List Flags",
+        "tags": [
+          "people"
+        ]
+      },
+      "post": {
+        "description": "Set a flag on a lead; answers every flag now set.",
+        "operationId": "set_flag_people__person_id__flags_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Person Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetFlagRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "No such lead."
+          },
+          "409": {
+            "description": "The flag is already set."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Set Flag",
+        "tags": [
+          "people"
+        ]
+      }
+    },
+    "/people/{person_id}/flags/{flag_type}": {
+      "delete": {
+        "description": "Clear a flag from a lead; answers the flags still set.",
+        "operationId": "clear_flag_people__person_id__flags__flag_type__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Person Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "flag_type",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/LeadStatusFlagType"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "No such lead."
+          },
+          "409": {
+            "description": "The flag is not set."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Clear Flag",
+        "tags": [
+          "people"
+        ]
+      }
+    },
+    "/people/{person_id}/notes": {
+      "get": {
+        "description": "List the notes on a lead, newest first.",
+        "operationId": "list_notes_people__person_id__notes_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Person Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "404": {
+            "description": "No such lead."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "List Notes",
+        "tags": [
+          "people"
+        ]
+      },
+      "post": {
+        "description": "Add a note to a lead; any signed-in user may.",
+        "operationId": "add_note_people__person_id__notes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Person Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddNoteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "No such lead."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Add Note",
+        "tags": [
+          "people"
+        ]
+      }
+    },
+    "/people/{person_id}/owner": {
+      "post": {
+        "description": "Make one user the owner of one lead.",
+        "operationId": "assign_owner_people__person_id__owner_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Person Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignLeadOwnerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignLeadOwnerResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "A lead was not found."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Assign Owner",
+        "tags": [
+          "people"
+        ]
+      }
+    },
+    "/people/{person_id}/same-account": {
+      "get": {
+        "description": "Name the colleagues already engaging this lead's company (D-027); empty means no note.",
+        "operationId": "get_same_account_note_people__person_id__same_account_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Person Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SameAccountResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "404": {
+            "description": "No such lead."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Get Same Account Note",
+        "tags": [
+          "people"
+        ]
+      }
+    },
+    "/people/{person_id}/timeline": {
+      "get": {
+        "description": "List a lead's timeline events, newest first.",
+        "operationId": "get_timeline_people__person_id__timeline_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Person Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimelineResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "404": {
+            "description": "No such lead."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Get Timeline",
+        "tags": [
+          "people"
         ]
       }
     },

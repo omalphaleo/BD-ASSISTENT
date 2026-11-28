@@ -31,8 +31,8 @@ from app.leads.models import LeadStatusFlagType
 from app.leads.notes import NoteBodyError
 from app.leads.record_schemas import (
     AddNoteRequest,
-    AssignOwnerRequest,
-    AssignOwnerResponse,
+    AssignLeadOwnerRequest,
+    AssignLeadOwnerResponse,
     BulkAssignOwnerRequest,
     ColleagueResponse,
     ContactEntryResponse,
@@ -120,7 +120,7 @@ _ASSIGN_ERRORS = {
 }
 
 
-@router.post("/owner", response_model=AssignOwnerResponse, responses=_ASSIGN_ERRORS)
+@router.post("/owner", response_model=AssignLeadOwnerResponse, responses=_ASSIGN_ERRORS)
 def assign_owner_in_bulk(
     body: BulkAssignOwnerRequest, request: Request, actor: Assigner, db: Db
 ) -> Any:
@@ -133,12 +133,12 @@ def assign_owner_in_bulk(
         return _error(404, SOME_NOT_FOUND_DETAIL)
     except OwnerNotAssignableError:
         return _error(422, OWNER_DETAIL)
-    return AssignOwnerResponse(assigned=result.assigned, unchanged=result.unchanged)
+    return AssignLeadOwnerResponse(assigned=result.assigned, unchanged=result.unchanged)
 
 
-@router.post("/{person_id}/owner", response_model=AssignOwnerResponse, responses=_ASSIGN_ERRORS)
+@router.post("/{person_id}/owner", response_model=AssignLeadOwnerResponse, responses=_ASSIGN_ERRORS)
 def assign_owner(
-    person_id: uuid.UUID, body: AssignOwnerRequest, request: Request, actor: Assigner, db: Db
+    person_id: uuid.UUID, body: AssignLeadOwnerRequest, request: Request, actor: Assigner, db: Db
 ) -> Any:
     """Make one user the owner of one lead."""
     try:
@@ -149,7 +149,7 @@ def assign_owner(
         return _error(404, NOT_FOUND_DETAIL)
     except OwnerNotAssignableError:
         return _error(422, OWNER_DETAIL)
-    return AssignOwnerResponse(assigned=result.assigned, unchanged=result.unchanged)
+    return AssignLeadOwnerResponse(assigned=result.assigned, unchanged=result.unchanged)
 
 
 # --- Status flags (M3-B2) -------------------------------------------------------------------
