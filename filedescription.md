@@ -218,8 +218,22 @@ Writes or checks `BD_BACKEND/openapi.json` so the frontend has one stable contra
 | `leads/quarantine_api.py` (edited) | `get_release_ingest_row()` now returns the real `ingest_row`; a valid released row becomes a lead. | Removes the 503 stand-in. |
 | `tests/test_leads_ingest.py`, `tests/test_leads_merge.py` | Each outcome, derived company name, quarantine reasons, update with summary, blank never erases, all emails kept, possible duplicate, do-not-contact, bounced and replied, rejected rows leave nothing, no commit, release source; the merge rules and the change summary. | Every B4 rule has a test. `test_leads_quarantine_api.py` now checks the real release and the 503 stand-in. |
 
+### M3-B7 Part 1 files (backend and frontend): `app/compliance/eligibility_api.py`, `compliance_schemas.py`, `EligibilityPanel`, `lib/lead/eligibility.ts`
+**Purpose:** the lead page now answers "why can't I contact this person?" using A's merged eligibility service (integration step I1). No migration, no new table. Part 2 of M3-B7 (the Playwright demo journey) is not built.
+
+| File and names | What it does | Why it is used |
+|---|---|---|
+| `compliance/eligibility_api.py`: `router` (prefix `/people`, tag `eligibility`), `get_eligibility` | `GET /people/{person_id}/eligibility` (`VIEW_ALL_LEADS`, every role). Loads the lead (fixed 404 "Lead not found"), calls `eligibility.build_context` and `eligibility.check_eligibility`, returns the answer. Read-only: no audit event. Imports only core, db and compliance code and `leads.models`; nothing from `leads/people_api.py`. Mounted in `main.py` after the erasure router. | Lives in `compliance` for the same reason as `erasure_api.py`: `leads` may not import compliance code beyond models, contracts and eligibility, and the two M3 lanes may not import each other (`test_eligibility_imports.py`, `test_m3_lane_isolation.py`); the file is on neither lane list. |
+| `compliance/compliance_schemas.py`: `EligibilityResponse` (added) | `eligible`, `reasons` and `warnings` as lists of code strings. Strings, not the `EligibilityReason` enums, because this file is W2's and must not import W1's `contracts.py`. | Fixed shape in `openapi.json` and the client. |
+| `tests/test_eligibility_api.py` | Clean lead, opted-out code, two reasons in the service order, unverified-address warning without blocking, all roles, anonymous 401, fixed 404, no audit row written. | Every B7 route rule has a test. |
+| `tests/test_permission_matrix.py` (edited) | One route row (`view_all_leads`). | Shared test kept in step. |
+| `BD_FRONTEND/src/components/lead/EligibilityPanel.tsx` | Calls the generated client and shows "May be contacted." or "Not eligible to be contacted:" with a sentence per reason, plus any warning; shows the server's refusal text. Reloads when the owner changes. Shown to every user. | The panel on the lead page. |
+| `BD_FRONTEND/src/lib/lead/eligibility.ts`: `reasonText()`, `warningText()` | Plain sentences for the seven reason codes and the warning code; a readable fallback for an unknown code. | One tested home for wording. |
+| `BD_FRONTEND/src/components/lead/LeadPage.tsx`, `src/lib/api-client.ts` (edited) | The page places the panel under the opt-out banner; the client re-exports the new call and type. `openapi.json` and the client regenerated. | Pages import the API only from `api-client.ts`. |
+| `tests/unit/EligibilityPanel.test.tsx`, `LeadPage.test.tsx` (edited) | Panel states (eligible, reasons, warning, 404) and the wording helpers; the lead page test replaces the panel with a stand-in. | Every screen rule has a test. |
+
 ### M3-B5 and M3-B6 files (backend and frontend): `app/leads/{records,companies_api}.py`, `app/compliance/{erasure,erasure_api}.py`, schemas, `/people` and `/companies` routes, lead and company pages
-**Purpose:** B5 shows everything about a lead and a company in one place (D-001) and B6 erases a person while keeping their addresses opted out (D-099). No migration. The page shows stored facts only; a "why can't I contact this person" panel comes in M3-B7.
+**Purpose:** B5 shows everything about a lead and a company in one place (D-001) and B6 erases a person while keeping their addresses opted out (D-099). No migration. The page shows stored facts only; the "why can't I contact this person" panel is M3-B7 Part 1 (see the next section).
 
 | File and names | What it does | Why it is used |
 |---|---|---|
