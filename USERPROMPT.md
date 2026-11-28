@@ -2615,3 +2615,9 @@ Status update: Needs input (2026-11-28)
 - Summary: Implemented M3-B7 Part 1: compliance/eligibility_api.py (GET /people/{id}/eligibility, VIEW_ALL_LEADS, read-only, no audit), EligibilityResponse (code strings so the W2 schema file imports nothing from W1), main.py router line, permission-matrix row, EligibilityPanel on LeadPage, lib/lead/eligibility.ts, backend and frontend tests, docs. openapi.json and the client regenerated. scripts/check.sh passed (1767 pytest, 1 xfail, 319 Vitest). Part 2 (Playwright) not started.
 - Status update (2026-11-29): Completed. Nothing committed.
 - Status: Completed
+
+## T-151: Refresh the eligibility panel when a flag changes (2026-11-29)
+- Prompt: "Fix the stale eligibility panel: make FlagsControl call an onChange callback after a flag is set or cleared, and have LeadPage reload EligibilityPanel when it fires (the same way it already does for the owner change). Add a Vitest case: setting the Qualified flag makes the panel ask the server again. Don't commit anything."
+- Summary: FlagsControl now takes an optional onChange callback fired after a flag is set or cleared; LeadPage bumps the EligibilityPanel reload key from it (and from the owner change). New Vitest case LeadPageEligibility.test.tsx: setting Qualified makes the panel ask again. Docs updated. Nothing committed.
+- Status update (2026-11-29): Completed.
+- Status: Completed
