@@ -30,6 +30,12 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { label: "Campaigns", path: "/campaigns", roles: ALL_ROLES },
   { label: "Review", path: "/review", roles: ALL_ROLES },
   { label: "Outbox", path: "/outbox", roles: ALL_ROLES },
+  // M4 entries (M4-0): every role may view the writing settings read-only (VIEW_CONTENT_CONFIG,
+  // D-113); only admins edit them, and the server enforces that. The Profiles page
+  // (/content/profiles) is reached from the Voice page, so it has no menu entry of its own.
+  { label: "Knowledge base", path: "/content/knowledge", roles: ALL_ROLES },
+  { label: "Voice and profiles", path: "/content/voice", roles: ALL_ROLES },
+  { label: "Structures", path: "/content/structures", roles: ALL_ROLES },
   { label: "Admin", path: "/admin", roles: ["admin"] },
   { label: "Source profiles", path: "/admin/source-profiles", roles: ["admin"] },
   { label: "Mappings", path: "/admin/mappings", roles: ["admin"] },

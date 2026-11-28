@@ -60,7 +60,9 @@ class Permission(enum.StrEnum):
     EXPORT_CSV = "export_csv"  # within the caller's own visibility (object-level, planned)
     DOWNLOAD_IMPORT_FILES = "download_import_files"  # rep: importer only (object-level)
     CREATE_SEGMENT = "create_segment"  # private/shared rules are object-level (planned)
-    # Campaigns and drafts (planned: M4). Only reps author and approve outreach (Q-ROLES-03).
+    # Campaigns and drafts (M4). Only reps author and approve outreach (Q-ROLES-03).
+    CREATE_CAMPAIGN = "create_campaign"
+    VIEW_CAMPAIGNS = "view_campaigns"
     EDIT_DRAFT = "edit_draft"
     APPROVE_DRAFT = "approve_draft"
     VIEW_ALL_DRAFTS = "view_all_drafts"
@@ -101,6 +103,8 @@ PERMISSION_ROLES: dict[Permission, frozenset[UserRole]] = {
     Permission.EXPORT_CSV: _ALL_ROLES,  # D-087
     Permission.DOWNLOAD_IMPORT_FILES: _ALL_ROLES,  # D-111
     Permission.CREATE_SEGMENT: _ALL_ROLES,  # D-098
+    Permission.CREATE_CAMPAIGN: _REP_ONLY,  # owner only (Q-ROLES-03); U21 may widen this
+    Permission.VIEW_CAMPAIGNS: _ALL_ROLES,  # a rep sees own (object-level); others read-only
     Permission.EDIT_DRAFT: _REP_ONLY,  # owner only; managers and admins are read-only
     Permission.APPROVE_DRAFT: _REP_ONLY,  # owner only
     Permission.VIEW_ALL_DRAFTS: _MANAGER_UP,  # read-only

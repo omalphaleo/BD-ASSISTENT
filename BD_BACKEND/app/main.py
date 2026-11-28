@@ -7,10 +7,14 @@ included here, so this file only wires routes and holds no business logic.
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.campaigns.api import router as campaigns_router
+from app.campaigns.review_api import router as sequences_router
 from app.compliance.eligibility_api import router as eligibility_router
 from app.compliance.erasure_api import router as erasure_router
 from app.compliance.opt_outs_api import router as opt_outs_router
 from app.config import get_settings
+from app.content.config_api import router as content_config_router
+from app.content.knowledge_api import router as knowledge_router
 from app.core.api import router as core_router
 from app.core.csrf import CSRF_HEADER_NAME, install_csrf_openapi, verify_csrf
 from app.core.errors import install_validation_error_openapi, register_error_handlers
@@ -62,6 +66,12 @@ app.include_router(companies_router)
 app.include_router(opt_outs_router)
 app.include_router(erasure_router)
 app.include_router(eligibility_router)
+# M4 routers are mounted empty here once (M4-0) so neither workstream edits main.py again.
+# W1: knowledge items and content configuration. W2: campaigns and sequence review.
+app.include_router(knowledge_router)
+app.include_router(content_config_router)
+app.include_router(campaigns_router)
+app.include_router(sequences_router)
 # Adds the 401/403 responses of permission-guarded routes to the OpenAPI schema; runs after
 # the routers are mounted because it reads each route's declared guard.
 install_permission_openapi(app)

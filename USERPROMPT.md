@@ -2627,3 +2627,22 @@ Status update: Needs input (2026-11-28)
 - Summary: Added tests/e2e/demo-journey.spec.ts (import, search and filter, segment, export, lead page, eligibility panel, Qualified flag, owner, erase), written from A's and B's real component labels. tsc, ESLint and playwright --list pass; the journey itself was not run (needs the stack, worker and E2E admin). No app code changed. Docs updated.
 - Status update (2026-11-29): Completed (spec written, not run). Nothing committed.
 - Status: Completed
+
+## T-153: Create milestone/m4.md describing M4 in detail (2026-11-29)
+- Prompt: "in plan.md we have 8 milestones , for now read full m4 milestone and create m4.md file which should give the detail description of what it has" (follow-ups: "what happen y rejected", "do again")
+- Summary: Created milestone/m4.md from plan.md section 16 (M4), modules H to M, Q-A decisions and the existing M1/M3 code state: tasks, validators, permissions, jobs, acceptance, tests, open items. FILE_STRUCTURE.md and filedescription.md updated. No code changed, nothing committed.
+- Status update (2026-11-29): Completed.
+- Status: Completed
+
+## T-154: Split M4 between two developers and document it in milestone/m4.md (2026-11-29)
+- Prompt: "First, review the entire codebase and `M4.md` to understand tasks. Then decompose the complete M4 workload between two developers and document the entire task breakdown directly in `M4.md`. Clearly specify each developer's responsibilities, assigned files/modules, task dependenciesf, and Git workflow, including exactly when to create branches, commit, push, and merge. Avoid overlapping file modifications and ensure both developers can work independently without Git conflicts, merge conflicts, or overwriting each other's changes."
+- Summary: Added the two-developer plan to milestone/m4.md (sections 16-26): W1 Developer A content and AI engine, W2 Developer B campaigns and review, ownership map, one contract seam (ai/contracts.py), 12 tasks of 34 points per developer, gates, conflict rules, Git workflow, open decisions. filedescription.md updated. No code changed, nothing committed.
+- Status update (2026-11-29): Completed.
+- Status: Completed
+
+## T-155: Detailed implementation plan for M4-A0 (propose first, no code) (2026-11-29)
+- Prompt: "Create a detailed implementation plan for M4-A0 based on the existing project documentation, architecture, approved decisions, and the completed M1, M2, and M3 implementation. [Full prompt: review docs and code, break into tasks, list unresolved items with options, pros/cons and a recommendation, present questions one at a time, do not change code, verify M1-M3 against the actual code, identify scope, deliverables and boundaries, and get my explicit approval before finalizing.]"
+- Follow-ups: six decisions answered "a" one at a time (mirror enum in contracts; two lane route files, old routes stay; lane split approved; seam names approved with queue-by-name; fence edited in two steps; three menu entries and four content shells), then "approved this plan".
+- Summary: Verified m4.md against the code and agreed the M4-0 plan, then built it: `ai/contracts.py`, `campaigns/wiring.py` stub, four empty routers mounted in `main.py`, two empty task modules in the worker, 13 audit actions, `CREATE_CAMPAIGN` and `VIEW_CAMPAIGNS`, the permission-matrix split into two lane files, three M4 scaffold tests, `test_ai_imports.py` extended for the seam, three nav entries and seven page shells. Backend 1811 tests pass in Docker, ruff, tsc and ESLint clean, nav test passes; full Vitest blocked by the host Node/jsdom setup. Docs and local fence updated; nothing committed.
+- Status update (2026-11-29): Completed.
+- Status: Completed

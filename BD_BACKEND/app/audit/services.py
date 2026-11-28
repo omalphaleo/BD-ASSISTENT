@@ -56,6 +56,23 @@ class AuditAction(StrEnum):
     SEGMENT_DELETED = "segment.deleted"
     EXPORT_LEADS_DOWNLOADED = "export.leads_downloaded"  # D-087
     SEARCH_NL_INTERPRETED = "search.nl_interpreted"
+    # M4 (m4.md section 18.4; added once in M4-0 so the enum is not edited again). Audit holds ids,
+    # counts and kinds only, never email text, lead details or prompts.
+    KB_ITEM_CREATED = "kb_item.created"
+    KB_ITEM_UPDATED = "kb_item.updated"
+    KB_ITEM_APPROVED = "kb_item.approved"
+    KB_ITEM_RETIRED = "kb_item.retired"
+    # Voice, profile, structure and banned-phrase changes share these two; the kind goes in the
+    # summary.
+    CONTENT_CONFIG_UPDATED = "content_config.updated"
+    CONTENT_CONFIG_RESTORED = "content_config.restored"
+    CAMPAIGN_CREATED = "campaign.created"
+    SEQUENCE_EDITED = "sequence.edited"
+    SEQUENCE_REGENERATED = "sequence.regenerated"
+    SEQUENCE_APPROVED = "sequence.approved"  # D-091
+    SEQUENCE_REJECTED = "sequence.rejected"
+    SEQUENCE_APPROVAL_UNDONE = "sequence.approval_undone"
+    SEQUENCE_BULK_APPROVED = "sequence.bulk_approved"  # D-091
 
 
 # Lower-case names that must never appear as a summary key: secrets do not belong in a

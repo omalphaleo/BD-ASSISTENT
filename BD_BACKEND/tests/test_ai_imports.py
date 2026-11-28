@@ -1,9 +1,11 @@
-"""Guard test for who may import app.ai and the Gemini SDK (M3-A6).
+"""Guard test for who may import app.ai and the Gemini SDK (M3-A6, extended in M4-0).
 
 Needed because the ai-adapter rule says only app/ai/gemini.py touches the provider SDK, and
 ARCHITECTURE.md allows exactly one upward import: leads/search_api.py uses the NL search task
-(main.py is frozen after M3-0, so the route cannot live in app/ai). Everything else under
-app/ must stay clear of app.ai. Uses only the standard library ast module; no database.
+(main.py is frozen after M3-0, so the route cannot live in app/ai). M4-0 adds the campaigns
+package, which sits above ai and may use only the seam: app.ai.contracts and the error classes of
+app.ai.adapter (campaigns/wiring.py may also use app.ai.engine, m4.md section 18.3). Everything
+else under app/ must stay clear of app.ai. Uses only the standard library ast module; no database.
 """
 
 import ast
@@ -13,6 +15,12 @@ APP_DIR = Path(__file__).resolve().parent.parent / "app"
 # The only file outside app/ai allowed to import it, and the app.ai modules it may use.
 LEADS_ROUTE_FILE = APP_DIR / "leads" / "search_api.py"
 ROUTE_MAY_IMPORT = {"app.ai.nl_search", "app.ai.adapter"}
+# The campaigns package (workstream W2) may use the engine contract and the adapter's errors;
+# only wiring.py may also use the real engine.
+CAMPAIGNS_DIR = APP_DIR / "campaigns"
+CAMPAIGNS_MAY_IMPORT = {"app.ai.contracts", "app.ai.adapter"}
+CAMPAIGNS_WIRING_FILE = CAMPAIGNS_DIR / "wiring.py"
+CAMPAIGNS_WIRING_EXTRA = {"app.ai.engine"}
 # The only file that may import the Gemini SDK.
 SDK_FILE = APP_DIR / "ai" / "gemini.py"
 SDK_PACKAGES = ("google.genai", "google")
@@ -30,19 +38,28 @@ def _imports(path: Path) -> set[str]:
     return modules
 
 
-def test_only_the_nl_route_imports_app_ai_from_outside() -> None:
-    """No file outside app/ai imports app.ai, except search_api.py and only nl_search/adapter."""
+def _allowed_ai_modules(path: Path) -> set[str]:
+    """Return the app.ai modules this file may import from outside app/ai (often none)."""
+    if path == LEADS_ROUTE_FILE:
+        return ROUTE_MAY_IMPORT
+    if path.is_relative_to(CAMPAIGNS_DIR):
+        extra = CAMPAIGNS_WIRING_EXTRA if path == CAMPAIGNS_WIRING_FILE else set()
+        return CAMPAIGNS_MAY_IMPORT | extra
+    return set()
+
+
+def test_only_the_seam_files_import_app_ai_from_outside() -> None:
+    """Outside app/ai only search_api.py and the campaigns seam files import app.ai."""
     offenders: list[str] = []
     for path in APP_DIR.rglob("*.py"):
         if path.is_relative_to(APP_DIR / "ai"):
             continue
+        allowed_modules = _allowed_ai_modules(path)
         for module in _imports(path):
             if module == "app.ai" or not module.startswith("app.ai."):
                 continue
             # "from app.ai.adapter import X" also yields app.ai.adapter.X, so match by prefix.
-            allowed = path == LEADS_ROUTE_FILE and any(
-                module == ok or module.startswith(f"{ok}.") for ok in ROUTE_MAY_IMPORT
-            )
+            allowed = any(module == ok or module.startswith(f"{ok}.") for ok in allowed_modules)
             if not allowed:
                 offenders.append(f"{path.relative_to(APP_DIR)} imports {module}")
     assert not offenders, offenders

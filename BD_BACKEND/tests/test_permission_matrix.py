@@ -13,6 +13,8 @@ import pytest
 from csrf_client import CsrfTestClient
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
+from matrix_routes_w1 import W1_EXPECTED_ROUTES
+from matrix_routes_w2 import W2_EXPECTED_ROUTES
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
@@ -54,6 +56,8 @@ EXPECTED_MATRIX: dict[str, set[str]] = {
     "export_csv": ALL,
     "download_import_files": ALL,
     "create_segment": ALL,
+    "create_campaign": {REP},  # M4-0; whether managers and admins may author is open (U21)
+    "view_campaigns": ALL,  # M4-0; a rep sees own, others read-only (object-level, not here)
     "edit_draft": {REP},
     "approve_draft": {REP},
     "view_all_drafts": {MANAGER, ADMIN},
@@ -71,8 +75,10 @@ EXPECTED_MATRIX: dict[str, set[str]] = {
     "manage_test_clock": {ADMIN},
 }
 
-# What each real route must declare today: "public" or the capability value.
-EXPECTED_REAL_ROUTES = {
+# What each M1 to M3 route must declare today: "public" or the capability value. M4 routes are
+# listed in the two lane files instead (tests/matrix_routes_w1.py and matrix_routes_w2.py), so
+# no M4 endpoint PR edits this file.
+M1_TO_M3_REAL_ROUTES = {
     ("GET", "/health"): "public",
     ("POST", "/auth/login"): "public",
     ("POST", "/auth/logout"): "public",
@@ -168,6 +174,9 @@ EXPECTED_REAL_ROUTES = {
     ("GET", "/companies/{company_id}"): "view_all_leads",
     ("GET", "/companies/{company_id}/people"): "view_all_leads",
 }
+
+# Every route the real app must declare: the old set plus each M4 lane's own set.
+EXPECTED_REAL_ROUTES = {**M1_TO_M3_REAL_ROUTES, **W1_EXPECTED_ROUTES, **W2_EXPECTED_ROUTES}
 
 
 def _override_session(app: FastAPI, session: Session) -> None:
@@ -288,6 +297,13 @@ def test_real_routes_declare_what_the_matrix_expects() -> None:
             declared[(method, route.path)] = label
 
     assert declared == EXPECTED_REAL_ROUTES
+
+
+def test_no_route_is_claimed_by_two_expected_sets() -> None:
+    """The M1-M3 set and the two M4 lane sets never list the same (method, path) twice."""
+    sets = [M1_TO_M3_REAL_ROUTES, W1_EXPECTED_ROUTES, W2_EXPECTED_ROUTES]
+    total = sum(len(route_set) for route_set in sets)
+    assert len(EXPECTED_REAL_ROUTES) == total
 
 
 def test_a_route_without_a_declaration_is_detected() -> None:
