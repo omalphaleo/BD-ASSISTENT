@@ -18,9 +18,6 @@ from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
-from app.compliance import erasure
-from app.compliance.compliance_schemas import ErasePersonRequest, ErasureResponse
-from app.compliance.erasure import ErasePersonNotFoundError, ErasureReasonError
 from app.core.models import User
 from app.core.permissions import Permission, require_permission
 from app.db import get_session
@@ -60,14 +57,12 @@ ALREADY_SET_DETAIL = "This flag is already set."
 NOT_SET_DETAIL = "This flag is not set."
 OWNER_DETAIL = "Choose an active user to assign the leads to."
 NOTE_DETAIL = "A note must not be empty."
-ERASE_REASON_DETAIL = "A reason is required."
 
 Db = Annotated[Session, Depends(get_session)]
 Viewer = Annotated[User, Depends(require_permission(Permission.VIEW_ALL_LEADS))]
 Flagger = Annotated[User, Depends(require_permission(Permission.SET_LEAD_STATUS_FLAG))]
 Assigner = Annotated[User, Depends(require_permission(Permission.ASSIGN_LEADS))]
 NoteWriter = Annotated[User, Depends(require_permission(Permission.ADD_NOTE))]
-Eraser = Annotated[User, Depends(require_permission(Permission.ERASE_PERSON))]
 Search = Annotated[str | None, Query(max_length=255, description="Text inside the lead")]
 Limit = Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)]
 Offset = Annotated[int, Query(ge=0)]
@@ -307,7 +302,7 @@ def get_same_account_note(person_id: uuid.UUID, actor: Viewer, db: Db) -> Any:
     )
 
 
-# --- The lead page, its timeline and erase (M3-B5, M3-B6) -----------------------------------
+# --- The lead page and its timeline (M3-B5; erase lives in compliance/erasure_api.py) -------
 
 
 @router.get(
@@ -346,35 +341,4 @@ def get_timeline(
         total=total,
         limit=limit,
         offset=offset,
-    )
-
-
-@router.post(
-    "/{person_id}/erase",
-    response_model=ErasureResponse,
-    responses={
-        404: {"description": "No such lead."},
-        422: {"description": "A reason is required."},
-    },
-)
-def erase_person(
-    person_id: uuid.UUID, body: ErasePersonRequest, request: Request, actor: Eraser, db: Db
-) -> Any:
-    """Erase a lead and all their data (admin only); their addresses stay opted out."""
-    try:
-        erasure_record, opt_outs_added = erasure.erase_person(
-            db, actor, person_id, reason=body.reason, ip_address=_client_ip(request)
-        )
-    except ErasureReasonError:
-        return _error(422, ERASE_REASON_DETAIL)
-    except ErasePersonNotFoundError:
-        return _error(404, NOT_FOUND_DETAIL)
-    return ErasureResponse(
-        id=erasure_record.id,
-        former_person_id=erasure_record.former_person_id,
-        erased_at=erasure_record.erased_at,
-        removed_counts={
-            str(table): int(count) for table, count in erasure_record.removed_counts.items()
-        },  # type: ignore[attr-defined]
-        opt_outs_added=opt_outs_added,
     )

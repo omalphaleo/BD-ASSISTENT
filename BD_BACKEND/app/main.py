@@ -7,6 +7,7 @@ included here, so this file only wires routes and holds no business logic.
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.compliance.erasure_api import router as erasure_router
 from app.compliance.opt_outs_api import router as opt_outs_router
 from app.config import get_settings
 from app.core.api import router as core_router
@@ -58,6 +59,7 @@ app.include_router(segments_router)
 app.include_router(people_router)
 app.include_router(companies_router)
 app.include_router(opt_outs_router)
+app.include_router(erasure_router)
 # Adds the 401/403 responses of permission-guarded routes to the OpenAPI schema; runs after
 # the routers are mounted because it reads each route's declared guard.
 install_permission_openapi(app)

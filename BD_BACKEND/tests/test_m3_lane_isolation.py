@@ -36,6 +36,7 @@ W2_MODULES = {
     "app.compliance.opt_outs",
     "app.compliance.opt_outs_api",
     "app.compliance.erasure",
+    "app.compliance.erasure_api",
     "app.compliance.compliance_schemas",
 }
 
