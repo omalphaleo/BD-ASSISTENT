@@ -23,11 +23,13 @@ import { FLAG_OPTIONS } from "@/lib/lead/flags";
 import { formatDate } from "@/lib/optouts/optouts";
 import { describeReviewFailure } from "@/lib/quality/review";
 
-type Props = Readonly<{ personId: string }>;
+// onChange (optional) fires after a flag was set or cleared, so a parent can refresh anything
+// that depends on the flags (the lead page reloads the eligibility panel, M3-B7).
+type Props = Readonly<{ personId: string; onChange?: () => void }>;
 type Loaded = Readonly<{ key: string; items: FlagResponse[] | null; error: string | null }>;
 
 /** Renders one checkbox per flag, checked when the flag is set, with the date it was set. */
-export default function FlagsControl({ personId }: Props) {
+export default function FlagsControl({ personId, onChange }: Props) {
   const [reloadCount, setReloadCount] = useState(0);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [items, setItems] = useState<FlagResponse[]>([]);
@@ -78,6 +80,7 @@ export default function FlagsControl({ personId }: Props) {
       return;
     }
     setItems(result.data.items);
+    onChange?.();
   }
 
   return (

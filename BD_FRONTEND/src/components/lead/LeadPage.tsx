@@ -37,6 +37,8 @@ type Loaded = Readonly<{ key: string; data: PersonRecordResponse | null; error: 
 /** Renders the lead, or a message when it does not exist or was just erased. */
 export default function LeadPage({ personId }: Props) {
   const [reloadCount, setReloadCount] = useState(0);
+  // Bumped when a flag changes: flags can block contact, so the eligibility panel must ask again.
+  const [eligibilityReloads, setEligibilityReloads] = useState(0);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [erased, setErased] = useState<ErasureResponse | null>(null);
 
@@ -108,7 +110,7 @@ export default function LeadPage({ personId }: Props) {
         </p>
       )}
 
-      <EligibilityPanel personId={personId} reloadKey={reloadCount} />
+      <EligibilityPanel personId={personId} reloadKey={reloadCount + eligibilityReloads} />
 
       <section aria-label="Facts">
         <h2>Facts</h2>
@@ -162,7 +164,7 @@ export default function LeadPage({ personId }: Props) {
         ownerEmail={lead.owner_email}
         onAssigned={() => setReloadCount((count) => count + 1)}
       />
-      <FlagsControl personId={personId} />
+      <FlagsControl personId={personId} onChange={() => setEligibilityReloads((n) => n + 1)} />
       <NotesPanel personId={personId} />
       <ContactHistoryPanel personId={personId} />
       <TimelinePanel personId={personId} />
