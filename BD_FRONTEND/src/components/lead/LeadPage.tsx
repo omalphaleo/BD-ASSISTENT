@@ -6,9 +6,10 @@
  * Needed so a BD user sees a lead in one place: name, company, owner, the raw facts (last
  * contact, replied, bounced), addresses, phones, profiles, an opt-out banner, status flags,
  * notes, contact history with the same-account note, the timeline, and the admin erase action.
- * The page shows the stored facts and does not decide eligibility (a reasons panel comes later,
- * in the integration step). It only calls the generated client and shows the server's answer;
- * every control is shown to every signed-in user and the server allows or refuses.
+ * The page shows the stored facts and does not decide eligibility: the "can this lead be
+ * contacted?" panel (M3-B7) shows the server's answer. It only calls the generated client and
+ * shows the server's answer; every control is shown to every signed-in user and the server
+ * allows or refuses.
  */
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -24,6 +25,7 @@ import { describeReviewFailure } from "@/lib/quality/review";
 
 import AssignControl from "./AssignControl";
 import ContactHistoryPanel from "./ContactHistoryPanel";
+import EligibilityPanel from "./EligibilityPanel";
 import EraseAction from "./EraseAction";
 import FlagsControl from "./FlagsControl";
 import NotesPanel from "./NotesPanel";
@@ -105,6 +107,8 @@ export default function LeadPage({ personId }: Props) {
           Opted out: {lead.opted_out_addresses.join(", ")} must never be contacted.
         </p>
       )}
+
+      <EligibilityPanel personId={personId} reloadKey={reloadCount} />
 
       <section aria-label="Facts">
         <h2>Facts</h2>

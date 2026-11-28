@@ -696,6 +696,26 @@ export type DuplicateStatus = 'open' | 'merged' | 'not_duplicate';
 export type DuplicateStatusFilter = 'open' | 'not_duplicate';
 
 /**
+ * EligibilityResponse
+ *
+ * Whether a lead may be contacted (M3-B7): all blocking reasons, plus non-blocking cautions.
+ */
+export type EligibilityResponse = {
+    /**
+     * Eligible
+     */
+    eligible: boolean;
+    /**
+     * Reasons
+     */
+    reasons: Array<string>;
+    /**
+     * Warnings
+     */
+    warnings: Array<string>;
+};
+
+/**
  * EmailAddressResponse
  *
  * One address of a lead.
@@ -4544,6 +4564,48 @@ export type GetContactHistoryPeoplePersonIdContactHistoryGetResponses = {
 };
 
 export type GetContactHistoryPeoplePersonIdContactHistoryGetResponse = GetContactHistoryPeoplePersonIdContactHistoryGetResponses[keyof GetContactHistoryPeoplePersonIdContactHistoryGetResponses];
+
+export type GetEligibilityPeoplePersonIdEligibilityGetData = {
+    body?: never;
+    path: {
+        /**
+         * Person Id
+         */
+        person_id: string;
+    };
+    query?: never;
+    url: '/people/{person_id}/eligibility';
+};
+
+export type GetEligibilityPeoplePersonIdEligibilityGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * No such lead.
+     */
+    404: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type GetEligibilityPeoplePersonIdEligibilityGetError = GetEligibilityPeoplePersonIdEligibilityGetErrors[keyof GetEligibilityPeoplePersonIdEligibilityGetErrors];
+
+export type GetEligibilityPeoplePersonIdEligibilityGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: EligibilityResponse;
+};
+
+export type GetEligibilityPeoplePersonIdEligibilityGetResponse = GetEligibilityPeoplePersonIdEligibilityGetResponses[keyof GetEligibilityPeoplePersonIdEligibilityGetResponses];
 
 export type ErasePersonPeoplePersonIdErasePostData = {
     body: ErasePersonRequest;

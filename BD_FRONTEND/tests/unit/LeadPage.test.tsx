@@ -37,6 +37,10 @@ vi.mock("@/components/lead/NotesPanel", () => ({ default: () => <p>notes stand-i
 vi.mock("@/components/lead/ContactHistoryPanel", () => ({
   default: () => <p>history stand-in</p>,
 }));
+// The eligibility panel (M3-B7) has its own tests in EligibilityPanel.test.tsx.
+vi.mock("@/components/lead/EligibilityPanel", () => ({
+  default: () => <p>eligibility stand-in</p>,
+}));
 
 const lead = {
   id: "p1",
@@ -118,6 +122,7 @@ describe("LeadPage", () => {
     expect(screen.getByText("flags stand-in")).toBeInTheDocument();
     expect(screen.getByText("notes stand-in")).toBeInTheDocument();
     expect(screen.getByText("history stand-in")).toBeInTheDocument();
+    expect(screen.getByText("eligibility stand-in")).toBeInTheDocument();
     expect(mocks.person).toHaveBeenCalledWith({ path: { person_id: "p1" } });
   });
 
