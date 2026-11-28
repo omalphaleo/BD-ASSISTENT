@@ -2573,3 +2573,21 @@ Status update: Needs input (2026-11-28)
 - Summary: Implemented M3-B5 (lead and company pages: records service, 5 read endpoints, LeadPage, CompanyPage, owner control, timeline) and M3-B6 (erase person: service with cascade counts, admin-only endpoint, two-step erase action, tests that scan every table for leftovers). Permission-matrix rows, openapi.json and client regenerated, docs. ruff, 1579 pytest, tsc, ESLint and 253 Vitest passed.
 - Status update (2026-11-27): Completed. Nothing committed.
 - Status: Completed
+
+## T-144: Import page workflow, same-file re-upload and empty Duplicates page (2026-11-28)
+- Prompt: "Analyze the Import page workflow and explain what happens when I upload a CSV file. If I upload the same file again, it appears to upload successfully, but the Duplicates page remains empty. Explain why this is happening and how duplicate detection is supposed to work. Also, should the Import page display a list of previously uploaded files and their import history? Explain how this should work and when the duplicate records should appear."
+- Summary: Explained the upload steps, the same-file warning (D-109), why a re-upload gives unchanged rows and no pairs, and when pairs appear. Noted that no import history list exists. Nothing changed.
+- Status update (2026-11-28): Completed.
+- Status: Completed
+
+## T-145: Has B6 been completed, and is B7 complete once Developer A is merged (2026-11-28)
+- Prompt: "Has B6 been completed? Is B7 considered complete once I merge Developer A's code?"
+- Summary: B6 is completed and verified; B7 is not built and needs A's eligibility service merged first, then its own implementation. Nothing changed.
+- Status update (2026-11-28): Completed.
+- Status: Completed
+
+## T-146: Rename lead AssignOwner schemas to AssignLeadOwner (2026-11-28)
+- Prompt: "Rename AssignOwnerRequest to AssignLeadOwnerRequest and AssignOwnerResponse to AssignLeadOwnerResponse in BD_BACKEND/app/leads/record_schemas.py and BD_BACKEND/app/leads/people_api.py only. Do not touch BulkAssignOwnerRequest. Do not touch app/imports. Don't commit anything." Then a follow-up: rename in the same two files only, then update the frontend files that use the lead assign types, and regenerate openapi.json and the client (never by hand); if Docker cannot be run, stop after the rename and give the commands. Do not commit.
+- Summary: Renamed the lead schemas to AssignLeadOwnerRequest and AssignLeadOwnerResponse in leads/record_schemas.py and leads/people_api.py only (BulkAssignOwnerRequest and app/imports untouched). No frontend source used the names. Rebuilt the api image, regenerated openapi.json and the client; check:api, tsc, ESLint and Vitest pass; ruff and 1749 pytest pass except two pre-existing merge problems reported to the user (test_m3_scaffold.py syntax error, test_eligibility_imports.py lane rule vs erasure imports).
+- Status update (2026-11-28): Completed. Nothing committed.
+- Status: Completed
