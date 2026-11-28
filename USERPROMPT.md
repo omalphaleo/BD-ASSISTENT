@@ -2600,5 +2600,18 @@ Status update: Needs input (2026-11-28)
 
 ## T-148: Analyze the full project code with Developer A merged (2026-11-28)
 - Prompt: "analyze fully project code dev a code is also merged with mine"
-- Summary: In progress.
-- Status: In progress
+- Summary: Read-only analysis of the merged project (lanes A and B). check.sh passes (1759 pytest, 1 xfail, 313 Vitest). Findings reported: the import field-registry drift (8 keys row_fields.py reads that the registry cannot produce), B6 mapping tables unused by ingest, placeholder pages for M4/M5, M3-B7 pending. No code changed.
+- Status update (2026-11-29): Completed.
+- Status: Completed
+
+## T-149: Can we proceed with M3-B7, verify dependencies and give the plan (2026-11-29)
+- Prompt: "can you check whether we can proceed with M3-B7? Verify all its dependencies and prerequisites first. If everything is ready, provide the implementation plan in the chat section here . If anything is missing, explain what needs to be completed before starting."
+- Summary: Verified A1 to A6 are merged to main (PR 10) and B1 to B6 are not yet; the eligibility service is present. Gave the three-part plan in chat. Nothing changed.
+- Status update (2026-11-29): Completed.
+- Status: Completed
+
+## T-150: Implement M3-B7 Part 1, the eligibility panel (2026-11-29)
+- Prompt: "Stay on m3/dev-b. Do M3-B7 Part 1 only (eligibility panel): new app/compliance/eligibility_api.py with GET /people/{person_id}/eligibility (VIEW_ALL_LEADS, read-only, no audit event), response model in compliance_schemas.py, one include_router line in main.py, the permission-matrix row, the EligibilityPanel on LeadPage, wording in lib/lead/eligibility.ts, backend and frontend tests, docs. Import rules: compliance may import only leads.models and leads.engagement. Do not import from people_api.py. Then regenerate openapi.json and the client, and run the checks. Don't commit anything. Part 2 (the Playwright demo journey) comes later as its own step; do not start it."
+- Summary: Implemented M3-B7 Part 1: compliance/eligibility_api.py (GET /people/{id}/eligibility, VIEW_ALL_LEADS, read-only, no audit), EligibilityResponse (code strings so the W2 schema file imports nothing from W1), main.py router line, permission-matrix row, EligibilityPanel on LeadPage, lib/lead/eligibility.ts, backend and frontend tests, docs. openapi.json and the client regenerated. scripts/check.sh passed (1767 pytest, 1 xfail, 319 Vitest). Part 2 (Playwright) not started.
+- Status update (2026-11-29): Completed. Nothing committed.
+- Status: Completed
