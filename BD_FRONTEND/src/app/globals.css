@@ -274,6 +274,26 @@ body {
   border-color: var(--accent);
 }
 
+/* Label and value pairs of the lead and company pages (M3-B5). */
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 16px;
+}
+
+.facts dt {
+  font-weight: 600;
+}
+
+.facts dd {
+  margin: 0;
+}
+
+/* Neutral heads-up (M3-B4 same-account note): informs, is not an error. */
+.notice-info {
+  border-color: var(--accent);
+}
+
 .data-table {
   width: 100%;
   border-collapse: collapse;

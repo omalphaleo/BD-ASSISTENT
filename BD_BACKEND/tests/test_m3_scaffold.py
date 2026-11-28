@@ -41,15 +41,16 @@ ROUTERS = [
 
 
 # Routers whose endpoints are built; a router leaves the "still empty" check when its task lands
-# (search_api: M3-A2, segments_api: M3-A4).
-ROUTERS_WITH_ENDPOINTS = {search_api, segments_api}
+# (search_api: M3-A2, segments_api: M3-A4, opt_outs_api: M3-B1, people_api: M3-B2,
+# companies_api: M3-B5).
+ROUTERS_WITH_ENDPOINTS = {search_api, segments_api, opt_outs_api, people_api, companies_api}
 
 
 @pytest.mark.parametrize(("module", "prefix", "tag", "main_name"), ROUTERS)
 def test_m3_router_is_empty_prefixed_and_mounted(
     module: object, prefix: str, tag: str, main_name: str
 ) -> None:
-    """Each M3 router has its prefix and tag, is imported by main.py, and is empty until built."""
+    """Each M3 router has its prefix and tag and is imported by main.py; unbuilt ones are empty."""
     router = module.router  # type: ignore[attr-defined]
     assert isinstance(router, APIRouter)
     assert router.prefix == prefix

@@ -2481,3 +2481,149 @@ Status: Needs input
 
 Summary: Found no task named M3-A7 in m3.md (W1 ends at M3-A6; the only A7 is M2-A7); asked the user what M3-A7 should be before planning.
 Status update: Needs input (2026-11-28)
+
+## T-129: Explain M3-A1 and M3-B1 fully (2026-11-27, backfilled)
+- Prompt: "Explain what M3-A1 and M3-B1 are explain in the chat fully both tasks"
+- Summary: Explained both tasks in chat. Nothing changed.
+- Status update (2026-11-27): Completed.
+- Status: Completed
+
+## T-130: Delete only the rows of industry_mappings (2026-11-27, backfilled)
+- Prompt: "SELECT source_name, standard_industry, naics_sector FROM industry_mappings ORDER BY source_name; this is the query i run , i want to delete only the data which has inside it , only the data not the table"
+- Summary: Explained DELETE FROM versus TRUNCATE and DROP, with a transaction example. Nothing changed.
+- Status update (2026-11-27): Completed.
+- Status: Completed
+
+## T-131: What does seed_reference_data.py do (2026-11-27, backfilled)
+- Prompt: "c:\Users\srustib\BD-ASSISTENT\BD_BACKEND\app\leads\seed_reference_data.py what does this file do"
+- Summary: Explained the idempotent seed of industry and state mappings. Nothing changed.
+- Status update (2026-11-27): Completed.
+- Status: Completed
+
+## T-132: What the Duplicates page does and why it is admin-only (2026-11-27, backfilled)
+- Prompt: "[screenshot of the Duplicates page] what this page does and this is only in the admin screen not in the rep one"
+- Summary: Explained the Duplicates screen and the REVIEW_DUPLICATES role rule. Nothing changed.
+- Status update (2026-11-27): Completed.
+- Status: Completed
+
+## T-133: When is a pair flagged as a duplicate (2026-11-27, backfilled)
+- Prompt: "it is only when gmail is different or , first name is diff but gmail is same then"
+- Summary: Explained the matching rules in matching.py: same email is a certain match; first name, last name and company domain together make a possible duplicate. Nothing changed.
+- Status update (2026-11-27): Completed.
+- Status: Completed
+
+## T-134: What does M3-B1 do (2026-11-27, backfilled)
+- Prompt: "what does m3-b1 does"
+- Summary: Explained M3-B1 (opt-out service, API and page). Nothing changed.
+- Status update (2026-11-27): Completed.
+- Status: Completed
+
+## T-135: Implement M3-B1 opt-outs (2026-11-27)
+- Prompt: "ok implement b1"
+- Summary: Read the B6 service, API, schema and test patterns and designed the opt-out service, schemas and three endpoints. Could not write `app/compliance/opt_outs.py`, `compliance_schemas.py` or `opt_outs_api.py`: edits under `app/compliance/` are denied by the permission settings again. No M3-B1 file was created.
+- Follow-up prompts: "b1 is completed?" (answered: not yet, blocked) and "try now" (deny rule lifted).
+- Follow-up result: Implemented M3-B1: `opt_outs.py`, `compliance_schemas.py`, 3 `/opt-outs` endpoints, tests (service and API), permission-matrix route rows, `openapi.json` and client regenerated, Opt-outs page with filters, add and remove, Vitest tests, docs. ruff, 1487 pytest, tsc, ESLint and 190 Vitest passed.
+- Status update (2026-11-27): Completed. Nothing committed.
+- Status: Completed
+
+## T-136: Start M3-B2, what is it about (2026-11-27, backfilled)
+- Prompt: "start m3-b2 what is that about?"
+- Summary: Explained M3-B2 (status flags: service, endpoints on /people, flags control). Nothing changed.
+- Status update (2026-11-27): Completed.
+- Status: Completed
+
+## T-137: Implement M3-B2 status flags (2026-11-27)
+- Prompt: "do with that"
+- Summary: Implemented M3-B2: `flags.py`, `record_schemas.py`, 3 `/people/{id}/flags` endpoints (set, clear, list) with timeline and audit events, tests, permission-matrix rows, `openapi.json` and client regenerated, standalone FlagsControl with Vitest tests, docs. ruff, 1507 pytest, tsc, ESLint and 198 Vitest passed.
+- Status update (2026-11-27): Completed. Nothing committed.
+- Status: Completed
+
+## T-138: Start M3-B3, what is it about (2026-11-27, backfilled)
+- Prompt: "start m3-b3 what is that about?"
+- Summary: Explained M3-B3 (assignment service, unassigned list, bulk assign). Nothing changed.
+- Status update (2026-11-27): Completed.
+- Status: Completed
+
+## T-139: Which milestone has email composition and review (2026-11-27, backfilled)
+- Prompt: "In which milestone will email composition (AI-generated email sequences) and email review/approval be implemented?"
+- Summary: Answered from docs/plan.md: M4 (drafting, validators, review queue, campaign wizard). Nothing changed.
+- Status update (2026-11-27): Completed.
+- Status: Completed
+
+## T-140: Implement M3-B3 and M3-B4 (2026-11-27)
+- Prompt: "start with b3 and b4"
+- Summary: Implemented M3-B3 (assignment service, unassigned list, single and bulk assign, Unassigned screen) and M3-B4 (notes, contact history, same-account note, notes and history panels). 7 new /people endpoints, tests, permission-matrix rows, openapi.json and client regenerated, docs. ruff, 1547 pytest, tsc, ESLint and 226 Vitest passed.
+- Status update (2026-11-27): Completed. Nothing committed.
+- Status: Completed
+
+## T-141: What do M3-B5 and M3-B6 do (2026-11-27, backfilled)
+- Prompt: "what b5 and b6 do?"
+- Summary: Explained M3-B5 (lead and company pages) and M3-B6 (erase person). Nothing changed.
+- Status update (2026-11-27): Completed.
+- Status: Completed
+
+## T-142: Are B5 and B6 independent of Developer A (2026-11-27, backfilled)
+- Prompt: "are these both are independent of dev a?"
+- Summary: Confirmed both are independent of lane A; only M3-B7 needs A's eligibility service. Nothing changed.
+- Status update (2026-11-27): Completed.
+- Status: Completed
+
+## T-143: Implement M3-B5 and M3-B6 (2026-11-27)
+- Prompt: "start with b5 and b6"
+- Summary: Implemented M3-B5 (lead and company pages: records service, 5 read endpoints, LeadPage, CompanyPage, owner control, timeline) and M3-B6 (erase person: service with cascade counts, admin-only endpoint, two-step erase action, tests that scan every table for leftovers). Permission-matrix rows, openapi.json and client regenerated, docs. ruff, 1579 pytest, tsc, ESLint and 253 Vitest passed.
+- Status update (2026-11-27): Completed. Nothing committed.
+- Status: Completed
+
+## T-144: Import page workflow, same-file re-upload and empty Duplicates page (2026-11-28)
+- Prompt: "Analyze the Import page workflow and explain what happens when I upload a CSV file. If I upload the same file again, it appears to upload successfully, but the Duplicates page remains empty. Explain why this is happening and how duplicate detection is supposed to work. Also, should the Import page display a list of previously uploaded files and their import history? Explain how this should work and when the duplicate records should appear."
+- Summary: Explained the upload steps, the same-file warning (D-109), why a re-upload gives unchanged rows and no pairs, and when pairs appear. Noted that no import history list exists. Nothing changed.
+- Status update (2026-11-28): Completed.
+- Status: Completed
+
+## T-145: Has B6 been completed, and is B7 complete once Developer A is merged (2026-11-28)
+- Prompt: "Has B6 been completed? Is B7 considered complete once I merge Developer A's code?"
+- Summary: B6 is completed and verified; B7 is not built and needs A's eligibility service merged first, then its own implementation. Nothing changed.
+- Status update (2026-11-28): Completed.
+- Status: Completed
+
+## T-146: Rename lead AssignOwner schemas to AssignLeadOwner (2026-11-28)
+- Prompt: "Rename AssignOwnerRequest to AssignLeadOwnerRequest and AssignOwnerResponse to AssignLeadOwnerResponse in BD_BACKEND/app/leads/record_schemas.py and BD_BACKEND/app/leads/people_api.py only. Do not touch BulkAssignOwnerRequest. Do not touch app/imports. Don't commit anything." Then a follow-up: rename in the same two files only, then update the frontend files that use the lead assign types, and regenerate openapi.json and the client (never by hand); if Docker cannot be run, stop after the rename and give the commands. Do not commit.
+- Summary: Renamed the lead schemas to AssignLeadOwnerRequest and AssignLeadOwnerResponse in leads/record_schemas.py and leads/people_api.py only (BulkAssignOwnerRequest and app/imports untouched). No frontend source used the names. Rebuilt the api image, regenerated openapi.json and the client; check:api, tsc, ESLint and Vitest pass; ruff and 1749 pytest pass except two pre-existing merge problems reported to the user (test_m3_scaffold.py syntax error, test_eligibility_imports.py lane rule vs erasure imports).
+- Status update (2026-11-28): Completed. Nothing committed.
+- Status: Completed
+
+## T-147: Move erase-person route to compliance/erasure_api.py (2026-11-28)
+- Prompt: "A approved this change to main.py. Fix the import-rule failure by moving the erase-person route: create app/compliance/erasure_api.py with its own APIRouter (prefix /people, a tag for erasure) and move POST /people/{person_id}/erase into it unchanged; remove that endpoint and the erasure / compliance_schemas imports from people_api.py; add one include_router line in main.py. The new file may import only core, audit, db, compliance modules, and from leads only models and engagement; nothing from people_api.py (copy any helper). Update filedescription.md and FILE_STRUCTURE.md. Run the eligibility-imports, module-dependencies, erase-person, permission-matrix and scaffold tests, regenerate openapi.json and the client, run the checks. Don't commit anything."
+- Summary: Moved POST /people/{person_id}/erase unchanged into the new app/compliance/erasure_api.py (prefix /people, tag erasure), removed it and the compliance imports from leads/people_api.py, mounted the router in main.py, added the file to the lane-isolation list, updated filedescription.md, FILE_STRUCTURE.md and m3.md. openapi.json differs by the tag only; the client is unchanged. scripts/check.sh passed (ruff, pytest, tsc, ESLint, 313 Vitest).
+- Status update (2026-11-28): Completed. Nothing committed.
+- Status: Completed
+
+## T-148: Analyze the full project code with Developer A merged (2026-11-28)
+- Prompt: "analyze fully project code dev a code is also merged with mine"
+- Summary: Read-only analysis of the merged project (lanes A and B). check.sh passes (1759 pytest, 1 xfail, 313 Vitest). Findings reported: the import field-registry drift (8 keys row_fields.py reads that the registry cannot produce), B6 mapping tables unused by ingest, placeholder pages for M4/M5, M3-B7 pending. No code changed.
+- Status update (2026-11-29): Completed.
+- Status: Completed
+
+## T-149: Can we proceed with M3-B7, verify dependencies and give the plan (2026-11-29)
+- Prompt: "can you check whether we can proceed with M3-B7? Verify all its dependencies and prerequisites first. If everything is ready, provide the implementation plan in the chat section here . If anything is missing, explain what needs to be completed before starting."
+- Summary: Verified A1 to A6 are merged to main (PR 10) and B1 to B6 are not yet; the eligibility service is present. Gave the three-part plan in chat. Nothing changed.
+- Status update (2026-11-29): Completed.
+- Status: Completed
+
+## T-150: Implement M3-B7 Part 1, the eligibility panel (2026-11-29)
+- Prompt: "Stay on m3/dev-b. Do M3-B7 Part 1 only (eligibility panel): new app/compliance/eligibility_api.py with GET /people/{person_id}/eligibility (VIEW_ALL_LEADS, read-only, no audit event), response model in compliance_schemas.py, one include_router line in main.py, the permission-matrix row, the EligibilityPanel on LeadPage, wording in lib/lead/eligibility.ts, backend and frontend tests, docs. Import rules: compliance may import only leads.models and leads.engagement. Do not import from people_api.py. Then regenerate openapi.json and the client, and run the checks. Don't commit anything. Part 2 (the Playwright demo journey) comes later as its own step; do not start it."
+- Summary: Implemented M3-B7 Part 1: compliance/eligibility_api.py (GET /people/{id}/eligibility, VIEW_ALL_LEADS, read-only, no audit), EligibilityResponse (code strings so the W2 schema file imports nothing from W1), main.py router line, permission-matrix row, EligibilityPanel on LeadPage, lib/lead/eligibility.ts, backend and frontend tests, docs. openapi.json and the client regenerated. scripts/check.sh passed (1767 pytest, 1 xfail, 319 Vitest). Part 2 (Playwright) not started.
+- Status update (2026-11-29): Completed. Nothing committed.
+- Status: Completed
+
+## T-151: Refresh the eligibility panel when a flag changes (2026-11-29)
+- Prompt: "Fix the stale eligibility panel: make FlagsControl call an onChange callback after a flag is set or cleared, and have LeadPage reload EligibilityPanel when it fires (the same way it already does for the owner change). Add a Vitest case: setting the Qualified flag makes the panel ask the server again. Don't commit anything."
+- Summary: FlagsControl now takes an optional onChange callback fired after a flag is set or cleared; LeadPage bumps the EligibilityPanel reload key from it (and from the owner change). New Vitest case LeadPageEligibility.test.tsx: setting Qualified makes the panel ask again. Docs updated. Nothing committed.
+- Status update (2026-11-29): Completed.
+- Status: Completed
+
+## T-152: M3-B7 Part 2, the Playwright demo journey (2026-11-29)
+- Prompt: "Stay on m3/dev-b. Do M3-B7 Part 2: tests/e2e/demo-journey.spec.ts, copying the pattern of import-journey.spec.ts. Steps: log in as the admin, import a small synthetic CSV with unique emails per run, search and filter, save a segment, open a lead, check the eligibility panel, set a flag and check the panel updates, assign an owner, export the CSV, erase the lead. Skip the natural-language step: there is no way to switch on the fake AI. Read A's search components for the real button labels first. Only add the spec file and docs; change no app code. Then tell me the exact commands to run it, and don't commit anything."
+- Summary: Added tests/e2e/demo-journey.spec.ts (import, search and filter, segment, export, lead page, eligibility panel, Qualified flag, owner, erase), written from A's and B's real component labels. tsc, ESLint and playwright --list pass; the journey itself was not run (needs the stack, worker and E2E admin). No app code changed. Docs updated.
+- Status update (2026-11-29): Completed (spec written, not run). Nothing committed.
+- Status: Completed

@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { ChangeUserRoleUsersUserIdPatchData, ChangeUserRoleUsersUserIdPatchErrors, ChangeUserRoleUsersUserIdPatchResponses, ChooseWorksheetImportsImportIdWorksheetPostData, ChooseWorksheetImportsImportIdWorksheetPostErrors, ChooseWorksheetImportsImportIdWorksheetPostResponses, CreateIndustryMappingReferenceMappingsIndustriesPostData, CreateIndustryMappingReferenceMappingsIndustriesPostErrors, CreateIndustryMappingReferenceMappingsIndustriesPostResponses, CreateSegmentSegmentsPostData, CreateSegmentSegmentsPostErrors, CreateSegmentSegmentsPostResponses, CreateSourceProfileSourceProfilesPostData, CreateSourceProfileSourceProfilesPostErrors, CreateSourceProfileSourceProfilesPostResponses, CreateStateMappingReferenceMappingsStatesPostData, CreateStateMappingReferenceMappingsStatesPostErrors, CreateStateMappingReferenceMappingsStatesPostResponses, CreateUserUsersPostData, CreateUserUsersPostErrors, CreateUserUsersPostResponses, DeactivateUserUsersUserIdDeactivatePostData, DeactivateUserUsersUserIdDeactivatePostErrors, DeactivateUserUsersUserIdDeactivatePostResponses, DeleteSegmentSegmentsSegmentIdDeleteData, DeleteSegmentSegmentsSegmentIdDeleteErrors, DeleteSegmentSegmentsSegmentIdDeleteResponses, DiscardQuarantineRecordQuarantineRecordIdDiscardPostData, DiscardQuarantineRecordQuarantineRecordIdDiscardPostErrors, DiscardQuarantineRecordQuarantineRecordIdDiscardPostResponses, DownloadChangesImportsImportIdDownloadChangesCsvGetData, DownloadChangesImportsImportIdDownloadChangesCsvGetErrors, DownloadChangesImportsImportIdDownloadChangesCsvGetResponses, DownloadFailedRowsImportsImportIdDownloadFailedRowsCsvGetData, DownloadFailedRowsImportsImportIdDownloadFailedRowsCsvGetErrors, DownloadFailedRowsImportsImportIdDownloadFailedRowsCsvGetResponses, EditSourceProfileSourceProfilesProfileIdPatchData, EditSourceProfileSourceProfilesProfileIdPatchErrors, EditSourceProfileSourceProfilesProfileIdPatchResponses, ExportLeadsSearchLeadsExportCsvPostData, ExportLeadsSearchLeadsExportCsvPostErrors, ExportLeadsSearchLeadsExportCsvPostResponses, FixQuarantineRecordQuarantineRecordIdPatchData, FixQuarantineRecordQuarantineRecordIdPatchErrors, FixQuarantineRecordQuarantineRecordIdPatchResponses, GetAssignableUsersImportsAssignableUsersGetData, GetAssignableUsersImportsAssignableUsersGetErrors, GetAssignableUsersImportsAssignableUsersGetResponses, GetDuplicateDuplicatesCandidateIdGetData, GetDuplicateDuplicatesCandidateIdGetErrors, GetDuplicateDuplicatesCandidateIdGetResponses, GetFilterOptionsSearchFilterOptionsGetData, GetFilterOptionsSearchFilterOptionsGetErrors, GetFilterOptionsSearchFilterOptionsGetResponses, GetImportChangesImportsImportIdChangesGetData, GetImportChangesImportsImportIdChangesGetErrors, GetImportChangesImportsImportIdChangesGetResponses, GetImportProgressImportsImportIdProgressGetData, GetImportProgressImportsImportIdProgressGetErrors, GetImportProgressImportsImportIdProgressGetResponses, GetImportReportImportsImportIdReportGetData, GetImportReportImportsImportIdReportGetErrors, GetImportReportImportsImportIdReportGetResponses, GetImportStatusImportsImportIdGetData, GetImportStatusImportsImportIdGetErrors, GetImportStatusImportsImportIdGetResponses, GetQuarantineRecordQuarantineRecordIdGetData, GetQuarantineRecordQuarantineRecordIdGetErrors, GetQuarantineRecordQuarantineRecordIdGetResponses, GetUnmatchedOwnersImportsImportIdUnmatchedOwnersGetData, GetUnmatchedOwnersImportsImportIdUnmatchedOwnersGetErrors, GetUnmatchedOwnersImportsImportIdUnmatchedOwnersGetResponses, HealthHealthGetData, HealthHealthGetResponses, InterpretNlQuerySearchNlInterpretPostData, InterpretNlQuerySearchNlInterpretPostErrors, InterpretNlQuerySearchNlInterpretPostResponses, ListDuplicatesDuplicatesGetData, ListDuplicatesDuplicatesGetErrors, ListDuplicatesDuplicatesGetResponses, ListIndustryMappingsReferenceMappingsIndustriesGetData, ListIndustryMappingsReferenceMappingsIndustriesGetErrors, ListIndustryMappingsReferenceMappingsIndustriesGetResponses, ListProfileOptionsImportsProfilesGetData, ListProfileOptionsImportsProfilesGetErrors, ListProfileOptionsImportsProfilesGetResponses, ListQuarantineQuarantineGetData, ListQuarantineQuarantineGetErrors, ListQuarantineQuarantineGetResponses, ListSegmentsSegmentsGetData, ListSegmentsSegmentsGetErrors, ListSegmentsSegmentsGetResponses, ListSourceProfilesSourceProfilesGetData, ListSourceProfilesSourceProfilesGetErrors, ListSourceProfilesSourceProfilesGetResponses, ListStateMappingsReferenceMappingsStatesGetData, ListStateMappingsReferenceMappingsStatesGetErrors, ListStateMappingsReferenceMappingsStatesGetResponses, ListTargetFieldsImportsTargetFieldsGetData, ListTargetFieldsImportsTargetFieldsGetErrors, ListTargetFieldsImportsTargetFieldsGetResponses, ListUsersUsersGetData, ListUsersUsersGetErrors, ListUsersUsersGetResponses, LoginAuthLoginPostData, LoginAuthLoginPostErrors, LoginAuthLoginPostResponses, LogoutAuthLogoutPostData, LogoutAuthLogoutPostErrors, LogoutAuthLogoutPostResponses, MarkNotDuplicateDuplicatesCandidateIdNotDuplicatePostData, MarkNotDuplicateDuplicatesCandidateIdNotDuplicatePostErrors, MarkNotDuplicateDuplicatesCandidateIdNotDuplicatePostResponses, MeAuthMeGetData, MeAuthMeGetErrors, MeAuthMeGetResponses, MergeDuplicateDuplicatesCandidateIdMergePostData, MergeDuplicateDuplicatesCandidateIdMergePostErrors, MergeDuplicateDuplicatesCandidateIdMergePostResponses, MyProfileUsersMeGetData, MyProfileUsersMeGetErrors, MyProfileUsersMeGetResponses, PostAssignOwnerImportsImportIdAssignOwnerPostData, PostAssignOwnerImportsImportIdAssignOwnerPostErrors, PostAssignOwnerImportsImportIdAssignOwnerPostResponses, PutMappingImportsImportIdMappingPutData, PutMappingImportsImportIdMappingPutErrors, PutMappingImportsImportIdMappingPutResponses, ReactivateUserUsersUserIdReactivatePostData, ReactivateUserUsersUserIdReactivatePostErrors, ReactivateUserUsersUserIdReactivatePostResponses, ReadEstimateImportsImportIdEstimateGetData, ReadEstimateImportsImportIdEstimateGetErrors, ReadEstimateImportsImportIdEstimateGetResponses, ReadMappingImportsImportIdMappingGetData, ReadMappingImportsImportIdMappingGetErrors, ReadMappingImportsImportIdMappingGetResponses, ReadPreviewImportsImportIdPreviewGetData, ReadPreviewImportsImportIdPreviewGetErrors, ReadPreviewImportsImportIdPreviewGetResponses, ReadSourceProfileSourceProfilesProfileIdGetData, ReadSourceProfileSourceProfilesProfileIdGetErrors, ReadSourceProfileSourceProfilesProfileIdGetResponses, ReleaseQuarantineRecordQuarantineRecordIdReleasePostData, ReleaseQuarantineRecordQuarantineRecordIdReleasePostErrors, ReleaseQuarantineRecordQuarantineRecordIdReleasePostResponses, RemoveSourceProfileColumnsSourceProfilesProfileIdRemoveColumnsPostData, RemoveSourceProfileColumnsSourceProfilesProfileIdRemoveColumnsPostErrors, RemoveSourceProfileColumnsSourceProfilesProfileIdRemoveColumnsPostResponses, SaveAsProfileDefaultImportsImportIdMappingSaveAsDefaultPostData, SaveAsProfileDefaultImportsImportIdMappingSaveAsDefaultPostErrors, SaveAsProfileDefaultImportsImportIdMappingSaveAsDefaultPostResponses, SearchLeadsSearchLeadsPostData, SearchLeadsSearchLeadsPostErrors, SearchLeadsSearchLeadsPostResponses, SetImportProfileImportsImportIdProfilePutData, SetImportProfileImportsImportIdProfilePutErrors, SetImportProfileImportsImportIdProfilePutResponses, StartImportProcessingImportsImportIdStartPostData, StartImportProcessingImportsImportIdStartPostErrors, StartImportProcessingImportsImportIdStartPostResponses, UpdateIndustryMappingReferenceMappingsIndustriesMappingIdPatchData, UpdateIndustryMappingReferenceMappingsIndustriesMappingIdPatchErrors, UpdateIndustryMappingReferenceMappingsIndustriesMappingIdPatchResponses, UpdateSegmentSegmentsSegmentIdPatchData, UpdateSegmentSegmentsSegmentIdPatchErrors, UpdateSegmentSegmentsSegmentIdPatchResponses, UpdateStateMappingReferenceMappingsStatesMappingIdPatchData, UpdateStateMappingReferenceMappingsStatesMappingIdPatchErrors, UpdateStateMappingReferenceMappingsStatesMappingIdPatchResponses, UploadImportFileImportsUploadPostData, UploadImportFileImportsUploadPostErrors, UploadImportFileImportsUploadPostResponses } from './types.gen';
+import type { AddNotePeoplePersonIdNotesPostData, AddNotePeoplePersonIdNotesPostErrors, AddNotePeoplePersonIdNotesPostResponses, AddOptOutOptOutsPostData, AddOptOutOptOutsPostErrors, AddOptOutOptOutsPostResponses, AssignOwnerInBulkPeopleOwnerPostData, AssignOwnerInBulkPeopleOwnerPostErrors, AssignOwnerInBulkPeopleOwnerPostResponses, AssignOwnerPeoplePersonIdOwnerPostData, AssignOwnerPeoplePersonIdOwnerPostErrors, AssignOwnerPeoplePersonIdOwnerPostResponses, ChangeUserRoleUsersUserIdPatchData, ChangeUserRoleUsersUserIdPatchErrors, ChangeUserRoleUsersUserIdPatchResponses, ChooseWorksheetImportsImportIdWorksheetPostData, ChooseWorksheetImportsImportIdWorksheetPostErrors, ChooseWorksheetImportsImportIdWorksheetPostResponses, ClearFlagPeoplePersonIdFlagsFlagTypeDeleteData, ClearFlagPeoplePersonIdFlagsFlagTypeDeleteErrors, ClearFlagPeoplePersonIdFlagsFlagTypeDeleteResponses, CreateIndustryMappingReferenceMappingsIndustriesPostData, CreateIndustryMappingReferenceMappingsIndustriesPostErrors, CreateIndustryMappingReferenceMappingsIndustriesPostResponses, CreateSegmentSegmentsPostData, CreateSegmentSegmentsPostErrors, CreateSegmentSegmentsPostResponses, CreateSourceProfileSourceProfilesPostData, CreateSourceProfileSourceProfilesPostErrors, CreateSourceProfileSourceProfilesPostResponses, CreateStateMappingReferenceMappingsStatesPostData, CreateStateMappingReferenceMappingsStatesPostErrors, CreateStateMappingReferenceMappingsStatesPostResponses, CreateUserUsersPostData, CreateUserUsersPostErrors, CreateUserUsersPostResponses, DeactivateUserUsersUserIdDeactivatePostData, DeactivateUserUsersUserIdDeactivatePostErrors, DeactivateUserUsersUserIdDeactivatePostResponses, DeleteSegmentSegmentsSegmentIdDeleteData, DeleteSegmentSegmentsSegmentIdDeleteErrors, DeleteSegmentSegmentsSegmentIdDeleteResponses, DiscardQuarantineRecordQuarantineRecordIdDiscardPostData, DiscardQuarantineRecordQuarantineRecordIdDiscardPostErrors, DiscardQuarantineRecordQuarantineRecordIdDiscardPostResponses, DownloadChangesImportsImportIdDownloadChangesCsvGetData, DownloadChangesImportsImportIdDownloadChangesCsvGetErrors, DownloadChangesImportsImportIdDownloadChangesCsvGetResponses, DownloadFailedRowsImportsImportIdDownloadFailedRowsCsvGetData, DownloadFailedRowsImportsImportIdDownloadFailedRowsCsvGetErrors, DownloadFailedRowsImportsImportIdDownloadFailedRowsCsvGetResponses, EditSourceProfileSourceProfilesProfileIdPatchData, EditSourceProfileSourceProfilesProfileIdPatchErrors, EditSourceProfileSourceProfilesProfileIdPatchResponses, ErasePersonPeoplePersonIdErasePostData, ErasePersonPeoplePersonIdErasePostErrors, ErasePersonPeoplePersonIdErasePostResponses, ExportLeadsSearchLeadsExportCsvPostData, ExportLeadsSearchLeadsExportCsvPostErrors, ExportLeadsSearchLeadsExportCsvPostResponses, FixQuarantineRecordQuarantineRecordIdPatchData, FixQuarantineRecordQuarantineRecordIdPatchErrors, FixQuarantineRecordQuarantineRecordIdPatchResponses, GetAssignableUsersImportsAssignableUsersGetData, GetAssignableUsersImportsAssignableUsersGetErrors, GetAssignableUsersImportsAssignableUsersGetResponses, GetCompanyCompaniesCompanyIdGetData, GetCompanyCompaniesCompanyIdGetErrors, GetCompanyCompaniesCompanyIdGetResponses, GetContactHistoryPeoplePersonIdContactHistoryGetData, GetContactHistoryPeoplePersonIdContactHistoryGetErrors, GetContactHistoryPeoplePersonIdContactHistoryGetResponses, GetDuplicateDuplicatesCandidateIdGetData, GetDuplicateDuplicatesCandidateIdGetErrors, GetDuplicateDuplicatesCandidateIdGetResponses, GetEligibilityPeoplePersonIdEligibilityGetData, GetEligibilityPeoplePersonIdEligibilityGetErrors, GetEligibilityPeoplePersonIdEligibilityGetResponses, GetFilterOptionsSearchFilterOptionsGetData, GetFilterOptionsSearchFilterOptionsGetErrors, GetFilterOptionsSearchFilterOptionsGetResponses, GetImportChangesImportsImportIdChangesGetData, GetImportChangesImportsImportIdChangesGetErrors, GetImportChangesImportsImportIdChangesGetResponses, GetImportProgressImportsImportIdProgressGetData, GetImportProgressImportsImportIdProgressGetErrors, GetImportProgressImportsImportIdProgressGetResponses, GetImportReportImportsImportIdReportGetData, GetImportReportImportsImportIdReportGetErrors, GetImportReportImportsImportIdReportGetResponses, GetImportStatusImportsImportIdGetData, GetImportStatusImportsImportIdGetErrors, GetImportStatusImportsImportIdGetResponses, GetPersonPeoplePersonIdGetData, GetPersonPeoplePersonIdGetErrors, GetPersonPeoplePersonIdGetResponses, GetQuarantineRecordQuarantineRecordIdGetData, GetQuarantineRecordQuarantineRecordIdGetErrors, GetQuarantineRecordQuarantineRecordIdGetResponses, GetSameAccountNotePeoplePersonIdSameAccountGetData, GetSameAccountNotePeoplePersonIdSameAccountGetErrors, GetSameAccountNotePeoplePersonIdSameAccountGetResponses, GetTimelinePeoplePersonIdTimelineGetData, GetTimelinePeoplePersonIdTimelineGetErrors, GetTimelinePeoplePersonIdTimelineGetResponses, GetUnmatchedOwnersImportsImportIdUnmatchedOwnersGetData, GetUnmatchedOwnersImportsImportIdUnmatchedOwnersGetErrors, GetUnmatchedOwnersImportsImportIdUnmatchedOwnersGetResponses, HealthHealthGetData, HealthHealthGetResponses, InterpretNlQuerySearchNlInterpretPostData, InterpretNlQuerySearchNlInterpretPostErrors, InterpretNlQuerySearchNlInterpretPostResponses, ListCompanyPeopleCompaniesCompanyIdPeopleGetData, ListCompanyPeopleCompaniesCompanyIdPeopleGetErrors, ListCompanyPeopleCompaniesCompanyIdPeopleGetResponses, ListDuplicatesDuplicatesGetData, ListDuplicatesDuplicatesGetErrors, ListDuplicatesDuplicatesGetResponses, ListFlagsPeoplePersonIdFlagsGetData, ListFlagsPeoplePersonIdFlagsGetErrors, ListFlagsPeoplePersonIdFlagsGetResponses, ListIndustryMappingsReferenceMappingsIndustriesGetData, ListIndustryMappingsReferenceMappingsIndustriesGetErrors, ListIndustryMappingsReferenceMappingsIndustriesGetResponses, ListNotesPeoplePersonIdNotesGetData, ListNotesPeoplePersonIdNotesGetErrors, ListNotesPeoplePersonIdNotesGetResponses, ListOptOutsOptOutsGetData, ListOptOutsOptOutsGetErrors, ListOptOutsOptOutsGetResponses, ListProfileOptionsImportsProfilesGetData, ListProfileOptionsImportsProfilesGetErrors, ListProfileOptionsImportsProfilesGetResponses, ListQuarantineQuarantineGetData, ListQuarantineQuarantineGetErrors, ListQuarantineQuarantineGetResponses, ListSegmentsSegmentsGetData, ListSegmentsSegmentsGetErrors, ListSegmentsSegmentsGetResponses, ListSourceProfilesSourceProfilesGetData, ListSourceProfilesSourceProfilesGetErrors, ListSourceProfilesSourceProfilesGetResponses, ListStateMappingsReferenceMappingsStatesGetData, ListStateMappingsReferenceMappingsStatesGetErrors, ListStateMappingsReferenceMappingsStatesGetResponses, ListTargetFieldsImportsTargetFieldsGetData, ListTargetFieldsImportsTargetFieldsGetErrors, ListTargetFieldsImportsTargetFieldsGetResponses, ListUnassignedPeopleUnassignedGetData, ListUnassignedPeopleUnassignedGetErrors, ListUnassignedPeopleUnassignedGetResponses, ListUsersUsersGetData, ListUsersUsersGetErrors, ListUsersUsersGetResponses, LoginAuthLoginPostData, LoginAuthLoginPostErrors, LoginAuthLoginPostResponses, LogoutAuthLogoutPostData, LogoutAuthLogoutPostErrors, LogoutAuthLogoutPostResponses, MarkNotDuplicateDuplicatesCandidateIdNotDuplicatePostData, MarkNotDuplicateDuplicatesCandidateIdNotDuplicatePostErrors, MarkNotDuplicateDuplicatesCandidateIdNotDuplicatePostResponses, MeAuthMeGetData, MeAuthMeGetErrors, MeAuthMeGetResponses, MergeDuplicateDuplicatesCandidateIdMergePostData, MergeDuplicateDuplicatesCandidateIdMergePostErrors, MergeDuplicateDuplicatesCandidateIdMergePostResponses, MyProfileUsersMeGetData, MyProfileUsersMeGetErrors, MyProfileUsersMeGetResponses, PostAssignOwnerImportsImportIdAssignOwnerPostData, PostAssignOwnerImportsImportIdAssignOwnerPostErrors, PostAssignOwnerImportsImportIdAssignOwnerPostResponses, PutMappingImportsImportIdMappingPutData, PutMappingImportsImportIdMappingPutErrors, PutMappingImportsImportIdMappingPutResponses, ReactivateUserUsersUserIdReactivatePostData, ReactivateUserUsersUserIdReactivatePostErrors, ReactivateUserUsersUserIdReactivatePostResponses, ReadEstimateImportsImportIdEstimateGetData, ReadEstimateImportsImportIdEstimateGetErrors, ReadEstimateImportsImportIdEstimateGetResponses, ReadMappingImportsImportIdMappingGetData, ReadMappingImportsImportIdMappingGetErrors, ReadMappingImportsImportIdMappingGetResponses, ReadPreviewImportsImportIdPreviewGetData, ReadPreviewImportsImportIdPreviewGetErrors, ReadPreviewImportsImportIdPreviewGetResponses, ReadSourceProfileSourceProfilesProfileIdGetData, ReadSourceProfileSourceProfilesProfileIdGetErrors, ReadSourceProfileSourceProfilesProfileIdGetResponses, ReleaseQuarantineRecordQuarantineRecordIdReleasePostData, ReleaseQuarantineRecordQuarantineRecordIdReleasePostErrors, ReleaseQuarantineRecordQuarantineRecordIdReleasePostResponses, RemoveOptOutOptOutsOptOutIdRemovePostData, RemoveOptOutOptOutsOptOutIdRemovePostErrors, RemoveOptOutOptOutsOptOutIdRemovePostResponses, RemoveSourceProfileColumnsSourceProfilesProfileIdRemoveColumnsPostData, RemoveSourceProfileColumnsSourceProfilesProfileIdRemoveColumnsPostErrors, RemoveSourceProfileColumnsSourceProfilesProfileIdRemoveColumnsPostResponses, SaveAsProfileDefaultImportsImportIdMappingSaveAsDefaultPostData, SaveAsProfileDefaultImportsImportIdMappingSaveAsDefaultPostErrors, SaveAsProfileDefaultImportsImportIdMappingSaveAsDefaultPostResponses, SearchLeadsSearchLeadsPostData, SearchLeadsSearchLeadsPostErrors, SearchLeadsSearchLeadsPostResponses, SetFlagPeoplePersonIdFlagsPostData, SetFlagPeoplePersonIdFlagsPostErrors, SetFlagPeoplePersonIdFlagsPostResponses, SetImportProfileImportsImportIdProfilePutData, SetImportProfileImportsImportIdProfilePutErrors, SetImportProfileImportsImportIdProfilePutResponses, StartImportProcessingImportsImportIdStartPostData, StartImportProcessingImportsImportIdStartPostErrors, StartImportProcessingImportsImportIdStartPostResponses, UpdateIndustryMappingReferenceMappingsIndustriesMappingIdPatchData, UpdateIndustryMappingReferenceMappingsIndustriesMappingIdPatchErrors, UpdateIndustryMappingReferenceMappingsIndustriesMappingIdPatchResponses, UpdateSegmentSegmentsSegmentIdPatchData, UpdateSegmentSegmentsSegmentIdPatchErrors, UpdateSegmentSegmentsSegmentIdPatchResponses, UpdateStateMappingReferenceMappingsStatesMappingIdPatchData, UpdateStateMappingReferenceMappingsStatesMappingIdPatchErrors, UpdateStateMappingReferenceMappingsStatesMappingIdPatchResponses, UploadImportFileImportsUploadPostData, UploadImportFileImportsUploadPostErrors, UploadImportFileImportsUploadPostResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -49,6 +49,20 @@ export const logoutAuthLogoutPost = <ThrowOnError extends boolean = false>(optio
  * a page reload to get the token back); 401 if nobody is signed in.
  */
 export const meAuthMeGet = <ThrowOnError extends boolean = false>(options?: Options<MeAuthMeGetData, ThrowOnError>): RequestResult<MeAuthMeGetResponses, MeAuthMeGetErrors, ThrowOnError> => (options?.client ?? client).get<MeAuthMeGetResponses, MeAuthMeGetErrors, ThrowOnError>({ url: '/auth/me', ...options });
+
+/**
+ * Get Company
+ *
+ * Show one company: facts, generic channels and how many people it has.
+ */
+export const getCompanyCompaniesCompanyIdGet = <ThrowOnError extends boolean = false>(options: Options<GetCompanyCompaniesCompanyIdGetData, ThrowOnError>): RequestResult<GetCompanyCompaniesCompanyIdGetResponses, GetCompanyCompaniesCompanyIdGetErrors, ThrowOnError> => (options.client ?? client).get<GetCompanyCompaniesCompanyIdGetResponses, GetCompanyCompaniesCompanyIdGetErrors, ThrowOnError>({ url: '/companies/{company_id}', ...options });
+
+/**
+ * List Company People
+ *
+ * List the people of a company by name.
+ */
+export const listCompanyPeopleCompaniesCompanyIdPeopleGet = <ThrowOnError extends boolean = false>(options: Options<ListCompanyPeopleCompaniesCompanyIdPeopleGetData, ThrowOnError>): RequestResult<ListCompanyPeopleCompaniesCompanyIdPeopleGetResponses, ListCompanyPeopleCompaniesCompanyIdPeopleGetErrors, ThrowOnError> => (options.client ?? client).get<ListCompanyPeopleCompaniesCompanyIdPeopleGetResponses, ListCompanyPeopleCompaniesCompanyIdPeopleGetErrors, ThrowOnError>({ url: '/companies/{company_id}/people', ...options });
 
 /**
  * List Duplicates
@@ -284,6 +298,174 @@ export const chooseWorksheetImportsImportIdWorksheetPost = <ThrowOnError extends
         ...options.headers
     }
 });
+
+/**
+ * List Opt Outs
+ *
+ * List opt-outs, newest first; by default only those still in force.
+ */
+export const listOptOutsOptOutsGet = <ThrowOnError extends boolean = false>(options?: Options<ListOptOutsOptOutsGetData, ThrowOnError>): RequestResult<ListOptOutsOptOutsGetResponses, ListOptOutsOptOutsGetErrors, ThrowOnError> => (options?.client ?? client).get<ListOptOutsOptOutsGetResponses, ListOptOutsOptOutsGetErrors, ThrowOnError>({ url: '/opt-outs', ...options });
+
+/**
+ * Add Opt Out
+ *
+ * Add a manual opt-out; the address is stored lowercase.
+ */
+export const addOptOutOptOutsPost = <ThrowOnError extends boolean = false>(options: Options<AddOptOutOptOutsPostData, ThrowOnError>): RequestResult<AddOptOutOptOutsPostResponses, AddOptOutOptOutsPostErrors, ThrowOnError> => (options.client ?? client).post<AddOptOutOptOutsPostResponses, AddOptOutOptOutsPostErrors, ThrowOnError>({
+    url: '/opt-outs',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Remove Opt Out
+ *
+ * Remove an opt-out (soft): the row stays with who, when and why.
+ */
+export const removeOptOutOptOutsOptOutIdRemovePost = <ThrowOnError extends boolean = false>(options: Options<RemoveOptOutOptOutsOptOutIdRemovePostData, ThrowOnError>): RequestResult<RemoveOptOutOptOutsOptOutIdRemovePostResponses, RemoveOptOutOptOutsOptOutIdRemovePostErrors, ThrowOnError> => (options.client ?? client).post<RemoveOptOutOptOutsOptOutIdRemovePostResponses, RemoveOptOutOptOutsOptOutIdRemovePostErrors, ThrowOnError>({
+    url: '/opt-outs/{opt_out_id}/remove',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Assign Owner In Bulk
+ *
+ * Make one user the owner of many leads, all or nothing.
+ */
+export const assignOwnerInBulkPeopleOwnerPost = <ThrowOnError extends boolean = false>(options: Options<AssignOwnerInBulkPeopleOwnerPostData, ThrowOnError>): RequestResult<AssignOwnerInBulkPeopleOwnerPostResponses, AssignOwnerInBulkPeopleOwnerPostErrors, ThrowOnError> => (options.client ?? client).post<AssignOwnerInBulkPeopleOwnerPostResponses, AssignOwnerInBulkPeopleOwnerPostErrors, ThrowOnError>({
+    url: '/people/owner',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List Unassigned
+ *
+ * List leads that have no owner (manager and admin).
+ */
+export const listUnassignedPeopleUnassignedGet = <ThrowOnError extends boolean = false>(options?: Options<ListUnassignedPeopleUnassignedGetData, ThrowOnError>): RequestResult<ListUnassignedPeopleUnassignedGetResponses, ListUnassignedPeopleUnassignedGetErrors, ThrowOnError> => (options?.client ?? client).get<ListUnassignedPeopleUnassignedGetResponses, ListUnassignedPeopleUnassignedGetErrors, ThrowOnError>({ url: '/people/unassigned', ...options });
+
+/**
+ * Get Person
+ *
+ * Show one lead: addresses, phones, profiles, company, owner, raw facts and opt-outs.
+ */
+export const getPersonPeoplePersonIdGet = <ThrowOnError extends boolean = false>(options: Options<GetPersonPeoplePersonIdGetData, ThrowOnError>): RequestResult<GetPersonPeoplePersonIdGetResponses, GetPersonPeoplePersonIdGetErrors, ThrowOnError> => (options.client ?? client).get<GetPersonPeoplePersonIdGetResponses, GetPersonPeoplePersonIdGetErrors, ThrowOnError>({ url: '/people/{person_id}', ...options });
+
+/**
+ * Get Contact History
+ *
+ * List the contacts with a lead, newest first; visible to every rep (D-026).
+ */
+export const getContactHistoryPeoplePersonIdContactHistoryGet = <ThrowOnError extends boolean = false>(options: Options<GetContactHistoryPeoplePersonIdContactHistoryGetData, ThrowOnError>): RequestResult<GetContactHistoryPeoplePersonIdContactHistoryGetResponses, GetContactHistoryPeoplePersonIdContactHistoryGetErrors, ThrowOnError> => (options.client ?? client).get<GetContactHistoryPeoplePersonIdContactHistoryGetResponses, GetContactHistoryPeoplePersonIdContactHistoryGetErrors, ThrowOnError>({ url: '/people/{person_id}/contact-history', ...options });
+
+/**
+ * Get Eligibility
+ *
+ * Say whether a lead may be contacted, listing every reason that blocks contact.
+ */
+export const getEligibilityPeoplePersonIdEligibilityGet = <ThrowOnError extends boolean = false>(options: Options<GetEligibilityPeoplePersonIdEligibilityGetData, ThrowOnError>): RequestResult<GetEligibilityPeoplePersonIdEligibilityGetResponses, GetEligibilityPeoplePersonIdEligibilityGetErrors, ThrowOnError> => (options.client ?? client).get<GetEligibilityPeoplePersonIdEligibilityGetResponses, GetEligibilityPeoplePersonIdEligibilityGetErrors, ThrowOnError>({ url: '/people/{person_id}/eligibility', ...options });
+
+/**
+ * Erase Person
+ *
+ * Erase a lead and all their data (admin only); their addresses stay opted out.
+ */
+export const erasePersonPeoplePersonIdErasePost = <ThrowOnError extends boolean = false>(options: Options<ErasePersonPeoplePersonIdErasePostData, ThrowOnError>): RequestResult<ErasePersonPeoplePersonIdErasePostResponses, ErasePersonPeoplePersonIdErasePostErrors, ThrowOnError> => (options.client ?? client).post<ErasePersonPeoplePersonIdErasePostResponses, ErasePersonPeoplePersonIdErasePostErrors, ThrowOnError>({
+    url: '/people/{person_id}/erase',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List Flags
+ *
+ * List the flags currently set on a lead.
+ */
+export const listFlagsPeoplePersonIdFlagsGet = <ThrowOnError extends boolean = false>(options: Options<ListFlagsPeoplePersonIdFlagsGetData, ThrowOnError>): RequestResult<ListFlagsPeoplePersonIdFlagsGetResponses, ListFlagsPeoplePersonIdFlagsGetErrors, ThrowOnError> => (options.client ?? client).get<ListFlagsPeoplePersonIdFlagsGetResponses, ListFlagsPeoplePersonIdFlagsGetErrors, ThrowOnError>({ url: '/people/{person_id}/flags', ...options });
+
+/**
+ * Set Flag
+ *
+ * Set a flag on a lead; answers every flag now set.
+ */
+export const setFlagPeoplePersonIdFlagsPost = <ThrowOnError extends boolean = false>(options: Options<SetFlagPeoplePersonIdFlagsPostData, ThrowOnError>): RequestResult<SetFlagPeoplePersonIdFlagsPostResponses, SetFlagPeoplePersonIdFlagsPostErrors, ThrowOnError> => (options.client ?? client).post<SetFlagPeoplePersonIdFlagsPostResponses, SetFlagPeoplePersonIdFlagsPostErrors, ThrowOnError>({
+    url: '/people/{person_id}/flags',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Clear Flag
+ *
+ * Clear a flag from a lead; answers the flags still set.
+ */
+export const clearFlagPeoplePersonIdFlagsFlagTypeDelete = <ThrowOnError extends boolean = false>(options: Options<ClearFlagPeoplePersonIdFlagsFlagTypeDeleteData, ThrowOnError>): RequestResult<ClearFlagPeoplePersonIdFlagsFlagTypeDeleteResponses, ClearFlagPeoplePersonIdFlagsFlagTypeDeleteErrors, ThrowOnError> => (options.client ?? client).delete<ClearFlagPeoplePersonIdFlagsFlagTypeDeleteResponses, ClearFlagPeoplePersonIdFlagsFlagTypeDeleteErrors, ThrowOnError>({ url: '/people/{person_id}/flags/{flag_type}', ...options });
+
+/**
+ * List Notes
+ *
+ * List the notes on a lead, newest first.
+ */
+export const listNotesPeoplePersonIdNotesGet = <ThrowOnError extends boolean = false>(options: Options<ListNotesPeoplePersonIdNotesGetData, ThrowOnError>): RequestResult<ListNotesPeoplePersonIdNotesGetResponses, ListNotesPeoplePersonIdNotesGetErrors, ThrowOnError> => (options.client ?? client).get<ListNotesPeoplePersonIdNotesGetResponses, ListNotesPeoplePersonIdNotesGetErrors, ThrowOnError>({ url: '/people/{person_id}/notes', ...options });
+
+/**
+ * Add Note
+ *
+ * Add a note to a lead; any signed-in user may.
+ */
+export const addNotePeoplePersonIdNotesPost = <ThrowOnError extends boolean = false>(options: Options<AddNotePeoplePersonIdNotesPostData, ThrowOnError>): RequestResult<AddNotePeoplePersonIdNotesPostResponses, AddNotePeoplePersonIdNotesPostErrors, ThrowOnError> => (options.client ?? client).post<AddNotePeoplePersonIdNotesPostResponses, AddNotePeoplePersonIdNotesPostErrors, ThrowOnError>({
+    url: '/people/{person_id}/notes',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Assign Owner
+ *
+ * Make one user the owner of one lead.
+ */
+export const assignOwnerPeoplePersonIdOwnerPost = <ThrowOnError extends boolean = false>(options: Options<AssignOwnerPeoplePersonIdOwnerPostData, ThrowOnError>): RequestResult<AssignOwnerPeoplePersonIdOwnerPostResponses, AssignOwnerPeoplePersonIdOwnerPostErrors, ThrowOnError> => (options.client ?? client).post<AssignOwnerPeoplePersonIdOwnerPostResponses, AssignOwnerPeoplePersonIdOwnerPostErrors, ThrowOnError>({
+    url: '/people/{person_id}/owner',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get Same Account Note
+ *
+ * Name the colleagues already engaging this lead's company (D-027); empty means no note.
+ */
+export const getSameAccountNotePeoplePersonIdSameAccountGet = <ThrowOnError extends boolean = false>(options: Options<GetSameAccountNotePeoplePersonIdSameAccountGetData, ThrowOnError>): RequestResult<GetSameAccountNotePeoplePersonIdSameAccountGetResponses, GetSameAccountNotePeoplePersonIdSameAccountGetErrors, ThrowOnError> => (options.client ?? client).get<GetSameAccountNotePeoplePersonIdSameAccountGetResponses, GetSameAccountNotePeoplePersonIdSameAccountGetErrors, ThrowOnError>({ url: '/people/{person_id}/same-account', ...options });
+
+/**
+ * Get Timeline
+ *
+ * List a lead's timeline events, newest first.
+ */
+export const getTimelinePeoplePersonIdTimelineGet = <ThrowOnError extends boolean = false>(options: Options<GetTimelinePeoplePersonIdTimelineGetData, ThrowOnError>): RequestResult<GetTimelinePeoplePersonIdTimelineGetResponses, GetTimelinePeoplePersonIdTimelineGetErrors, ThrowOnError> => (options.client ?? client).get<GetTimelinePeoplePersonIdTimelineGetResponses, GetTimelinePeoplePersonIdTimelineGetErrors, ThrowOnError>({ url: '/people/{person_id}/timeline', ...options });
 
 /**
  * List Quarantine

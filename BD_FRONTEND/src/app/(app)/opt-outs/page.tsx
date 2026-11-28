@@ -1,11 +1,12 @@
 /**
- * Empty shell for the Opt-outs screen (task M3-0).
+ * Opt-outs route (task M3-B1; the shell came from M3-0).
  *
- * Needed so the route and its menu link exist now; the opt-out list and forms arrive in M3-B.
+ * Needed so the menu link "Opt-outs" opens the opt-out list. The page only renders the client
+ * component; every rule and permission is enforced by the server.
  */
-import PlaceholderPage from "@/components/PlaceholderPage";
+import OptOutsScreen from "@/components/optouts/OptOutsScreen";
 
-/** Renders the placeholder for Opt-outs. */
+/** Renders the Opt-outs screen. */
 export default function OptOutsPage() {
-  return <PlaceholderPage title="Opt-outs" availability="The opt-out list arrives in M3." />;
+  return <OptOutsScreen />;
 }
