@@ -1,0 +1,336 @@
+/**
+ * Component tests for the Voice, Profiles and Structures screens (task M4-A5, D-085, D-112, D-113).
+ *
+ * Needed so the admin editors (send only what changed, restore default with a confirm step,
+ * the server's 422 and 403 messages), the read-only layout for reps and managers and the
+ * on-demand version history cannot regress unnoticed. The generated API client and the signed-in
+ * user are faked, so no request is sent; all content is synthetic. Permissions and content rules
+ * stay on the server: the role only decides which layout is drawn.
+ */
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import ProfilesScreen from "@/components/content/ProfilesScreen";
+import StructuresScreen from "@/components/content/StructuresScreen";
+import VoiceScreen from "@/components/content/VoiceScreen";
+
+const mocks = vi.hoisted(() => ({
+  role: "admin",
+  getVoice: vi.fn(),
+  updateVoice: vi.fn(),
+  restoreVoice: vi.fn(),
+  voiceVersions: vi.fn(),
+  listSizes: vi.fn(),
+  updateSize: vi.fn(),
+  restoreSize: vi.fn(),
+  sizeVersions: vi.fn(),
+  listIndustries: vi.fn(),
+  updateIndustry: vi.fn(),
+  restoreIndustry: vi.fn(),
+  industryVersions: vi.fn(),
+  listStructures: vi.fn(),
+  updateStructure: vi.fn(),
+  restoreStructure: vi.fn(),
+  structureVersions: vi.fn(),
+}));
+
+vi.mock("@/lib/auth-context", () => ({ useCurrentUser: () => ({ role: mocks.role }) }));
+vi.mock("@/lib/content/api", () => ({
+  getVoiceContentVoiceGet: mocks.getVoice,
+  updateVoiceContentVoicePatch: mocks.updateVoice,
+  restoreVoiceDefaultContentVoiceRestoreDefaultPost: mocks.restoreVoice,
+  getVoiceVersionsContentVoiceVersionsGet: mocks.voiceVersions,
+  listSizeProfilesContentProfilesSizeGet: mocks.listSizes,
+  updateSizeProfileContentProfilesSizeKeyPatch: mocks.updateSize,
+  restoreSizeProfileDefaultContentProfilesSizeKeyRestoreDefaultPost: mocks.restoreSize,
+  getSizeProfileVersionsContentProfilesSizeKeyVersionsGet: mocks.sizeVersions,
+  listIndustryProfilesContentProfilesIndustryGet: mocks.listIndustries,
+  updateIndustryProfileContentProfilesIndustryKeyPatch: mocks.updateIndustry,
+  restoreIndustryProfileDefaultContentProfilesIndustryKeyRestoreDefaultPost: mocks.restoreIndustry,
+  getIndustryProfileVersionsContentProfilesIndustryKeyVersionsGet: mocks.industryVersions,
+  listStructuresContentStructuresGet: mocks.listStructures,
+  updateStructureContentStructuresStepPatch: mocks.updateStructure,
+  restoreStructureDefaultContentStructuresStepRestoreDefaultPost: mocks.restoreStructure,
+  getStructureVersionsContentStructuresStepVersionsGet: mocks.structureVersions,
+}));
+
+const ok = (data: unknown) => ({ data, response: { status: 200 } });
+const failure = (status: number, error: unknown = {}) => ({ error, response: { status } });
+
+const voice = {
+  id: "v1",
+  company_description: "Alphaleo is a Salesforce partner.",
+  differentiator: "",
+  tone: "clear, practical",
+  banned_words: ["guarantee", "100%"],
+  updated_by: null,
+  created_at: "2026-11-29T10:00:00Z",
+  updated_at: "2026-11-29T10:00:00Z",
+};
+const texts = { pain_points: "Slow reporting", offerings: "", tone: "", avoid: "", example_phrases: "" };
+const sizeProfile = {
+  ...texts,
+  id: "p1",
+  key: "smb",
+  name: "SMB",
+  min_employees: 1,
+  max_employees: 200,
+  created_at: "2026-11-29T10:00:00Z",
+  updated_at: "2026-11-29T10:00:00Z",
+};
+const enterprise = { ...sizeProfile, id: "p2", key: "enterprise", name: "Enterprise", min_employees: 1001, max_employees: null };
+const industryProfile = {
+  ...texts,
+  id: "i1",
+  key: "general",
+  name: "General",
+  created_at: "2026-11-29T10:00:00Z",
+  updated_at: "2026-11-29T10:00:00Z",
+};
+const structure = {
+  id: "s1",
+  step: "first_email",
+  name: "First email",
+  min_words: 80,
+  max_words: 120,
+  created_at: "2026-11-29T10:00:00Z",
+  updated_at: "2026-11-29T10:00:00Z",
+  sections: [
+    { name: "subject", position: 1, kind: "ai", content: "Write a subject.", max_chars: 60, is_optional: false },
+    { name: "greeting", position: 2, kind: "fixed", content: "Hi {first_name},", max_chars: null, is_optional: false },
+    { name: "footer", position: 3, kind: "fixed", content: "Reply with 'unsubscribe' to opt out.", max_chars: null, is_optional: false },
+  ],
+};
+const versions = {
+  total: 1,
+  versions: [
+    { version_number: 2, created_by: null, created_at: "2026-11-29T14:02:00Z", snapshot: { tone: "warm", banned_words: ["guarantee"] } },
+  ],
+};
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  mocks.role = "admin";
+  mocks.getVoice.mockResolvedValue(ok(voice));
+  mocks.voiceVersions.mockResolvedValue(ok(versions));
+  mocks.listSizes.mockResolvedValue(ok({ profiles: [sizeProfile, enterprise] }));
+  mocks.listIndustries.mockResolvedValue(ok({ profiles: [industryProfile] }));
+  mocks.sizeVersions.mockResolvedValue(ok(versions));
+  mocks.industryVersions.mockResolvedValue(ok(versions));
+  mocks.listStructures.mockResolvedValue(ok({ structures: [structure] }));
+  mocks.structureVersions.mockResolvedValue(ok({ total: 0, versions: [] }));
+});
+
+describe("Voice screen", () => {
+  it("saves only the changed fields and keeps the save button disabled until something changes", async () => {
+    const user = userEvent.setup();
+    mocks.updateVoice.mockResolvedValue(ok({ ...voice, tone: "warm" }));
+    render(<VoiceScreen />);
+    const save = await screen.findByRole("button", { name: "Save voice" });
+    expect(save).toBeDisabled();
+
+    const tone = screen.getByLabelText("Tone");
+    await user.clear(tone);
+    await user.type(tone, "warm");
+    await user.click(save);
+
+    await waitFor(() => expect(mocks.updateVoice).toHaveBeenCalledWith({ body: { tone: "warm" } }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Voice saved.");
+    expect(screen.getByRole("button", { name: "Save voice" })).toBeDisabled();
+  });
+
+  it("sends the banned words as a cleaned list", async () => {
+    const user = userEvent.setup();
+    mocks.updateVoice.mockResolvedValue(ok(voice));
+    render(<VoiceScreen />);
+    const box = await screen.findByLabelText(/Banned words/);
+
+    await user.clear(box);
+    await user.type(box, "risk free,{Enter}100%");
+    await user.click(screen.getByRole("button", { name: "Save voice" }));
+
+    await waitFor(() =>
+      expect(mocks.updateVoice).toHaveBeenCalledWith({ body: { banned_words: ["risk free", "100%"] } }),
+    );
+  });
+
+  it("restores the default only after the confirmation click", async () => {
+    const user = userEvent.setup();
+    mocks.restoreVoice.mockResolvedValue(ok({ ...voice, tone: "" }));
+    render(<VoiceScreen />);
+
+    await user.click(await screen.findByRole("button", { name: "Restore default voice" }));
+    expect(mocks.restoreVoice).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Keep current wording" }));
+    expect(mocks.restoreVoice).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Restore default voice" }));
+    await user.click(screen.getByRole("button", { name: "Confirm restore" }));
+
+    await waitFor(() => expect(mocks.restoreVoice).toHaveBeenCalledTimes(1));
+    expect(await screen.findByRole("status")).toHaveTextContent("restored");
+  });
+
+  it("shows the server's 403 refusal", async () => {
+    const user = userEvent.setup();
+    mocks.updateVoice.mockResolvedValue(failure(403));
+    render(<VoiceScreen />);
+    const tone = await screen.findByLabelText("Tone");
+
+    await user.type(tone, "!");
+    await user.click(screen.getByRole("button", { name: "Save voice" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("only an admin");
+  });
+
+  it("shows plain text and no editor or restore button to a rep", async () => {
+    mocks.role = "rep";
+    render(<VoiceScreen />);
+
+    expect(await screen.findByText("Alphaleo is a Salesforce partner.")).toBeInTheDocument();
+    expect(screen.getByText("guarantee, 100%")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Restore/ })).not.toBeInTheDocument();
+  });
+
+  it("loads the history only when it is opened and shows version, date and values", async () => {
+    const user = userEvent.setup();
+    render(<VoiceScreen />);
+    await screen.findByRole("button", { name: "Show history" });
+    expect(mocks.voiceVersions).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Show history" }));
+
+    expect(await screen.findByText("Version 2")).toBeInTheDocument();
+    expect(screen.getByText(/2026-11-29 14:02 UTC/)).toBeInTheDocument();
+    expect(screen.getByText("warm")).toBeInTheDocument();
+  });
+});
+
+describe("Profiles screen", () => {
+  it("lists both kinds with the size ranges in words", async () => {
+    render(<ProfilesScreen />);
+
+    expect(await screen.findByText("Leads with 1 to 200 employees.")).toBeInTheDocument();
+    expect(screen.getByText("Leads with more than 1,000 employees.")).toBeInTheDocument();
+    expect(await screen.findByText(/no profile of its own/)).toBeInTheDocument();
+  });
+
+  it("saves one profile with only its changed text", async () => {
+    const user = userEvent.setup();
+    mocks.updateSize.mockResolvedValue(ok({ ...sizeProfile, tone: "friendly" }));
+    render(<ProfilesScreen />);
+    const form = await screen.findByRole("form", { name: "Edit SMB" });
+
+    await user.type(within(form).getByLabelText("Tone and formality"), "friendly");
+    await user.click(within(form).getByRole("button", { name: "Save SMB" }));
+
+    await waitFor(() =>
+      expect(mocks.updateSize).toHaveBeenCalledWith({ path: { key: "smb" }, body: { tone: "friendly" } }),
+    );
+  });
+
+  it("restores an industry profile after confirmation", async () => {
+    const user = userEvent.setup();
+    mocks.restoreIndustry.mockResolvedValue(ok(industryProfile));
+    render(<ProfilesScreen />);
+
+    await user.click(await screen.findByRole("button", { name: "Restore default for General" }));
+    await user.click(screen.getByRole("button", { name: "Confirm restore" }));
+
+    await waitFor(() => expect(mocks.restoreIndustry).toHaveBeenCalledWith({ path: { key: "general" } }));
+  });
+
+  it("shows read-only text and no forms to a manager", async () => {
+    mocks.role = "manager";
+    render(<ProfilesScreen />);
+
+    expect((await screen.findAllByText("Slow reporting")).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("form")).not.toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  });
+});
+
+describe("Structures screen", () => {
+  it("lists each section with who writes it", async () => {
+    render(<StructuresScreen />);
+
+    expect(await screen.findByText("First email")).toBeInTheDocument();
+    expect(screen.getByText(/Instruction to the AI: Write a subject\./)).toBeInTheDocument();
+    expect(screen.getAllByText(/Fixed \(inserted by the app\)/).length).toBe(2);
+  });
+
+  it("sends only the changed word limit, fixed text and AI limit", async () => {
+    const user = userEvent.setup();
+    mocks.updateStructure.mockResolvedValue(ok(structure));
+    render(<StructuresScreen />);
+    const form = await screen.findByRole("form", { name: "Edit First email" });
+
+    const max = within(form).getByLabelText("Maximum words");
+    await user.clear(max);
+    await user.type(max, "110");
+    const greeting = within(form).getByLabelText("Text of greeting");
+    await user.clear(greeting);
+    await user.type(greeting, "Hello there,");
+    const limit = within(form).getByLabelText(/Character limit of subject/);
+    await user.clear(limit);
+    await user.type(limit, "50");
+    await user.click(within(form).getByRole("button", { name: "Save First email" }));
+
+    await waitFor(() =>
+      expect(mocks.updateStructure).toHaveBeenCalledWith({
+        path: { step: "first_email" },
+        body: {
+          max_words: 110,
+          sections: [
+            { name: "subject", max_chars: 50 },
+            { name: "greeting", content: "Hello there," },
+          ],
+        },
+      }),
+    );
+  });
+
+  it("shows the server's 422 text, for example the footer rule", async () => {
+    const user = userEvent.setup();
+    mocks.updateStructure.mockResolvedValue(
+      failure(422, { detail: "The footer must keep the unsubscribe line." }),
+    );
+    render(<StructuresScreen />);
+    const form = await screen.findByRole("form", { name: "Edit First email" });
+
+    const footer = within(form).getByLabelText("Text of footer");
+    await user.clear(footer);
+    await user.type(footer, "Goodbye");
+    await user.click(within(form).getByRole("button", { name: "Save First email" }));
+
+    expect(await within(form).findByRole("alert")).toHaveTextContent(
+      "Not saved: The footer must keep the unsubscribe line.",
+    );
+  });
+
+  it("refuses a limit that is not a whole number without calling the server", async () => {
+    const user = userEvent.setup();
+    render(<StructuresScreen />);
+    const form = await screen.findByRole("form", { name: "Edit First email" });
+
+    const max = within(form).getByLabelText("Maximum words");
+    await user.clear(max);
+    await user.type(max, "many");
+    await user.click(within(form).getByRole("button", { name: "Save First email" }));
+
+    expect(await within(form).findByRole("alert")).toHaveTextContent("whole numbers above zero");
+    expect(mocks.updateStructure).not.toHaveBeenCalled();
+  });
+
+  it("shows the fixed text and the length as plain text, with no inputs, to a rep", async () => {
+    mocks.role = "rep";
+    render(<StructuresScreen />);
+
+    expect(await screen.findByText(/80 to 120 words/)).toBeInTheDocument();
+    expect(screen.getByText("Hi {first_name},")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Save|Restore/ })).not.toBeInTheDocument();
+  });
+});

@@ -1,14 +1,13 @@
 /**
- * Empty shell for the size and industry Profiles screen (M4-0, workstream W1).
+ * Profiles route (task M4-A5).
  *
- * Needed so the route agreed in M4-0 exists now; the profile editors arrive in M4-A5 and are
- * reached from the Voice page, so this route has no menu entry of its own.
+ * Needed so the size and industry guidance has a page; it is reached from the Voice page, so it
+ * has no menu entry of its own. The page only renders the client component; every rule and
+ * permission is enforced by the server.
  */
-import PlaceholderPage from "@/components/PlaceholderPage";
+import ProfilesScreen from "@/components/content/ProfilesScreen";
 
-/** Renders the placeholder for Profiles. */
+/** Renders the profiles screen. */
 export default function ProfilesPage() {
-  return (
-    <PlaceholderPage title="Profiles" availability="The profile screens arrive in M4." />
-  );
+  return <ProfilesScreen />;
 }

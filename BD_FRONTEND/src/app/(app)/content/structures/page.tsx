@@ -1,13 +1,12 @@
 /**
- * Empty shell for the Structures screen (M4-0, workstream W1).
+ * Structures route (task M4-A5).
  *
- * Needed so the route exists now; the email structure editor arrives in M4-A5.
+ * Needed so the menu link "Structures" opens the three email layouts. The page only renders the
+ * client component; every rule and permission is enforced by the server.
  */
-import PlaceholderPage from "@/components/PlaceholderPage";
+import StructuresScreen from "@/components/content/StructuresScreen";
 
-/** Renders the placeholder for Structures. */
+/** Renders the structures screen. */
 export default function StructuresPage() {
-  return (
-    <PlaceholderPage title="Structures" availability="The email structure screens arrive in M4." />
-  );
+  return <StructuresScreen />;
 }
