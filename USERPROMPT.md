@@ -2646,3 +2646,49 @@ Status update: Needs input (2026-11-28)
 - Summary: Verified m4.md against the code and agreed the M4-0 plan, then built it: `ai/contracts.py`, `campaigns/wiring.py` stub, four empty routers mounted in `main.py`, two empty task modules in the worker, 13 audit actions, `CREATE_CAMPAIGN` and `VIEW_CAMPAIGNS`, the permission-matrix split into two lane files, three M4 scaffold tests, `test_ai_imports.py` extended for the seam, three nav entries and seven page shells. Backend 1811 tests pass in Docker, ruff, tsc and ESLint clean, nav test passes; full Vitest blocked by the host Node/jsdom setup. Docs and local fence updated; nothing committed.
 - Status update (2026-11-29): Completed.
 - Status: Completed
+
+## T-165: M4-A1 plan and implementation: knowledge base, embeddings, retrieval (2026-11-29)
+- Prompt: "Create a detailed implementation plan for M4-A1 based on the existing project documentation, architecture, approved decisions, and the completed M1, M2, M3, and M4-A0 implementation. [Full prompt: review docs and code; break into backend and frontend tasks; identify unresolved items with options, pros, cons and a recommendation; present unresolved questions one at a time; no code changes; no assumptions; verify M1-M4-A0 against actual code; do not finalize until I explicitly approve.]" (follow-ups: six decisions answered "a", "a", "a", "a", "a", "b" one at a time; then "approve plan")
+- Summary: Verified the docs against the code, agreed six decisions (edit returns an approved item to draft; `gemini-embedding-001` at 768 from `ai.embedding_model` with a code default; rank only above five; no seeded row; fence line removed; migration `0017` for failure columns), then built it: knowledge service and `/knowledge-items` routes, `embed` on the adapter, Gemini and fake providers, embedding service and `ai.generate_embedding` task (3 attempts), retrieval, migration `0017`, 5 new test files; openapi.json and client regenerated; docs updated.
+- Status update (2026-11-29): Completed. Backend 1885 tests pass in Docker and ruff is clean; tsc and ESLint are clean; Vitest could not start here (`undici` load error in the worker). Nothing committed. Manual live-key embedding check still to do.
+- Status: Completed
+
+## T-166: M4-A2 plan and implementation: voice, profiles, structures, versioning (2026-11-29)
+Prompt: Create a detailed implementation plan for M4-A2 based on the existing documentation, architecture, approved decisions and the completed M1, M2, M3, M4-A0 and M4-A1 work; verify against the code; present unresolved questions one at a time; no code until I approve. Then: "approved plan".
+Summary: Verified the code, settled ten decisions one at a time (merge precedence, documented-only defaults, industry mapping, restore per item, no link management, seed script, no screens, fixed wording and tokens, values-only structure edits with a footer guard, fixed size ranges), then built `defaults`, `seed_defaults`, `versions`, `voice_profiles`, `structures`, `guidance`, `config_schemas` and 17 `/content` routes, with tests, regenerated `openapi.json` and client, and updated the docs. No migration.
+- Status update (2026-11-29): Completed. Backend 1983 tests pass in Docker; ruff, tsc and ESLint are clean; Vitest not run here (known `undici` load error). Nothing committed. Waits for review by B and merge.
+- Status: Completed
+
+## T-167: M4-A3 plan: the nine validators (2026-11-29)
+Prompt: Create a detailed implementation plan for M4-A3 (same planning brief as T-166: review docs and code, break into tasks, list unresolved items with options and a recommendation, one question at a time, no code until I approve).
+- Summary: Checked M4-0, A1 and A2 against the code (A1 and A2 are still uncommitted), found three contract gaps (no rep in `ValidationRequest`, no other-lead data, no offerings list), and settled seven decisions one by one (Warn vs Fail, checks 1, 4, 5, 6, 9, word count) plus the detail rules. No code changed.
+- Status update (2026-11-29): Needs input. Waits for approval of the final M4-A3 plan and of the not-offered deny-list.
+- Status: Needs input
+
+## T-168: M4-A3 implementation: the nine validators (2026-11-29)
+Prompt: approved plan
+- Summary: Added `app/ai/validators.py` (nine checks and `run_validators`), `tests/factories/ai.py`, 47 JSON fixture cases and two test files, and updated `filedescription.md`, `FILE_STRUCTURE.md`, `ARCHITECTURE.md`, m4.md and plan.md U8. No migration, dependency, endpoint or contract change.
+- Status update (2026-11-29): Needs input. Ruff check and format are clean, but pytest has not run because the Docker daemon is not running (the shell allowlist blocks starting it). Waits for Docker to be started, then a green pytest run.
+- Status: Needs input
+
+## T-169: M4-A4 plan: payload, composer, drafting engine, prompt (2026-11-29)
+Prompt: Create a detailed implementation plan for M4-A4 based on the existing project documentation, architecture, approved decisions, and the completed M1, M2, M3, M4-A0, M4-A1, M4-A2, and M4-A3 implementation. Before implementation: review docs and code; break into tasks (backend and frontend); identify unresolved requirements, ambiguities, dependencies and technical decisions; for each unresolved item explain options, pros and cons, and a recommendation; highlight suggestions needing approval. Important: no assumptions on unclear requirements; no implementation or code changes yet; present unresolved questions one at a time; do not finalize the plan until all decisions are resolved and I explicitly approve; follow existing architecture, CLAUDE.md, conventions and approved decisions; avoid unnecessary scope; verify completed M1 to M4-A3 against actual code; verify dependencies, unfinished tasks, cross-branch changes, integration risks and pending decisions; distinguish existing functionality, new work and deferred scope.
+- Summary: Verified M4-0 to M4-A3 against the code (A1 to A3 are uncommitted on `main`, A3 pytest never run, Docker down), listed the new files and contract gaps for M4-A4, and opened decision 1 (circuit breaker and concurrency cap). No code changed.
+- Status update (2026-11-29): Needs input. Waits for the answer to decision 1, then the remaining decisions one by one, then approval of the final plan.
+- Status: Needs input
+
+## T-170: M4-A4 plan: decision 1 answered, decision 2 asked (2026-11-29)
+Prompt: c
+- Summary: Recorded decision 1 as option C (concurrency cap plus an in-process circuit breaker on the draft call path only; numbers to be proposed with the final plan) and asked decision 2 (PROMPT.md versioning). No code changed.
+- Status update (2026-11-29): Needs input. Waits for the answer to decision 2.
+- Status: Needs input
+
+## T-171: M4-A4 implementation: payload, composer, drafting engine, prompt (2026-11-29)
+Prompt: approved (the final M4-A4 plan: eight decisions settled one by one, proposed numbers and the two contract-reading points confirmed; per-decision answers were not logged separately, at the user's request)
+- Summary: Added `ai/payloads.py` (allow-listed payload, contact-detail redaction, fail-closed scan), `composer.py`, `drafting.py` (one guarded call, section checks), `resilience.py` (circuit breaker and cap) and `engine.py` (`AiDraftingEngine`), an optional `temperature` on the adapter, Gemini and fake providers, `EMAIL_DRAFT_SEQUENCE@2` in `PROMPT.md`, and six test files (five new, one extended). Updated `filedescription.md`, `FILE_STRUCTURE.md`, `ARCHITECTURE.md` and m4.md. No migration, dependency, endpoint, screen or contract change.
+- Status update (2026-11-30): Needs input. Ruff check and format are clean, but pytest has not run (no local virtualenv, Docker not running), so A1 to A4 are unverified by a test run. Waits for a green pytest run, then review and merge.
+- Status: Needs input
+
+## T-172: Read m4.md and Q-A.md (2026-11-30)
+- Prompt: "read m4.md and q-a.md"
+- Status: In progress

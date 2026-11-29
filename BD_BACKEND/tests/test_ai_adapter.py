@@ -69,6 +69,30 @@ def test_valid_answer_is_returned_validated() -> None:
     assert len(provider.calls) == 1
 
 
+def test_temperature_is_passed_on_and_defaults_to_none() -> None:
+    """No temperature reaches the provider as None (its default); one asked for is kept."""
+    default_provider = FakeProvider([{"value": 1}])
+    _call(default_provider)
+
+    warm_provider = FakeProvider([{"value": 1}])
+    generate_structured(
+        provider=warm_provider,
+        task="test",
+        prompt=PROMPT,
+        model="test-model",
+        system_prompt="system",
+        user_content="data",
+        response_schema={"type": "object"},
+        output_model=Answer,
+        timeout_seconds=5,
+        max_retries=0,
+        temperature=0.7,
+    )
+
+    assert default_provider.calls[0].temperature is None
+    assert warm_provider.calls[0].temperature == 0.7
+
+
 @pytest.mark.parametrize("bad_text", ["not json at all", '{"value": "seven"}', "[1, 2]", ""])
 def test_invalid_json_or_schema_is_a_failure_and_not_retried(bad_text: str) -> None:
     """Text that is not valid JSON for the schema raises AiInvalidOutputError after one call."""

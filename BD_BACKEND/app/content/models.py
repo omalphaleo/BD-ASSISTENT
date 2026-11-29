@@ -227,6 +227,12 @@ class KnowledgeItem(TimestampMixin, Base):
     )
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     retired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Set by the embedding job when it gives up (M4-A1, migration 0017); NULL means no failure.
+    # Only the exception class name is kept, never item text or a provider message.
+    embedding_failed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    embedding_error_class: Mapped[str | None] = mapped_column(String(100), nullable=True)
 
     __table_args__ = (
         in_check("type", KnowledgeItemType, "ck_knowledge_items_type_valid"),

@@ -1,0 +1,565 @@
+"""Tests for the /content voice, profile and structure endpoints on a real PostgreSQL (M4-A2).
+
+Needed because these settings steer every AI draft: only an admin may change them, every role
+reads them (D-113), each real change saves a version and an audit row without the wording
+(D-112), "restore default" returns one item to the built-in values, and a structure edit must
+never break the fixed/AI split or the opt-out footer (D-084, D-079). Users are synthetic and sign
+in through a real session cookie; the defaults are loaded with the seed function.
+"""
+
+from collections.abc import Iterator
+
+import pytest
+from csrf_client import CsrfTestClient
+from factories.core import make_user
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.audit.models import AuditLog
+from app.config import get_settings
+from app.content.defaults import DEFAULT_VOICE
+from app.content.models import (
+    ConfigVersion,
+    EmailStructure,
+    EmailStructureStep,
+    StructureSection,
+    VoiceSetting,
+)
+from app.content.seed_defaults import seed_defaults
+from app.core import services
+from app.core.models import User, UserRole
+from app.db import get_session
+from app.main import app as real_app
+
+# Wording that must never appear in an audit row.
+SECRET_TEXT = "confidential-tone-wording"
+
+WRITE_REQUESTS: list[tuple[str, str, dict[str, object] | None]] = [
+    ("patch", "/content/voice", {"tone": "x"}),
+    ("post", "/content/voice/restore-default", None),
+    ("patch", "/content/profiles/size/smb", {"tone": "x"}),
+    ("post", "/content/profiles/size/smb/restore-default", None),
+    ("patch", "/content/profiles/industry/healthcare", {"tone": "x"}),
+    ("post", "/content/profiles/industry/healthcare/restore-default", None),
+    ("patch", "/content/structures/first_email", {"max_words": 100}),
+    ("post", "/content/structures/first_email/restore-default", None),
+]
+READ_URLS = [
+    "/content/voice",
+    "/content/voice/versions",
+    "/content/profiles/size",
+    "/content/profiles/size/smb/versions",
+    "/content/profiles/industry",
+    "/content/profiles/industry/general/versions",
+    "/content/structures",
+    "/content/structures/first_email",
+    "/content/structures/follow_up_2/versions",
+]
+
+
+@pytest.fixture
+def app(db_session: Session) -> Iterator[FastAPI]:
+    """The real app wired to the test's rolled-back session."""
+
+    def session_override() -> Iterator[Session]:
+        yield db_session
+
+    real_app.dependency_overrides[get_session] = session_override
+    yield real_app
+    real_app.dependency_overrides.clear()
+
+
+def _client(session: Session, app: FastAPI, user: User | None) -> TestClient:
+    """A client signed in as the user through a real session cookie (or anonymous)."""
+    client = CsrfTestClient(app)
+    if user is not None:
+        token, _ = services.create_session(session, user)
+        client.cookies.set(get_settings().session_cookie_name, token)
+    return client
+
+
+def _admin(db: Session, app: FastAPI) -> tuple[TestClient, User]:
+    """A client signed in as a new admin, with the default content already seeded."""
+    seed_defaults(db)
+    admin = make_user(db, role=UserRole.ADMIN)
+    return _client(db, app, admin), admin
+
+
+def _audit_rows(db: Session, action: str) -> list[AuditLog]:
+    """Every audit row of one action, oldest first."""
+    return list(
+        db.scalars(select(AuditLog).where(AuditLog.action == action).order_by(AuditLog.occurred_at))
+    )
+
+
+def _version_count(db: Session) -> int:
+    """Total number of saved versions."""
+    return db.scalar(select(func.count()).select_from(ConfigVersion)) or 0
+
+
+def _section(body: dict[str, object], name: str) -> dict[str, object]:
+    """One section of a structure response, found by name."""
+    sections = body["sections"]
+    assert isinstance(sections, list)
+    return next(section for section in sections if section["name"] == name)
+
+
+# --- Permissions ---
+
+
+def test_anonymous_user_gets_401_on_reads_and_403_on_writes(
+    db_session: Session, app: FastAPI
+) -> None:
+    """Without a session a read answers 401; a write is stopped first by CSRF (403)."""
+    seed_defaults(db_session)
+    client = _client(db_session, app, None)
+
+    assert client.get("/content/voice").status_code == 401
+    assert client.patch("/content/voice", json={"tone": "x"}).status_code == 403
+
+
+@pytest.mark.parametrize("role", [UserRole.REP, UserRole.MANAGER, UserRole.ADMIN])
+def test_every_role_can_read_every_setting(
+    db_session: Session, app: FastAPI, role: UserRole
+) -> None:
+    """D-113: reps, managers and admins all read the voice, profiles, structures and history."""
+    seed_defaults(db_session)
+    client = _client(db_session, app, make_user(db_session, role=role))
+
+    assert [client.get(url).status_code for url in READ_URLS] == [200] * len(READ_URLS)
+
+
+@pytest.mark.parametrize("role", [UserRole.REP, UserRole.MANAGER])
+@pytest.mark.parametrize(("method", "url", "body"), WRITE_REQUESTS)
+def test_only_the_admin_can_write(
+    db_session: Session,
+    app: FastAPI,
+    role: UserRole,
+    method: str,
+    url: str,
+    body: dict[str, object] | None,
+) -> None:
+    """Reps and managers get 403 on every edit and restore, and no version is saved."""
+    seed_defaults(db_session)
+    before = _version_count(db_session)
+    client = _client(db_session, app, make_user(db_session, role=role))
+
+    response = getattr(client, method)(url, **({"json": body} if body is not None else {}))
+
+    assert response.status_code == 403
+    assert _version_count(db_session) == before
+
+
+def test_missing_defaults_answer_404(db_session: Session, app: FastAPI) -> None:
+    """Before the seed has run, reading or editing a setting answers 404 with a fixed message."""
+    client = _client(db_session, app, make_user(db_session, role=UserRole.ADMIN))
+
+    assert client.get("/content/voice").status_code == 404
+    assert client.get("/content/structures/first_email").status_code == 404
+    response = client.patch("/content/voice", json={"tone": "x"})
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Content setting not found"}
+
+
+def test_unknown_profile_key_answers_422(db_session: Session, app: FastAPI) -> None:
+    """A key that is not a size band is rejected before any lookup."""
+    client, _ = _admin(db_session, app)
+
+    assert client.patch("/content/profiles/size/tiny", json={"tone": "x"}).status_code == 422
+
+
+# --- Voice ---
+
+
+def test_voice_edit_changes_only_given_fields_and_saves_version_two(
+    db_session: Session, app: FastAPI
+) -> None:
+    """Editing the tone keeps other fields, records the editor, saves v2, audits the field."""
+    client, admin = _admin(db_session, app)
+
+    response = client.patch("/content/voice", json={"tone": SECRET_TEXT})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["tone"] == SECRET_TEXT
+    assert body["differentiator"] == DEFAULT_VOICE.differentiator
+    assert body["updated_by"] == str(admin.id)
+    versions = client.get("/content/voice/versions").json()
+    assert [v["version_number"] for v in versions["versions"]] == [2, 1]
+    assert versions["versions"][0]["snapshot"]["tone"] == SECRET_TEXT
+    assert versions["versions"][0]["created_by"] == str(admin.id)
+    rows = _audit_rows(db_session, "content_config.updated")
+    assert len(rows) == 1
+    assert rows[0].summary == {"kind": "voice", "version": 2, "changed_fields": ["tone"]}
+    assert SECRET_TEXT not in str(rows[0].summary)
+
+
+def test_voice_edit_with_no_real_change_saves_nothing(db_session: Session, app: FastAPI) -> None:
+    """Sending the current value back writes no version and no audit row."""
+    client, _ = _admin(db_session, app)
+    before = _version_count(db_session)
+
+    response = client.patch("/content/voice", json={"tone": DEFAULT_VOICE.tone})
+
+    assert response.status_code == 200
+    assert _version_count(db_session) == before
+    assert _audit_rows(db_session, "content_config.updated") == []
+
+
+def test_banned_words_are_trimmed_lowercased_and_deduplicated(
+    db_session: Session, app: FastAPI
+) -> None:
+    """The banned list is replaced as a whole; entries are normalised and repeats dropped."""
+    client, _ = _admin(db_session, app)
+
+    response = client.patch(
+        "/content/voice", json={"banned_words": ["  Guarantee ", "ACT NOW", "guarantee"]}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["banned_words"] == ["guarantee", "act now"]
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {},  # nothing to change
+        {"tone": "x" * 2001},  # over the length limit
+        {"banned_words": ["fine", "  "]},  # a blank entry
+        {"banned_words": ["w" * 101]},  # an entry over the limit
+        {"banned_words": ["w"] * 201},  # too many entries
+        {"singleton": False},  # not an editable field
+    ],
+)
+def test_voice_edit_rejects_invalid_input(
+    db_session: Session, app: FastAPI, payload: dict[str, object]
+) -> None:
+    """Empty, oversize and unknown-field bodies answer 422 and change nothing."""
+    client, _ = _admin(db_session, app)
+    before = _version_count(db_session)
+
+    assert client.patch("/content/voice", json=payload).status_code == 422
+    assert _version_count(db_session) == before
+
+
+def test_voice_restore_default_resets_everything_and_saves_a_version(
+    db_session: Session, app: FastAPI
+) -> None:
+    """Restore returns tone and banned words to the defaults, saves v3 and audits 'restored'."""
+    client, _ = _admin(db_session, app)
+    client.patch("/content/voice", json={"tone": "changed", "banned_words": ["only-this"]})
+
+    response = client.post("/content/voice/restore-default")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["tone"] == DEFAULT_VOICE.tone
+    assert body["banned_words"] == list(DEFAULT_VOICE.banned_words)
+    history = client.get("/content/voice/versions").json()["versions"]
+    assert [v["version_number"] for v in history] == [3, 2, 1]
+    restored = _audit_rows(db_session, "content_config.restored")
+    assert [row.summary for row in restored] == [{"kind": "voice", "version": 3}]
+
+
+def test_restore_saves_a_version_even_when_nothing_differs(
+    db_session: Session, app: FastAPI
+) -> None:
+    """Restoring an untouched voice still records that the admin pressed restore."""
+    client, _ = _admin(db_session, app)
+
+    client.post("/content/voice/restore-default")
+
+    assert db_session.scalars(select(VoiceSetting)).one().tone == DEFAULT_VOICE.tone
+    assert len(_audit_rows(db_session, "content_config.restored")) == 1
+
+
+# --- Size and industry profiles ---
+
+
+def test_size_profile_edit_changes_guidance_but_never_the_range(
+    db_session: Session, app: FastAPI
+) -> None:
+    """Guidance text is editable; the employee range and key are not (extra field answers 422)."""
+    client, _ = _admin(db_session, app)
+
+    ok = client.patch("/content/profiles/size/smb", json={"pain_points": "Spreadsheets everywhere"})
+    bad = client.patch("/content/profiles/size/smb", json={"max_employees": 500})
+
+    assert ok.status_code == 200
+    assert ok.json()["pain_points"] == "Spreadsheets everywhere"
+    assert (ok.json()["min_employees"], ok.json()["max_employees"]) == (1, 200)
+    assert bad.status_code == 422
+    listing = client.get("/content/profiles/size").json()["profiles"]
+    assert [p["key"] for p in listing] == ["smb", "mid_market", "enterprise"]
+
+
+def test_size_profile_restore_clears_guidance_and_audits(db_session: Session, app: FastAPI) -> None:
+    """Restore empties the edited guidance, saves a new version and audits the restore."""
+    client, _ = _admin(db_session, app)
+    client.patch("/content/profiles/size/enterprise", json={"avoid": "jargon", "tone": "formal"})
+
+    response = client.post("/content/profiles/size/enterprise/restore-default")
+
+    assert response.status_code == 200
+    assert (response.json()["avoid"], response.json()["tone"]) == ("", "")
+    versions = client.get("/content/profiles/size/enterprise/versions").json()
+    assert [v["version_number"] for v in versions["versions"]] == [3, 2, 1]
+    assert _audit_rows(db_session, "content_config.restored")[0].summary["kind"] == "size_profile"
+
+
+def test_industry_profiles_list_in_agreed_order_with_general_last(
+    db_session: Session, app: FastAPI
+) -> None:
+    """The six industry profiles come back as Manufacturing .. IT/Services, then General."""
+    client, _ = _admin(db_session, app)
+
+    keys = [p["key"] for p in client.get("/content/profiles/industry").json()["profiles"]]
+
+    assert keys == [
+        "manufacturing",
+        "real_estate",
+        "hospitality",
+        "healthcare",
+        "it_services",
+        "general",
+    ]
+
+
+def test_industry_profile_edit_and_history(db_session: Session, app: FastAPI) -> None:
+    """Editing an industry profile saves a version whose snapshot holds the new text."""
+    client, _ = _admin(db_session, app)
+
+    response = client.patch(
+        "/content/profiles/industry/healthcare", json={"offerings": "Health Cloud rollout"}
+    )
+
+    assert response.status_code == 200
+    latest = client.get("/content/profiles/industry/healthcare/versions").json()["versions"][0]
+    assert latest["version_number"] == 2
+    assert latest["snapshot"]["offerings"] == "Health Cloud rollout"
+    assert latest["snapshot"]["key"] == "healthcare"
+
+
+def test_profile_empty_text_is_allowed_to_clear_a_field(db_session: Session, app: FastAPI) -> None:
+    """An empty string clears a guidance field (it is a value, not 'not given')."""
+    client, _ = _admin(db_session, app)
+    client.patch("/content/profiles/industry/general", json={"tone": "warm"})
+
+    response = client.patch("/content/profiles/industry/general", json={"tone": ""})
+
+    assert response.status_code == 200
+    assert response.json()["tone"] == ""
+
+
+# --- Structures ---
+
+
+def test_structure_edit_changes_ai_text_and_limits_and_saves_a_snapshot(
+    db_session: Session, app: FastAPI
+) -> None:
+    """An AI section's text and limit and the word limits change; the snapshot keeps sections."""
+    client, _ = _admin(db_session, app)
+
+    response = client.patch(
+        "/content/structures/first_email",
+        json={
+            "max_words": 110,
+            "sections": [
+                {"name": "subject", "content": "Short, specific subject.", "max_chars": 50}
+            ],
+        },
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["max_words"] == 110
+    assert _section(body, "subject")["content"] == "Short, specific subject."
+    assert _section(body, "subject")["max_chars"] == 50
+    latest = client.get("/content/structures/first_email/versions").json()["versions"][0]
+    assert latest["version_number"] == 2
+    assert len(latest["snapshot"]["sections"]) == 8
+    audit = _audit_rows(db_session, "content_config.updated")[0]
+    assert audit.summary == {
+        "kind": "email_structure",
+        "version": 2,
+        "changed_fields": ["max_words", "section:subject"],
+    }
+
+
+def test_structure_edit_can_change_fixed_text_with_known_placeholders(
+    db_session: Session, app: FastAPI
+) -> None:
+    """Fixed text may be reworded when it only uses the composer's placeholders."""
+    client, _ = _admin(db_session, app)
+
+    response = client.patch(
+        "/content/structures/follow_up_1",
+        json={"sections": [{"name": "greeting", "content": "Hello {first_name},"}]},
+    )
+
+    assert response.status_code == 200
+    assert _section(response.json(), "greeting")["content"] == "Hello {first_name},"
+
+
+@pytest.mark.parametrize(
+    "section",
+    [
+        {"name": "nope", "content": "x"},  # no such section: sections are never added
+        {"name": "greeting", "content": "Hi {company},"},  # unknown placeholder
+        {"name": "greeting", "content": "Hi {first_name"},  # stray brace
+        {"name": "greeting", "content": "Hi first_name}"},  # stray closing brace
+        {"name": "greeting", "max_chars": 10},  # a fixed section has no limit
+        {"name": "greeting", "is_optional": True},  # a fixed section cannot be optional
+        {"name": "footer", "content": "Alphaleo Technologies."},  # footer loses the opt-out line
+    ],
+)
+def test_structure_edit_rejects_rule_breaks_and_changes_nothing(
+    db_session: Session, app: FastAPI, section: dict[str, object]
+) -> None:
+    """Each rule break answers 422 with a fixed message, and no version or audit row is written."""
+    client, _ = _admin(db_session, app)
+    before = _version_count(db_session)
+
+    response = client.patch("/content/structures/first_email", json={"sections": [section]})
+
+    assert response.status_code == 422
+    assert "{" not in response.json()["detail"]  # fixed text, never an echo of the input
+    assert _version_count(db_session) == before
+    assert _audit_rows(db_session, "content_config.updated") == []
+
+
+def test_footer_may_be_reworded_while_it_keeps_the_unsubscribe_word(
+    db_session: Session, app: FastAPI
+) -> None:
+    """The footer guard is case-insensitive and accepts any wording that keeps the word."""
+    client, _ = _admin(db_session, app)
+
+    response = client.patch(
+        "/content/structures/first_email",
+        json={"sections": [{"name": "footer", "content": "Alphaleo. UNSUBSCRIBE by replying."}]},
+    )
+
+    assert response.status_code == 200
+
+
+def test_a_request_with_one_bad_section_applies_none_of_them(
+    db_session: Session, app: FastAPI
+) -> None:
+    """A valid change next to an invalid one is rejected as a whole; the valid one is not kept."""
+    client, _ = _admin(db_session, app)
+
+    response = client.patch(
+        "/content/structures/first_email",
+        json={
+            "sections": [
+                {"name": "opening", "content": "A perfectly fine instruction."},
+                {"name": "greeting", "content": "Hi {bad},"},
+            ]
+        },
+    )
+
+    assert response.status_code == 422
+    db_session.expire_all()
+    opening = db_session.scalars(
+        select(StructureSection).where(StructureSection.name == "opening")
+    ).one()
+    assert opening.content != "A perfectly fine instruction."
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"min_words": 130},  # above the stored maximum of 120
+        {"max_words": 60},  # below the stored minimum of 80
+        {"sections": [{"name": "subject", "content": "a"}, {"name": "subject", "content": "b"}]},
+        {"sections": [{"name": "greeting", "kind": "ai"}]},  # switching kind is not allowed
+        {"sections": [{"name": "greeting", "position": 3}]},  # reordering is not allowed
+        {"sections": [{"name": "greeting"}]},  # entry that changes nothing
+        {"max_words": 0},
+        {"sections": [{"name": "subject", "content": "   "}]},  # blank text
+        {"name": "Renamed"},  # structure name is not editable
+        {},
+    ],
+)
+def test_structure_edit_rejects_invalid_requests(
+    db_session: Session, app: FastAPI, payload: dict[str, object]
+) -> None:
+    """Bad word limits, repeated names, kind or position changes and empty bodies answer 422."""
+    client, _ = _admin(db_session, app)
+    before = _version_count(db_session)
+
+    assert client.patch("/content/structures/first_email", json=payload).status_code == 422
+    assert _version_count(db_session) == before
+
+
+def test_structure_edit_with_no_real_change_saves_nothing(
+    db_session: Session, app: FastAPI
+) -> None:
+    """Sending the current word limit back writes no version and no audit row."""
+    client, _ = _admin(db_session, app)
+    before = _version_count(db_session)
+
+    response = client.patch("/content/structures/first_email", json={"max_words": 120})
+
+    assert response.status_code == 200
+    assert _version_count(db_session) == before
+
+
+def test_structure_restore_default_rebuilds_the_default_layout(
+    db_session: Session, app: FastAPI
+) -> None:
+    """After edits, restore returns limits and every section to the defaults and saves a version."""
+    client, _ = _admin(db_session, app)
+    client.patch(
+        "/content/structures/first_email",
+        json={"max_words": 100, "sections": [{"name": "opening", "content": "Changed."}]},
+    )
+
+    response = client.post("/content/structures/first_email/restore-default")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert (body["min_words"], body["max_words"]) == (80, 120)
+    assert [s["position"] for s in body["sections"]] == list(range(1, 9))
+    assert "1 to 2 sentences" in _section(body, "opening")["content"]
+    versions = client.get("/content/structures/first_email/versions").json()["versions"]
+    assert [v["version_number"] for v in versions] == [3, 2, 1]
+    restored = _audit_rows(db_session, "content_config.restored")
+    assert restored[0].summary["kind"] == "email_structure"
+    assert (
+        db_session.scalar(
+            select(func.count())
+            .select_from(StructureSection)
+            .join(EmailStructure, EmailStructure.id == StructureSection.structure_id)
+            .where(EmailStructure.step == EmailStructureStep.FIRST_EMAIL)
+        )
+        == 8
+    )
+
+
+def test_structures_list_in_sequence_order(db_session: Session, app: FastAPI) -> None:
+    """The list answers first email, follow-up 1, follow-up 2 with their sections."""
+    client, _ = _admin(db_session, app)
+
+    structures = client.get("/content/structures").json()["structures"]
+
+    assert [s["step"] for s in structures] == ["first_email", "follow_up_1", "follow_up_2"]
+    assert [len(s["sections"]) for s in structures] == [8, 5, 5]
+
+
+def test_audit_rows_never_hold_the_edited_wording(db_session: Session, app: FastAPI) -> None:
+    """Across voice, profile and structure edits no audit summary contains the secret wording."""
+    client, _ = _admin(db_session, app)
+    client.patch("/content/voice", json={"tone": SECRET_TEXT})
+    client.patch("/content/profiles/size/smb", json={"avoid": SECRET_TEXT})
+    client.patch(
+        "/content/structures/first_email",
+        json={"sections": [{"name": "opening", "content": SECRET_TEXT}]},
+    )
+
+    rows = _audit_rows(db_session, "content_config.updated")
+
+    assert len(rows) == 3
+    assert all(SECRET_TEXT not in str(row.summary) for row in rows)

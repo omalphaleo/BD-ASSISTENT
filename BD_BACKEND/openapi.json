@@ -749,6 +749,67 @@
         "title": "CompanySummaryResponse",
         "type": "object"
       },
+      "ConfigVersionListResponse": {
+        "description": "The version history of one setting, newest first.",
+        "properties": {
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/ConfigVersionResponse"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "versions",
+          "total"
+        ],
+        "title": "ConfigVersionListResponse",
+        "type": "object"
+      },
+      "ConfigVersionResponse": {
+        "description": "One saved snapshot of a voice, profile or structure (D-112).",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "snapshot": {
+            "additionalProperties": true,
+            "title": "Snapshot",
+            "type": "object"
+          },
+          "version_number": {
+            "title": "Version Number",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version_number",
+          "created_by",
+          "created_at",
+          "snapshot"
+        ],
+        "title": "ConfigVersionResponse",
+        "type": "object"
+      },
       "ContactChannelResponse": {
         "description": "A generic company channel such as info@.",
         "properties": {
@@ -1232,6 +1293,16 @@
         "title": "EmailAddressResponse",
         "type": "object"
       },
+      "EmailStructureStep": {
+        "description": "Which email of the three-step sequence a structure describes (D-084).",
+        "enum": [
+          "first_email",
+          "follow_up_1",
+          "follow_up_2"
+        ],
+        "title": "EmailStructureStep",
+        "type": "string"
+      },
       "EmailType": {
         "description": "Kind of address: only 'work' addresses are used for outreach (D-072).",
         "enum": [
@@ -1249,6 +1320,17 @@
           "unverified"
         ],
         "title": "EmailVerificationStatus",
+        "type": "string"
+      },
+      "EmbeddingStatus": {
+        "description": "Where an approved item stands on its way into retrieval.\n\nembedded: a vector made from the current text and the configured model exists.\npending: no vector yet (the job is queued or running).\nstale: a vector exists but the text or the configured model changed since.\nfailed: the job gave up; the item stays out of retrieval until it is edited and approved\n    again.",
+        "enum": [
+          "embedded",
+          "pending",
+          "stale",
+          "failed"
+        ],
+        "title": "EmbeddingStatus",
         "type": "string"
       },
       "ErasePersonRequest": {
@@ -2299,6 +2381,380 @@
         "title": "IndustryMappingResponse",
         "type": "object"
       },
+      "IndustryProfileKey": {
+        "description": "The industries with their own guidance, plus the General fallback (D-037, D-085).",
+        "enum": [
+          "manufacturing",
+          "real_estate",
+          "hospitality",
+          "healthcare",
+          "it_services",
+          "general"
+        ],
+        "title": "IndustryProfileKey",
+        "type": "string"
+      },
+      "IndustryProfileListResponse": {
+        "description": "Every industry profile in the agreed order (General last).",
+        "properties": {
+          "profiles": {
+            "items": {
+              "$ref": "#/components/schemas/IndustryProfileResponse"
+            },
+            "title": "Profiles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "profiles"
+        ],
+        "title": "IndustryProfileListResponse",
+        "type": "object"
+      },
+      "IndustryProfileResponse": {
+        "description": "One industry profile, or the General fallback.",
+        "properties": {
+          "avoid": {
+            "title": "Avoid",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "example_phrases": {
+            "title": "Example Phrases",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "key": {
+            "$ref": "#/components/schemas/IndustryProfileKey"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "offerings": {
+            "title": "Offerings",
+            "type": "string"
+          },
+          "pain_points": {
+            "title": "Pain Points",
+            "type": "string"
+          },
+          "tone": {
+            "title": "Tone",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "pain_points",
+          "offerings",
+          "tone",
+          "avoid",
+          "example_phrases",
+          "created_at",
+          "updated_at",
+          "key"
+        ],
+        "title": "IndustryProfileResponse",
+        "type": "object"
+      },
+      "KnowledgeItemCreate": {
+        "additionalProperties": false,
+        "description": "A new knowledge item. It starts as a draft; an admin approves it separately (D-088).\n\nEmpty tag lists mean \"relevant to every size\" and \"relevant to every industry\".",
+        "properties": {
+          "body": {
+            "maxLength": 8000,
+            "minLength": 1,
+            "title": "Body",
+            "type": "string"
+          },
+          "industry_tags": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/IndustryProfileKey"
+            },
+            "title": "Industry Tags",
+            "type": "array"
+          },
+          "size_tags": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SizeProfileKey"
+            },
+            "title": "Size Tags",
+            "type": "array"
+          },
+          "title": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/KnowledgeItemType"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "body"
+        ],
+        "title": "KnowledgeItemCreate",
+        "type": "object"
+      },
+      "KnowledgeItemListResponse": {
+        "description": "Every knowledge item, newest first, optionally filtered by status.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/KnowledgeItemResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "KnowledgeItemListResponse",
+        "type": "object"
+      },
+      "KnowledgeItemResponse": {
+        "description": "One knowledge item as the screens show it.",
+        "properties": {
+          "approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "approved_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By"
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "embedding_error_class": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Embedding Error Class"
+          },
+          "embedding_status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmbeddingStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "industry_tags": {
+            "items": {
+              "$ref": "#/components/schemas/IndustryProfileKey"
+            },
+            "title": "Industry Tags",
+            "type": "array"
+          },
+          "retired_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retired At"
+          },
+          "size_tags": {
+            "items": {
+              "$ref": "#/components/schemas/SizeProfileKey"
+            },
+            "title": "Size Tags",
+            "type": "array"
+          },
+          "status": {
+            "$ref": "#/components/schemas/KnowledgeItemStatus"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/KnowledgeItemType"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "title",
+          "body",
+          "status",
+          "size_tags",
+          "industry_tags",
+          "embedding_status",
+          "embedding_error_class",
+          "created_by",
+          "approved_by",
+          "approved_at",
+          "retired_at",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "KnowledgeItemResponse",
+        "type": "object"
+      },
+      "KnowledgeItemStatus": {
+        "description": "Lifecycle of a knowledge item; only approved items reach the AI (D-088).",
+        "enum": [
+          "draft",
+          "approved",
+          "retired"
+        ],
+        "title": "KnowledgeItemStatus",
+        "type": "string"
+      },
+      "KnowledgeItemType": {
+        "description": "Kind of knowledge item; case studies arrive once leadership approves them (D-088).",
+        "enum": [
+          "solution",
+          "case_study"
+        ],
+        "title": "KnowledgeItemType",
+        "type": "string"
+      },
+      "KnowledgeItemUpdate": {
+        "additionalProperties": false,
+        "description": "Changes to an item; at least one field must be given.\n\nEditing an approved item returns it to draft and it needs approving again (M4-A1 decision 1).",
+        "properties": {
+          "body": {
+            "anyOf": [
+              {
+                "maxLength": 8000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "industry_tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/IndustryProfileKey"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Industry Tags"
+          },
+          "size_tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SizeProfileKey"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Tags"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "KnowledgeItemUpdate",
+        "type": "object"
+      },
       "LeadChangeResponse": {
         "description": "What the import changed on one updated lead.",
         "properties": {
@@ -3331,6 +3787,74 @@
         "title": "ProfileErrorResponse",
         "type": "object"
       },
+      "ProfileGuidanceUpdate": {
+        "additionalProperties": false,
+        "description": "Changes to one profile's guidance text; the employee range and key are fixed (D-085).",
+        "properties": {
+          "avoid": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avoid"
+          },
+          "example_phrases": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Example Phrases"
+          },
+          "offerings": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offerings"
+          },
+          "pain_points": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pain Points"
+          },
+          "tone": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tone"
+          }
+        },
+        "title": "ProfileGuidanceUpdate",
+        "type": "object"
+      },
       "ProfileOptionResponse": {
         "description": "A source profile the uploader may choose (no saved mapping content is exposed).",
         "properties": {
@@ -3929,6 +4453,113 @@
         "title": "SearchRow",
         "type": "object"
       },
+      "SectionKind": {
+        "description": "Whether the app inserts a section or the AI writes it (D-084, D-112).",
+        "enum": [
+          "fixed",
+          "ai"
+        ],
+        "title": "SectionKind",
+        "type": "string"
+      },
+      "SectionResponse": {
+        "description": "One section of a structure.",
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "is_optional": {
+            "title": "Is Optional",
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SectionKind"
+          },
+          "max_chars": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Chars"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "position",
+          "kind",
+          "content",
+          "max_chars",
+          "is_optional"
+        ],
+        "title": "SectionResponse",
+        "type": "object"
+      },
+      "SectionUpdate": {
+        "additionalProperties": false,
+        "description": "A change to one existing section, found by its name (a section cannot be renamed).\n\nA fixed section accepts only new text. An AI section also accepts a character limit and the\noptional flag. Sections are never added, removed, reordered or switched between fixed and\nAI (M4-A2 decision 9).",
+        "properties": {
+          "content": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content"
+          },
+          "is_optional": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Optional"
+          },
+          "max_chars": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Chars"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "SectionUpdate",
+        "type": "object"
+      },
       "SegmentCreate": {
         "additionalProperties": false,
         "description": "A new segment: a name, the filters to save and who may see it (private by default, D-098).",
@@ -4170,6 +4801,111 @@
         "title": "SizeBand",
         "type": "string"
       },
+      "SizeProfileKey": {
+        "description": "The three company-size bands (D-085).",
+        "enum": [
+          "smb",
+          "mid_market",
+          "enterprise"
+        ],
+        "title": "SizeProfileKey",
+        "type": "string"
+      },
+      "SizeProfileListResponse": {
+        "description": "Every size profile, smallest band first.",
+        "properties": {
+          "profiles": {
+            "items": {
+              "$ref": "#/components/schemas/SizeProfileResponse"
+            },
+            "title": "Profiles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "profiles"
+        ],
+        "title": "SizeProfileListResponse",
+        "type": "object"
+      },
+      "SizeProfileResponse": {
+        "description": "One company-size band; max_employees is None for \"and above\".",
+        "properties": {
+          "avoid": {
+            "title": "Avoid",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "example_phrases": {
+            "title": "Example Phrases",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "key": {
+            "$ref": "#/components/schemas/SizeProfileKey"
+          },
+          "max_employees": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Employees"
+          },
+          "min_employees": {
+            "title": "Min Employees",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "offerings": {
+            "title": "Offerings",
+            "type": "string"
+          },
+          "pain_points": {
+            "title": "Pain Points",
+            "type": "string"
+          },
+          "tone": {
+            "title": "Tone",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "pain_points",
+          "offerings",
+          "tone",
+          "avoid",
+          "example_phrases",
+          "created_at",
+          "updated_at",
+          "key",
+          "min_employees",
+          "max_employees"
+        ],
+        "title": "SizeProfileResponse",
+        "type": "object"
+      },
       "SocialProfileResponse": {
         "description": "One social profile link of a lead.",
         "properties": {
@@ -4407,6 +5143,131 @@
           "updated_at"
         ],
         "title": "StateMappingResponse",
+        "type": "object"
+      },
+      "StructureListResponse": {
+        "description": "The three structures in sequence order.",
+        "properties": {
+          "structures": {
+            "items": {
+              "$ref": "#/components/schemas/StructureResponse"
+            },
+            "title": "Structures",
+            "type": "array"
+          }
+        },
+        "required": [
+          "structures"
+        ],
+        "title": "StructureListResponse",
+        "type": "object"
+      },
+      "StructureResponse": {
+        "description": "One email structure with its ordered sections.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "max_words": {
+            "title": "Max Words",
+            "type": "integer"
+          },
+          "min_words": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Words"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/SectionResponse"
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "step": {
+            "$ref": "#/components/schemas/EmailStructureStep"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "step",
+          "name",
+          "min_words",
+          "max_words",
+          "sections",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "StructureResponse",
+        "type": "object"
+      },
+      "StructureUpdate": {
+        "additionalProperties": false,
+        "description": "Changes to one email structure: its word limits and/or some of its sections.",
+        "properties": {
+          "max_words": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Words"
+          },
+          "min_words": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Words"
+          },
+          "sections": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SectionUpdate"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sections"
+          }
+        },
+        "title": "StructureUpdate",
         "type": "object"
       },
       "TargetFieldResponse": {
@@ -5066,6 +5927,130 @@
         "title": "ValidationErrorResponse",
         "type": "object"
       },
+      "VoiceResponse": {
+        "description": "The global voice as the screens show it.",
+        "properties": {
+          "banned_words": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Banned Words",
+            "type": "array"
+          },
+          "company_description": {
+            "title": "Company Description",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "differentiator": {
+            "title": "Differentiator",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "tone": {
+            "title": "Tone",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          }
+        },
+        "required": [
+          "id",
+          "company_description",
+          "differentiator",
+          "tone",
+          "banned_words",
+          "updated_by",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "VoiceResponse",
+        "type": "object"
+      },
+      "VoiceUpdate": {
+        "additionalProperties": false,
+        "description": "Changes to the one global voice; only the fields given are changed (D-085).",
+        "properties": {
+          "banned_words": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 200,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Banned Words"
+          },
+          "company_description": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Description"
+          },
+          "differentiator": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Differentiator"
+          },
+          "tone": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tone"
+          }
+        },
+        "title": "VoiceUpdate",
+        "type": "object"
+      },
       "WorksheetResponse": {
         "description": "One worksheet of an XLSX upload; selectable sheets can be chosen for the import.",
         "properties": {
@@ -5371,6 +6356,1008 @@
         "summary": "List Company People",
         "tags": [
           "companies"
+        ]
+      }
+    },
+    "/content/profiles/industry": {
+      "get": {
+        "description": "Every industry profile in the agreed order, General last.",
+        "operationId": "list_industry_profiles_content_profiles_industry_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IndustryProfileListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          }
+        },
+        "summary": "List Industry Profiles",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/content/profiles/industry/{key}": {
+      "patch": {
+        "description": "Change one industry profile's guidance text (admin only).",
+        "operationId": "update_industry_profile_content_profiles_industry__key__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/IndustryProfileKey"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileGuidanceUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IndustryProfileResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "The setting does not exist (the defaults were not seeded)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Update Industry Profile",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/content/profiles/industry/{key}/restore-default": {
+      "post": {
+        "description": "Reset one industry profile to the built-in default (admin only).",
+        "operationId": "restore_industry_profile_default_content_profiles_industry__key__restore_default_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/IndustryProfileKey"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IndustryProfileResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "The setting does not exist (the defaults were not seeded)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Restore Industry Profile Default",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/content/profiles/industry/{key}/versions": {
+      "get": {
+        "description": "One industry profile's version history, newest first.",
+        "operationId": "get_industry_profile_versions_content_profiles_industry__key__versions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/IndustryProfileKey"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigVersionListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "404": {
+            "description": "The setting does not exist (the defaults were not seeded)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Get Industry Profile Versions",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/content/profiles/size": {
+      "get": {
+        "description": "Every size profile, smallest band first.",
+        "operationId": "list_size_profiles_content_profiles_size_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SizeProfileListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          }
+        },
+        "summary": "List Size Profiles",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/content/profiles/size/{key}": {
+      "patch": {
+        "description": "Change one size profile's guidance text (admin only); the range is fixed.",
+        "operationId": "update_size_profile_content_profiles_size__key__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/SizeProfileKey"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileGuidanceUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SizeProfileResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "The setting does not exist (the defaults were not seeded)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Update Size Profile",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/content/profiles/size/{key}/restore-default": {
+      "post": {
+        "description": "Reset one size profile to the built-in default (admin only).",
+        "operationId": "restore_size_profile_default_content_profiles_size__key__restore_default_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/SizeProfileKey"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SizeProfileResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "The setting does not exist (the defaults were not seeded)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Restore Size Profile Default",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/content/profiles/size/{key}/versions": {
+      "get": {
+        "description": "One size profile's version history, newest first.",
+        "operationId": "get_size_profile_versions_content_profiles_size__key__versions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/SizeProfileKey"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigVersionListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "404": {
+            "description": "The setting does not exist (the defaults were not seeded)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Get Size Profile Versions",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/content/structures": {
+      "get": {
+        "description": "The three email structures in sequence order.",
+        "operationId": "list_structures_content_structures_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructureListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          }
+        },
+        "summary": "List Structures",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/content/structures/{step}": {
+      "get": {
+        "description": "Return one structure with its sections.",
+        "operationId": "get_structure_content_structures__step__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "step",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/EmailStructureStep"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructureResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "404": {
+            "description": "The setting does not exist (the defaults were not seeded)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Get Structure",
+        "tags": [
+          "content"
+        ]
+      },
+      "patch": {
+        "description": "Change a structure's word limits and/or section text (admin only).",
+        "operationId": "update_structure_content_structures__step__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "step",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/EmailStructureStep"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StructureUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructureResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "The setting does not exist (the defaults were not seeded)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Update Structure",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/content/structures/{step}/restore-default": {
+      "post": {
+        "description": "Reset one structure and its sections to the built-in default (admin only).",
+        "operationId": "restore_structure_default_content_structures__step__restore_default_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "step",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/EmailStructureStep"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructureResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "The setting does not exist (the defaults were not seeded)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Restore Structure Default",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/content/structures/{step}/versions": {
+      "get": {
+        "description": "One structure's version history, newest first.",
+        "operationId": "get_structure_versions_content_structures__step__versions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "step",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/EmailStructureStep"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigVersionListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "404": {
+            "description": "The setting does not exist (the defaults were not seeded)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Get Structure Versions",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/content/voice": {
+      "get": {
+        "description": "Return the global voice.",
+        "operationId": "get_voice_content_voice_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "404": {
+            "description": "The setting does not exist (the defaults were not seeded)."
+          }
+        },
+        "summary": "Get Voice",
+        "tags": [
+          "content"
+        ]
+      },
+      "patch": {
+        "description": "Change the voice's text and/or banned words (admin only).",
+        "operationId": "update_voice_content_voice_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoiceUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "The setting does not exist (the defaults were not seeded)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Update Voice",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/content/voice/restore-default": {
+      "post": {
+        "description": "Reset the voice to the built-in default (admin only).",
+        "operationId": "restore_voice_default_content_voice_restore_default_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "The setting does not exist (the defaults were not seeded)."
+          }
+        },
+        "summary": "Restore Voice Default",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/content/voice/versions": {
+      "get": {
+        "description": "The voice's version history, newest first.",
+        "operationId": "get_voice_versions_content_voice_versions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigVersionListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "404": {
+            "description": "The setting does not exist (the defaults were not seeded)."
+          }
+        },
+        "summary": "Get Voice Versions",
+        "tags": [
+          "content"
         ]
       }
     },
@@ -7210,6 +9197,421 @@
         "summary": "Choose Worksheet",
         "tags": [
           "imports"
+        ]
+      }
+    },
+    "/knowledge-items": {
+      "get": {
+        "description": "List knowledge items, newest first; `item_status` limits the list to one status.",
+        "operationId": "list_knowledge_items_knowledge_items_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "item_status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/KnowledgeItemStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Item Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeItemListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "List Knowledge Items",
+        "tags": [
+          "knowledge-items"
+        ]
+      },
+      "post": {
+        "description": "Save a new knowledge item as a draft (admin only).",
+        "operationId": "create_knowledge_item_knowledge_items_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgeItemCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeItemResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Create Knowledge Item",
+        "tags": [
+          "knowledge-items"
+        ]
+      }
+    },
+    "/knowledge-items/{item_id}": {
+      "get": {
+        "description": "Return one knowledge item with its embedding status.",
+        "operationId": "get_knowledge_item_knowledge_items__item_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeItemResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "404": {
+            "description": "No such knowledge item."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Get Knowledge Item",
+        "tags": [
+          "knowledge-items"
+        ]
+      },
+      "patch": {
+        "description": "Edit an item; an approved item returns to draft and must be approved again.",
+        "operationId": "update_knowledge_item_knowledge_items__item_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgeItemUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeItemResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "No such knowledge item."
+          },
+          "409": {
+            "description": "The item is retired."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Update Knowledge Item",
+        "tags": [
+          "knowledge-items"
+        ]
+      }
+    },
+    "/knowledge-items/{item_id}/approve": {
+      "post": {
+        "description": "Approve a draft and queue its embedding job.",
+        "operationId": "approve_knowledge_item_knowledge_items__item_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeItemResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "No such knowledge item."
+          },
+          "409": {
+            "description": "The item is not a draft."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Approve Knowledge Item",
+        "tags": [
+          "knowledge-items"
+        ]
+      }
+    },
+    "/knowledge-items/{item_id}/retire": {
+      "post": {
+        "description": "Retire an item; it leaves retrieval immediately and cannot be restored.",
+        "operationId": "retire_knowledge_item_knowledge_items__item_id__retire_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeItemResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "No such knowledge item."
+          },
+          "409": {
+            "description": "The item is already retired."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Retire Knowledge Item",
+        "tags": [
+          "knowledge-items"
         ]
       }
     },

@@ -58,6 +58,8 @@ Tests need a reachable PostgreSQL with pgvector; they create and use a throwaway
 
 Reference data: after migrating, run `python -m app.leads.seed_reference_data` (in Docker: `docker compose exec api python -m app.leads.seed_reference_data`) once per environment to load the starter industry and US-state mappings. It is safe to run again.
 
+Writing defaults: after migrating, also run `python -m app.content.seed_defaults` (in Docker: `docker compose exec api python -m app.content.seed_defaults`) once per environment to create the default voice, size and industry profiles and email structures that the `/content` endpoints and AI drafting use. It is safe to run again and never overwrites an admin's edits.
+
 API contract: the frontend client is generated from the committed `BD_BACKEND/openapi.json`. After any endpoint or schema change, run `python -m app.export_openapi` from `BD_BACKEND/` (`--check` only verifies); a test fails while the file is stale.
 
 **Frontend tests** (from `BD_FRONTEND/`):
