@@ -822,9 +822,9 @@ Added by migration 0008 (task A5). Tables only: the eligibility service, opt-out
 
 **Model Overview:** One knowledge-base entry the AI may be given.
 
-**File Location:** `BD_BACKEND/app/content/models.py` (class `KnowledgeItem`, table `knowledge_items`; migration 0009).
+**File Location:** `BD_BACKEND/app/content/models.py` (class `KnowledgeItem`, table `knowledge_items`; migration 0009, plus the two failure columns from migration 0017).
 
-**Purpose:** The MVP holds solution descriptions of the four offerings; case studies follow once approved (D-088). Only `approved` items reach the AI. `content_hash` changes when the body changes, which is how a stale embedding is spotted. Example: type `solution`, title "Salesforce implementation", status `approved`, size tags `["smb", "mid_market"]`.
+**Purpose:** The MVP holds solution descriptions of the four offerings; case studies follow once approved (D-088). Only `approved` items reach the AI. `content_hash` changes when the body changes, which is how a stale embedding is spotted. Editing an approved item returns it to `draft` and deletes its embedding (M4-A1). The two `embedding_*` columns record that the embedding job gave up, so the screen can show "failed". Example: type `solution`, title "Salesforce implementation", status `approved`, size tags `["smb", "mid_market"]`.
 
 | Field Name | Type | Description |
 |---|---|---|
@@ -840,6 +840,8 @@ Added by migration 0008 (task A5). Tables only: the eligibility service, opt-out
 | `approved_by` | UUID, optional, foreign key to `users.id` (SET NULL) | Approver. Indexed. |
 | `approved_at` | DateTime (timezone), optional | When it was approved (kept after retirement as history). |
 | `retired_at` | DateTime (timezone), optional | When it was retired. |
+| `embedding_failed_at` | DateTime (timezone), optional | When the embedding job gave up on this item (migration 0017). NULL means no failure; cleared by an edit, an approval or a later successful embedding. |
+| `embedding_error_class` | Text (100), optional | Exception class name of that failure, for example `AiUnavailableError`. Never a message or any item text (migration 0017). |
 | `created_at` | DateTime (timezone), required | From `TimestampMixin`. |
 | `updated_at` | DateTime (timezone), required | From `TimestampMixin`. |
 

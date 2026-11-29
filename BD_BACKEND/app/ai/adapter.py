@@ -7,6 +7,8 @@ not configured) and AiInvalidOutputError (the answer was not valid JSON for the 
 a failure and never text to use). The adapter retries only transient failures, a bounded number
 of times with exponential backoff and jitter (plan section 9), and logs prompt ID, version, model,
 latency and token counts, never the prompt or the answer, because those can hold lead data.
+embed_text() (M4-A1) is the same contract for embedding vectors: bounded retries, a size check
+and a log line without the text.
 """
 
 import json
@@ -15,6 +17,7 @@ import random
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import Any, Protocol
 
 from pydantic import BaseModel, ValidationError
@@ -88,14 +91,42 @@ class AiProvider(Protocol):
         user_content: str,
         response_schema: dict[str, Any],
         timeout_seconds: float,
+        temperature: float | None = None,
     ) -> ProviderResult:
         """Return the model's JSON answer text.
+
+        `temperature` None means the provider's repeatable default (0), used by search; drafting
+        passes a higher value so emails to similar leads do not read the same (M4-A4).
 
         Raises:
             TransientProviderError: timeout, rate limit or server error (the adapter retries).
             PermanentProviderError: any failure that retrying cannot fix.
         """
         ...
+
+    def embed(
+        self,
+        *,
+        model: str,
+        text: str,
+        task: "EmbeddingTask",
+        dimension: int,
+        timeout_seconds: float,
+    ) -> list[float]:
+        """Return the embedding vector of `text`, `dimension` numbers long (M4-A1).
+
+        Raises:
+            TransientProviderError: timeout, rate limit or server error (the adapter retries).
+            PermanentProviderError: any failure that retrying cannot fix.
+        """
+        ...
+
+
+class EmbeddingTask(StrEnum):
+    """What a vector is for: providers tune it differently for stored items and for searches."""
+
+    DOCUMENT = "document"
+    QUERY = "query"
 
 
 def _backoff_seconds(retry_number: int) -> float:
@@ -132,6 +163,7 @@ def generate_structured[OutputT: BaseModel](
     timeout_seconds: float,
     max_retries: int,
     sleep: Callable[[float], None] = time.sleep,
+    temperature: float | None = None,
 ) -> StructuredResult[OutputT]:
     """Call the provider and return its answer validated against `output_model`.
 
@@ -147,6 +179,7 @@ def generate_structured[OutputT: BaseModel](
         timeout_seconds: limit for one attempt.
         max_retries: extra attempts after the first for transient failures only.
         sleep: waiting function; tests pass a no-op so they do not wait.
+        temperature: sampling temperature, or None for the provider's repeatable default.
 
     Raises:
         AiUnavailableError: every attempt failed with a transient or permanent provider error.
@@ -164,6 +197,7 @@ def generate_structured[OutputT: BaseModel](
                 user_content=user_content,
                 response_schema=response_schema,
                 timeout_seconds=timeout_seconds,
+                temperature=temperature,
             )
             break
         except TransientProviderError as error:
@@ -192,6 +226,70 @@ def generate_structured[OutputT: BaseModel](
         output_tokens=result.output_tokens,
     )
     return StructuredResult(output=output, model=model, prompt=prompt)
+
+
+def embed_text(
+    *,
+    provider: AiProvider,
+    task: str,
+    model: str,
+    text: str,
+    embedding_task: EmbeddingTask,
+    dimension: int,
+    timeout_seconds: float,
+    max_retries: int,
+    sleep: Callable[[float], None] = time.sleep,
+) -> list[float]:
+    """Embed `text` through the provider and return a vector of exactly `dimension` numbers.
+
+    Retries only transient failures, a bounded number of times with backoff and jitter, like
+    generate_structured. Logs the task, model, latency and attempts, never the text (it can hold
+    lead or knowledge-base wording).
+
+    Args:
+        provider: the model provider to call.
+        task: short task name for the logs, for example "embed_knowledge_item".
+        model: provider embedding model name (configuration, not code).
+        text: what to embed.
+        embedding_task: DOCUMENT for stored items, QUERY for a search vector.
+        dimension: the vector size the database column requires.
+        timeout_seconds: limit for one attempt.
+        max_retries: extra attempts after the first for transient failures only.
+        sleep: waiting function; tests pass a no-op so they do not wait.
+
+    Raises:
+        AiUnavailableError: every attempt failed with a transient or permanent provider error.
+        AiInvalidOutputError: the provider answered with a vector of the wrong size.
+    """
+    attempts = 0
+    started = time.perf_counter()
+    prompt = PromptRef(id=f"embedding.{embedding_task}", version=0)
+    while True:
+        attempts += 1
+        try:
+            vector = provider.embed(
+                model=model,
+                text=text,
+                task=embedding_task,
+                dimension=dimension,
+                timeout_seconds=timeout_seconds,
+            )
+            break
+        except TransientProviderError as error:
+            if attempts > max_retries:
+                _log(task, prompt, model, started, attempts, error_class=type(error).__name__)
+                raise AiUnavailableError("the AI provider did not answer in time") from error
+            sleep(_backoff_seconds(attempts - 1))
+        except PermanentProviderError as error:
+            _log(task, prompt, model, started, attempts, error_class=type(error).__name__)
+            raise AiUnavailableError("the AI provider rejected the request") from error
+
+    if len(vector) != dimension:
+        # A wrong size would be rejected by the database anyway; fail with a clear class first.
+        _log(task, prompt, model, started, attempts, error_class="WrongDimension")
+        raise AiInvalidOutputError("the embedding has the wrong size")
+    _log(task, prompt, model, started, attempts)
+    return vector
 
 
 def _log(

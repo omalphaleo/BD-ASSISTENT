@@ -7,6 +7,29 @@ Each entry maps (HTTP method, path) to "public" or a capability value.
 """
 
 W1_EXPECTED_ROUTES: dict[tuple[str, str], str] = {
-    # M4-A1 and M4-A2 add their routes here, for example
-    # ("GET", "/knowledge-items"): "view_content_config".
+    # M4-A1: knowledge base. Every role reads (D-113); only the admin writes.
+    ("GET", "/knowledge-items"): "view_content_config",
+    ("GET", "/knowledge-items/{item_id}"): "view_content_config",
+    ("POST", "/knowledge-items"): "edit_content_config",
+    ("PATCH", "/knowledge-items/{item_id}"): "edit_content_config",
+    ("POST", "/knowledge-items/{item_id}/approve"): "edit_content_config",
+    ("POST", "/knowledge-items/{item_id}/retire"): "edit_content_config",
+    # M4-A2: voice, profiles and structures. Every role reads (D-113); only the admin writes.
+    ("GET", "/content/voice"): "view_content_config",
+    ("PATCH", "/content/voice"): "edit_content_config",
+    ("POST", "/content/voice/restore-default"): "edit_content_config",
+    ("GET", "/content/voice/versions"): "view_content_config",
+    ("GET", "/content/profiles/size"): "view_content_config",
+    ("PATCH", "/content/profiles/size/{key}"): "edit_content_config",
+    ("POST", "/content/profiles/size/{key}/restore-default"): "edit_content_config",
+    ("GET", "/content/profiles/size/{key}/versions"): "view_content_config",
+    ("GET", "/content/profiles/industry"): "view_content_config",
+    ("PATCH", "/content/profiles/industry/{key}"): "edit_content_config",
+    ("POST", "/content/profiles/industry/{key}/restore-default"): "edit_content_config",
+    ("GET", "/content/profiles/industry/{key}/versions"): "view_content_config",
+    ("GET", "/content/structures"): "view_content_config",
+    ("GET", "/content/structures/{step}"): "view_content_config",
+    ("PATCH", "/content/structures/{step}"): "edit_content_config",
+    ("POST", "/content/structures/{step}/restore-default"): "edit_content_config",
+    ("GET", "/content/structures/{step}/versions"): "view_content_config",
 }

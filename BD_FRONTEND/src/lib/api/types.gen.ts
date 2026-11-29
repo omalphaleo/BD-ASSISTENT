@@ -433,6 +433,48 @@ export type CompanySummaryResponse = {
 };
 
 /**
+ * ConfigVersionListResponse
+ *
+ * The version history of one setting, newest first.
+ */
+export type ConfigVersionListResponse = {
+    /**
+     * Total
+     */
+    total: number;
+    /**
+     * Versions
+     */
+    versions: Array<ConfigVersionResponse>;
+};
+
+/**
+ * ConfigVersionResponse
+ *
+ * One saved snapshot of a voice, profile or structure (D-112).
+ */
+export type ConfigVersionResponse = {
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Created By
+     */
+    created_by: string | null;
+    /**
+     * Snapshot
+     */
+    snapshot: {
+        [key: string]: unknown;
+    };
+    /**
+     * Version Number
+     */
+    version_number: number;
+};
+
+/**
  * ContactChannelResponse
  *
  * A generic company channel such as info@.
@@ -738,6 +780,13 @@ export type EmailAddressResponse = {
 };
 
 /**
+ * EmailStructureStep
+ *
+ * Which email of the three-step sequence a structure describes (D-084).
+ */
+export type EmailStructureStep = 'first_email' | 'follow_up_1' | 'follow_up_2';
+
+/**
  * EmailType
  *
  * Kind of address: only 'work' addresses are used for outreach (D-072).
@@ -750,6 +799,19 @@ export type EmailType = 'work' | 'personal' | 'generic';
  * Source verification state; unverified addresses stay eligible with a warning (D-042).
  */
 export type EmailVerificationStatus = 'verified' | 'unverified';
+
+/**
+ * EmbeddingStatus
+ *
+ * Where an approved item stands on its way into retrieval.
+ *
+ * embedded: a vector made from the current text and the configured model exists.
+ * pending: no vector yet (the job is queued or running).
+ * stale: a vector exists but the text or the configured model changed since.
+ * failed: the job gave up; the item stays out of retrieval until it is edited and approved
+ * again.
+ */
+export type EmbeddingStatus = 'embedded' | 'pending' | 'stale' | 'failed';
 
 /**
  * ErasePersonRequest
@@ -1361,6 +1423,212 @@ export type IndustryMappingResponse = {
 };
 
 /**
+ * IndustryProfileKey
+ *
+ * The industries with their own guidance, plus the General fallback (D-037, D-085).
+ */
+export type IndustryProfileKey = 'manufacturing' | 'real_estate' | 'hospitality' | 'healthcare' | 'it_services' | 'general';
+
+/**
+ * IndustryProfileListResponse
+ *
+ * Every industry profile in the agreed order (General last).
+ */
+export type IndustryProfileListResponse = {
+    /**
+     * Profiles
+     */
+    profiles: Array<IndustryProfileResponse>;
+};
+
+/**
+ * IndustryProfileResponse
+ *
+ * One industry profile, or the General fallback.
+ */
+export type IndustryProfileResponse = {
+    /**
+     * Avoid
+     */
+    avoid: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Example Phrases
+     */
+    example_phrases: string;
+    /**
+     * Id
+     */
+    id: string;
+    key: IndustryProfileKey;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Offerings
+     */
+    offerings: string;
+    /**
+     * Pain Points
+     */
+    pain_points: string;
+    /**
+     * Tone
+     */
+    tone: string;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+};
+
+/**
+ * KnowledgeItemCreate
+ *
+ * A new knowledge item. It starts as a draft; an admin approves it separately (D-088).
+ *
+ * Empty tag lists mean "relevant to every size" and "relevant to every industry".
+ */
+export type KnowledgeItemCreate = {
+    /**
+     * Body
+     */
+    body: string;
+    /**
+     * Industry Tags
+     */
+    industry_tags?: Array<IndustryProfileKey>;
+    /**
+     * Size Tags
+     */
+    size_tags?: Array<SizeProfileKey>;
+    /**
+     * Title
+     */
+    title: string;
+    type: KnowledgeItemType;
+};
+
+/**
+ * KnowledgeItemListResponse
+ *
+ * Every knowledge item, newest first, optionally filtered by status.
+ */
+export type KnowledgeItemListResponse = {
+    /**
+     * Items
+     */
+    items: Array<KnowledgeItemResponse>;
+    /**
+     * Total
+     */
+    total: number;
+};
+
+/**
+ * KnowledgeItemResponse
+ *
+ * One knowledge item as the screens show it.
+ */
+export type KnowledgeItemResponse = {
+    /**
+     * Approved At
+     */
+    approved_at: string | null;
+    /**
+     * Approved By
+     */
+    approved_by: string | null;
+    /**
+     * Body
+     */
+    body: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Created By
+     */
+    created_by: string | null;
+    /**
+     * Embedding Error Class
+     */
+    embedding_error_class: string | null;
+    embedding_status: EmbeddingStatus | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Industry Tags
+     */
+    industry_tags: Array<IndustryProfileKey>;
+    /**
+     * Retired At
+     */
+    retired_at: string | null;
+    /**
+     * Size Tags
+     */
+    size_tags: Array<SizeProfileKey>;
+    status: KnowledgeItemStatus;
+    /**
+     * Title
+     */
+    title: string;
+    type: KnowledgeItemType;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+};
+
+/**
+ * KnowledgeItemStatus
+ *
+ * Lifecycle of a knowledge item; only approved items reach the AI (D-088).
+ */
+export type KnowledgeItemStatus = 'draft' | 'approved' | 'retired';
+
+/**
+ * KnowledgeItemType
+ *
+ * Kind of knowledge item; case studies arrive once leadership approves them (D-088).
+ */
+export type KnowledgeItemType = 'solution' | 'case_study';
+
+/**
+ * KnowledgeItemUpdate
+ *
+ * Changes to an item; at least one field must be given.
+ *
+ * Editing an approved item returns it to draft and it needs approving again (M4-A1 decision 1).
+ */
+export type KnowledgeItemUpdate = {
+    /**
+     * Body
+     */
+    body?: string | null;
+    /**
+     * Industry Tags
+     */
+    industry_tags?: Array<IndustryProfileKey> | null;
+    /**
+     * Size Tags
+     */
+    size_tags?: Array<SizeProfileKey> | null;
+    /**
+     * Title
+     */
+    title?: string | null;
+};
+
+/**
  * LeadChangeResponse
  *
  * What the import changed on one updated lead.
@@ -1953,6 +2221,34 @@ export type ProfileErrorResponse = {
 };
 
 /**
+ * ProfileGuidanceUpdate
+ *
+ * Changes to one profile's guidance text; the employee range and key are fixed (D-085).
+ */
+export type ProfileGuidanceUpdate = {
+    /**
+     * Avoid
+     */
+    avoid?: string | null;
+    /**
+     * Example Phrases
+     */
+    example_phrases?: string | null;
+    /**
+     * Offerings
+     */
+    offerings?: string | null;
+    /**
+     * Pain Points
+     */
+    pain_points?: string | null;
+    /**
+     * Tone
+     */
+    tone?: string | null;
+};
+
+/**
  * ProfileOptionResponse
  *
  * A source profile the uploader may choose (no saved mapping content is exposed).
@@ -2269,6 +2565,70 @@ export type SearchRow = {
 };
 
 /**
+ * SectionKind
+ *
+ * Whether the app inserts a section or the AI writes it (D-084, D-112).
+ */
+export type SectionKind = 'fixed' | 'ai';
+
+/**
+ * SectionResponse
+ *
+ * One section of a structure.
+ */
+export type SectionResponse = {
+    /**
+     * Content
+     */
+    content: string;
+    /**
+     * Is Optional
+     */
+    is_optional: boolean;
+    kind: SectionKind;
+    /**
+     * Max Chars
+     */
+    max_chars: number | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Position
+     */
+    position: number;
+};
+
+/**
+ * SectionUpdate
+ *
+ * A change to one existing section, found by its name (a section cannot be renamed).
+ *
+ * A fixed section accepts only new text. An AI section also accepts a character limit and the
+ * optional flag. Sections are never added, removed, reordered or switched between fixed and
+ * AI (M4-A2 decision 9).
+ */
+export type SectionUpdate = {
+    /**
+     * Content
+     */
+    content?: string | null;
+    /**
+     * Is Optional
+     */
+    is_optional?: boolean | null;
+    /**
+     * Max Chars
+     */
+    max_chars?: number | null;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
  * SegmentCreate
  *
  * A new segment: a name, the filters to save and who may see it (private by default, D-098).
@@ -2418,6 +2778,78 @@ export type SetFlagRequest = {
  * Company size profile by employee count (D-085).
  */
 export type SizeBand = 'smb' | 'mid_market' | 'enterprise';
+
+/**
+ * SizeProfileKey
+ *
+ * The three company-size bands (D-085).
+ */
+export type SizeProfileKey = 'smb' | 'mid_market' | 'enterprise';
+
+/**
+ * SizeProfileListResponse
+ *
+ * Every size profile, smallest band first.
+ */
+export type SizeProfileListResponse = {
+    /**
+     * Profiles
+     */
+    profiles: Array<SizeProfileResponse>;
+};
+
+/**
+ * SizeProfileResponse
+ *
+ * One company-size band; max_employees is None for "and above".
+ */
+export type SizeProfileResponse = {
+    /**
+     * Avoid
+     */
+    avoid: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Example Phrases
+     */
+    example_phrases: string;
+    /**
+     * Id
+     */
+    id: string;
+    key: SizeProfileKey;
+    /**
+     * Max Employees
+     */
+    max_employees: number | null;
+    /**
+     * Min Employees
+     */
+    min_employees: number;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Offerings
+     */
+    offerings: string;
+    /**
+     * Pain Points
+     */
+    pain_points: string;
+    /**
+     * Tone
+     */
+    tone: string;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+};
 
 /**
  * SocialProfileResponse
@@ -2593,6 +3025,75 @@ export type StateMappingResponse = {
      * Updated At
      */
     updated_at: string;
+};
+
+/**
+ * StructureListResponse
+ *
+ * The three structures in sequence order.
+ */
+export type StructureListResponse = {
+    /**
+     * Structures
+     */
+    structures: Array<StructureResponse>;
+};
+
+/**
+ * StructureResponse
+ *
+ * One email structure with its ordered sections.
+ */
+export type StructureResponse = {
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Max Words
+     */
+    max_words: number;
+    /**
+     * Min Words
+     */
+    min_words: number | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Sections
+     */
+    sections: Array<SectionResponse>;
+    step: EmailStructureStep;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+};
+
+/**
+ * StructureUpdate
+ *
+ * Changes to one email structure: its word limits and/or some of its sections.
+ */
+export type StructureUpdate = {
+    /**
+     * Max Words
+     */
+    max_words?: number | null;
+    /**
+     * Min Words
+     */
+    min_words?: number | null;
+    /**
+     * Sections
+     */
+    sections?: Array<SectionUpdate> | null;
 };
 
 /**
@@ -2983,6 +3484,70 @@ export type ValidationErrorResponse = {
 };
 
 /**
+ * VoiceResponse
+ *
+ * The global voice as the screens show it.
+ */
+export type VoiceResponse = {
+    /**
+     * Banned Words
+     */
+    banned_words: Array<string>;
+    /**
+     * Company Description
+     */
+    company_description: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Differentiator
+     */
+    differentiator: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Tone
+     */
+    tone: string;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+    /**
+     * Updated By
+     */
+    updated_by: string | null;
+};
+
+/**
+ * VoiceUpdate
+ *
+ * Changes to the one global voice; only the fields given are changed (D-085).
+ */
+export type VoiceUpdate = {
+    /**
+     * Banned Words
+     */
+    banned_words?: Array<string> | null;
+    /**
+     * Company Description
+     */
+    company_description?: string | null;
+    /**
+     * Differentiator
+     */
+    differentiator?: string | null;
+    /**
+     * Tone
+     */
+    tone?: string | null;
+};
+
+/**
  * WorksheetResponse
  *
  * One worksheet of an XLSX upload; selectable sheets can be chosen for the import.
@@ -3177,6 +3742,619 @@ export type ListCompanyPeopleCompaniesCompanyIdPeopleGetResponses = {
 };
 
 export type ListCompanyPeopleCompaniesCompanyIdPeopleGetResponse = ListCompanyPeopleCompaniesCompanyIdPeopleGetResponses[keyof ListCompanyPeopleCompaniesCompanyIdPeopleGetResponses];
+
+export type ListIndustryProfilesContentProfilesIndustryGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/content/profiles/industry';
+};
+
+export type ListIndustryProfilesContentProfilesIndustryGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+};
+
+export type ListIndustryProfilesContentProfilesIndustryGetError = ListIndustryProfilesContentProfilesIndustryGetErrors[keyof ListIndustryProfilesContentProfilesIndustryGetErrors];
+
+export type ListIndustryProfilesContentProfilesIndustryGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: IndustryProfileListResponse;
+};
+
+export type ListIndustryProfilesContentProfilesIndustryGetResponse = ListIndustryProfilesContentProfilesIndustryGetResponses[keyof ListIndustryProfilesContentProfilesIndustryGetResponses];
+
+export type UpdateIndustryProfileContentProfilesIndustryKeyPatchData = {
+    body: ProfileGuidanceUpdate;
+    path: {
+        key: IndustryProfileKey;
+    };
+    query?: never;
+    url: '/content/profiles/industry/{key}';
+};
+
+export type UpdateIndustryProfileContentProfilesIndustryKeyPatchErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * The setting does not exist (the defaults were not seeded).
+     */
+    404: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type UpdateIndustryProfileContentProfilesIndustryKeyPatchError = UpdateIndustryProfileContentProfilesIndustryKeyPatchErrors[keyof UpdateIndustryProfileContentProfilesIndustryKeyPatchErrors];
+
+export type UpdateIndustryProfileContentProfilesIndustryKeyPatchResponses = {
+    /**
+     * Successful Response
+     */
+    200: IndustryProfileResponse;
+};
+
+export type UpdateIndustryProfileContentProfilesIndustryKeyPatchResponse = UpdateIndustryProfileContentProfilesIndustryKeyPatchResponses[keyof UpdateIndustryProfileContentProfilesIndustryKeyPatchResponses];
+
+export type RestoreIndustryProfileDefaultContentProfilesIndustryKeyRestoreDefaultPostData = {
+    body?: never;
+    path: {
+        key: IndustryProfileKey;
+    };
+    query?: never;
+    url: '/content/profiles/industry/{key}/restore-default';
+};
+
+export type RestoreIndustryProfileDefaultContentProfilesIndustryKeyRestoreDefaultPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * The setting does not exist (the defaults were not seeded).
+     */
+    404: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type RestoreIndustryProfileDefaultContentProfilesIndustryKeyRestoreDefaultPostError = RestoreIndustryProfileDefaultContentProfilesIndustryKeyRestoreDefaultPostErrors[keyof RestoreIndustryProfileDefaultContentProfilesIndustryKeyRestoreDefaultPostErrors];
+
+export type RestoreIndustryProfileDefaultContentProfilesIndustryKeyRestoreDefaultPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: IndustryProfileResponse;
+};
+
+export type RestoreIndustryProfileDefaultContentProfilesIndustryKeyRestoreDefaultPostResponse = RestoreIndustryProfileDefaultContentProfilesIndustryKeyRestoreDefaultPostResponses[keyof RestoreIndustryProfileDefaultContentProfilesIndustryKeyRestoreDefaultPostResponses];
+
+export type GetIndustryProfileVersionsContentProfilesIndustryKeyVersionsGetData = {
+    body?: never;
+    path: {
+        key: IndustryProfileKey;
+    };
+    query?: never;
+    url: '/content/profiles/industry/{key}/versions';
+};
+
+export type GetIndustryProfileVersionsContentProfilesIndustryKeyVersionsGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * The setting does not exist (the defaults were not seeded).
+     */
+    404: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type GetIndustryProfileVersionsContentProfilesIndustryKeyVersionsGetError = GetIndustryProfileVersionsContentProfilesIndustryKeyVersionsGetErrors[keyof GetIndustryProfileVersionsContentProfilesIndustryKeyVersionsGetErrors];
+
+export type GetIndustryProfileVersionsContentProfilesIndustryKeyVersionsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConfigVersionListResponse;
+};
+
+export type GetIndustryProfileVersionsContentProfilesIndustryKeyVersionsGetResponse = GetIndustryProfileVersionsContentProfilesIndustryKeyVersionsGetResponses[keyof GetIndustryProfileVersionsContentProfilesIndustryKeyVersionsGetResponses];
+
+export type ListSizeProfilesContentProfilesSizeGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/content/profiles/size';
+};
+
+export type ListSizeProfilesContentProfilesSizeGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+};
+
+export type ListSizeProfilesContentProfilesSizeGetError = ListSizeProfilesContentProfilesSizeGetErrors[keyof ListSizeProfilesContentProfilesSizeGetErrors];
+
+export type ListSizeProfilesContentProfilesSizeGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: SizeProfileListResponse;
+};
+
+export type ListSizeProfilesContentProfilesSizeGetResponse = ListSizeProfilesContentProfilesSizeGetResponses[keyof ListSizeProfilesContentProfilesSizeGetResponses];
+
+export type UpdateSizeProfileContentProfilesSizeKeyPatchData = {
+    body: ProfileGuidanceUpdate;
+    path: {
+        key: SizeProfileKey;
+    };
+    query?: never;
+    url: '/content/profiles/size/{key}';
+};
+
+export type UpdateSizeProfileContentProfilesSizeKeyPatchErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * The setting does not exist (the defaults were not seeded).
+     */
+    404: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type UpdateSizeProfileContentProfilesSizeKeyPatchError = UpdateSizeProfileContentProfilesSizeKeyPatchErrors[keyof UpdateSizeProfileContentProfilesSizeKeyPatchErrors];
+
+export type UpdateSizeProfileContentProfilesSizeKeyPatchResponses = {
+    /**
+     * Successful Response
+     */
+    200: SizeProfileResponse;
+};
+
+export type UpdateSizeProfileContentProfilesSizeKeyPatchResponse = UpdateSizeProfileContentProfilesSizeKeyPatchResponses[keyof UpdateSizeProfileContentProfilesSizeKeyPatchResponses];
+
+export type RestoreSizeProfileDefaultContentProfilesSizeKeyRestoreDefaultPostData = {
+    body?: never;
+    path: {
+        key: SizeProfileKey;
+    };
+    query?: never;
+    url: '/content/profiles/size/{key}/restore-default';
+};
+
+export type RestoreSizeProfileDefaultContentProfilesSizeKeyRestoreDefaultPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * The setting does not exist (the defaults were not seeded).
+     */
+    404: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type RestoreSizeProfileDefaultContentProfilesSizeKeyRestoreDefaultPostError = RestoreSizeProfileDefaultContentProfilesSizeKeyRestoreDefaultPostErrors[keyof RestoreSizeProfileDefaultContentProfilesSizeKeyRestoreDefaultPostErrors];
+
+export type RestoreSizeProfileDefaultContentProfilesSizeKeyRestoreDefaultPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: SizeProfileResponse;
+};
+
+export type RestoreSizeProfileDefaultContentProfilesSizeKeyRestoreDefaultPostResponse = RestoreSizeProfileDefaultContentProfilesSizeKeyRestoreDefaultPostResponses[keyof RestoreSizeProfileDefaultContentProfilesSizeKeyRestoreDefaultPostResponses];
+
+export type GetSizeProfileVersionsContentProfilesSizeKeyVersionsGetData = {
+    body?: never;
+    path: {
+        key: SizeProfileKey;
+    };
+    query?: never;
+    url: '/content/profiles/size/{key}/versions';
+};
+
+export type GetSizeProfileVersionsContentProfilesSizeKeyVersionsGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * The setting does not exist (the defaults were not seeded).
+     */
+    404: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type GetSizeProfileVersionsContentProfilesSizeKeyVersionsGetError = GetSizeProfileVersionsContentProfilesSizeKeyVersionsGetErrors[keyof GetSizeProfileVersionsContentProfilesSizeKeyVersionsGetErrors];
+
+export type GetSizeProfileVersionsContentProfilesSizeKeyVersionsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConfigVersionListResponse;
+};
+
+export type GetSizeProfileVersionsContentProfilesSizeKeyVersionsGetResponse = GetSizeProfileVersionsContentProfilesSizeKeyVersionsGetResponses[keyof GetSizeProfileVersionsContentProfilesSizeKeyVersionsGetResponses];
+
+export type ListStructuresContentStructuresGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/content/structures';
+};
+
+export type ListStructuresContentStructuresGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+};
+
+export type ListStructuresContentStructuresGetError = ListStructuresContentStructuresGetErrors[keyof ListStructuresContentStructuresGetErrors];
+
+export type ListStructuresContentStructuresGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: StructureListResponse;
+};
+
+export type ListStructuresContentStructuresGetResponse = ListStructuresContentStructuresGetResponses[keyof ListStructuresContentStructuresGetResponses];
+
+export type GetStructureContentStructuresStepGetData = {
+    body?: never;
+    path: {
+        step: EmailStructureStep;
+    };
+    query?: never;
+    url: '/content/structures/{step}';
+};
+
+export type GetStructureContentStructuresStepGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * The setting does not exist (the defaults were not seeded).
+     */
+    404: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type GetStructureContentStructuresStepGetError = GetStructureContentStructuresStepGetErrors[keyof GetStructureContentStructuresStepGetErrors];
+
+export type GetStructureContentStructuresStepGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: StructureResponse;
+};
+
+export type GetStructureContentStructuresStepGetResponse = GetStructureContentStructuresStepGetResponses[keyof GetStructureContentStructuresStepGetResponses];
+
+export type UpdateStructureContentStructuresStepPatchData = {
+    body: StructureUpdate;
+    path: {
+        step: EmailStructureStep;
+    };
+    query?: never;
+    url: '/content/structures/{step}';
+};
+
+export type UpdateStructureContentStructuresStepPatchErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * The setting does not exist (the defaults were not seeded).
+     */
+    404: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type UpdateStructureContentStructuresStepPatchError = UpdateStructureContentStructuresStepPatchErrors[keyof UpdateStructureContentStructuresStepPatchErrors];
+
+export type UpdateStructureContentStructuresStepPatchResponses = {
+    /**
+     * Successful Response
+     */
+    200: StructureResponse;
+};
+
+export type UpdateStructureContentStructuresStepPatchResponse = UpdateStructureContentStructuresStepPatchResponses[keyof UpdateStructureContentStructuresStepPatchResponses];
+
+export type RestoreStructureDefaultContentStructuresStepRestoreDefaultPostData = {
+    body?: never;
+    path: {
+        step: EmailStructureStep;
+    };
+    query?: never;
+    url: '/content/structures/{step}/restore-default';
+};
+
+export type RestoreStructureDefaultContentStructuresStepRestoreDefaultPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * The setting does not exist (the defaults were not seeded).
+     */
+    404: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type RestoreStructureDefaultContentStructuresStepRestoreDefaultPostError = RestoreStructureDefaultContentStructuresStepRestoreDefaultPostErrors[keyof RestoreStructureDefaultContentStructuresStepRestoreDefaultPostErrors];
+
+export type RestoreStructureDefaultContentStructuresStepRestoreDefaultPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: StructureResponse;
+};
+
+export type RestoreStructureDefaultContentStructuresStepRestoreDefaultPostResponse = RestoreStructureDefaultContentStructuresStepRestoreDefaultPostResponses[keyof RestoreStructureDefaultContentStructuresStepRestoreDefaultPostResponses];
+
+export type GetStructureVersionsContentStructuresStepVersionsGetData = {
+    body?: never;
+    path: {
+        step: EmailStructureStep;
+    };
+    query?: never;
+    url: '/content/structures/{step}/versions';
+};
+
+export type GetStructureVersionsContentStructuresStepVersionsGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * The setting does not exist (the defaults were not seeded).
+     */
+    404: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type GetStructureVersionsContentStructuresStepVersionsGetError = GetStructureVersionsContentStructuresStepVersionsGetErrors[keyof GetStructureVersionsContentStructuresStepVersionsGetErrors];
+
+export type GetStructureVersionsContentStructuresStepVersionsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConfigVersionListResponse;
+};
+
+export type GetStructureVersionsContentStructuresStepVersionsGetResponse = GetStructureVersionsContentStructuresStepVersionsGetResponses[keyof GetStructureVersionsContentStructuresStepVersionsGetResponses];
+
+export type GetVoiceContentVoiceGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/content/voice';
+};
+
+export type GetVoiceContentVoiceGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * The setting does not exist (the defaults were not seeded).
+     */
+    404: unknown;
+};
+
+export type GetVoiceContentVoiceGetError = GetVoiceContentVoiceGetErrors[keyof GetVoiceContentVoiceGetErrors];
+
+export type GetVoiceContentVoiceGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: VoiceResponse;
+};
+
+export type GetVoiceContentVoiceGetResponse = GetVoiceContentVoiceGetResponses[keyof GetVoiceContentVoiceGetResponses];
+
+export type UpdateVoiceContentVoicePatchData = {
+    body: VoiceUpdate;
+    path?: never;
+    query?: never;
+    url: '/content/voice';
+};
+
+export type UpdateVoiceContentVoicePatchErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * The setting does not exist (the defaults were not seeded).
+     */
+    404: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type UpdateVoiceContentVoicePatchError = UpdateVoiceContentVoicePatchErrors[keyof UpdateVoiceContentVoicePatchErrors];
+
+export type UpdateVoiceContentVoicePatchResponses = {
+    /**
+     * Successful Response
+     */
+    200: VoiceResponse;
+};
+
+export type UpdateVoiceContentVoicePatchResponse = UpdateVoiceContentVoicePatchResponses[keyof UpdateVoiceContentVoicePatchResponses];
+
+export type RestoreVoiceDefaultContentVoiceRestoreDefaultPostData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/content/voice/restore-default';
+};
+
+export type RestoreVoiceDefaultContentVoiceRestoreDefaultPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * The setting does not exist (the defaults were not seeded).
+     */
+    404: unknown;
+};
+
+export type RestoreVoiceDefaultContentVoiceRestoreDefaultPostError = RestoreVoiceDefaultContentVoiceRestoreDefaultPostErrors[keyof RestoreVoiceDefaultContentVoiceRestoreDefaultPostErrors];
+
+export type RestoreVoiceDefaultContentVoiceRestoreDefaultPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: VoiceResponse;
+};
+
+export type RestoreVoiceDefaultContentVoiceRestoreDefaultPostResponse = RestoreVoiceDefaultContentVoiceRestoreDefaultPostResponses[keyof RestoreVoiceDefaultContentVoiceRestoreDefaultPostResponses];
+
+export type GetVoiceVersionsContentVoiceVersionsGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/content/voice/versions';
+};
+
+export type GetVoiceVersionsContentVoiceVersionsGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * The setting does not exist (the defaults were not seeded).
+     */
+    404: unknown;
+};
+
+export type GetVoiceVersionsContentVoiceVersionsGetError = GetVoiceVersionsContentVoiceVersionsGetErrors[keyof GetVoiceVersionsContentVoiceVersionsGetErrors];
+
+export type GetVoiceVersionsContentVoiceVersionsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConfigVersionListResponse;
+};
+
+export type GetVoiceVersionsContentVoiceVersionsGetResponse = GetVoiceVersionsContentVoiceVersionsGetResponses[keyof GetVoiceVersionsContentVoiceVersionsGetResponses];
 
 export type ListDuplicatesDuplicatesGetData = {
     body?: never;
@@ -4236,6 +5414,257 @@ export type ChooseWorksheetImportsImportIdWorksheetPostResponses = {
 };
 
 export type ChooseWorksheetImportsImportIdWorksheetPostResponse = ChooseWorksheetImportsImportIdWorksheetPostResponses[keyof ChooseWorksheetImportsImportIdWorksheetPostResponses];
+
+export type ListKnowledgeItemsKnowledgeItemsGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Item Status
+         */
+        item_status?: KnowledgeItemStatus | null;
+    };
+    url: '/knowledge-items';
+};
+
+export type ListKnowledgeItemsKnowledgeItemsGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type ListKnowledgeItemsKnowledgeItemsGetError = ListKnowledgeItemsKnowledgeItemsGetErrors[keyof ListKnowledgeItemsKnowledgeItemsGetErrors];
+
+export type ListKnowledgeItemsKnowledgeItemsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: KnowledgeItemListResponse;
+};
+
+export type ListKnowledgeItemsKnowledgeItemsGetResponse = ListKnowledgeItemsKnowledgeItemsGetResponses[keyof ListKnowledgeItemsKnowledgeItemsGetResponses];
+
+export type CreateKnowledgeItemKnowledgeItemsPostData = {
+    body: KnowledgeItemCreate;
+    path?: never;
+    query?: never;
+    url: '/knowledge-items';
+};
+
+export type CreateKnowledgeItemKnowledgeItemsPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type CreateKnowledgeItemKnowledgeItemsPostError = CreateKnowledgeItemKnowledgeItemsPostErrors[keyof CreateKnowledgeItemKnowledgeItemsPostErrors];
+
+export type CreateKnowledgeItemKnowledgeItemsPostResponses = {
+    /**
+     * Successful Response
+     */
+    201: KnowledgeItemResponse;
+};
+
+export type CreateKnowledgeItemKnowledgeItemsPostResponse = CreateKnowledgeItemKnowledgeItemsPostResponses[keyof CreateKnowledgeItemKnowledgeItemsPostResponses];
+
+export type GetKnowledgeItemKnowledgeItemsItemIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Item Id
+         */
+        item_id: string;
+    };
+    query?: never;
+    url: '/knowledge-items/{item_id}';
+};
+
+export type GetKnowledgeItemKnowledgeItemsItemIdGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * No such knowledge item.
+     */
+    404: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type GetKnowledgeItemKnowledgeItemsItemIdGetError = GetKnowledgeItemKnowledgeItemsItemIdGetErrors[keyof GetKnowledgeItemKnowledgeItemsItemIdGetErrors];
+
+export type GetKnowledgeItemKnowledgeItemsItemIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: KnowledgeItemResponse;
+};
+
+export type GetKnowledgeItemKnowledgeItemsItemIdGetResponse = GetKnowledgeItemKnowledgeItemsItemIdGetResponses[keyof GetKnowledgeItemKnowledgeItemsItemIdGetResponses];
+
+export type UpdateKnowledgeItemKnowledgeItemsItemIdPatchData = {
+    body: KnowledgeItemUpdate;
+    path: {
+        /**
+         * Item Id
+         */
+        item_id: string;
+    };
+    query?: never;
+    url: '/knowledge-items/{item_id}';
+};
+
+export type UpdateKnowledgeItemKnowledgeItemsItemIdPatchErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such knowledge item.
+     */
+    404: unknown;
+    /**
+     * The item is retired.
+     */
+    409: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type UpdateKnowledgeItemKnowledgeItemsItemIdPatchError = UpdateKnowledgeItemKnowledgeItemsItemIdPatchErrors[keyof UpdateKnowledgeItemKnowledgeItemsItemIdPatchErrors];
+
+export type UpdateKnowledgeItemKnowledgeItemsItemIdPatchResponses = {
+    /**
+     * Successful Response
+     */
+    200: KnowledgeItemResponse;
+};
+
+export type UpdateKnowledgeItemKnowledgeItemsItemIdPatchResponse = UpdateKnowledgeItemKnowledgeItemsItemIdPatchResponses[keyof UpdateKnowledgeItemKnowledgeItemsItemIdPatchResponses];
+
+export type ApproveKnowledgeItemKnowledgeItemsItemIdApprovePostData = {
+    body?: never;
+    path: {
+        /**
+         * Item Id
+         */
+        item_id: string;
+    };
+    query?: never;
+    url: '/knowledge-items/{item_id}/approve';
+};
+
+export type ApproveKnowledgeItemKnowledgeItemsItemIdApprovePostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such knowledge item.
+     */
+    404: unknown;
+    /**
+     * The item is not a draft.
+     */
+    409: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type ApproveKnowledgeItemKnowledgeItemsItemIdApprovePostError = ApproveKnowledgeItemKnowledgeItemsItemIdApprovePostErrors[keyof ApproveKnowledgeItemKnowledgeItemsItemIdApprovePostErrors];
+
+export type ApproveKnowledgeItemKnowledgeItemsItemIdApprovePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: KnowledgeItemResponse;
+};
+
+export type ApproveKnowledgeItemKnowledgeItemsItemIdApprovePostResponse = ApproveKnowledgeItemKnowledgeItemsItemIdApprovePostResponses[keyof ApproveKnowledgeItemKnowledgeItemsItemIdApprovePostResponses];
+
+export type RetireKnowledgeItemKnowledgeItemsItemIdRetirePostData = {
+    body?: never;
+    path: {
+        /**
+         * Item Id
+         */
+        item_id: string;
+    };
+    query?: never;
+    url: '/knowledge-items/{item_id}/retire';
+};
+
+export type RetireKnowledgeItemKnowledgeItemsItemIdRetirePostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such knowledge item.
+     */
+    404: unknown;
+    /**
+     * The item is already retired.
+     */
+    409: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type RetireKnowledgeItemKnowledgeItemsItemIdRetirePostError = RetireKnowledgeItemKnowledgeItemsItemIdRetirePostErrors[keyof RetireKnowledgeItemKnowledgeItemsItemIdRetirePostErrors];
+
+export type RetireKnowledgeItemKnowledgeItemsItemIdRetirePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: KnowledgeItemResponse;
+};
+
+export type RetireKnowledgeItemKnowledgeItemsItemIdRetirePostResponse = RetireKnowledgeItemKnowledgeItemsItemIdRetirePostResponses[keyof RetireKnowledgeItemKnowledgeItemsItemIdRetirePostResponses];
 
 export type ListOptOutsOptOutsGetData = {
     body?: never;
