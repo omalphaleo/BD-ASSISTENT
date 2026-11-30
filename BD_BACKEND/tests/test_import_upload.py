@@ -537,3 +537,66 @@ def test_worksheet_body_is_validated(app: FastAPI, db_session: Session, rep: Use
     import_id = _multi_sheet(app, db_session, rep)
     assert client.post(f"/imports/{import_id}/worksheet", json={}).status_code == 422
     assert client.post(f"/imports/{import_id}/worksheet", json={"worksheet": ""}).status_code == 422
+
+
+# --- duplicates are per (file, sheet) --------------------------------------------------------
+
+
+def test_same_workbook_again_is_not_warned_before_a_sheet_is_chosen(
+    app: FastAPI, db_session: Session, rep: User
+) -> None:
+    """A multi-sheet workbook uploaded twice: the second upload is 201 (check is deferred)."""
+    _multi_sheet(app, db_session, rep)
+    assert _multi_sheet(app, db_session, rep)
+
+
+def test_other_sheet_of_the_same_workbook_is_not_a_duplicate(
+    app: FastAPI, db_session: Session, rep: User
+) -> None:
+    """Sheet Beta was imported; choosing Alpha of the same file proceeds without a warning."""
+    client = _client(db_session, app, rep)
+    first = _multi_sheet(app, db_session, rep)
+    client.post(f"/imports/{first}/worksheet", json={"worksheet": "Beta"})
+    second = _multi_sheet(app, db_session, rep)
+
+    response = client.post(f"/imports/{second}/worksheet", json={"worksheet": "Alpha"})
+
+    assert response.status_code == 200
+    assert response.json()["worksheet"] == "Alpha"
+
+
+def test_same_sheet_of_the_same_workbook_warns_and_can_be_imported_anyway(
+    app: FastAPI, db_session: Session, rep: User
+) -> None:
+    """Choosing Beta again: 409 naming the sheet, nothing changed; allow_duplicate goes on."""
+    client = _client(db_session, app, rep)
+    first = _multi_sheet(app, db_session, rep)
+    client.post(f"/imports/{first}/worksheet", json={"worksheet": "Beta"})
+    second = _multi_sheet(app, db_session, rep)
+
+    warned = client.post(f"/imports/{second}/worksheet", json={"worksheet": "Beta"})
+
+    assert warned.status_code == 409
+    body = warned.json()
+    assert body["code"] == "duplicate_file" and body["worksheet"] == "Beta"
+    assert body["earlier_import_id"] == first
+    assert body["detail"] == "Sheet 'Beta' from this file was already uploaded."
+    assert db_session.get(ImportFile, uuid.UUID(second)).worksheet is None
+
+    forced = client.post(
+        f"/imports/{second}/worksheet", json={"worksheet": "Beta", "allow_duplicate": True}
+    )
+    assert forced.status_code == 200 and forced.json()["worksheet"] == "Beta"
+    assert AuditAction.IMPORT_DUPLICATE_FILE_OVERRIDDEN.value in _actions(db_session)
+
+
+def test_single_sheet_workbook_duplicate_is_checked_at_upload(
+    app: FastAPI, db_session: Session, rep: User
+) -> None:
+    """A one-sheet workbook has its sheet known at once, so the second upload is 409 at once."""
+    book = xlsx_bytes({"Leads": sheet_rows(2)})
+    _upload(_client(db_session, app, rep), book, "one.xlsx")
+
+    second = _upload(_client(db_session, app, rep), book, "one.xlsx")
+
+    assert second.status_code == 409 and second.json()["worksheet"] == "Leads"

@@ -59,16 +59,41 @@ function VersionList({
 export default function VersionHistory({
   load,
   refreshKey,
+  inline = false,
 }: Readonly<{
   load: () => Promise<LoadResult<ConfigVersionListResponse>>;
   refreshKey: string;
+  /**
+   * True when the host puts this in a flex footer row (T-179): the toggle joins the row, pushed
+   * to the right, and the opened list takes its own full-width line below.
+   */
+  inline?: boolean;
 }>) {
   const [open, setOpen] = useState(false);
+  const toggle = (
+    <button
+      className={inline ? "button button-secondary history-toggle" : "button button-secondary"}
+      type="button"
+      onClick={() => setOpen(!open)}
+    >
+      {open ? "Hide history" : "Show history"}
+    </button>
+  );
+  if (inline) {
+    return (
+      <>
+        {toggle}
+        {open && (
+          <div className="history-panel">
+            <VersionList load={load} refreshKey={refreshKey} />
+          </div>
+        )}
+      </>
+    );
+  }
   return (
     <div>
-      <button className="button button-secondary" type="button" onClick={() => setOpen(!open)}>
-        {open ? "Hide history" : "Show history"}
-      </button>
+      {toggle}
       {open && <VersionList load={load} refreshKey={refreshKey} />}
     </div>
   );

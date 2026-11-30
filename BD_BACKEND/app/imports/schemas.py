@@ -44,6 +44,50 @@ class ImportFileResponse(BaseModel):
     created_at: datetime
 
 
+class ImportHistoryItem(BaseModel):
+    """One row of the upload history: the file, its state and the stored outcome counts.
+
+    The four counts come from the import's report and are null until the import has been
+    processed (an uploaded-but-not-started file has no report yet).
+    """
+
+    id: uuid.UUID
+    filename: str
+    status: ImportStatus
+    worksheet: str | None
+    uploaded_by: uuid.UUID | None
+    created_at: datetime
+    row_count: int
+    imported: int | None
+    quarantined: int | None
+    duplicates_found: int | None
+
+    @classmethod
+    def from_rows(cls, import_file: ImportFile, report: ImportReport | None) -> "ImportHistoryItem":
+        """Combine an import file with its report (or None)."""
+        return cls(
+            id=import_file.id,
+            filename=import_file.filename,
+            status=import_file.status,
+            worksheet=import_file.worksheet,
+            uploaded_by=import_file.uploaded_by,
+            created_at=import_file.created_at,
+            row_count=import_file.row_count,
+            imported=report.imported if report else None,
+            quarantined=report.quarantined if report else None,
+            duplicates_found=report.duplicates_found if report else None,
+        )
+
+
+class ImportHistoryResponse(BaseModel):
+    """A page of upload history, newest first; total counts every visible import."""
+
+    items: list[ImportHistoryItem]
+    total: int
+    limit: int
+    offset: int
+
+
 class UploadResponse(ImportFileResponse):
     """The result of an upload: the import plus what the file contains.
 
@@ -75,6 +119,8 @@ class SelectWorksheetRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     worksheet: str = Field(min_length=1, max_length=255)
+    # True after the user saw the "this sheet was already uploaded" warning and chose to go on.
+    allow_duplicate: bool = False
 
 
 class UploadErrorResponse(BaseModel):
@@ -96,12 +142,19 @@ class DuplicateFileResponse(BaseModel):
     earlier_import_id: uuid.UUID
     earlier_uploaded_at: datetime
     earlier_uploaded_by: str | None
+    # The sheet that matched; null for a CSV. The check is per (file, sheet).
+    worksheet: str | None = None
 
     @classmethod
     def from_info(cls, info: DuplicateFileInfo) -> "DuplicateFileResponse":
         """Build the warning body from the earlier upload's details."""
         return cls(
-            detail="This file was already uploaded.",
+            worksheet=info.worksheet,
+            detail=(
+                "This file was already uploaded."
+                if info.worksheet is None
+                else f"Sheet '{info.worksheet}' from this file was already uploaded."
+            ),
             code="duplicate_file",
             earlier_import_id=info.import_file_id,
             earlier_uploaded_at=info.uploaded_at,

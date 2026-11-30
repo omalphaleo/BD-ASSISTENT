@@ -107,7 +107,7 @@ describe("SourceProfilesAdmin", () => {
     });
     const user = userEvent.setup();
     render(<SourceProfilesAdmin />);
-    await user.click(await screen.findByRole("button", { name: "Open" }));
+    await user.click(await screen.findByRole("button", { name: /^Edit/ }));
 
     await user.click(await screen.findByRole("button", { name: "Deactivate" }));
 
@@ -126,7 +126,7 @@ describe("SourceProfilesAdmin", () => {
     });
     const user = userEvent.setup();
     render(<SourceProfilesAdmin />);
-    await user.click(await screen.findByRole("button", { name: "Open" }));
+    await user.click(await screen.findByRole("button", { name: /^Edit/ }));
 
     await user.click(await screen.findByRole("button", { name: "Remove First Name" }));
 

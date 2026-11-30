@@ -9,7 +9,7 @@
  * the mandatory-field rule come from the server; the "used twice" hint is a courtesy and the
  * server's 422 is the source of truth. Showing the admin button is not access control.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import "@/lib/api-client";
 import {
@@ -35,13 +35,14 @@ import {
 } from "@/lib/import/mapping-form";
 import { blockingIssueText, originText } from "@/lib/import/messages";
 
-type Props = Readonly<{ importId: string; onDone: () => void }>;
+// `leave` is the "Leave without importing" link, placed by the host so it sits in the action row.
+type Props = Readonly<{ importId: string; onDone: () => void; leave?: ReactNode }>;
 
 const IGNORE_VALUE = "";
 const NO_HEADER_LABEL = "(no header)";
 
 /** Renders the mapping table with save, continue and the admin-only save-as-default. */
-export default function MappingStep({ importId, onDone }: Props) {
+export default function MappingStep({ importId, onDone, leave }: Props) {
   const user = useCurrentUser();
   const [mapping, setMapping] = useState<MappingResponse | null>(null);
   const [fields, setFields] = useState<TargetFieldResponse[]>([]);
@@ -85,7 +86,10 @@ export default function MappingStep({ importId, onDone }: Props) {
 
   /** Changes one column's target; any edit invalidates the last save until saved again. */
   function choose(columnIndex: number, value: string) {
-    setSelection((current) => ({ ...current, [columnIndex]: value === IGNORE_VALUE ? null : value }));
+    setSelection((current) => ({
+      ...current,
+      [columnIndex]: value === IGNORE_VALUE ? null : value,
+    }));
     setSaved(null);
     setNotice(null);
   }
@@ -138,57 +142,71 @@ export default function MappingStep({ importId, onDone }: Props) {
     <section aria-labelledby="mapping-title">
       <h2 id="mapping-title">Map the columns</h2>
       <p>
-        Choose which lead field each column fills. Columns set to &quot;Ignore&quot; stay in the
-        raw rows and are not lost.
+        Choose which lead field each column fills. Columns set to &quot;Ignore&quot; stay in the raw
+        rows and are not lost.
       </p>
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">#</th>
-            <th scope="col">Column header</th>
-            <th scope="col">Maps to</th>
-            <th scope="col">Source of suggestion</th>
-          </tr>
-        </thead>
-        <tbody>
-          {mapping.columns.map((column) => {
-            const label = column.source_header || NO_HEADER_LABEL;
-            const current = selection[column.column_index];
-            return (
-              <tr key={column.column_index}>
-                <td>{column.column_index + 1}</td>
-                <td>{label}</td>
-                <td>
-                  <select
-                    aria-label={`Field for column ${column.column_index + 1}: ${label}`}
-                    value={current ?? IGNORE_VALUE}
-                    onChange={(event) => choose(column.column_index, event.target.value)}
-                  >
-                    <option value={IGNORE_VALUE}>Ignore this column</option>
-                    {groups.map(([group, groupFields]) => (
-                      <optgroup key={group} label={group}>
-                        {groupFields.map((field) => (
-                          <option key={field.key} value={field.key}>
-                            {field.label}
-                            {field.required ? " (required)" : ""}
-                          </option>
-                        ))}
-                      </optgroup>
-                    ))}
-                  </select>
-                  {current && repeated.has(current) && (
-                    <span role="status"> Used by more than one column.</span>
-                  )}
-                  {!column.source_header && current === null && (
-                    <span role="status"> No header: assign a field or ignore it.</span>
-                  )}
-                </td>
-                <td>{originText(column.origin)}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      <div className="table-wrap">
+        <table className="data-table mapping-table">
+          <colgroup>
+            <col className="col-index" />
+            <col className="col-header" />
+            <col className="col-maps-to" />
+            <col />
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="col">#</th>
+              <th scope="col">Column header</th>
+              <th scope="col">Maps to</th>
+              <th scope="col">Source of suggestion</th>
+            </tr>
+          </thead>
+          <tbody>
+            {mapping.columns.map((column) => {
+              const label = column.source_header || NO_HEADER_LABEL;
+              const current = selection[column.column_index];
+              return (
+                <tr key={column.column_index}>
+                  <td>{column.column_index + 1}</td>
+                  <td>{label}</td>
+                  <td>
+                    <select
+                      aria-label={`Field for column ${column.column_index + 1}: ${label}`}
+                      value={current ?? IGNORE_VALUE}
+                      onChange={(event) => choose(column.column_index, event.target.value)}
+                    >
+                      <option value={IGNORE_VALUE}>Ignore this column</option>
+                      {groups.map(([group, groupFields]) => (
+                        <optgroup key={group} label={group}>
+                          {groupFields.map((field) => (
+                            <option key={field.key} value={field.key}>
+                              {field.label}
+                              {field.required ? " (required)" : ""}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                    {/* Hints are sub-labels under the select, so they wrap inside the fixed
+                      column and never change its width. */}
+                    {current && repeated.has(current) && (
+                      <span className="cell-hint" role="status">
+                        Used by more than one column.
+                      </span>
+                    )}
+                    {!column.source_header && current === null && (
+                      <span className="cell-hint" role="status">
+                        No header: assign a field or ignore it.
+                      </span>
+                    )}
+                  </td>
+                  <td>{originText(column.origin)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
 
       {issues.length > 0 && (
         <ul role="alert">
@@ -200,15 +218,19 @@ export default function MappingStep({ importId, onDone }: Props) {
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
 
-      <button className="button" type="button" disabled={busy} onClick={() => void save()}>
-        {busy ? "Saving…" : "Save mapping"}
-      </button>{" "}
-      <button className="button" type="button" disabled={busy || !canContinue} onClick={onDone}>
-        Continue
-      </button>
+      {/* Sticky so the buttons stay in reach below a table of 70+ rows. */}
+      <div className="action-bar">
+        <button className="button" type="button" disabled={busy} onClick={() => void save()}>
+          {busy ? "Saving…" : "Save mapping"}
+        </button>
+        <button className="button" type="button" disabled={busy || !canContinue} onClick={onDone}>
+          Continue
+        </button>
+        {leave}
+      </div>
 
       {isAdmin && profiles.length > 0 && (
-        <div>
+        <div className="profile-default-toolbar">
           <label className="field">
             <span>Profile to update</span>
             <select

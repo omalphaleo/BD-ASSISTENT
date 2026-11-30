@@ -13,7 +13,7 @@ import uuid
 from collections.abc import Callable
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, Query, Request, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
@@ -31,6 +31,11 @@ from app.imports.errors import (
     UploadErrorKind,
     UploadRejectedError,
 )
+from app.imports.history import (
+    DEFAULT_HISTORY_LIMIT,
+    MAX_HISTORY_LIMIT,
+    list_imports_for_viewer,
+)
 from app.imports.mapping_api import router as mapping_router
 from app.imports.multipart import read_upload
 from app.imports.parsers import UploadLimits, limits_from_settings
@@ -43,6 +48,8 @@ from app.imports.reports_api import router as reports_router
 from app.imports.schemas import (
     DuplicateFileResponse,
     ImportFileResponse,
+    ImportHistoryItem,
+    ImportHistoryResponse,
     ImportProgressResponse,
     MappingErrorResponse,
     SelectWorksheetRequest,
@@ -148,6 +155,23 @@ def _storage_failed(error: StorageError) -> JSONResponse:
     return JSONResponse(status_code=500, content={"detail": STORAGE_FAILED_DETAIL})
 
 
+@router.get("", response_model=ImportHistoryResponse)
+def list_imports(
+    actor: Importer,
+    db: SettingsDb,
+    limit: Annotated[int, Query(ge=1, le=MAX_HISTORY_LIMIT)] = DEFAULT_HISTORY_LIMIT,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> ImportHistoryResponse:
+    """Upload history, newest first. Reps see their own files; managers and admins see all."""
+    rows, total = list_imports_for_viewer(db, actor, limit=limit, offset=offset)
+    return ImportHistoryResponse(
+        items=[ImportHistoryItem.from_rows(file, report) for file, report in rows],
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
+
+
 @router.post(
     "/upload",
     response_model=UploadResponse,
@@ -225,7 +249,10 @@ def get_import_status(import_id: uuid.UUID, actor: Importer, db: SettingsDb) -> 
         404: {"description": "No such import, or not visible to you."},
         409: {
             "model": UploadErrorResponse,
-            "description": "Not the uploader, or already past mapping.",
+            "description": (
+                "Not the uploader, already past mapping, or this sheet of this file was "
+                "uploaded before (duplicate_file; send allow_duplicate=true to go on)."
+            ),
         },
         422: {
             "model": UploadErrorResponse,
@@ -250,10 +277,16 @@ def choose_worksheet(
             body.worksheet,
             storage=storage,
             limits=_limits(),
+            allow_duplicate=body.allow_duplicate,
             ip_address=_client_ip(request),
         )
     except ImportNotFoundError:
         return _not_found()
+    except DuplicateFileError as error:
+        warning = DuplicateFileResponse.from_info(error.duplicate)
+        return JSONResponse(
+            status_code=status.HTTP_409_CONFLICT, content=warning.model_dump(mode="json")
+        )
     except UploadRejectedError as error:
         return _rejection(error)
     except StorageError as error:

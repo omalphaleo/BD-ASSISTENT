@@ -10,6 +10,7 @@ import type { UserResponse } from "@/lib/api-client";
 
 import LogoutButton from "./LogoutButton";
 import NavBar from "./NavBar";
+import ThemeToggle from "./ThemeToggle";
 
 /** Renders the shell around `children` for the given signed-in user. */
 export default function AppShell({
@@ -19,12 +20,13 @@ export default function AppShell({
   return (
     <div className="app-shell">
       <header className="app-header">
-        <strong>Alphaleo BD</strong>
+        <strong className="app-brand">Alphaleo BD</strong>
         <NavBar />
         <div className="app-user">
           <span>
             {user.email} ({user.role})
           </span>
+          <ThemeToggle />
           <LogoutButton />
         </div>
       </header>

@@ -303,6 +303,13 @@ export const markNotDuplicateDuplicatesCandidateIdNotDuplicatePost = <ThrowOnErr
 export const healthHealthGet = <ThrowOnError extends boolean = false>(options?: Options<HealthHealthGetData, ThrowOnError>): RequestResult<HealthHealthGetResponses, unknown, ThrowOnError> => (options?.client ?? client).get<HealthHealthGetResponses, unknown, ThrowOnError>({ url: '/health', ...options });
 
 /**
+ * List Imports
+ *
+ * Upload history, newest first. Reps see their own files; managers and admins see all.
+ */
+export const listImportsImportsGet = <ThrowOnError extends boolean = false>(options?: Options<ListImportsImportsGetData, ThrowOnError>): RequestResult<ListImportsImportsGetResponses, ListImportsImportsGetErrors, ThrowOnError> => (options?.client ?? client).get<ListImportsImportsGetResponses, ListImportsImportsGetErrors, ThrowOnError>({ url: '/imports', ...options });
+
+/**
  * Get Assignable Users
  *
  * List the active users a manager may assign leads to (id and email only).

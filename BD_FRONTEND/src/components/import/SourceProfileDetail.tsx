@@ -108,51 +108,59 @@ export default function SourceProfileDetail({ profileId, onChanged, onClose }: P
         </p>
       ))}
       <form onSubmit={handleSubmit}>
-        <label className="field">
-          <span>Name</span>
-          <input value={name} onChange={(event) => setName(event.target.value)} required />
-        </label>
-        <label className="field">
-          <span>Layout label</span>
-          <input value={layout} onChange={(event) => setLayout(event.target.value)} />
-        </label>
-        <button className="button" type="submit" disabled={busy || !name.trim()}>
-          Save changes
-        </button>{" "}
-        <button
-          className="button button-secondary"
-          type="button"
-          disabled={busy}
-          onClick={() => void save({ is_active: !profile.is_active })}
-        >
-          {profile.is_active ? "Deactivate" : "Activate"}
-        </button>{" "}
-        <button className="button button-secondary" type="button" onClick={onClose}>
-          Close
-        </button>
+        <div className="profile-fields">
+          <label className="field">
+            <span>Name</span>
+            <input value={name} onChange={(event) => setName(event.target.value)} required />
+          </label>
+          <label className="field">
+            <span>Layout label</span>
+            <input value={layout} onChange={(event) => setLayout(event.target.value)} />
+          </label>
+        </div>
+        <div className="form-actions">
+          <button className="button" type="submit" disabled={busy || !name.trim()}>
+            Save changes
+          </button>
+          <button
+            className="button button-secondary"
+            type="button"
+            disabled={busy}
+            onClick={() => void save({ is_active: !profile.is_active })}
+          >
+            {profile.is_active ? "Deactivate" : "Activate"}
+          </button>
+          <button className="button button-secondary" type="button" onClick={onClose}>
+            Close
+          </button>
+        </div>
       </form>
 
-      <h3>Saved column mapping</h3>
-      {!profile.defaults_valid && <p>The saved mapping is no longer usable.</p>}
-      {savedColumns.length === 0 ? (
-        <p>No saved columns. Save a mapping from an import to add some.</p>
-      ) : (
-        <ul>
-          {savedColumns.map(([header, field]) => (
-            <li key={header}>
-              {header} → {field}{" "}
-              <button
-                className="button button-secondary"
-                type="button"
-                disabled={busy}
-                onClick={() => void removeColumn(header)}
-              >
-                Remove {header}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <div className="profile-mapping">
+        <h3>Saved column mapping</h3>
+        {!profile.defaults_valid && <p>The saved mapping is no longer usable.</p>}
+        {savedColumns.length === 0 ? (
+          <p>No saved columns. Save a mapping from an import to add some.</p>
+        ) : (
+          <ul className="saved-columns">
+            {savedColumns.map(([header, field]) => (
+              <li key={header}>
+                <span>
+                  {header} → {field}
+                </span>
+                <button
+                  className="button button-secondary button-small"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void removeColumn(header)}
+                >
+                  Remove {header}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </section>
   );
 }

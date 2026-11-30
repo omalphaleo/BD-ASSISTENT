@@ -189,7 +189,8 @@ describe("Voice screen", () => {
     render(<VoiceScreen />);
 
     expect(await screen.findByText("Alphaleo is a Salesforce partner.")).toBeInTheDocument();
-    expect(screen.getByText("guarantee, 100%")).toBeInTheDocument();
+    expect(screen.getByText("guarantee")).toBeInTheDocument(); // banned words are pills
+    expect(screen.getByText("100%")).toBeInTheDocument();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Restore/ })).not.toBeInTheDocument();
   });
@@ -221,6 +222,7 @@ describe("Profiles screen", () => {
     const user = userEvent.setup();
     mocks.updateSize.mockResolvedValue(ok({ ...sizeProfile, tone: "friendly" }));
     render(<ProfilesScreen />);
+    await user.click(await screen.findByRole("button", { name: /SMB/ })); // rows start closed
     const form = await screen.findByRole("form", { name: "Edit SMB" });
 
     await user.type(within(form).getByLabelText("Tone and formality"), "friendly");
@@ -236,6 +238,7 @@ describe("Profiles screen", () => {
     mocks.restoreIndustry.mockResolvedValue(ok(industryProfile));
     render(<ProfilesScreen />);
 
+    await user.click(await screen.findByRole("button", { name: /General/ })); // rows start closed
     await user.click(await screen.findByRole("button", { name: "Restore default for General" }));
     await user.click(screen.getByRole("button", { name: "Confirm restore" }));
 
@@ -244,7 +247,9 @@ describe("Profiles screen", () => {
 
   it("shows read-only text and no forms to a manager", async () => {
     mocks.role = "manager";
+    const user = userEvent.setup();
     render(<ProfilesScreen />);
+    await user.click(await screen.findByRole("button", { name: /SMB/ })); // rows start closed
 
     expect((await screen.findAllByText("Slow reporting")).length).toBeGreaterThan(0);
     expect(screen.queryByRole("form")).not.toBeInTheDocument();
@@ -254,9 +259,11 @@ describe("Profiles screen", () => {
 
 describe("Structures screen", () => {
   it("lists each section with who writes it", async () => {
+    const user = userEvent.setup();
     render(<StructuresScreen />);
 
     expect(await screen.findByText("First email")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /First email/ })); // cards start closed
     expect(screen.getByText(/Instruction to the AI: Write a subject\./)).toBeInTheDocument();
     expect(screen.getAllByText(/Fixed \(inserted by the app\)/).length).toBe(2);
   });
@@ -265,6 +272,7 @@ describe("Structures screen", () => {
     const user = userEvent.setup();
     mocks.updateStructure.mockResolvedValue(ok(structure));
     render(<StructuresScreen />);
+    await user.click(await screen.findByRole("button", { name: /First email/ })); // cards start closed
     const form = await screen.findByRole("form", { name: "Edit First email" });
 
     const max = within(form).getByLabelText("Maximum words");
@@ -298,6 +306,7 @@ describe("Structures screen", () => {
       failure(422, { detail: "The footer must keep the unsubscribe line." }),
     );
     render(<StructuresScreen />);
+    await user.click(await screen.findByRole("button", { name: /First email/ })); // cards start closed
     const form = await screen.findByRole("form", { name: "Edit First email" });
 
     const footer = within(form).getByLabelText("Text of footer");
@@ -313,6 +322,7 @@ describe("Structures screen", () => {
   it("refuses a limit that is not a whole number without calling the server", async () => {
     const user = userEvent.setup();
     render(<StructuresScreen />);
+    await user.click(await screen.findByRole("button", { name: /First email/ })); // cards start closed
     const form = await screen.findByRole("form", { name: "Edit First email" });
 
     const max = within(form).getByLabelText("Maximum words");
@@ -326,8 +336,12 @@ describe("Structures screen", () => {
 
   it("shows the fixed text and the length as plain text, with no inputs, to a rep", async () => {
     mocks.role = "rep";
+    const user = userEvent.setup();
     render(<StructuresScreen />);
 
+    // The closed header already shows the limit as a badge; open the card for the full text.
+    expect(await screen.findByText("80–120 words")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /First email/ }));
     expect(await screen.findByText(/80 to 120 words/)).toBeInTheDocument();
     expect(screen.getByText("Hi {first_name},")).toBeInTheDocument();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();

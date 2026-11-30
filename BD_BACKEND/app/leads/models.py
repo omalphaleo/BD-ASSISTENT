@@ -139,8 +139,9 @@ class Company(TimestampMixin, Base):
     industry: Mapped[str] = mapped_column(
         String(255), nullable=False, default="Unknown", server_default=text("'Unknown'")
     )
-    naics: Mapped[str | None] = mapped_column(String(16), nullable=True)
-    sic: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    # Apollo puts several codes in one cell ("81392, 531120, 523940"); kept as text (0018).
+    naics: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    sic: Mapped[str | None] = mapped_column(String(255), nullable=True)
     employee_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # Currency is not recorded: the source does not state one (revenue and funding as given).
     annual_revenue: Mapped[Decimal | None] = mapped_column(Numeric(18, 2), nullable=True)

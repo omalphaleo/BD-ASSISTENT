@@ -1,12 +1,21 @@
 /**
- * Voice route (task M4-A5).
+ * Voice & Profiles route: the company voice and the segment profiles on one page (T-181).
  *
- * Needed so the menu link "Voice and profiles" opens the global writing voice. The page only
- * renders the client component; every rule and permission is enforced by the server.
+ * Needed so the first Settings tab holds everything that shapes the AI's wording: the voice card
+ * on top and the size and industry profiles below it. The page only renders client components;
+ * every rule and permission is enforced by the server.
  */
+import ProfilesScreen from "@/components/content/ProfilesScreen";
+import SettingsTabs from "@/components/content/SettingsTabs";
 import VoiceScreen from "@/components/content/VoiceScreen";
 
-/** Renders the voice screen. */
+/** Renders the Settings sub-tabs, the voice screen and the segment profiles. */
 export default function VoicePage() {
-  return <VoiceScreen />;
+  return (
+    <>
+      <SettingsTabs active="voice" />
+      <VoiceScreen />
+      <ProfilesScreen />
+    </>
+  );
 }

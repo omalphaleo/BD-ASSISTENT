@@ -244,8 +244,8 @@ The leads tables are the "unified lead layer": the import module (M2) will write
 | `normalized_name` | String(255), required | Simplified name used for matching. Third matching key. Indexed. |
 | `name_is_derived` | Boolean, required, default `false` | `true` when the name was guessed from the work-email domain (D-071). |
 | `industry` | String(255), required, default `Unknown` | Standardized industry. Missing industry is stored as "Unknown", never quarantined (D-070). Indexed. |
-| `naics` | String(16), optional | NAICS industry code. |
-| `sic` | String(16), optional | SIC industry code. |
+| `naics` | String(255), optional | NAICS industry code(s). Apollo may put several in one cell, e.g. `81392, 531120, 523940` (widened from 16 by migration 0018). |
+| `sic` | String(255), optional | SIC industry code(s), same format as `naics` (widened from 16 by migration 0018). |
 | `employee_count` | Integer, optional | Number of employees; must be 0 or more. |
 | `annual_revenue` | Numeric(18,2), optional | Yearly revenue as given by the source (no currency recorded); 0 or more. |
 | `funding_stage` | String(64), optional | Funding stage, e.g. "Series A". |

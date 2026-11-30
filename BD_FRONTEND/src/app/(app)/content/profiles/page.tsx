@@ -1,13 +1,12 @@
 /**
- * Profiles route (task M4-A5).
+ * Profiles route (kept for old links): sends visitors to the combined Voice & Profiles tab.
  *
- * Needed so the size and industry guidance has a page; it is reached from the Voice page, so it
- * has no menu entry of its own. The page only renders the client component; every rule and
- * permission is enforced by the server.
+ * Needed because the segment profiles now live on /content/voice together with the company voice
+ * (T-181), so a bookmark of /content/profiles still lands on the right screen.
  */
-import ProfilesScreen from "@/components/content/ProfilesScreen";
+import { redirect } from "next/navigation";
 
-/** Renders the profiles screen. */
+/** Redirects to the Voice & Profiles tab. */
 export default function ProfilesPage() {
-  return <ProfilesScreen />;
+  redirect("/content/voice");
 }

@@ -92,9 +92,12 @@ export default function SearchScreen() {
     setSelection(NO_SELECTION);
   }
 
-  /** Loads AI-interpreted filters into the draft only; nothing is applied until "Apply filters". */
+  /**
+   * Shows the AI-interpreted filters in the panel and applies them straight away, so the user
+   * sees results without pressing "Apply filters". They can still edit the filters and re-apply.
+   */
   function loadInterpretedDraft(next: FilterSet) {
-    setDraft(next);
+    applyFilters(next);
     setDraftVersion((version) => version + 1);
   }
 
@@ -109,7 +112,7 @@ export default function SearchScreen() {
           </p>
         </div>
         {data && (
-          <div>
+          <div className={styles.headerActions}>
             <span className={styles.total}>{total} leads match</span>
             <ExportButton
               filters={applied}

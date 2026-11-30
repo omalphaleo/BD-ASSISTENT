@@ -1618,6 +1618,17 @@
               }
             ],
             "title": "Earlier Uploaded By"
+          },
+          "worksheet": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worksheet"
           }
         },
         "required": [
@@ -2773,6 +2784,134 @@
           "created_at"
         ],
         "title": "ImportFileResponse",
+        "type": "object"
+      },
+      "ImportHistoryItem": {
+        "description": "One row of the upload history: the file, its state and the stored outcome counts.\n\nThe four counts come from the import's report and are null until the import has been\nprocessed (an uploaded-but-not-started file has no report yet).",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "duplicates_found": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duplicates Found"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "imported": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imported"
+          },
+          "quarantined": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quarantined"
+          },
+          "row_count": {
+            "title": "Row Count",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ImportStatus"
+          },
+          "uploaded_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uploaded By"
+          },
+          "worksheet": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worksheet"
+          }
+        },
+        "required": [
+          "id",
+          "filename",
+          "status",
+          "worksheet",
+          "uploaded_by",
+          "created_at",
+          "row_count",
+          "imported",
+          "quarantined",
+          "duplicates_found"
+        ],
+        "title": "ImportHistoryItem",
+        "type": "object"
+      },
+      "ImportHistoryResponse": {
+        "description": "A page of upload history, newest first; total counts every visible import.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ImportHistoryItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "ImportHistoryResponse",
         "type": "object"
       },
       "ImportProgressResponse": {
@@ -5369,6 +5508,11 @@
         "additionalProperties": false,
         "description": "Body of POST /imports/{id}/worksheet.",
         "properties": {
+          "allow_duplicate": {
+            "default": false,
+            "title": "Allow Duplicate",
+            "type": "boolean"
+          },
           "worksheet": {
             "maxLength": 255,
             "minLength": 1,
@@ -8878,6 +9022,83 @@
         ]
       }
     },
+    "/imports": {
+      "get": {
+        "description": "Upload history, newest first. Reps see their own files; managers and admins see all.",
+        "operationId": "list_imports_imports_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportHistoryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "List Imports",
+        "tags": [
+          "imports"
+        ]
+      }
+    },
     "/imports/assignable-users": {
       "get": {
         "description": "List the active users a manager may assign leads to (id and email only).",
@@ -10375,7 +10596,7 @@
                 }
               }
             },
-            "description": "Not the uploader, or already past mapping."
+            "description": "Not the uploader, already past mapping, or this sheet of this file was uploaded before (duplicate_file; send allow_duplicate=true to go on)."
           },
           "422": {
             "content": {

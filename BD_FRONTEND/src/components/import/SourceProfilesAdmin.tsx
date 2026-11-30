@@ -8,7 +8,7 @@
  * unique-name rule; this component only calls the generated client and shows the server's fixed
  * messages. Editing one profile is in SourceProfileDetail.
  */
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Fragment, useCallback, useEffect, useState, type FormEvent } from "react";
 
 import "@/lib/api-client";
 import {
@@ -73,7 +73,7 @@ export default function SourceProfilesAdmin() {
   return (
     <div>
       {error && <p role="alert">{error}</p>}
-      <form onSubmit={(event) => void handleCreate(event)}>
+      <form className="card profile-create" onSubmit={(event) => void handleCreate(event)}>
         <h2>New source profile</h2>
         <label className="field">
           <span>Name</span>
@@ -94,48 +94,74 @@ export default function SourceProfilesAdmin() {
       ) : profiles.length === 0 ? (
         <p>No source profiles yet.</p>
       ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Layout</th>
-              <th>Status</th>
-              <th>Saved columns</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {profiles.map((profile) => (
-              <tr key={profile.id}>
-                <td>{profile.name}</td>
-                <td>{profile.layout}</td>
-                <td>{profile.is_active ? "Active" : "Inactive"}</td>
-                <td>
-                  {profile.saved_column_count}
-                  {!profile.defaults_valid && " (saved mapping unusable)"}
-                </td>
-                <td>
-                  <button
-                    className="button button-secondary"
-                    type="button"
-                    onClick={() => setSelectedId(profile.id)}
-                  >
-                    Open
-                  </button>
-                </td>
+        <div className="table-wrap">
+          <table className="data-table profiles-table">
+            <colgroup>
+              <col style={{ width: "32%" }} />
+              <col style={{ width: "24%" }} />
+              <col style={{ width: "16%" }} />
+              <col style={{ width: "16%" }} />
+              <col style={{ width: "12%" }} />
+            </colgroup>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Layout</th>
+                <th>Status</th>
+                <th>Saved columns</th>
+                <th className="actions-col">Actions</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-
-      {selectedId && (
-        <SourceProfileDetail
-          key={selectedId}
-          profileId={selectedId}
-          onChanged={reload}
-          onClose={() => setSelectedId(null)}
-        />
+            </thead>
+            <tbody>
+              {profiles.map((profile) => {
+                const open = profile.id === selectedId;
+                return (
+                  <Fragment key={profile.id}>
+                    {/* The whole row toggles the edit drawer; the button is the keyboard route. */}
+                    <tr
+                      className="clickable-row"
+                      aria-expanded={open}
+                      onClick={() => setSelectedId(open ? null : profile.id)}
+                    >
+                      <td>
+                        <strong>{profile.name}</strong>
+                      </td>
+                      <td>
+                        <code>{profile.layout}</code>
+                      </td>
+                      <td>
+                        <span className={profile.is_active ? "badge badge-ok" : "badge"}>
+                          {profile.is_active ? "Active" : "Inactive"}
+                        </span>
+                      </td>
+                      <td>
+                        {profile.saved_column_count}
+                        {!profile.defaults_valid && " (saved mapping unusable)"}
+                      </td>
+                      <td className="actions-col">
+                        <button className="button button-secondary button-small" type="button">
+                          {open ? "Close ▴" : "Edit ▾"}
+                        </button>
+                      </td>
+                    </tr>
+                    {open && (
+                      <tr className="expanded-row">
+                        <td colSpan={5}>
+                          <SourceProfileDetail
+                            key={profile.id}
+                            profileId={profile.id}
+                            onChanged={reload}
+                            onClose={() => setSelectedId(null)}
+                          />
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );

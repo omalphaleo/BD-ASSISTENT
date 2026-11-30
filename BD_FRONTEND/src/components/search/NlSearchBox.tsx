@@ -4,8 +4,8 @@
  * The natural-language search box of the Leads screen (task M3-A6, plan section 9).
  *
  * Needed so BD can type "CFOs at pharma companies in Karnataka" instead of ticking filters. It
- * never runs a search: the interpreted filters are loaded into the filter panel as an unapplied
- * draft, so the user sees and edits them and then presses the usual "Apply filters". Anything the
+ * hands the interpreted filters to the screen, which shows them in the filter panel and applies
+ * them at once; the user can still edit them and press "Apply filters" again. Anything the
  * app could not use is listed under the box. If the AI is off or fails, a plain message appears
  * and everything else on the screen keeps working. It holds no business rule: the server proposes
  * and validates the filters.
@@ -53,8 +53,9 @@ export default function NlSearchBox({ onInterpreted }: Props) {
       <div className={styles.panelHead}>
         <strong>Search by sentence</strong>
       </div>
-      <div className={styles.panelBody}>
+      <div className={styles.cardBody}>
         <form
+          className={styles.stack}
           onSubmit={(e) => {
             e.preventDefault();
             if (isInterpretable(query) && !busy) void interpret();
@@ -74,7 +75,7 @@ export default function NlSearchBox({ onInterpreted }: Props) {
           </label>
           <button
             type="submit"
-            className={styles.secondary}
+            className={`${styles.secondary} ${styles.fullWidth}`}
             disabled={busy || !isInterpretable(query)}
           >
             {busy ? "Interpreting…" : "Interpret"}
@@ -89,7 +90,7 @@ export default function NlSearchBox({ onInterpreted }: Props) {
         {notices && (
           <div aria-live="polite">
             <p className={styles.hint}>
-              Filters filled in below. Check them, edit if needed, then press Apply filters.
+              Filters applied. Edit them below if needed, then press Apply filters again.
             </p>
             {notices.map((line) => (
               <p key={line} className={styles.hint}>

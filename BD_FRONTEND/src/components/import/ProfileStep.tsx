@@ -8,7 +8,7 @@
  * user must click "Use this profile"); nothing is applied automatically. It calls the generated
  * client only; the server validates the profile and the country.
  */
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 import "@/lib/api-client";
 import {
@@ -19,10 +19,11 @@ import {
 import type { ProfileOptionResponse, ProfileSuggestionResponse } from "@/lib/api/types.gen";
 import { errorMessage } from "@/lib/import/errors";
 
-type Props = Readonly<{ importId: string; onDone: () => void }>;
+// `leave` is the "Leave without importing" link, placed by the host so it sits in the action row.
+type Props = Readonly<{ importId: string; onDone: () => void; leave?: ReactNode }>;
 
 /** Renders the profile picker, the suggestions and the default-country field. */
-export default function ProfileStep({ importId, onDone }: Props) {
+export default function ProfileStep({ importId, onDone, leave }: Props) {
   const [profiles, setProfiles] = useState<ProfileOptionResponse[]>([]);
   const [suggestions, setSuggestions] = useState<ProfileSuggestionResponse[]>([]);
   const [profileId, setProfileId] = useState("");
@@ -71,25 +72,31 @@ export default function ProfileStep({ importId, onDone }: Props) {
   }
 
   return (
-    <form onSubmit={(event) => void handleSubmit(event)}>
+    <form className="form-narrow" onSubmit={(event) => void handleSubmit(event)}>
       <h2>Source profile and country</h2>
       {suggestions.length > 0 && (
         <div>
           <p>This file looks like a saved source. Use it only if it is right:</p>
-          <ul>
-            {suggestions.map((suggestion) => (
-              <li key={suggestion.source_profile_id}>
-                {suggestion.name} ({Math.round(suggestion.overlap * 100)}% of its columns match){" "}
-                <button
-                  className="button button-secondary"
-                  type="button"
-                  onClick={() => setProfileId(suggestion.source_profile_id)}
-                >
-                  Use this profile
-                </button>
-              </li>
-            ))}
-          </ul>
+          {suggestions.map((suggestion) => (
+            <div className="match-callout" key={suggestion.source_profile_id}>
+              <div>
+                <strong>{suggestion.name}</strong>{" "}
+                <span className="badge badge-ok">
+                  {Math.round(suggestion.overlap * 100)}% match
+                </span>
+                <div className="muted">
+                  {Math.round(suggestion.overlap * 100)}% of its columns match this file
+                </div>
+              </div>
+              <button
+                className="button button-secondary"
+                type="button"
+                onClick={() => setProfileId(suggestion.source_profile_id)}
+              >
+                Use this profile
+              </button>
+            </div>
+          ))}
         </div>
       )}
       <label className="field">
@@ -108,9 +115,12 @@ export default function ProfileStep({ importId, onDone }: Props) {
         <input value={country} onChange={(event) => setCountry(event.target.value)} />
       </label>
       {error && <p role="alert">{error}</p>}
-      <button className="button" type="submit" disabled={busy}>
-        {busy ? "Saving…" : "Continue"}
-      </button>
+      <div className="form-actions">
+        <button className="button" type="submit" disabled={busy}>
+          {busy ? "Saving…" : "Continue"}
+        </button>
+        {leave}
+      </div>
     </form>
   );
 }

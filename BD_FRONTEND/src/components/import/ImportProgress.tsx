@@ -17,9 +17,20 @@ import type { ImportProgressResponse } from "@/lib/api/types.gen";
 import { errorMessage } from "@/lib/import/errors";
 import { POLL_INTERVAL_MS, statusText } from "@/lib/import/progress";
 
+import StatGrid from "@/components/import/StatGrid";
 import UnmatchedOwnersPanel from "@/components/import/UnmatchedOwnersPanel";
 
 type Props = Readonly<{ importId: string; canAssign: boolean }>;
+
+// Feature flag: the "Leads without an owner" section is hidden, not removed (T-177).
+const SHOW_UNMATCHED_OWNERS_UI = false;
+
+/** Badge class for the import status: completed green, failed red, otherwise amber. */
+function statusBadgeClass(status: ImportProgressResponse["status"]): string {
+  if (status === "completed") return "badge badge-ok";
+  if (status === "failed") return "badge badge-danger";
+  return "badge badge-warn";
+}
 
 const MESSAGE_FAILED_IMPORT =
   "The import stopped because of a problem with the file or the server. Ask an administrator for help.";
@@ -63,37 +74,45 @@ export default function ImportProgress({ importId, canAssign }: Props) {
   return (
     <section aria-labelledby="progress-title">
       <h2 id="progress-title">Import progress</h2>
-      <p>
-        Status: <strong>{statusText(progress.status)}</strong>
-      </p>
-      <progress
-        max={100}
-        value={progress.percent}
-        aria-label="Import progress"
-        aria-valuetext={`${progress.percent}%`}
-      />{" "}
-      <span>
-        {progress.received} of {progress.row_count} rows ({progress.percent}%)
-      </span>
-      {error && <p role="alert">{error}</p>}
-
-      <h3>So far</h3>
-      <ul>
-        <li>{progress.imported} new leads</li>
-        <li>{progress.updated} leads updated</li>
-        <li>{progress.unchanged} unchanged</li>
-        <li>{progress.duplicates_found} possible duplicates</li>
-        <li>{progress.quarantined} quarantined</li>
-        <li>{progress.rejected} rejected</li>
-      </ul>
-
-      {progress.status === "failed" && <p role="alert">{MESSAGE_FAILED_IMPORT}</p>}
-      {progress.finished && (
-        <p>
-          <Link href={`/leads/import/${importId}/report`}>View the full report</Link>
+      <div className="card progress-card">
+        <p className="progress-status">
+          Status:{" "}
+          <span className={statusBadgeClass(progress.status)}>{statusText(progress.status)}</span>
         </p>
-      )}
-      {progress.status === "completed" && canAssign && (
+        <progress
+          className="progress-bar"
+          max={100}
+          value={progress.percent}
+          aria-label="Import progress"
+          aria-valuetext={`${progress.percent}%`}
+        />
+        <p className="muted">
+          {progress.received} of {progress.row_count} rows ({progress.percent}%)
+        </p>
+        {error && <p role="alert">{error}</p>}
+
+        <h3>{progress.finished ? "Final counts" : "So far"}</h3>
+        <StatGrid
+          stats={[
+            { label: "New leads", value: progress.imported },
+            { label: "Leads updated", value: progress.updated },
+            { label: "Unchanged", value: progress.unchanged },
+            { label: "Possible duplicates", value: progress.duplicates_found },
+            { label: "Quarantined", value: progress.quarantined },
+            { label: "Rejected", value: progress.rejected },
+          ]}
+        />
+
+        {progress.status === "failed" && <p role="alert">{MESSAGE_FAILED_IMPORT}</p>}
+        {progress.finished && (
+          <Link className="button progress-report-link" href={`/leads/import/${importId}/report`}>
+            View the full report
+          </Link>
+        )}
+      </div>
+      {/* Hidden for now (T-177): the owner-assignment panel and its backend stay intact. Set
+          SHOW_UNMATCHED_OWNERS_UI to true to bring the "Leads without an owner" section back. */}
+      {SHOW_UNMATCHED_OWNERS_UI && progress.status === "completed" && canAssign && (
         <UnmatchedOwnersPanel importId={importId} />
       )}
     </section>

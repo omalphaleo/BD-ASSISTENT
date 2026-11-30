@@ -119,7 +119,7 @@ describe("ImportReport", () => {
     render(<ImportReport importId="i1" />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("has finished");
-    expect(screen.getByRole("link", { name: "Back to the import" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "← Back to import" })).toBeInTheDocument();
   });
 
   it("warns that a failed import covers only the rows handled so far", async () => {
@@ -172,7 +172,12 @@ describe("ImportChangesList", () => {
     const { container } = render(<ImportChangesList importId="i1" />);
 
     expect(await screen.findByText("Lead on page 1")).toBeInTheDocument();
-    expect(screen.getByText(/Job title: \(empty\) → <b>CTO<\/b>/)).toBeInTheDocument();
+    // Rows start collapsed (T-177): open the first lead to see its field changes.
+    expect(screen.queryByText("Job title")).not.toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole("button", { name: /View changes/ })[0]);
+    expect(screen.getByText("Job title")).toBeInTheDocument();
+    expect(screen.getByText("(empty)")).toBeInTheDocument();
+    expect(screen.getByText(/<b>CTO<\/b>/)).toBeInTheDocument();
     expect(container.querySelector("b")).toBeNull(); // uploaded text is never parsed as HTML
     expect(screen.getByText("Page 1 of 2 (51 leads)")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Previous" })).toBeDisabled();
