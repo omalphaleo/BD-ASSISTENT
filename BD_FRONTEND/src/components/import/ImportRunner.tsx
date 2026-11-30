@@ -62,6 +62,12 @@ export default function ImportRunner({ importId }: Props) {
     return <ImportProgress importId={importId} canAssign={canAssignOwners(user.role)} />;
   }
 
+  const leaveLink = (
+    <Link className="leave-link" href={UPLOAD_PAGE}>
+      Leave without importing
+    </Link>
+  );
+
   return (
     <>
       {stage === "worksheet" && (
@@ -70,18 +76,22 @@ export default function ImportRunner({ importId }: Props) {
           one.
         </p>
       )}
-      {stage === "profile" && <ProfileStep importId={importId} onDone={() => setStage("mapping")} />}
-      {stage === "mapping" && <MappingStep importId={importId} onDone={() => setStage("preview")} />}
+      {stage === "profile" && (
+        <ProfileStep importId={importId} onDone={() => setStage("mapping")} leave={leaveLink} />
+      )}
+      {stage === "mapping" && (
+        <MappingStep importId={importId} onDone={() => setStage("preview")} leave={leaveLink} />
+      )}
       {stage === "preview" && (
         <PreviewStep
           importId={importId}
           onBack={() => setStage("mapping")}
           onStarted={() => setStage("progress")}
+          leave={leaveLink}
         />
       )}
-      <p>
-        <Link href={UPLOAD_PAGE}>Leave without importing</Link>
-      </p>
+      {/* Profile, mapping and preview place the link inside their own action row. */}
+      {stage === "worksheet" && <p>{leaveLink}</p>}
     </>
   );
 }

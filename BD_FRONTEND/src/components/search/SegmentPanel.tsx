@@ -49,9 +49,9 @@ function SegmentRow({
   }
 
   return (
-    <li className={styles.fieldLabel} style={{ gap: 6, marginBottom: 10 }}>
+    <li className={styles.segmentCard}>
       {renaming ? (
-        <span className={styles.termRow}>
+        <span className={styles.stack}>
           <input
             type="text"
             className={styles.input}
@@ -73,11 +73,13 @@ function SegmentRow({
           </button>
         </span>
       ) : (
-        <span>
-          <strong>{segment.name}</strong>{" "}
-          <span className={styles.hint}>
-            {isShared ? "Shared with the team" : "Private"}
-            {!segment.can_edit && ` · ${ownerLabel(segment)}`}
+        <span className={styles.segmentTop}>
+          <span className={styles.segmentName}>
+            <strong>{segment.name}</strong>
+            {!segment.can_edit && <span className={styles.hint}>{ownerLabel(segment)}</span>}
+          </span>
+          <span className={isShared ? "badge badge-ok" : "badge"}>
+            {isShared ? "Shared" : "Private"}
           </span>
         </span>
       )}
@@ -88,10 +90,10 @@ function SegmentRow({
         </p>
       )}
 
-      <span className={styles.chipRow}>
+      <span className={styles.segmentActions}>
         <button
           type="button"
-          className={styles.secondary}
+          className={`${styles.primary} ${styles.apply}`}
           disabled={!segment.filters_valid || busy}
           onClick={() => segment.filters && onApply(segment.filters)}
           aria-label={`Apply segment ${segment.name}`}
@@ -99,41 +101,48 @@ function SegmentRow({
           Apply
         </button>
         {segment.can_edit && !renaming && !confirmingDelete && (
-          <>
-            <button
-              type="button"
-              className={styles.secondary}
-              disabled={busy}
-              onClick={() => {
-                setDraftName(segment.name);
-                setRenaming(true);
-              }}
-              aria-label={`Rename segment ${segment.name}`}
+          // Rename, share and delete live in a "•••" menu so every card keeps one tidy row.
+          <details className={styles.menu}>
+            <summary className={styles.menuButton} aria-label={`More actions for ${segment.name}`}>
+              •••
+            </summary>
+            {/* Any click on an action closes the menu again. */}
+            <div
+              className={styles.menuList}
+              onClick={(event) => event.currentTarget.closest("details")?.removeAttribute("open")}
             >
-              Rename
-            </button>
-            <button
-              type="button"
-              className={styles.secondary}
-              disabled={busy}
-              onClick={() => onToggleShare(segment)}
-              aria-label={`${isShared ? "Make private" : "Share with the team"}: ${segment.name}`}
-            >
-              {isShared ? "Make private" : "Share with the team"}
-            </button>
-            <button
-              type="button"
-              className={styles.secondary}
-              disabled={busy}
-              onClick={() => setConfirmingDelete(true)}
-              aria-label={`Delete segment ${segment.name}`}
-            >
-              Delete
-            </button>
-          </>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setDraftName(segment.name);
+                  setRenaming(true);
+                }}
+                aria-label={`Rename segment ${segment.name}`}
+              >
+                Rename
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => onToggleShare(segment)}
+                aria-label={`${isShared ? "Make private" : "Share with the team"}: ${segment.name}`}
+              >
+                {isShared ? "Make private" : "Share with the team"}
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setConfirmingDelete(true)}
+                aria-label={`Delete segment ${segment.name}`}
+              >
+                Delete
+              </button>
+            </div>
+          </details>
         )}
         {segment.can_edit && confirmingDelete && (
-          <>
+          <span className={styles.confirmDelete}>
             <span className={styles.hint}>Delete this segment?</span>
             <button
               type="button"
@@ -147,7 +156,7 @@ function SegmentRow({
             <button type="button" className={styles.secondary} onClick={() => setConfirmingDelete(false)}>
               Keep
             </button>
-          </>
+          </span>
         )}
       </span>
     </li>
@@ -178,8 +187,9 @@ export default function SegmentPanel({
       <div className={styles.panelHead}>
         <strong>Saved segments</strong>
       </div>
-      <div className={styles.panelBody}>
+      <div className={styles.cardBody}>
         <form
+          className={styles.stack}
           onSubmit={(e) => {
             e.preventDefault();
             if (isSaveableName(name)) void save();
@@ -187,28 +197,26 @@ export default function SegmentPanel({
         >
           <label className={styles.fieldLabel}>
             <span>Segment name</span>
-            <span className={styles.termRow}>
-              <input
-                type="text"
-                className={styles.input}
-                maxLength={MAX_SEGMENT_NAME_LENGTH}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-              <button
-                type="submit"
-                className={styles.secondary}
-                disabled={busy || !isSaveableName(name)}
-              >
-                Save current filters
-              </button>
-            </span>
+            <input
+              type="text"
+              className={styles.input}
+              maxLength={MAX_SEGMENT_NAME_LENGTH}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
           </label>
           <label className={styles.option}>
             <input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} />
             <span>Share with the team</span>
           </label>
           <p className={styles.hint}>Segments are private unless you share them.</p>
+          <button
+            type="submit"
+            className={`${styles.secondary} ${styles.fullWidth}`}
+            disabled={busy || !isSaveableName(name)}
+          >
+            Save current filters
+          </button>
         </form>
 
         {error && (

@@ -8,6 +8,8 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
+import { THEME_INIT_SCRIPT } from "@/lib/theme";
+
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -15,10 +17,17 @@ export const metadata: Metadata = {
   description: "Internal outbound business development tool",
 };
 
-/** Wraps every route in the base HTML document. */
+/**
+ * Wraps every route in the base HTML document. The inline script sets `data-theme` before first
+ * paint (stored choice, else the OS setting) so there is no flash of the wrong theme;
+ * `suppressHydrationWarning` is needed because the attribute differs from the server HTML.
+ */
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body>{children}</body>
     </html>
   );

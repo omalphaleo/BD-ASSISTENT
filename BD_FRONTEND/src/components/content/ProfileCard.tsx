@@ -8,7 +8,7 @@
  * the same card serves both kinds. The role only chooses the layout (D-113); the server
  * enforces who may save or restore, and a refusal appears as a message.
  */
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 
 import Notice, { type NoticeMessage } from "@/components/content/Notice";
 import RestoreDefaultButton from "@/components/content/RestoreDefaultButton";
@@ -57,6 +57,8 @@ export default function ProfileCard<P extends ProfileTexts & { name: string }>({
   const [notice, setNotice] = useState<NoticeMessage | null>(null);
   const [busy, setBusy] = useState(false);
   const [historyKey, setHistoryKey] = useState(0);
+  const [open, setOpen] = useState(false);
+  const bodyId = useId();
 
   const changes = changedFields(saved, draft);
   const hasChanges = Object.keys(changes).length > 0;
@@ -67,7 +69,10 @@ export default function ProfileCard<P extends ProfileTexts & { name: string }>({
     const result = await call;
     setBusy(false);
     if (!result.data) {
-      setNotice({ kind: "error", text: describeContentFailure(result.response?.status, result.error) });
+      setNotice({
+        kind: "error",
+        text: describeContentFailure(result.response?.status, result.error),
+      });
       return;
     }
     const texts = textsOf(result.data);
@@ -82,45 +87,87 @@ export default function ProfileCard<P extends ProfileTexts & { name: string }>({
     void run(calls.update(changes as ProfileGuidanceUpdate), `${profile.name} saved.`);
   }
 
+  /** Throws away unsaved edits and closes the drawer. */
+  function cancel() {
+    setDraft(saved);
+    setNotice(null);
+    setOpen(false);
+  }
+
   return (
-    <article className="card">
-      <h3>{profile.name}</h3>
-      <p>{subtitle}</p>
-      {isAdmin ? (
-        <form onSubmit={handleSave} aria-label={`Edit ${profile.name}`}>
-          {PROFILE_FIELDS.map((field) => (
-            <label className="field" key={field.name}>
-              <span>{field.label}</span>
-              <textarea
-                rows={2}
-                value={draft[field.name]}
-                onChange={(event) => setDraft({ ...draft, [field.name]: event.target.value })}
-              />
-            </label>
-          ))}
-          <Notice message={notice} />
-          <div className="row-actions">
-            <button className="button" type="submit" disabled={busy || !hasChanges}>
-              Save {profile.name}
-            </button>
-            <RestoreDefaultButton
-              label={`Restore default for ${profile.name}`}
-              busy={busy}
-              onConfirm={() => void run(calls.restore(), `${profile.name} restored to the default.`)}
-            />
-          </div>
-        </form>
-      ) : (
-        <dl className="read-only">
-          {PROFILE_FIELDS.map((field) => (
-            <div key={field.name}>
-              <dt>{field.label}</dt>
-              <dd>{saved[field.name] || "—"}</dd>
-            </div>
-          ))}
-        </dl>
+    <article className="profile-row">
+      {/* The whole row is the toggle; it shows the name and who the profile applies to. */}
+      <h3 className="accordion-heading">
+        <button
+          type="button"
+          className="accordion-header"
+          aria-expanded={open}
+          aria-controls={bodyId}
+          onClick={() => setOpen(!open)}
+        >
+          <span className="accordion-title">
+            <span className="profile-name">{profile.name}</span>
+            <span className="muted">{subtitle}</span>
+          </span>
+          <span className="accordion-toggle">
+            {open ? "Close ▴" : isAdmin ? "Edit ▾" : "View ▾"}
+          </span>
+        </button>
+      </h3>
+      {open && (
+        <div className="profile-drawer" id={bodyId}>
+          {isAdmin ? (
+            <form onSubmit={handleSave} aria-label={`Edit ${profile.name}`}>
+              <div className="profile-fields-grid">
+                {PROFILE_FIELDS.map((field) => (
+                  <label className="field" key={field.name}>
+                    <span>{field.label}</span>
+                    <textarea
+                      rows={2}
+                      value={draft[field.name]}
+                      onChange={(event) => setDraft({ ...draft, [field.name]: event.target.value })}
+                    />
+                  </label>
+                ))}
+              </div>
+              <Notice message={notice} />
+              <div className="card-footer">
+                <button className="button" type="submit" disabled={busy || !hasChanges}>
+                  Save {profile.name}
+                </button>
+                <RestoreDefaultButton
+                  label={`Restore default for ${profile.name}`}
+                  busy={busy}
+                  onConfirm={() =>
+                    void run(calls.restore(), `${profile.name} restored to the default.`)
+                  }
+                />
+                <button className="button button-secondary" type="button" onClick={cancel}>
+                  Cancel
+                </button>
+                <VersionHistory load={calls.versions} refreshKey={String(historyKey)} inline />
+              </div>
+            </form>
+          ) : (
+            <>
+              <dl className="read-only">
+                {PROFILE_FIELDS.map((field) => (
+                  <div key={field.name}>
+                    <dt>{field.label}</dt>
+                    <dd>{saved[field.name] || <span className="empty-value">Not set</span>}</dd>
+                  </div>
+                ))}
+              </dl>
+              <div className="card-footer">
+                <button className="button button-secondary" type="button" onClick={cancel}>
+                  Close
+                </button>
+                <VersionHistory load={calls.versions} refreshKey={String(historyKey)} inline />
+              </div>
+            </>
+          )}
+        </div>
       )}
-      <VersionHistory load={calls.versions} refreshKey={String(historyKey)} />
     </article>
   );
 }

@@ -153,6 +153,22 @@ def test_company_columns_are_read_from_the_row(db_session: Session) -> None:
     assert company.uses_salesforce
 
 
+def test_multi_code_naics_and_sic_cells_are_stored_not_rejected(db_session: Session) -> None:
+    """An Apollo cell with several NAICS/SIC codes (over 16 chars) imports and keeps every code."""
+    codes = "81392, 531120, 523940"
+    row, ctx = _source(db_session, {**BASE, "naics": codes, "sic": "6799, 6512, 6513, 6519"})
+
+    outcome = ingest_row(db_session, row, ctx)
+    db_session.flush()
+
+    assert outcome.kind is RowOutcomeKind.IMPORTED
+    person = db_session.get(Person, outcome.person_id)
+    company = db_session.get(Company, person.company_id)  # type: ignore[union-attr]
+    assert company is not None
+    assert company.naics == codes
+    assert company.sic == "6799, 6512, 6513, 6519"
+
+
 def test_invalid_row_is_quarantined_not_imported(db_session: Session) -> None:
     """A personal-email-only row is parked with its reason; no person or company appears."""
     people_before = _count(db_session, Person)

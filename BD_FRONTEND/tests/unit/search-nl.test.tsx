@@ -156,7 +156,7 @@ describe("NlSearchBox", () => {
     await waitFor(() =>
       expect(onInterpreted).toHaveBeenCalledWith({ titles: ["CFO"], industries: ["Pharma"] }),
     );
-    expect(screen.getByText(/Check them, edit if needed, then press Apply filters/)).toBeInTheDocument();
+    expect(screen.getByText(/Filters applied/)).toBeInTheDocument();
     expect(screen.getByText("Not understood: underwater.")).toBeInTheDocument();
     expect(screen.getByText(/Ignored .*: salary\./)).toBeInTheDocument();
   });
@@ -188,7 +188,7 @@ describe("NlSearchBox", () => {
 });
 
 describe("NL box on the Leads screen", () => {
-  it("fills the draft only: no search runs until the user presses Apply filters", async () => {
+  it("applies the interpreted filters at once, without pressing Apply filters", async () => {
     interpretMock.mockResolvedValue(interpreted());
     render(<SearchScreen />);
     await waitFor(() => expect(searchMock).toHaveBeenCalled());
@@ -196,11 +196,7 @@ describe("NL box on the Leads screen", () => {
 
     await userEvent.type(screen.getByLabelText(/Describe who you are looking for/), SENTENCE);
     await userEvent.click(screen.getByRole("button", { name: "Interpret" }));
-    await screen.findByText(/Check them, edit if needed/);
-
-    expect(searchMock.mock.calls.length).toBe(callsBefore);
-
-    await userEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+    await screen.findByText(/Filters applied/);
 
     await waitFor(() =>
       expect(searchMock).toHaveBeenLastCalledWith({
@@ -209,6 +205,7 @@ describe("NL box on the Leads screen", () => {
         }),
       }),
     );
+    expect(searchMock.mock.calls.length).toBeGreaterThan(callsBefore);
   });
 
   it("keeps normal search working when the AI is unavailable", async () => {

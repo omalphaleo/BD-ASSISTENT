@@ -697,6 +697,10 @@ export type DuplicateFileResponse = {
      * Earlier Uploaded By
      */
     earlier_uploaded_by: string | null;
+    /**
+     * Worksheet
+     */
+    worksheet?: string | null;
 };
 
 /**
@@ -1256,6 +1260,78 @@ export type ImportFileResponse = {
      * Worksheet
      */
     worksheet: string | null;
+};
+
+/**
+ * ImportHistoryItem
+ *
+ * One row of the upload history: the file, its state and the stored outcome counts.
+ *
+ * The four counts come from the import's report and are null until the import has been
+ * processed (an uploaded-but-not-started file has no report yet).
+ */
+export type ImportHistoryItem = {
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Duplicates Found
+     */
+    duplicates_found: number | null;
+    /**
+     * Filename
+     */
+    filename: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Imported
+     */
+    imported: number | null;
+    /**
+     * Quarantined
+     */
+    quarantined: number | null;
+    /**
+     * Row Count
+     */
+    row_count: number;
+    status: ImportStatus;
+    /**
+     * Uploaded By
+     */
+    uploaded_by: string | null;
+    /**
+     * Worksheet
+     */
+    worksheet: string | null;
+};
+
+/**
+ * ImportHistoryResponse
+ *
+ * A page of upload history, newest first; total counts every visible import.
+ */
+export type ImportHistoryResponse = {
+    /**
+     * Items
+     */
+    items: Array<ImportHistoryItem>;
+    /**
+     * Limit
+     */
+    limit: number;
+    /**
+     * Offset
+     */
+    offset: number;
+    /**
+     * Total
+     */
+    total: number;
 };
 
 /**
@@ -2733,6 +2809,10 @@ export type SegmentVisibility = 'private' | 'shared';
  * Body of POST /imports/{id}/worksheet.
  */
 export type SelectWorksheetRequest = {
+    /**
+     * Allow Duplicate
+     */
+    allow_duplicate?: boolean;
     /**
      * Worksheet
      */
@@ -4547,6 +4627,48 @@ export type HealthHealthGetResponses = {
     200: unknown;
 };
 
+export type ListImportsImportsGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+    };
+    url: '/imports';
+};
+
+export type ListImportsImportsGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type ListImportsImportsGetError = ListImportsImportsGetErrors[keyof ListImportsImportsGetErrors];
+
+export type ListImportsImportsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ImportHistoryResponse;
+};
+
+export type ListImportsImportsGetResponse = ListImportsImportsGetResponses[keyof ListImportsImportsGetResponses];
+
 export type GetAssignableUsersImportsAssignableUsersGetData = {
     body?: never;
     path?: never;
@@ -5395,7 +5517,7 @@ export type ChooseWorksheetImportsImportIdWorksheetPostErrors = {
      */
     404: unknown;
     /**
-     * Not the uploader, or already past mapping.
+     * Not the uploader, already past mapping, or this sheet of this file was uploaded before (duplicate_file; send allow_duplicate=true to go on).
      */
     409: UploadErrorResponse;
     /**

@@ -5,9 +5,15 @@
  * validation. The page only renders the client component; every rule and permission is enforced
  * by the server.
  */
+import ImportTabs from "@/components/import/ImportTabs";
 import QuarantineScreen from "@/components/quality/QuarantineScreen";
 
-/** Renders the quarantine review screen. */
+/** Renders the Import sub-tabs and the quarantine review screen. */
 export default function QuarantinePage() {
-  return <QuarantineScreen />;
+  return (
+    <>
+      <ImportTabs active="quarantine" />
+      <QuarantineScreen />
+    </>
+  );
 }

@@ -50,6 +50,8 @@ class DuplicateFileInfo:
     import_file_id: uuid.UUID
     uploaded_at: datetime
     uploaded_by_email: str | None
+    # The sheet that matched (None for CSV); the warning names it.
+    worksheet: str | None = None
 
 
 class DuplicateFileError(Exception):
@@ -83,19 +85,38 @@ def clean_display_name(filename: str) -> str:
     return (cleaned or "upload")[:MAX_DISPLAY_NAME_LENGTH]
 
 
-def find_earlier_upload(db: Session, sha256: str) -> DuplicateFileInfo | None:
-    """Return the most recent earlier upload with this SHA-256, or None."""
-    row = db.execute(
+def find_earlier_upload(
+    db: Session, sha256: str, worksheet: str | None, *, exclude_id: uuid.UUID | None = None
+) -> DuplicateFileInfo | None:
+    """Return the most recent earlier upload of the same file AND the same sheet, or None.
+
+    Duplicates are judged per (file content, worksheet): another sheet of the same workbook
+    is new data, not a duplicate (D-109 refined 2026-11-30). A CSV has no sheet (None), and
+    an upload whose sheet is not chosen yet never matches, because it has nothing to compare.
+
+    Args:
+        db: Open session.
+        sha256: SHA-256 of the whole file.
+        worksheet: The sheet being imported, or None for CSV.
+        exclude_id: An import to ignore (the one being given a sheet right now).
+    """
+    statement = (
         select(ImportFile.id, ImportFile.created_at, User.email)
         .outerjoin(User, User.id == ImportFile.uploaded_by)
-        .where(ImportFile.sha256 == sha256)
+        .where(ImportFile.sha256 == sha256, ImportFile.worksheet.is_not_distinct_from(worksheet))
         .order_by(ImportFile.created_at.desc())
         .limit(1)
-    ).first()
+    )
+    if exclude_id is not None:
+        statement = statement.where(ImportFile.id != exclude_id)
+    row = db.execute(statement).first()
     if row is None:
         return None
     return DuplicateFileInfo(
-        import_file_id=row.id, uploaded_at=row.created_at, uploaded_by_email=row.email
+        import_file_id=row.id,
+        uploaded_at=row.created_at,
+        uploaded_by_email=row.email,
+        worksheet=worksheet,
     )
 
 
@@ -136,11 +157,15 @@ def receive_upload(
         StorageError: If the file cannot be stored.
     """
     file_format = detect_format(filename)
-    duplicate = find_earlier_upload(db, sha256)
-    if duplicate is not None and not allow_duplicate:
-        raise DuplicateFileError(duplicate)
-
     parsed = parse_upload(source, file_format, limits)
+
+    # The duplicate check is per (file, sheet). A multi-sheet workbook has no sheet yet, so
+    # its check is deferred to select_worksheet and the user can pick a different sheet first.
+    duplicate: DuplicateFileInfo | None = None
+    if file_format is FileFormat.CSV or parsed.selected_worksheet is not None:
+        duplicate = find_earlier_upload(db, sha256, parsed.selected_worksheet)
+        if duplicate is not None and not allow_duplicate:
+            raise DuplicateFileError(duplicate)
 
     source.seek(0)
     storage_key = new_storage_key(file_format.value)
@@ -212,14 +237,19 @@ def select_worksheet(
     *,
     storage: FileStorage,
     limits: UploadLimits,
+    allow_duplicate: bool = False,
     ip_address: str | None = None,
 ) -> ImportFile:
     """Choose which worksheet of a stored XLSX import is imported (one sheet per import, D-110).
 
     The sheet is counted again from the stored file, so the row limit is checked on the sheet
-    that is actually chosen. Commits on success.
+    that is actually chosen. The duplicate check runs here, per (file, sheet): the same sheet
+    of the same file uploaded before gives a warning unless allow_duplicate is True (D-109).
+    Commits on success; a refused choice changes nothing.
 
     Raises:
+        DuplicateFileError: If this sheet of this file was imported before and
+            allow_duplicate is False.
         ImportNotFoundError: If the import is missing or not visible to the actor.
         UploadRejectedError: NOT_EDITABLE if the actor is not the uploader or the import has
             moved past mapping; BAD_WORKSHEET for a CSV import, an unknown sheet, or an
@@ -243,8 +273,28 @@ def select_worksheet(
         message = SHEET_EMPTY_MESSAGE if info.row_count == 0 else SHEET_TOO_LARGE_MESSAGE
         raise UploadRejectedError(UploadErrorKind.BAD_WORKSHEET, message)
 
+    # Re-choosing the sheet this import already has is not a new decision: no second warning.
+    duplicate = None
+    if info.name != import_file.worksheet:
+        duplicate = find_earlier_upload(
+            db, import_file.sha256, info.name, exclude_id=import_file.id
+        )
+        if duplicate is not None and not allow_duplicate:
+            raise DuplicateFileError(duplicate)
+
     import_file.worksheet = info.name
     import_file.row_count = info.row_count
+    if duplicate is not None:
+        # The user saw the warning and chose to import this sheet anyway (D-109).
+        record(
+            db,
+            action=AuditAction.IMPORT_DUPLICATE_FILE_OVERRIDDEN,
+            actor_user_id=actor.id,
+            object_type=AUDIT_OBJECT_TYPE,
+            object_id=str(import_file.id),
+            summary={"earlier_import_id": str(duplicate.import_file_id), "worksheet": info.name},
+            ip_address=ip_address,
+        )
     record(
         db,
         action=AuditAction.IMPORT_FILE_UPLOADED,

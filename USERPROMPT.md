@@ -2692,3 +2692,23 @@ Prompt: approved (the final M4-A4 plan: eight decisions settled one by one, prop
 ## T-172: Read m4.md and Q-A.md (2026-11-30)
 - Prompt: "read m4.md and q-a.md"
 - Status: In progress
+
+## T-173: Frontend navigation, theme toggle and styling refactor (2026-11-30)
+- Prompt: "Refactor the navigation, layout, and styling across the Alphaleo BD application to follow modern UI/UX practices and fix the broken Light/Dark theme switching: move Quarantine, Duplicates and Unassigned into sub-tabs inside /import; add a Sun/Moon theme toggle in the header (data-theme on html, localStorage, prefers-color-scheme, no flash); replace hardcoded colours with semantic CSS variables for light and dark with WCAG AA contrast; standardise tokens, typography, radii, shadows; style header, sub-tabs with count badges, forms, inputs, buttons, a drag-and-drop file dropzone, and data tables and badges." (pasted spec, condensed)
+- Summary: Rewrote `globals.css` as light/dark semantic tokens (no hex outside the palettes), added `theme.ts`, `ThemeToggle`, a no-flash init script, Import sub-tabs with count badges (`ImportTabs`, `tabs.ts`, `nav-active.ts`), a drag-and-drop upload zone, and styled tables, badges, forms and buttons. `nav-items.ts` is fenced by permission settings, so `NavBar` hides the three entries instead. `tsc` and ESLint are clean; Vitest cannot start here (worker error), so the new test and the existing suite are unrun.
+- Status update (2026-11-30): Needs input. Waits for a Vitest run on a working setup and a decision on `nav-items.ts`.
+- Status: Needs input
+
+## T-174: Create rep user (2026-11-30)
+- Prompt: "now create rep user" (earlier in the session: email rep@rep.com, role rep, password [REDACTED])
+- Status: In progress
+- Summary: Created the active rep user rep@rep.com through `create_user` (audited, password hashed) inside the api container, acting as the existing admin.
+- Status update (2026-11-30): Completed.
+- Status: Completed
+
+## T-175: Run all containers (2026-12-01)
+- Prompt: "run all the container"
+- Follow-up prompt: "now run again" (Docker Desktop was started by the user)
+- Summary: First attempt failed because the Docker daemon was down. On retry, `docker compose up -d` started db (healthy), api (port 8000) and worker.
+- Status update (2026-12-01): Completed.
+- Status: Completed

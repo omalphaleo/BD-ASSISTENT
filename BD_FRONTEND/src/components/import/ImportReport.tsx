@@ -21,6 +21,7 @@ import {
 import type { ImportReportResponse } from "@/lib/api/types.gen";
 import { errorMessage } from "@/lib/import/errors";
 import { reasonText, saveCsvResult, type CsvKind } from "@/lib/import/report";
+import StatGrid from "@/components/import/StatGrid";
 import { statusText } from "@/lib/import/progress";
 
 import ImportChangesList from "@/components/import/ImportChangesList";
@@ -65,7 +66,11 @@ export default function ImportReport({ importId }: Props) {
     setBusy(null);
   }
 
-  const back = <Link href={`/leads/import/${importId}`}>Back to the import</Link>;
+  const back = (
+    <Link className="button button-secondary" href={`/leads/import/${importId}`}>
+      ← Back to import
+    </Link>
+  );
   if (!report) {
     return error ? (
       <>
@@ -86,62 +91,70 @@ export default function ImportReport({ importId }: Props) {
       </p>
       {report.status === "failed" && <p role="alert">{MESSAGE_FAILED_IMPORT}</p>}
 
-      <h3>Totals</h3>
-      <ul>
-        <li>{report.received} rows received</li>
-        <li>{report.imported} new leads</li>
-        <li>{report.updated} leads updated</li>
-        <li>{report.unchanged} unchanged</li>
-        <li>{report.duplicates_found} possible duplicates</li>
-        <li>{report.quarantined} quarantined</li>
-        <li>{report.rejected} rejected</li>
-      </ul>
+      <div className="report-summary">
+        <div className="card">
+          <h3>Totals</h3>
+          <StatGrid
+            stats={[
+              { label: "Rows received", value: report.received },
+              { label: "New leads", value: report.imported },
+              { label: "Leads updated", value: report.updated },
+              { label: "Unchanged", value: report.unchanged },
+              { label: "Possible duplicates", value: report.duplicates_found },
+              { label: "Quarantined", value: report.quarantined },
+              { label: "Rejected", value: report.rejected },
+            ]}
+          />
+        </div>
 
-      <h3>Why rows failed</h3>
-      {report.failure_reasons.length === 0 ? (
-        <p>No row was rejected or quarantined.</p>
-      ) : (
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Reason</th>
-              <th scope="col">Rows</th>
-            </tr>
-          </thead>
-          <tbody>
-            {report.failure_reasons.map((reason) => (
-              <tr key={reason.code}>
-                <td>{reasonText(reason.code)}</td>
-                <td>{reason.count}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+        <div className="card">
+          <h3>Why rows failed</h3>
+          {report.failure_reasons.length === 0 ? (
+            <p className="muted">No row was rejected or quarantined.</p>
+          ) : (
+            <table className="data-table reason-table">
+              <thead>
+                <tr>
+                  <th scope="col">Reason</th>
+                  <th scope="col">Rows</th>
+                </tr>
+              </thead>
+              <tbody>
+                {report.failure_reasons.map((reason) => (
+                  <tr key={reason.code}>
+                    <td>{reasonText(reason.code)}</td>
+                    <td className="num">{reason.count}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </div>
 
       <h3>Downloads</h3>
-      <p>
+      <div className="button-row">
         <button
           type="button"
+          className="button button-secondary"
           disabled={busy !== null || failedTotal === 0}
           onClick={() => void download("failed-rows")}
         >
           Download failed and quarantined rows (CSV)
-        </button>{" "}
+        </button>
         <button
           type="button"
+          className="button button-secondary"
           disabled={busy !== null || report.changes_total === 0}
           onClick={() => void download("changes")}
         >
           Download changes (CSV)
         </button>
-      </p>
+      </div>
       {downloadError && <p role="alert">{downloadError}</p>}
 
-      <h3>What changed in this import</h3>
-      <ImportChangesList importId={importId} />
-
-      <p>{back}</p>
+      <h3 className="section-gap">What changed in this import</h3>
+      <ImportChangesList importId={importId} back={back} />
     </section>
   );
 }

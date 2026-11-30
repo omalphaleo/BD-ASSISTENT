@@ -338,6 +338,7 @@ Writes or checks `BD_BACKEND/openapi.json` so the frontend has one stable contra
 | File and names | What it does | Why it is used |
 |---|---|---|
 | `migrations/versions/0017_knowledge_embedding_failure.py` | Adds nullable `embedding_failed_at` and `embedding_error_class` to `knowledge_items`; `downgrade()` drops them. | A failed embedding must be visible, and `knowledge_embeddings.embedding` is NOT NULL so a failed attempt leaves no row. |
+| `migrations/versions/0018_widen_company_naics_sic.py` | Widens `companies.naics` and `companies.sic` from String(16) to String(255); `downgrade()` narrows them back and fails if a longer value exists. | Apollo puts several codes in one cell (`81392, 531120, 523940`); the old limit made `ingest_row` reject those rows as `unexpected_error`. |
 | `app/content/content_schemas.py`: `KnowledgeItemCreate`, `KnowledgeItemUpdate`, `KnowledgeItemResponse`, `KnowledgeItemListResponse`, `EmbeddingStatus`, `MAX_BODY_LENGTH` (8000) | Request and response shapes; tags are the size and industry profile keys, extra fields are rejected, an empty update is rejected. `EmbeddingStatus` is embedded, pending, stale or failed. | The contract the routes, the generated client and A5's screens agree on. |
 | `app/content/knowledge.py`: `create_item`, `update_item`, `approve_item`, `retire_item`, `list_items`, `get_item` | The lifecycle. Create makes a draft; update recomputes the hash, and an edit to an approved item returns it to draft and deletes its vector; approve commits then queues the job; retire keeps the row (a draft may be retired, retired is final). Every call re-checks the permission and writes an audit row with ids, field names and statuses only. | All rules in one place; the routes are thin. |
 | `app/content/knowledge.py`: `queue_embedding`, `embedding_queueing_lock`, `GENERATE_EMBEDDING_TASK_NAME` | Queues `ai.generate_embedding` by name with one waiting job per item. | `content` may not import `ai`; tests check the name and the settings key equal the `ai` copies. |
@@ -1114,3 +1115,19 @@ Common helpers repeated in several files: `_alembic_config(url)` (Alembic config
 | `Dockerfile` | Three-stage Next.js build (deps, build, standalone run). Verified for B1: the image builds and serves the page. Used by the optional `frontend` compose profile. |
 | `.dockerignore` | Excludes `node_modules`, build output and env files from the frontend image. |
 | `temp.md` | Empty placeholder. |
+
+Frontend navigation, theme and styling refactor (T-173). Paths are under `BD_FRONTEND/`.
+
+| File | What it does and why |
+|---|---|
+| `src/app/globals.css` (rewritten) | Design tokens as semantic custom properties for light (`:root`) and dark (`[data-theme="dark"]`): surfaces, text, link, border, accent, status colours, shadows, type scale, spacing, radii, control height. Old names (`--bg`, `--fg`, `--muted`, `--border`, `--accent`, `--error`) stay as aliases for the search CSS modules. Styles links, inputs, selects, buttons (primary, secondary, danger, small, icon, disabled), the sticky one-row header, `.tabs`/`.tab`/`.tab-count`, `.table-wrap`, `.data-table`, badges, notices, `.dropzone`. |
+| `src/components/search/search.module.css` (edited) | Removed its own `prefers-color-scheme` block and hex status colours; it now uses the global `--ok`, `--warn`, `--info` so it follows the theme toggle. |
+| `src/lib/theme.ts` | `THEME_INIT_SCRIPT` (runs before first paint, sets `data-theme`), `readStoredTheme`, `storeTheme` (try/catch around localStorage), `systemTheme`, `applyTheme`. |
+| `src/components/ThemeToggle.tsx` | Sun/Moon icon button in the header; flips `data-theme`, saves the choice, labels itself with the theme it switches to. |
+| `src/app/layout.tsx` (edited) | Injects the init script in `<head>` (`suppressHydrationWarning` on `<html>`). |
+| `src/components/AppShell.tsx`, `NavBar.tsx` (edited) | Header gets the toggle next to Sign out; `NavBar` hides the Import sub-tab entries and highlights the longest matching path. |
+| `src/lib/nav-active.ts` | `mainMenuItems()` removes Quarantine, Duplicates and Unassigned from the main menu; `activeNavPath()` picks the highlighted link (Import for its sub-tab pages). `nav-items.ts` itself is unchanged. |
+| `src/lib/import/tabs.ts`, `src/components/import/ImportTabs.tsx` | Tab list with roles (Duplicates and Unassigned: manager, admin) and the tab row with open-count badges read from the existing list endpoints (`limit=1`, `total`). |
+| `src/app/(app)/leads/{import,quarantine,duplicates,unassigned}/page.tsx` (edited) | Each renders `ImportTabs` above its screen; URLs are unchanged. |
+| `src/components/import/UploadWizard.tsx` (edited) | The raw file input became a drag-and-drop zone (the input keeps its accessible name "CSV or XLSX file"). |
+| `tests/unit/nav-active.test.ts` | Menu hiding, active highlight, and theme storage (round trip, invalid value, blocked storage). |

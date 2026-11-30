@@ -6,28 +6,17 @@
  * colours with color-mix, so they stay readable in both themes.
  */
 .page {
-  --ok: #1a7f4b;
-  --warn: #a15c00;
-  --info: #1f4fd8;
   --surface: color-mix(in srgb, var(--fg) 3%, var(--bg));
   --surface-hover: color-mix(in srgb, var(--fg) 6%, var(--bg));
   --radius: 10px;
   display: block;
 }
 
-@media (prefers-color-scheme: dark) {
-  .page {
-    --ok: #5fd39a;
-    --warn: #ffb74d;
-    --info: #7aa2ff;
-  }
-}
-
 /* ---------- header ---------- */
 .header {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 4px 16px;
   margin-bottom: 16px;
@@ -50,6 +39,13 @@
   font-size: 0.9rem;
 }
 
+/* "N leads match" and Export CSV on one row, right side of the page header. */
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
 /* ---------- layout: sidebar + results ---------- */
 .layout {
   display: grid;
@@ -64,18 +60,16 @@
   }
 }
 
+/*
+ * Sidebar cards stack with an even gap and always take the height of their content. They used to
+ * share a viewport-high sticky box, which squeezed "Search by sentence" and "Saved segments"
+ * until their text and inputs were cut in half (T-182).
+ */
 .sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   min-width: 0;
-}
-
-@media (min-width: 1000px) {
-  .sidebar {
-    position: sticky;
-    top: 12px;
-    max-height: calc(100vh - 24px);
-    display: flex;
-    flex-direction: column;
-  }
 }
 
 .results {
@@ -89,11 +83,11 @@
 .panel {
   display: flex;
   flex-direction: column;
-  min-height: 0;
-  background: var(--bg);
+  flex: none;
+  height: auto;
+  background: var(--bg-surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  overflow: hidden;
 }
 
 .panelHead {
@@ -115,12 +109,167 @@
   }
 }
 
+/* Body of "Search by sentence" and "Saved segments": padded, children spaced evenly (T-183). */
+.cardBody {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fullWidth {
+  width: 100%;
+}
+
+.cardBody h3 {
+  margin: 0 0 6px;
+  font-size: 0.85rem;
+}
+
+.cardBody ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* One saved segment: name and visibility on top, Apply and the menu below. */
+.segmentCard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+}
+
+.segmentTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.segmentName {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.segmentTop :global(.badge) {
+  flex: none;
+  margin: 0;
+}
+
+.segmentActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+/* "Delete this segment?" on its own line, then Yes and Keep sharing the width below it. */
+.confirmDelete {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.confirmDelete .hint {
+  flex: 1 1 100%;
+}
+
+.confirmDelete button {
+  flex: 1 1 0;
+  padding: 6px 10px;
+  white-space: nowrap;
+}
+
+.apply {
+  flex: 1;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+.menu {
+  position: relative;
+}
+
+.menuButton {
+  display: grid;
+  place-items: center;
+  min-width: 36px;
+  height: 32px;
+  padding: 0 10px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--text-secondary);
+  list-style: none;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.menuButton::-webkit-details-marker {
+  display: none;
+}
+
+.menuList {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 4px);
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  min-width: 160px;
+  padding: 4px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  box-shadow: var(--shadow-md);
+}
+
+.menuList button {
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--text-primary);
+  text-align: left;
+  white-space: nowrap;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.menuList button:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+
+.menuList button:disabled {
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+
 .panelFooter {
   display: flex;
   gap: 8px;
   padding: 12px 14px;
   background: var(--surface);
   border-top: 1px solid var(--border);
+  /* The panel no longer clips its corners, so the footer rounds its own. */
+  border-radius: 0 0 var(--radius) var(--radius);
 }
 
 .section {
@@ -216,10 +365,10 @@
 .optionList {
   display: flex;
   flex-direction: column;
-  max-height: 210px;
+  max-height: 220px;
   overflow-y: auto;
   margin: 0 -4px;
-  padding: 0 4px;
+  padding: 0 4px 6px;
 }
 
 .option {
@@ -435,6 +584,22 @@
 
 .rowSelected {
   background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+/* Long text stays on one line and ends in an ellipsis; the full value is in the title tooltip. */
+.clip,
+.clipEmail {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.clip {
+  max-width: 200px;
+}
+
+.clipEmail {
+  max-width: 260px;
 }
 
 .checkCell {

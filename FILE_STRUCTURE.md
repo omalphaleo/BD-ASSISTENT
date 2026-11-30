@@ -104,7 +104,11 @@ BD_FRONTEND/
 │       ├── csrf.ts            # in-memory CSRF token and the fetch that sends X-CSRF-Token (B12)
 │       ├── auth-server.ts     # server-only session lookup (cookie forwarded per request)
 │       ├── auth-context.tsx   # AuthProvider and useCurrentUser() for client components
-│       └── nav-items.ts       # menu entries and the roles that see them (cosmetic)
+│       ├── nav-items.ts       # menu entries and the roles that see them (cosmetic)
+│       ├── nav-active.ts      # T-173: hides Import sub-tab entries from the menu, active-link rule
+│       ├── theme.ts           # T-173: light/dark helpers and the no-flash init script
+│       └── import/tabs.ts     # T-173: Import sub-tab list (Upload, Quarantine, Duplicates, Unassigned)
+│   (also T-173: components/ThemeToggle.tsx, components/import/ImportTabs.tsx, tests/unit/nav-active.test.ts)
 └── tests/
     ├── unit/                  # Vitest tests (LoginForm, AppShell, nav-items, csrf, auth-and-logout, import-upload, import-mapping, import-preview, import-mapping-form, import-runner, import-progress, import-assignment, import-report, import-source-profiles, QuarantineScreen, quarantine-helpers, DuplicatesScreen, MappingsScreen, review-helpers (M2-B2, B5, B6), search-logic, search-screen (M3-A3), search-segments (M3-A4), search-export (M3-A5), search-nl (M3-A6), OptOutsScreen, optouts-helpers (M3-B1), FlagsControl (M3-B2), UnassignedScreen (M3-B3), NotesAndHistory (M3-B4), LeadPage, CompanyPage, lead-helpers, record-helpers (M3-B5, B6), content-helpers, content-knowledge, content-config-screens (M4-A5)); run by npm test
     └── e2e/                   # Playwright journeys (login.spec.ts, import-journey.spec.ts (M2-A7), demo-journey.spec.ts (M3-B7), helpers.ts); run by npm run test:e2e

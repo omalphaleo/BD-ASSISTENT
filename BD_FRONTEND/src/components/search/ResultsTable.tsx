@@ -109,10 +109,18 @@ export default function ResultsTable({
                     {name}
                   </Link>
                 </td>
-                <td>{row.title ?? EMPTY_CELL}</td>
-                <td>{row.company?.name ?? EMPTY_CELL}</td>
-                <td>{displayLocation(row)}</td>
-                <td>{row.primary_email?.address ?? EMPTY_CELL}</td>
+                <td className={styles.clip} title={row.title ?? undefined}>
+                  {row.title ?? EMPTY_CELL}
+                </td>
+                <td className={styles.clip} title={row.company?.name ?? undefined}>
+                  {row.company?.name ?? EMPTY_CELL}
+                </td>
+                <td className={styles.clip} title={displayLocation(row)}>
+                  {displayLocation(row)}
+                </td>
+                <td className={styles.clipEmail} title={row.primary_email?.address ?? undefined}>
+                  {row.primary_email?.address ?? EMPTY_CELL}
+                </td>
                 <td className={row.owner ? undefined : styles.dim}>{row.owner?.name ?? "Unassigned"}</td>
                 <td className={row.last_contacted_at ? undefined : styles.dim}>
                   {formatDate(row.last_contacted_at)}

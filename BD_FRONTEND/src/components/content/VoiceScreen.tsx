@@ -53,7 +53,13 @@ function VoiceBody({
   voice,
   isAdmin,
   onChanged,
-}: Readonly<{ voice: VoiceResponse; isAdmin: boolean; onChanged: () => void }>) {
+  historyKey,
+}: Readonly<{
+  voice: VoiceResponse;
+  isAdmin: boolean;
+  onChanged: () => void;
+  historyKey: string;
+}>) {
   // The last saved values: the starting point for "what changed", updated after each save.
   const [saved, setSaved] = useState<VoiceResponse>(voice);
   const [draft, setDraft] = useState<VoiceDraft>(toDraft(voice));
@@ -100,28 +106,53 @@ function VoiceBody({
 
   if (!isAdmin) {
     return (
-      <dl className="read-only">
-        {VOICE_FIELDS.map((field) => (
-          <div key={field.name}>
-            <dt>{field.label}</dt>
-            <dd>{saved[field.name] || "—"}</dd>
+      <div className="card settings-form">
+        <dl className="read-only">
+          {VOICE_FIELDS.map((field) => (
+            <div key={field.name}>
+              <dt>{field.label}</dt>
+              <dd>{saved[field.name] || <span className="empty-value">Not set</span>}</dd>
+            </div>
+          ))}
+          <div>
+            <dt>Banned words and phrases</dt>
+            <dd>
+              {saved.banned_words.length > 0 ? (
+                saved.banned_words.map((word) => (
+                  <span className="badge" key={word}>
+                    {word}
+                  </span>
+                ))
+              ) : (
+                <span className="empty-value">Not set</span>
+              )}
+            </dd>
           </div>
-        ))}
-        <div>
-          <dt>Banned words and phrases</dt>
-          <dd>{saved.banned_words.length > 0 ? saved.banned_words.join(", ") : "—"}</dd>
+        </dl>
+        {/* History sits in the card's footer row, same as the admin form. */}
+        <div className="card-footer card-footer-end">
+          <VersionHistory
+            load={() => getVoiceVersionsContentVoiceVersionsGet()}
+            refreshKey={historyKey}
+            inline
+          />
         </div>
-      </dl>
+      </div>
     );
   }
 
   return (
-    <form onSubmit={(event) => void handleSave(event)} aria-label="Edit voice">
+    <form
+      className="card settings-form"
+      onSubmit={(event) => void handleSave(event)}
+      aria-label="Edit voice"
+    >
+      <div className="settings-grid">
       {VOICE_FIELDS.map((field) => (
         <label className="field" key={field.name}>
           <span>{field.label}</span>
           <textarea
-            rows={3}
+            rows={2}
             value={draft[field.name]}
             onChange={(event) => setDraft({ ...draft, [field.name]: event.target.value })}
           />
@@ -129,14 +160,21 @@ function VoiceBody({
       ))}
       <label className="field">
         <span>Banned words and phrases (one per line)</span>
-        <textarea rows={5} value={bannedText} onChange={(event) => setBannedText(event.target.value)} />
+        <textarea rows={2} value={bannedText} onChange={(event) => setBannedText(event.target.value)} />
       </label>
+      </div>
       <Notice message={notice} />
-      <div className="row-actions">
+      {/* One footer row: Save and Restore on the left, history on the right. */}
+      <div className="card-footer">
         <button className="button" type="submit" disabled={busy || !hasChanges}>
           Save voice
         </button>
         <RestoreDefaultButton label="Restore default voice" busy={busy} onConfirm={() => void handleRestore()} />
+        <VersionHistory
+          load={() => getVoiceVersionsContentVoiceVersionsGet()}
+          refreshKey={historyKey}
+          inline
+        />
       </div>
     </form>
   );
@@ -155,8 +193,8 @@ export default function VoiceScreen() {
       <p>
         The voice is how Alphaleo sounds in every email the AI writes.{" "}
         {isAdmin ? "You can edit it here." : "Only an admin can change it."} Segment guidance is on
-        the <Link href="/content/profiles">Profiles page</Link>; the email layouts are on the{" "}
-        <Link href="/content/structures">Structures page</Link>.
+        the segment profiles below; the email layouts are on the{" "}
+        <Link href="/content/structures">Email Structures tab</Link>.
       </p>
       {loading && <p aria-live="polite">Loading…</p>}
       {error && (
@@ -172,13 +210,8 @@ export default function VoiceScreen() {
           voice={data}
           isAdmin={isAdmin}
           onChanged={() => setHistoryKey((key) => String(Number(key) + 1))}
+          historyKey={historyKey}
         />
-      )}
-      {data && (
-        <>
-          <h2>History</h2>
-          <VersionHistory load={() => getVoiceVersionsContentVoiceVersionsGet()} refreshKey={historyKey} />
-        </>
       )}
     </section>
   );

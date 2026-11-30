@@ -8,7 +8,6 @@
  * built-in default and read its history. The size ranges and profile names are fixed. The
  * role only chooses the layout; the server enforces who may save or restore.
  */
-import Link from "next/link";
 
 import ProfileCard from "@/components/content/ProfileCard";
 import { useCurrentUser } from "@/lib/auth-context";
@@ -40,75 +39,83 @@ export default function ProfilesScreen() {
   const industries = useLoad(() => listIndustryProfilesContentProfilesIndustryGet());
 
   return (
-    <section>
-      <h1>Profiles</h1>
+    <section className="profiles-section">
+      <div className="section-header">
+        <h2>Segment profiles</h2>
+        {/* No "New profile" button: the nine size and industry profiles are fixed (D-085), and
+            the server has no create or delete call. */}
+      </div>
       <p>
-        Each lead&apos;s email is written with the <Link href="/content/voice">voice</Link>, the
-        profile for its company size and the profile for its industry.{" "}
+        Each lead&apos;s email is written with the voice above, the profile for its company size and
+        the profile for its industry.{" "}
         {isAdmin ? "You can edit every profile here." : "Only an admin can change them."} Size
         ranges and names are fixed.
       </p>
 
-      <h2>Company size</h2>
-      {sizes.loading && <p aria-live="polite">Loading…</p>}
-      {sizes.error && (
-        <p className="notice notice-error" role="alert">
-          {sizes.error}
-        </p>
-      )}
-      {sizes.data?.profiles.map((profile) => (
-        <ProfileCard
-          key={profile.id}
-          profile={profile}
-          subtitle={rangeText(profile)}
-          isAdmin={isAdmin}
-          calls={{
-            update: (body) =>
-              updateSizeProfileContentProfilesSizeKeyPatch({ path: { key: profile.key }, body }),
-            restore: () =>
-              restoreSizeProfileDefaultContentProfilesSizeKeyRestoreDefaultPost({
-                path: { key: profile.key },
-              }),
-            versions: () =>
-              getSizeProfileVersionsContentProfilesSizeKeyVersionsGet({ path: { key: profile.key } }),
-          }}
-        />
-      ))}
+      <div className="profile-list">
+        <div className="profile-group">Company size</div>
+        {sizes.loading && <p aria-live="polite">Loading…</p>}
+        {sizes.error && (
+          <p className="notice notice-error" role="alert">
+            {sizes.error}
+          </p>
+        )}
+        {sizes.data?.profiles.map((profile) => (
+          <ProfileCard
+            key={profile.id}
+            profile={profile}
+            subtitle={rangeText(profile)}
+            isAdmin={isAdmin}
+            calls={{
+              update: (body) =>
+                updateSizeProfileContentProfilesSizeKeyPatch({ path: { key: profile.key }, body }),
+              restore: () =>
+                restoreSizeProfileDefaultContentProfilesSizeKeyRestoreDefaultPost({
+                  path: { key: profile.key },
+                }),
+              versions: () =>
+                getSizeProfileVersionsContentProfilesSizeKeyVersionsGet({
+                  path: { key: profile.key },
+                }),
+            }}
+          />
+        ))}
 
-      <h2>Industry</h2>
-      {industries.loading && <p aria-live="polite">Loading…</p>}
-      {industries.error && (
-        <p className="notice notice-error" role="alert">
-          {industries.error}
-        </p>
-      )}
-      {industries.data?.profiles.map((profile) => (
-        <ProfileCard
-          key={profile.id}
-          profile={profile}
-          subtitle={
-            profile.key === "general"
-              ? "Used when a lead's industry has no profile of its own."
-              : "Used for leads in this industry."
-          }
-          isAdmin={isAdmin}
-          calls={{
-            update: (body) =>
-              updateIndustryProfileContentProfilesIndustryKeyPatch({
-                path: { key: profile.key },
-                body,
-              }),
-            restore: () =>
-              restoreIndustryProfileDefaultContentProfilesIndustryKeyRestoreDefaultPost({
-                path: { key: profile.key },
-              }),
-            versions: () =>
-              getIndustryProfileVersionsContentProfilesIndustryKeyVersionsGet({
-                path: { key: profile.key },
-              }),
-          }}
-        />
-      ))}
+        <div className="profile-group">Industry</div>
+        {industries.loading && <p aria-live="polite">Loading…</p>}
+        {industries.error && (
+          <p className="notice notice-error" role="alert">
+            {industries.error}
+          </p>
+        )}
+        {industries.data?.profiles.map((profile) => (
+          <ProfileCard
+            key={profile.id}
+            profile={profile}
+            subtitle={
+              profile.key === "general"
+                ? "Used when a lead's industry has no profile of its own."
+                : "Used for leads in this industry."
+            }
+            isAdmin={isAdmin}
+            calls={{
+              update: (body) =>
+                updateIndustryProfileContentProfilesIndustryKeyPatch({
+                  path: { key: profile.key },
+                  body,
+                }),
+              restore: () =>
+                restoreIndustryProfileDefaultContentProfilesIndustryKeyRestoreDefaultPost({
+                  path: { key: profile.key },
+                }),
+              versions: () =>
+                getIndustryProfileVersionsContentProfilesIndustryKeyVersionsGet({
+                  path: { key: profile.key },
+                }),
+            }}
+          />
+        ))}
+      </div>
     </section>
   );
 }
