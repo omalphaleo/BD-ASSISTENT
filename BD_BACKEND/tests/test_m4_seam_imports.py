@@ -2,8 +2,9 @@
 
 Needed because the contract is the only thing the two M4 lanes share: the privacy rule must hold
 by construction (no contact field on LeadFacts), the mirrored enums must equal the campaigns
-enums they stand in for (ai cannot import campaigns), the stub engine must refuse to run, and
-only campaigns/wiring.py may import the real engine. No database is used.
+enums they stand in for (ai cannot import campaigns), and only campaigns/wiring.py may import
+the real engine (the M4-0 stub engine was replaced in M4-B6; see test_campaign_wiring.py).
+No database is used.
 """
 
 import ast
@@ -11,11 +12,8 @@ import dataclasses
 import typing
 from pathlib import Path
 
-import pytest
-
 from app.ai import contracts
 from app.campaigns import models as campaign_models
-from app.campaigns.wiring import get_drafting_engine
 
 APP_DIR = Path(__file__).resolve().parent.parent / "app"
 FORBIDDEN_FIELD_PARTS = ("email", "phone", "linkedin", "url", "mobile")
@@ -74,18 +72,6 @@ def test_engine_protocol_has_the_three_agreed_methods() -> None:
     assert typing.get_type_hints(contracts.DraftingEngine.draft_sequence)["return"] is (
         contracts.DraftedSequence
     )
-
-
-# Method name -> number of arguments after self; the stub ignores them, so None stands in.
-ENGINE_METHOD_ARGUMENT_COUNTS = {"draft_sequence": 2, "render_email": 5, "validate_email": 2}
-
-
-@pytest.mark.parametrize(("method", "argument_count"), ENGINE_METHOD_ARGUMENT_COUNTS.items())
-def test_stub_engine_raises_until_the_real_one_is_wired(method: str, argument_count: int) -> None:
-    """Every method of the M4-0 stub engine raises NotImplementedError (wired in M4-B6)."""
-    engine = get_drafting_engine()
-    with pytest.raises(NotImplementedError):
-        getattr(engine, method)(*([None] * argument_count))
 
 
 def test_only_campaigns_wiring_may_import_the_real_engine() -> None:
