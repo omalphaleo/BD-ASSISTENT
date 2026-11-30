@@ -13,6 +13,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import NlSearchBox from "@/components/search/NlSearchBox";
 import SearchScreen from "@/components/search/SearchScreen";
+
+// SearchScreen's "Add to campaign" uses the router; these tests never click it.
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("@/lib/auth-context", () => ({ useCurrentUser: () => ({ role: "rep" }) }));
 import {
   MAX_NL_QUERY_LENGTH,
   describeNlFailure,

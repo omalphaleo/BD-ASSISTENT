@@ -1,64 +1,45 @@
-"""The only place W2 (campaigns) reaches W1's real drafting engine.
+"""The only place W2 (campaigns) reaches W1's real drafting engine (integration step I1, M4-B6).
 
-Needed so the draft job never imports ai/engine.py directly: tests hand it a fake engine, and the
-job asks this file for the real one (integration step I1, M4-B6). Until then get_drafting_engine()
-returns a stub that raises NotImplementedError, as imports/wiring.py did in M2. Keeping the one
-future import here lets the seam test allow exactly one edge from campaigns into ai.engine.
+Needed so the draft job and the review routes never import ai/engine.py directly: tests hand
+them a fake engine, and production code asks this file for the engine to use. With a Gemini key
+set it returns the real engine. Without a key it returns the real engine too, which then reports
+"AI unavailable" (the sequence stays retryable), except when the app runs in development: there
+it returns a sample engine (campaigns.sample_engine) so the whole flow can be tried locally
+before a key exists. That fallback is never used in production, so a missing key can never be
+hidden behind stand-in text (D-062). Keeping the one import of ai.engine here lets the seam test
+allow exactly one edge from campaigns into ai.engine.
 """
 
-from collections.abc import Mapping
+import logging
 
-from sqlalchemy.orm import Session
+from app.ai.contracts import DraftingEngine
+from app.ai.engine import AiDraftingEngine
+from app.campaigns.sample_engine import SampleDraftingEngine
+from app.config import Settings, get_settings
 
-from app.ai.contracts import (
-    CheckOutcome,
-    DraftedEmail,
-    DraftedSequence,
-    DraftingEngine,
-    DraftRequest,
-    LeadFacts,
-    RepSignature,
-    ValidationRequest,
-)
+logger = logging.getLogger(__name__)
 
-NOT_WIRED_MESSAGE = "The drafting engine is wired in M4-B6 (integration step I1)"
+DEVELOPMENT_ENV = "development"
 
 
-class _UnwiredDraftingEngine:
-    """Stand-in engine whose every method raises until the real engine is wired (I1)."""
-
-    def draft_sequence(self, session: Session, request: DraftRequest) -> DraftedSequence:
-        """Always raises, because the real engine is not wired yet.
-
-        Raises:
-            NotImplementedError: Always, until M4-B6.
-        """
-        raise NotImplementedError(NOT_WIRED_MESSAGE)
-
-    def render_email(
-        self,
-        session: Session,
-        step: int,
-        ai_sections: Mapping[str, str],
-        lead: LeadFacts,
-        rep: RepSignature,
-    ) -> DraftedEmail:
-        """Always raises, because the real engine is not wired yet.
-
-        Raises:
-            NotImplementedError: Always, until M4-B6.
-        """
-        raise NotImplementedError(NOT_WIRED_MESSAGE)
-
-    def validate_email(self, session: Session, request: ValidationRequest) -> list[CheckOutcome]:
-        """Always raises, because the real engine is not wired yet.
-
-        Raises:
-            NotImplementedError: Always, until M4-B6.
-        """
-        raise NotImplementedError(NOT_WIRED_MESSAGE)
+def _has_api_key(settings: Settings) -> bool:
+    """Whether a non-empty Gemini key is configured."""
+    key = settings.gemini_api_key
+    return key is not None and bool(key.get_secret_value())
 
 
 def get_drafting_engine() -> DraftingEngine:
-    """Return the engine the draft job should call (a stub that raises until M4-B6)."""
-    return _UnwiredDraftingEngine()
+    """Return the engine the draft job and the review routes should call.
+
+    The real engine builds its provider on first use, so creating it needs no key; a missing key
+    surfaces as AiUnavailableError when a draft is requested.
+
+    Returns:
+        The sample engine in development without a key; otherwise the real engine.
+    """
+    settings = get_settings()
+    real = AiDraftingEngine(settings=settings)
+    if not _has_api_key(settings) and settings.app_env == DEVELOPMENT_ENV:
+        logger.warning("drafting_with_sample_engine reason=no_api_key")
+        return SampleDraftingEngine(real)
+    return real

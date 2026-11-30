@@ -10,8 +10,12 @@
  * page and selection live in page state only; applying new filters clears the selection and
  * returns to page 1, so a stale "all matching" can never survive. The Export CSV button (M3-A5)
  * always exports the applied filters, whatever is ticked. The sentence box (M3-A6) only fills the
- * draft filters, so the user reviews and applies them like any other filter change.
+ * draft filters, so the user reviews and applies them like any other filter change. "Add to
+ * campaign" (M4-B2 follow-up) stores the selection (the applied filters, plus the ticked ids when
+ * rows were ticked) with lib/campaigns/handoff and opens the campaign wizard; the server re-applies
+ * the filters and the eligibility rules there.
  */
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import ActiveFilterChips from "@/components/search/ActiveFilterChips";
@@ -24,6 +28,8 @@ import SegmentPanel from "@/components/search/SegmentPanel";
 import SelectionBar from "@/components/search/SelectionBar";
 import styles from "@/components/search/search.module.css";
 import type { SortDirection, SortField } from "@/lib/api/types.gen";
+import { useCurrentUser } from "@/lib/auth-context";
+import { saveHandoff } from "@/lib/campaigns/handoff";
 import { EMPTY_FILTERS, type FilterSet } from "@/lib/search/filters";
 import { nextSort } from "@/lib/search/format";
 import {
@@ -38,6 +44,9 @@ import { useFilterOptions, useSearchResults } from "@/lib/search/use-search";
 
 /** Renders the whole search screen. */
 export default function SearchScreen() {
+  const router = useRouter();
+  // Only a rep creates campaigns, so only a rep sees "Add to campaign".
+  const canAddToCampaign = useCurrentUser().role === "rep";
   const options = useFilterOptions();
   const [draft, setDraft] = useState<FilterSet>(EMPTY_FILTERS);
   const [applied, setApplied] = useState<FilterSet>(EMPTY_FILTERS);
@@ -51,6 +60,7 @@ export default function SearchScreen() {
   // Bumped when the NL box loads a draft, so the filter panel remounts and its typed revenue
   // boxes show the interpreted values.
   const [draftVersion, setDraftVersion] = useState(0);
+  const [campaignError, setCampaignError] = useState<string | null>(null);
 
   const { data, error, loading } = useSearchResults({
     filters: applied,
@@ -63,6 +73,16 @@ export default function SearchScreen() {
   const rows = data?.items ?? [];
   const total = data?.total ?? 0;
   const pageIds = rows.map((row) => row.person_id);
+
+  /** Hands the selection to the campaign wizard: the filters, and the ticked ids for rows. */
+  function addToCampaign() {
+    const handoff =
+      selection.kind === "all"
+        ? { filters: selection.filters, personIds: null, count: total }
+        : { filters: applied, personIds: [...selection.ids], count: selection.ids.size };
+    if (saveHandoff(handoff)) router.push("/campaigns/new");
+    else setCampaignError("Could not pass the selection to the campaign page. Please try again.");
+  }
 
   /** Applies new filters: back to page 1 and drop the selection, which belonged to the old filters. */
   function applyFilters(next: FilterSet) {
@@ -152,7 +172,14 @@ export default function SearchScreen() {
                 pageFullySelected={isPageSelected(selection, pageIds)}
                 onSelectAllMatching={() => setSelection(selectAllMatching(applied))}
                 onClear={() => setSelection(NO_SELECTION)}
+                onAddToCampaign={addToCampaign}
+                canAddToCampaign={canAddToCampaign}
               />
+              {campaignError && (
+                <p className={styles.notice} role="alert">
+                  {campaignError}
+                </p>
+              )}
               <ResultsTable
                 rows={rows}
                 selection={selection}

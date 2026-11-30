@@ -29,6 +29,9 @@ services:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       APP_ENV: development
       SESSION_COOKIE_SECURE: "false" # local compose runs over plain HTTP, so Secure cookies would never be sent
+      # Optional Gemini key (M4-B6): compose substitutes it from the root .env; empty means
+      # "AI unavailable" (development then drafts with the keyless sample engine).
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       UPLOAD_DIR: /srv/uploads # import files (M2-A1); the same volume is mounted in the worker
     volumes:
       - uploads:/srv/uploads # persistent import files, shared with the worker
@@ -46,6 +49,9 @@ services:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       APP_ENV: development
       UPLOAD_DIR: /srv/uploads # same directory as the api, so the worker can read uploaded files
+      # Optional Gemini key (M4-B6): compose substitutes it from the root .env; empty means
+      # "AI unavailable" (development then drafts with the keyless sample engine).
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
     volumes:
       - uploads:/srv/uploads # shared with the api
     command: >

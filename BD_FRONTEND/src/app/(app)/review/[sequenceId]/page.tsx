@@ -1,14 +1,18 @@
 /**
- * Empty shell for the sequence review screen (M4-0, workstream W2).
+ * Sequence review route (task M4-B5; the shell came from M4-0).
  *
- * Needed so the route exists now; the three-email sequence view, validation results and review
- * actions arrive in M4-B5.
+ * Needed so one lead's three-email sequence opens at /review/{sequenceId}. The page only reads
+ * the id from the address and renders the client component; every rule and permission is
+ * enforced by the server.
  */
-import PlaceholderPage from "@/components/PlaceholderPage";
+import SequenceReview from "@/components/review/SequenceReview";
 
-/** Renders the placeholder for one sequence's review page. */
-export default function SequenceReviewPage() {
-  return (
-    <PlaceholderPage title="Sequence review" availability="The sequence review arrives in M4." />
-  );
+/** Renders the sequence for the id in the address (route params are a promise in Next.js 16). */
+export default async function SequenceReviewPage({
+  params,
+}: {
+  params: Promise<{ sequenceId: string }>;
+}) {
+  const { sequenceId } = await params;
+  return <SequenceReview sequenceId={sequenceId} />;
 }

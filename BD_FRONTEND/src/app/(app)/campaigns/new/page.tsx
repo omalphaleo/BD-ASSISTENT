@@ -1,13 +1,12 @@
 /**
- * Empty shell for the campaign creation wizard (M4-0, workstream W2).
+ * New campaign route (task M4-B2; the shell came from M4-0).
  *
- * Needed so the route exists now; the wizard arrives in M4-B2.
+ * Needed so the "New campaign" link opens the creation wizard. The page only renders the client
+ * component; every rule and permission is enforced by the server.
  */
-import PlaceholderPage from "@/components/PlaceholderPage";
+import CampaignWizard from "@/components/campaigns/CampaignWizard";
 
-/** Renders the placeholder for the New campaign wizard. */
+/** Renders the campaign creation wizard. */
 export default function NewCampaignPage() {
-  return (
-    <PlaceholderPage title="New campaign" availability="The campaign wizard arrives in M4." />
-  );
+  return <CampaignWizard />;
 }
