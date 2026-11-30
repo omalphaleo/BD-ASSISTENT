@@ -154,6 +154,53 @@
         "title": "Badge",
         "type": "string"
       },
+      "BulkApproveRequest": {
+        "additionalProperties": false,
+        "description": "The sequences the rep saw in the list and wants to approve together (D-091).",
+        "properties": {
+          "sequence_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Sequence Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sequence_ids"
+        ],
+        "title": "BulkApproveRequest",
+        "type": "object"
+      },
+      "BulkApproveResponse": {
+        "description": "What a bulk approval did: who was approved and who was left out, with the reason.",
+        "properties": {
+          "approved": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Approved",
+            "type": "array"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/BulkSkip"
+            },
+            "title": "Skipped",
+            "type": "array"
+          }
+        },
+        "required": [
+          "approved",
+          "skipped"
+        ],
+        "title": "BulkApproveResponse",
+        "type": "object"
+      },
       "BulkAssignOwnerRequest": {
         "additionalProperties": false,
         "description": "Body of POST /people/owner: the leads and the one user who becomes their owner.",
@@ -180,6 +227,366 @@
         ],
         "title": "BulkAssignOwnerRequest",
         "type": "object"
+      },
+      "BulkSkip": {
+        "description": "One sequence a bulk approval did not approve.",
+        "properties": {
+          "reason": {
+            "$ref": "#/components/schemas/BulkSkipReason"
+          },
+          "sequence_id": {
+            "format": "uuid",
+            "title": "Sequence Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sequence_id",
+          "reason"
+        ],
+        "title": "BulkSkip",
+        "type": "object"
+      },
+      "BulkSkipReason": {
+        "description": "Why a sequence in a bulk approval was left for one-by-one review.",
+        "enum": [
+          "not_found",
+          "not_ready",
+          "has_warnings_or_failures"
+        ],
+        "title": "BulkSkipReason",
+        "type": "string"
+      },
+      "CampaignCreate": {
+        "additionalProperties": false,
+        "description": "A new campaign: a name, where the leads come from and an optional target date.\n\nGive exactly one lead source: `segment_id` (a saved segment the caller can see), `filters`\n(the search the rep has on screen; every match is selected, \"select all matching\") or\n`person_ids` (the leads the rep ticked on the Leads page). Ids are never trusted: the server\nlooks each one up, ignores any that does not exist and runs the rest through the same\neligibility reasons as a search, so opted-out or ineligible people are kept as excluded.",
+        "properties": {
+          "filters": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FilterSet-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "person_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 10000,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person Ids"
+          },
+          "segment_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Segment Id"
+          },
+          "target_completion_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Completion Date"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "CampaignCreate",
+        "type": "object"
+      },
+      "CampaignLeadListResponse": {
+        "description": "One page of a campaign's leads and the total number of leads.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CampaignLeadResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "CampaignLeadListResponse",
+        "type": "object"
+      },
+      "CampaignLeadResponse": {
+        "description": "One selected lead of a campaign with its eligibility and drafting progress.\n\nDeliberately holds no email, phone or LinkedIn value.",
+        "properties": {
+          "company_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          },
+          "eligibility_result": {
+            "$ref": "#/components/schemas/EligibilityResult"
+          },
+          "exclusion_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EligibilityReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "person_id": {
+            "format": "uuid",
+            "title": "Person Id",
+            "type": "string"
+          },
+          "sequence_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sequence Id"
+          },
+          "sequence_status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SequenceStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "person_id",
+          "name",
+          "title",
+          "company_name",
+          "eligibility_result",
+          "exclusion_reason",
+          "sequence_id",
+          "sequence_status"
+        ],
+        "title": "CampaignLeadResponse",
+        "type": "object"
+      },
+      "CampaignListResponse": {
+        "description": "Every campaign the caller may see, newest first.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CampaignResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "CampaignListResponse",
+        "type": "object"
+      },
+      "CampaignOwner": {
+        "description": "The rep who owns the campaign; the sign-in email is the only display name stored.",
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email"
+        ],
+        "title": "CampaignOwner",
+        "type": "object"
+      },
+      "CampaignResponse": {
+        "description": "One campaign with its lead counts, as the wizard and the list show it.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "eligible_count": {
+            "title": "Eligible Count",
+            "type": "integer"
+          },
+          "excluded_count": {
+            "title": "Excluded Count",
+            "type": "integer"
+          },
+          "exclusions": {
+            "items": {
+              "$ref": "#/components/schemas/ExclusionCount"
+            },
+            "title": "Exclusions",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "lead_count": {
+            "title": "Lead Count",
+            "type": "integer"
+          },
+          "mailbox_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mailbox Id"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "owner": {
+            "$ref": "#/components/schemas/CampaignOwner"
+          },
+          "sequence_config": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Sequence Config",
+            "type": "object"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CampaignStatus"
+          },
+          "target_completion_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Completion Date"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status",
+          "owner",
+          "mailbox_id",
+          "sequence_config",
+          "target_completion_date",
+          "lead_count",
+          "eligible_count",
+          "excluded_count",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "CampaignResponse",
+        "type": "object"
+      },
+      "CampaignStatus": {
+        "description": "Lifecycle of a campaign. The value list is an [ASSUMPTION]: the docs name no values.\n\nPausing needs an explicit resume and never resumes by itself (D-015).",
+        "enum": [
+          "draft",
+          "generating",
+          "awaiting_review",
+          "approved",
+          "running",
+          "paused",
+          "completed",
+          "cancelled"
+        ],
+        "title": "CampaignStatus",
+        "type": "string"
       },
       "CellWarningResponse": {
         "description": "A cell that could not be converted to its field's type; the value became null.",
@@ -245,6 +652,38 @@
         ],
         "title": "ChangesPageResponse",
         "type": "object"
+      },
+      "CheckResultResponse": {
+        "description": "One automatic check on one email (the nine validators, D-086).",
+        "properties": {
+          "check": {
+            "$ref": "#/components/schemas/ValidatorCheck"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CheckStatus"
+          }
+        },
+        "required": [
+          "check",
+          "status",
+          "message"
+        ],
+        "title": "CheckResultResponse",
+        "type": "object"
+      },
+      "CheckStatus": {
+        "description": "Result of a single automatic check.",
+        "enum": [
+          "passed",
+          "warning",
+          "failed"
+        ],
+        "title": "CheckStatus",
+        "type": "string"
       },
       "ChooseProfileRequest": {
         "additionalProperties": false,
@@ -1074,6 +1513,17 @@
         "title": "CreateUserRequest",
         "type": "object"
       },
+      "DraftValidationStatus": {
+        "description": "Overall check outcome of one draft; pending until the validators have run.",
+        "enum": [
+          "pending",
+          "passed",
+          "warning",
+          "failed"
+        ],
+        "title": "DraftValidationStatus",
+        "type": "string"
+      },
       "DuplicateCandidateResponse": {
         "description": "A duplicate pair with both people and the pre-selected side per field.",
         "properties": {
@@ -1242,6 +1692,43 @@
         "title": "DuplicateStatusFilter",
         "type": "string"
       },
+      "EditEmailRequest": {
+        "additionalProperties": false,
+        "description": "The AI sections a rep changed in one email; the server builds the final text itself.",
+        "properties": {
+          "ai_sections": {
+            "maxProperties": 10,
+            "minProperties": 1,
+            "patternProperties": {
+              "^[a-z][a-z0-9_]{0,39}$": {
+                "maxLength": 2000,
+                "type": "string"
+              }
+            },
+            "title": "Ai Sections",
+            "type": "object"
+          }
+        },
+        "required": [
+          "ai_sections"
+        ],
+        "title": "EditEmailRequest",
+        "type": "object"
+      },
+      "EligibilityReason": {
+        "description": "Why a person may not be contacted. The declaration order is the order reasons are listed.",
+        "enum": [
+          "opted_out",
+          "no_usable_email",
+          "replied",
+          "qualified_or_handed_off",
+          "possible_duplicate",
+          "cooling_off",
+          "contact_limit"
+        ],
+        "title": "EligibilityReason",
+        "type": "string"
+      },
       "EligibilityResponse": {
         "description": "Whether a lead may be contacted (M3-B7): all blocking reasons, plus non-blocking cautions.",
         "properties": {
@@ -1271,6 +1758,15 @@
         ],
         "title": "EligibilityResponse",
         "type": "object"
+      },
+      "EligibilityResult": {
+        "description": "Whether a selected lead may be contacted, as decided when the campaign is created.",
+        "enum": [
+          "eligible",
+          "excluded"
+        ],
+        "title": "EligibilityResult",
+        "type": "string"
       },
       "EmailAddressResponse": {
         "description": "One address of a lead.",
@@ -1302,6 +1798,62 @@
           "is_invalid"
         ],
         "title": "EmailAddressResponse",
+        "type": "object"
+      },
+      "EmailDetail": {
+        "description": "One email of a sequence as the review screen shows it.\n\n`ai_sections` is the only editable part; `body` is the full text with the fixed sections\nalready filled in by the composer (shown read-only).",
+        "properties": {
+          "ai_sections": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Ai Sections",
+            "type": "object"
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/CheckResultResponse"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "has_history": {
+            "title": "Has History",
+            "type": "boolean"
+          },
+          "step": {
+            "title": "Step",
+            "type": "integer"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "validation_status": {
+            "$ref": "#/components/schemas/DraftValidationStatus"
+          }
+        },
+        "required": [
+          "step",
+          "subject",
+          "body",
+          "ai_sections",
+          "validation_status",
+          "checks",
+          "has_history"
+        ],
+        "title": "EmailDetail",
         "type": "object"
       },
       "EmailStructureStep": {
@@ -1467,6 +2019,24 @@
           "can_start"
         ],
         "title": "EstimateResponse",
+        "type": "object"
+      },
+      "ExclusionCount": {
+        "description": "How many selected leads one eligibility reason excluded (a lead counts once, D-065).",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/EligibilityReason"
+          }
+        },
+        "required": [
+          "reason",
+          "count"
+        ],
+        "title": "ExclusionCount",
         "type": "object"
       },
       "ExportRequest": {
@@ -2072,6 +2642,51 @@
           "set_at"
         ],
         "title": "FlagResponse",
+        "type": "object"
+      },
+      "GuidanceResponse": {
+        "description": "Which writing guidance applied to the lead (D-113).",
+        "properties": {
+          "industry_profile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Industry Profile"
+          },
+          "size_profile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Profile"
+          },
+          "voice_tone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice Tone"
+          }
+        },
+        "required": [
+          "voice_tone",
+          "size_profile",
+          "industry_profile"
+        ],
+        "title": "GuidanceResponse",
         "type": "object"
       },
       "ImportFileResponse": {
@@ -4230,6 +4845,26 @@
         "title": "QuarantineStatusFilter",
         "type": "string"
       },
+      "RegenerateRequest": {
+        "additionalProperties": false,
+        "description": "Optional guidance for writing the sequence again.",
+        "properties": {
+          "feedback": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feedback"
+          }
+        },
+        "title": "RegenerateRequest",
+        "type": "object"
+      },
       "ReleaseQuarantineResponse": {
         "description": "The result of a release attempt.",
         "properties": {
@@ -4889,6 +5524,147 @@
           "worksheet"
         ],
         "title": "SelectWorksheetRequest",
+        "type": "object"
+      },
+      "SequenceDetail": {
+        "description": "A whole sequence for review: summary, the three emails and the applied guidance.",
+        "properties": {
+          "emails": {
+            "items": {
+              "$ref": "#/components/schemas/EmailDetail"
+            },
+            "title": "Emails",
+            "type": "array"
+          },
+          "guidance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GuidanceResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "summary": {
+            "$ref": "#/components/schemas/SequenceSummary"
+          }
+        },
+        "required": [
+          "summary",
+          "emails",
+          "guidance"
+        ],
+        "title": "SequenceDetail",
+        "type": "object"
+      },
+      "SequenceListResponse": {
+        "description": "One page of the review queue and the total number of matching sequences.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SequenceSummary"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "SequenceListResponse",
+        "type": "object"
+      },
+      "SequenceStatus": {
+        "description": "State of one lead's three-email sequence in the review flow (ARCHITECTURE 6.1b).",
+        "enum": [
+          "generating",
+          "ready",
+          "needs_attention",
+          "approved",
+          "rejected"
+        ],
+        "title": "SequenceStatus",
+        "type": "string"
+      },
+      "SequenceSummary": {
+        "description": "One row of the review queue.",
+        "properties": {
+          "campaign_id": {
+            "format": "uuid",
+            "title": "Campaign Id",
+            "type": "string"
+          },
+          "campaign_name": {
+            "title": "Campaign Name",
+            "type": "string"
+          },
+          "company_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          },
+          "failure_count": {
+            "title": "Failure Count",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "lead_name": {
+            "title": "Lead Name",
+            "type": "string"
+          },
+          "lead_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead Title"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SequenceStatus"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "warning_count": {
+            "title": "Warning Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "campaign_id",
+          "campaign_name",
+          "status",
+          "lead_name",
+          "lead_title",
+          "company_name",
+          "warning_count",
+          "failure_count",
+          "updated_at"
+        ],
+        "title": "SequenceSummary",
         "type": "object"
       },
       "SessionUserResponse": {
@@ -6071,6 +6847,22 @@
         "title": "ValidationErrorResponse",
         "type": "object"
       },
+      "ValidatorCheck": {
+        "description": "The nine automatic checks every draft passes before review (Q-CONTENT-09), in order.",
+        "enum": [
+          "required_sections",
+          "length_limits",
+          "no_placeholders",
+          "lead_identity",
+          "supported_claims",
+          "offerings_and_banned_phrases",
+          "no_links_or_attachments",
+          "formatting",
+          "opt_out_and_eligibility"
+        ],
+        "title": "ValidatorCheck",
+        "type": "string"
+      },
       "VoiceResponse": {
         "description": "The global voice as the screens show it.",
         "properties": {
@@ -6343,6 +7135,408 @@
         "summary": "Me",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/campaigns": {
+      "get": {
+        "description": "List the campaigns the caller may see: a rep's own, or all of them for a manager or admin.",
+        "operationId": "list_campaigns_campaigns_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          }
+        },
+        "summary": "List Campaigns",
+        "tags": [
+          "campaigns"
+        ]
+      },
+      "post": {
+        "description": "Create a draft campaign owned by the caller, with every selected lead's eligibility.",
+        "operationId": "create_campaign_campaigns_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "No such segment, or someone else's private one."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Create Campaign",
+        "tags": [
+          "campaigns"
+        ]
+      }
+    },
+    "/campaigns/{campaign_id}": {
+      "get": {
+        "description": "Return one campaign with its lead counts.",
+        "operationId": "get_campaign_campaigns__campaign_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "404": {
+            "description": "No such campaign, or another rep's."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Get Campaign",
+        "tags": [
+          "campaigns"
+        ]
+      }
+    },
+    "/campaigns/{campaign_id}/leads": {
+      "get": {
+        "description": "One page of the campaign's leads with their eligibility and drafting progress.",
+        "operationId": "list_campaign_leads_campaigns__campaign_id__leads_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignLeadListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "404": {
+            "description": "No such campaign, or another rep's."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "List Campaign Leads",
+        "tags": [
+          "campaigns"
+        ]
+      }
+    },
+    "/campaigns/{campaign_id}/retry": {
+      "post": {
+        "description": "Queue the draft job again for every sequence still generating (after an outage).",
+        "operationId": "retry_campaign_campaigns__campaign_id__retry_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "No such campaign, or another rep's."
+          },
+          "409": {
+            "description": "The campaign is not generating."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Retry Campaign",
+        "tags": [
+          "campaigns"
+        ]
+      }
+    },
+    "/campaigns/{campaign_id}/submit": {
+      "post": {
+        "description": "Submit the caller's draft campaign: it moves to generating and its drafts are queued.",
+        "operationId": "submit_campaign_campaigns__campaign_id__submit_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "No such campaign, or another rep's."
+          },
+          "409": {
+            "description": "The campaign was already submitted."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Submit Campaign",
+        "tags": [
+          "campaigns"
         ]
       }
     },
@@ -12577,6 +13771,633 @@
         "summary": "Update Segment",
         "tags": [
           "segments"
+        ]
+      }
+    },
+    "/sequences": {
+      "get": {
+        "description": "The review queue: own sequences for a rep, all of them (read-only) for a manager or admin.",
+        "operationId": "list_sequences_sequences_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "campaign_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/SequenceStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SequenceListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "List Sequences",
+        "tags": [
+          "sequences"
+        ]
+      }
+    },
+    "/sequences/bulk-approve": {
+      "post": {
+        "description": "Approve the clean sequences among those listed; the response says which were left out.",
+        "operationId": "bulk_approve_sequences_bulk_approve_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkApproveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkApproveResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Bulk Approve",
+        "tags": [
+          "sequences"
+        ]
+      }
+    },
+    "/sequences/{sequence_id}": {
+      "get": {
+        "description": "One sequence with its three emails, check results and applied guidance.",
+        "operationId": "get_sequence_sequences__sequence_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SequenceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "404": {
+            "description": "No such sequence, or another rep's."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Get Sequence",
+        "tags": [
+          "sequences"
+        ]
+      }
+    },
+    "/sequences/{sequence_id}/approve": {
+      "post": {
+        "description": "Approve one sequence after the checks run again; a failed check blocks it.",
+        "operationId": "approve_sequence_sequences__sequence_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SequenceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "No such sequence, or another rep's."
+          },
+          "409": {
+            "description": "The sequence is not in a state this action needs."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Approve Sequence",
+        "tags": [
+          "sequences"
+        ]
+      }
+    },
+    "/sequences/{sequence_id}/emails/{step}": {
+      "patch": {
+        "description": "Change AI sections of one email; the text is rebuilt and the checks run again.",
+        "operationId": "edit_email_sequences__sequence_id__emails__step__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "step",
+            "required": true,
+            "schema": {
+              "maximum": 3,
+              "minimum": 1,
+              "title": "Step",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditEmailRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SequenceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "No such sequence, or another rep's."
+          },
+          "409": {
+            "description": "The sequence is not in a state this action needs."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Edit Email",
+        "tags": [
+          "sequences"
+        ]
+      }
+    },
+    "/sequences/{sequence_id}/regenerate": {
+      "post": {
+        "description": "Write the sequence again (optionally with guidance); today's text stays in the history.",
+        "operationId": "regenerate_sequence_sequences__sequence_id__regenerate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/RegenerateRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SequenceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "No such sequence, or another rep's."
+          },
+          "409": {
+            "description": "The sequence is not in a state this action needs."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Regenerate Sequence",
+        "tags": [
+          "sequences"
+        ]
+      }
+    },
+    "/sequences/{sequence_id}/reject": {
+      "post": {
+        "description": "Reject a sequence; nothing is drafted or sent for that lead from it.",
+        "operationId": "reject_sequence_sequences__sequence_id__reject_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SequenceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "No such sequence, or another rep's."
+          },
+          "409": {
+            "description": "The sequence is not in a state this action needs."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Reject Sequence",
+        "tags": [
+          "sequences"
+        ]
+      }
+    },
+    "/sequences/{sequence_id}/undo-approval": {
+      "post": {
+        "description": "Take an approval back while nothing from the sequence has been sent.",
+        "operationId": "undo_approval_sequences__sequence_id__undo_approval_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SequenceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "No such sequence, or another rep's."
+          },
+          "409": {
+            "description": "The sequence is not in a state this action needs."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Undo Approval",
+        "tags": [
+          "sequences"
         ]
       }
     },

@@ -1,0 +1,140 @@
+"""Request and response shapes of the sequence review endpoints (M4-B4).
+
+Needed so the review routes, the generated frontend client and the review screens (M4-B5) agree
+on one contract before any logic exists. Pydantic v2 only; every rule lives in campaigns.review.
+The edit request carries AI-written sections and nothing else (`extra="forbid"`), so a request
+that tries to send a fixed section, a final body or any other field is refused at the boundary
+(Q-CONTENT-11). No response holds an email address, phone number or LinkedIn URL.
+"""
+
+import enum
+import uuid
+from datetime import datetime
+from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+from app.campaigns.models import CheckStatus, DraftValidationStatus, SequenceStatus, ValidatorCheck
+
+# Section names are short snake_case keys of the structure (for example "opening", "subject").
+SectionName = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{0,39}$")]
+# One AI section is a few sentences; the cap keeps a request small. The word limits themselves
+# are enforced by validator 2, not here.
+MAX_SECTION_CHARS = 2000
+MAX_FEEDBACK_CHARS = 500
+MAX_BULK_APPROVE = 200
+MAX_SECTIONS_PER_EDIT = 10
+
+
+class EditEmailRequest(BaseModel):
+    """The AI sections a rep changed in one email; the server builds the final text itself."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ai_sections: Annotated[
+        dict[SectionName, Annotated[str, Field(max_length=MAX_SECTION_CHARS)]],
+        Field(min_length=1, max_length=MAX_SECTIONS_PER_EDIT),
+    ]
+
+
+class RegenerateRequest(BaseModel):
+    """Optional guidance for writing the sequence again."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    feedback: Annotated[
+        str | None, StringConstraints(strip_whitespace=True, max_length=MAX_FEEDBACK_CHARS)
+    ] = None
+
+
+class BulkApproveRequest(BaseModel):
+    """The sequences the rep saw in the list and wants to approve together (D-091)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    sequence_ids: Annotated[list[uuid.UUID], Field(min_length=1, max_length=MAX_BULK_APPROVE)]
+
+
+class BulkSkipReason(enum.StrEnum):
+    """Why a sequence in a bulk approval was left for one-by-one review."""
+
+    NOT_FOUND = "not_found"  # missing, or another rep's
+    NOT_READY = "not_ready"  # still generating, needs attention, approved or rejected
+    HAS_WARNINGS_OR_FAILURES = "has_warnings_or_failures"  # also when the re-check found one
+
+
+class BulkSkip(BaseModel):
+    """One sequence a bulk approval did not approve."""
+
+    sequence_id: uuid.UUID
+    reason: BulkSkipReason
+
+
+class BulkApproveResponse(BaseModel):
+    """What a bulk approval did: who was approved and who was left out, with the reason."""
+
+    approved: list[uuid.UUID]
+    skipped: list[BulkSkip]
+
+
+class CheckResultResponse(BaseModel):
+    """One automatic check on one email (the nine validators, D-086)."""
+
+    check: ValidatorCheck
+    status: CheckStatus
+    message: str
+
+
+class EmailDetail(BaseModel):
+    """One email of a sequence as the review screen shows it.
+
+    `ai_sections` is the only editable part; `body` is the full text with the fixed sections
+    already filled in by the composer (shown read-only).
+    """
+
+    step: int
+    subject: str | None
+    body: str
+    ai_sections: dict[str, str]
+    validation_status: DraftValidationStatus
+    checks: list[CheckResultResponse]
+    # True once the rep edited it, or it was regenerated (the earlier text is kept on record).
+    has_history: bool
+
+
+class GuidanceResponse(BaseModel):
+    """Which writing guidance applied to the lead (D-113)."""
+
+    voice_tone: str | None
+    size_profile: str | None
+    industry_profile: str | None
+
+
+class SequenceSummary(BaseModel):
+    """One row of the review queue."""
+
+    id: uuid.UUID
+    campaign_id: uuid.UUID
+    campaign_name: str
+    status: SequenceStatus
+    lead_name: str
+    lead_title: str | None
+    company_name: str | None
+    warning_count: int
+    failure_count: int
+    updated_at: datetime
+
+
+class SequenceListResponse(BaseModel):
+    """One page of the review queue and the total number of matching sequences."""
+
+    items: list[SequenceSummary]
+    total: int
+
+
+class SequenceDetail(BaseModel):
+    """A whole sequence for review: summary, the three emails and the applied guidance."""
+
+    summary: SequenceSummary
+    emails: list[EmailDetail]
+    guidance: GuidanceResponse | None

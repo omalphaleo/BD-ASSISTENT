@@ -2647,6 +2647,42 @@ Status update: Needs input (2026-11-28)
 - Status update (2026-11-29): Completed.
 - Status: Completed
 
+## T-156: Explain M4-B1 campaign creation backend (read-only, no code) (2026-11-29)
+- Prompt: "Read milestone/m4.md sections 17 to 21 and the M4-B1 entry, plus the ai-adapter and outreach-compliance skills in .claude/skills. Explain M4-B1 (campaign creation backend) in simple terms: what it builds, which files it touches, which tables it writes, the permissions and audit events it needs, and how the M3 eligibility service and search are reused. Check the import rules, test_m4_lane_isolation.py and test_m4_seam_imports.py first. Stay on m4/dev-b. Don't change any files yet."
+- Summary: Read m4.md, both skills, the two M4 seam tests and the eligibility, search, segment, permission and audit code, then explained M4-B1 (files, tables, permissions, audit, M3 reuse, import rules) with five open points. No project file changed except this log.
+- Status update (2026-11-29): Needs input.
+- Status: Needs input
+
+## T-157: Start implementing M4-B1 campaign creation backend (2026-11-29)
+- Prompt: "start with m4-b1"
+- Status: Needs input
+- Summary: Built M4-B1 on m4/dev-b: `campaigns/{schemas,selection,services}.py` and the four `/campaigns` routes (create, submit, list, detail), reusing the M3 eligibility SQL and search filters; 21 new tests; ruff clean; full pytest 1830 pass. Blocked on regenerating `BD_BACKEND/openapi.json` and on editing `ARCHITECTURE.md` (both denied by permissions); frontend client not regenerated. Nothing committed.
+- Status update (2026-11-29): Needs input.
+
+## T-158: Implement M4-B3 (draft job and state machine), then M4-B2 (wizard screens) (2026-11-29)
+- Prompt: "I'll push the changes later. For now, I'll proceed with B2 and B3. provide the full implementation plan" (plan approved; decisions: migration 0017 for guidance, placeholder rep signature, segment picker only)
+- Summary: M4-B3 built on m4/dev-b: migration 0017 (`guidance`, `knowledge_item_ids`), `campaigns/drafting.py` (state machine, one regeneration, one transaction), `tasks.py` (one job per sequence, retry on provider outage), submit creates sequences then queues, `POST /campaigns/{id}/retry`, `GET /campaigns/{id}/leads`, fake engine and 31 new tests; ruff clean, pytest 1861 pass. Blocked: `BD_BACKEND/openapi.json` write denied (2 openapi tests fail) and the frontend client needs `npm run generate:api`; `ARCHITECTURE.md` also denied. M4-B2 not started because it needs the regenerated client.
+- Status update (2026-11-29): Needs input.
+- Status: Needs input
+
+## T-159: Implement M4-B2 wizard screens (2026-11-29)
+- Prompt: "Stay on m4/dev-b. Do M4-B2 (wizard screens) from milestone/m4.md: the campaign creation wizard (leads, exclusion counts, mailbox, sequence, target date with the estimate shown as planned), the campaign list and detail with per-lead status. Use the generated client only, through src/lib/api-client.ts. Files only under src/components/campaigns, src/lib/campaigns, the campaign page shells and their tests. No change to main.py, nav-items.ts or any W1 file. Run tsc, ESLint and Vitest, update the docs, and don't commit anything."
+- Summary: Built M4-B2 on m4/dev-b: campaign list, two-step wizard (saved-segment picker, draft first, counts on the review step, target date marked planned), detail with per-lead status, polling and Retry, plus `lib/campaigns/{api,campaigns,use-campaign}.ts` and the three page shells; 31 new tests; `tsc`, ESLint and full Vitest (351 tests) pass; docs updated; nothing committed. Calls go through `lib/campaigns/api.ts` (which imports `api-client.ts` for its setup) because `api-client.ts` was out of scope. Not browser-tested.
+- Status update (2026-11-29): Completed.
+- Status: Completed
+
+## T-160: Summarize M4-B1, B2 and B3 status (2026-11-29)
+- Prompt: "B1, B2, and B3 are completed so far. Can you summarize what has been implemented, what each task does, and what is fully completed versus what is still pending?"
+- Summary: Status summary of M4-B1 to B3 (built, verified, pending items). No project file changed except this log.
+- Status update (2026-11-29): Completed.
+- Status: Completed
+
+## T-161: Finish remaining M4-B1 to B3 work (2026-11-30)
+- Prompt: "so now finish what ever is remaining from b1 to b3" then "you can proceed with" (the plan: start Docker, check migration 0017, run ruff/pytest/openapi/tsc/ESLint/Vitest, review, reconcile docs and milestone/m4.md section 23).
+- Summary: Verified M4-B1 to B3 end to end: alembic single head 0017, ruff clean, pytest 1863 passed and 1 xfailed (unrelated M2), openapi.json and generated client in sync, tsc, ESLint and Vitest (351) pass; code review of campaigns/drafting.py found nothing to change. Marked B1 and B3 Completed (uncommitted) in milestone/m4.md section 23 and fixed the summary counts. Rep signature placeholder left as a documented gap (needs a model change, not approved).
+- Status update (2026-11-30): Completed.
+- Status: Completed
+
 ## T-165: M4-A1 plan and implementation: knowledge base, embeddings, retrieval (2026-11-29)
 - Prompt: "Create a detailed implementation plan for M4-A1 based on the existing project documentation, architecture, approved decisions, and the completed M1, M2, M3, and M4-A0 implementation. [Full prompt: review docs and code; break into backend and frontend tasks; identify unresolved items with options, pros, cons and a recommendation; present unresolved questions one at a time; no code changes; no assumptions; verify M1-M4-A0 against actual code; do not finalize until I explicitly approve.]" (follow-ups: six decisions answered "a", "a", "a", "a", "a", "b" one at a time; then "approve plan")
 - Summary: Verified the docs against the code, agreed six decisions (edit returns an approved item to draft; `gemini-embedding-001` at 768 from `ai.embedding_model` with a code default; rank only above five; no seeded row; fence line removed; migration `0017` for failure columns), then built it: knowledge service and `/knowledge-items` routes, `embed` on the adapter, Gemini and fake providers, embedding service and `ai.generate_embedding` task (3 attempts), retrieval, migration `0017`, 5 new test files; openapi.json and client regenerated; docs updated.
@@ -2711,4 +2747,44 @@ Prompt: approved (the final M4-A4 plan: eight decisions settled one by one, prop
 - Follow-up prompt: "now run again" (Docker Desktop was started by the user)
 - Summary: First attempt failed because the Docker daemon was down. On retry, `docker compose up -d` started db (healthy), api (port 8000) and worker.
 - Status update (2026-12-01): Completed.
+## T-173: Enable "Add to campaign" on the Leads page (ticked rows and select-all) (2026-11-30)
+- Prompt: "Can you enable the **Create Campaign** button on the Leads page?" (plan approved: both ticked rows and select-all; optional person_ids on POST /campaigns together with filters; edit A's SelectionBar and SearchScreen with A's agreement).
+- Summary: Enabled "Add to campaign": `CampaignCreate.person_ids` (only with `filters`, narrows only) in schemas, selection and services with 3 new tests; `lib/campaigns/handoff.ts`; SelectionBar and SearchScreen enabled it and store the selection; the wizard shows it and sends filters and ids; docs and milestone updated. ruff clean, backend 2222 passed, tsc, ESLint and Vitest (409) pass. Blocked: copying the regenerated openapi.json into BD_BACKEND (two openapi tests fail until it is regenerated, then `npm run generate:api`).
+- Status update (2026-11-30): Needs input.
+- Status: Needs input
+
+## T-174: Implement M4-B4 (review backend) and M4-B5 (review screens) (2026-11-30)
+- Prompt: "Start implementing **B4 and B5**. First, identify and explain all the necessary dependencies, including any prerequisite tasks that must be completed. Then provide a detailed implementation plan ... dont create any md doc for b4 and b5" (plan approved: owner-only review actions, managers/admins read-only; regenerate via the job queue with feedback; no new md files).
+- Summary: Built M4-B4 and M4-B5. Backend: `campaigns/{review,review_schemas,review_api}.py` (edit AI sections only with engine-built text and re-validation, regenerate through the draft job with feedback and history, approve with re-check, reject, undo, bulk approve, campaign status), `run_draft` feedback and history carry-over, fake engine and factory support, 38 tests; ruff clean, 2260 backend tests pass. Frontend: `/review` queue with confirmed bulk approval and `/review/[sequenceId]` with edit, approve, reject, undo, regenerate, `lib/review/*`, 33 tests; tsc, ESLint and 442 Vitest tests pass. Client generated from the regenerated spec. Blocked: copying the regenerated `openapi.json` into `BD_BACKEND/` (two openapi tests fail until then).
+- Status update (2026-11-30): Needs input.
+- Status: Needs input
+
+## T-175: person_ids as a third lead source for POST /campaigns (2026-11-30)
+- Prompt: "Creating a campaign from the wizard returns 422: it sends {name, filters: {}, person_ids: [...], target_completion_date}, and CampaignCreate forbids person_ids and wants exactly one lead source. Fix it by adding person_ids as a third lead source (exactly one of segment_id, filters or person_ids ...). selection.py must run every person through the same eligibility reasons ... an unknown id is ignored or refused with a fixed message, never trusted. Make the wizard send person_ids only, with no empty filters object. Add backend tests that post exactly the payload the wizard sends, plus a test that a tampered or unknown id cannot create a campaign for someone else's lead data. Regenerate nothing by hand. W2 files only. Don't commit anything."
+- Summary: `person_ids` is now a third lead source of `POST /campaigns` (exactly one of segment_id, filters or person_ids; non-empty, capped by MAX_CAMPAIGN_LEADS). `select_leads_by_ids` looks every id up, ignores unknown ones, refuses a request where none exists (422, fixed message) and reuses the same eligibility reasons as search; the wizard sends `person_ids` only (or `filters` for select-all). 9 new backend tests post the wizard's exact payload and cover tampered and unknown ids; wizard tests updated; a timing race in the CampaignDetail polling test fixed. ruff clean, backend 2268 pass (the 2 openapi tests wait for the regenerated openapi.json copy), tsc, ESLint and 442 Vitest tests pass. Client generated from the regenerated spec; nothing committed.
+- Status update (2026-11-30): Needs input.
+- Status: Needs input
+
+## T-176: Implement M4-B6 integration: real engine wiring, keyless fallback, Playwright journey (2026-11-30)
+- Prompt: "Yes, start B6 now" (after: "Can we start with B5 and B6 now, or are there any prerequisites or dependencies that need to be completed before beginning their implementation?"; plan: wiring returns the real engine when a Gemini key is set, a synthetic fake engine otherwise; Playwright journey m4-journey.spec.ts; ARCHITECTURE.md and database.md updates; no commits).
+- Summary: Built M4-B6. `campaigns/wiring.py` now returns the real engine with a Gemini key, the keyless `campaigns/sample_engine.py` only in development without a key, and the real engine (AI unavailable) in any other environment; `docker-compose.yml` passes `GEMINI_API_KEY` to the api and worker (it never reached them); the M4-0 stub test was removed; `tests/test_campaign_wiring.py` (6 tests incl. generating to approved with real composer and validators) and `tests/e2e/m4-journey.spec.ts` (written, typechecked, linted, not run: no test accounts available). ruff clean, backend 2273 pass, tsc, ESLint and 442 Vitest tests pass, client in sync. ARCHITECTURE.md update blocked by a permission fence (text given to the user); live-key smoke run not done; nothing committed.
+- Status update (2026-11-30): Needs input.
+- Status: Needs input
+
+## T-177: Admin cannot create campaigns but may review, edit and approve reps drafts (2026-11-30)
+- Prompt: "here in the admin campaign page , it is not allowing to create the campaign only rep can create so y there is button to create the campaign only in the admin campaign page here he is access to all the campains created by rep and he can review it and modify it" (answers: admin may edit and approve reps' drafts; hide all create/write buttons that do not apply; managers stay read-only).
+- Summary: Hid the create and write buttons for non-reps (New campaign, Add to campaign, Submit and Retry drafting) and let an admin review, edit and approve any rep's drafts: `campaigns/review.py` `can_review` (owner or admin) with service tests (`test_review_admin.py`), frontend actions for rep and admin, manager read-only. ruff clean, backend 2281 pass (2 route tests skip), tsc, ESLint and 447 Vitest tests pass, spec unchanged. Blocked: the route permission table is in `app/core/permissions.py` (fenced); until it lists admins for EDIT_DRAFT and APPROVE_DRAFT an admin's change requests answer 403. Docs: m4.md and filedescription updated; Q-A.md and ARCHITECTURE.md need the owner's edit. Nothing committed.
+- Status update (2026-11-30): Needs input.
+- Status: Needs input
+
+## T-178: Permission table now {REP, ADMIN} for edit_draft and approve_draft: update tests, unskip admin route tests (2026-11-30)
+- Prompt: "The permission is now {REP, ADMIN} for edit_draft and approve_draft. Update tests/test_permissions.py and the two entries in tests/test_permission_matrix.py to {REP, ADMIN}, remove the skip from the two admin tests in tests/test_review_admin.py so they run, and confirm that no rep behaviour changed: add one test that a rep can still edit, approve, reject and undo their own sequence, and cannot touch another rep's. Run the checks. Don't commit anything."
+- Summary: Checked before editing: `BD_BACKEND/app/core/permissions.py` is unchanged on disk (modified Nov 29 11:21, `EDIT_DRAFT` and `APPROVE_DRAFT` still `_REP_ONLY`, no git diff). Changing the tests to {REP, ADMIN} and removing the skips would make them fail, so no test file was changed. The requested rep test already exists (`test_a_rep_still_edits_approves_rejects_and_undoes_own_sequence_but_never_anothers`, passing). Waiting for the permission table to be saved.
+- Status update (2026-11-30): Needs input.
+- Status: Needs input
+
+## T-179: Revert the admin review change: review actions are owner-only again (2026-11-30)
+- Prompt: "Revert the admin review change: edit, approve, reject, undo, regenerate and bulk approve are owner-only, as the plan says (decision 8, U21). Managers and admins stay read-only. Restore review.py, the UI buttons and milestone/m4.md accordingly, delete test_review_admin.py, and don't touch permissions.py. Run the checks. Don't commit anything."
+- Summary: Reverted the admin review change. `review.py`, `ReviewQueue.tsx` and `SequenceReview.tsx` restored to the owner-only versions (rebuilt by reversing exactly the admin edits), `review_api.py` wording restored, `test_review_admin.py` deleted, the manager and admin read-only test restored, the admin component cases now assert read-only, `milestone/m4.md` (section 3.5 item 5, section 5 table, open item 6, decision 8) restored to the plan wording, `filedescription.md` trimmed to the hidden-create-buttons change. Hidden create buttons for non-reps and the rep-behaviour test kept. `permissions.py` untouched. ruff clean, backend 2274 pass, tsc, ESLint and 447 Vitest tests pass. Nothing committed.
+- Status update (2026-11-30): Completed.
 - Status: Completed

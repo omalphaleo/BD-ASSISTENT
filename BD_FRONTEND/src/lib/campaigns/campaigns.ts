@@ -1,0 +1,161 @@
+/**
+ * Display helpers for the campaign screens (task M4-B2).
+ *
+ * Needed so the wording of statuses, exclusion reasons, the sequence timing and failures lives
+ * in one tested place instead of inside the components. Presentation only: the server decides
+ * who may create or submit, which leads are excluded and why, and what the timing is (D-065 to
+ * D-067, D-082); nothing here checks a role or a rule. The one date check is a convenience, the
+ * server validates the target date again.
+ */
+import type {
+  CampaignLeadResponse,
+  CampaignResponse,
+  CampaignStatus,
+  EligibilityReason,
+  SequenceStatus,
+} from "@/lib/campaigns/api";
+
+/** How often the detail screen asks again while a campaign is drafting, in milliseconds. */
+export const POLL_INTERVAL_MS = 5000;
+
+/** Leads shown per page on the detail screen. */
+export const LEAD_PAGE_SIZE = 50;
+
+/** Shown wherever the target date is, because the completion estimate arrives with sending (M5). */
+export const PLANNED_NOTE = "planned: the completion estimate arrives with sending";
+
+/** Readable names of the campaign states. */
+export const STATUS_LABELS: Record<CampaignStatus, string> = {
+  draft: "Draft",
+  generating: "Generating",
+  awaiting_review: "Awaiting review",
+  approved: "Approved",
+  running: "Running",
+  paused: "Paused",
+  completed: "Completed",
+  cancelled: "Cancelled",
+};
+
+/** Readable names of a lead's sequence states. */
+export const SEQUENCE_LABELS: Record<SequenceStatus, string> = {
+  generating: "Generating",
+  ready: "Ready",
+  needs_attention: "Needs attention",
+  approved: "Approved",
+  rejected: "Rejected",
+};
+
+/** Readable names of every reason the eligibility service can exclude a lead for. */
+export const REASON_LABELS: Record<EligibilityReason, string> = {
+  opted_out: "Opted out",
+  no_usable_email: "No usable email",
+  replied: "Replied",
+  qualified_or_handed_off: "Qualified or handed off",
+  possible_duplicate: "Possible duplicate",
+  cooling_off: "Cooling off after a recent contact",
+  contact_limit: "Contact limit reached",
+};
+
+/** The label of a campaign status, or the raw value if this build does not know it. */
+export function statusLabel(status: string): string {
+  return STATUS_LABELS[status as CampaignStatus] ?? status;
+}
+
+/** The label of an exclusion reason, or the raw value if this build does not know it. */
+export function reasonLabel(reason: string): string {
+  return REASON_LABELS[reason as EligibilityReason] ?? reason;
+}
+
+/** What the per-lead table shows as progress: the exclusion reason, the sequence state or "Not started". */
+export function leadProgressLabel(lead: CampaignLeadResponse): string {
+  if (lead.eligibility_result === "excluded") {
+    return `Excluded: ${lead.exclusion_reason ? reasonLabel(lead.exclusion_reason) : "unknown reason"}`;
+  }
+  if (lead.sequence_status) return SEQUENCE_LABELS[lead.sequence_status] ?? lead.sequence_status;
+  return "Not started";
+}
+
+/** True while the server is still drafting, so the detail screen keeps asking for news. */
+export function isDrafting(status: CampaignStatus | undefined): boolean {
+  return status === "generating";
+}
+
+/** True when the leads table has anything to retry (a drafting campaign with an unfinished lead). */
+export function hasUnfinishedLead(leads: readonly CampaignLeadResponse[]): boolean {
+  return leads.some((lead) => lead.sequence_status === "generating");
+}
+
+/** The default timing as one sentence, read from the campaign's stored config (D-082). */
+export function describeSequenceTiming(config: CampaignResponse["sequence_config"]): string {
+  const first = config.follow_up_1_business_day;
+  const second = config.follow_up_2_business_day;
+  if (first === undefined || second === undefined) return "Default three-email sequence";
+  return `First email, follow-up 1 on business day ${first}, follow-up 2 on business day ${second}`;
+}
+
+/** Formats a server timestamp or date as a UTC calendar date (YYYY-MM-DD), or a dash when missing. */
+export function formatDate(value: string | null | undefined): string {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "—" : date.toISOString().slice(0, 10);
+}
+
+/** Today's UTC date as YYYY-MM-DD; `now` is a parameter so tests can fix the clock. */
+export function todayIso(now: Date = new Date()): string {
+  return now.toISOString().slice(0, 10);
+}
+
+/**
+ * Checks a typed target date before it is sent: empty is fine, a past date is not.
+ *
+ * Returns the message to show, or null when the value can be sent. A convenience only: the server
+ * rejects a past date with a 422 as well.
+ */
+export function targetDateError(value: string, today: string = todayIso()): string | null {
+  if (value === "") return null;
+  return value < today ? "The target date cannot be in the past." : null;
+}
+
+/** The longest campaign name the server accepts (the `campaigns.name` column). */
+export const MAX_CAMPAIGN_NAME_LENGTH = 255;
+
+/** Whether a typed name can be sent: not blank once trimmed and within the server's limit. */
+export function isValidName(name: string): boolean {
+  const trimmed = name.trim();
+  return trimmed.length > 0 && trimmed.length <= MAX_CAMPAIGN_NAME_LENGTH;
+}
+
+/** Reads the server's fixed `detail` text from an error body, if there is one. */
+function readDetail(error: unknown): string | null {
+  if (typeof error === "object" && error !== null && "detail" in error) {
+    const detail = (error as { detail: unknown }).detail;
+    if (typeof detail === "string") return detail;
+  }
+  return null;
+}
+
+/**
+ * Plain-language text for a failed campaign request.
+ *
+ * `status` is the HTTP status, or undefined when no answer arrived. The server's fixed `detail`
+ * is used for 404, 409 and 422 because it never contains lead data; anything else is a fixed
+ * message, so a response body is never shown as is.
+ */
+export function describeCampaignFailure(status: number | undefined, error?: unknown): string {
+  switch (status) {
+    case undefined:
+      return "Cannot reach the server. Please try again later.";
+    case 401:
+      return "Your session has ended. Sign in again.";
+    case 403:
+      return "Not permitted: only the rep who owns a campaign can create or submit it.";
+    case 404:
+      return readDetail(error) ?? "This campaign or segment no longer exists.";
+    case 409:
+      return readDetail(error) ?? "The campaign is not in the right state for this action.";
+    case 422:
+      return readDetail(error) ?? "Some values are not acceptable. Check the form and try again.";
+    default:
+      return "Something went wrong. Please try again.";
+  }
+}

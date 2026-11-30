@@ -1,0 +1,387 @@
+"""Campaign creation, submit, retry, list and detail (M4-B1, M4-B3).
+
+Needed so a rep can turn a segment or a search into a campaign whose leads carry their M3
+eligibility result (D-065 to D-067), with the default follow-up timing (D-082) and the
+sending-mailbox default (D-013) recorded. The routes in api.py are thin wrappers; ownership,
+status and audit rules live here and are re-checked on each call. Submit moves the campaign to
+"generating", creates one sequence per eligible lead and queues one draft job each (the job
+itself is campaigns.drafting). Time comes from core.clock only.
+"""
+
+import uuid
+from collections import Counter
+from collections.abc import Callable, Sequence
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.audit.services import AuditAction, record
+from app.campaigns.models import (
+    Campaign,
+    CampaignLead,
+    CampaignStatus,
+    EligibilityResult,
+    EmailSequence,
+    SequenceStatus,
+)
+from app.campaigns.schemas import (
+    CampaignCreate,
+    CampaignLeadListResponse,
+    CampaignLeadResponse,
+    CampaignListResponse,
+    CampaignOwner,
+    CampaignResponse,
+    ExclusionCount,
+)
+from app.campaigns.selection import (
+    SelectedLead,
+    resolve_filters,
+    select_leads,
+    select_leads_by_ids,
+)
+from app.compliance.contracts import EligibilityReason
+from app.core.clock import now
+from app.core.models import User, UserRole
+from app.core.permissions import is_owner, require_owner
+from app.leads.filters import FilterSet
+from app.leads.models import Company, Person
+
+AUDIT_OBJECT_TYPE = "campaign"
+
+# Queues one draft job per sequence id and returns how many it queued. A parameter (not an
+# import of the task) so tests record the calls instead of reaching the job queue.
+SequenceQueue = Callable[[Sequence[uuid.UUID]], int]
+
+# D-082: follow-up 1 on business day 3 and follow-up 2 on business day 7, counted from the first
+# email's send date. Copied onto each campaign so a later settings change never alters it.
+FOLLOW_UP_1_BUSINESS_DAY = 3
+FOLLOW_UP_2_BUSINESS_DAY = 7
+
+
+class CampaignNotFoundError(Exception):
+    """No such campaign, or the caller may not know it exists (another rep's campaign)."""
+
+
+class InvalidTargetDateError(Exception):
+    """The target completion date is in the past."""
+
+
+class CampaignNotDraftError(Exception):
+    """The campaign is no longer a draft, so it cannot be submitted again."""
+
+
+class NoEligibleLeadsError(Exception):
+    """The campaign has no eligible lead, so there is nothing to draft."""
+
+
+class CampaignNotGeneratingError(Exception):
+    """The campaign is not generating, so there are no drafts to retry."""
+
+
+def default_sequence_config() -> dict[str, int]:
+    """The default sequence timing stored on a new campaign (D-082)."""
+    return {
+        "follow_up_1_business_day": FOLLOW_UP_1_BUSINESS_DAY,
+        "follow_up_2_business_day": FOLLOW_UP_2_BUSINESS_DAY,
+    }
+
+
+def count_exclusions(leads: Sequence[SelectedLead]) -> Counter[EligibilityReason]:
+    """Count excluded leads by their first blocking reason; eligible leads are not counted."""
+    return Counter(lead.reason for lead in leads if lead.reason is not None)
+
+
+def can_view_campaign(actor: User, campaign: Campaign) -> bool:
+    """Whether the actor may know the campaign exists: its owner, a manager or an admin."""
+    return is_owner(actor, campaign.owner_id) or actor.role in (UserRole.MANAGER, UserRole.ADMIN)
+
+
+def _load_visible(db: Session, actor: User, campaign_id: uuid.UUID) -> Campaign:
+    """Load a campaign the actor may see.
+
+    Raises:
+        CampaignNotFoundError: No such campaign, or it is another rep's.
+    """
+    campaign = db.get(Campaign, campaign_id)
+    if campaign is None or not can_view_campaign(actor, campaign):
+        raise CampaignNotFoundError
+    return campaign
+
+
+def _stored_counts(
+    db: Session, campaign_ids: Sequence[uuid.UUID]
+) -> dict[uuid.UUID, Counter[str | None]]:
+    """Count each campaign's stored leads by exclusion reason (None = eligible), in one query."""
+    counts: dict[uuid.UUID, Counter[str | None]] = {cid: Counter() for cid in campaign_ids}
+    if not campaign_ids:
+        return counts
+    rows = db.execute(
+        select(CampaignLead.campaign_id, CampaignLead.exclusion_reason, func.count())
+        .where(CampaignLead.campaign_id.in_(campaign_ids))
+        .group_by(CampaignLead.campaign_id, CampaignLead.exclusion_reason)
+    )
+    for campaign_id, reason, total in rows:
+        counts[campaign_id][reason] = total
+    return counts
+
+
+def _to_response(campaign: Campaign, owner: User, stored: Counter[str | None]) -> CampaignResponse:
+    """Build the API shape from the campaign row and its stored lead counts."""
+    eligible = stored.get(None, 0)
+    exclusions = [
+        ExclusionCount(reason=reason, count=stored[reason.value])
+        for reason in EligibilityReason  # declaration order = display order
+        if stored.get(reason.value)
+    ]
+    excluded = sum(item.count for item in exclusions)
+    sequence_config: dict[str, int] = dict(campaign.sequence_config)  # type: ignore[call-overload]
+    return CampaignResponse(
+        id=campaign.id,
+        name=campaign.name,
+        status=campaign.status,
+        owner=CampaignOwner(id=owner.id, email=owner.email),
+        mailbox_id=campaign.mailbox_id,
+        sequence_config=sequence_config,
+        target_completion_date=campaign.target_completion_date,
+        lead_count=eligible + excluded,
+        eligible_count=eligible,
+        excluded_count=excluded,
+        exclusions=exclusions,
+        created_at=campaign.created_at,
+        updated_at=campaign.updated_at,
+    )
+
+
+def create_campaign(
+    db: Session, actor: User, data: CampaignCreate, *, ip_address: str | None = None
+) -> CampaignResponse:
+    """Create a draft campaign for the actor and store every selected lead with its eligibility.
+
+    The permission (CREATE_CAMPAIGN, rep only) is checked by the route; the actor becomes the
+    owner. The mailbox is left empty, which means the owner's own mailbox (D-013); choosing
+    another mailbox is the admin's decision per campaign (D-002) and is not a rep input.
+
+    Args:
+        db: Open session; committed on success.
+        actor: The rep creating the campaign.
+        data: Name, lead source (segment, filters or ticked person ids) and optional target date.
+        ip_address: Client address for the audit event, if known.
+
+    Raises:
+        InvalidTargetDateError: The target date is before today.
+        SegmentNotFoundError: The segment is missing or another rep's private one.
+        InvalidSegmentFiltersError: The segment's stored filters no longer validate.
+        TooManyLeadsError: More leads match than one campaign may hold.
+        NoSelectedLeadsFoundError: None of the ticked person ids belongs to an existing lead.
+    """
+    if data.target_completion_date and data.target_completion_date < now().date():
+        raise InvalidTargetDateError
+    if data.person_ids is not None:
+        leads = select_leads_by_ids(db, data.person_ids)
+    else:
+        filters: FilterSet = resolve_filters(db, actor, data.segment_id, data.filters)
+        leads = select_leads(db, filters)
+
+    campaign = Campaign(
+        name=data.name,
+        owner_id=actor.id,
+        sequence_config=default_sequence_config(),
+        target_completion_date=data.target_completion_date,
+        status=CampaignStatus.DRAFT,
+    )
+    db.add(campaign)
+    db.flush()
+    db.add_all(
+        CampaignLead(
+            campaign_id=campaign.id,
+            person_id=lead.person_id,
+            eligibility_result=(
+                EligibilityResult.ELIGIBLE if lead.reason is None else EligibilityResult.EXCLUDED
+            ),
+            exclusion_reason=lead.reason.value if lead.reason else None,
+        )
+        for lead in leads
+    )
+    db.flush()
+
+    exclusions = count_exclusions(leads)
+    # Ids and counts only: never the name, filter values or any lead detail (m4.md section 6).
+    record(
+        db,
+        action=AuditAction.CAMPAIGN_CREATED,
+        actor_user_id=actor.id,
+        object_type=AUDIT_OBJECT_TYPE,
+        object_id=str(campaign.id),
+        summary={
+            "source": "segment" if data.segment_id else "filters",
+            "lead_count": len(leads),
+            "eligible_count": len(leads) - sum(exclusions.values()),
+            "excluded_by_reason": {reason.value: n for reason, n in exclusions.items()},
+        },
+        ip_address=ip_address,
+    )
+    db.commit()
+    return _to_response(campaign, actor, _stored_counts(db, [campaign.id])[campaign.id])
+
+
+def _create_sequences(db: Session, campaign_id: uuid.UUID) -> list[uuid.UUID]:
+    """Give every eligible lead a generating sequence and return the ids still generating.
+
+    Idempotent: a lead that already has a sequence keeps it (one per lead, enforced by a unique
+    constraint), so a repeated call never duplicates anything.
+    """
+    eligible_leads = select(CampaignLead.id).where(
+        CampaignLead.campaign_id == campaign_id,
+        CampaignLead.eligibility_result == EligibilityResult.ELIGIBLE,
+    )
+    already = set(
+        db.scalars(
+            select(EmailSequence.campaign_lead_id).where(
+                EmailSequence.campaign_lead_id.in_(eligible_leads)
+            )
+        )
+    )
+    db.add_all(
+        EmailSequence(campaign_lead_id=lead_id, status=SequenceStatus.GENERATING)
+        for lead_id in db.scalars(eligible_leads).all()
+        if lead_id not in already
+    )
+    db.flush()
+    return list(
+        db.scalars(
+            select(EmailSequence.id).where(
+                EmailSequence.campaign_lead_id.in_(eligible_leads),
+                EmailSequence.status == SequenceStatus.GENERATING,
+            )
+        )
+    )
+
+
+def submit_campaign(
+    db: Session, actor: User, campaign_id: uuid.UUID, *, queue: SequenceQueue
+) -> CampaignResponse:
+    """Move the actor's draft campaign to "generating" and queue one draft job per eligible lead.
+
+    The sequences are committed before the jobs are queued, so a worker never meets a sequence
+    that does not exist yet. If queueing then fails, the campaign stays "generating" and the
+    owner can re-queue with retry_campaign.
+
+    Args:
+        db: Open session; committed before the jobs are queued.
+        actor: The campaign's owner.
+        campaign_id: The campaign to submit.
+        queue: Queues the draft jobs for the given sequence ids.
+
+    Raises:
+        CampaignNotFoundError: No such campaign, or it is another rep's.
+        PermissionDeniedError: A manager or admin can see it but may not submit (read-only).
+        CampaignNotDraftError: The campaign was already submitted.
+        NoEligibleLeadsError: Every selected lead is excluded, so nothing could be drafted.
+    """
+    campaign = _load_visible(db, actor, campaign_id)
+    require_owner(actor, campaign.owner_id)
+    if campaign.status is not CampaignStatus.DRAFT:
+        raise CampaignNotDraftError
+    stored = _stored_counts(db, [campaign.id])[campaign.id]
+    if not stored.get(None, 0):
+        raise NoEligibleLeadsError
+    campaign.status = CampaignStatus.GENERATING
+    sequence_ids = _create_sequences(db, campaign.id)
+    db.commit()
+    queue(sequence_ids)
+    return _to_response(campaign, actor, stored)
+
+
+def retry_campaign(
+    db: Session, actor: User, campaign_id: uuid.UUID, *, queue: SequenceQueue
+) -> CampaignResponse:
+    """Queue the draft job again for every sequence still generating (for example after an outage).
+
+    A sequence that already has a waiting job is skipped by the queueing lock, so calling this
+    twice never doubles the work.
+
+    Raises:
+        CampaignNotFoundError: No such campaign, or it is another rep's.
+        PermissionDeniedError: A manager or admin can see it but may not retry (read-only).
+        CampaignNotGeneratingError: The campaign is not generating, so there is nothing to retry.
+    """
+    campaign = _load_visible(db, actor, campaign_id)
+    require_owner(actor, campaign.owner_id)
+    if campaign.status is not CampaignStatus.GENERATING:
+        raise CampaignNotGeneratingError
+    sequence_ids = _create_sequences(db, campaign.id)
+    db.commit()
+    queue(sequence_ids)
+    return _to_response(campaign, actor, _stored_counts(db, [campaign.id])[campaign.id])
+
+
+def list_campaigns(db: Session, actor: User) -> CampaignListResponse:
+    """List the campaigns the actor may see, newest first.
+
+    A rep sees their own; managers and admins see every campaign, read-only.
+    """
+    stmt = select(Campaign, User).join(User, User.id == Campaign.owner_id)
+    if actor.role not in (UserRole.MANAGER, UserRole.ADMIN):
+        stmt = stmt.where(Campaign.owner_id == actor.id)
+    rows = db.execute(stmt.order_by(Campaign.created_at.desc(), Campaign.id)).all()
+    counts = _stored_counts(db, [campaign.id for campaign, _ in rows])
+    return CampaignListResponse(
+        items=[_to_response(campaign, owner, counts[campaign.id]) for campaign, owner in rows]
+    )
+
+
+def get_campaign(db: Session, actor: User, campaign_id: uuid.UUID) -> CampaignResponse:
+    """Return one campaign the actor may see.
+
+    Raises:
+        CampaignNotFoundError: No such campaign, or it is another rep's.
+    """
+    campaign = _load_visible(db, actor, campaign_id)
+    owner = db.get(User, campaign.owner_id)
+    assert owner is not None  # owner_id is RESTRICT, so the owner row always exists
+    return _to_response(campaign, owner, _stored_counts(db, [campaign.id])[campaign.id])
+
+
+def list_campaign_leads(
+    db: Session, actor: User, campaign_id: uuid.UUID, *, limit: int, offset: int
+) -> CampaignLeadListResponse:
+    """Return one page of a campaign's leads with their eligibility and drafting progress.
+
+    No email, phone or LinkedIn value is returned: the screen needs the name, the company and
+    the status only.
+
+    Raises:
+        CampaignNotFoundError: No such campaign, or it is another rep's.
+    """
+    campaign = _load_visible(db, actor, campaign_id)
+    total = db.scalar(
+        select(func.count())
+        .select_from(CampaignLead)
+        .where(CampaignLead.campaign_id == campaign.id)
+    )
+    rows = db.execute(
+        select(CampaignLead, Person, Company, EmailSequence)
+        .join(Person, Person.id == CampaignLead.person_id)
+        .outerjoin(Company, Company.id == Person.company_id)
+        .outerjoin(EmailSequence, EmailSequence.campaign_lead_id == CampaignLead.id)
+        .where(CampaignLead.campaign_id == campaign.id)
+        .order_by(Person.last_name, Person.first_name, CampaignLead.id)
+        .limit(limit)
+        .offset(offset)
+    ).all()
+    items = [
+        CampaignLeadResponse(
+            person_id=person.id,
+            name=f"{person.first_name} {person.last_name or ''}".strip(),
+            title=person.title,
+            company_name=company.name if company else None,
+            eligibility_result=lead.eligibility_result,
+            exclusion_reason=(
+                EligibilityReason(lead.exclusion_reason) if lead.exclusion_reason else None
+            ),
+            sequence_id=sequence.id if sequence else None,
+            sequence_status=sequence.status if sequence else None,
+        )
+        for lead, person, company, sequence in rows
+    ]
+    return CampaignLeadListResponse(items=items, total=total or 0, limit=limit, offset=offset)
