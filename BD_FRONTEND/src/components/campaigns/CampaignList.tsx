@@ -5,12 +5,13 @@
  *
  * Needed so a rep finds their campaigns and their progress, and managers and admins can follow
  * every campaign read-only (they also see the owner). The "New campaign" link is shown to
- * everyone; the server refuses anyone who may not create one. The screen only calls the
- * generated client and shows the server's answer.
+ * reps only, because only a rep creates campaigns (the server refuses everyone else too).
+ * The screen only calls the generated client and shows the server's answer.
  */
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { useCurrentUser } from "@/lib/auth-context";
 import { listCampaignsCampaignsGet, type CampaignListResponse } from "@/lib/campaigns/api";
 import { describeCampaignFailure, formatDate, statusLabel } from "@/lib/campaigns/campaigns";
 
@@ -18,6 +19,7 @@ type Loaded = Readonly<{ data: CampaignListResponse | null; error: string | null
 
 /** Renders the campaigns table with a link to each campaign and to the creation wizard. */
 export default function CampaignList() {
+  const isRep = useCurrentUser().role === "rep";
   const [loaded, setLoaded] = useState<Loaded | null>(null);
 
   useEffect(() => {
@@ -48,11 +50,13 @@ export default function CampaignList() {
         A campaign sends a three-email sequence to the eligible leads of a saved segment. Drafts
         are written for you to review before anything is sent.
       </p>
-      <p>
-        <Link className="button" href="/campaigns/new">
-          New campaign
-        </Link>
-      </p>
+      {isRep && (
+        <p>
+          <Link className="button" href="/campaigns/new">
+            New campaign
+          </Link>
+        </p>
+      )}
 
       {loaded === null && <p aria-live="polite">Loading…</p>}
       {loaded?.error && (

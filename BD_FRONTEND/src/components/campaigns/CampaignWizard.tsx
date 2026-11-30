@@ -8,11 +8,14 @@
  * (lead counts and exclusions by reason from the eligibility service, the mailbox, the
  * sequence timing, the target date marked "planned") and submits it for drafting. Leaving
  * after step 1 keeps a draft that appears in the list. The screen holds no rule: the server
- * checks the role, the segment, the date and that at least one lead is eligible.
+ * checks the role, the segment, the date and that at least one lead is eligible. When the rep
+ * came from "Add to campaign" on the Leads page, step 1 shows that selection (lib/campaigns/
+ * handoff) instead of the segment list. The request names exactly one lead source: the ticked
+ * ids when rows were ticked, the filters for "select all matching", or the saved segment.
  */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 import CampaignSummary from "@/components/campaigns/CampaignSummary";
 import SegmentPicker from "@/components/campaigns/SegmentPicker";
@@ -28,6 +31,7 @@ import {
   PLANNED_NOTE,
   targetDateError,
 } from "@/lib/campaigns/campaigns";
+import { clearHandoff, readHandoff, type CampaignHandoff } from "@/lib/campaigns/handoff";
 
 /** Renders step 1 (leads) until a draft exists, then step 2 (review and submit). */
 export default function CampaignWizard() {
@@ -38,9 +42,25 @@ export default function CampaignWizard() {
   const [draft, setDraft] = useState<CampaignResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The selection passed from the Leads page, if any (read after mount: storage is browser-only).
+  const [handoff, setHandoff] = useState<CampaignHandoff | null>(null);
+  useEffect(() => {
+    // sessionStorage exists only in the browser, so it is read after mount (reading it while
+    // rendering would differ from the server's HTML); one update, no loop.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setHandoff(readHandoff());
+  }, []);
 
   const dateError = targetDateError(targetDate);
-  const canCreate = isValidName(name) && segmentId !== "" && dateError === null && !busy;
+  const canCreate = isValidName(name) && (handoff !== null || segmentId !== "") && dateError === null && !busy;
+
+  /** The one lead source of the request (the server refuses a request that names two). */
+  function leadSource() {
+    if (handoff === null) return { segment_id: segmentId };
+    return handoff.personIds === null
+      ? { filters: handoff.filters }
+      : { person_ids: handoff.personIds };
+  }
 
   async function createDraft(event: FormEvent) {
     event.preventDefault();
@@ -50,12 +70,14 @@ export default function CampaignWizard() {
       const result = await createCampaignCampaignsPost({
         body: {
           name: name.trim(),
-          segment_id: segmentId,
+          ...leadSource(),
           target_completion_date: targetDate === "" ? null : targetDate,
         },
       });
-      if (result.data) setDraft(result.data);
-      else setError(describeCampaignFailure(result.response?.status, result.error));
+      if (result.data) {
+        clearHandoff(); // the draft now holds the leads; a reload must not reuse the selection
+        setDraft(result.data);
+      } else setError(describeCampaignFailure(result.response?.status, result.error));
     } catch {
       setError(describeCampaignFailure(undefined));
     }
@@ -135,7 +157,26 @@ export default function CampaignWizard() {
             onChange={(e) => setName(e.target.value)}
           />
         </label>
-        <SegmentPicker value={segmentId} onChange={setSegmentId} />
+        {handoff ? (
+          <div className="field">
+            <p>
+              <strong>{handoff.count}</strong> lead{handoff.count === 1 ? "" : "s"} selected on the
+              Leads page.
+            </p>
+            <button
+              className="button button-secondary"
+              type="button"
+              onClick={() => {
+                clearHandoff();
+                setHandoff(null);
+              }}
+            >
+              Use a saved segment instead
+            </button>
+          </div>
+        ) : (
+          <SegmentPicker value={segmentId} onChange={setSegmentId} />
+        )}
         <label className="field">
           <span>Target date (optional, {PLANNED_NOTE})</span>
           <input type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} />

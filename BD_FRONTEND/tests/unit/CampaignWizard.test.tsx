@@ -11,6 +11,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import CampaignWizard from "@/components/campaigns/CampaignWizard";
+import { HANDOFF_KEY, readHandoff, saveHandoff } from "@/lib/campaigns/handoff";
 
 const mocks = vi.hoisted(() => ({
   segments: vi.fn(),
@@ -67,6 +68,7 @@ async function fillStepOne(user: ReturnType<typeof userEvent.setup>, name = "  Q
 
 describe("CampaignWizard", () => {
   beforeEach(() => {
+    window.sessionStorage.clear();
     Object.values(mocks).forEach((mock) => mock.mockReset());
     mocks.segments.mockResolvedValue({ data: { items: [segment()] } });
   });
@@ -100,6 +102,55 @@ describe("CampaignWizard", () => {
     expect(screen.getByText(/Your own mailbox/)).toBeInTheDocument();
     expect(screen.getByText(/business day 3, follow-up 2 on business day 7/)).toBeInTheDocument();
     expect(screen.getByText(/planned: the completion estimate arrives with sending/)).toBeInTheDocument();
+  });
+
+  it("starts from the Leads page selection: sends the ticked ids only, no segment picker", async () => {
+    saveHandoff({ filters: { industries: ["Pharma"] }, personIds: ["p1", "p2"], count: 2 });
+    mocks.create.mockResolvedValue({ data: draft });
+    const user = userEvent.setup();
+    render(<CampaignWizard />);
+    expect(await screen.findByText(/selected on the/)).toHaveTextContent("2 leads selected");
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText("Campaign name"), "Pharma push");
+    await user.click(screen.getByRole("button", { name: /Create draft/ }));
+
+    await screen.findByRole("heading", { name: "New campaign: review" });
+    expect(mocks.create).toHaveBeenCalledWith({
+      body: {
+        name: "Pharma push",
+        person_ids: ["p1", "p2"],
+        target_completion_date: null,
+      },
+    });
+    // Exactly one lead source: no empty filters object next to the ids.
+    expect(mocks.create.mock.calls[0][0].body).not.toHaveProperty("filters");
+    expect(window.sessionStorage.getItem(HANDOFF_KEY)).toBeNull();
+  });
+
+  it("sends only the filters for a select-all hand-off", async () => {
+    saveHandoff({ filters: {}, personIds: null, count: 120 });
+    mocks.create.mockResolvedValue({ data: draft });
+    const user = userEvent.setup();
+    render(<CampaignWizard />);
+    await screen.findByText(/selected on the/);
+    await user.type(screen.getByLabelText("Campaign name"), "All");
+    await user.click(screen.getByRole("button", { name: /Create draft/ }));
+
+    await waitFor(() =>
+      expect(mocks.create).toHaveBeenCalledWith({
+        body: { name: "All", filters: {}, target_completion_date: null },
+      }),
+    );
+  });
+
+  it("lets the rep drop the hand-off and choose a saved segment instead", async () => {
+    saveHandoff({ filters: {}, personIds: null, count: 5 });
+    const user = userEvent.setup();
+    render(<CampaignWizard />);
+    await user.click(await screen.findByRole("button", { name: "Use a saved segment instead" }));
+
+    expect(await screen.findByRole("radio", { name: /US software/ })).toBeInTheDocument();
+    expect(readHandoff()).toBeNull();
   });
 
   it("shows the server's refusal and stays on step 1", async () => {

@@ -8,6 +8,7 @@ campaigns service stores the result; this module only reads.
 
 import logging
 import uuid
+from collections.abc import Collection
 from dataclasses import dataclass
 
 from pydantic import ValidationError
@@ -36,6 +37,10 @@ class InvalidSegmentFiltersError(Exception):
 
 class TooManyLeadsError(Exception):
     """The selection holds more than MAX_CAMPAIGN_LEADS people."""
+
+
+class NoSelectedLeadsFoundError(Exception):
+    """None of the person ids a request named belongs to an existing lead."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -116,14 +121,49 @@ def select_leads(db: Session, filters: FilterSet) -> list[SelectedLead]:
     Raises:
         TooManyLeadsError: More than MAX_CAMPAIGN_LEADS people match.
     """
+    return _select(db, filters, None)
+
+
+def select_leads_by_ids(db: Session, person_ids: Collection[uuid.UUID]) -> list[SelectedLead]:
+    """Select the leads a rep ticked, by id, with the same eligibility reasons as a search.
+
+    The ids come from the client, so they are never trusted: each one is looked up, an id that
+    belongs to no person is ignored (nobody is invented or added for it), and every person found
+    goes through exactly the same reason expressions as select_leads, so opted-out and ineligible
+    people are kept as excluded with their reason (D-065 to D-067). The response never repeats
+    an id back, so a guessed id reveals nothing about whether it exists.
+
+    Args:
+        db: Open session; only reads happen.
+        person_ids: The ticked person ids (the schema caps the list at MAX_CAMPAIGN_LEADS).
+
+    Returns:
+        One SelectedLead per existing person, ordered by person id.
+
+    Raises:
+        NoSelectedLeadsFoundError: None of the ids belongs to an existing person.
+        TooManyLeadsError: More than MAX_CAMPAIGN_LEADS people were found.
+    """
+    leads = _select(db, FilterSet(), list(person_ids))
+    if not leads:
+        raise NoSelectedLeadsFoundError
+    return leads
+
+
+def _select(
+    db: Session, filters: FilterSet, person_ids: Collection[uuid.UUID] | None
+) -> list[SelectedLead]:
+    """Shared body of select_leads and select_leads_by_ids (the eligibility logic lives once)."""
     ctx = build_context(db)
     wide = filters.model_copy(update={"show_opted_out": True, "eligible_only": False})
-    person_ids = _matching_ids(db, wide, ctx)
-    if len(person_ids) > MAX_CAMPAIGN_LEADS:
+    # Narrowing happens in SQL on top of the filters, so an id can only pick people who exist.
+    narrow = [Person.id.in_(person_ids)] if person_ids is not None else []
+    matched = _matching_ids(db, wide, ctx, *narrow)
+    if len(matched) > MAX_CAMPAIGN_LEADS:
         raise TooManyLeadsError
     first_reason: dict[uuid.UUID, EligibilityReason] = {}
     for reason in EligibilityReason:  # declaration order = display order
-        blocked = _matching_ids(db, wide, ctx, reason_expression(reason, ctx))
+        blocked = _matching_ids(db, wide, ctx, reason_expression(reason, ctx), *narrow)
         for person_id in blocked:
             first_reason.setdefault(person_id, reason)
-    return [SelectedLead(person_id, first_reason.get(person_id)) for person_id in person_ids]
+    return [SelectedLead(person_id, first_reason.get(person_id)) for person_id in matched]

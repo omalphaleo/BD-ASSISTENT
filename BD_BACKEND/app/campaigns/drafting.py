@@ -107,8 +107,8 @@ def build_rep_signature(owner: User) -> RepSignature:
     )
 
 
-def _worst_status(outcomes: Sequence[CheckOutcome]) -> DraftValidationStatus:
-    """Overall result of one email: failed beats warning beats passed."""
+def worst_status(outcomes: Sequence[CheckOutcome]) -> DraftValidationStatus:
+    """Overall result of one email: failed beats warning beats passed (also used by the review)."""
     statuses = {outcome.status for outcome in outcomes}
     if EngineCheckStatus.FAILED in statuses:
         return DraftValidationStatus.FAILED
@@ -146,7 +146,7 @@ def _attempt(
         )
         for email in drafted.emails
     )
-    failed = any(_worst_status(per_email) is DraftValidationStatus.FAILED for per_email in outcomes)
+    failed = any(worst_status(per_email) is DraftValidationStatus.FAILED for per_email in outcomes)
     return _Attempt(sequence=drafted, outcomes=outcomes, failed=failed)
 
 
@@ -155,8 +155,16 @@ def _store(session: Session, sequence: EmailSequence, attempt: _Attempt) -> None
     transaction.
 
     Old drafts are deleted first (their results go with them by cascade), so a re-run after a
-    crash rewrites cleanly instead of colliding with the unique constraints.
+    crash rewrites cleanly instead of colliding with the unique constraints. Each step's edit
+    history is carried over to its new draft, so the earlier text a rep edited or regenerated
+    away stays on record (m4.md section 3.3 item 7, Q-CONTENT-11).
     """
+    history_by_step = {
+        draft.step: draft.edit_history
+        for draft in session.scalars(
+            select(EmailDraft).where(EmailDraft.sequence_id == sequence.id)
+        )
+    }
     session.execute(delete(EmailDraft).where(EmailDraft.sequence_id == sequence.id))
     drafted = attempt.sequence
     if drafted is None:  # nothing usable came back twice: no drafts, the rep sees "needs attention"
@@ -176,7 +184,8 @@ def _store(session: Session, sequence: EmailSequence, attempt: _Attempt) -> None
             ai_sections=dict(email.ai_sections),
             subject=email.subject,
             body=email.body,
-            validation_status=_worst_status(outcomes),
+            validation_status=worst_status(outcomes),
+            edit_history=history_by_step.get(step, []),
         )
         session.add(draft)
         session.flush()
@@ -221,7 +230,10 @@ def finalize_campaign(session: Session, campaign_id: uuid.UUID) -> bool:
 
 
 def run_draft(
-    session: Session, sequence_id: uuid.UUID, engine: DraftingEngine
+    session: Session,
+    sequence_id: uuid.UUID,
+    engine: DraftingEngine,
+    feedback: str | None = None,
 ) -> SequenceStatus | None:
     """Draft, check and store one sequence; safe to run again (a finished sequence is skipped).
 
@@ -233,6 +245,8 @@ def run_draft(
         session: Open session; committed on success, rolled back on failure.
         sequence_id: The sequence to draft.
         engine: The drafting engine (the real one via wiring, a fake in tests).
+        feedback: The rep's guidance when the sequence is regenerated on request (M4-B4); both
+            the first try and the automatic regeneration use it.
 
     Returns:
         The sequence's new status, or None when there was nothing to do (not found, no longer
@@ -256,12 +270,14 @@ def run_draft(
     if person is None or owner is None:  # cannot happen: both foreign keys are enforced
         return None
     company = session.get(Company, person.company_id) if person.company_id else None
-    request = DraftRequest(lead=build_lead_facts(person, company), rep=build_rep_signature(owner))
+    request = DraftRequest(
+        lead=build_lead_facts(person, company), rep=build_rep_signature(owner), feedback=feedback
+    )
 
     try:
         attempt = _attempt(session, engine, request, person.id)
         if attempt.failed:
-            # One automatic regeneration, with no feedback (only a rep's regenerate adds it).
+            # One automatic regeneration, with the rep's feedback if there was any.
             retry = _attempt(session, engine, request, person.id)
             # Keep the first drafts only if the retry produced nothing usable while the first did;
             # the sequence is "failed" either way, because both tries failed.

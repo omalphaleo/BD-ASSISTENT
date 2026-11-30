@@ -1,0 +1,170 @@
+/**
+ * Display helpers for the review screens (task M4-B5).
+ *
+ * Needed so the wording of statuses, checks and refusals, the grouping of the queue and the
+ * "which sections did the rep change" comparison live in one tested place instead of inside the
+ * components. Presentation only: the server decides who may act, which checks failed, whether a
+ * sequence may be approved and what the final email text is (D-086, D-090, D-091, Q-CONTENT-11);
+ * nothing here enforces a rule. The "clean" test below only decides which rows get a bulk-approve
+ * checkbox; the server re-checks every one.
+ */
+import type {
+  BulkSkipReason,
+  CheckStatus,
+  DraftValidationStatus,
+  SequenceStatus,
+  SequenceSummary,
+  ValidatorCheck,
+} from "@/lib/review/api";
+
+/** How often the sequence screen asks again while a sequence is being written, in milliseconds. */
+export const REVIEW_POLL_INTERVAL_MS = 5000;
+
+/** The most sequences the queue loads at once (the server's page limit). */
+export const QUEUE_LIMIT = 200;
+
+/** Sequence states in the order the queue shows them. */
+export const GROUP_ORDER: readonly SequenceStatus[] = [
+  "ready",
+  "needs_attention",
+  "generating",
+  "approved",
+  "rejected",
+];
+
+/** Readable names of the sequence states. */
+export const STATUS_LABELS: Record<SequenceStatus, string> = {
+  ready: "Ready",
+  needs_attention: "Needs attention",
+  generating: "Generating",
+  approved: "Approved",
+  rejected: "Rejected",
+};
+
+/** Readable names of the nine automatic checks (D-086). */
+export const CHECK_LABELS: Record<ValidatorCheck, string> = {
+  required_sections: "Required sections and fixed parts",
+  length_limits: "Length limits",
+  no_placeholders: "No leftover placeholders",
+  lead_identity: "Name and company match the lead",
+  supported_claims: "Claims have a source",
+  offerings_and_banned_phrases: "Offerings and banned phrases",
+  no_links_or_attachments: "No links or attachments",
+  formatting: "Style",
+  opt_out_and_eligibility: "Opt-out and eligibility",
+};
+
+/** Readable names of a check result or an email's overall result. */
+export const RESULT_LABELS: Record<CheckStatus | DraftValidationStatus, string> = {
+  passed: "Pass",
+  warning: "Warning",
+  failed: "Fail",
+  pending: "Not checked yet",
+};
+
+/** Why a bulk approval left a sequence out, in plain words. */
+export const SKIP_LABELS: Record<BulkSkipReason, string> = {
+  not_found: "Not found",
+  not_ready: "Not ready for approval",
+  has_warnings_or_failures: "Has a warning or a failed check: review it one by one",
+};
+
+/** The label of a sequence status, or the raw value if this build does not know it. */
+export function statusLabel(status: string): string {
+  return STATUS_LABELS[status as SequenceStatus] ?? status;
+}
+
+/** The label of a check, or the raw value if this build does not know it. */
+export function checkLabel(check: string): string {
+  return CHECK_LABELS[check as ValidatorCheck] ?? check;
+}
+
+/** The label of a check result, or the raw value if this build does not know it. */
+export function resultLabel(result: string): string {
+  return RESULT_LABELS[result as CheckStatus | DraftValidationStatus] ?? result;
+}
+
+/** The label of a bulk-skip reason, or the raw value if this build does not know it. */
+export function skipLabel(reason: string): string {
+  return SKIP_LABELS[reason as BulkSkipReason] ?? reason;
+}
+
+/** "opening" becomes "Opening"; "key_points" becomes "Key points". */
+export function sectionLabel(name: string): string {
+  const spaced = name.replaceAll("_", " ").trim();
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
+/** One group of the queue. */
+export type SequenceGroup = Readonly<{
+  status: SequenceStatus;
+  label: string;
+  items: SequenceSummary[];
+}>;
+
+/** Groups the queue rows by status in display order, leaving out empty groups. */
+export function groupSequences(items: readonly SequenceSummary[]): SequenceGroup[] {
+  return GROUP_ORDER.map((status) => ({
+    status,
+    label: STATUS_LABELS[status],
+    items: items.filter((item) => item.status === status),
+  })).filter((group) => group.items.length > 0);
+}
+
+/** True for a Ready sequence with no warning and no failure: the only rows bulk approval offers. */
+export function isCleanReady(item: SequenceSummary): boolean {
+  return item.status === "ready" && item.warning_count === 0 && item.failure_count === 0;
+}
+
+/**
+ * The sections whose text differs from the saved text, ready to send as an edit.
+ *
+ * Returns an empty object when nothing changed (the Save button stays off). Only sections the
+ * server sent as AI sections are compared, so a fixed section can never be added from here.
+ */
+export function changedSections(
+  saved: Readonly<Record<string, string>>,
+  edited: Readonly<Record<string, string>>,
+): Record<string, string> {
+  const changed: Record<string, string> = {};
+  for (const name of Object.keys(saved)) {
+    const text = edited[name];
+    if (text !== undefined && text.trim() !== saved[name].trim()) changed[name] = text;
+  }
+  return changed;
+}
+
+/** Reads the server's fixed `detail` text from an error body, if there is one. */
+function readDetail(error: unknown): string | null {
+  if (typeof error === "object" && error !== null && "detail" in error) {
+    const detail = (error as { detail: unknown }).detail;
+    if (typeof detail === "string") return detail;
+  }
+  return null;
+}
+
+/**
+ * Plain-language text for a failed review request.
+ *
+ * `status` is the HTTP status, or undefined when no answer arrived. The server's fixed `detail`
+ * is used for 404, 409 and 422 because it never contains email text or lead data; anything else
+ * is a fixed message, so a response body is never shown as is.
+ */
+export function describeReviewFailure(status: number | undefined, error?: unknown): string {
+  switch (status) {
+    case undefined:
+      return "Cannot reach the server. Please try again later.";
+    case 401:
+      return "Your session has ended. Sign in again.";
+    case 403:
+      return "Not permitted: only the rep who owns the campaign can change its emails.";
+    case 404:
+      return readDetail(error) ?? "This sequence no longer exists.";
+    case 409:
+      return readDetail(error) ?? "The sequence is not in the right state for this action.";
+    case 422:
+      return readDetail(error) ?? "Some values are not acceptable. Check the text and try again.";
+    default:
+      return "Something went wrong. Please try again.";
+  }
+}

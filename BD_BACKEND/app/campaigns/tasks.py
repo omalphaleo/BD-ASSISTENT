@@ -40,16 +40,22 @@ def queueing_lock_for(sequence_id: uuid.UUID) -> str:
 
 
 @app.task(name=DRAFT_SEQUENCE_TASK_NAME, retry=DRAFT_RETRY)
-def draft_sequence(sequence_id: str) -> None:
+def draft_sequence(sequence_id: str, feedback: str | None = None) -> None:
     """Thin wrapper: open a session and draft one sequence (no lead data is logged)."""
     # expire_on_commit=False: run_draft commits once and still reads the sequence afterwards.
     factory = sessionmaker(bind=get_engine(), expire_on_commit=False)
     with factory() as session:
-        run_draft(session, uuid.UUID(sequence_id), get_drafting_engine())
+        run_draft(session, uuid.UUID(sequence_id), get_drafting_engine(), feedback)
 
 
-async def defer_draft_sequences(sequence_ids: Iterable[uuid.UUID]) -> int:
+async def defer_draft_sequences(
+    sequence_ids: Iterable[uuid.UUID], feedback: str | None = None
+) -> int:
     """Queue one job per sequence, skipping any that already has a waiting job.
+
+    Args:
+        sequence_ids: The sequences to draft.
+        feedback: The rep's guidance for a regenerate (M4-B4); None for a normal draft.
 
     Returns:
         How many jobs were queued.
@@ -60,13 +66,13 @@ async def defer_draft_sequences(sequence_ids: Iterable[uuid.UUID]) -> int:
             try:
                 await draft_sequence.configure(
                     queueing_lock=queueing_lock_for(sequence_id)
-                ).defer_async(sequence_id=str(sequence_id))
+                ).defer_async(sequence_id=str(sequence_id), feedback=feedback)
             except AlreadyEnqueued:
                 continue
             queued += 1
     return queued
 
 
-def queue_draft_sequences(sequence_ids: Iterable[uuid.UUID]) -> int:
+def queue_draft_sequences(sequence_ids: Iterable[uuid.UUID], feedback: str | None = None) -> int:
     """Queue the jobs from synchronous code (a route handler running in a worker thread)."""
-    return asyncio.run(defer_draft_sequences(list(sequence_ids)))
+    return asyncio.run(defer_draft_sequences(list(sequence_ids), feedback))

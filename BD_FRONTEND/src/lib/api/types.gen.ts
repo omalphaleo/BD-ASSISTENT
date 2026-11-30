@@ -116,6 +116,34 @@ export type AssignableUserResponse = {
 export type Badge = 'cooling_off' | 'replied' | 'possible_duplicate' | 'unverified_email' | 'opted_out';
 
 /**
+ * BulkApproveRequest
+ *
+ * The sequences the rep saw in the list and wants to approve together (D-091).
+ */
+export type BulkApproveRequest = {
+    /**
+     * Sequence Ids
+     */
+    sequence_ids: Array<string>;
+};
+
+/**
+ * BulkApproveResponse
+ *
+ * What a bulk approval did: who was approved and who was left out, with the reason.
+ */
+export type BulkApproveResponse = {
+    /**
+     * Approved
+     */
+    approved: Array<string>;
+    /**
+     * Skipped
+     */
+    skipped: Array<BulkSkip>;
+};
+
+/**
  * BulkAssignOwnerRequest
  *
  * Body of POST /people/owner: the leads and the one user who becomes their owner.
@@ -132,12 +160,35 @@ export type BulkAssignOwnerRequest = {
 };
 
 /**
+ * BulkSkip
+ *
+ * One sequence a bulk approval did not approve.
+ */
+export type BulkSkip = {
+    reason: BulkSkipReason;
+    /**
+     * Sequence Id
+     */
+    sequence_id: string;
+};
+
+/**
+ * BulkSkipReason
+ *
+ * Why a sequence in a bulk approval was left for one-by-one review.
+ */
+export type BulkSkipReason = 'not_found' | 'not_ready' | 'has_warnings_or_failures';
+
+/**
  * CampaignCreate
  *
  * A new campaign: a name, where the leads come from and an optional target date.
  *
- * Give exactly one of `segment_id` (a saved segment the caller can see) or `filters` (the
- * search the rep has on screen; every match is selected, "select all matching").
+ * Give exactly one lead source: `segment_id` (a saved segment the caller can see), `filters`
+ * (the search the rep has on screen; every match is selected, "select all matching") or
+ * `person_ids` (the leads the rep ticked on the Leads page). Ids are never trusted: the server
+ * looks each one up, ignores any that does not exist and runs the rest through the same
+ * eligibility reasons as a search, so opted-out or ineligible people are kept as excluded.
  */
 export type CampaignCreate = {
     filters?: FilterSetInput | null;
@@ -145,6 +196,10 @@ export type CampaignCreate = {
      * Name
      */
     name: string;
+    /**
+     * Person Ids
+     */
+    person_ids?: Array<string> | null;
     /**
      * Segment Id
      */
@@ -353,6 +408,27 @@ export type ChangesPageResponse = {
      */
     total: number;
 };
+
+/**
+ * CheckResultResponse
+ *
+ * One automatic check on one email (the nine validators, D-086).
+ */
+export type CheckResultResponse = {
+    check: ValidatorCheck;
+    /**
+     * Message
+     */
+    message: string;
+    status: CheckStatus;
+};
+
+/**
+ * CheckStatus
+ *
+ * Result of a single automatic check.
+ */
+export type CheckStatus = 'passed' | 'warning' | 'failed';
 
 /**
  * ChooseProfileRequest
@@ -810,6 +886,13 @@ export type CreateUserRequest = {
 };
 
 /**
+ * DraftValidationStatus
+ *
+ * Overall check outcome of one draft; pending until the validators have run.
+ */
+export type DraftValidationStatus = 'pending' | 'passed' | 'warning' | 'failed';
+
+/**
  * DuplicateCandidateResponse
  *
  * A duplicate pair with both people and the pre-selected side per field.
@@ -912,6 +995,20 @@ export type DuplicateStatus = 'open' | 'merged' | 'not_duplicate';
 export type DuplicateStatusFilter = 'open' | 'not_duplicate';
 
 /**
+ * EditEmailRequest
+ *
+ * The AI sections a rep changed in one email; the server builds the final text itself.
+ */
+export type EditEmailRequest = {
+    /**
+     * Ai Sections
+     */
+    ai_sections: {
+        [key: string]: unknown | string;
+    };
+};
+
+/**
  * EligibilityReason
  *
  * Why a person may not be contacted. The declaration order is the order reasons are listed.
@@ -965,6 +1062,44 @@ export type EmailAddressResponse = {
     is_primary: boolean;
     type: EmailType;
     verification_status: EmailVerificationStatus;
+};
+
+/**
+ * EmailDetail
+ *
+ * One email of a sequence as the review screen shows it.
+ *
+ * `ai_sections` is the only editable part; `body` is the full text with the fixed sections
+ * already filled in by the composer (shown read-only).
+ */
+export type EmailDetail = {
+    /**
+     * Ai Sections
+     */
+    ai_sections: {
+        [key: string]: string;
+    };
+    /**
+     * Body
+     */
+    body: string;
+    /**
+     * Checks
+     */
+    checks: Array<CheckResultResponse>;
+    /**
+     * Has History
+     */
+    has_history: boolean;
+    /**
+     * Step
+     */
+    step: number;
+    /**
+     * Subject
+     */
+    subject: string | null;
+    validation_status: DraftValidationStatus;
 };
 
 /**
@@ -1412,6 +1547,26 @@ export type FlagResponse = {
      * Set By
      */
     set_by: string | null;
+};
+
+/**
+ * GuidanceResponse
+ *
+ * Which writing guidance applied to the lead (D-113).
+ */
+export type GuidanceResponse = {
+    /**
+     * Industry Profile
+     */
+    industry_profile: string | null;
+    /**
+     * Size Profile
+     */
+    size_profile: string | null;
+    /**
+     * Voice Tone
+     */
+    voice_tone: string | null;
 };
 
 /**
@@ -2579,6 +2734,18 @@ export type QuarantineStatus = 'open' | 'released' | 'discarded';
 export type QuarantineStatusFilter = 'open' | 'released' | 'discarded' | 'all';
 
 /**
+ * RegenerateRequest
+ *
+ * Optional guidance for writing the sequence again.
+ */
+export type RegenerateRequest = {
+    /**
+     * Feedback
+     */
+    feedback?: string | null;
+};
+
+/**
  * ReleaseQuarantineResponse
  *
  * The result of a release attempt.
@@ -2941,11 +3108,86 @@ export type SelectWorksheetRequest = {
 };
 
 /**
+ * SequenceDetail
+ *
+ * A whole sequence for review: summary, the three emails and the applied guidance.
+ */
+export type SequenceDetail = {
+    /**
+     * Emails
+     */
+    emails: Array<EmailDetail>;
+    guidance: GuidanceResponse | null;
+    summary: SequenceSummary;
+};
+
+/**
+ * SequenceListResponse
+ *
+ * One page of the review queue and the total number of matching sequences.
+ */
+export type SequenceListResponse = {
+    /**
+     * Items
+     */
+    items: Array<SequenceSummary>;
+    /**
+     * Total
+     */
+    total: number;
+};
+
+/**
  * SequenceStatus
  *
  * State of one lead's three-email sequence in the review flow (ARCHITECTURE 6.1b).
  */
 export type SequenceStatus = 'generating' | 'ready' | 'needs_attention' | 'approved' | 'rejected';
+
+/**
+ * SequenceSummary
+ *
+ * One row of the review queue.
+ */
+export type SequenceSummary = {
+    /**
+     * Campaign Id
+     */
+    campaign_id: string;
+    /**
+     * Campaign Name
+     */
+    campaign_name: string;
+    /**
+     * Company Name
+     */
+    company_name: string | null;
+    /**
+     * Failure Count
+     */
+    failure_count: number;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Lead Name
+     */
+    lead_name: string;
+    /**
+     * Lead Title
+     */
+    lead_title: string | null;
+    status: SequenceStatus;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+    /**
+     * Warning Count
+     */
+    warning_count: number;
+};
 
 /**
  * SessionUserResponse
@@ -3690,6 +3932,13 @@ export type ValidationErrorResponse = {
      */
     detail: Array<ValidationErrorItem>;
 };
+
+/**
+ * ValidatorCheck
+ *
+ * The nine automatic checks every draft passes before review (Q-CONTENT-09), in order.
+ */
+export type ValidatorCheck = 'required_sections' | 'length_limits' | 'no_placeholders' | 'lead_identity' | 'supported_claims' | 'offerings_and_banned_phrases' | 'no_links_or_attachments' | 'formatting' | 'opt_out_and_eligibility';
 
 /**
  * VoiceResponse
@@ -7682,6 +7931,368 @@ export type UpdateSegmentSegmentsSegmentIdPatchResponses = {
 };
 
 export type UpdateSegmentSegmentsSegmentIdPatchResponse = UpdateSegmentSegmentsSegmentIdPatchResponses[keyof UpdateSegmentSegmentsSegmentIdPatchResponses];
+
+export type ListSequencesSequencesGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Campaign Id
+         */
+        campaign_id?: string | null;
+        /**
+         * Status
+         */
+        status?: SequenceStatus | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+    };
+    url: '/sequences';
+};
+
+export type ListSequencesSequencesGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type ListSequencesSequencesGetError = ListSequencesSequencesGetErrors[keyof ListSequencesSequencesGetErrors];
+
+export type ListSequencesSequencesGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: SequenceListResponse;
+};
+
+export type ListSequencesSequencesGetResponse = ListSequencesSequencesGetResponses[keyof ListSequencesSequencesGetResponses];
+
+export type BulkApproveSequencesBulkApprovePostData = {
+    body: BulkApproveRequest;
+    path?: never;
+    query?: never;
+    url: '/sequences/bulk-approve';
+};
+
+export type BulkApproveSequencesBulkApprovePostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type BulkApproveSequencesBulkApprovePostError = BulkApproveSequencesBulkApprovePostErrors[keyof BulkApproveSequencesBulkApprovePostErrors];
+
+export type BulkApproveSequencesBulkApprovePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: BulkApproveResponse;
+};
+
+export type BulkApproveSequencesBulkApprovePostResponse = BulkApproveSequencesBulkApprovePostResponses[keyof BulkApproveSequencesBulkApprovePostResponses];
+
+export type GetSequenceSequencesSequenceIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Sequence Id
+         */
+        sequence_id: string;
+    };
+    query?: never;
+    url: '/sequences/{sequence_id}';
+};
+
+export type GetSequenceSequencesSequenceIdGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * No such sequence, or another rep's.
+     */
+    404: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type GetSequenceSequencesSequenceIdGetError = GetSequenceSequencesSequenceIdGetErrors[keyof GetSequenceSequencesSequenceIdGetErrors];
+
+export type GetSequenceSequencesSequenceIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: SequenceDetail;
+};
+
+export type GetSequenceSequencesSequenceIdGetResponse = GetSequenceSequencesSequenceIdGetResponses[keyof GetSequenceSequencesSequenceIdGetResponses];
+
+export type ApproveSequenceSequencesSequenceIdApprovePostData = {
+    body?: never;
+    path: {
+        /**
+         * Sequence Id
+         */
+        sequence_id: string;
+    };
+    query?: never;
+    url: '/sequences/{sequence_id}/approve';
+};
+
+export type ApproveSequenceSequencesSequenceIdApprovePostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such sequence, or another rep's.
+     */
+    404: unknown;
+    /**
+     * The sequence is not in a state this action needs.
+     */
+    409: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type ApproveSequenceSequencesSequenceIdApprovePostError = ApproveSequenceSequencesSequenceIdApprovePostErrors[keyof ApproveSequenceSequencesSequenceIdApprovePostErrors];
+
+export type ApproveSequenceSequencesSequenceIdApprovePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: SequenceDetail;
+};
+
+export type ApproveSequenceSequencesSequenceIdApprovePostResponse = ApproveSequenceSequencesSequenceIdApprovePostResponses[keyof ApproveSequenceSequencesSequenceIdApprovePostResponses];
+
+export type EditEmailSequencesSequenceIdEmailsStepPatchData = {
+    body: EditEmailRequest;
+    path: {
+        /**
+         * Sequence Id
+         */
+        sequence_id: string;
+        /**
+         * Step
+         */
+        step: number;
+    };
+    query?: never;
+    url: '/sequences/{sequence_id}/emails/{step}';
+};
+
+export type EditEmailSequencesSequenceIdEmailsStepPatchErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such sequence, or another rep's.
+     */
+    404: unknown;
+    /**
+     * The sequence is not in a state this action needs.
+     */
+    409: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type EditEmailSequencesSequenceIdEmailsStepPatchError = EditEmailSequencesSequenceIdEmailsStepPatchErrors[keyof EditEmailSequencesSequenceIdEmailsStepPatchErrors];
+
+export type EditEmailSequencesSequenceIdEmailsStepPatchResponses = {
+    /**
+     * Successful Response
+     */
+    200: SequenceDetail;
+};
+
+export type EditEmailSequencesSequenceIdEmailsStepPatchResponse = EditEmailSequencesSequenceIdEmailsStepPatchResponses[keyof EditEmailSequencesSequenceIdEmailsStepPatchResponses];
+
+export type RegenerateSequenceSequencesSequenceIdRegeneratePostData = {
+    /**
+     * Body
+     */
+    body?: RegenerateRequest | null;
+    path: {
+        /**
+         * Sequence Id
+         */
+        sequence_id: string;
+    };
+    query?: never;
+    url: '/sequences/{sequence_id}/regenerate';
+};
+
+export type RegenerateSequenceSequencesSequenceIdRegeneratePostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such sequence, or another rep's.
+     */
+    404: unknown;
+    /**
+     * The sequence is not in a state this action needs.
+     */
+    409: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type RegenerateSequenceSequencesSequenceIdRegeneratePostError = RegenerateSequenceSequencesSequenceIdRegeneratePostErrors[keyof RegenerateSequenceSequencesSequenceIdRegeneratePostErrors];
+
+export type RegenerateSequenceSequencesSequenceIdRegeneratePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: SequenceDetail;
+};
+
+export type RegenerateSequenceSequencesSequenceIdRegeneratePostResponse = RegenerateSequenceSequencesSequenceIdRegeneratePostResponses[keyof RegenerateSequenceSequencesSequenceIdRegeneratePostResponses];
+
+export type RejectSequenceSequencesSequenceIdRejectPostData = {
+    body?: never;
+    path: {
+        /**
+         * Sequence Id
+         */
+        sequence_id: string;
+    };
+    query?: never;
+    url: '/sequences/{sequence_id}/reject';
+};
+
+export type RejectSequenceSequencesSequenceIdRejectPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such sequence, or another rep's.
+     */
+    404: unknown;
+    /**
+     * The sequence is not in a state this action needs.
+     */
+    409: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type RejectSequenceSequencesSequenceIdRejectPostError = RejectSequenceSequencesSequenceIdRejectPostErrors[keyof RejectSequenceSequencesSequenceIdRejectPostErrors];
+
+export type RejectSequenceSequencesSequenceIdRejectPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: SequenceDetail;
+};
+
+export type RejectSequenceSequencesSequenceIdRejectPostResponse = RejectSequenceSequencesSequenceIdRejectPostResponses[keyof RejectSequenceSequencesSequenceIdRejectPostResponses];
+
+export type UndoApprovalSequencesSequenceIdUndoApprovalPostData = {
+    body?: never;
+    path: {
+        /**
+         * Sequence Id
+         */
+        sequence_id: string;
+    };
+    query?: never;
+    url: '/sequences/{sequence_id}/undo-approval';
+};
+
+export type UndoApprovalSequencesSequenceIdUndoApprovalPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such sequence, or another rep's.
+     */
+    404: unknown;
+    /**
+     * The sequence is not in a state this action needs.
+     */
+    409: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type UndoApprovalSequencesSequenceIdUndoApprovalPostError = UndoApprovalSequencesSequenceIdUndoApprovalPostErrors[keyof UndoApprovalSequencesSequenceIdUndoApprovalPostErrors];
+
+export type UndoApprovalSequencesSequenceIdUndoApprovalPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: SequenceDetail;
+};
+
+export type UndoApprovalSequencesSequenceIdUndoApprovalPostResponse = UndoApprovalSequencesSequenceIdUndoApprovalPostResponses[keyof UndoApprovalSequencesSequenceIdUndoApprovalPostResponses];
 
 export type ListSourceProfilesSourceProfilesGetData = {
     body?: never;

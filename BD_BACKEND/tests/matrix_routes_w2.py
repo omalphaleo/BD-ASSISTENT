@@ -14,5 +14,14 @@ W2_EXPECTED_ROUTES: dict[tuple[str, str], str] = {
     ("GET", "/campaigns"): "view_campaigns",
     ("GET", "/campaigns/{campaign_id}"): "view_campaigns",
     ("GET", "/campaigns/{campaign_id}/leads"): "view_campaigns",  # M4-B3
-    # M4-B4 adds its review routes here.
+    # M4-B4: reading is for every role (a rep sees own, others read-only); editing and
+    # regenerating need edit_draft, the approval actions approve_draft (both reps only).
+    ("GET", "/sequences"): "view_campaigns",
+    ("GET", "/sequences/{sequence_id}"): "view_campaigns",
+    ("PATCH", "/sequences/{sequence_id}/emails/{step}"): "edit_draft",
+    ("POST", "/sequences/{sequence_id}/regenerate"): "edit_draft",
+    ("POST", "/sequences/{sequence_id}/approve"): "approve_draft",
+    ("POST", "/sequences/{sequence_id}/reject"): "approve_draft",
+    ("POST", "/sequences/{sequence_id}/undo-approval"): "approve_draft",
+    ("POST", "/sequences/bulk-approve"): "approve_draft",
 }

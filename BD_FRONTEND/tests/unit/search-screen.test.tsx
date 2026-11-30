@@ -5,7 +5,8 @@
  * states, paging and sorting calls, the filter panel and chips, row rendering (badges, the exact
  * lead link, hostile text shown as text), selection, "select all matching" and the disabled
  * "Add to campaign" button. The generated API client is faked, so no request is sent, and every
- * lead below is synthetic.
+ * lead below is synthetic. "Add to campaign" is enabled by M4-B2 and hands the selection to the
+ * campaign wizard (see the tests at the end of the selection group).
  */
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -14,11 +15,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import SearchScreen from "@/components/search/SearchScreen";
 
 // Stand-ins created with vi.hoisted so the vi.mock factory below can use them.
-const { searchMock, optionsMock, listSegmentsMock } = vi.hoisted(() => ({
+const { searchMock, optionsMock, listSegmentsMock, pushMock } = vi.hoisted(() => ({
   searchMock: vi.fn(),
   optionsMock: vi.fn(),
   listSegmentsMock: vi.fn(),
+  pushMock: vi.fn(),
 }));
+
+// "Add to campaign" opens the wizard through the router.
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: pushMock }) }));
+// Only a rep sees "Add to campaign"; the role is switchable for the tests below.
+const auth = vi.hoisted(() => ({ role: "rep" }));
+vi.mock("@/lib/auth-context", () => ({ useCurrentUser: () => ({ role: auth.role }) }));
 
 // The screen also mounts the segments panel (M3-A4); here it only needs to see an empty list.
 // Segment behaviour is tested in search-segments.test.tsx.
@@ -207,10 +215,57 @@ describe("SearchScreen", () => {
     await userEvent.click(screen.getByRole("button", { name: "Select all 120 matching" }));
     expect(screen.getByRole("status")).toHaveTextContent("120 selected");
     expect(screen.getByRole("checkbox", { name: "Select First1 Last" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Add to campaign" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Add to campaign" })).toBeEnabled();
 
     await userEvent.click(screen.getByRole("button", { name: "Clear selection" }));
     expect(screen.getByRole("status")).toHaveTextContent("0 selected");
+  });
+
+  it("Add to campaign passes the applied filters and the ticked ids to the wizard", async () => {
+    searchMock.mockResolvedValue(answer([row("1"), row("2")], 2));
+    pushMock.mockReset();
+    window.sessionStorage.clear();
+    render(<SearchScreen />);
+    await screen.findByRole("link", { name: "First1 Last" });
+    await userEvent.click(screen.getByRole("checkbox", { name: "Select First2 Last" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add to campaign" }));
+
+    expect(pushMock).toHaveBeenCalledWith("/campaigns/new");
+    expect(JSON.parse(window.sessionStorage.getItem("alphaleo.campaign-handoff") ?? "null")).toEqual({
+      filters: {},
+      personIds: ["2"],
+      count: 1,
+    });
+  });
+
+  it("Add to campaign with 'select all matching' passes the filters and no ids", async () => {
+    searchMock.mockResolvedValue(answer([row("1"), row("2")], 120));
+    pushMock.mockReset();
+    window.sessionStorage.clear();
+    render(<SearchScreen />);
+    await screen.findByRole("link", { name: "First1 Last" });
+    await userEvent.click(screen.getByRole("checkbox", { name: "Select all leads on this page" }));
+    await userEvent.click(screen.getByRole("button", { name: "Select all 120 matching" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add to campaign" }));
+
+    expect(pushMock).toHaveBeenCalledWith("/campaigns/new");
+    expect(JSON.parse(window.sessionStorage.getItem("alphaleo.campaign-handoff") ?? "null")).toEqual({
+      filters: {},
+      personIds: null,
+      count: 120,
+    });
+  });
+
+  it("hides Add to campaign for an admin and a manager: only a rep creates campaigns", async () => {
+    searchMock.mockResolvedValue(answer([row("1")]));
+    for (const role of ["admin", "manager"]) {
+      auth.role = role;
+      const { unmount } = render(<SearchScreen />);
+      await screen.findByRole("link", { name: "First1 Last" });
+      expect(screen.queryByRole("button", { name: "Add to campaign" })).not.toBeInTheDocument();
+      unmount();
+    }
+    auth.role = "rep";
   });
 
   it("applying new filters clears the selection", async () => {

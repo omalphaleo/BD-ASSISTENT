@@ -22,7 +22,11 @@ from app.campaigns.schemas import (
     CampaignListResponse,
     CampaignResponse,
 )
-from app.campaigns.selection import InvalidSegmentFiltersError, TooManyLeadsError
+from app.campaigns.selection import (
+    InvalidSegmentFiltersError,
+    NoSelectedLeadsFoundError,
+    TooManyLeadsError,
+)
 from app.campaigns.services import (
     CampaignNotDraftError,
     CampaignNotFoundError,
@@ -44,6 +48,7 @@ CAMPAIGN_NOT_FOUND = "Campaign not found"
 SEGMENT_NOT_FOUND = "Segment not found"
 SEGMENT_FILTERS_INVALID = "The segment's saved filters are no longer valid"
 TOO_MANY_LEADS = "Too many leads for one campaign; narrow the selection"
+NO_SELECTED_LEADS = "None of the selected leads were found"
 INVALID_TARGET_DATE = "The target date cannot be in the past"
 NOT_A_DRAFT = "The campaign was already submitted"
 NO_ELIGIBLE_LEADS = "The campaign has no eligible leads"
@@ -95,6 +100,8 @@ def create_campaign(body: CampaignCreate, request: Request, author: Author, db: 
         return _error(UNPROCESSABLE, INVALID_TARGET_DATE)
     except TooManyLeadsError:
         return _error(UNPROCESSABLE, TOO_MANY_LEADS)
+    except NoSelectedLeadsFoundError:
+        return _error(UNPROCESSABLE, NO_SELECTED_LEADS)
 
 
 @router.post(

@@ -1,0 +1,703 @@
+"""Review of drafted sequences: view, edit, regenerate, approve, reject, undo, bulk approve (M4-B4).
+
+Needed because the rep is the human gate between AI drafts and anything that could ever be sent
+(D-090, D-091). Every rule lives here and is re-checked on each call: the owner alone changes a
+sequence (a manager or admin only reads), an edit carries AI sections only and the final text is
+always rebuilt by the drafting engine's composer (never concatenated here), every edit is
+re-validated, and a failed check blocks approval. The engine is reached only through the
+contract (`DraftingEngine`); the routes in review_api.py are thin wrappers. In M4 "approved" is
+the end of the line: nothing is queued or sent (M5 adds that, and must then refuse an undo once a
+message of the sequence has been sent).
+"""
+
+import uuid
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import Session
+
+from app.ai.contracts import DraftedEmail, DraftingEngine, ValidationRequest
+from app.audit.services import AuditAction, record
+from app.campaigns.drafting import (
+    STEPS,
+    build_lead_facts,
+    build_rep_signature,
+    worst_status,
+)
+from app.campaigns.models import (
+    Campaign,
+    CampaignLead,
+    CampaignStatus,
+    CheckStatus,
+    DraftValidationStatus,
+    EmailDraft,
+    EmailSequence,
+    SequenceStatus,
+    ValidationResult,
+    ValidatorCheck,
+)
+from app.campaigns.review_schemas import (
+    BulkApproveResponse,
+    BulkSkip,
+    BulkSkipReason,
+    CheckResultResponse,
+    EmailDetail,
+    GuidanceResponse,
+    SequenceDetail,
+    SequenceListResponse,
+    SequenceSummary,
+)
+from app.campaigns.services import can_view_campaign
+from app.core.clock import now
+from app.core.models import User, UserRole
+from app.core.permissions import is_owner, require_owner
+from app.leads.models import Company, Person
+
+# Queues the draft job again with the rep's feedback (campaigns.tasks.queue_draft_sequences).
+RegenerateQueue = Callable[[Sequence[uuid.UUID], str | None], int]
+
+# A sequence the rep can still work on: edit, regenerate, approve or reject.
+REVIEWABLE = (SequenceStatus.READY, SequenceStatus.NEEDS_ATTENTION)
+# Sequences that still need a decision; the campaign is approved when none is left (D-090).
+UNDECIDED = (SequenceStatus.GENERATING, *REVIEWABLE)
+CHECK_ORDER = {check: index for index, check in enumerate(ValidatorCheck)}
+
+
+class SequenceNotFoundError(Exception):
+    """No such sequence, or it belongs to another rep's campaign."""
+
+
+class DraftNotFoundError(Exception):
+    """The sequence has no draft for that step (for example it needed attention without drafts)."""
+
+
+class SequenceNotReviewableError(Exception):
+    """The sequence is not in a state the action needs (for example it is still generating)."""
+
+
+class ApprovalBlockedError(Exception):
+    """A check failed, so the sequence cannot be approved until it is fixed or regenerated."""
+
+
+class NotApprovedError(Exception):
+    """Undo was asked for a sequence that is not approved."""
+
+
+class SectionNotEditableError(Exception):
+    """The request named a fixed or unknown section; only AI sections can be edited."""
+
+
+@dataclass(slots=True)
+class _Context:
+    """A sequence with everything the review needs to know about it."""
+
+    sequence: EmailSequence
+    campaign: Campaign
+    person: Person
+    company: Company | None
+    owner: User
+
+
+# --------------------------------------------------------------------------- loading
+
+
+def _load(db: Session, actor: User, sequence_id: uuid.UUID, *, lock: bool = False) -> _Context:
+    """Load a sequence the actor may see.
+
+    Args:
+        db: Open session.
+        actor: The signed-in user.
+        sequence_id: The sequence to load.
+        lock: Take a row lock on the sequence (used by every write).
+
+    Raises:
+        SequenceNotFoundError: No such sequence, or it is another rep's.
+    """
+    stmt = select(EmailSequence).where(EmailSequence.id == sequence_id)
+    sequence = db.scalars(stmt.with_for_update() if lock else stmt).one_or_none()
+    lead = db.get(CampaignLead, sequence.campaign_lead_id) if sequence else None
+    campaign = db.get(Campaign, lead.campaign_id) if lead else None
+    if sequence is None or lead is None or campaign is None:
+        raise SequenceNotFoundError
+    if not can_view_campaign(actor, campaign):
+        raise SequenceNotFoundError
+    person = db.get(Person, lead.person_id)
+    owner = db.get(User, campaign.owner_id)
+    if person is None or owner is None:  # cannot happen: both foreign keys are enforced
+        raise SequenceNotFoundError
+    company = db.get(Company, person.company_id) if person.company_id else None
+    return _Context(sequence, campaign, person, company, owner)
+
+
+def _drafts(db: Session, sequence: EmailSequence) -> list[EmailDraft]:
+    """The sequence's drafts in step order."""
+    drafts = db.scalars(select(EmailDraft).where(EmailDraft.sequence_id == sequence.id)).all()
+    return sorted(drafts, key=lambda draft: STEPS.index(draft.step))
+
+
+def _draft_for(db: Session, sequence: EmailSequence, step: int) -> EmailDraft:
+    """The draft of step 1 to 3.
+
+    Raises:
+        DraftNotFoundError: The step is out of range or the sequence has no such draft.
+    """
+    if not 1 <= step <= len(STEPS):
+        raise DraftNotFoundError
+    draft = db.scalars(
+        select(EmailDraft).where(
+            EmailDraft.sequence_id == sequence.id, EmailDraft.step == STEPS[step - 1]
+        )
+    ).one_or_none()
+    if draft is None:
+        raise DraftNotFoundError
+    return draft
+
+
+# --------------------------------------------------------------------------- views
+
+
+def _summary(ctx: _Context, drafts: Sequence[EmailDraft]) -> SequenceSummary:
+    """The queue row of a sequence, with its warning and failure counts."""
+    statuses = [draft.validation_status for draft in drafts]
+    return SequenceSummary(
+        id=ctx.sequence.id,
+        campaign_id=ctx.campaign.id,
+        campaign_name=ctx.campaign.name,
+        status=ctx.sequence.status,
+        lead_name=f"{ctx.person.first_name} {ctx.person.last_name or ''}".strip(),
+        lead_title=ctx.person.title,
+        company_name=ctx.company.name if ctx.company else None,
+        warning_count=statuses.count(DraftValidationStatus.WARNING),
+        failure_count=statuses.count(DraftValidationStatus.FAILED),
+        updated_at=ctx.sequence.updated_at,
+    )
+
+
+def _detail(db: Session, ctx: _Context) -> SequenceDetail:
+    """The whole sequence as the review screen shows it."""
+    drafts = _drafts(db, ctx.sequence)
+    results = db.scalars(
+        select(ValidationResult).where(ValidationResult.draft_id.in_([d.id for d in drafts]))
+    ).all()
+    emails = [
+        EmailDetail(
+            step=STEPS.index(draft.step) + 1,
+            subject=draft.subject,
+            body=draft.body or "",
+            ai_sections={str(k): str(v) for k, v in dict(draft.ai_sections).items()},
+            validation_status=draft.validation_status,
+            checks=[
+                CheckResultResponse(check=r.check_id, status=r.status, message=r.message)
+                for r in sorted(results, key=lambda r: CHECK_ORDER[r.check_id])
+                if r.draft_id == draft.id
+            ],
+            has_history=bool(draft.edit_history),
+        )
+        for draft in drafts
+    ]
+    guidance = ctx.sequence.guidance
+    return SequenceDetail(
+        summary=_summary(ctx, drafts),
+        emails=emails,
+        guidance=GuidanceResponse(
+            voice_tone=guidance.get("voice_tone"),
+            size_profile=guidance.get("size_profile"),
+            industry_profile=guidance.get("industry_profile"),
+        )
+        if isinstance(guidance, dict)
+        else None,
+    )
+
+
+def get_sequence(db: Session, actor: User, sequence_id: uuid.UUID) -> SequenceDetail:
+    """Return one sequence for review (the owner, or read-only for a manager or admin).
+
+    Raises:
+        SequenceNotFoundError: No such sequence, or it is another rep's.
+    """
+    return _detail(db, _load(db, actor, sequence_id))
+
+
+def list_sequences(
+    db: Session,
+    actor: User,
+    *,
+    campaign_id: uuid.UUID | None,
+    status: SequenceStatus | None,
+    limit: int,
+    offset: int,
+) -> SequenceListResponse:
+    """One page of the review queue: a rep's own sequences, or all of them for a manager or admin.
+
+    Args:
+        db: Open session.
+        actor: The signed-in user.
+        campaign_id: Only this campaign's sequences, or None for all.
+        status: Only sequences in this status, or None for all.
+        limit: Page size.
+        offset: Rows to skip.
+    """
+    conditions = []
+    if actor.role not in (UserRole.MANAGER, UserRole.ADMIN):
+        conditions.append(Campaign.owner_id == actor.id)
+    if campaign_id is not None:
+        conditions.append(Campaign.id == campaign_id)
+    if status is not None:
+        conditions.append(EmailSequence.status == status)
+    base = (
+        select(EmailSequence, Campaign, Person, Company)
+        .join(CampaignLead, CampaignLead.id == EmailSequence.campaign_lead_id)
+        .join(Campaign, Campaign.id == CampaignLead.campaign_id)
+        .join(Person, Person.id == CampaignLead.person_id)
+        .outerjoin(Company, Company.id == Person.company_id)
+        .where(*conditions)
+    )
+    total = db.scalar(select(func.count()).select_from(base.subquery())) or 0
+    rows = db.execute(
+        base.order_by(Person.last_name, Person.first_name, EmailSequence.id)
+        .limit(limit)
+        .offset(offset)
+    ).all()
+    drafts_by_sequence: dict[uuid.UUID, list[EmailDraft]] = {}
+    if rows:
+        page_ids = [sequence.id for sequence, *_ in rows]
+        for draft in db.scalars(select(EmailDraft).where(EmailDraft.sequence_id.in_(page_ids))):
+            drafts_by_sequence.setdefault(draft.sequence_id, []).append(draft)
+    items = [
+        _summary(
+            _Context(sequence, campaign, person, company, actor),
+            drafts_by_sequence.get(sequence.id, []),
+        )
+        for sequence, campaign, person, company in rows
+    ]
+    return SequenceListResponse(items=items, total=total)
+
+
+# --------------------------------------------------------------------------- validation
+
+
+def _validate_draft(
+    db: Session, engine: DraftingEngine, ctx: _Context, draft: EmailDraft
+) -> DraftValidationStatus:
+    """Run the nine checks on a stored draft and store the new results; return its status.
+
+    The old results of the draft are replaced, so the screen never shows a stale check.
+    """
+    email = DraftedEmail(
+        step=STEPS.index(draft.step) + 1,
+        subject=draft.subject or "",
+        ai_sections={str(k): str(v) for k, v in dict(draft.ai_sections).items()},
+        body=draft.body or "",
+    )
+    return _store_outcomes(db, engine, ctx, draft, email)
+
+
+def _store_outcomes(
+    db: Session, engine: DraftingEngine, ctx: _Context, draft: EmailDraft, email: DraftedEmail
+) -> DraftValidationStatus:
+    """Validate the email through the engine and replace the draft's stored results."""
+    allowed_ids = tuple(uuid.UUID(item) for item in (ctx.sequence.knowledge_item_ids or []))
+    outcomes = engine.validate_email(
+        db,
+        ValidationRequest(
+            draft=email,
+            lead=build_lead_facts(ctx.person, ctx.company),
+            allowed_knowledge_item_ids=allowed_ids,
+            person_id=ctx.person.id,
+        ),
+    )
+    db.execute(delete(ValidationResult).where(ValidationResult.draft_id == draft.id))
+    db.add_all(
+        ValidationResult(
+            draft_id=draft.id,
+            check_id=ValidatorCheck(outcome.check.value),
+            status=CheckStatus(outcome.status.value),
+            message=outcome.message,
+        )
+        for outcome in outcomes
+    )
+    draft.validation_status = worst_status(outcomes)
+    return draft.validation_status
+
+
+def _sync_status(sequence: EmailSequence, drafts: Sequence[EmailDraft]) -> None:
+    """Ready when no draft failed, otherwise needs attention (a failed check blocks approval)."""
+    failed = any(d.validation_status is DraftValidationStatus.FAILED for d in drafts)
+    sequence.status = SequenceStatus.NEEDS_ATTENTION if failed else SequenceStatus.READY
+
+
+def _finish_campaign_if_decided(db: Session, campaign: Campaign) -> None:
+    """Move the campaign to approved once every sequence is approved or rejected (D-090).
+
+    A campaign whose sequences were all rejected stays in review: nothing was approved.
+    """
+    if campaign.status is not CampaignStatus.AWAITING_REVIEW:
+        return
+    counts = dict(
+        db.execute(
+            select(EmailSequence.status, func.count())
+            .join(CampaignLead, CampaignLead.id == EmailSequence.campaign_lead_id)
+            .where(CampaignLead.campaign_id == campaign.id)
+            .group_by(EmailSequence.status)
+        ).all()
+    )
+    if any(counts.get(status, 0) for status in UNDECIDED):
+        return
+    if counts.get(SequenceStatus.APPROVED, 0):
+        campaign.status = CampaignStatus.APPROVED
+
+
+def _require_reviewable(ctx: _Context, actor: User) -> None:
+    """The actor must own the campaign and the sequence must still be open for review.
+
+    Raises:
+        PermissionDeniedError: A manager or admin (read-only) or another user.
+        SequenceNotReviewableError: The sequence is generating, approved or rejected.
+    """
+    require_owner(actor, ctx.campaign.owner_id)
+    if ctx.sequence.status not in REVIEWABLE:
+        raise SequenceNotReviewableError
+
+
+# --------------------------------------------------------------------------- actions
+
+
+def edit_email(
+    db: Session,
+    actor: User,
+    sequence_id: uuid.UUID,
+    step: int,
+    ai_sections: dict[str, str],
+    engine: DraftingEngine,
+    *,
+    ip_address: str | None = None,
+) -> SequenceDetail:
+    """Change the AI sections of one email; the engine rebuilds the text and the checks re-run.
+
+    The request carries AI sections only. The final text always comes from the engine's
+    composer (`render_email`), which refuses a fixed or unknown section, so a crafted request
+    cannot alter a fixed part. The earlier text of every changed section is kept in the draft's
+    edit history. Commits on success.
+
+    Args:
+        db: Open session.
+        actor: The campaign's owner.
+        sequence_id: The sequence being edited.
+        step: 1 for the first email, 2 and 3 for the follow-ups.
+        ai_sections: The sections to change, by name; others keep their text.
+        engine: The drafting engine (the real one via wiring, a fake in tests).
+        ip_address: Client address for the audit event, if known.
+
+    Raises:
+        SequenceNotFoundError: No such sequence, or it is another rep's.
+        PermissionDeniedError: A manager or admin may not edit.
+        SequenceNotReviewableError: The sequence is generating, approved or rejected.
+        DraftNotFoundError: The sequence has no draft for that step.
+        SectionNotEditableError: A section is fixed or unknown for that email.
+    """
+    ctx = _load(db, actor, sequence_id, lock=True)
+    _require_reviewable(ctx, actor)
+    draft = _draft_for(db, ctx.sequence, step)
+    previous = {str(k): str(v) for k, v in dict(draft.ai_sections).items()}
+    try:
+        rendered = engine.render_email(
+            db,
+            step,
+            {**previous, **ai_sections},
+            build_lead_facts(ctx.person, ctx.company),
+            build_rep_signature(ctx.owner),
+        )
+    except ValueError as error:
+        raise SectionNotEditableError from error
+    changed = sorted(
+        name for name, text in rendered.ai_sections.items() if previous.get(name) != text
+    )
+    if not changed:  # nothing differs after trimming: no write, no history, no audit
+        return _detail(db, ctx)
+
+    draft.ai_sections = dict(rendered.ai_sections)
+    draft.subject = rendered.subject or None
+    draft.body = rendered.body
+    draft.edit_history = [
+        *draft.edit_history,  # type: ignore[misc]  # JSONB list of earlier entries
+        {
+            "kind": "edited",
+            "at": now().isoformat(),
+            "by": str(actor.id),
+            "previous": {name: previous.get(name, "") for name in changed},
+        },
+    ]
+    status = _store_outcomes(db, engine, ctx, draft, rendered)
+    _sync_status(ctx.sequence, _drafts(db, ctx.sequence))
+    record(
+        db,
+        action=AuditAction.SEQUENCE_EDITED,
+        actor_user_id=actor.id,
+        object_type="email_sequence",
+        object_id=str(ctx.sequence.id),
+        summary={"step": step, "sections_changed": len(changed), "validation_status": status.value},
+        ip_address=ip_address,
+    )
+    db.commit()
+    return _detail(db, ctx)
+
+
+def _approve(db: Session, engine: DraftingEngine, ctx: _Context) -> DraftValidationStatus:
+    """Re-check every draft and approve the sequence when none failed.
+
+    Validation runs again at approval time (D-091), which also re-runs check 9, so a lead who
+    opted out since drafting blocks the approval. The new results are stored either way.
+
+    Returns:
+        The worst status found. FAILED means nothing was approved and the sequence now needs
+        attention; PASSED or WARNING means it is approved.
+    """
+    drafts = _drafts(db, ctx.sequence)
+    statuses = [_validate_draft(db, engine, ctx, draft) for draft in drafts]
+    worst = (
+        DraftValidationStatus.FAILED
+        if DraftValidationStatus.FAILED in statuses
+        else DraftValidationStatus.WARNING
+        if DraftValidationStatus.WARNING in statuses
+        else DraftValidationStatus.PASSED
+    )
+    if worst is DraftValidationStatus.FAILED:
+        ctx.sequence.status = SequenceStatus.NEEDS_ATTENTION
+    else:
+        ctx.sequence.status = SequenceStatus.APPROVED
+        _finish_campaign_if_decided(db, ctx.campaign)
+    return worst
+
+
+def approve_sequence(
+    db: Session,
+    actor: User,
+    sequence_id: uuid.UUID,
+    engine: DraftingEngine,
+    *,
+    ip_address: str | None = None,
+) -> SequenceDetail:
+    """Approve one sequence after re-checking it; a failed check blocks the approval (D-091).
+
+    Raises:
+        SequenceNotFoundError: No such sequence, or it is another rep's.
+        PermissionDeniedError: A manager or admin may not approve.
+        SequenceNotReviewableError: The sequence is generating, approved or rejected.
+        ApprovalBlockedError: It needs attention, or the re-check found a failed check (the
+            new results are saved so the screen shows them).
+    """
+    ctx = _load(db, actor, sequence_id, lock=True)
+    _require_reviewable(ctx, actor)
+    if ctx.sequence.status is SequenceStatus.NEEDS_ATTENTION:
+        raise ApprovalBlockedError
+    if _approve(db, engine, ctx) is DraftValidationStatus.FAILED:
+        db.commit()  # keep the fresh results and the new status, then refuse
+        raise ApprovalBlockedError
+    record(
+        db,
+        action=AuditAction.SEQUENCE_APPROVED,
+        actor_user_id=actor.id,
+        object_type="email_sequence",
+        object_id=str(ctx.sequence.id),
+        ip_address=ip_address,
+    )
+    db.commit()
+    return _detail(db, ctx)
+
+
+def bulk_approve(
+    db: Session,
+    actor: User,
+    sequence_ids: Sequence[uuid.UUID],
+    engine: DraftingEngine,
+    *,
+    ip_address: str | None = None,
+) -> BulkApproveResponse:
+    """Approve the clean sequences among those listed; leave every other one for one-by-one review.
+
+    Only a sequence the actor owns, that is Ready and whose drafts all passed with no warning
+    or failure, is approved, and only if the re-check at approval time is clean too (D-091).
+    The rep chose the ids after seeing the list; the server still decides which are eligible.
+    One audit event holds the counts. Commits once.
+
+    Returns:
+        The approved ids and the skipped ones with the reason.
+    """
+    approved: list[uuid.UUID] = []
+    skipped: list[BulkSkip] = []
+    for sequence_id in dict.fromkeys(sequence_ids):  # in order, without repeats
+        reason = _bulk_approve_one(db, actor, sequence_id, engine)
+        if reason is None:
+            approved.append(sequence_id)
+        else:
+            skipped.append(BulkSkip(sequence_id=sequence_id, reason=reason))
+    record(
+        db,
+        action=AuditAction.SEQUENCE_BULK_APPROVED,
+        actor_user_id=actor.id,
+        object_type="email_sequence",
+        summary={"requested": len(approved) + len(skipped), "approved": len(approved)},
+        ip_address=ip_address,
+    )
+    db.commit()
+    return BulkApproveResponse(approved=approved, skipped=skipped)
+
+
+def _bulk_approve_one(
+    db: Session, actor: User, sequence_id: uuid.UUID, engine: DraftingEngine
+) -> BulkSkipReason | None:
+    """Approve one sequence for a bulk approval; return why it was skipped, or None if approved."""
+    try:
+        ctx = _load(db, actor, sequence_id, lock=True)
+    except SequenceNotFoundError:
+        return BulkSkipReason.NOT_FOUND
+    # A manager can see the sequence but it is never theirs to approve.
+    if not is_owner(actor, ctx.campaign.owner_id):
+        return BulkSkipReason.NOT_FOUND
+    if ctx.sequence.status is not SequenceStatus.READY:
+        return BulkSkipReason.NOT_READY
+    drafts = _drafts(db, ctx.sequence)
+    if len(drafts) != len(STEPS) or any(
+        d.validation_status is not DraftValidationStatus.PASSED for d in drafts
+    ):
+        return BulkSkipReason.HAS_WARNINGS_OR_FAILURES
+    if _approve(db, engine, ctx) is not DraftValidationStatus.PASSED:
+        # The re-check found a warning or failure: undo the approval, keep the fresh results.
+        if ctx.sequence.status is SequenceStatus.APPROVED:
+            ctx.sequence.status = SequenceStatus.READY
+            ctx.campaign.status = CampaignStatus.AWAITING_REVIEW
+        return BulkSkipReason.HAS_WARNINGS_OR_FAILURES
+    return None
+
+
+def reject_sequence(
+    db: Session, actor: User, sequence_id: uuid.UUID, *, ip_address: str | None = None
+) -> SequenceDetail:
+    """Reject a sequence that is Ready or Needs attention; nothing will be sent for that lead.
+
+    Raises:
+        SequenceNotFoundError: No such sequence, or it is another rep's.
+        PermissionDeniedError: A manager or admin may not reject.
+        SequenceNotReviewableError: The sequence is generating, approved or rejected.
+    """
+    ctx = _load(db, actor, sequence_id, lock=True)
+    _require_reviewable(ctx, actor)
+    ctx.sequence.status = SequenceStatus.REJECTED
+    _finish_campaign_if_decided(db, ctx.campaign)
+    record(
+        db,
+        action=AuditAction.SEQUENCE_REJECTED,
+        actor_user_id=actor.id,
+        object_type="email_sequence",
+        object_id=str(ctx.sequence.id),
+        ip_address=ip_address,
+    )
+    db.commit()
+    return _detail(db, ctx)
+
+
+def undo_approval(
+    db: Session, actor: User, sequence_id: uuid.UUID, *, ip_address: str | None = None
+) -> SequenceDetail:
+    """Take an approval back: the sequence is Ready again and the campaign is open for review.
+
+    Allowed while no message of the sequence has been sent; in M4 nothing is ever sent.
+    [planned M5] once messages exist, an undo must be refused after the first send.
+
+    Raises:
+        SequenceNotFoundError: No such sequence, or it is another rep's.
+        PermissionDeniedError: A manager or admin may not undo.
+        NotApprovedError: The sequence is not approved.
+    """
+    ctx = _load(db, actor, sequence_id, lock=True)
+    require_owner(actor, ctx.campaign.owner_id)
+    if ctx.sequence.status is not SequenceStatus.APPROVED:
+        raise NotApprovedError
+    ctx.sequence.status = SequenceStatus.READY
+    if ctx.campaign.status is CampaignStatus.APPROVED:
+        ctx.campaign.status = CampaignStatus.AWAITING_REVIEW
+    record(
+        db,
+        action=AuditAction.SEQUENCE_APPROVAL_UNDONE,
+        actor_user_id=actor.id,
+        object_type="email_sequence",
+        object_id=str(ctx.sequence.id),
+        ip_address=ip_address,
+    )
+    db.commit()
+    return _detail(db, ctx)
+
+
+def regenerate_sequence(
+    db: Session,
+    actor: User,
+    sequence_id: uuid.UUID,
+    feedback: str | None,
+    queue: RegenerateQueue,
+    *,
+    ip_address: str | None = None,
+) -> SequenceDetail:
+    """Write the sequence again: keep today's text in the history and queue a new draft job.
+
+    The sequence and its campaign go back to "generating"; the draft job (campaigns.drafting)
+    replaces the drafts, carries the edit history over and returns the campaign to awaiting
+    review when it is done. The jobs are queued after the commit, so a worker never meets a
+    state that is not saved; if queueing fails the sequence stays "generating" and the owner can
+    use the campaign's retry (which re-queues without the feedback).
+
+    Raises:
+        SequenceNotFoundError: No such sequence, or it is another rep's.
+        PermissionDeniedError: A manager or admin may not regenerate.
+        SequenceNotReviewableError: The sequence is generating, approved or rejected.
+    """
+    ctx = _load(db, actor, sequence_id, lock=True)
+    _require_reviewable(ctx, actor)
+    stamp = now().isoformat()
+    for draft in _drafts(db, ctx.sequence):
+        draft.edit_history = [
+            *draft.edit_history,  # type: ignore[misc]  # JSONB list of earlier entries
+            {
+                "kind": "regenerated",
+                "at": stamp,
+                "by": str(actor.id),
+                "previous": {
+                    "subject": draft.subject,
+                    "ai_sections": dict(draft.ai_sections),  # type: ignore[call-overload]
+                    "body": draft.body,
+                },
+            },
+        ]
+    ctx.sequence.status = SequenceStatus.GENERATING
+    ctx.campaign.status = CampaignStatus.GENERATING
+    record(
+        db,
+        action=AuditAction.SEQUENCE_REGENERATED,
+        actor_user_id=actor.id,
+        object_type="email_sequence",
+        object_id=str(ctx.sequence.id),
+        summary={"has_feedback": bool(feedback)},
+        ip_address=ip_address,
+    )
+    db.commit()
+    queue([ctx.sequence.id], feedback or None)
+    return _detail(db, ctx)
+
+
+__all__ = [
+    "ApprovalBlockedError",
+    "DraftNotFoundError",
+    "NotApprovedError",
+    "RegenerateQueue",
+    "SectionNotEditableError",
+    "SequenceNotFoundError",
+    "SequenceNotReviewableError",
+    "approve_sequence",
+    "bulk_approve",
+    "edit_email",
+    "get_sequence",
+    "list_sequences",
+    "reject_sequence",
+    "regenerate_sequence",
+    "undo_approval",
+]

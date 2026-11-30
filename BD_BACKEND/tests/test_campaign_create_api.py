@@ -159,6 +159,177 @@ def test_opted_out_lead_is_excluded_even_when_the_filter_hides_it(
     assert row.exclusion_reason == "opted_out"
 
 
+def _wizard_payload(person_ids: list[uuid.UUID | str]) -> dict[str, object]:
+    """Exactly the JSON the campaign wizard sends for leads ticked on the Leads page."""
+    return {
+        "name": "Pharma push",
+        "person_ids": [str(person_id) for person_id in person_ids],
+        "target_completion_date": None,
+    }
+
+
+def _stored_reasons(session: Session, campaign_id: str) -> dict[uuid.UUID, str | None]:
+    """The exclusion reason stored for each lead of a campaign (None = eligible)."""
+    rows = session.scalars(
+        select(CampaignLead).where(CampaignLead.campaign_id == uuid.UUID(campaign_id))
+    )
+    return {row.person_id: row.exclusion_reason for row in rows}
+
+
+def _campaign_count(session: Session) -> int:
+    """How many campaigns exist in total."""
+    return session.scalar(select(func.count()).select_from(Campaign)) or 0
+
+
+def test_wizard_payload_creates_a_campaign_with_the_same_eligibility_as_a_search(
+    db_session: Session, app: FastAPI, pool: dict[str, Person]
+) -> None:
+    """The wizard's exact payload (name, person_ids, null date) gives the filter path's result."""
+    client = _client(db_session, app, make_user(db_session))
+    by_filters = _create(client).json()
+
+    response = client.post(
+        CAMPAIGNS_URL, json=_wizard_payload([person.id for person in pool.values()])
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    assert (body["lead_count"], body["eligible_count"], body["excluded_count"]) == (4, 1, 3)
+    assert body["exclusions"] == [{"reason": r, "count": n} for r, n in POOL_EXCLUSIONS.items()]
+    assert body["target_completion_date"] is None
+    assert _stored_reasons(db_session, body["id"]) == _stored_reasons(db_session, by_filters["id"])
+
+
+def test_ticked_opted_out_and_ineligible_people_are_kept_as_excluded(
+    db_session: Session, app: FastAPI, pool: dict[str, Person]
+) -> None:
+    """Ticking only an eligible, an opted-out and a qualified lead keeps all three, with reasons."""
+    ticked = [pool["eligible"], pool["opted_out"], pool["qualified"]]
+
+    response = _client(db_session, app, make_user(db_session)).post(
+        CAMPAIGNS_URL, json=_wizard_payload([person.id for person in ticked])
+    )
+
+    assert response.status_code == 201
+    assert _stored_reasons(db_session, response.json()["id"]) == {
+        pool["eligible"].id: None,
+        pool["opted_out"].id: "opted_out",
+        pool["qualified"].id: "qualified_or_handed_off",
+    }
+
+
+def test_an_unknown_id_among_real_ones_is_ignored(
+    db_session: Session, app: FastAPI, pool: dict[str, Person]
+) -> None:
+    """A random id adds nobody: only the real lead is stored and the id is never echoed back."""
+    unknown = uuid.uuid4()
+
+    response = _client(db_session, app, make_user(db_session)).post(
+        CAMPAIGNS_URL, json=_wizard_payload([pool["eligible"].id, unknown])
+    )
+
+    assert response.status_code == 201
+    assert response.json()["lead_count"] == 1
+    assert str(unknown) not in response.text
+    assert db_session.scalar(select(func.count()).where(CampaignLead.person_id == unknown)) == 0
+
+
+def test_only_unknown_ids_create_no_campaign(db_session: Session, app: FastAPI) -> None:
+    """Ids that belong to nobody are refused with a fixed message and no campaign is saved."""
+    unknown = [uuid.uuid4(), uuid.uuid4()]
+    before = _campaign_count(db_session)
+
+    response = _client(db_session, app, make_user(db_session)).post(
+        CAMPAIGNS_URL, json=_wizard_payload(unknown)
+    )
+
+    assert response.status_code == 422
+    assert response.json() == {"detail": "None of the selected leads were found"}
+    assert all(str(person_id) not in response.text for person_id in unknown)
+    assert _campaign_count(db_session) == before
+
+
+def test_ids_of_other_records_cannot_be_used_to_reach_someone_elses_data(
+    db_session: Session, app: FastAPI, pool: dict[str, Person]
+) -> None:
+    """A tampered request naming another rep's campaign, lead row or user id creates nothing.
+
+    Those ids are not person ids, so they match nobody: no campaign is created, nothing of the
+    other rep's campaign changes and no lead data of theirs is returned.
+    """
+    other_rep = make_user(db_session)
+    other_campaign = make_campaign(db_session, owner=other_rep)
+    other_lead = make_campaign_lead(db_session, campaign=other_campaign, person=pool["eligible"])
+    before = _campaign_count(db_session)
+    leads_before = _stored_reasons(db_session, str(other_campaign.id))
+
+    response = _client(db_session, app, make_user(db_session)).post(
+        CAMPAIGNS_URL,
+        json=_wizard_payload([other_campaign.id, other_lead.id, other_rep.id]),
+    )
+
+    assert response.status_code == 422
+    assert _campaign_count(db_session) == before
+    assert _stored_reasons(db_session, str(other_campaign.id)) == leads_before
+
+
+def test_ticking_a_lead_that_another_rep_already_uses_stores_no_lead_data_in_the_answer(
+    db_session: Session, app: FastAPI, pool: dict[str, Person]
+) -> None:
+    """Leads are shared by every rep (D-001); the answer carries counts only, never lead data."""
+    make_campaign_lead(
+        db_session,
+        campaign=make_campaign(db_session, owner=make_user(db_session)),
+        person=pool["eligible"],
+    )
+
+    response = _client(db_session, app, make_user(db_session)).post(
+        CAMPAIGNS_URL, json=_wizard_payload([pool["eligible"].id])
+    )
+
+    assert response.status_code == 201
+    text = response.text.lower()
+    assert pool["eligible"].first_name.lower() not in text
+    assert "@" not in text.replace(response.json()["owner"]["email"].lower(), "")
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"person_ids": []},
+        {"person_ids": None},
+        {"person_ids": "not-a-list"},
+        {"person_ids": ["not-a-uuid"]},
+        {"person_ids": [str(uuid.uuid4())], "filters": {}},
+        {"person_ids": [str(uuid.uuid4())], "segment_id": str(uuid.uuid4())},
+    ],
+    ids=["empty list", "null", "not a list", "not a uuid", "with filters", "with a segment"],
+)
+def test_person_ids_must_be_the_only_non_empty_lead_source(
+    db_session: Session, app: FastAPI, overrides: dict[str, object]
+) -> None:
+    """An empty or malformed list, or ids sent together with another source, answer 422."""
+    before = _campaign_count(db_session)
+
+    response = _client(db_session, app, make_user(db_session)).post(
+        CAMPAIGNS_URL, json={"name": "x", **overrides}
+    )
+
+    assert response.status_code == 422
+    assert _campaign_count(db_session) == before
+
+
+def test_more_ids_than_a_campaign_may_hold_are_refused(db_session: Session, app: FastAPI) -> None:
+    """A list longer than MAX_CAMPAIGN_LEADS answers 422 before anything is looked up."""
+    too_many = [uuid.uuid4() for _ in range(selection.MAX_CAMPAIGN_LEADS + 1)]
+
+    response = _client(db_session, app, make_user(db_session)).post(
+        CAMPAIGNS_URL, json=_wizard_payload(too_many)
+    )
+
+    assert response.status_code == 422
+
+
 def test_excluded_count_equals_the_eligibility_service(
     db_session: Session, app: FastAPI, pool: dict[str, Person]
 ) -> None:

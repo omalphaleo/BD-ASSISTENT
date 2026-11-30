@@ -13,12 +13,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import CampaignDetail from "@/components/campaigns/CampaignDetail";
 
 const mocks = vi.hoisted(() => ({
+  role: { current: "rep" },
   get: vi.fn(),
   leads: vi.fn(),
   submit: vi.fn(),
   retry: vi.fn(),
 }));
 
+vi.mock("@/lib/auth-context", () => ({ useCurrentUser: () => ({ role: mocks.role.current }) }));
 vi.mock("@/lib/campaigns/api", () => ({
   getCampaignCampaignsCampaignIdGet: mocks.get,
   listCampaignLeadsCampaignsCampaignIdLeadsGet: mocks.leads,
@@ -79,9 +81,26 @@ const leadPage = {
 
 describe("CampaignDetail", () => {
   beforeEach(() => {
-    Object.values(mocks).forEach((mock) => mock.mockReset());
+    Object.values(mocks).forEach((mock) => "mockReset" in mock && mock.mockReset());
+    mocks.role.current = "rep";
     mocks.get.mockResolvedValue({ data: campaign });
     mocks.leads.mockResolvedValue({ data: leadPage });
+  });
+
+  it("hides Submit and Retry for an admin and a manager: only the rep submits", async () => {
+    for (const role of ["admin", "manager"]) {
+      mocks.role.current = role;
+      mocks.get.mockResolvedValue({ data: campaign });
+      const { unmount } = render(<CampaignDetail campaignId="c1" />);
+      await screen.findByRole("heading", { name: "Q1 push" });
+      expect(screen.queryByRole("button", { name: "Submit for drafting" })).not.toBeInTheDocument();
+      unmount();
+    }
+    mocks.role.current = "admin";
+    mocks.get.mockResolvedValue({ data: { ...campaign, status: "generating" } });
+    render(<CampaignDetail campaignId="c1" />);
+    await screen.findByRole("heading", { name: "Q1 push" });
+    expect(screen.queryByRole("button", { name: "Retry drafting" })).not.toBeInTheDocument();
   });
 
   it("shows the summary and the per-lead status, with review links only for drafted sequences", async () => {
@@ -136,6 +155,9 @@ describe("CampaignDetail", () => {
     await screen.findByText("The emails are being written. This page refreshes by itself.");
     await waitFor(() => expect(screen.getByText("Awaiting review")).toBeInTheDocument());
 
+    // Let a request that was already in flight when the status changed finish (it lands late
+    // under load), then count: no further request may follow once polling has stopped.
+    await new Promise((resolve) => setTimeout(resolve, 60));
     const callsAfterStop = mocks.get.mock.calls.length;
     await new Promise((resolve) => setTimeout(resolve, 120));
     expect(mocks.get.mock.calls.length).toBe(callsAfterStop);

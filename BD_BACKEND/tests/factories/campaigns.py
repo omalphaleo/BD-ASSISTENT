@@ -16,9 +16,11 @@ from app.campaigns.models import (
     CampaignLead,
     CampaignStatus,
     CheckStatus,
+    DraftValidationStatus,
     EligibilityResult,
     EmailDraft,
     EmailSequence,
+    SequenceStatus,
     ValidationResult,
     ValidatorCheck,
 )
@@ -111,21 +113,80 @@ def make_generating_sequence(
     return sequence
 
 
+def make_reviewable_sequence(
+    session: Session,
+    *,
+    campaign: Campaign | None = None,
+    owner: User | None = None,
+    status: SequenceStatus = SequenceStatus.READY,
+    draft_status: DraftValidationStatus = DraftValidationStatus.PASSED,
+) -> EmailSequence:
+    """Insert a drafted sequence for review: three drafts, one stored check result each.
+
+    The campaign is awaiting review unless one is passed. `draft_status` is the stored result of
+    every draft (and of its first check), so a test chooses a clean, warning or failed sequence.
+    """
+    campaign = campaign or make_campaign(
+        session, owner=owner, status=CampaignStatus.AWAITING_REVIEW
+    )
+    company = make_company(session, industry="Software", employee_count=120)
+    person = make_person(session, company_id=company.id, first_name="Ada", title="CTO")
+    lead = make_campaign_lead(session, campaign=campaign, person=person)
+    sequence = make_email_sequence(
+        session,
+        campaign_lead=lead,
+        status=status,
+        guidance={"voice_tone": "warm", "size_profile": "mid-market", "industry_profile": "IT"},
+        knowledge_item_ids=[str(uuid.uuid4())],
+    )
+    steps = (
+        EmailStructureStep.FIRST_EMAIL,
+        EmailStructureStep.FOLLOW_UP_1,
+        EmailStructureStep.FOLLOW_UP_2,
+    )
+    for number, step in enumerate(steps, start=1):
+        sections = {"opening": f"Opening {number}"}
+        if number == 1:
+            sections["subject"] = "A subject"
+        draft = make_email_draft(
+            session,
+            sequence=sequence,
+            step=step,
+            ai_sections=sections,
+            subject="A subject" if number == 1 else None,
+            body=f"Hi Ada, Opening {number}",
+            validation_status=draft_status,
+        )
+        make_validation_result(
+            session,
+            draft=draft,
+            check_id=ValidatorCheck.REQUIRED_SECTIONS,
+            status=CheckStatus(draft_status.value),
+        )
+    return sequence
+
+
 class RecordingSequenceQueue:
     """Stands in for the Procrastinate defer: records the sequence ids it was asked to queue."""
 
     def __init__(self) -> None:
         self.calls: list[list[uuid.UUID]] = []
+        self.feedbacks: list[str | None] = []  # the regenerate feedback of each call (M4-B4)
 
-    def __call__(self, sequence_ids: Sequence[uuid.UUID]) -> int:
-        """Record the call and report every sequence as queued."""
+    def __call__(self, sequence_ids: Sequence[uuid.UUID], feedback: str | None = None) -> int:
+        """Record the call (and its feedback) and report every sequence as queued."""
         self.calls.append(list(sequence_ids))
+        self.feedbacks.append(feedback)
         return len(sequence_ids)
 
     @property
     def queued(self) -> list[uuid.UUID]:
         """Every sequence id queued so far, in order."""
         return [sequence_id for call in self.calls for sequence_id in call]
+
+
+# The AI-written sections the fake engine accepts for an edit; everything else counts as fixed.
+FAKE_AI_SECTIONS = frozenset({"subject", "opening", "relevance"})
 
 
 class FakeDraftingEngine:
@@ -150,6 +211,8 @@ class FakeDraftingEngine:
         self.draft_requests: list[contracts.DraftRequest] = []
         self.validation_requests: list[contracts.ValidationRequest] = []
         self.knowledge_item_id = uuid.uuid4()
+        # Review tests (M4-B4): people the eligibility re-check (check 9) reports as ineligible.
+        self.ineligible_person_ids: set[uuid.UUID] = set()
 
     def draft_sequence(
         self, session: Session, request: contracts.DraftRequest
@@ -184,8 +247,20 @@ class FakeDraftingEngine:
         lead: contracts.LeadFacts,
         rep: contracts.RepSignature,
     ) -> contracts.DraftedEmail:
-        """Not used by the draft job (B4's edit flow uses it)."""
-        raise NotImplementedError
+        """Rebuild one email like the real composer: refuse fixed or unknown sections.
+
+        Only FAKE_AI_SECTIONS are editable; anything else (a fixed section such as "signature")
+        raises ValueError, as compose_email does. The body is a synthetic greeting plus the
+        AI sections, never real composer output.
+        """
+        unknown = sorted(set(ai_sections) - FAKE_AI_SECTIONS)
+        if unknown:
+            raise ValueError(f"Sections not editable for this email: {', '.join(unknown)}")
+        cleaned = {name: text.strip() for name, text in ai_sections.items()}
+        subject = " ".join(cleaned.get("subject", "").split())
+        parts = [text for name, text in cleaned.items() if name != "subject" and text]
+        body = " ".join([f"Hi {lead.first_name},", *parts])
+        return contracts.DraftedEmail(step=step, subject=subject, ai_sections=cleaned, body=body)
 
     def validate_email(
         self, session: Session, request: contracts.ValidationRequest
@@ -194,6 +269,11 @@ class FakeDraftingEngine:
         self.validation_requests.append(request)
         index = min(self._successful_drafts, len(self._attempt_statuses) - 1)
         worst = self._attempt_statuses[index]
+        # Review tests steer the result through the text itself or the lead.
+        if "FAILME" in request.draft.body:
+            worst = contracts.CheckStatus.FAILED
+        elif "WARNME" in request.draft.body:
+            worst = contracts.CheckStatus.WARNING
         outcomes = [
             contracts.CheckOutcome(check, contracts.CheckStatus.PASSED, "")
             for check in contracts.ValidatorCheck
@@ -203,4 +283,10 @@ class FakeDraftingEngine:
             worst,
             "" if worst is contracts.CheckStatus.PASSED else "synthetic check message",
         )
+        if request.person_id in self.ineligible_person_ids:
+            outcomes[-1] = contracts.CheckOutcome(
+                contracts.ValidatorCheck.OPT_OUT_AND_ELIGIBILITY,
+                contracts.CheckStatus.FAILED,
+                "synthetic: the lead is no longer eligible",
+            )
         return outcomes

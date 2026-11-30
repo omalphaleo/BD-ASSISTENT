@@ -4,25 +4,31 @@
  * The bar above the results showing what is selected (task M3-A3).
  *
  * Needed so BD sees how many leads are chosen, can widen the choice to every lead matching the
- * filters (the filter is kept, not a list of leads, so the count is never stale) and sees that
- * "Add to campaign" arrives with M4. Holds no rule.
+ * filters (the filter is kept, not a list of leads, so the count is never stale) and can start a
+ * campaign from the selection ("Add to campaign", enabled by M4-B2; it only calls the handler the
+ * screen passes, which hands the selection to the campaign wizard). Holds no rule.
  */
 import styles from "@/components/search/search.module.css";
 import { selectedCount, type Selection } from "@/lib/search/selection";
 
-/** Renders the count, the select-all-matching and clear buttons, and the disabled campaign button. */
+/** Renders the count, the select-all-matching and clear buttons, and the campaign button. */
 export default function SelectionBar({
   selection,
   total,
   pageFullySelected,
   onSelectAllMatching,
   onClear,
+  onAddToCampaign,
+  canAddToCampaign,
 }: Readonly<{
   selection: Selection;
   total: number;
   pageFullySelected: boolean;
   onSelectAllMatching: () => void;
   onClear: () => void;
+  onAddToCampaign: () => void;
+  /** Only a rep creates campaigns, so everyone else does not see the button. */
+  canAddToCampaign: boolean;
 }>) {
   const count = selectedCount(selection, total);
   const canWiden = selection.kind === "rows" && pageFullySelected && count < total;
@@ -45,15 +51,18 @@ export default function SelectionBar({
           Clear selection
         </button>
       )}
-      <button
-        className={styles.primary}
-        style={{ flex: "none" }}
-        type="button"
-        disabled
-        title="Available when campaigns arrive in M4"
-      >
-        Add to campaign
-      </button>
+      {canAddToCampaign && (
+        <button
+          className={styles.primary}
+          style={{ flex: "none" }}
+          type="button"
+          disabled={count === 0}
+          title={count === 0 ? "Select at least one lead first" : undefined}
+          onClick={onAddToCampaign}
+        >
+          Add to campaign
+        </button>
+      )}
     </div>
   );
 }

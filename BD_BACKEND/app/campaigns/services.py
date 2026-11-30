@@ -33,7 +33,12 @@ from app.campaigns.schemas import (
     CampaignResponse,
     ExclusionCount,
 )
-from app.campaigns.selection import SelectedLead, resolve_filters, select_leads
+from app.campaigns.selection import (
+    SelectedLead,
+    resolve_filters,
+    select_leads,
+    select_leads_by_ids,
+)
 from app.compliance.contracts import EligibilityReason
 from app.core.clock import now
 from app.core.models import User, UserRole
@@ -86,7 +91,7 @@ def count_exclusions(leads: Sequence[SelectedLead]) -> Counter[EligibilityReason
     return Counter(lead.reason for lead in leads if lead.reason is not None)
 
 
-def _can_view(actor: User, campaign: Campaign) -> bool:
+def can_view_campaign(actor: User, campaign: Campaign) -> bool:
     """Whether the actor may know the campaign exists: its owner, a manager or an admin."""
     return is_owner(actor, campaign.owner_id) or actor.role in (UserRole.MANAGER, UserRole.ADMIN)
 
@@ -98,7 +103,7 @@ def _load_visible(db: Session, actor: User, campaign_id: uuid.UUID) -> Campaign:
         CampaignNotFoundError: No such campaign, or it is another rep's.
     """
     campaign = db.get(Campaign, campaign_id)
-    if campaign is None or not _can_view(actor, campaign):
+    if campaign is None or not can_view_campaign(actor, campaign):
         raise CampaignNotFoundError
     return campaign
 
@@ -159,7 +164,7 @@ def create_campaign(
     Args:
         db: Open session; committed on success.
         actor: The rep creating the campaign.
-        data: Name, lead source (segment or filters) and optional target date.
+        data: Name, lead source (segment, filters or ticked person ids) and optional target date.
         ip_address: Client address for the audit event, if known.
 
     Raises:
@@ -167,11 +172,15 @@ def create_campaign(
         SegmentNotFoundError: The segment is missing or another rep's private one.
         InvalidSegmentFiltersError: The segment's stored filters no longer validate.
         TooManyLeadsError: More leads match than one campaign may hold.
+        NoSelectedLeadsFoundError: None of the ticked person ids belongs to an existing lead.
     """
     if data.target_completion_date and data.target_completion_date < now().date():
         raise InvalidTargetDateError
-    filters: FilterSet = resolve_filters(db, actor, data.segment_id, data.filters)
-    leads = select_leads(db, filters)
+    if data.person_ids is not None:
+        leads = select_leads_by_ids(db, data.person_ids)
+    else:
+        filters: FilterSet = resolve_filters(db, actor, data.segment_id, data.filters)
+        leads = select_leads(db, filters)
 
     campaign = Campaign(
         name=data.name,

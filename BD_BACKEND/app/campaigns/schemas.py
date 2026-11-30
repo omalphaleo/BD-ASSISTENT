@@ -2,8 +2,9 @@
 
 Needed so the campaigns API, the generated frontend client and the wizard agree on one contract
 before any logic exists. Pydantic v2 models only; the rules live in campaigns.services. A
-campaign starts from a saved segment or from live search filters, never from raw SQL or a list
-of ids the client could invent.
+campaign starts from a saved segment or from live search filters, never from raw SQL. A list of
+ticked people may narrow live filters (person_ids), but is never trusted on its own: the server
+still requires every id to match the filters.
 """
 
 import uuid
@@ -13,6 +14,7 @@ from typing import Annotated, Self
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from app.campaigns.models import CampaignStatus, EligibilityResult, SequenceStatus
+from app.campaigns.selection import MAX_CAMPAIGN_LEADS
 from app.compliance.contracts import EligibilityReason
 from app.leads.filters import FilterSet
 
@@ -28,8 +30,11 @@ CampaignName = Annotated[
 class CampaignCreate(BaseModel):
     """A new campaign: a name, where the leads come from and an optional target date.
 
-    Give exactly one of `segment_id` (a saved segment the caller can see) or `filters` (the
-    search the rep has on screen; every match is selected, "select all matching").
+    Give exactly one lead source: `segment_id` (a saved segment the caller can see), `filters`
+    (the search the rep has on screen; every match is selected, "select all matching") or
+    `person_ids` (the leads the rep ticked on the Leads page). Ids are never trusted: the server
+    looks each one up, ignores any that does not exist and runs the rest through the same
+    eligibility reasons as a search, so opted-out or ineligible people are kept as excluded.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -37,18 +42,22 @@ class CampaignCreate(BaseModel):
     name: CampaignName
     segment_id: uuid.UUID | None = None
     filters: FilterSet | None = None
+    person_ids: (
+        Annotated[list[uuid.UUID], Field(min_length=1, max_length=MAX_CAMPAIGN_LEADS)] | None
+    ) = None
     # The rep's wanted end date; stored only, the estimate is M5 (D-083).
     target_completion_date: date | None = None
 
     @model_validator(mode="after")
     def _require_one_lead_source(self) -> Self:
-        """Reject a request that names no lead source or names both.
+        """Reject a request that names no lead source or names more than one.
 
         Raises:
-            ValueError: `segment_id` and `filters` are both set or both missing.
+            ValueError: Not exactly one of `segment_id`, `filters` and `person_ids` is set.
         """
-        if (self.segment_id is None) == (self.filters is None):
-            raise ValueError("give exactly one of segment_id or filters")
+        sources = (self.segment_id, self.filters, self.person_ids)
+        if sum(source is not None for source in sources) != 1:
+            raise ValueError("give exactly one of segment_id, filters or person_ids")
         return self
 
 

@@ -9,9 +9,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import CampaignList from "@/components/campaigns/CampaignList";
 
-const mocks = vi.hoisted(() => ({ list: vi.fn() }));
+const mocks = vi.hoisted(() => ({ list: vi.fn(), role: { current: "rep" } }));
 
 vi.mock("@/lib/campaigns/api", () => ({ listCampaignsCampaignsGet: mocks.list }));
+vi.mock("@/lib/auth-context", () => ({ useCurrentUser: () => ({ role: mocks.role.current }) }));
 
 const campaign = {
   id: "c1",
@@ -30,7 +31,10 @@ const campaign = {
 };
 
 describe("CampaignList", () => {
-  beforeEach(() => mocks.list.mockReset());
+  beforeEach(() => {
+    mocks.list.mockReset();
+    mocks.role.current = "rep";
+  });
 
   it("shows each campaign with its status, owner and counts and links to it", async () => {
     mocks.list.mockResolvedValue({ data: { items: [campaign] } });
@@ -42,6 +46,17 @@ describe("CampaignList", () => {
     expect(screen.getByText("rep1@example.com")).toBeInTheDocument();
     expect(screen.getByText("31 / 40")).toBeInTheDocument();
     expect(screen.getByText("2026-12-15")).toBeInTheDocument();
+  });
+
+  it("hides the New campaign link for an admin and a manager (only reps create)", async () => {
+    for (const role of ["admin", "manager"]) {
+      mocks.role.current = role;
+      mocks.list.mockResolvedValue({ data: { items: [campaign] } });
+      const { unmount } = render(<CampaignList />);
+      await screen.findByRole("link", { name: "Q1 push" });
+      expect(screen.queryByRole("link", { name: "New campaign" })).not.toBeInTheDocument();
+      unmount();
+    }
   });
 
   it("always offers the New campaign link (the server decides who may create)", async () => {

@@ -10,6 +10,7 @@
  * signed-in user and the server allows or refuses (a refusal appears as a message). Review links
  * go to the review pages by path only (built in M4-B5).
  */
+import { useCurrentUser } from "@/lib/auth-context";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -31,6 +32,8 @@ type Notice = Readonly<{ kind: "success" | "error"; text: string }>;
 
 /** Renders the campaign for the id given, with Submit or Retry when they apply. */
 export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: string }>) {
+  // Only the owning rep submits or retries (the server enforces it); others read.
+  const isRep = useCurrentUser().role === "rep";
   const { campaign, leads, error, loading, offset, setOffset, reload } = useCampaign(campaignId);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState(false);
@@ -99,7 +102,7 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
       )}
 
       <div className="row-actions">
-        {campaign.status === "draft" && (
+        {isRep && campaign.status === "draft" && (
           <button
             className="button"
             type="button"
@@ -109,7 +112,7 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
             Submit for drafting
           </button>
         )}
-        {campaign.status === "generating" && unfinished && (
+        {isRep && campaign.status === "generating" && unfinished && (
           <button
             className="button button-secondary"
             type="button"
@@ -120,6 +123,11 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
           >
             Retry drafting
           </button>
+        )}
+        {(campaign.status === "awaiting_review" || campaign.status === "approved") && (
+          <Link className="button" href={`/review?campaign=${campaign.id}`}>
+            Review the drafts
+          </Link>
         )}
         <Link className="button button-secondary" href="/campaigns">
           Back to campaigns
