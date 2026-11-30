@@ -45,11 +45,8 @@ ROUTERS = [
 
 # Routers whose endpoints are built; a router leaves the "still empty" check when its task lands
 # (knowledge_api: M4-A1, config_api: M4-A2, campaigns_api: M4-B1, review_api: M4-B4).
-<<<<<<< HEAD
-ROUTERS_WITH_ENDPOINTS: set[object] = {knowledge_api, config_api}
-=======
-ROUTERS_WITH_ENDPOINTS: set[object] = {campaigns_api}  # M4-B1 built the campaign endpoints
->>>>>>> 2f88c3d (wip: M4-B1, B2, B3 before rebase)
+
+ROUTERS_WITH_ENDPOINTS: set[object] = {knowledge_api, config_api, campaigns_api}  # M4-A1, A2, B1
 
 
 @pytest.mark.parametrize(("module", "prefix", "tag", "main_name"), ROUTERS)

@@ -1,7 +1,7 @@
-"""Test that migration 0017 (guidance columns on email_sequences) round-trips cleanly (M4-B3).
+"""Test that migration 0018 (guidance columns on email_sequences) round-trips cleanly (M4-B3).
 
 Needed because the shared test database is only ever upgraded, so a broken downgrade() in
-0017_sequence_guidance would go unnoticed; this runs the round trip on its own throwaway
+0018_sequence_guidance would go unnoticed; this runs the round trip on its own throwaway
 database and checks both new columns are nullable JSONB that the model matches.
 """
 
@@ -64,13 +64,13 @@ def roundtrip_url(test_database_url: str) -> Iterator[str]:
 
 
 def test_guidance_migration_upgrades_and_downgrades(roundtrip_url: str) -> None:
-    """Head has both nullable JSONB columns; downgrade to 0016 removes them; upgrade restores."""
+    """Head has both nullable JSONB columns; downgrade to 0017 removes them; upgrade restores."""
     cfg = _alembic_config(roundtrip_url)
 
     command.upgrade(cfg, "head")
     assert _columns(roundtrip_url) == {name: ("jsonb", "YES") for name in NEW_COLUMNS}
 
-    command.downgrade(cfg, "0016")
+    command.downgrade(cfg, "0017")
     assert _columns(roundtrip_url) == {}
 
     command.upgrade(cfg, "head")

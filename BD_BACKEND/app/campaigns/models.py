@@ -4,7 +4,7 @@ Needed so M4 can store a rep's campaign, the leads picked for it with their elig
 (D-067), the three-email sequence drafted for each lead (D-090), each draft's AI-written
 sections and edit history (Q-CONTENT-11) and the outcome of the nine automatic checks
 (Q-CONTENT-09). Migration 0010 creates the same schema (0011 later adds the mailbox foreign
-key, 0017 the two JSONB columns on email_sequences). campaigns.services and campaigns.drafting
+key, 0018 the two JSONB columns on email_sequences). campaigns.services and campaigns.drafting
 read and write these tables (M4-B1, M4-B3). Fixed-value columns are VARCHAR plus a named
 CHECK (not native enums), like the other modules.
 """
@@ -194,10 +194,10 @@ class EmailSequence(TimestampMixin, Base):
     )
 
     # Which voice, size and industry guidance the engine applied (a GuidanceSummary as JSON),
-    # shown on the review screen (D-113). Added by migration 0017; NULL = not recorded.
+    # shown on the review screen (D-113). Added by migration 0018; NULL = not recorded.
     guidance: Mapped[object | None] = mapped_column(JSONB, nullable=True)
     # Ids of the approved knowledge items the draft may cite (at most five); an edited draft is
-    # re-checked against exactly these (check 5). Added by migration 0017; NULL = not recorded.
+    # re-checked against exactly these (check 5). Added by migration 0018; NULL = not recorded.
     knowledge_item_ids: Mapped[object | None] = mapped_column(JSONB, nullable=True)
 
     __table_args__ = (

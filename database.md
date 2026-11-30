@@ -978,7 +978,7 @@ Added by migration 0008 (task A5). Tables only: the eligibility service, opt-out
 
 **Model Overview:** The three-email sequence drafted for one campaign lead.
 
-**File Location:** `BD_BACKEND/app/campaigns/models.py` (class `EmailSequence`, table `email_sequences`; migration 0010, `guidance` and `knowledge_item_ids` added by migration 0017).
+**File Location:** `BD_BACKEND/app/campaigns/models.py` (class `EmailSequence`, table `email_sequences`; migration 0010, `guidance` and `knowledge_item_ids` added by migration 0018).
 
 **Purpose:** All three emails of a lead are drafted at campaign start and reviewed together (D-090); this row is the unit the rep approves or rejects. Example: status `needs_attention` after validation failed twice (Q-CONTENT-09).
 
@@ -987,8 +987,8 @@ Added by migration 0008 (task A5). Tables only: the eligibility service, opt-out
 | `id` | UUID (primary key) | Unique id. |
 | `campaign_lead_id` | UUID, required, unique, foreign key to `campaign_leads.id` (CASCADE) | The lead; at most one sequence each. |
 | `status` | Text, required, default `generating`, one of `generating`, `ready`, `needs_attention`, `approved`, `rejected` | Review state (CHECK, `SequenceStatus`). Indexed. |
-| `guidance` | JSONB, optional (migration 0017) | Which writing guidance the engine applied, as `{"voice_tone": ..., "size_profile": ..., "industry_profile": ...}`; shown on the review screen (D-113). Null until the draft job has run, and for sequences created before 0017. |
-| `knowledge_item_ids` | JSONB, optional (migration 0017) | List of the ids of the approved knowledge items the draft may cite (at most five); an edited draft is re-checked against exactly these (check 5). Null until drafted. |
+| `guidance` | JSONB, optional (migration 0018) | Which writing guidance the engine applied, as `{"voice_tone": ..., "size_profile": ..., "industry_profile": ...}`; shown on the review screen (D-113). Null until the draft job has run, and for sequences created before 0017. |
+| `knowledge_item_ids` | JSONB, optional (migration 0018) | List of the ids of the approved knowledge items the draft may cite (at most five); an edited draft is re-checked against exactly these (check 5). Null until drafted. |
 | `created_at` | DateTime (timezone), required | From `TimestampMixin`. |
 | `updated_at` | DateTime (timezone), required | From `TimestampMixin`. |
 
