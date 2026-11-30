@@ -1,0 +1,182 @@
+/**
+ * Component tests for the campaign creation wizard (task M4-B2).
+ *
+ * Needed so the two steps (leads, then review and submit), the "planned" target date, the
+ * exclusion counts and the display of the server's refusals cannot regress unnoticed. The
+ * generated API client and the router are faked, so no request is sent, and every row below is
+ * synthetic. Rules stay on the server: the screen only shows what it answers.
+ */
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import CampaignWizard from "@/components/campaigns/CampaignWizard";
+
+const mocks = vi.hoisted(() => ({
+  segments: vi.fn(),
+  create: vi.fn(),
+  submit: vi.fn(),
+  push: vi.fn(),
+}));
+
+vi.mock("@/lib/campaigns/api", () => ({
+  listSegmentsSegmentsGet: mocks.segments,
+  createCampaignCampaignsPost: mocks.create,
+  submitCampaignCampaignsCampaignIdSubmitPost: mocks.submit,
+}));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
+
+function segment(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "s1",
+    name: "US software",
+    visibility: "private",
+    owner: { id: "u1", email: "rep1@example.com" },
+    can_edit: true,
+    filters_valid: true,
+    filters: {},
+    created_at: "2026-11-01T10:00:00Z",
+    updated_at: "2026-11-01T10:00:00Z",
+    ...overrides,
+  };
+}
+
+const draft = {
+  id: "c1",
+  name: "Q1 push",
+  status: "draft",
+  owner: { id: "u1", email: "rep1@example.com" },
+  mailbox_id: null,
+  sequence_config: { follow_up_1_business_day: 3, follow_up_2_business_day: 7 },
+  target_completion_date: "2999-01-15",
+  lead_count: 10,
+  eligible_count: 6,
+  excluded_count: 4,
+  exclusions: [
+    { reason: "opted_out", count: 3 },
+    { reason: "cooling_off", count: 1 },
+  ],
+  created_at: "2026-11-29T10:00:00Z",
+  updated_at: "2026-11-29T10:00:00Z",
+};
+
+async function fillStepOne(user: ReturnType<typeof userEvent.setup>, name = "  Q1 push ") {
+  await user.type(await screen.findByLabelText("Campaign name"), name);
+  await user.click(await screen.findByRole("radio", { name: /US software/ }));
+}
+
+describe("CampaignWizard", () => {
+  beforeEach(() => {
+    Object.values(mocks).forEach((mock) => mock.mockReset());
+    mocks.segments.mockResolvedValue({ data: { items: [segment()] } });
+  });
+
+  it("keeps Create disabled until a name and a segment are chosen", async () => {
+    const user = userEvent.setup();
+    render(<CampaignWizard />);
+    const create = await screen.findByRole("button", { name: /Create draft/ });
+    expect(create).toBeDisabled();
+
+    await user.type(screen.getByLabelText("Campaign name"), "Q1 push");
+    expect(create).toBeDisabled();
+    await user.click(await screen.findByRole("radio", { name: /US software/ }));
+    expect(create).toBeEnabled();
+  });
+
+  it("sends the trimmed name, the segment and the target date, then shows the review step", async () => {
+    mocks.create.mockResolvedValue({ data: draft });
+    const user = userEvent.setup();
+    render(<CampaignWizard />);
+    await fillStepOne(user);
+    await user.type(screen.getByLabelText(/Target date/), "2999-01-15");
+    await user.click(screen.getByRole("button", { name: /Create draft/ }));
+
+    await screen.findByRole("heading", { name: "New campaign: review" });
+    expect(mocks.create).toHaveBeenCalledWith({
+      body: { name: "Q1 push", segment_id: "s1", target_completion_date: "2999-01-15" },
+    });
+    expect(screen.getByText("Opted out")).toBeInTheDocument();
+    expect(screen.getByText("Cooling off after a recent contact")).toBeInTheDocument();
+    expect(screen.getByText(/Your own mailbox/)).toBeInTheDocument();
+    expect(screen.getByText(/business day 3, follow-up 2 on business day 7/)).toBeInTheDocument();
+    expect(screen.getByText(/planned: the completion estimate arrives with sending/)).toBeInTheDocument();
+  });
+
+  it("shows the server's refusal and stays on step 1", async () => {
+    mocks.create.mockResolvedValue({
+      data: undefined,
+      response: { status: 404 },
+      error: { detail: "Segment not found" },
+    });
+    const user = userEvent.setup();
+    render(<CampaignWizard />);
+    await fillStepOne(user);
+    await user.click(screen.getByRole("button", { name: /Create draft/ }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Segment not found");
+    expect(screen.getByRole("heading", { name: "New campaign" })).toBeInTheDocument();
+  });
+
+  it("blocks a target date in the past before anything is sent", async () => {
+    const user = userEvent.setup();
+    render(<CampaignWizard />);
+    await fillStepOne(user);
+    await user.type(screen.getByLabelText(/Target date/), "2000-01-01");
+
+    expect(screen.getByRole("alert")).toHaveTextContent("cannot be in the past");
+    expect(screen.getByRole("button", { name: /Create draft/ })).toBeDisabled();
+  });
+
+  it("submits the draft and goes to the campaign page", async () => {
+    mocks.create.mockResolvedValue({ data: draft });
+    mocks.submit.mockResolvedValue({ data: { ...draft, status: "generating" } });
+    const user = userEvent.setup();
+    render(<CampaignWizard />);
+    await fillStepOne(user);
+    await user.click(screen.getByRole("button", { name: /Create draft/ }));
+    await user.click(await screen.findByRole("button", { name: "Submit for drafting" }));
+
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/campaigns/c1"));
+    expect(mocks.submit).toHaveBeenCalledWith({ path: { campaign_id: "c1" } });
+  });
+
+  it("shows a refusal on submit (for example a 403) and does not navigate", async () => {
+    mocks.create.mockResolvedValue({ data: draft });
+    mocks.submit.mockResolvedValue({ data: undefined, response: { status: 403 }, error: {} });
+    const user = userEvent.setup();
+    render(<CampaignWizard />);
+    await fillStepOne(user);
+    await user.click(screen.getByRole("button", { name: /Create draft/ }));
+    await user.click(await screen.findByRole("button", { name: "Submit for drafting" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Not permitted");
+    expect(mocks.push).not.toHaveBeenCalled();
+  });
+
+  it("disables Submit and explains when no lead is eligible", async () => {
+    mocks.create.mockResolvedValue({
+      data: { ...draft, eligible_count: 0, excluded_count: 10, lead_count: 10 },
+    });
+    const user = userEvent.setup();
+    render(<CampaignWizard />);
+    await fillStepOne(user);
+    await user.click(screen.getByRole("button", { name: /Create draft/ }));
+
+    expect(await screen.findByRole("button", { name: "Submit for drafting" })).toBeDisabled();
+    expect(screen.getByRole("status")).toHaveTextContent("nothing to draft");
+  });
+
+  it("points to the Leads page when there are no segments and disables a stale one", async () => {
+    mocks.segments.mockResolvedValue({ data: { items: [] } });
+    const { unmount } = render(<CampaignWizard />);
+    expect(await screen.findByText(/no saved segments yet/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open Leads" })).toHaveAttribute("href", "/leads");
+    unmount();
+
+    mocks.segments.mockResolvedValue({
+      data: { items: [segment({ id: "s2", name: "Old filters", filters_valid: false })] },
+    });
+    render(<CampaignWizard />);
+    expect(await screen.findByRole("radio", { name: /Old filters/ })).toBeDisabled();
+  });
+});

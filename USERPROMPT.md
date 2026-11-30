@@ -2647,6 +2647,42 @@ Status update: Needs input (2026-11-28)
 - Status update (2026-11-29): Completed.
 - Status: Completed
 
+## T-156: Explain M4-B1 campaign creation backend (read-only, no code) (2026-11-29)
+- Prompt: "Read milestone/m4.md sections 17 to 21 and the M4-B1 entry, plus the ai-adapter and outreach-compliance skills in .claude/skills. Explain M4-B1 (campaign creation backend) in simple terms: what it builds, which files it touches, which tables it writes, the permissions and audit events it needs, and how the M3 eligibility service and search are reused. Check the import rules, test_m4_lane_isolation.py and test_m4_seam_imports.py first. Stay on m4/dev-b. Don't change any files yet."
+- Summary: Read m4.md, both skills, the two M4 seam tests and the eligibility, search, segment, permission and audit code, then explained M4-B1 (files, tables, permissions, audit, M3 reuse, import rules) with five open points. No project file changed except this log.
+- Status update (2026-11-29): Needs input.
+- Status: Needs input
+
+## T-157: Start implementing M4-B1 campaign creation backend (2026-11-29)
+- Prompt: "start with m4-b1"
+- Status: Needs input
+- Summary: Built M4-B1 on m4/dev-b: `campaigns/{schemas,selection,services}.py` and the four `/campaigns` routes (create, submit, list, detail), reusing the M3 eligibility SQL and search filters; 21 new tests; ruff clean; full pytest 1830 pass. Blocked on regenerating `BD_BACKEND/openapi.json` and on editing `ARCHITECTURE.md` (both denied by permissions); frontend client not regenerated. Nothing committed.
+- Status update (2026-11-29): Needs input.
+
+## T-158: Implement M4-B3 (draft job and state machine), then M4-B2 (wizard screens) (2026-11-29)
+- Prompt: "I'll push the changes later. For now, I'll proceed with B2 and B3. provide the full implementation plan" (plan approved; decisions: migration 0017 for guidance, placeholder rep signature, segment picker only)
+- Summary: M4-B3 built on m4/dev-b: migration 0017 (`guidance`, `knowledge_item_ids`), `campaigns/drafting.py` (state machine, one regeneration, one transaction), `tasks.py` (one job per sequence, retry on provider outage), submit creates sequences then queues, `POST /campaigns/{id}/retry`, `GET /campaigns/{id}/leads`, fake engine and 31 new tests; ruff clean, pytest 1861 pass. Blocked: `BD_BACKEND/openapi.json` write denied (2 openapi tests fail) and the frontend client needs `npm run generate:api`; `ARCHITECTURE.md` also denied. M4-B2 not started because it needs the regenerated client.
+- Status update (2026-11-29): Needs input.
+- Status: Needs input
+
+## T-159: Implement M4-B2 wizard screens (2026-11-29)
+- Prompt: "Stay on m4/dev-b. Do M4-B2 (wizard screens) from milestone/m4.md: the campaign creation wizard (leads, exclusion counts, mailbox, sequence, target date with the estimate shown as planned), the campaign list and detail with per-lead status. Use the generated client only, through src/lib/api-client.ts. Files only under src/components/campaigns, src/lib/campaigns, the campaign page shells and their tests. No change to main.py, nav-items.ts or any W1 file. Run tsc, ESLint and Vitest, update the docs, and don't commit anything."
+- Summary: Built M4-B2 on m4/dev-b: campaign list, two-step wizard (saved-segment picker, draft first, counts on the review step, target date marked planned), detail with per-lead status, polling and Retry, plus `lib/campaigns/{api,campaigns,use-campaign}.ts` and the three page shells; 31 new tests; `tsc`, ESLint and full Vitest (351 tests) pass; docs updated; nothing committed. Calls go through `lib/campaigns/api.ts` (which imports `api-client.ts` for its setup) because `api-client.ts` was out of scope. Not browser-tested.
+- Status update (2026-11-29): Completed.
+- Status: Completed
+
+## T-160: Summarize M4-B1, B2 and B3 status (2026-11-29)
+- Prompt: "B1, B2, and B3 are completed so far. Can you summarize what has been implemented, what each task does, and what is fully completed versus what is still pending?"
+- Summary: Status summary of M4-B1 to B3 (built, verified, pending items). No project file changed except this log.
+- Status update (2026-11-29): Completed.
+- Status: Completed
+
+## T-161: Finish remaining M4-B1 to B3 work (2026-11-30)
+- Prompt: "so now finish what ever is remaining from b1 to b3" then "you can proceed with" (the plan: start Docker, check migration 0017, run ruff/pytest/openapi/tsc/ESLint/Vitest, review, reconcile docs and milestone/m4.md section 23).
+- Summary: Verified M4-B1 to B3 end to end: alembic single head 0017, ruff clean, pytest 1863 passed and 1 xfailed (unrelated M2), openapi.json and generated client in sync, tsc, ESLint and Vitest (351) pass; code review of campaigns/drafting.py found nothing to change. Marked B1 and B3 Completed (uncommitted) in milestone/m4.md section 23 and fixed the summary counts. Rep signature placeholder left as a documented gap (needs a model change, not approved).
+- Status update (2026-11-30): Completed.
+- Status: Completed
+
 ## T-165: M4-A1 plan and implementation: knowledge base, embeddings, retrieval (2026-11-29)
 - Prompt: "Create a detailed implementation plan for M4-A1 based on the existing project documentation, architecture, approved decisions, and the completed M1, M2, M3, and M4-A0 implementation. [Full prompt: review docs and code; break into backend and frontend tasks; identify unresolved items with options, pros, cons and a recommendation; present unresolved questions one at a time; no code changes; no assumptions; verify M1-M4-A0 against actual code; do not finalize until I explicitly approve.]" (follow-ups: six decisions answered "a", "a", "a", "a", "a", "b" one at a time; then "approve plan")
 - Summary: Verified the docs against the code, agreed six decisions (edit returns an approved item to draft; `gemini-embedding-001` at 768 from `ai.embedding_model` with a code default; rank only above five; no seeded row; fence line removed; migration `0017` for failure columns), then built it: knowledge service and `/knowledge-items` routes, `embed` on the adapter, Gemini and fake providers, embedding service and `ai.generate_embedding` task (3 attempts), retrieval, migration `0017`, 5 new test files; openapi.json and client regenerated; docs updated.

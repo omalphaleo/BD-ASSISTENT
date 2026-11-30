@@ -1,0 +1,286 @@
+"""Draft one lead's three-email sequence through the drafting engine and store the result (M4-B3).
+
+Needed so each eligible lead of a submitted campaign gets its sequence drafted by W1's engine
+(reached only through the contract, never imported directly), validated by the nine checks,
+regenerated once when a check fails (Q-CONTENT-09) and stored with its outcome. The Procrastinate
+task in tasks.py is a thin wrapper over run_draft(). The whole result is written in one
+transaction, so a provider outage never leaves a half-written sequence, and a repeated job is a
+no-op. W2 only stores what the engine returns: the engine decides pass, warning or fail.
+"""
+
+import logging
+import uuid
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import Session
+
+from app.ai.adapter import AiInvalidOutputError, AiUnavailableError
+from app.ai.contracts import (
+    CheckOutcome,
+    DraftedSequence,
+    DraftingEngine,
+    DraftRequest,
+    LeadFacts,
+    RepSignature,
+    ValidationRequest,
+)
+from app.ai.contracts import CheckStatus as EngineCheckStatus
+from app.campaigns.models import (
+    Campaign,
+    CampaignLead,
+    CampaignStatus,
+    CheckStatus,
+    DraftValidationStatus,
+    EmailDraft,
+    EmailSequence,
+    SequenceStatus,
+    ValidationResult,
+    ValidatorCheck,
+)
+from app.content.models import EmailStructureStep
+from app.core.models import User
+from app.leads.models import Company, Person
+
+logger = logging.getLogger(__name__)
+
+# The company line of the fixed signature (Q-CONTENT-07). [ASSUMPTION] a constant until a rep
+# profile exists (m4.md section 23, known gap); the real engine's composer owns the final layout.
+SIGNATURE_COMPANY_LINE = "Alphaleo"
+
+# Step number (1 to 3) to the stored step value, in sequence order.
+STEPS = (
+    EmailStructureStep.FIRST_EMAIL,
+    EmailStructureStep.FOLLOW_UP_1,
+    EmailStructureStep.FOLLOW_UP_2,
+)
+
+
+@dataclass(frozen=True, slots=True)
+class _Attempt:
+    """One drafting try: what the engine returned and how its checks came out.
+
+    Attributes:
+        sequence: The drafted sequence, or None when the engine's output was unusable.
+        outcomes: One list of check outcomes per email, in step order (empty without a sequence).
+        failed: True when the output was unusable or any check failed.
+    """
+
+    sequence: DraftedSequence | None
+    outcomes: tuple[list[CheckOutcome], ...]
+    failed: bool
+
+
+def build_lead_facts(person: Person, company: Company | None) -> LeadFacts:
+    """Collect the only lead data the AI may see (no email, phone or LinkedIn is ever read).
+
+    Args:
+        person: The lead.
+        company: The lead's company, if any.
+    """
+    place = ", ".join(part for part in (person.city, person.state, person.country) if part)
+    return LeadFacts(
+        first_name=person.first_name,
+        job_title=person.title,
+        seniority=person.seniority,
+        department=person.department,
+        location=place or None,
+        company_name=company.name if company else None,
+        industry=company.industry if company else None,
+        employee_count=company.employee_count if company else None,
+        technologies=tuple(company.technologies) if company else (),
+        funding_stage=company.latest_funding_round_type if company else None,
+    )
+
+
+def build_rep_signature(owner: User) -> RepSignature:
+    """Build the signature details of the campaign owner.
+
+    [ASSUMPTION] Users hold only an email today, so the name comes from its local part and the
+    title and phone stay empty until rep profile fields exist (m4.md section 23, known gap).
+    """
+    local_part = owner.email.split("@", 1)[0]
+    name = " ".join(word.capitalize() for word in local_part.replace(".", " ").split())
+    return RepSignature(
+        name=name or owner.email, title=None, company_line=SIGNATURE_COMPANY_LINE, phone=None
+    )
+
+
+def _worst_status(outcomes: Sequence[CheckOutcome]) -> DraftValidationStatus:
+    """Overall result of one email: failed beats warning beats passed."""
+    statuses = {outcome.status for outcome in outcomes}
+    if EngineCheckStatus.FAILED in statuses:
+        return DraftValidationStatus.FAILED
+    if EngineCheckStatus.WARNING in statuses:
+        return DraftValidationStatus.WARNING
+    return DraftValidationStatus.PASSED
+
+
+def _attempt(
+    session: Session,
+    engine: DraftingEngine,
+    request: DraftRequest,
+    person_id: uuid.UUID,
+) -> _Attempt:
+    """Ask the engine for a sequence and run its checks on every email.
+
+    Raises:
+        AiUnavailableError: The provider is down; the caller must write nothing and retry later.
+    """
+    try:
+        drafted = engine.draft_sequence(session, request)
+    except AiInvalidOutputError:
+        # Logged by class only: never the output, which may echo lead data.
+        logger.warning("draft_invalid_output")
+        return _Attempt(sequence=None, outcomes=(), failed=True)
+    outcomes = tuple(
+        engine.validate_email(
+            session,
+            ValidationRequest(
+                draft=email,
+                lead=request.lead,
+                allowed_knowledge_item_ids=drafted.knowledge_item_ids,
+                person_id=person_id,
+            ),
+        )
+        for email in drafted.emails
+    )
+    failed = any(_worst_status(per_email) is DraftValidationStatus.FAILED for per_email in outcomes)
+    return _Attempt(sequence=drafted, outcomes=outcomes, failed=failed)
+
+
+def _store(session: Session, sequence: EmailSequence, attempt: _Attempt) -> None:
+    """Replace the sequence's drafts and check results with the attempt's, in the caller's
+    transaction.
+
+    Old drafts are deleted first (their results go with them by cascade), so a re-run after a
+    crash rewrites cleanly instead of colliding with the unique constraints.
+    """
+    session.execute(delete(EmailDraft).where(EmailDraft.sequence_id == sequence.id))
+    drafted = attempt.sequence
+    if drafted is None:  # nothing usable came back twice: no drafts, the rep sees "needs attention"
+        sequence.guidance = None
+        sequence.knowledge_item_ids = None
+        return
+    sequence.guidance = {
+        "voice_tone": drafted.guidance.voice_tone,
+        "size_profile": drafted.guidance.size_profile,
+        "industry_profile": drafted.guidance.industry_profile,
+    }
+    sequence.knowledge_item_ids = [str(item_id) for item_id in drafted.knowledge_item_ids]
+    for step, email, outcomes in zip(STEPS, drafted.emails, attempt.outcomes, strict=True):
+        draft = EmailDraft(
+            sequence_id=sequence.id,
+            step=step,
+            ai_sections=dict(email.ai_sections),
+            subject=email.subject,
+            body=email.body,
+            validation_status=_worst_status(outcomes),
+        )
+        session.add(draft)
+        session.flush()
+        session.add_all(
+            ValidationResult(
+                draft_id=draft.id,
+                check_id=ValidatorCheck(outcome.check.value),
+                status=CheckStatus(outcome.status.value),
+                message=outcome.message,
+            )
+            for outcome in outcomes
+        )
+
+
+def finalize_campaign(session: Session, campaign_id: uuid.UUID) -> bool:
+    """Move the campaign to awaiting_review once no sequence is still generating.
+
+    The campaign row is locked first so two jobs finishing at the same moment cannot both read
+    "one left" and skip the transition.
+
+    Returns:
+        True when the campaign was moved to awaiting_review by this call.
+    """
+    campaign = session.scalars(
+        select(Campaign).where(Campaign.id == campaign_id).with_for_update()
+    ).one()
+    if campaign.status is not CampaignStatus.GENERATING:
+        return False
+    remaining = session.scalar(
+        select(func.count())
+        .select_from(EmailSequence)
+        .join(CampaignLead, CampaignLead.id == EmailSequence.campaign_lead_id)
+        .where(
+            CampaignLead.campaign_id == campaign_id,
+            EmailSequence.status == SequenceStatus.GENERATING,
+        )
+    )
+    if remaining:
+        return False
+    campaign.status = CampaignStatus.AWAITING_REVIEW
+    return True
+
+
+def run_draft(
+    session: Session, sequence_id: uuid.UUID, engine: DraftingEngine
+) -> SequenceStatus | None:
+    """Draft, check and store one sequence; safe to run again (a finished sequence is skipped).
+
+    Steps: lock the sequence, build the facts the engine may see, draft and check, regenerate
+    once if a check failed (Q-CONTENT-09), write everything in one transaction, then let the
+    campaign move on when its last sequence is done. Commits on success.
+
+    Args:
+        session: Open session; committed on success, rolled back on failure.
+        sequence_id: The sequence to draft.
+        engine: The drafting engine (the real one via wiring, a fake in tests).
+
+    Returns:
+        The sequence's new status, or None when there was nothing to do (not found, no longer
+        generating, or its campaign is no longer generating).
+
+    Raises:
+        AiUnavailableError: The provider is down. Nothing was written; the sequence stays
+            generating so the queue's retry (or the owner's retry) can run it again.
+    """
+    sequence = session.scalars(
+        select(EmailSequence).where(EmailSequence.id == sequence_id).with_for_update()
+    ).one_or_none()
+    if sequence is None or sequence.status is not SequenceStatus.GENERATING:
+        return None
+    lead = session.get(CampaignLead, sequence.campaign_lead_id)
+    campaign = session.get(Campaign, lead.campaign_id) if lead else None
+    if lead is None or campaign is None or campaign.status is not CampaignStatus.GENERATING:
+        return None
+    person = session.get(Person, lead.person_id)
+    owner = session.get(User, campaign.owner_id)
+    if person is None or owner is None:  # cannot happen: both foreign keys are enforced
+        return None
+    company = session.get(Company, person.company_id) if person.company_id else None
+    request = DraftRequest(lead=build_lead_facts(person, company), rep=build_rep_signature(owner))
+
+    try:
+        attempt = _attempt(session, engine, request, person.id)
+        if attempt.failed:
+            # One automatic regeneration, with no feedback (only a rep's regenerate adds it).
+            retry = _attempt(session, engine, request, person.id)
+            # Keep the first drafts only if the retry produced nothing usable while the first did;
+            # the sequence is "failed" either way, because both tries failed.
+            if retry.sequence is not None or attempt.sequence is None:
+                attempt = retry
+    except AiUnavailableError:
+        # Nothing was written yet; rolling back releases the row lock so a retry can run.
+        session.rollback()
+        raise
+
+    _store(session, sequence, attempt)
+    sequence.status = SequenceStatus.NEEDS_ATTENTION if attempt.failed else SequenceStatus.READY
+    session.flush()
+    finalize_campaign(session, campaign.id)
+    session.commit()
+    logger.info(
+        "sequence_drafted sequence_id=%s status=%s emails=%d",
+        sequence.id,
+        sequence.status.value,
+        len(attempt.sequence.emails) if attempt.sequence else 0,
+    )
+    return sequence.status

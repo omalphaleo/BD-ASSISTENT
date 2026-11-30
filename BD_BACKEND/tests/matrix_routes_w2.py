@@ -7,5 +7,12 @@ Each entry maps (HTTP method, path) to "public" or a capability value.
 """
 
 W2_EXPECTED_ROUTES: dict[tuple[str, str], str] = {
-    # M4-B1 and M4-B4 add their routes here, e.g. ("POST", "/campaigns"): "create_campaign".
+    # M4-B1: creating and submitting are rep-only; the owner is re-checked in the service.
+    ("POST", "/campaigns"): "create_campaign",
+    ("POST", "/campaigns/{campaign_id}/submit"): "create_campaign",
+    ("POST", "/campaigns/{campaign_id}/retry"): "create_campaign",  # M4-B3
+    ("GET", "/campaigns"): "view_campaigns",
+    ("GET", "/campaigns/{campaign_id}"): "view_campaigns",
+    ("GET", "/campaigns/{campaign_id}/leads"): "view_campaigns",  # M4-B3
+    # M4-B4 adds its review routes here.
 }
