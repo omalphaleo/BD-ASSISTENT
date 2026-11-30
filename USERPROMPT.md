@@ -2728,3 +2728,45 @@ Prompt: approved (the final M4-A4 plan: eight decisions settled one by one, prop
 ## T-172: Read m4.md and Q-A.md (2026-11-30)
 - Prompt: "read m4.md and q-a.md"
 - Status: In progress
+
+## T-173: Enable "Add to campaign" on the Leads page (ticked rows and select-all) (2026-11-30)
+- Prompt: "Can you enable the **Create Campaign** button on the Leads page?" (plan approved: both ticked rows and select-all; optional person_ids on POST /campaigns together with filters; edit A's SelectionBar and SearchScreen with A's agreement).
+- Summary: Enabled "Add to campaign": `CampaignCreate.person_ids` (only with `filters`, narrows only) in schemas, selection and services with 3 new tests; `lib/campaigns/handoff.ts`; SelectionBar and SearchScreen enabled it and store the selection; the wizard shows it and sends filters and ids; docs and milestone updated. ruff clean, backend 2222 passed, tsc, ESLint and Vitest (409) pass. Blocked: copying the regenerated openapi.json into BD_BACKEND (two openapi tests fail until it is regenerated, then `npm run generate:api`).
+- Status update (2026-11-30): Needs input.
+- Status: Needs input
+
+## T-174: Implement M4-B4 (review backend) and M4-B5 (review screens) (2026-11-30)
+- Prompt: "Start implementing **B4 and B5**. First, identify and explain all the necessary dependencies, including any prerequisite tasks that must be completed. Then provide a detailed implementation plan ... dont create any md doc for b4 and b5" (plan approved: owner-only review actions, managers/admins read-only; regenerate via the job queue with feedback; no new md files).
+- Summary: Built M4-B4 and M4-B5. Backend: `campaigns/{review,review_schemas,review_api}.py` (edit AI sections only with engine-built text and re-validation, regenerate through the draft job with feedback and history, approve with re-check, reject, undo, bulk approve, campaign status), `run_draft` feedback and history carry-over, fake engine and factory support, 38 tests; ruff clean, 2260 backend tests pass. Frontend: `/review` queue with confirmed bulk approval and `/review/[sequenceId]` with edit, approve, reject, undo, regenerate, `lib/review/*`, 33 tests; tsc, ESLint and 442 Vitest tests pass. Client generated from the regenerated spec. Blocked: copying the regenerated `openapi.json` into `BD_BACKEND/` (two openapi tests fail until then).
+- Status update (2026-11-30): Needs input.
+- Status: Needs input
+
+## T-175: person_ids as a third lead source for POST /campaigns (2026-11-30)
+- Prompt: "Creating a campaign from the wizard returns 422: it sends {name, filters: {}, person_ids: [...], target_completion_date}, and CampaignCreate forbids person_ids and wants exactly one lead source. Fix it by adding person_ids as a third lead source (exactly one of segment_id, filters or person_ids ...). selection.py must run every person through the same eligibility reasons ... an unknown id is ignored or refused with a fixed message, never trusted. Make the wizard send person_ids only, with no empty filters object. Add backend tests that post exactly the payload the wizard sends, plus a test that a tampered or unknown id cannot create a campaign for someone else's lead data. Regenerate nothing by hand. W2 files only. Don't commit anything."
+- Summary: `person_ids` is now a third lead source of `POST /campaigns` (exactly one of segment_id, filters or person_ids; non-empty, capped by MAX_CAMPAIGN_LEADS). `select_leads_by_ids` looks every id up, ignores unknown ones, refuses a request where none exists (422, fixed message) and reuses the same eligibility reasons as search; the wizard sends `person_ids` only (or `filters` for select-all). 9 new backend tests post the wizard's exact payload and cover tampered and unknown ids; wizard tests updated; a timing race in the CampaignDetail polling test fixed. ruff clean, backend 2268 pass (the 2 openapi tests wait for the regenerated openapi.json copy), tsc, ESLint and 442 Vitest tests pass. Client generated from the regenerated spec; nothing committed.
+- Status update (2026-11-30): Needs input.
+- Status: Needs input
+
+## T-176: Implement M4-B6 integration: real engine wiring, keyless fallback, Playwright journey (2026-11-30)
+- Prompt: "Yes, start B6 now" (after: "Can we start with B5 and B6 now, or are there any prerequisites or dependencies that need to be completed before beginning their implementation?"; plan: wiring returns the real engine when a Gemini key is set, a synthetic fake engine otherwise; Playwright journey m4-journey.spec.ts; ARCHITECTURE.md and database.md updates; no commits).
+- Summary: Built M4-B6. `campaigns/wiring.py` now returns the real engine with a Gemini key, the keyless `campaigns/sample_engine.py` only in development without a key, and the real engine (AI unavailable) in any other environment; `docker-compose.yml` passes `GEMINI_API_KEY` to the api and worker (it never reached them); the M4-0 stub test was removed; `tests/test_campaign_wiring.py` (6 tests incl. generating to approved with real composer and validators) and `tests/e2e/m4-journey.spec.ts` (written, typechecked, linted, not run: no test accounts available). ruff clean, backend 2273 pass, tsc, ESLint and 442 Vitest tests pass, client in sync. ARCHITECTURE.md update blocked by a permission fence (text given to the user); live-key smoke run not done; nothing committed.
+- Status update (2026-11-30): Needs input.
+- Status: Needs input
+
+## T-177: Admin cannot create campaigns but may review, edit and approve reps drafts (2026-11-30)
+- Prompt: "here in the admin campaign page , it is not allowing to create the campaign only rep can create so y there is button to create the campaign only in the admin campaign page here he is access to all the campains created by rep and he can review it and modify it" (answers: admin may edit and approve reps' drafts; hide all create/write buttons that do not apply; managers stay read-only).
+- Summary: Hid the create and write buttons for non-reps (New campaign, Add to campaign, Submit and Retry drafting) and let an admin review, edit and approve any rep's drafts: `campaigns/review.py` `can_review` (owner or admin) with service tests (`test_review_admin.py`), frontend actions for rep and admin, manager read-only. ruff clean, backend 2281 pass (2 route tests skip), tsc, ESLint and 447 Vitest tests pass, spec unchanged. Blocked: the route permission table is in `app/core/permissions.py` (fenced); until it lists admins for EDIT_DRAFT and APPROVE_DRAFT an admin's change requests answer 403. Docs: m4.md and filedescription updated; Q-A.md and ARCHITECTURE.md need the owner's edit. Nothing committed.
+- Status update (2026-11-30): Needs input.
+- Status: Needs input
+
+## T-178: Permission table now {REP, ADMIN} for edit_draft and approve_draft: update tests, unskip admin route tests (2026-11-30)
+- Prompt: "The permission is now {REP, ADMIN} for edit_draft and approve_draft. Update tests/test_permissions.py and the two entries in tests/test_permission_matrix.py to {REP, ADMIN}, remove the skip from the two admin tests in tests/test_review_admin.py so they run, and confirm that no rep behaviour changed: add one test that a rep can still edit, approve, reject and undo their own sequence, and cannot touch another rep's. Run the checks. Don't commit anything."
+- Summary: Checked before editing: `BD_BACKEND/app/core/permissions.py` is unchanged on disk (modified Nov 29 11:21, `EDIT_DRAFT` and `APPROVE_DRAFT` still `_REP_ONLY`, no git diff). Changing the tests to {REP, ADMIN} and removing the skips would make them fail, so no test file was changed. The requested rep test already exists (`test_a_rep_still_edits_approves_rejects_and_undoes_own_sequence_but_never_anothers`, passing). Waiting for the permission table to be saved.
+- Status update (2026-11-30): Needs input.
+- Status: Needs input
+
+## T-179: Revert the admin review change: review actions are owner-only again (2026-11-30)
+- Prompt: "Revert the admin review change: edit, approve, reject, undo, regenerate and bulk approve are owner-only, as the plan says (decision 8, U21). Managers and admins stay read-only. Restore review.py, the UI buttons and milestone/m4.md accordingly, delete test_review_admin.py, and don't touch permissions.py. Run the checks. Don't commit anything."
+- Summary: Reverted the admin review change. `review.py`, `ReviewQueue.tsx` and `SequenceReview.tsx` restored to the owner-only versions (rebuilt by reversing exactly the admin edits), `review_api.py` wording restored, `test_review_admin.py` deleted, the manager and admin read-only test restored, the admin component cases now assert read-only, `milestone/m4.md` (section 3.5 item 5, section 5 table, open item 6, decision 8) restored to the plan wording, `filedescription.md` trimmed to the hidden-create-buttons change. Hidden create buttons for non-reps and the rep-behaviour test kept. `permissions.py` untouched. ruff clean, backend 2274 pass, tsc, ESLint and 447 Vitest tests pass. Nothing committed.
+- Status update (2026-11-30): Completed.
+- Status: Completed
