@@ -2967,3 +2967,44 @@ Status: Completed
 Prompt: now fix it i remove it
 Summary: Removed the "Source profiles" entry from `nav-items.ts` and its label from `nav-items.test.ts`; tsc clean; rebuilt the frontend image and recreated the container (login 200). Vitest not run (undici/Node 22.13.1 problem).
 Status update: Completed (2026-12-01)
+## T-180: Fix the logout race in m4-journey.spec.ts (2026-12-01)
+- Prompt: "In BD_FRONTEND/tests/e2e/m4-journey.spec.ts, step 1 ends with a click on "Sign out" and step 2 immediately calls submitLoginForm, so page.goto("/login") aborts (net::ERR_ABORTED) while the logout redirect is still in flight. After the Sign out click, add: await expect(page).toHaveURL(/\/login/); Check whether any other place in the spec starts a navigation right before submitLoginForm and fix it the same way. Change nothing else. Run eslint and tsc on the file. Don't commit."
+- Summary: Added `await expect(page).toHaveURL(/\/login/);` after the Sign out click in step 1 of `m4-journey.spec.ts`, so the logout redirect finishes before step 2 logs in. No other navigation precedes `submitLoginForm` (the only other call is the first step). ESLint and tsc clean on the file. Nothing committed.
+- Status update (2026-12-01): Completed.
+- Status: Completed
+
+## T-181: Worker NoReferencedTableError in campaigns.draft_sequence: import the model registry (2026-12-01)
+- Prompt: "The worker crashes in campaigns.draft_sequence with NoReferencedTableError: campaigns.mailbox_id could not find table 'mailboxes'. The worker process does not import app.outreach.models, so SQLAlchemy cannot resolve the foreign key; the API and pytest import the whole registry through app.models, so they never hit it. Fix it in BD_BACKEND/app/campaigns/tasks.py only: add "import app.models  # noqa: F401" with a comment saying why (the same way app/compliance/erasure.py does). Do not edit app/worker.py. Add a test that imports app.campaigns.tasks in a fresh interpreter (subprocess) without importing app.models first and checks that Campaign, EmailSequence and Mailbox mappers configure without error, so the bug cannot come back. Don't commit."
+- Summary: Added `import app.models  # noqa: F401` with a why-comment to `campaigns/tasks.py` (before `from app.worker import app`, which rebinds `app`). New `tests/test_campaign_tasks_registry.py` runs a fresh interpreter that imports only `app.campaigns.tasks` and checks the mappers configure and Campaign, EmailSequence and Mailbox are registered; it fails without the fix and passes with it. ruff clean, new test and wiring tests pass in Docker (files copied into the container, as tests are baked into the image). `filedescription.md` and `FILE_STRUCTURE.md` updated. Nothing committed.
+- Status update (2026-12-01): Completed.
+- Status: Completed
+
+## T-182: Remove m4-journey.spec.ts from the structure docs, mark the browser journey as to do (2026-12-01)
+- Prompt: "Remove every mention of tests/e2e/m4-journey.spec.ts from FILE_STRUCTURE.md and filedescription.md, and say in the M4-B6 line of milestone/m4.md that the browser journey is still to do. Change nothing else. Don't commit."
+- Summary: Removed the spec from the `FILE_STRUCTURE.md` e2e line and from `filedescription.md` (M4-B6 heading and its table row). Added "the browser journey is still to do" to the M4-B6 line (section 4) of `milestone/m4.md`. Other `m4.md` mentions (lines 217 and 433) left as they were, since only the B6 line was asked for. Nothing committed.
+- Status update (2026-12-01): Completed.
+- Status: Completed
+
+## T-183: Update the other two m4-journey.spec.ts mentions in milestone/m4.md (2026-12-01)
+- Prompt: "Also update the other two mentions of m4-journey.spec.ts in milestone/m4.md: line 217 (drop it from the list of W2 files, or mark it as planned, not existing) and line 433 (say the journey was removed from this PR because it was unfinished, and is still to do, instead of "written but not run"). Change nothing else. Don't commit."
+- Summary: In `milestone/m4.md`, line 217 now marks the spec as "planned, does not exist yet", and the M4-B6 status row (line 433) now says the journey was removed from this PR because it was unfinished and is still to do, instead of "written but not run". Nothing else changed. Nothing committed.
+- Status update (2026-12-01): Completed.
+- Status: Completed
+
+## T-184: Set the M4-B6 status row in milestone/m4.md to In progress (2026-12-01)
+- Prompt: "In milestone/m4.md, change the M4-B6 status row from "Completed (uncommitted)" to "In progress". The note should say: the real wiring, the sample engine and the worker registry fix are done; the browser journey (m4-journey.spec.ts) and the live Gemini smoke run are still to do. Don't change any other row, and don't touch A's rows or the decision table. Don't commit."
+- Summary: The M4-B6 row in `milestone/m4.md` now says "In progress", and its note starts with the done and still-to-do summary; the earlier detail of that row is kept after it. No other row changed. Nothing committed.
+- Status update (2026-12-01): Completed.
+- Status: Completed
+
+## T-185: Bring the Developer B rows (M4-B1 to B6) in milestone/m4.md in line with the repository (2026-12-01)
+- Prompt: "In milestone/m4.md, update only the Developer B rows (M4-B1 to M4-B6) so they match the repository now: B1 to B5 from "Completed (uncommitted)" to "Completed" (committed and pushed in 1f6b9e8), check B4 and B5 are not still "Pending"; migration number 0018 (after A's 0017) in B1 and B3; B2: remove the openapi.json host-copy sentence and the "Not browser-tested ... unwired engine stub" sentence, say the draft flow now runs on the sample engine in development; B1 test count 34, not 21; B6 confirm "In progress" with the journey and the live Gemini smoke run to do. Don't change Developer A's rows, the decision table, decision 8 or open item 6. Update the Developer B column in the status counts table. Don't commit."
+- Summary: B1 to B5 now say "Completed" (B4 and B5 were already "Completed (uncommitted)", not "Pending"); B1 says 34 tests; B3's migration is `0018` (the B1 row never named a migration number); B2 lost the two stale sentences and says the draft flow runs on the sample engine in development; B6 confirmed "In progress" with the journey and live smoke run to do. Status counts now Completed 0/5/5 and In progress 6/1/7. Nothing committed.
+- Status update (2026-12-01): Completed.
+- Status: Completed
+
+## T-186: Fix two stale phrases in the M4-B4 and M4-B5 rows of milestone/m4.md (2026-12-01)
+- Prompt: "In milestone/m4.md, fix two stale phrases in the Developer B rows only: in M4-B4 remove "only the two openapi.json tests fail until the regenerated file is copied into BD_BACKEND/ (see T-174)" (the file is regenerated and committed, and test_openapi_export passes); in M4-B5 replace "Not browser-tested: the engine stub (until M4-B6) means no real drafts exist yet" with "Browser-tested by hand on the sample engine up to bulk approve; the committed journey is still to do (M4-B6)". Change nothing else. Don't commit."
+- Summary: M4-B4 row now ends "Backend: 2260 tests pass" (the openapi clause removed); M4-B5 row now says it was browser-tested by hand on the sample engine up to bulk approve and the committed journey is still to do (M4-B6). Nothing else changed. Nothing committed.
+- Status update (2026-12-01): Completed.
+- Status: Completed
