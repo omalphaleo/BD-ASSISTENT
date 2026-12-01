@@ -2686,6 +2686,242 @@ export type OptOutSource = 'manual' | 'imported' | 'reply';
 export type OptOutStatus = 'active' | 'removed' | 'all';
 
 /**
+ * OutboxDetail
+ *
+ * A sent email exactly as the recipient would see it.
+ */
+export type OutboxDetail = {
+    /**
+     * Attempts
+     */
+    attempts: number;
+    /**
+     * Campaign Id
+     */
+    campaign_id: string;
+    /**
+     * Campaign Name
+     */
+    campaign_name: string;
+    /**
+     * Defer Reason
+     *
+     * Why the message waits (machine-readable).
+     */
+    defer_reason: string | null;
+    /**
+     * Has Copy
+     *
+     * True once the sent email can be opened.
+     */
+    has_copy: boolean;
+    /**
+     * Headers
+     */
+    headers: {
+        [key: string]: string;
+    };
+    /**
+     * Html Body
+     *
+     * Show only in a sandboxed iframe, never inject it raw.
+     */
+    html_body: string;
+    /**
+     * Internet Message Id
+     */
+    internet_message_id: string;
+    /**
+     * Message Id
+     *
+     * The queue row (outreach message) id.
+     */
+    message_id: string;
+    /**
+     * Next Retry At
+     */
+    next_retry_at: string | null;
+    /**
+     * Planned For
+     */
+    planned_for: string;
+    /**
+     * Recipient Address
+     */
+    recipient_address: string;
+    /**
+     * Recipient Name
+     */
+    recipient_name: string;
+    /**
+     * Scheduled For
+     */
+    scheduled_for: string | null;
+    /**
+     * Sent At
+     */
+    sent_at: string | null;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Step
+     *
+     * first_email, follow_up_1 or follow_up_2.
+     */
+    step: string;
+    /**
+     * Subject
+     *
+     * Known once the email was sent.
+     */
+    subject: string | null;
+    /**
+     * Text Body
+     */
+    text_body: string;
+    /**
+     * Would Be Blocked In Real Mode
+     *
+     * The recipient is not on the test-recipient list (D-081); a badge only.
+     */
+    would_be_blocked_in_real_mode: boolean;
+};
+
+/**
+ * OutboxItem
+ *
+ * One queue row as the Outbox list shows it.
+ */
+export type OutboxItem = {
+    /**
+     * Attempts
+     */
+    attempts: number;
+    /**
+     * Campaign Id
+     */
+    campaign_id: string;
+    /**
+     * Campaign Name
+     */
+    campaign_name: string;
+    /**
+     * Defer Reason
+     *
+     * Why the message waits (machine-readable).
+     */
+    defer_reason: string | null;
+    /**
+     * Has Copy
+     *
+     * True once the sent email can be opened.
+     */
+    has_copy: boolean;
+    /**
+     * Message Id
+     *
+     * The queue row (outreach message) id.
+     */
+    message_id: string;
+    /**
+     * Next Retry At
+     */
+    next_retry_at: string | null;
+    /**
+     * Planned For
+     */
+    planned_for: string;
+    /**
+     * Recipient Address
+     */
+    recipient_address: string;
+    /**
+     * Recipient Name
+     */
+    recipient_name: string;
+    /**
+     * Scheduled For
+     */
+    scheduled_for: string | null;
+    /**
+     * Sent At
+     */
+    sent_at: string | null;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Step
+     *
+     * first_email, follow_up_1 or follow_up_2.
+     */
+    step: string;
+    /**
+     * Subject
+     *
+     * Known once the email was sent.
+     */
+    subject: string | null;
+    /**
+     * Would Be Blocked In Real Mode
+     *
+     * The recipient is not on the test-recipient list (D-081); a badge only.
+     */
+    would_be_blocked_in_real_mode: boolean;
+};
+
+/**
+ * OutboxListResponse
+ *
+ * One page of the Outbox and the total number of matching rows.
+ */
+export type OutboxListResponse = {
+    /**
+     * Items
+     */
+    items: Array<OutboxItem>;
+    /**
+     * Limit
+     */
+    limit: number;
+    /**
+     * Offset
+     */
+    offset: number;
+    /**
+     * Total
+     */
+    total: number;
+};
+
+/**
+ * OutboxProblemResponse
+ *
+ * Body of a 404 or 409 answer; `code` tells the screen which case it is.
+ */
+export type OutboxProblemResponse = {
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Detail
+     */
+    detail: string;
+};
+
+/**
+ * OutreachMessageStatus
+ *
+ * Where a queued email is in its life. The value list is an [ASSUMPTION]: the docs name
+ * the states (planned, scheduled, sending, deferred, failed, held on pause) but no full list.
+ */
+export type OutreachMessageStatus = 'planned' | 'scheduled' | 'held' | 'sending' | 'sent' | 'deferred' | 'failed' | 'cancelled';
+
+/**
  * OwnerSummary
  *
  * The rep who owns the lead; the user's sign-in email is the only display name stored.
@@ -7624,6 +7860,118 @@ export type RemoveOptOutOptOutsOptOutIdRemovePostResponses = {
 };
 
 export type RemoveOptOutOptOutsOptOutIdRemovePostResponse = RemoveOptOutOptOutsOptOutIdRemovePostResponses[keyof RemoveOptOutOptOutsOptOutIdRemovePostResponses];
+
+export type ListOutboxOutboxGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Campaign Id
+         */
+        campaign_id?: string | null;
+        /**
+         * Status
+         */
+        status?: OutreachMessageStatus | null;
+        /**
+         * Step
+         */
+        step?: EmailStructureStep | null;
+        /**
+         * Date From
+         *
+         * UTC day, inclusive.
+         */
+        date_from?: string | null;
+        /**
+         * Date To
+         *
+         * UTC day, inclusive.
+         */
+        date_to?: string | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+    };
+    url: '/outbox';
+};
+
+export type ListOutboxOutboxGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type ListOutboxOutboxGetError = ListOutboxOutboxGetErrors[keyof ListOutboxOutboxGetErrors];
+
+export type ListOutboxOutboxGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: OutboxListResponse;
+};
+
+export type ListOutboxOutboxGetResponse = ListOutboxOutboxGetResponses[keyof ListOutboxOutboxGetResponses];
+
+export type GetOutboxMessageOutboxMessageIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Message Id
+         */
+        message_id: string;
+    };
+    query?: never;
+    url: '/outbox/{message_id}';
+};
+
+export type GetOutboxMessageOutboxMessageIdGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * No such message, or another rep's.
+     */
+    404: OutboxProblemResponse;
+    /**
+     * The email was not sent yet.
+     */
+    409: OutboxProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type GetOutboxMessageOutboxMessageIdGetError = GetOutboxMessageOutboxMessageIdGetErrors[keyof GetOutboxMessageOutboxMessageIdGetErrors];
+
+export type GetOutboxMessageOutboxMessageIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: OutboxDetail;
+};
+
+export type GetOutboxMessageOutboxMessageIdGetResponse = GetOutboxMessageOutboxMessageIdGetResponses[keyof GetOutboxMessageOutboxMessageIdGetResponses];
 
 export type AssignOwnerInBulkPeopleOwnerPostData = {
     body: BulkAssignOwnerRequest;

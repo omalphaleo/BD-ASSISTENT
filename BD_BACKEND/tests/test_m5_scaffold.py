@@ -49,6 +49,7 @@ ROUTERS_WITH_ENDPOINTS: set[object] = {
     settings_api,  # M5-A1 /sending
     clock_api,  # M5-A2 /test-clock
     control_api,  # M5-A4 /campaigns start, pause, resume, estimate
+    outbox_api,  # M5-A6 /outbox list and detail
 }
 
 

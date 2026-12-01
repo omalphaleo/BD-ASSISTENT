@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
+from procrastinate.periodic import PeriodicDeferrer
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import IntegrityError
@@ -36,6 +37,23 @@ def _reset_admin_clock_offset() -> Iterator[None]:
     set_admin_offset(timedelta(0))
     yield
     set_admin_offset(timedelta(0))
+
+
+@pytest.fixture(autouse=True)
+def _no_periodic_jobs_in_test_workers(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Stop Procrastinate's periodic deferrer inside in-process test workers (M5-A5).
+
+    Once the scheduler tick is registered as a periodic task, any test that runs a worker on the
+    in-memory connector would also defer a tick (and run it against the development database),
+    changing the job count the M1 sample-job tests assert. The tick's own behaviour is tested by
+    calling scheduler_tick directly, and its registration in a fresh interpreter
+    (test_outreach_scheduler_worker.py), so nothing needs the deferrer in these workers.
+    """
+
+    async def no_periodic_deferrer(self: object) -> None:
+        return None
+
+    monkeypatch.setattr(PeriodicDeferrer, "worker", no_periodic_deferrer)
 
 
 @pytest.fixture(scope="session")

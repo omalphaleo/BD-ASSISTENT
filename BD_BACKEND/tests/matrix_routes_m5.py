@@ -28,4 +28,7 @@ M5_EXPECTED_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/campaigns/{campaign_id}/pause"): "operate_campaign",
     ("POST", "/campaigns/{campaign_id}/resume"): "operate_campaign",
     ("GET", "/campaigns/{campaign_id}/estimate"): "view_outbox",
+    # M5-A6: the Outbox. Every role may view; a rep is limited to own campaigns in the service.
+    ("GET", "/outbox"): "view_outbox",
+    ("GET", "/outbox/{message_id}"): "view_outbox",
 }

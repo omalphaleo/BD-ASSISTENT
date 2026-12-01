@@ -4443,6 +4443,368 @@
         "title": "OptOutStatus",
         "type": "string"
       },
+      "OutboxDetail": {
+        "description": "A sent email exactly as the recipient would see it.",
+        "properties": {
+          "attempts": {
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "campaign_id": {
+            "format": "uuid",
+            "title": "Campaign Id",
+            "type": "string"
+          },
+          "campaign_name": {
+            "title": "Campaign Name",
+            "type": "string"
+          },
+          "defer_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the message waits (machine-readable).",
+            "title": "Defer Reason"
+          },
+          "has_copy": {
+            "description": "True once the sent email can be opened.",
+            "title": "Has Copy",
+            "type": "boolean"
+          },
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Headers",
+            "type": "object"
+          },
+          "html_body": {
+            "description": "Show only in a sandboxed iframe, never inject it raw.",
+            "title": "Html Body",
+            "type": "string"
+          },
+          "internet_message_id": {
+            "title": "Internet Message Id",
+            "type": "string"
+          },
+          "message_id": {
+            "description": "The queue row (outreach message) id.",
+            "format": "uuid",
+            "title": "Message Id",
+            "type": "string"
+          },
+          "next_retry_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Retry At"
+          },
+          "planned_for": {
+            "format": "date-time",
+            "title": "Planned For",
+            "type": "string"
+          },
+          "recipient_address": {
+            "title": "Recipient Address",
+            "type": "string"
+          },
+          "recipient_name": {
+            "title": "Recipient Name",
+            "type": "string"
+          },
+          "scheduled_for": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled For"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "step": {
+            "description": "first_email, follow_up_1 or follow_up_2.",
+            "title": "Step",
+            "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Known once the email was sent.",
+            "title": "Subject"
+          },
+          "text_body": {
+            "title": "Text Body",
+            "type": "string"
+          },
+          "would_be_blocked_in_real_mode": {
+            "description": "The recipient is not on the test-recipient list (D-081); a badge only.",
+            "title": "Would Be Blocked In Real Mode",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "message_id",
+          "campaign_id",
+          "campaign_name",
+          "step",
+          "status",
+          "recipient_address",
+          "recipient_name",
+          "subject",
+          "planned_for",
+          "scheduled_for",
+          "sent_at",
+          "defer_reason",
+          "attempts",
+          "next_retry_at",
+          "has_copy",
+          "would_be_blocked_in_real_mode",
+          "html_body",
+          "text_body",
+          "headers",
+          "internet_message_id"
+        ],
+        "title": "OutboxDetail",
+        "type": "object"
+      },
+      "OutboxItem": {
+        "description": "One queue row as the Outbox list shows it.",
+        "properties": {
+          "attempts": {
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "campaign_id": {
+            "format": "uuid",
+            "title": "Campaign Id",
+            "type": "string"
+          },
+          "campaign_name": {
+            "title": "Campaign Name",
+            "type": "string"
+          },
+          "defer_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the message waits (machine-readable).",
+            "title": "Defer Reason"
+          },
+          "has_copy": {
+            "description": "True once the sent email can be opened.",
+            "title": "Has Copy",
+            "type": "boolean"
+          },
+          "message_id": {
+            "description": "The queue row (outreach message) id.",
+            "format": "uuid",
+            "title": "Message Id",
+            "type": "string"
+          },
+          "next_retry_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Retry At"
+          },
+          "planned_for": {
+            "format": "date-time",
+            "title": "Planned For",
+            "type": "string"
+          },
+          "recipient_address": {
+            "title": "Recipient Address",
+            "type": "string"
+          },
+          "recipient_name": {
+            "title": "Recipient Name",
+            "type": "string"
+          },
+          "scheduled_for": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled For"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "step": {
+            "description": "first_email, follow_up_1 or follow_up_2.",
+            "title": "Step",
+            "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Known once the email was sent.",
+            "title": "Subject"
+          },
+          "would_be_blocked_in_real_mode": {
+            "description": "The recipient is not on the test-recipient list (D-081); a badge only.",
+            "title": "Would Be Blocked In Real Mode",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "message_id",
+          "campaign_id",
+          "campaign_name",
+          "step",
+          "status",
+          "recipient_address",
+          "recipient_name",
+          "subject",
+          "planned_for",
+          "scheduled_for",
+          "sent_at",
+          "defer_reason",
+          "attempts",
+          "next_retry_at",
+          "has_copy",
+          "would_be_blocked_in_real_mode"
+        ],
+        "title": "OutboxItem",
+        "type": "object"
+      },
+      "OutboxListResponse": {
+        "description": "One page of the Outbox and the total number of matching rows.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OutboxItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "OutboxListResponse",
+        "type": "object"
+      },
+      "OutboxProblemResponse": {
+        "description": "Body of a 404 or 409 answer; `code` tells the screen which case it is.",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail",
+          "code"
+        ],
+        "title": "OutboxProblemResponse",
+        "type": "object"
+      },
+      "OutreachMessageStatus": {
+        "description": "Where a queued email is in its life. The value list is an [ASSUMPTION]: the docs name\nthe states (planned, scheduled, sending, deferred, failed, held on pause) but no full list.",
+        "enum": [
+          "planned",
+          "scheduled",
+          "held",
+          "sending",
+          "sent",
+          "deferred",
+          "failed",
+          "cancelled"
+        ],
+        "title": "OutreachMessageStatus",
+        "type": "string"
+      },
       "OwnerSummary": {
         "description": "The rep who owns the lead; the user's sign-in email is the only display name stored.",
         "properties": {
@@ -12905,6 +13267,254 @@
         "summary": "Remove Opt Out",
         "tags": [
           "opt-outs"
+        ]
+      }
+    },
+    "/outbox": {
+      "get": {
+        "description": "The sending queue with its stored copies: a rep sees own campaigns, others see all.",
+        "operationId": "list_outbox_outbox_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "campaign_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/OutreachMessageStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "step",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/EmailStructureStep"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Step"
+            }
+          },
+          {
+            "description": "UTC day, inclusive.",
+            "in": "query",
+            "name": "date_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "UTC day, inclusive.",
+              "title": "Date From"
+            }
+          },
+          {
+            "description": "UTC day, inclusive.",
+            "in": "query",
+            "name": "date_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "UTC day, inclusive.",
+              "title": "Date To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutboxListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "List Outbox",
+        "tags": [
+          "outbox"
+        ]
+      }
+    },
+    "/outbox/{message_id}": {
+      "get": {
+        "description": "One sent email as the recipient would see it (show the HTML only in a sandboxed iframe).",
+        "operationId": "get_outbox_message_outbox__message_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "message_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Message Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutboxDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutboxProblemResponse"
+                }
+              }
+            },
+            "description": "No such message, or another rep's."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutboxProblemResponse"
+                }
+              }
+            },
+            "description": "The email was not sent yet."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Get Outbox Message",
+        "tags": [
+          "outbox"
         ]
       }
     },
