@@ -17,6 +17,7 @@ from app.config import get_settings
 from app.content.config_api import router as content_config_router
 from app.content.knowledge_api import router as knowledge_router
 from app.core.api import router as core_router
+from app.core.clock_api import router as test_clock_router
 from app.core.csrf import CSRF_HEADER_NAME, install_csrf_openapi, verify_csrf
 from app.core.errors import install_validation_error_openapi, register_error_handlers
 from app.core.permissions import install_permission_openapi
@@ -29,6 +30,10 @@ from app.leads.people_api import router as people_router
 from app.leads.quarantine_api import router as quarantine_router
 from app.leads.search_api import router as search_router
 from app.leads.segments_api import router as segments_router
+from app.mail.outbox_api import router as outbox_router
+from app.notifications.notifications_api import router as notifications_router
+from app.outreach.control_api import router as campaign_control_router
+from app.outreach.settings_api import router as sending_settings_router
 
 # Methods and headers the frontend may use cross-origin; listed explicitly, never "*" (A8-5).
 CORS_ALLOWED_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"]
@@ -76,6 +81,15 @@ app.include_router(content_config_router)
 app.include_router(field_assist_router)
 app.include_router(campaigns_router)
 app.include_router(sequences_router)
+# M5 routers are mounted empty here once (M5-A0) so no later M5 task edits main.py again. The
+# campaign-control router shares the /campaigns prefix with the M4 router (paths never overlap,
+# the permission-matrix test fails on a duplicate); it lives in outreach because campaigns may
+# not import outreach.
+app.include_router(campaign_control_router)
+app.include_router(sending_settings_router)
+app.include_router(outbox_router)
+app.include_router(test_clock_router)
+app.include_router(notifications_router)
 # Adds the 401/403 responses of permission-guarded routes to the OpenAPI schema; runs after
 # the routers are mounted because it reads each route's declared guard.
 install_permission_openapi(app)

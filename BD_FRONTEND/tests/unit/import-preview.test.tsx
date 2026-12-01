@@ -42,9 +42,13 @@ beforeEach(() => {
 
 describe("PreviewStep", () => {
   it("shows rows, a readable cell warning, the estimate and the unmapped columns", async () => {
+    const user = userEvent.setup();
     render(<PreviewStep importId="i" onBack={vi.fn()} onStarted={vi.fn()} />);
 
     expect(await screen.findByText("a@example.test")).toBeInTheDocument();
+    // The preview opens on the core lead fields only; "employees" (the cell with the warning)
+    // is shown after switching to all mapped fields.
+    await user.click(screen.getByRole("button", { name: "Mapped fields" }));
     expect(screen.getByText(/Not a whole number/)).toBeInTheDocument();
     expect(screen.getByText("120 rows in the file")).toBeInTheDocument();
     expect(screen.getByText("3 rows without an email")).toBeInTheDocument();

@@ -7,6 +7,7 @@
  */
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import ImportRunner from "@/components/import/ImportRunner";
@@ -20,20 +21,38 @@ vi.mock("@/lib/auth-context", () => ({
   useCurrentUser: () => ({ role: mocks.role.value }),
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
+// The runner passes the "Leave without importing" link to each step as `leave`, and the real
+// steps render it in their own action row; these stand-ins render it the same way.
 vi.mock("@/components/import/ProfileStep", () => ({
-  default: ({ onDone }: { onDone: () => void }) => <button onClick={onDone}>profile step</button>,
+  default: ({ onDone, leave }: { onDone: () => void; leave: ReactNode }) => (
+    <div>
+      <button onClick={onDone}>profile step</button>
+      {leave}
+    </div>
+  ),
 }));
 vi.mock("@/components/import/MappingStep", () => ({
-  default: ({ onDone }: { onDone: () => void }) => <button onClick={onDone}>mapping step</button>,
+  default: ({ onDone, leave }: { onDone: () => void; leave: ReactNode }) => (
+    <div>
+      <button onClick={onDone}>mapping step</button>
+      {leave}
+    </div>
+  ),
 }));
 vi.mock("@/components/import/PreviewStep", () => ({
-  default: ({ onStarted }: { onStarted: () => void }) => (
-    <button onClick={onStarted}>preview step</button>
+  default: ({ onStarted, leave }: { onStarted: () => void; leave: ReactNode }) => (
+    <div>
+      <button onClick={onStarted}>preview step</button>
+      {leave}
+    </div>
   ),
 }));
 vi.mock("@/components/import/ImportProgress", () => ({
   default: ({ canAssign }: { canAssign: boolean }) => <div>progress view {String(canAssign)}</div>,
 }));
+// ImportWizard also shows the upload history, which loads through the generated client; it is
+// not under test here, and an unmocked client call would be an unhandled rejection.
+vi.mock("@/components/import/ImportHistory", () => ({ default: () => <div>upload history</div> }));
 vi.mock("@/components/import/UploadWizard", () => ({
   default: ({ onReady }: { onReady: (upload: { id: string }) => void }) => (
     <button onClick={() => onReady({ id: "new-import" })}>upload done</button>

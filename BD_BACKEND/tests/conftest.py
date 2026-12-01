@@ -8,6 +8,7 @@ fresh test database through the test_database_url fixture.
 
 import os
 from collections.abc import Callable, Iterator
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -18,10 +19,23 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.clock import set_admin_offset
 from app.core.models import User, UserRole
 from app.leads.models import Company, Person
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
+
+
+@pytest.fixture(autouse=True)
+def _reset_admin_clock_offset() -> Iterator[None]:
+    """Zero the process-wide admin test-clock offset around every test (M5-A2).
+
+    A test that advances the persisted clock changes core.clock for the whole process; without
+    this reset the shifted time would leak into the next test.
+    """
+    set_admin_offset(timedelta(0))
+    yield
+    set_admin_offset(timedelta(0))
 
 
 @pytest.fixture(scope="session")

@@ -17,6 +17,9 @@ export type NavItem = {
 const ALL_ROLES: readonly UserRole[] = ["rep", "manager", "admin"];
 
 export const NAV_ITEMS: readonly NavItem[] = [
+  // M5 entry (M5-A0): the activity page starts the day; mirrors VIEW_DASHBOARD (all roles, the
+  // figures are scoped by role on the server).
+  { label: "Dashboard", path: "/dashboard", roles: ALL_ROLES },
   { label: "Leads", path: "/leads", roles: ALL_ROLES },
   // M2 entries (M2-0): permissions mirror IMPORT_LEADS, FIX_QUARANTINE, REVIEW_DUPLICATES and
   // MANAGE_SOURCE_PROFILES in the backend; the server still enforces them.
@@ -38,6 +41,12 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { label: "Structures", path: "/content/structures", roles: ALL_ROLES },
   { label: "Admin", path: "/admin", roles: ["admin"] },
   { label: "Mappings", path: "/admin/mappings", roles: ["admin"] },
+  // M5 admin entries (M5-A0): mirror MANAGE_SENDING_LIMITS, MANAGE_MAILBOXES and
+  // MANAGE_TEST_CLOCK (admin only); the server still enforces them.
+  { label: "Sending limits", path: "/admin/limits", roles: ["admin"] },
+  { label: "Mailboxes", path: "/admin/mailboxes", roles: ["admin"] },
+  { label: "Test recipients", path: "/admin/test-recipients", roles: ["admin"] },
+  { label: "Test clock", path: "/admin/test-clock", roles: ["admin"] },
   { label: "Users", path: "/users", roles: ["admin"] },
   { label: "My profile", path: "/profile", roles: ALL_ROLES },
 ];

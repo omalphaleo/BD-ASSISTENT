@@ -42,4 +42,7 @@ W1_EXPECTED_ROUTES: dict[tuple[str, str], str] = {
     ("PATCH", "/content/structures/{step}"): "edit_content_config",
     ("POST", "/content/structures/{step}/restore-default"): "edit_content_config",
     ("GET", "/content/structures/{step}/versions"): "view_content_config",
+    # M4: AI help for the voice and profile cards (app/ai/field_assist_api.py); admin only, like
+    # the edits it fills in. It saves nothing, but it spends an AI call.
+    ("POST", "/content/ai-assist-section"): "edit_content_config",
 }

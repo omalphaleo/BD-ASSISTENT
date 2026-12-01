@@ -12,6 +12,7 @@ import { NAV_ITEMS } from "@/lib/nav-items";
 // M4-0: every role sees the three content entries (read-only for non-admins, D-113).
 const CONTENT_LABELS = ["Knowledge base", "Voice and profiles", "Structures"];
 const COMMON_LABELS = [
+  "Dashboard",
   "Leads",
   "Import",
   "Quarantine",
@@ -24,6 +25,7 @@ const COMMON_LABELS = [
 ];
 // Managers also review duplicates (REVIEW_DUPLICATES: manager and admin).
 const MANAGER_LABELS = [
+  "Dashboard",
   "Leads",
   "Import",
   "Quarantine",
@@ -38,6 +40,7 @@ const MANAGER_LABELS = [
 ];
 // Menu order matters: Admin screens and Users sit before "My profile", which is always last.
 const ADMIN_LABELS = [
+  "Dashboard",
   "Leads",
   "Import",
   "Quarantine",
@@ -50,6 +53,10 @@ const ADMIN_LABELS = [
   ...CONTENT_LABELS,
   "Admin",
   "Mappings",
+  "Sending limits",
+  "Mailboxes",
+  "Test recipients",
+  "Test clock",
   "Users",
   "My profile",
 ];

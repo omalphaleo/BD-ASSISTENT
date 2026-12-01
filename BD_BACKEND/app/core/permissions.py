@@ -66,6 +66,10 @@ class Permission(enum.StrEnum):
     EDIT_DRAFT = "edit_draft"
     APPROVE_DRAFT = "approve_draft"
     VIEW_ALL_DRAFTS = "view_all_drafts"
+    # Sending and monitoring (M5-A0). Operating a campaign is owner-only like authoring one.
+    OPERATE_CAMPAIGN = "operate_campaign"  # start, pause, resume
+    VIEW_OUTBOX = "view_outbox"
+    VIEW_DASHBOARD = "view_dashboard"
     # Compliance (planned: M3, M8).
     ADD_OPT_OUT = "add_opt_out"  # D-066
     VIEW_OPT_OUTS = "view_opt_outs"  # D-067
@@ -73,7 +77,7 @@ class Permission(enum.StrEnum):
     REMOVE_OPT_OUT = "remove_opt_out"
     ERASE_PERSON = "erase_person"
     ACTIVATE_REAL_SENDING = "activate_real_sending"
-    # Content and administration (planned: M5). The "sending limits, mailboxes, users, test
+    # Content and administration. The "sending limits, mailboxes, users, test
     # clock" row is split so each admin endpoint names what it guards.
     VIEW_CONTENT_CONFIG = "view_content_config"
     EDIT_CONTENT_CONFIG = "edit_content_config"  # voice, profiles, KB, structures
@@ -108,6 +112,9 @@ PERMISSION_ROLES: dict[Permission, frozenset[UserRole]] = {
     Permission.EDIT_DRAFT: _REP_ONLY,  # owner only; managers and admins are read-only
     Permission.APPROVE_DRAFT: _REP_ONLY,  # owner only
     Permission.VIEW_ALL_DRAFTS: _MANAGER_UP,  # read-only
+    Permission.OPERATE_CAMPAIGN: _REP_ONLY,  # owner only (Q-ROLES-03, D-015); U21 may widen this
+    Permission.VIEW_OUTBOX: _ALL_ROLES,  # a rep sees own (object-level); others read-only
+    Permission.VIEW_DASHBOARD: _ALL_ROLES,  # D-102; figures are scoped by role in the service
     Permission.ADD_OPT_OUT: _ALL_ROLES,  # D-066
     Permission.VIEW_OPT_OUTS: _ALL_ROLES,  # D-067
     Permission.ADD_NOTE: _ALL_ROLES,

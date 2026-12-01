@@ -73,6 +73,18 @@ class AuditAction(StrEnum):
     SEQUENCE_REJECTED = "sequence.rejected"
     SEQUENCE_APPROVAL_UNDONE = "sequence.approval_undone"
     SEQUENCE_BULK_APPROVED = "sequence.bulk_approved"  # D-091
+    # M5 (m5.md section 7; added once in M5-A0). Ids, counts, kinds and versions only: never
+    # recipient addresses or email text. Per-message sends are not audited (send_attempts,
+    # outbox_messages and touches are their record).
+    CAMPAIGN_STARTED = "campaign.started"
+    CAMPAIGN_PAUSED = "campaign.paused"
+    CAMPAIGN_RESUMED = "campaign.resumed"  # explicit resume only (D-015)
+    SETTINGS_SENDING_LIMITS_UPDATED = "settings.sending_limits_updated"  # D-083
+    MAILBOX_CREATED = "mailbox.created"
+    MAILBOX_UPDATED = "mailbox.updated"  # also activate, deactivate and owner change
+    TEST_RECIPIENTS_UPDATED = "test_recipients.updated"  # D-081
+    CLOCK_OFFSET_CHANGED = "clock.offset_changed"
+    EXPORT_CAMPAIGN_RESULTS_DOWNLOADED = "export.campaign_results_downloaded"  # D-087
 
 
 # Lower-case names that must never appear as a summary key: secrets do not belong in a

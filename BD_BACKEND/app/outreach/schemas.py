@@ -1,0 +1,182 @@
+"""Request and response shapes of the /sending endpoints (M5-A1).
+
+Needed so the routes, the generated frontend client (M5-A9) and the services agree on one
+contract. Pydantic v2 models only; shape checks live here (strict whole numbers, trimmed text,
+named length limits). Range and cross-field rules live in settings.py so there is one source.
+"""
+
+import uuid
+from datetime import date, datetime
+from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, StringConstraints
+
+# Named limits (CLAUDE.md rule 8); display_name matches the mailboxes.display_name column.
+MAX_DISPLAY_NAME_LENGTH = 255
+MAX_ADDRESS_LENGTH = 320
+MAX_TIMEZONE_NAME_LENGTH = 64  # matches people.timezone
+
+DisplayName = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_DISPLAY_NAME_LENGTH)
+]
+
+
+class LimitValues(BaseModel):
+    """Every sending limit. Strict integers: `true` or `"30"` are rejected, not coerced."""
+
+    mailbox_daily_cap: StrictInt
+    mailbox_hourly_cap: StrictInt
+    person_contact_limit: StrictInt
+    min_gap_business_days: StrictInt
+    company_daily_cap: StrictInt
+    cooling_off_days: StrictInt
+    window_start: str = Field(max_length=5, description="24-hour local time, HH:MM")
+    window_end: str = Field(max_length=5, description="24-hour local time, HH:MM")
+
+
+class LimitsResponse(BaseModel):
+    """The effective limits and, per field, the row version the screen must send back."""
+
+    values: LimitValues
+    versions: dict[str, int] = Field(
+        description="Version of each field's saved row; 0 means the code default is in use."
+    )
+
+
+class LimitsUpdate(BaseModel):
+    """A complete limits form: all values, the versions seen, and whether warnings were accepted."""
+
+    values: LimitValues
+    versions: dict[str, StrictInt]
+    confirm_conflicts: bool = False
+
+
+class SendingProblemResponse(BaseModel):
+    """Body of a 409 or 422 answer. `code` tells the screen which case it is."""
+
+    detail: str
+    code: str
+    warnings: list[str] = Field(default_factory=list)
+    problems: list[str] = Field(default_factory=list)
+
+
+class TestRecipientsResponse(BaseModel):
+    """The test-recipient allow-list and its row version (0 = never saved, empty list)."""
+
+    __test__ = False  # not a pytest class, despite the name
+
+    addresses: list[str]
+    version: int
+
+
+class TestRecipientsUpdate(BaseModel):
+    """The whole new list and the version the screen loaded."""
+
+    __test__ = False
+
+    addresses: list[Annotated[str, Field(max_length=MAX_ADDRESS_LENGTH)]]
+    version: StrictInt
+
+
+class DefaultTimezoneResponse(BaseModel):
+    """The global default zone (IANA name) and its row version (0 = never saved, code default)."""
+
+    name: str
+    version: int
+
+
+class DefaultTimezoneUpdate(BaseModel):
+    """The new zone name (exact IANA spelling) and the version the screen loaded."""
+
+    name: str = Field(max_length=MAX_TIMEZONE_NAME_LENGTH)
+    version: StrictInt
+
+
+class MailboxResponse(BaseModel):
+    """One mailbox as the admin sees it. Never holds credentials."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    address: str
+    display_name: str | None
+    owner_id: uuid.UUID | None
+    is_active: bool
+    created_at: datetime
+    updated_at: datetime
+
+
+class MailboxListResponse(BaseModel):
+    """Every mailbox, oldest first."""
+
+    items: list[MailboxResponse]
+
+
+class MailboxCreate(BaseModel):
+    """A new mailbox. The address is stored lowercase and is unique."""
+
+    address: str = Field(max_length=MAX_ADDRESS_LENGTH)
+    display_name: DisplayName | None = None
+    owner_id: uuid.UUID | None = None
+    is_active: bool = True
+
+
+class MailboxUpdate(BaseModel):
+    """Fields to change; fields left out stay as they are (`owner_id: null` clears the owner).
+
+    The address cannot be changed: it is the mailbox's identity in the send history.
+    """
+
+    display_name: DisplayName | None = None
+    owner_id: uuid.UUID | None = None
+    is_active: bool | None = Field(default=None)
+
+
+class ControlProblemResponse(BaseModel):
+    """Body of a 404 or 409 answer of the campaign-operation routes (M5-A4).
+
+    `code` tells the screen which case it is; `skipped` is filled only for `no_plannable_leads`.
+    """
+
+    detail: str
+    code: str
+    skipped: dict[str, int] = Field(default_factory=dict)
+
+
+class StartResponse(BaseModel):
+    """Result of "Start sending": leads planned, rows created and leads skipped by reason."""
+
+    status: str
+    planned_leads: int
+    created_messages: int
+    skipped: dict[str, int]
+
+
+class PauseResponse(BaseModel):
+    """Result of pausing: the new status and how many waiting messages were held."""
+
+    status: str
+    held_messages: int
+
+
+class ResumeResponse(BaseModel):
+    """Result of resuming: the new status and how many held messages were planned again."""
+
+    status: str
+    resumed_messages: int
+
+
+class EstimateResponse(BaseModel):
+    """The completion estimate. An approximation: `assumptions` must be shown beside the dates."""
+
+    status: str
+    remaining_first_emails: int
+    daily_capacity: int
+    first_email_business_days: int
+    estimated_first_email_end: date | None
+    estimated_end_date: date | None
+    target_completion_date: date | None
+    target_met: bool | None
+    sequence_calendar_days: int
+    warnings: list[str]
+    assumptions: list[str]

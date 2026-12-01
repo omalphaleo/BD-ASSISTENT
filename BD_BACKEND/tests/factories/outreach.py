@@ -10,13 +10,21 @@ from datetime import timedelta
 
 from sqlalchemy.orm import Session
 
-from app.campaigns.models import CampaignLead, EmailDraft, EmailSequence
+from app.campaigns.models import (
+    Campaign,
+    CampaignLead,
+    CampaignStatus,
+    EmailDraft,
+    EmailSequence,
+    SequenceStatus,
+)
 from app.core.clock import now
 from app.core.models import User
 from app.leads.models import Person
 from app.outreach.models import Mailbox, OutreachMessage, SendAttempt
-from factories.campaigns import make_email_draft
+from factories.campaigns import make_campaign, make_email_draft, make_reviewable_sequence
 from factories.common import next_number, persist
+from factories.core import make_user
 from factories.leads import make_person_email
 
 # How far ahead a default message is planned; only has to be in the future.
@@ -58,6 +66,31 @@ def make_outreach_message(
         "idempotency_key": f"idempotency-key-{next_number()}",
     }
     return persist(session, OutreachMessage(**{**fields, **overrides}))
+
+
+def make_startable_campaign(
+    session: Session,
+    *,
+    owner: User | None = None,
+    leads: int = 1,
+    with_mailbox: bool = True,
+) -> Campaign:
+    """Insert an approved campaign ready for "Start sending" (M5-A4 tests).
+
+    Each lead has an approved three-email sequence and one primary work address. The owner gets
+    one active mailbox unless `with_mailbox` is False.
+    """
+    owner = owner or make_user(session)
+    campaign = make_campaign(session, owner=owner, status=CampaignStatus.APPROVED)
+    if with_mailbox:
+        make_mailbox(session, owner=owner)
+    for _ in range(leads):
+        sequence = make_reviewable_sequence(
+            session, campaign=campaign, status=SequenceStatus.APPROVED
+        )
+        lead = session.get(CampaignLead, sequence.campaign_lead_id)
+        make_person_email(session, person=session.get(Person, lead.person_id), is_primary=True)
+    return campaign
 
 
 def make_send_attempt(
