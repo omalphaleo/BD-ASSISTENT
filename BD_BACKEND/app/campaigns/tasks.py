@@ -15,6 +15,10 @@ import procrastinate
 from procrastinate.exceptions import AlreadyEnqueued
 from sqlalchemy.orm import sessionmaker
 
+# The worker never imports app.outreach.models, so without the whole registry the
+# campaigns.mailbox_id foreign key cannot find 'mailboxes' and mapper setup raises
+# NoReferencedTableError. Must stay before `from app.worker import app`, which rebinds `app`.
+import app.models  # noqa: F401
 from app.ai.adapter import AiUnavailableError
 from app.campaigns.drafting import run_draft
 from app.campaigns.wiring import get_drafting_engine
