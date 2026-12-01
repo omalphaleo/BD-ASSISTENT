@@ -109,7 +109,7 @@ BD_FRONTEND/
 │       └── nav-items.ts       # menu entries and the roles that see them (cosmetic)
 └── tests/
     ├── unit/                  # Vitest tests (LoginForm, AppShell, nav-items, csrf, auth-and-logout, import-upload, import-mapping, import-preview, import-mapping-form, import-runner, import-progress, import-assignment, import-report, import-source-profiles, QuarantineScreen, quarantine-helpers, DuplicatesScreen, MappingsScreen, review-helpers (M2-B2, B5, B6), search-logic, search-screen (M3-A3), search-segments (M3-A4), search-export (M3-A5), search-nl (M3-A6), OptOutsScreen, optouts-helpers (M3-B1), FlagsControl (M3-B2), UnassignedScreen (M3-B3), NotesAndHistory (M3-B4), LeadPage, CompanyPage, lead-helpers, record-helpers (M3-B5, B6), content-helpers, content-knowledge, content-config-screens (M4-A5), campaigns-helpers, campaigns-handoff, CampaignList, CampaignWizard, CampaignDetail (M4-B2), review-queue-helpers, ReviewQueue, SequenceReview (M4-B5)); run by npm test
-    └── e2e/                   # Playwright journeys (login.spec.ts, import-journey.spec.ts (M2-A7), demo-journey.spec.ts (M3-B7), m4-journey.spec.ts (M4-B6), helpers.ts); run by npm run test:e2e
+    └── e2e/                   # Playwright journeys (login.spec.ts, import-journey.spec.ts (M2-A7), demo-journey.spec.ts (M3-B7), helpers.ts); run by npm run test:e2e
 ```
 
 ## Where new things go
