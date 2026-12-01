@@ -10,7 +10,6 @@ the footer must keep the word "unsubscribe" (D-079). Every real change saves a C
 one audit event; a no-op edit writes nothing. Every call re-checks the actor's permission.
 """
 
-import uuid
 from collections.abc import Mapping
 
 from sqlalchemy import select
@@ -43,6 +42,7 @@ from app.content.versions import (
     ConfigNotFoundError,
     ConfigValidationError,
     list_versions,
+    load_version_snapshot,
     record_config_change,
     require_permission,
 )
@@ -56,6 +56,7 @@ FIXED_TEXT_ONLY_MESSAGE = "A fixed section can only have its text changed."
 UNKNOWN_TOKEN_MESSAGE = "Fixed text may contain only the known placeholders."
 FOOTER_MESSAGE = "The footer must keep the unsubscribe line."
 WORD_LIMIT_ORDER_MESSAGE = "The minimum word count cannot exceed the maximum."
+UNRESTORABLE_VERSION_MESSAGE = "That version is incomplete and cannot be restored."
 
 
 def structure_snapshot(
@@ -273,7 +274,8 @@ def restore_structure_default(
     """Reset one structure and all its sections to the built-in default (admin only, D-112).
 
     The sections are replaced wholesale so the result is exactly the default layout, whatever
-    state the rows were in. Always saves a new version.
+    state the rows were in. Saves a version and an audit row only when the result differs from
+    what was there (an unchanged copy is not a version).
 
     Raises:
         PermissionDeniedError: the actor may not edit content settings.
@@ -281,6 +283,7 @@ def restore_structure_default(
     """
     require_permission(actor, Permission.EDIT_CONTENT_CONFIG)
     structure = _load_structure(db, step, lock=True)
+    before = structure_snapshot(structure, _load_sections(db, structure))
     defaults = STRUCTURE_DEFAULTS_BY_STEP[step]
     structure.name = defaults.name
     structure.min_words = defaults.min_words
@@ -302,6 +305,10 @@ def restore_structure_default(
     ]
     db.add_all(sections)
     db.flush()
+    if structure_snapshot(structure, sections) == before:
+        # Identical to what was there: keep the rows, write no version and no audit event.
+        db.commit()
+        return _response(structure, sections)
     record_config_change(
         db,
         action=AuditAction.CONTENT_CONFIG_RESTORED,
@@ -315,6 +322,85 @@ def restore_structure_default(
     return _response(structure, sections)
 
 
+def _sections_from_snapshot(
+    structure: EmailStructure, snapshot: Mapping[str, object]
+) -> list[StructureSection]:
+    """Build the section rows a saved version describes.
+
+    Raises:
+        ConfigValidationError: the saved version is incomplete or malformed.
+    """
+    saved_sections = snapshot.get("sections")
+    if not isinstance(saved_sections, list):
+        raise ConfigValidationError(UNRESTORABLE_VERSION_MESSAGE)
+    try:
+        return [
+            StructureSection(
+                structure_id=structure.id,
+                position=int(saved["position"]),
+                kind=SectionKind(saved["kind"]),
+                name=str(saved["name"]),
+                content=saved["content"],
+                max_chars=saved["max_chars"],
+                is_optional=bool(saved["is_optional"]),
+            )
+            for saved in saved_sections
+        ]
+    except (KeyError, TypeError, ValueError) as error:
+        raise ConfigValidationError(UNRESTORABLE_VERSION_MESSAGE) from error
+
+
+def restore_structure_version(
+    db: Session,
+    actor: User,
+    step: EmailStructureStep,
+    version_number: int,
+    *,
+    ip_address: str | None = None,
+) -> StructureResponse:
+    """Set one structure back to an earlier version: word limits and every section (admin only).
+
+    Like restore-default, the sections are replaced wholesale so the result is exactly what that
+    version held. The restore is saved as a new version and audited as a restore; nothing is
+    saved when the structure already equals that version.
+
+    Raises:
+        PermissionDeniedError: the actor may not edit content settings.
+        ConfigNotFoundError: the structure was never seeded or has no such version.
+        ConfigValidationError: the saved version is incomplete and cannot be restored.
+    """
+    require_permission(actor, Permission.EDIT_CONTENT_CONFIG)
+    structure = _load_structure(db, step, lock=True)
+    snapshot = load_version_snapshot(db, ConfigType.EMAIL_STRUCTURE, structure.id, version_number)
+    new_sections = _sections_from_snapshot(structure, snapshot)
+    before = structure_snapshot(structure, _load_sections(db, structure))
+    min_words, max_words = snapshot.get("min_words"), snapshot.get("max_words")
+    if not isinstance(max_words, int) or not (min_words is None or isinstance(min_words, int)):
+        raise ConfigValidationError(UNRESTORABLE_VERSION_MESSAGE)
+    structure.min_words = min_words
+    structure.max_words = max_words
+    for old in _load_sections(db, structure):
+        db.delete(old)
+    db.flush()
+    db.add_all(new_sections)
+    db.flush()
+    if structure_snapshot(structure, new_sections) == before:
+        # Identical to what was there: keep the rows, write no version and no audit event.
+        db.commit()
+        return _response(structure, new_sections)
+    record_config_change(
+        db,
+        action=AuditAction.CONTENT_CONFIG_RESTORED,
+        actor=actor,
+        config_type=ConfigType.EMAIL_STRUCTURE,
+        config_id=structure.id,
+        snapshot=structure_snapshot(structure, new_sections),
+        ip_address=ip_address,
+    )
+    db.commit()
+    return _response(structure, new_sections)
+
+
 def structure_versions(
     db: Session, actor: User, step: EmailStructureStep
 ) -> ConfigVersionListResponse:
@@ -325,5 +411,6 @@ def structure_versions(
         ConfigNotFoundError: the structure was never seeded.
     """
     require_permission(actor, Permission.VIEW_CONTENT_CONFIG)
-    structure_id: uuid.UUID = _load_structure(db, step).id
-    return list_versions(db, actor, ConfigType.EMAIL_STRUCTURE, structure_id)
+    structure = _load_structure(db, step)
+    live = structure_snapshot(structure, _load_sections(db, structure))
+    return list_versions(db, actor, ConfigType.EMAIL_STRUCTURE, structure.id, live)

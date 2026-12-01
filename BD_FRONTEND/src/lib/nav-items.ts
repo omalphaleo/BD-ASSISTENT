@@ -37,7 +37,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { label: "Voice and profiles", path: "/content/voice", roles: ALL_ROLES },
   { label: "Structures", path: "/content/structures", roles: ALL_ROLES },
   { label: "Admin", path: "/admin", roles: ["admin"] },
-  { label: "Source profiles", path: "/admin/source-profiles", roles: ["admin"] },
   { label: "Mappings", path: "/admin/mappings", roles: ["admin"] },
   { label: "Users", path: "/users", roles: ["admin"] },
   { label: "My profile", path: "/profile", roles: ALL_ROLES },

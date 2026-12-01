@@ -142,6 +142,15 @@
         "title": "AssignableUserResponse",
         "type": "object"
       },
+      "AssistSection": {
+        "description": "The two cards that have an AI assist bar.",
+        "enum": [
+          "voice",
+          "segment_profile"
+        ],
+        "title": "AssistSection",
+        "type": "string"
+      },
       "Badge": {
         "description": "Labels shown on a result row. The five approved ones (Q-LEADS-07, D-067, D-106).",
         "enum": [
@@ -1191,6 +1200,17 @@
       "ConfigVersionListResponse": {
         "description": "The version history of one setting, newest first.",
         "properties": {
+          "current_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Version"
+          },
           "total": {
             "title": "Total",
             "type": "integer"
@@ -4944,6 +4964,19 @@
         "title": "RowIssue",
         "type": "string"
       },
+      "RowsDownloadType": {
+        "description": "Which subset of an import's rows a rows CSV holds; one per metric box of the report.",
+        "enum": [
+          "new",
+          "updated",
+          "unchanged",
+          "duplicates",
+          "quarantined",
+          "rejected"
+        ],
+        "title": "RowsDownloadType",
+        "type": "string"
+      },
       "SameAccountResponse": {
         "description": "Colleagues already engaging this lead's company; an empty list means no note (D-027).",
         "properties": {
@@ -5225,6 +5258,76 @@
           "badges"
         ],
         "title": "SearchRow",
+        "type": "object"
+      },
+      "SectionAssistRequest": {
+        "additionalProperties": false,
+        "description": "What the screen sends: the card, the admin's wish, the ticked boxes and their text.",
+        "properties": {
+          "context": {
+            "additionalProperties": {
+              "maxLength": 1500,
+              "type": "string"
+            },
+            "maxProperties": 8,
+            "propertyNames": {
+              "maxLength": 60,
+              "minLength": 1
+            },
+            "title": "Context",
+            "type": "object"
+          },
+          "current_values": {
+            "additionalProperties": {
+              "maxLength": 2000,
+              "type": "string"
+            },
+            "maxProperties": 10,
+            "title": "Current Values",
+            "type": "object"
+          },
+          "instruction": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Instruction",
+            "type": "string"
+          },
+          "section": {
+            "$ref": "#/components/schemas/AssistSection"
+          },
+          "target_fields": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Target Fields",
+            "type": "array"
+          }
+        },
+        "required": [
+          "section",
+          "instruction",
+          "target_fields"
+        ],
+        "title": "SectionAssistRequest",
+        "type": "object"
+      },
+      "SectionAssistResponse": {
+        "description": "The new text for each target field (not saved).",
+        "properties": {
+          "generated_values": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Generated Values",
+            "type": "object"
+          }
+        },
+        "required": [
+          "generated_values"
+        ],
+        "title": "SectionAssistResponse",
         "type": "object"
       },
       "SectionKind": {
@@ -7697,6 +7800,74 @@
         ]
       }
     },
+    "/content/ai-assist-section": {
+      "post": {
+        "description": "Generate or refine the ticked boxes of the voice or one profile (admin only; not saved).\n\nOne AI call writes all target fields together. The texts go back to the screen, where the\nadmin reviews them and presses Save, so the normal save path (length rules, version\nhistory, audit) still applies to them.",
+        "operationId": "ai_assist_section_content_ai_assist_section_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SectionAssistRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SectionAssistResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "502": {
+            "description": "The AI answered, but not in a usable format."
+          },
+          "503": {
+            "description": "AI is not configured, or did not answer."
+          }
+        },
+        "summary": "Ai Assist Section",
+        "tags": [
+          "content"
+        ]
+      }
+    },
     "/content/profiles/industry": {
       "get": {
         "description": "Every industry profile in the agreed order, General last.",
@@ -7944,6 +8115,80 @@
         ]
       }
     },
+    "/content/profiles/industry/{key}/versions/{version_number}/restore": {
+      "post": {
+        "description": "Set one industry profile back to an earlier version (admin only).",
+        "operationId": "restore_industry_profile_version_content_profiles_industry__key__versions__version_number__restore_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/IndustryProfileKey"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version_number",
+            "required": true,
+            "schema": {
+              "title": "Version Number",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IndustryProfileResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "The setting does not exist (the defaults were not seeded)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Restore Industry Profile Version",
+        "tags": [
+          "content"
+        ]
+      }
+    },
     "/content/profiles/size": {
       "get": {
         "description": "Every size profile, smallest band first.",
@@ -8186,6 +8431,80 @@
           }
         },
         "summary": "Get Size Profile Versions",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/content/profiles/size/{key}/versions/{version_number}/restore": {
+      "post": {
+        "description": "Set one size profile back to an earlier version (admin only).",
+        "operationId": "restore_size_profile_version_content_profiles_size__key__versions__version_number__restore_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/SizeProfileKey"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version_number",
+            "required": true,
+            "schema": {
+              "title": "Version Number",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SizeProfileResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "The setting does not exist (the defaults were not seeded)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Restore Size Profile Version",
         "tags": [
           "content"
         ]
@@ -8501,6 +8820,80 @@
         ]
       }
     },
+    "/content/structures/{step}/versions/{version_number}/restore": {
+      "post": {
+        "description": "Set one structure back to an earlier version (admin only).",
+        "operationId": "restore_structure_version_content_structures__step__versions__version_number__restore_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "step",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/EmailStructureStep"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version_number",
+            "required": true,
+            "schema": {
+              "title": "Version Number",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructureResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "The setting does not exist (the defaults were not seeded)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Restore Structure Version",
+        "tags": [
+          "content"
+        ]
+      }
+    },
     "/content/voice": {
       "get": {
         "description": "Return the global voice.",
@@ -8694,6 +9087,72 @@
           }
         },
         "summary": "Get Voice Versions",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/content/voice/versions/{version_number}/restore": {
+      "post": {
+        "description": "Set the voice back to an earlier version (admin only).",
+        "operationId": "restore_voice_version_content_voice_versions__version_number__restore_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "version_number",
+            "required": true,
+            "schema": {
+              "title": "Version Number",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "The setting does not exist (the defaults were not seeded)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Restore Voice Version",
         "tags": [
           "content"
         ]
@@ -9732,6 +10191,88 @@
           }
         },
         "summary": "Download Failed Rows",
+        "tags": [
+          "imports",
+          "imports"
+        ]
+      }
+    },
+    "/imports/{import_id}/download/rows.csv": {
+      "get": {
+        "description": "Download only the rows of one outcome (new, updated, quarantined, ...; audited, D-111).",
+        "operationId": "download_rows_imports__import_id__download_rows_csv_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "import_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Import Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/RowsDownloadType"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {}
+            },
+            "description": "The rows of one outcome."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "404": {
+            "description": "No such import, or not visible to you."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MappingErrorResponse"
+                }
+              }
+            },
+            "description": "The import has not finished yet."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Download Rows",
         "tags": [
           "imports",
           "imports"

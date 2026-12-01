@@ -96,7 +96,8 @@ def record_config_change(
 
     Args:
         db: Session of the caller's transaction.
-        action: CONTENT_CONFIG_UPDATED for an edit, CONTENT_CONFIG_RESTORED for a restore.
+        action: CONTENT_CONFIG_UPDATED for an edit, CONTENT_CONFIG_RESTORED for a restore (a
+            restore reuses an existing version with the same values instead of adding one).
         actor: The admin who made the change.
         config_type: Which kind of setting changed.
         config_id: Primary key of the changed row.
@@ -105,9 +106,18 @@ def record_config_change(
         ip_address: Client address, if known.
 
     Returns:
-        The new ConfigVersion.
+        The new ConfigVersion (or, for a restore to known values, the existing one).
     """
-    version = snapshot_config(db, config_type, config_id, snapshot, actor.id)
+    # A restore whose values are already in the history adds no copy: that version simply
+    # becomes the current one (the list marks it by matching the live values). Only a restore
+    # to values the history has never held saves a new version. The audit row is written either
+    # way and names the version that is now current.
+    existing = (
+        find_matching_version(db, config_type, config_id, snapshot)
+        if action is AuditAction.CONTENT_CONFIG_RESTORED
+        else None
+    )
+    version = existing or snapshot_config(db, config_type, config_id, snapshot, actor.id)
     summary: dict[str, object] = {"kind": config_type.value, "version": version.version_number}
     if changed_fields is not None:
         summary["changed_fields"] = sorted(changed_fields)
@@ -123,10 +133,33 @@ def record_config_change(
     return version
 
 
+def find_matching_version(
+    db: Session, config_type: ConfigType, config_id: uuid.UUID, snapshot: Mapping[str, object]
+) -> ConfigVersion | None:
+    """The newest saved version whose values equal the given ones, or None.
+
+    Used so a restore whose result already exists in the history does not add a duplicate row.
+    """
+    rows = db.scalars(
+        select(ConfigVersion)
+        .where(ConfigVersion.config_type == config_type, ConfigVersion.config_id == config_id)
+        .order_by(ConfigVersion.version_number.desc())
+    )
+    return next((row for row in rows if row.snapshot == dict(snapshot)), None)
+
+
 def list_versions(
-    db: Session, actor: User, config_type: ConfigType, config_id: uuid.UUID
+    db: Session,
+    actor: User,
+    config_type: ConfigType,
+    config_id: uuid.UUID,
+    live_snapshot: Mapping[str, object] | None = None,
 ) -> ConfigVersionListResponse:
     """The version history of one setting, newest first (every role may read, D-113).
+
+    Args:
+        live_snapshot: The setting's values right now; the newest version with equal values is
+            reported as `current_version` (None when the caller passes nothing or none matches).
 
     Raises:
         PermissionDeniedError: the actor may not view content settings.
@@ -146,4 +179,41 @@ def list_versions(
         )
         for row in rows
     ]
-    return ConfigVersionListResponse(versions=versions, total=len(versions))
+    current = None
+    if live_snapshot is not None:
+        # Rows are newest first, so the first equal one is the newest.
+        current = next(
+            (row.version_number for row in rows if row.snapshot == dict(live_snapshot)), None
+        )
+    return ConfigVersionListResponse(
+        versions=versions, total=len(versions), current_version=current
+    )
+
+
+def load_version_snapshot(
+    db: Session, config_type: ConfigType, config_id: uuid.UUID, version_number: int
+) -> dict[str, object]:
+    """The saved values of one version, so an admin can restore them (D-112).
+
+    Args:
+        db: Session of the caller's transaction.
+        config_type: Which kind of setting the version belongs to.
+        config_id: Primary key of the voice, profile or structure row.
+        version_number: The version the admin picked (1 is the oldest).
+
+    Returns:
+        A copy of the version's snapshot.
+
+    Raises:
+        ConfigNotFoundError: the setting has no such version.
+    """
+    row = db.scalars(
+        select(ConfigVersion).where(
+            ConfigVersion.config_type == config_type,
+            ConfigVersion.config_id == config_id,
+            ConfigVersion.version_number == version_number,
+        )
+    ).first()
+    if row is None or not isinstance(row.snapshot, dict):
+        raise ConfigNotFoundError
+    return dict(row.snapshot)

@@ -33,7 +33,6 @@ services:
       # "AI unavailable" (development then drafts with the keyless sample engine).
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       UPLOAD_DIR: /srv/uploads # import files (M2-A1); the same volume is mounted in the worker
-      GEMINI_API_KEY: ${GEMINI_API_KEY:-} # optional; empty means NL search shows "AI unavailable" (M3-A6)
     volumes:
       - uploads:/srv/uploads # persistent import files, shared with the worker
     command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000" # start the API server

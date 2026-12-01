@@ -8,11 +8,10 @@
 import ImportTabs from "@/components/import/ImportTabs";
 import ImportWizard from "@/components/import/ImportWizard";
 
-/** Renders the Import heading, its sub-tabs and the import wizard. */
+/** Renders the Import sub-tabs and the import wizard (no page heading, T-194). */
 export default function ImportPage() {
   return (
     <section>
-      <h1>Import</h1>
       <ImportTabs active="upload" />
       <ImportWizard />
     </section>

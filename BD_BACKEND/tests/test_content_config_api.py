@@ -45,6 +45,10 @@ WRITE_REQUESTS: list[tuple[str, str, dict[str, object] | None]] = [
     ("post", "/content/profiles/industry/healthcare/restore-default", None),
     ("patch", "/content/structures/first_email", {"max_words": 100}),
     ("post", "/content/structures/first_email/restore-default", None),
+    ("post", "/content/voice/versions/1/restore", None),
+    ("post", "/content/profiles/size/smb/versions/1/restore", None),
+    ("post", "/content/profiles/industry/healthcare/versions/1/restore", None),
+    ("post", "/content/structures/first_email/versions/1/restore", None),
 ]
 READ_URLS = [
     "/content/voice",
@@ -247,7 +251,7 @@ def test_voice_edit_rejects_invalid_input(
 def test_voice_restore_default_resets_everything_and_saves_a_version(
     db_session: Session, app: FastAPI
 ) -> None:
-    """Restore returns tone and banned words to the defaults, saves v3 and audits 'restored'."""
+    """Restore returns tone and banned words to the defaults; v1 already holds them, so no copy."""
     client, _ = _admin(db_session, app)
     client.patch("/content/voice", json={"tone": "changed", "banned_words": ["only-this"]})
 
@@ -257,22 +261,169 @@ def test_voice_restore_default_resets_everything_and_saves_a_version(
     body = response.json()
     assert body["tone"] == DEFAULT_VOICE.tone
     assert body["banned_words"] == list(DEFAULT_VOICE.banned_words)
-    history = client.get("/content/voice/versions").json()["versions"]
-    assert [v["version_number"] for v in history] == [3, 2, 1]
+    history = client.get("/content/voice/versions").json()
+    assert [v["version_number"] for v in history["versions"]] == [2, 1]
+    assert history["current_version"] == 1
     restored = _audit_rows(db_session, "content_config.restored")
-    assert [row.summary for row in restored] == [{"kind": "voice", "version": 3}]
+    assert [row.summary for row in restored] == [{"kind": "voice", "version": 1}]
 
 
-def test_restore_saves_a_version_even_when_nothing_differs(
+def test_voice_restore_version_returns_to_the_chosen_version(
     db_session: Session, app: FastAPI
 ) -> None:
-    """Restoring an untouched voice still records that the admin pressed restore."""
+    """Restoring v2 sets that wording back and marks v2 current; no copy, audit names v2."""
     client, _ = _admin(db_session, app)
+    client.patch("/content/voice", json={"tone": "second", "banned_words": ["a"]})
+    client.patch("/content/voice", json={"tone": "third", "banned_words": ["b"]})
+    assert client.get("/content/voice/versions").json()["current_version"] == 3
 
-    client.post("/content/voice/restore-default")
+    response = client.post("/content/voice/versions/2/restore")
 
+    assert response.status_code == 200
+    assert (response.json()["tone"], response.json()["banned_words"]) == ("second", ["a"])
+    history = client.get("/content/voice/versions").json()
+    assert [v["version_number"] for v in history["versions"]] == [3, 2, 1]
+    assert history["current_version"] == 2
+    restored = _audit_rows(db_session, "content_config.restored")
+    assert [row.summary for row in restored] == [{"kind": "voice", "version": 2}]
+
+
+def test_restore_to_values_the_history_never_held_saves_a_new_version(
+    db_session: Session, app: FastAPI
+) -> None:
+    """Restore default when no version holds the default values adds a new version."""
+    client, _ = _admin(db_session, app)
+    client.patch("/content/profiles/size/smb", json={"tone": "warm"})
+
+    client.post("/content/profiles/size/smb/restore-default")
+
+    history = client.get("/content/profiles/size/smb/versions").json()
+    assert [v["version_number"] for v in history["versions"]] == [2, 1]
+    assert history["current_version"] == 2
+
+
+def test_voice_switching_between_versions_never_adds_versions(
+    db_session: Session, app: FastAPI
+) -> None:
+    """Restore v2, then default, then v2 again: the list stays at three versions."""
+    client, _ = _admin(db_session, app)
+    client.patch("/content/voice", json={"tone": "second"})
+    client.patch("/content/voice", json={"tone": "third"})
+
+    for restore_url in (
+        "/content/voice/versions/2/restore",
+        "/content/voice/restore-default",
+        "/content/voice/versions/2/restore",
+    ):
+        assert client.post(restore_url).status_code == 200
+
+    history = client.get("/content/voice/versions").json()
+    assert [v["version_number"] for v in history["versions"]] == [3, 2, 1]
+    assert history["current_version"] == 2
+
+
+def test_restore_version_that_equals_the_current_values_saves_nothing(
+    db_session: Session, app: FastAPI
+) -> None:
+    """Restoring the latest version changes nothing: no new version and no audit row."""
+    client, _ = _admin(db_session, app)
+    client.patch("/content/voice", json={"tone": "second"})
+    before = _version_count(db_session)
+
+    response = client.post("/content/voice/versions/2/restore")
+
+    assert response.status_code == 200
+    assert _version_count(db_session) == before
+    assert _audit_rows(db_session, "content_config.restored") == []
+
+
+def test_restore_unknown_version_answers_404(db_session: Session, app: FastAPI) -> None:
+    """A version number the setting never had answers 404 for all four kinds."""
+    client, _ = _admin(db_session, app)
+    before = _version_count(db_session)
+    urls = [
+        "/content/voice/versions/99/restore",
+        "/content/profiles/size/smb/versions/1/restore",
+        "/content/profiles/industry/healthcare/versions/1/restore",
+        "/content/structures/first_email/versions/99/restore",
+    ]
+
+    assert [client.post(url).status_code for url in urls] == [404] * len(urls)
+    assert _version_count(db_session) == before
+
+
+def test_profile_restore_version_returns_to_the_chosen_guidance(
+    db_session: Session, app: FastAPI
+) -> None:
+    """Size and industry profiles go back to the guidance saved in v1; the range stays fixed."""
+    client, _ = _admin(db_session, app)
+    client.patch("/content/profiles/size/smb", json={"tone": "warm"})
+    client.patch("/content/profiles/size/smb", json={"tone": "formal"})
+    client.patch("/content/profiles/industry/healthcare", json={"avoid": "jargon"})
+    client.patch("/content/profiles/industry/healthcare", json={"avoid": "slang"})
+
+    size = client.post("/content/profiles/size/smb/versions/1/restore")
+    industry = client.post("/content/profiles/industry/healthcare/versions/1/restore")
+
+    assert (size.json()["tone"], size.json()["max_employees"]) == ("warm", 200)
+    assert industry.json()["avoid"] == "jargon"
+    restored = _audit_rows(db_session, "content_config.restored")
+    assert [row.summary["kind"] for row in restored] == ["size_profile", "industry_profile"]
+
+
+def test_structure_restore_version_brings_back_limits_and_sections(
+    db_session: Session, app: FastAPI
+) -> None:
+    """After two edits, restoring v1 (the seeded layout) puts it back and marks v1 current."""
+    client, _ = _admin(db_session, app)
+    original = client.get("/content/structures/first_email").json()
+    client.patch("/content/structures/first_email", json={"max_words": 90})
+    client.patch(
+        "/content/structures/first_email",
+        json={"sections": [{"name": "subject", "content": "Edited subject"}]},
+    )
+
+    response = client.post("/content/structures/first_email/versions/1/restore")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["max_words"] == original["max_words"]
+    assert [(s["name"], s["content"], s["max_chars"]) for s in body["sections"]] == [
+        (s["name"], s["content"], s["max_chars"]) for s in original["sections"]
+    ]
+    versions = client.get("/content/structures/first_email/versions").json()
+    assert [v["version_number"] for v in versions["versions"]] == [3, 2, 1]
+    assert versions["current_version"] == 1
+    restored = _audit_rows(db_session, "content_config.restored")
+    assert restored[0].summary == {"kind": "email_structure", "version": 1}
+
+
+def test_restore_writes_nothing_when_nothing_differs(db_session: Session, app: FastAPI) -> None:
+    """Restoring an untouched voice or empty profile saves no version and no audit row."""
+    client, _ = _admin(db_session, app)
+    before = _version_count(db_session)
+
+    voice = client.post("/content/voice/restore-default")
+    profile = client.post("/content/profiles/size/smb/restore-default")
+    structure = client.post("/content/structures/first_email/restore-default")
+
+    assert [voice.status_code, profile.status_code, structure.status_code] == [200, 200, 200]
     assert db_session.scalars(select(VoiceSetting)).one().tone == DEFAULT_VOICE.tone
-    assert len(_audit_rows(db_session, "content_config.restored")) == 1
+    assert _version_count(db_session) == before
+    assert _audit_rows(db_session, "content_config.restored") == []
+
+
+def test_empty_profile_has_no_version_until_the_first_edit(
+    db_session: Session, app: FastAPI
+) -> None:
+    """A seeded empty profile has an empty history; the first real edit is version 1."""
+    client, _ = _admin(db_session, app)
+    url = "/content/profiles/size/smb"
+
+    assert client.get(f"{url}/versions").json()["versions"] == []
+    client.patch(url, json={"tone": "warm"})
+
+    assert [v["version_number"] for v in client.get(f"{url}/versions").json()["versions"]] == [1]
 
 
 # --- Size and industry profiles ---
@@ -305,7 +456,7 @@ def test_size_profile_restore_clears_guidance_and_audits(db_session: Session, ap
     assert response.status_code == 200
     assert (response.json()["avoid"], response.json()["tone"]) == ("", "")
     versions = client.get("/content/profiles/size/enterprise/versions").json()
-    assert [v["version_number"] for v in versions["versions"]] == [3, 2, 1]
+    assert [v["version_number"] for v in versions["versions"]] == [2, 1]
     assert _audit_rows(db_session, "content_config.restored")[0].summary["kind"] == "size_profile"
 
 
@@ -328,7 +479,7 @@ def test_industry_profiles_list_in_agreed_order_with_general_last(
 
 
 def test_industry_profile_edit_and_history(db_session: Session, app: FastAPI) -> None:
-    """Editing an industry profile saves a version whose snapshot holds the new text."""
+    """Editing an industry profile saves its first version, holding the new text."""
     client, _ = _admin(db_session, app)
 
     response = client.patch(
@@ -337,7 +488,7 @@ def test_industry_profile_edit_and_history(db_session: Session, app: FastAPI) ->
 
     assert response.status_code == 200
     latest = client.get("/content/profiles/industry/healthcare/versions").json()["versions"][0]
-    assert latest["version_number"] == 2
+    assert latest["version_number"] == 1
     assert latest["snapshot"]["offerings"] == "Health Cloud rollout"
     assert latest["snapshot"]["key"] == "healthcare"
 
@@ -510,7 +661,7 @@ def test_structure_edit_with_no_real_change_saves_nothing(
 def test_structure_restore_default_rebuilds_the_default_layout(
     db_session: Session, app: FastAPI
 ) -> None:
-    """After edits, restore returns limits and every section to the defaults and saves a version."""
+    """After edits, restore returns limits and sections to the defaults; seeded v1 is reused."""
     client, _ = _admin(db_session, app)
     client.patch(
         "/content/structures/first_email",
@@ -525,7 +676,7 @@ def test_structure_restore_default_rebuilds_the_default_layout(
     assert [s["position"] for s in body["sections"]] == list(range(1, 9))
     assert "1 to 2 sentences" in _section(body, "opening")["content"]
     versions = client.get("/content/structures/first_email/versions").json()["versions"]
-    assert [v["version_number"] for v in versions] == [3, 2, 1]
+    assert [v["version_number"] for v in versions] == [2, 1]
     restored = _audit_rows(db_session, "content_config.restored")
     assert restored[0].summary["kind"] == "email_structure"
     assert (

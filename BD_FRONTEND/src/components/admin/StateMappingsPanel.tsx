@@ -138,6 +138,7 @@ export default function StateMappingsPanel() {
         country. Imports use these lines automatically.
       </p>
 
+      <div className="mapping-card">
       <form className="toolbar" onSubmit={applySearch} aria-label="Search state mappings">
         <label className="field">
           <span>Search wording</span>
@@ -185,6 +186,7 @@ export default function StateMappingsPanel() {
           Add mapping
         </button>
       </form>
+      </div>
 
       {notice && (
         <p className={`notice notice-${notice.kind}`} role={notice.kind === "error" ? "alert" : "status"}>
@@ -200,6 +202,7 @@ export default function StateMappingsPanel() {
       {!loading && loaded?.data && rows.length === 0 && <p>No state mappings match.</p>}
 
       {rows.length > 0 && (
+        <div className="table-card">
         <table className="data-table">
           <caption className="visually-hidden">State mappings</caption>
           <thead>
@@ -279,6 +282,7 @@ export default function StateMappingsPanel() {
             )}
           </tbody>
         </table>
+        </div>
       )}
 
       {total > 0 && (

@@ -7,6 +7,7 @@ included here, so this file only wires routes and holds no business logic.
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.ai.field_assist_api import router as field_assist_router
 from app.campaigns.api import router as campaigns_router
 from app.campaigns.review_api import router as sequences_router
 from app.compliance.eligibility_api import router as eligibility_router
@@ -70,6 +71,9 @@ app.include_router(eligibility_router)
 # W1: knowledge items and content configuration. W2: campaigns and sequence review.
 app.include_router(knowledge_router)
 app.include_router(content_config_router)
+# AI assist for the voice and profile cards: URL under /content, code in app/ai because content
+# may not import ai (tests/test_m4_lane_isolation.py).
+app.include_router(field_assist_router)
 app.include_router(campaigns_router)
 app.include_router(sequences_router)
 # Adds the 401/403 responses of permission-guarded routes to the OpenAPI schema; runs after

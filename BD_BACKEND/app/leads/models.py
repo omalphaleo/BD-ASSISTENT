@@ -139,7 +139,7 @@ class Company(TimestampMixin, Base):
     industry: Mapped[str] = mapped_column(
         String(255), nullable=False, default="Unknown", server_default=text("'Unknown'")
     )
-    # Apollo puts several codes in one cell ("81392, 531120, 523940"); kept as text (0018).
+    # Apollo puts several codes in one cell ("81392, 531120, 523940"); kept as text (0019).
     naics: Mapped[str | None] = mapped_column(String(255), nullable=True)
     sic: Mapped[str | None] = mapped_column(String(255), nullable=True)
     employee_count: Mapped[int | None] = mapped_column(Integer, nullable=True)

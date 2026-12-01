@@ -18,7 +18,12 @@ from sqlalchemy.orm import Session
 from app.core.models import User
 from app.core.permissions import Permission, require_permission
 from app.db import get_session
-from app.imports.downloads import build_changes_csv, build_failed_rows_csv
+from app.imports.downloads import (
+    RowsDownloadType,
+    build_changes_csv,
+    build_failed_rows_csv,
+    build_rows_csv,
+)
 from app.imports.errors import ImportNotFoundError, ReportRejectedError
 from app.imports.reports import get_report, list_changes
 from app.imports.schemas import (
@@ -162,6 +167,32 @@ def download_failed_rows(import_id: uuid.UUID, request: Request, actor: Download
     except ReportRejectedError as error:
         return _not_finished(error)
     return _csv_response(text, "failed-rows", import_id)
+
+
+@router.get(
+    "/{import_id}/download/rows.csv",
+    response_class=Response,
+    responses={
+        200: {"content": {"text/csv": {}}, "description": "The rows of one outcome."},
+        **NOT_FOUND_RESPONSE,
+        **NOT_FINISHED_RESPONSE,
+    },
+)
+def download_rows(
+    import_id: uuid.UUID,
+    request: Request,
+    actor: Downloader,
+    db: Db,
+    type: Annotated[RowsDownloadType, Query()],  # noqa: A002 - the public query name is "type"
+) -> Any:
+    """Download only the rows of one outcome (new, updated, quarantined, ...; audited, D-111)."""
+    try:
+        text = build_rows_csv(db, actor, import_id, type, ip_address=_client_ip(request))
+    except ImportNotFoundError:
+        return _not_found()
+    except ReportRejectedError as error:
+        return _not_finished(error)
+    return _csv_response(text, f"{type.value}-rows", import_id)
 
 
 @router.get(

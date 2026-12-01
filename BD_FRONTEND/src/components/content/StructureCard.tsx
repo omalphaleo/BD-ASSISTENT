@@ -21,6 +21,7 @@ import VersionHistory from "@/components/content/VersionHistory";
 import {
   getStructureVersionsContentStructuresStepVersionsGet,
   restoreStructureDefaultContentStructuresStepRestoreDefaultPost,
+  restoreStructureVersionContentStructuresStepVersionsVersionNumberRestorePost,
   updateStructureContentStructuresStepPatch,
   type StructureResponse,
 } from "@/lib/content/api";
@@ -103,6 +104,19 @@ export default function StructureCard({
       load={() => getStructureVersionsContentStructuresStepVersionsGet({ path: stepPath })}
       refreshKey={String(historyKey)}
       inline
+      busy={busy}
+      // Only an admin can restore; everyone else gets the read-only list.
+      onRestore={
+        isAdmin
+          ? (versionNumber) =>
+              void run(
+                restoreStructureVersionContentStructuresStepVersionsVersionNumberRestorePost({
+                  path: { ...stepPath, version_number: versionNumber },
+                }),
+                `${saved.name} restored to v${versionNumber}.`,
+              )
+          : undefined
+      }
     />
   );
 

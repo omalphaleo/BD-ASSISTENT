@@ -10,6 +10,7 @@
  */
 import { useId, useState, type FormEvent } from "react";
 
+import AiAssistBar, { aiTargetClass, useAiAssist } from "@/components/content/AiAssistBar";
 import Notice, { type NoticeMessage } from "@/components/content/Notice";
 import RestoreDefaultButton from "@/components/content/RestoreDefaultButton";
 import VersionHistory from "@/components/content/VersionHistory";
@@ -31,6 +32,8 @@ export type ProfileTexts = {
 export type ProfileCalls<P> = {
   update: (body: ProfileGuidanceUpdate) => Promise<LoadResult<P>>;
   restore: () => Promise<LoadResult<P>>;
+  /** Sets the profile back to an earlier version (admin only; the server decides). */
+  restoreVersion: (versionNumber: number) => Promise<LoadResult<P>>;
   versions: () => Promise<LoadResult<ConfigVersionListResponse>>;
 };
 
@@ -59,6 +62,15 @@ export default function ProfileCard<P extends ProfileTexts & { name: string }>({
   const [historyKey, setHistoryKey] = useState(0);
   const [open, setOpen] = useState(false);
   const bodyId = useId();
+
+  // One AI assist bar for the whole profile; the segment name is background for the AI.
+  const ai = useAiAssist({
+    section: "segment_profile",
+    fields: PROFILE_FIELDS,
+    values: draft,
+    apply: (values) => setDraft((current) => ({ ...current, ...values })),
+    context: { segment: `${profile.name} (${subtitle})` },
+  });
 
   const changes = changedFields(saved, draft);
   const hasChanges = Object.keys(changes).length > 0;
@@ -118,10 +130,19 @@ export default function ProfileCard<P extends ProfileTexts & { name: string }>({
         <div className="profile-drawer" id={bodyId}>
           {isAdmin ? (
             <form onSubmit={handleSave} aria-label={`Edit ${profile.name}`}>
+              <AiAssistBar ai={ai} />
               <div className="profile-fields-grid">
                 {PROFILE_FIELDS.map((field) => (
-                  <label className="field" key={field.name}>
-                    <span>{field.label}</span>
+                  <label
+                    className={`field ${aiTargetClass(ai, field.name)}`}
+                    key={field.name}
+                  >
+                    <span className="field-label-row">
+                      {field.label}
+                      {aiTargetClass(ai, field.name) && (
+                        <span className="ai-target-badge">AI will update</span>
+                      )}
+                    </span>
                     <textarea
                       rows={2}
                       value={draft[field.name]}
@@ -145,7 +166,18 @@ export default function ProfileCard<P extends ProfileTexts & { name: string }>({
                 <button className="button button-secondary" type="button" onClick={cancel}>
                   Cancel
                 </button>
-                <VersionHistory load={calls.versions} refreshKey={String(historyKey)} inline />
+                <VersionHistory
+                  load={calls.versions}
+                  refreshKey={String(historyKey)}
+                  inline
+                  busy={busy}
+                  onRestore={(versionNumber) =>
+                    void run(
+                      calls.restoreVersion(versionNumber),
+                      `${profile.name} restored to v${versionNumber}.`,
+                    )
+                  }
+                />
               </div>
             </form>
           ) : (

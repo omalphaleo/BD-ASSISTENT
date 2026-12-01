@@ -109,6 +109,13 @@ export type AssignableUserResponse = {
 };
 
 /**
+ * AssistSection
+ *
+ * The two cards that have an AI assist bar.
+ */
+export type AssistSection = 'voice' | 'segment_profile';
+
+/**
  * Badge
  *
  * Labels shown on a result row. The five approved ones (Q-LEADS-07, D-067, D-106).
@@ -688,6 +695,10 @@ export type CompanySummaryResponse = {
  * The version history of one setting, newest first.
  */
 export type ConfigVersionListResponse = {
+    /**
+     * Current Version
+     */
+    current_version?: number | null;
     /**
      * Total
      */
@@ -2870,6 +2881,13 @@ export type RemoveProfileColumnsRequest = {
 export type RowIssue = 'no_work_email' | 'personal_email_only' | 'generic_email_only' | 'bad_email_format' | 'missing_first_name';
 
 /**
+ * RowsDownloadType
+ *
+ * Which subset of an import's rows a rows CSV holds; one per metric box of the report.
+ */
+export type RowsDownloadType = 'new' | 'updated' | 'unchanged' | 'duplicates' | 'quarantined' | 'rejected';
+
+/**
  * SameAccountResponse
  *
  * Colleagues already engaging this lead's company; an empty list means no note (D-027).
@@ -3006,6 +3024,49 @@ export type SearchRow = {
      * Title
      */
     title: string | null;
+};
+
+/**
+ * SectionAssistRequest
+ *
+ * What the screen sends: the card, the admin's wish, the ticked boxes and their text.
+ */
+export type SectionAssistRequest = {
+    /**
+     * Context
+     */
+    context?: {
+        [key: string]: string;
+    };
+    /**
+     * Current Values
+     */
+    current_values?: {
+        [key: string]: string;
+    };
+    /**
+     * Instruction
+     */
+    instruction: string;
+    section: AssistSection;
+    /**
+     * Target Fields
+     */
+    target_fields: Array<string>;
+};
+
+/**
+ * SectionAssistResponse
+ *
+ * The new text for each target field (not saved).
+ */
+export type SectionAssistResponse = {
+    /**
+     * Generated Values
+     */
+    generated_values: {
+        [key: string]: string;
+    };
 };
 
 /**
@@ -4531,6 +4592,47 @@ export type ListCompanyPeopleCompaniesCompanyIdPeopleGetResponses = {
 
 export type ListCompanyPeopleCompaniesCompanyIdPeopleGetResponse = ListCompanyPeopleCompaniesCompanyIdPeopleGetResponses[keyof ListCompanyPeopleCompaniesCompanyIdPeopleGetResponses];
 
+export type AiAssistSectionContentAiAssistSectionPostData = {
+    body: SectionAssistRequest;
+    path?: never;
+    query?: never;
+    url: '/content/ai-assist-section';
+};
+
+export type AiAssistSectionContentAiAssistSectionPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+    /**
+     * The AI answered, but not in a usable format.
+     */
+    502: unknown;
+    /**
+     * AI is not configured, or did not answer.
+     */
+    503: unknown;
+};
+
+export type AiAssistSectionContentAiAssistSectionPostError = AiAssistSectionContentAiAssistSectionPostErrors[keyof AiAssistSectionContentAiAssistSectionPostErrors];
+
+export type AiAssistSectionContentAiAssistSectionPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: SectionAssistResponse;
+};
+
+export type AiAssistSectionContentAiAssistSectionPostResponse = AiAssistSectionContentAiAssistSectionPostResponses[keyof AiAssistSectionContentAiAssistSectionPostResponses];
+
 export type ListIndustryProfilesContentProfilesIndustryGetData = {
     body?: never;
     path?: never;
@@ -4677,6 +4779,49 @@ export type GetIndustryProfileVersionsContentProfilesIndustryKeyVersionsGetRespo
 
 export type GetIndustryProfileVersionsContentProfilesIndustryKeyVersionsGetResponse = GetIndustryProfileVersionsContentProfilesIndustryKeyVersionsGetResponses[keyof GetIndustryProfileVersionsContentProfilesIndustryKeyVersionsGetResponses];
 
+export type RestoreIndustryProfileVersionContentProfilesIndustryKeyVersionsVersionNumberRestorePostData = {
+    body?: never;
+    path: {
+        key: IndustryProfileKey;
+        /**
+         * Version Number
+         */
+        version_number: number;
+    };
+    query?: never;
+    url: '/content/profiles/industry/{key}/versions/{version_number}/restore';
+};
+
+export type RestoreIndustryProfileVersionContentProfilesIndustryKeyVersionsVersionNumberRestorePostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * The setting does not exist (the defaults were not seeded).
+     */
+    404: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type RestoreIndustryProfileVersionContentProfilesIndustryKeyVersionsVersionNumberRestorePostError = RestoreIndustryProfileVersionContentProfilesIndustryKeyVersionsVersionNumberRestorePostErrors[keyof RestoreIndustryProfileVersionContentProfilesIndustryKeyVersionsVersionNumberRestorePostErrors];
+
+export type RestoreIndustryProfileVersionContentProfilesIndustryKeyVersionsVersionNumberRestorePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: IndustryProfileResponse;
+};
+
+export type RestoreIndustryProfileVersionContentProfilesIndustryKeyVersionsVersionNumberRestorePostResponse = RestoreIndustryProfileVersionContentProfilesIndustryKeyVersionsVersionNumberRestorePostResponses[keyof RestoreIndustryProfileVersionContentProfilesIndustryKeyVersionsVersionNumberRestorePostResponses];
+
 export type ListSizeProfilesContentProfilesSizeGetData = {
     body?: never;
     path?: never;
@@ -4822,6 +4967,49 @@ export type GetSizeProfileVersionsContentProfilesSizeKeyVersionsGetResponses = {
 };
 
 export type GetSizeProfileVersionsContentProfilesSizeKeyVersionsGetResponse = GetSizeProfileVersionsContentProfilesSizeKeyVersionsGetResponses[keyof GetSizeProfileVersionsContentProfilesSizeKeyVersionsGetResponses];
+
+export type RestoreSizeProfileVersionContentProfilesSizeKeyVersionsVersionNumberRestorePostData = {
+    body?: never;
+    path: {
+        key: SizeProfileKey;
+        /**
+         * Version Number
+         */
+        version_number: number;
+    };
+    query?: never;
+    url: '/content/profiles/size/{key}/versions/{version_number}/restore';
+};
+
+export type RestoreSizeProfileVersionContentProfilesSizeKeyVersionsVersionNumberRestorePostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * The setting does not exist (the defaults were not seeded).
+     */
+    404: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type RestoreSizeProfileVersionContentProfilesSizeKeyVersionsVersionNumberRestorePostError = RestoreSizeProfileVersionContentProfilesSizeKeyVersionsVersionNumberRestorePostErrors[keyof RestoreSizeProfileVersionContentProfilesSizeKeyVersionsVersionNumberRestorePostErrors];
+
+export type RestoreSizeProfileVersionContentProfilesSizeKeyVersionsVersionNumberRestorePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: SizeProfileResponse;
+};
+
+export type RestoreSizeProfileVersionContentProfilesSizeKeyVersionsVersionNumberRestorePostResponse = RestoreSizeProfileVersionContentProfilesSizeKeyVersionsVersionNumberRestorePostResponses[keyof RestoreSizeProfileVersionContentProfilesSizeKeyVersionsVersionNumberRestorePostResponses];
 
 export type ListStructuresContentStructuresGetData = {
     body?: never;
@@ -5008,6 +5196,49 @@ export type GetStructureVersionsContentStructuresStepVersionsGetResponses = {
 
 export type GetStructureVersionsContentStructuresStepVersionsGetResponse = GetStructureVersionsContentStructuresStepVersionsGetResponses[keyof GetStructureVersionsContentStructuresStepVersionsGetResponses];
 
+export type RestoreStructureVersionContentStructuresStepVersionsVersionNumberRestorePostData = {
+    body?: never;
+    path: {
+        step: EmailStructureStep;
+        /**
+         * Version Number
+         */
+        version_number: number;
+    };
+    query?: never;
+    url: '/content/structures/{step}/versions/{version_number}/restore';
+};
+
+export type RestoreStructureVersionContentStructuresStepVersionsVersionNumberRestorePostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * The setting does not exist (the defaults were not seeded).
+     */
+    404: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type RestoreStructureVersionContentStructuresStepVersionsVersionNumberRestorePostError = RestoreStructureVersionContentStructuresStepVersionsVersionNumberRestorePostErrors[keyof RestoreStructureVersionContentStructuresStepVersionsVersionNumberRestorePostErrors];
+
+export type RestoreStructureVersionContentStructuresStepVersionsVersionNumberRestorePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: StructureResponse;
+};
+
+export type RestoreStructureVersionContentStructuresStepVersionsVersionNumberRestorePostResponse = RestoreStructureVersionContentStructuresStepVersionsVersionNumberRestorePostResponses[keyof RestoreStructureVersionContentStructuresStepVersionsVersionNumberRestorePostResponses];
+
 export type GetVoiceContentVoiceGetData = {
     body?: never;
     path?: never;
@@ -5143,6 +5374,48 @@ export type GetVoiceVersionsContentVoiceVersionsGetResponses = {
 };
 
 export type GetVoiceVersionsContentVoiceVersionsGetResponse = GetVoiceVersionsContentVoiceVersionsGetResponses[keyof GetVoiceVersionsContentVoiceVersionsGetResponses];
+
+export type RestoreVoiceVersionContentVoiceVersionsVersionNumberRestorePostData = {
+    body?: never;
+    path: {
+        /**
+         * Version Number
+         */
+        version_number: number;
+    };
+    query?: never;
+    url: '/content/voice/versions/{version_number}/restore';
+};
+
+export type RestoreVoiceVersionContentVoiceVersionsVersionNumberRestorePostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * The setting does not exist (the defaults were not seeded).
+     */
+    404: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type RestoreVoiceVersionContentVoiceVersionsVersionNumberRestorePostError = RestoreVoiceVersionContentVoiceVersionsVersionNumberRestorePostErrors[keyof RestoreVoiceVersionContentVoiceVersionsVersionNumberRestorePostErrors];
+
+export type RestoreVoiceVersionContentVoiceVersionsVersionNumberRestorePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: VoiceResponse;
+};
+
+export type RestoreVoiceVersionContentVoiceVersionsVersionNumberRestorePostResponse = RestoreVoiceVersionContentVoiceVersionsVersionNumberRestorePostResponses[keyof RestoreVoiceVersionContentVoiceVersionsVersionNumberRestorePostResponses];
 
 export type ListDuplicatesDuplicatesGetData = {
     body?: never;
@@ -5741,6 +6014,52 @@ export type DownloadFailedRowsImportsImportIdDownloadFailedRowsCsvGetError = Dow
 export type DownloadFailedRowsImportsImportIdDownloadFailedRowsCsvGetResponses = {
     /**
      * Rejected and quarantined rows.
+     */
+    200: unknown;
+};
+
+export type DownloadRowsImportsImportIdDownloadRowsCsvGetData = {
+    body?: never;
+    path: {
+        /**
+         * Import Id
+         */
+        import_id: string;
+    };
+    query: {
+        type: RowsDownloadType;
+    };
+    url: '/imports/{import_id}/download/rows.csv';
+};
+
+export type DownloadRowsImportsImportIdDownloadRowsCsvGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * No such import, or not visible to you.
+     */
+    404: unknown;
+    /**
+     * The import has not finished yet.
+     */
+    409: MappingErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type DownloadRowsImportsImportIdDownloadRowsCsvGetError = DownloadRowsImportsImportIdDownloadRowsCsvGetErrors[keyof DownloadRowsImportsImportIdDownloadRowsCsvGetErrors];
+
+export type DownloadRowsImportsImportIdDownloadRowsCsvGetResponses = {
+    /**
+     * The rows of one outcome.
      */
     200: unknown;
 };

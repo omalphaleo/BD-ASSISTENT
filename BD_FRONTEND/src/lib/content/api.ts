@@ -10,6 +10,7 @@
 import "@/lib/api-client";
 
 export {
+  aiAssistSectionContentAiAssistSectionPost,
   approveKnowledgeItemKnowledgeItemsItemIdApprovePost,
   createKnowledgeItemKnowledgeItemsPost,
   getIndustryProfileVersionsContentProfilesIndustryKeyVersionsGet,
@@ -24,7 +25,11 @@ export {
   restoreIndustryProfileDefaultContentProfilesIndustryKeyRestoreDefaultPost,
   restoreSizeProfileDefaultContentProfilesSizeKeyRestoreDefaultPost,
   restoreStructureDefaultContentStructuresStepRestoreDefaultPost,
+  restoreIndustryProfileVersionContentProfilesIndustryKeyVersionsVersionNumberRestorePost,
+  restoreSizeProfileVersionContentProfilesSizeKeyVersionsVersionNumberRestorePost,
+  restoreStructureVersionContentStructuresStepVersionsVersionNumberRestorePost,
   restoreVoiceDefaultContentVoiceRestoreDefaultPost,
+  restoreVoiceVersionContentVoiceVersionsVersionNumberRestorePost,
   retireKnowledgeItemKnowledgeItemsItemIdRetirePost,
   updateIndustryProfileContentProfilesIndustryKeyPatch,
   updateKnowledgeItemKnowledgeItemsItemIdPatch,
@@ -33,6 +38,7 @@ export {
   updateVoiceContentVoicePatch,
 } from "@/lib/api/sdk.gen";
 export type {
+  AssistSection,
   ConfigVersionListResponse,
   ConfigVersionResponse,
   EmailStructureStep,

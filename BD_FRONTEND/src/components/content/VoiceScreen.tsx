@@ -11,6 +11,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
+import AiAssistBar, { aiTargetClass, useAiAssist } from "@/components/content/AiAssistBar";
 import Notice, { type NoticeMessage } from "@/components/content/Notice";
 import RestoreDefaultButton from "@/components/content/RestoreDefaultButton";
 import VersionHistory from "@/components/content/VersionHistory";
@@ -19,11 +20,13 @@ import {
   getVoiceContentVoiceGet,
   getVoiceVersionsContentVoiceVersionsGet,
   restoreVoiceDefaultContentVoiceRestoreDefaultPost,
+  restoreVoiceVersionContentVoiceVersionsVersionNumberRestorePost,
   updateVoiceContentVoicePatch,
   type VoiceResponse,
   type VoiceUpdate,
 } from "@/lib/content/api";
 import {
+  BANNED_WORDS_LABEL,
   changedFields,
   formatBannedWords,
   parseBannedWords,
@@ -48,6 +51,10 @@ function toDraft(voice: VoiceResponse): VoiceDraft {
   };
 }
 
+// The banned words are the voice's fourth box; the API calls it banned_words.
+const BANNED_FIELD = { name: "banned_words", label: BANNED_WORDS_LABEL } as const;
+const VOICE_ASSIST_FIELDS = [...VOICE_FIELDS, BANNED_FIELD];
+
 /** The editor (admin) or the read-only text (everyone else) of one loaded voice. */
 function VoiceBody({
   voice,
@@ -66,6 +73,18 @@ function VoiceBody({
   const [bannedText, setBannedText] = useState(formatBannedWords(voice.banned_words));
   const [notice, setNotice] = useState<NoticeMessage | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // One AI assist bar for the whole voice card.
+  const ai = useAiAssist({
+    section: "voice",
+    fields: VOICE_ASSIST_FIELDS,
+    values: { ...draft, banned_words: bannedText },
+    apply: (values) => {
+      const { banned_words: banned, ...texts } = values;
+      setDraft((current) => ({ ...current, ...texts }));
+      if (banned !== undefined) setBannedText(banned);
+    },
+  });
 
   const current: VoiceDraft = { ...draft, banned_words: parseBannedWords(bannedText) };
   const changes = changedFields(toDraft(saved), current);
@@ -92,16 +111,36 @@ function VoiceBody({
     adopt(result.data, "Voice saved.");
   }
 
-  async function handleRestore() {
+  async function runRestore(
+    call: Promise<{ data?: VoiceResponse; response?: Response; error?: unknown }>,
+    success: string,
+  ) {
     setBusy(true);
     setNotice(null);
-    const result = await restoreVoiceDefaultContentVoiceRestoreDefaultPost();
+    const result = await call;
     setBusy(false);
     if (!result.data) {
       setNotice({ kind: "error", text: describeContentFailure(result.response?.status, result.error) });
       return;
     }
-    adopt(result.data, "Voice restored to the built-in default.");
+    adopt(result.data, success);
+  }
+
+  function handleRestore() {
+    return runRestore(
+      restoreVoiceDefaultContentVoiceRestoreDefaultPost(),
+      "Voice restored to the built-in default.",
+    );
+  }
+
+  /** The admin picked an earlier version in the history table. */
+  function handleRestoreVersion(versionNumber: number) {
+    return runRestore(
+      restoreVoiceVersionContentVoiceVersionsVersionNumberRestorePost({
+        path: { version_number: versionNumber },
+      }),
+      `Voice restored to v${versionNumber}.`,
+    );
   }
 
   if (!isAdmin) {
@@ -147,10 +186,14 @@ function VoiceBody({
       onSubmit={(event) => void handleSave(event)}
       aria-label="Edit voice"
     >
+      <AiAssistBar ai={ai} />
       <div className="settings-grid">
       {VOICE_FIELDS.map((field) => (
-        <label className="field" key={field.name}>
-          <span>{field.label}</span>
+        <label className={`field ${aiTargetClass(ai, field.name)}`} key={field.name}>
+          <span className="field-label-row">
+            {field.label}
+            {aiTargetClass(ai, field.name) && <span className="ai-target-badge">AI will update</span>}
+          </span>
           <textarea
             rows={2}
             value={draft[field.name]}
@@ -158,8 +201,13 @@ function VoiceBody({
           />
         </label>
       ))}
-      <label className="field">
-        <span>Banned words and phrases (one per line)</span>
+      <label className={`field ${aiTargetClass(ai, BANNED_FIELD.name)}`}>
+        <span className="field-label-row">
+          {BANNED_FIELD.label} (one per line)
+          {aiTargetClass(ai, BANNED_FIELD.name) && (
+            <span className="ai-target-badge">AI will update</span>
+          )}
+        </span>
         <textarea rows={2} value={bannedText} onChange={(event) => setBannedText(event.target.value)} />
       </label>
       </div>
@@ -174,6 +222,8 @@ function VoiceBody({
           load={() => getVoiceVersionsContentVoiceVersionsGet()}
           refreshKey={historyKey}
           inline
+          busy={busy}
+          onRestore={(versionNumber) => void handleRestoreVersion(versionNumber)}
         />
       </div>
     </form>

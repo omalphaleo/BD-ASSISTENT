@@ -38,7 +38,7 @@ def _count(db: Session, model: type) -> int:
 
 
 def test_seed_creates_everything_with_version_one(db_session: Session) -> None:
-    """A first run creates 1 voice, 3 size, 6 industry profiles and 3 structures, each at v1."""
+    """First run: 1 voice, 3 size, 6 industry profiles, 3 structures; only non-empty ones get v1."""
     result = seed_defaults(db_session)
 
     assert (
@@ -52,7 +52,7 @@ def test_seed_creates_everything_with_version_one(db_session: Session) -> None:
     assert _count(db_session, IndustryProfile) == 6
     assert _count(db_session, EmailStructure) == 3
     versions = list(db_session.scalars(select(ConfigVersion)))
-    assert len(versions) == 13  # one snapshot per seeded item
+    assert len(versions) == 4  # the voice and 3 structures; empty profiles get no version
     assert {version.version_number for version in versions} == {1}
     assert all(version.created_by is None for version in versions)
 
@@ -73,7 +73,7 @@ def test_seed_twice_adds_nothing_and_keeps_admin_edits(db_session: Session) -> N
         second.structures_added,
     ) == (0, 0, 0, 0)
     assert db_session.scalars(select(VoiceSetting)).one().tone == "edited by an admin"
-    assert _count(db_session, ConfigVersion) == 13
+    assert _count(db_session, ConfigVersion) == 4
 
 
 def test_voice_default_holds_only_documented_wording(db_session: Session) -> None:

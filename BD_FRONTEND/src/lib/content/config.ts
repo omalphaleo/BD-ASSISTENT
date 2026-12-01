@@ -25,6 +25,9 @@ export const VOICE_FIELDS = [
   { name: "tone", label: "Tone" },
 ] as const;
 
+/** The label of the banned-words box (its text is one entry per line). */
+export const BANNED_WORDS_LABEL = "Banned words and phrases";
+
 /** Readable names for the three email steps. */
 export const STEP_LABELS: Record<EmailStructureStep, string> = {
   first_email: "First email",
@@ -119,4 +122,45 @@ export function formatSnapshotValue(value: unknown): string {
   return Object.entries(record)
     .map(([key, entry]) => `${key}: ${formatSnapshotValue(entry)}`)
     .join(", ");
+}
+
+/** Snapshot fields that identify the setting (or are fixed) and never belong in a history row. */
+const HISTORY_HIDDEN_FIELDS = new Set(["key", "step", "name", "min_employees", "max_employees"]);
+
+/** One changed field of a version, ready to show: its label and new value (never empty). */
+export type VersionChange = Readonly<{ label: string; value: string }>;
+
+/** One table row of the history: version, time and what that version changed. */
+export type VersionRow = Readonly<{
+  number: number;
+  createdAt: string;
+  changes: readonly VersionChange[];
+}>;
+
+type VersionLike = Readonly<{
+  version_number: number;
+  created_at: string;
+  snapshot: Readonly<Record<string, unknown>>;
+}>;
+
+/**
+ * Turns a newest-first version list into table rows that show only what each version changed.
+ *
+ * A field counts as changed when its value differs from the next older version; the oldest
+ * version lists every field that has a value. Empty values and fixed identity fields (key, name,
+ * employee range) are left out, so a version never shows a wall of dashes.
+ */
+export function buildVersionRows(versions: readonly VersionLike[]): VersionRow[] {
+  return versions.map((version, index) => {
+    const older = versions[index + 1]?.snapshot;
+    const changes: VersionChange[] = [];
+    for (const [field, value] of Object.entries(version.snapshot)) {
+      if (HISTORY_HIDDEN_FIELDS.has(field)) continue;
+      const unchanged = older !== undefined && JSON.stringify(older[field]) === JSON.stringify(value);
+      const shown = formatSnapshotValue(value);
+      if (unchanged || shown === "—") continue;
+      changes.push({ label: field.replaceAll("_", " "), value: shown });
+    }
+    return { number: version.version_number, createdAt: version.created_at, changes };
+  });
 }

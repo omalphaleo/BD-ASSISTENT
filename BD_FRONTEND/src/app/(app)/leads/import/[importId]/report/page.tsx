@@ -6,6 +6,7 @@
  * the URL and renders the client component, which holds no business rules.
  */
 import ImportReport from "@/components/import/ImportReport";
+import ImportTabs from "@/components/import/ImportTabs";
 
 /** Renders the Import report heading and the report for the import named in the URL. */
 export default async function ImportReportPage({
@@ -14,7 +15,8 @@ export default async function ImportReportPage({
   const { importId } = await params;
   return (
     <section>
-      <h1>Import report</h1>
+      <h1>Import</h1>
+      <ImportTabs active="upload" />
       <ImportReport importId={importId} />
     </section>
   );

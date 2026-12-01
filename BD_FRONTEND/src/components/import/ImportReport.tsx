@@ -4,8 +4,8 @@
  * Report of a finished import: totals, why rows failed, what changed, downloads (task M2-A5 UI).
  *
  * Needed so the user can trust an import's result (D-050): the seven totals, the reason-coded
- * failures, a list of the leads that were updated and CSV downloads of the rejected and
- * quarantined rows and of the changes (D-111). Everything shown is what the server returns; the
+ * failures, a list of the leads that were updated and, on each total's box, a CSV download of
+ * only that subset of rows (quarantined and rejected are separate files, D-111). Everything shown is what the server returns; the
  * server also decides who may download and writes the audit event, so a refusal is shown as the
  * server's message. File content comes from uploads, so it is rendered as plain text only.
  */
@@ -14,14 +14,13 @@ import { useEffect, useState } from "react";
 
 import "@/lib/api-client";
 import {
-  downloadChangesImportsImportIdDownloadChangesCsvGet,
-  downloadFailedRowsImportsImportIdDownloadFailedRowsCsvGet,
+  downloadRowsImportsImportIdDownloadRowsCsvGet,
   getImportReportImportsImportIdReportGet,
 } from "@/lib/api/sdk.gen";
 import type { ImportReportResponse } from "@/lib/api/types.gen";
 import { errorMessage } from "@/lib/import/errors";
-import { reasonText, saveCsvResult, type CsvKind } from "@/lib/import/report";
-import StatGrid from "@/components/import/StatGrid";
+import { reasonText, saveCsvResult, type CsvKind, type RowsType } from "@/lib/import/report";
+import StatGrid, { type Stat } from "@/components/import/StatGrid";
 import { statusText } from "@/lib/import/progress";
 
 import ImportChangesList from "@/components/import/ImportChangesList";
@@ -54,16 +53,31 @@ export default function ImportReport({ importId }: Props) {
     };
   }, [importId]);
 
-  async function download(kind: CsvKind) {
+  /** Downloads only the rows of one outcome (the server filters; quarantined and rejected are separate). */
+  async function download(type: RowsType) {
+    const kind: CsvKind = `${type}-rows`;
     setBusy(kind);
     setDownloadError(null);
-    const options = { path: { import_id: importId }, parseAs: "blob" as const };
-    const result =
-      kind === "failed-rows"
-        ? await downloadFailedRowsImportsImportIdDownloadFailedRowsCsvGet(options)
-        : await downloadChangesImportsImportIdDownloadChangesCsvGet(options);
+    const result = await downloadRowsImportsImportIdDownloadRowsCsvGet({
+      path: { import_id: importId },
+      query: { type },
+      parseAs: "blob" as const,
+    });
     setDownloadError(saveCsvResult(result, importId, kind));
     setBusy(null);
+  }
+
+  /** A metric box with its CSV icon; the icon title names the file it downloads. */
+  function stat(label: string, value: number, type: RowsType, fileName: string): Stat {
+    return {
+      label,
+      value,
+      download: {
+        title: `Download ${fileName} CSV`,
+        disabled: busy !== null,
+        onClick: () => void download(type),
+      },
+    };
   }
 
   const back = (
@@ -82,7 +96,6 @@ export default function ImportReport({ importId }: Props) {
     );
   }
 
-  const failedTotal = report.quarantined + report.rejected;
   return (
     <section aria-labelledby="report-title">
       <h2 id="report-title">Import report</h2>
@@ -97,12 +110,12 @@ export default function ImportReport({ importId }: Props) {
           <StatGrid
             stats={[
               { label: "Rows received", value: report.received },
-              { label: "New leads", value: report.imported },
-              { label: "Leads updated", value: report.updated },
-              { label: "Unchanged", value: report.unchanged },
-              { label: "Possible duplicates", value: report.duplicates_found },
-              { label: "Quarantined", value: report.quarantined },
-              { label: "Rejected", value: report.rejected },
+              stat("New leads", report.imported, "new", "New"),
+              stat("Leads updated", report.updated, "updated", "Updated"),
+              stat("Unchanged", report.unchanged, "unchanged", "Unchanged"),
+              stat("Possible duplicates", report.duplicates_found, "duplicates", "Duplicates"),
+              stat("Quarantined", report.quarantined, "quarantined", "Quarantined"),
+              stat("Rejected", report.rejected, "rejected", "Rejected"),
             ]}
           />
         </div>
@@ -132,25 +145,6 @@ export default function ImportReport({ importId }: Props) {
         </div>
       </div>
 
-      <h3>Downloads</h3>
-      <div className="button-row">
-        <button
-          type="button"
-          className="button button-secondary"
-          disabled={busy !== null || failedTotal === 0}
-          onClick={() => void download("failed-rows")}
-        >
-          Download failed and quarantined rows (CSV)
-        </button>
-        <button
-          type="button"
-          className="button button-secondary"
-          disabled={busy !== null || report.changes_total === 0}
-          onClick={() => void download("changes")}
-        >
-          Download changes (CSV)
-        </button>
-      </div>
       {downloadError && <p role="alert">{downloadError}</p>}
 
       <h3 className="section-gap">What changed in this import</h3>

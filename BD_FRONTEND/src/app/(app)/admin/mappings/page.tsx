@@ -1,12 +1,13 @@
 /**
- * Mappings admin route (task M2-B6).
+ * Mappings admin route (tasks M2-B6, T-192).
  *
- * Needed so the menu link "Mappings" opens the industry and state mapping admin. The page only
- * renders the client component; every rule and permission is enforced by the server.
+ * Needed so the single menu link "Mappings" opens both the Source profile and the Manual mapping
+ * tools. The page only renders the client component; every rule and permission is enforced by
+ * the server.
  */
-import MappingsScreen from "@/components/admin/MappingsScreen";
+import MappingsHub from "@/components/admin/MappingsHub";
 
-/** Renders the mappings admin screen. */
+/** Renders the Mappings page with its two tabs. */
 export default function MappingsPage() {
-  return <MappingsScreen />;
+  return <MappingsHub />;
 }
