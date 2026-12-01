@@ -19,6 +19,16 @@ W1_EXPECTED_ROUTES: dict[tuple[str, str], str] = {
     ("PATCH", "/content/voice"): "edit_content_config",
     ("POST", "/content/voice/restore-default"): "edit_content_config",
     ("GET", "/content/voice/versions"): "view_content_config",
+    ("POST", "/content/voice/versions/{version_number}/restore"): "edit_content_config",
+    ("POST", "/content/profiles/size/{key}/versions/{version_number}/restore"): (
+        "edit_content_config"
+    ),
+    ("POST", "/content/profiles/industry/{key}/versions/{version_number}/restore"): (
+        "edit_content_config"
+    ),
+    ("POST", "/content/structures/{step}/versions/{version_number}/restore"): (
+        "edit_content_config"
+    ),
     ("GET", "/content/profiles/size"): "view_content_config",
     ("PATCH", "/content/profiles/size/{key}"): "edit_content_config",
     ("POST", "/content/profiles/size/{key}/restore-default"): "edit_content_config",

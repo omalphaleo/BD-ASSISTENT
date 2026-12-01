@@ -235,3 +235,6 @@ class ConfigVersionListResponse(BaseModel):
 
     versions: list[ConfigVersionResponse]
     total: int
+    # The newest version whose values equal the live ones; None when the live values are not in
+    # the history (for example a profile that was never edited).
+    current_version: int | None = None

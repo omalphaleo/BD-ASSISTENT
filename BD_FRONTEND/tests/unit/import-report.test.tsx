@@ -16,16 +16,14 @@ import { pageCount, reasonText, saveCsvResult, valueText } from "@/lib/import/re
 const mocks = vi.hoisted(() => ({
   report: vi.fn(),
   changes: vi.fn(),
-  failedRows: vi.fn(),
-  changesCsv: vi.fn(),
+  rowsCsv: vi.fn(),
 }));
 
 vi.mock("@/lib/api-client", () => ({}));
 vi.mock("@/lib/api/sdk.gen", () => ({
   getImportReportImportsImportIdReportGet: mocks.report,
   getImportChangesImportsImportIdChangesGet: mocks.changes,
-  downloadFailedRowsImportsImportIdDownloadFailedRowsCsvGet: mocks.failedRows,
-  downloadChangesImportsImportIdDownloadChangesCsvGet: mocks.changesCsv,
+  downloadRowsImportsImportIdDownloadRowsCsvGet: mocks.rowsCsv,
 }));
 
 const REPORT = {
@@ -104,8 +102,10 @@ describe("ImportReport", () => {
     mocks.changes.mockResolvedValue({ data: changesPage(1, 2), response: { status: 200 } });
     render(<ImportReport importId="i1" />);
 
-    expect(await screen.findByText("5 new leads")).toBeInTheDocument();
-    expect(screen.getByText("10 rows received")).toBeInTheDocument();
+    // Each total is a value (dd) with its label (dt) in the same box (StatGrid, T-177).
+    const newLeads = (await screen.findByText("New leads")).closest(".stat");
+    expect(newLeads).toHaveTextContent("5");
+    expect(screen.getByText("Rows received").closest(".stat")).toHaveTextContent("10");
     expect(screen.getByText("personal email only")).toBeInTheDocument();
     expect(screen.getByText("Unexpected error while processing the row")).toBeInTheDocument();
     expect(screen.getByText("Completed")).toBeInTheDocument();
@@ -130,37 +130,41 @@ describe("ImportReport", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("only the rows handled so far");
   });
 
-  it("downloads the failed rows through the client as a blob and shows a refusal", async () => {
+  it("downloads only the clicked metric's rows as a blob and shows a refusal", async () => {
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     mocks.report.mockResolvedValue({ data: REPORT, response: { status: 200 } });
     mocks.changes.mockResolvedValue({ data: changesPage(1, 2), response: { status: 200 } });
-    mocks.failedRows.mockResolvedValueOnce({ data: new Blob(["x"]), response: { status: 200 } });
-    mocks.changesCsv.mockResolvedValueOnce({ error: { detail: "Import not found" }, response: { status: 404 } });
+    mocks.rowsCsv.mockResolvedValueOnce({ data: new Blob(["x"]), response: { status: 200 } });
+    mocks.rowsCsv.mockResolvedValueOnce({ error: { detail: "Import not found" }, response: { status: 404 } });
     render(<ImportReport importId="i1" />);
 
-    fireEvent.click(await screen.findByRole("button", { name: /failed and quarantined rows/ }));
-    await waitFor(() => expect(mocks.failedRows).toHaveBeenCalled());
-    expect(mocks.failedRows.mock.calls[0][0]).toMatchObject({
+    fireEvent.click(await screen.findByRole("button", { name: "Download Quarantined CSV" }));
+    await waitFor(() => expect(mocks.rowsCsv).toHaveBeenCalledTimes(1));
+    expect(mocks.rowsCsv.mock.calls[0][0]).toMatchObject({
       path: { import_id: "i1" },
+      query: { type: "quarantined" },
       parseAs: "blob",
     });
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /Download changes/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Download Rejected CSV" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Import not found");
+    expect(mocks.rowsCsv.mock.calls[1][0]).toMatchObject({ query: { type: "rejected" } });
   });
 
-  it("disables a download when there is nothing to download", async () => {
+  it("shows no download icon on a metric whose count is 0", async () => {
     mocks.report.mockResolvedValue({
-      data: { ...REPORT, quarantined: 0, rejected: 0, failure_reasons: [], changes_total: 0 },
+      data: { ...REPORT, quarantined: 0, rejected: 0, duplicates_found: 0, failure_reasons: [] },
       response: { status: 200 },
     });
     mocks.changes.mockResolvedValue({ data: { total: 0, page: 1, page_size: 50, items: [] }, response: { status: 200 } });
     render(<ImportReport importId="i1" />);
 
     expect(await screen.findByText("No row was rejected or quarantined.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /failed and quarantined rows/ })).toBeDisabled();
-    expect(screen.getByRole("button", { name: /Download changes/ })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Download Quarantined CSV" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Download Rejected CSV" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Download Duplicates CSV" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Download New CSV" })).toBeEnabled();
   });
 });
 

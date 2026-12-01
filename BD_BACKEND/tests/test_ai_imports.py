@@ -15,6 +15,10 @@ APP_DIR = Path(__file__).resolve().parent.parent / "app"
 # The only file outside app/ai allowed to import it, and the app.ai modules it may use.
 LEADS_ROUTE_FILE = APP_DIR / "leads" / "search_api.py"
 ROUTE_MAY_IMPORT = {"app.ai.nl_search", "app.ai.adapter"}
+# main.py mounts the AI assist router (app/ai/field_assist_api.py, URL /content/ai-assist-section).
+# content may not import ai, so the route lives in app/ai and only main.py reaches it.
+MAIN_FILE = APP_DIR / "main.py"
+MAIN_MAY_IMPORT = {"app.ai.field_assist_api"}
 # The campaigns package (workstream W2) may use the engine contract and the adapter's errors;
 # only wiring.py may also use the real engine.
 CAMPAIGNS_DIR = APP_DIR / "campaigns"
@@ -42,6 +46,8 @@ def _allowed_ai_modules(path: Path) -> set[str]:
     """Return the app.ai modules this file may import from outside app/ai (often none)."""
     if path == LEADS_ROUTE_FILE:
         return ROUTE_MAY_IMPORT
+    if path == MAIN_FILE:
+        return MAIN_MAY_IMPORT
     if path.is_relative_to(CAMPAIGNS_DIR):
         extra = CAMPAIGNS_WIRING_EXTRA if path == CAMPAIGNS_WIRING_FILE else set()
         return CAMPAIGNS_MAY_IMPORT | extra

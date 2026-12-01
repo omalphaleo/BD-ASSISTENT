@@ -135,6 +135,7 @@ export default function IndustryMappingsPanel() {
         these lines automatically.
       </p>
 
+      <div className="mapping-card">
       <form className="toolbar" onSubmit={applySearch} aria-label="Search industry mappings">
         <label className="field">
           <span>Search wording</span>
@@ -174,6 +175,7 @@ export default function IndustryMappingsPanel() {
           Add mapping
         </button>
       </form>
+      </div>
 
       {notice && (
         <p className={`notice notice-${notice.kind}`} role={notice.kind === "error" ? "alert" : "status"}>
@@ -189,6 +191,7 @@ export default function IndustryMappingsPanel() {
       {!loading && loaded?.data && rows.length === 0 && <p>No industry mappings match.</p>}
 
       {rows.length > 0 && (
+        <div className="table-card">
         <table className="data-table">
           <caption className="visually-hidden">Industry mappings</caption>
           <thead>
@@ -258,6 +261,7 @@ export default function IndustryMappingsPanel() {
             )}
           </tbody>
         </table>
+        </div>
       )}
 
       {total > 0 && (

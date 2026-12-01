@@ -3,8 +3,10 @@
 Needed because migration 0009 creates the content tables empty, yet the editing screens, "restore
 default" and the drafting engine all expect the voice, the three size profiles, the six industry
 profiles and the three structures to exist. Running it twice is safe: anything that already exists
-is skipped, so admin edits are never overwritten (use "restore default" for that). Each created
-item also gets version 1 of its history. Run it once per environment with
+is skipped, so admin edits are never overwritten (use "restore default" for that). The voice and
+each structure get version 1 of their history; size and industry profiles start empty, so they get
+no version until an admin makes the first real edit (a blank copy is not history).
+Run it once per environment with
 `python -m app.content.seed_defaults` from BD_BACKEND (in Docker:
 `docker compose exec api python -m app.content.seed_defaults`), like seed_reference_data.
 """
@@ -31,7 +33,7 @@ from app.content.models import (
 )
 from app.content.structures import structure_snapshot
 from app.content.versions import snapshot_config
-from app.content.voice_profiles import profile_snapshot, voice_snapshot
+from app.content.voice_profiles import voice_snapshot
 from app.db import get_engine
 
 
@@ -76,9 +78,8 @@ def _seed_size_profiles(session: Session) -> int:
         )
         session.add(profile)
         session.flush()
-        snapshot_config(
-            session, ConfigType.SIZE_PROFILE, profile.id, profile_snapshot(profile), None
-        )
+        # No version 1 for a profile whose guidance is all empty: a blank copy is not history.
+        # The first real edit becomes version 1.
         added += 1
     return added
 
@@ -93,9 +94,7 @@ def _seed_industry_profiles(session: Session) -> int:
         profile = IndustryProfile(key=default.key, name=default.name)
         session.add(profile)
         session.flush()
-        snapshot_config(
-            session, ConfigType.INDUSTRY_PROFILE, profile.id, profile_snapshot(profile), None
-        )
+        # No version 1 for an empty profile, as for the size profiles above.
         added += 1
     return added
 

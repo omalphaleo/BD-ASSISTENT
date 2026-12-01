@@ -17,7 +17,9 @@ import {
   listIndustryProfilesContentProfilesIndustryGet,
   listSizeProfilesContentProfilesSizeGet,
   restoreIndustryProfileDefaultContentProfilesIndustryKeyRestoreDefaultPost,
+  restoreIndustryProfileVersionContentProfilesIndustryKeyVersionsVersionNumberRestorePost,
   restoreSizeProfileDefaultContentProfilesSizeKeyRestoreDefaultPost,
+  restoreSizeProfileVersionContentProfilesSizeKeyVersionsVersionNumberRestorePost,
   updateIndustryProfileContentProfilesIndustryKeyPatch,
   updateSizeProfileContentProfilesSizeKeyPatch,
   type SizeProfileResponse,
@@ -73,6 +75,10 @@ export default function ProfilesScreen() {
                 restoreSizeProfileDefaultContentProfilesSizeKeyRestoreDefaultPost({
                   path: { key: profile.key },
                 }),
+              restoreVersion: (versionNumber) =>
+                restoreSizeProfileVersionContentProfilesSizeKeyVersionsVersionNumberRestorePost({
+                  path: { key: profile.key, version_number: versionNumber },
+                }),
               versions: () =>
                 getSizeProfileVersionsContentProfilesSizeKeyVersionsGet({
                   path: { key: profile.key },
@@ -108,6 +114,10 @@ export default function ProfilesScreen() {
                 restoreIndustryProfileDefaultContentProfilesIndustryKeyRestoreDefaultPost({
                   path: { key: profile.key },
                 }),
+              restoreVersion: (versionNumber) =>
+                restoreIndustryProfileVersionContentProfilesIndustryKeyVersionsVersionNumberRestorePost(
+                  { path: { key: profile.key, version_number: versionNumber } },
+                ),
               versions: () =>
                 getIndustryProfileVersionsContentProfilesIndustryKeyVersionsGet({
                   path: { key: profile.key },

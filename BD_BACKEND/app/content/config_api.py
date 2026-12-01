@@ -102,6 +102,19 @@ def restore_voice_default(request: Request, editor: Editor, db: Db) -> Any:
     return voice_profiles.restore_voice_default(db, editor, ip_address=_client_ip(request))
 
 
+@router.post(
+    "/voice/versions/{version_number}/restore",
+    response_model=VoiceResponse,
+    responses=EDIT_RESPONSES,
+)
+@_map_errors
+def restore_voice_version(version_number: int, request: Request, editor: Editor, db: Db) -> Any:
+    """Set the voice back to an earlier version (admin only)."""
+    return voice_profiles.restore_voice_version(
+        db, editor, version_number, ip_address=_client_ip(request)
+    )
+
+
 @router.get(
     "/voice/versions", response_model=ConfigVersionListResponse, responses=NOT_FOUND_RESPONSES
 )
@@ -141,6 +154,21 @@ def restore_size_profile_default(
     """Reset one size profile to the built-in default (admin only)."""
     return voice_profiles.restore_size_profile_default(
         db, editor, key, ip_address=_client_ip(request)
+    )
+
+
+@router.post(
+    "/profiles/size/{key}/versions/{version_number}/restore",
+    response_model=SizeProfileResponse,
+    responses=EDIT_RESPONSES,
+)
+@_map_errors
+def restore_size_profile_version(
+    key: SizeProfileKey, version_number: int, request: Request, editor: Editor, db: Db
+) -> Any:
+    """Set one size profile back to an earlier version (admin only)."""
+    return voice_profiles.restore_size_profile_version(
+        db, editor, key, version_number, ip_address=_client_ip(request)
     )
 
 
@@ -196,6 +224,21 @@ def restore_industry_profile_default(
     )
 
 
+@router.post(
+    "/profiles/industry/{key}/versions/{version_number}/restore",
+    response_model=IndustryProfileResponse,
+    responses=EDIT_RESPONSES,
+)
+@_map_errors
+def restore_industry_profile_version(
+    key: IndustryProfileKey, version_number: int, request: Request, editor: Editor, db: Db
+) -> Any:
+    """Set one industry profile back to an earlier version (admin only)."""
+    return voice_profiles.restore_industry_profile_version(
+        db, editor, key, version_number, ip_address=_client_ip(request)
+    )
+
+
 @router.get(
     "/profiles/industry/{key}/versions",
     response_model=ConfigVersionListResponse,
@@ -243,6 +286,21 @@ def restore_structure_default(
 ) -> Any:
     """Reset one structure and its sections to the built-in default (admin only)."""
     return structures.restore_structure_default(db, editor, step, ip_address=_client_ip(request))
+
+
+@router.post(
+    "/structures/{step}/versions/{version_number}/restore",
+    response_model=StructureResponse,
+    responses=EDIT_RESPONSES,
+)
+@_map_errors
+def restore_structure_version(
+    step: EmailStructureStep, version_number: int, request: Request, editor: Editor, db: Db
+) -> Any:
+    """Set one structure back to an earlier version (admin only)."""
+    return structures.restore_structure_version(
+        db, editor, step, version_number, ip_address=_client_ip(request)
+    )
 
 
 @router.get(

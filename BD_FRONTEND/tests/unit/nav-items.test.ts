@@ -49,7 +49,6 @@ const ADMIN_LABELS = [
   "Outbox",
   ...CONTENT_LABELS,
   "Admin",
-  "Source profiles",
   "Mappings",
   "Users",
   "My profile",

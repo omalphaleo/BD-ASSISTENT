@@ -2788,3 +2788,182 @@ Prompt: approved (the final M4-A4 plan: eight decisions settled one by one, prop
 - Summary: Reverted the admin review change. `review.py`, `ReviewQueue.tsx` and `SequenceReview.tsx` restored to the owner-only versions (rebuilt by reversing exactly the admin edits), `review_api.py` wording restored, `test_review_admin.py` deleted, the manager and admin read-only test restored, the admin component cases now assert read-only, `milestone/m4.md` (section 3.5 item 5, section 5 table, open item 6, decision 8) restored to the plan wording, `filedescription.md` trimmed to the hidden-create-buttons change. Hidden create buttons for non-reps and the rep-behaviour test kept. `permissions.py` untouched. ruff clean, backend 2274 pass, tsc, ESLint and 447 Vitest tests pass. Nothing committed.
 - Status update (2026-11-30): Completed.
 - Status: Completed
+
+## T-180: Renumber duplicate migration 0018_widen_company to 0019 and rebuild so the API starts (2026-12-01)
+- Prompt: "make  0018_widen_company to 0019 and build it again so no conglict come api works well"
+- Summary: Renamed 0018_widen_company_naics_sic.py to 0019 (revision 0019, down_revision 0018), fixing the two-heads error; updated the models.py comment and filedescription.md; rebuilt the stack.
+- Status update (2026-12-01): Completed.
+- Status: Completed
+
+## T-181: Command to run all pytest inside Docker (2026-12-01)
+- Prompt: "give command to test all pytest inside docker"
+- Summary: Answered with the README command `docker compose exec api pytest` (db and api must be up).
+- Status update (2026-12-01): Completed.
+- Status: Completed
+
+## T-182: Voice history should let the user choose V1, V2 or V3 to restore (2026-12-01)
+- Prompt: "[Image #1] it should give an option to choose v1 v2 v3" (screenshot of the voice history table with "Confirm restore" and "Keep current wording")
+- Follow-ups: "did you build image ?" (answered: api/worker yes, frontend not yet), "no change shows here" (rebuilt the frontend container).
+- Summary: Added restore-to-version for voice, size and industry profiles and structures: four `POST .../versions/{version_number}/restore` routes (admin only, saved as a new version, audited as a restore), a "Restore vN" button with confirmation on each older history row, regenerated `openapi.json` and the client, backend and frontend tests, `filedescription.md`. Scope and edits to B's content area approved by the user in this session.
+- Status update (2026-12-01): Completed.
+- Status: Completed
+
+## T-183: Restore creates extra versions (V4, V5) in the history (2026-12-01)
+- Prompt: "[Image #2] issue at first i restore v2 and then press restore default then it create new version4  and same happen with version1 and it create version3 and version5"
+- Summary: Explained that every restore (to a version or to the default) is saved as a new version by design (history is append-only, D-112); asked the user whether to keep that or change it.
+- Status update (2026-12-01): Needs input.
+- Status: Needs input
+
+## T-184: Restore must not create a version when the values already match one; delete the voice versions first (2026-12-01)
+- Prompt: "but it should check first if anything change then it create new version for example i use v2 at first and if i did not do any change in fields and press another version so it dont create new version of it instead remeber previous one only like we can check previous version with current version if both are same so we didnot create any version if it different then we will make new version and so fix this issue before fixing first delete all the version from it"
+- Summary: Deleted the 5 voice rows from `config_versions` (backup CSV in the session scratchpad). A restore (to a version or to the default) now adds a new version only when its values are not already in the history; otherwise the matching version becomes current. `list_versions` returns `current_version` (live values matched to the newest equal version) and the UI shows "Current" on that row. No migration. Tests and docs updated.
+- Status update (2026-12-01): Completed.
+- Status: Completed
+
+## T-182: Refactor Import report header and per-metric CSV downloads (2026-12-01)
+Status: Completed
+Prompt: Refactor the Import Report page header (restore the Import sub-tabs, remove the duplicate "Import report" title) and move CSV exports onto the individual Totals metric boxes (download icon top-right, hidden at 0), with quarantined and rejected as separate CSVs (`?type=` on the export endpoint). (Long spec pasted by the user.)
+Summary: Report page now shows the Import tabs; each Totals box has a download icon calling new `GET /imports/{id}/download/rows.csv?type=...`; the bottom Downloads section is removed; client and openapi regenerated; tests updated.
+Status update: Completed (2026-12-01). `test_permission_matrix.py` needs a `rows.csv` row from its owner.
+
+## T-183: Test all cases, build image and run it in containers (2026-12-01)
+Status: Completed
+Prompt: test all test cases build image and run it inside container
+Summary: Built and ran db, api, worker and frontend; ruff clean, pytest 2279 passed and 3 failed (2 live-Gemini 429, 1 permission matrix), Vitest run in a Node 22 container.
+Status update: Completed (2026-12-01).
+
+## T-184: SQL to open psql, check users and insert two users (2026-12-01)
+Status: Completed
+Prompt: give command to make interactive pgdb and give query to check user and give query for insert om@om.com omalphaleo as admin and rep@rep.com rep12345 (passwords replaced by hashes in the answer)
+Summary: Gave the psql command, a user check query and an INSERT with Argon2id hashes generated in the api container.
+Status update: Completed (2026-12-01).
+
+## T-185: Voice and profile fields missing after rebuild (2026-12-01)
+Status: Completed
+Prompt: where this field going yesterday there are multiple fields not there is nothingg what happen (screenshots of empty Voice & Profiles and Structures)
+Summary: The new compose project had an empty database volume; ran `seed_defaults` and `seed_reference_data` to restore the defaults. Old data is in volume `bdassistant_pgdata`.
+Status update: Completed (2026-12-01).
+
+## T-186: AI Field Assistant for voice and profile textareas (2026-12-01)
+Status: Completed
+Prompt: Add a reusable AI Field Assistant ("Generate / Refine with AI") to every editable textarea of Segment Profiles and Company Voice: "AI assist" button per field, inline prompt bar with Generate/Cancel and Enter, auto-fill with "Undo AI change", plus a backend endpoint taking field_name, instruction, current_value and context and returning {generated_text}. (Long spec pasted by the user.)
+Summary: New `app/ai/field_assist.py` (prompt FIELD_ASSIST@1, redaction, validated output) served by admin-only `POST /content/ai-assist-field`; new `AiAssistField` component wired into `VoiceScreen` and `ProfileCard`; PROMPT.md, guard test, docs and tests added.
+Status update: Completed (2026-12-01). The prompt stays `draft` until a live-key evaluation; the permission matrix needs a row from its owner.
+
+## T-187: One section-level AI assist bar with field checkboxes (2026-12-01)
+Status: Completed
+Prompt: Refactor the AI Assist feature on Settings > Voice & Profiles so there is one unified AI assist bar per card (Company Voice and each expanded Segment Profile) instead of a button on every textarea: prompt input with Generate and close, "Fields to update" pill checkboxes with Select all / none, highlighted target fields, only checked fields sent and updated, one "Undo AI changes" button, and a backend endpoint taking section, instruction, target_fields, current_values and context and returning only the target keys from one call. (Long spec pasted by the user, with a screenshot.)
+Summary: Replaced `POST /content/ai-assist-field` by `POST /content/ai-assist-section` (prompt FIELD_ASSIST@2, v1 superseded); new `AiAssistBar` hook and component used by `VoiceScreen` and `ProfileCard`; per-field component removed; docs, PROMPT.md and tests updated.
+Status update: Completed (2026-12-01). The permission matrix needs a row for the new route from its owner; the prompt stays `draft` until a live-key evaluation.
+
+## T-188: AI assist layout, version history table, no empty versions (2026-12-01)
+Status: Needs input
+Prompt: now it's working but issue with design alignment and it doesnot look like professional application no alignment no proper structure; fix version structure to put it on table and dont make version of empty fields; all the fields are empty and it marks it as version 1 and after pressing restore default it create new version of it too with blank field (four screenshots).
+Summary: Fixed the AI bar layout (the checkbox pills stretched because of a too-broad CSS rule); version history is now a table showing only changed, non-empty fields; seeding no longer creates version 1 for empty profiles and restore-default writes no version or audit row when nothing changes. Moved the AI route to `app/ai/field_assist_api.py` because content may not import ai (lane-isolation test).
+Status update: Needs input (2026-12-01). `main.py` is fenced for me: it must import and mount `field_assist_router` (two lines) before `POST /content/ai-assist-section` works again; then regenerate `openapi.json` and the client.
+
+## T-189: Explain the mapping page with an example (2026-12-01)
+Status: Completed
+Prompt: there is mapping page what is it used for explain via exammple
+Summary: Question only; explained the Mappings admin page (industry and state reference mappings) with an example. No code changed.
+Status update: Completed (2026-12-01)
+
+## T-190: Where do the existing mapping wordings come from (2026-12-01)
+Status: Completed
+Prompt: okay right now which wording and mapping are present there is come from leads xls file or csv or present in code
+Summary: Question only; checked the seed script and normalization code to say where the mapping rows come from. No code changed.
+Status update: Completed (2026-12-01)
+
+## T-191: Merge Mappings and Source profiles into one page (2026-12-01)
+Status: Needs input
+Prompt: okay so put mappings and sourceprofile with one page
+Summary: Inspected the two admin routes, the menu and the components; proposed a tabbed single page and asked for approval before writing, because the menu and mapping files are fenced or owned by others.
+Status update: Needs input (2026-12-01)
+
+## T-192: Mappings page with Source profile and Manual mapping tabs (2026-12-01)
+Status: Needs input
+Prompt: page name should be mapping and inside it has to be two fields one is source profile other one is manual mapping
+Summary: `/admin/mappings` is now the "Mappings" page with two tabs, Source profile and Manual mapping (new `MappingsHub`); `/admin/source-profiles` redirects to it; tsc is clean. The menu entry "Source profiles" could not be removed because `nav-items.ts` and its test are fenced; Vitest cannot start here (undici fails to load on Node 22.13.1), so the new `MappingsHub.test.tsx` has not run.
+Status update: Needs input (2026-12-01)
+
+## T-193: Build frontend image and run container (2026-12-01)
+Status: Completed
+Prompt: build frontend image and run container
+Summary: Built the frontend image with `docker compose --profile frontend up -d --build frontend` and recreated the frontend container (compose also rebuilt and recreated the api container it depends on); checked that both answer. No code changed.
+Status update: Completed (2026-12-01)
+
+## T-194: Clean up nav, headings and Mappings layout to the Import sub-tab style (2026-12-01)
+Status: Needs input
+Prompt: Clean up the navigation bar, page headings, and Mappings page layout so everything matches the underline sub-tab pattern used on Import: (1) remove "Source profiles" from the top nav (or redirect /admin/source-profiles to the Mappings Source profile tab); (2) remove the `<h1>Import</h1>` above the Import sub-tabs and the `<h1>Mappings</h1>` plus the `<h2>Manual mapping</h2>`; (3) Mappings sub-tabs as the same underline tabs (1px border-subtle bottom, 2px active indicator); Industries/States as a compact segmented pill toggle (inline-flex, padding 3px, bg-elevated, radius 8px, 1px border-subtle); search and add toolbars inside a bordered card (padding 16px, 1px border-subtle, radius 10px, bg-surface, margin-bottom 16px, inputs and buttons 38px high, align-items flex-end); mappings table in a bordered card (1px border-subtle, radius 10px, overflow hidden, cell padding 12px 16px, right-aligned Edit buttons).
+Summary: Removed the Import page h1; Mappings now has no heading, underline Source profile / Manual mapping tabs (same .tabs/.tab styles as Import), a segmented Industries/States toggle, a bordered search+add card and a bordered table card with right-aligned actions (CSS in globals.css, wrappers in the two panels). tsc and ESLint clean; Vitest still cannot start here (undici on Node 22.13.1). The top-nav "Source profiles" entry could not be removed because nav-items.ts is fenced; /admin/source-profiles already redirects to Mappings.
+Status update: Needs input (2026-12-01): remove the nav-items.ts line 40 entry (or lift the fence); rebuild the frontend image to see the changes.
+
+## T-195: Did you build the frontend image (2026-12-01)
+
+Status: Completed
+
+Prompt: did you build frontend image
+
+Summary: Question only; answered that the image was built under T-193 but not after the T-194 changes, so a rebuild is needed to see them. No code changed.
+
+Status update: Completed (2026-12-01)
+
+## T-196: User rebuilt the frontend image themselves (2026-12-01)
+
+Status: Completed
+
+Prompt: [user ran in the shell] docker compose --profile frontend up -d --build frontend (output pasted: build succeeded, frontend and api containers recreated)
+
+Summary: The user ran the rebuild; the output shows the Next.js build and TypeScript check passed and the frontend container restarted with the T-194 layout. No code changed.
+
+Status update: Completed (2026-12-01)
+
+## T-197: Where are the email structure instructions (2026-12-01)
+
+Status: Completed
+
+Prompt: in which file i can see instruction of email structuring
+Summary: Question only; pointed to `BD_BACKEND/app/content/defaults.py` (default structures), the admin Structures screen, and `PROMPT.md` (EMAIL_DRAFT_SEQUENCE). No code changed.
+Status update: Completed (2026-12-01)
+
+## T-198: Show the email generating prompt (2026-12-01)
+
+Status: Completed
+
+Prompt: i want prompt where we wrote email generating prompt
+Summary: Question only; showed the EMAIL_DRAFT_SEQUENCE v2 system prompt from `PROMPT.md` (lines 120-170) and its source constant `SYSTEM_PROMPT` in `BD_BACKEND/app/ai/drafting.py`. No code changed.
+Status update: Completed (2026-12-01)
+
+## T-199: Build frontend image and run container (2026-12-01)
+
+Status: Completed
+
+Prompt: build frontend image and run container
+Summary: Rebuilt the frontend image and recreated the frontend container (api recreated too, as it is a dependency); the login page answers 200. No code changed.
+Status update: Completed (2026-12-01)
+
+## T-200: Remove Source profiles from the nav bar (2026-12-01)
+
+Status: Needs input
+
+Prompt: [screenshot of the top nav still showing "Source profiles" next to "Mappings"] remove soure profile from nav-bar
+Summary: Could not remove the entry: `src/lib/nav-items.ts` is still denied by `.claude/settings.local.json`. Gave the user the exact two-line change (nav-items.ts line 40 and nav-items.test.ts line 52) instead of working around the fence.
+Status update: Needs input (2026-12-01): delete those two lines yourself or lift the fence, then rebuild the frontend.
+
+## T-201: Which lines to remove from settings.local.json (2026-12-01)
+
+Status: Completed
+
+Prompt: givme what should i remove from settings.local.json
+
+Summary: Question only; named the two Edit deny lines for nav-items.ts and nav-items.test.ts. No file changed.
+
+Status update: Completed (2026-12-01)
+
+## T-202: Remove Source profiles from nav now that the fence is lifted (2026-12-01)
+
+Status: Completed
+
+Prompt: now fix it i remove it
+Summary: Removed the "Source profiles" entry from `nav-items.ts` and its label from `nav-items.test.ts`; tsc clean; rebuilt the frontend image and recreated the container (login 200). Vitest not run (undici/Node 22.13.1 problem).
+Status update: Completed (2026-12-01)

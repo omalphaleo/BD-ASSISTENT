@@ -33,6 +33,10 @@ const mocks = vi.hoisted(() => ({
   updateStructure: vi.fn(),
   restoreStructure: vi.fn(),
   structureVersions: vi.fn(),
+  restoreVoiceVersion: vi.fn(),
+  restoreSizeVersion: vi.fn(),
+  restoreIndustryVersion: vi.fn(),
+  restoreStructureVersion: vi.fn(),
 }));
 
 vi.mock("@/lib/auth-context", () => ({ useCurrentUser: () => ({ role: mocks.role }) }));
@@ -53,6 +57,13 @@ vi.mock("@/lib/content/api", () => ({
   updateStructureContentStructuresStepPatch: mocks.updateStructure,
   restoreStructureDefaultContentStructuresStepRestoreDefaultPost: mocks.restoreStructure,
   getStructureVersionsContentStructuresStepVersionsGet: mocks.structureVersions,
+  restoreVoiceVersionContentVoiceVersionsVersionNumberRestorePost: mocks.restoreVoiceVersion,
+  restoreSizeProfileVersionContentProfilesSizeKeyVersionsVersionNumberRestorePost:
+    mocks.restoreSizeVersion,
+  restoreIndustryProfileVersionContentProfilesIndustryKeyVersionsVersionNumberRestorePost:
+    mocks.restoreIndustryVersion,
+  restoreStructureVersionContentStructuresStepVersionsVersionNumberRestorePost:
+    mocks.restoreStructureVersion,
 }));
 
 const ok = (data: unknown) => ({ data, response: { status: 200 } });
@@ -106,6 +117,17 @@ const versions = {
   total: 1,
   versions: [
     { version_number: 2, created_by: null, created_at: "2026-11-29T14:02:00Z", snapshot: { tone: "warm", banned_words: ["guarantee"] } },
+  ],
+};
+
+// Newest first, like the API: v3 is live, v1 and v2 can be restored.
+const threeVersions = {
+  total: 3,
+  current_version: 3,
+  versions: [
+    { version_number: 3, created_by: null, created_at: "2026-11-29T16:00:00Z", snapshot: { tone: "third" } },
+    { version_number: 2, created_by: null, created_at: "2026-11-29T14:02:00Z", snapshot: { tone: "second" } },
+    { version_number: 1, created_by: null, created_at: "2026-11-29T10:00:00Z", snapshot: { tone: "first" } },
   ],
 };
 
@@ -203,9 +225,41 @@ describe("Voice screen", () => {
 
     await user.click(screen.getByRole("button", { name: "Show history" }));
 
-    expect(await screen.findByText("Version 2")).toBeInTheDocument();
+    expect(await screen.findByText("v2")).toBeInTheDocument();
     expect(screen.getByText(/2026-11-29 14:02 UTC/)).toBeInTheDocument();
     expect(screen.getByText("warm")).toBeInTheDocument();
+  });
+
+  it("lets an admin restore an earlier version (V1) after the confirmation click", async () => {
+    const user = userEvent.setup();
+    mocks.voiceVersions.mockResolvedValue(ok(threeVersions));
+    mocks.restoreVoiceVersion.mockResolvedValue(ok({ ...voice, tone: "first" }));
+    render(<VoiceScreen />);
+
+    await user.click(await screen.findByRole("button", { name: "Show history" }));
+    // The newest version is live, so it only says "Current"; older ones offer a restore.
+    expect(await screen.findByText("Current")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Restore v3" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Restore v1" }));
+    expect(mocks.restoreVoiceVersion).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Confirm restore v1" }));
+
+    await waitFor(() =>
+      expect(mocks.restoreVoiceVersion).toHaveBeenCalledWith({ path: { version_number: 1 } }),
+    );
+    expect(await screen.findByRole("status")).toHaveTextContent("Voice restored to v1.");
+  });
+
+  it("offers no version restore to a rep", async () => {
+    const user = userEvent.setup();
+    mocks.role = "rep";
+    mocks.voiceVersions.mockResolvedValue(ok(threeVersions));
+    render(<VoiceScreen />);
+
+    await user.click(await screen.findByRole("button", { name: "Show history" }));
+
+    expect(await screen.findByText("v3")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Restore v/ })).not.toBeInTheDocument();
   });
 });
 

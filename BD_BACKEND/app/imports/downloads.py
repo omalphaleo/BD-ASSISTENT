@@ -10,6 +10,7 @@ because an import is limited to 50,000 rows (D-110).
 
 import uuid
 from collections.abc import Sequence
+from enum import StrEnum
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -27,7 +28,28 @@ from app.imports.reports import (
 )
 from app.leads.contracts import RowOutcomeKind
 
-# The kinds of row that count as "failed" for the download (decided for M2-A5).
+
+class RowsDownloadType(StrEnum):
+    """Which subset of an import's rows a rows CSV holds; one per metric box of the report."""
+
+    NEW = "new"
+    UPDATED = "updated"
+    UNCHANGED = "unchanged"
+    DUPLICATES = "duplicates"
+    QUARANTINED = "quarantined"
+    REJECTED = "rejected"
+
+
+# The row outcome each download type selects (the report's totals count the same outcomes).
+OUTCOME_BY_TYPE = {
+    RowsDownloadType.NEW: RowOutcomeKind.IMPORTED,
+    RowsDownloadType.UPDATED: RowOutcomeKind.UPDATED,
+    RowsDownloadType.UNCHANGED: RowOutcomeKind.UNCHANGED,
+    RowsDownloadType.DUPLICATES: RowOutcomeKind.POSSIBLE_DUPLICATE,
+    RowsDownloadType.QUARANTINED: RowOutcomeKind.QUARANTINED,
+    RowsDownloadType.REJECTED: RowOutcomeKind.REJECTED,
+}
+# The kinds of row that count as "failed" for the combined download (decided for M2-A5).
 FAILED_OUTCOMES = (RowOutcomeKind.REJECTED, RowOutcomeKind.QUARANTINED)
 FAILED_ROWS_HEADER = ("row_number", "outcome", "reason_code")
 CHANGES_HEADER = ("lead", "email", "field", "old_value", "new_value")
@@ -67,7 +89,38 @@ def _values(row: RawRow) -> dict[str, object]:
 def build_failed_rows_csv(
     db: Session, actor: User, import_id: uuid.UUID, *, ip_address: str | None = None
 ) -> str:
-    """Build the CSV of rejected and quarantined rows and audit the download (D-050, D-111).
+    """Build the CSV of rejected and quarantined rows together (kept for existing callers)."""
+    return _build_rows_csv(db, actor, import_id, FAILED_OUTCOMES, FILE_FAILED_ROWS, ip_address)
+
+
+def build_rows_csv(
+    db: Session,
+    actor: User,
+    import_id: uuid.UUID,
+    rows_type: RowsDownloadType,
+    *,
+    ip_address: str | None = None,
+) -> str:
+    """Build the CSV of one subset of rows (for example only quarantined) and audit it.
+
+    Raises:
+        ImportNotFoundError: If the import does not exist or the actor may not see it.
+        ReportRejectedError: NOT_FINISHED, while the import is not COMPLETED or FAILED.
+    """
+    return _build_rows_csv(
+        db, actor, import_id, (OUTCOME_BY_TYPE[rows_type],), f"rows_{rows_type.value}", ip_address
+    )
+
+
+def _build_rows_csv(
+    db: Session,
+    actor: User,
+    import_id: uuid.UUID,
+    outcomes: Sequence[RowOutcomeKind],
+    file: str,
+    ip_address: str | None,
+) -> str:
+    """Build the CSV of the rows with the given outcomes and audit the download (D-050, D-111).
 
     Columns: row number, outcome, reason code, then every original column exactly as uploaded,
     so the file can be corrected and uploaded again. Rows stored before the outcome was
@@ -81,7 +134,7 @@ def build_failed_rows_csv(
     import_file = get_finished_import(db, actor, import_id)
     rows = db.scalars(
         select(RawRow)
-        .where(RawRow.import_file_id == import_file.id, RawRow.outcome.in_(FAILED_OUTCOMES))
+        .where(RawRow.import_file_id == import_file.id, RawRow.outcome.in_(outcomes))
         .order_by(RawRow.row_number)
     ).all()
     columns = _original_columns(db, import_file.id, rows)
@@ -94,7 +147,7 @@ def build_failed_rows_csv(
         ]
         for row in rows
     ]
-    _audit_download(db, actor, import_file.id, FILE_FAILED_ROWS, len(rows), ip_address)
+    _audit_download(db, actor, import_file.id, file, len(rows), ip_address)
     return csv_text([*FAILED_ROWS_HEADER, *columns], body)
 
 

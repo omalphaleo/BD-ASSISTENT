@@ -41,5 +41,7 @@ export function describeContentFailure(status: number | undefined, error?: unkno
     const detail = readDetail(error);
     return detail ? `Not saved: ${detail}` : MESSAGE_GENERIC;
   }
+  // 502 and 503 come from the AI assist route; its fixed message says what to do next.
+  if (status === 502 || status === 503) return readDetail(error) ?? MESSAGE_GENERIC;
   return MESSAGE_GENERIC;
 }

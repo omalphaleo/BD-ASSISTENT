@@ -32,8 +32,11 @@ export function pageCount(total: number, pageSize: number): number {
   return Math.max(1, Math.ceil(total / pageSize));
 }
 
+/** The row subsets the server can export (the `type` query of rows.csv), one per metric box. */
+export type RowsType = "new" | "updated" | "unchanged" | "duplicates" | "quarantined" | "rejected";
+
 /** The kinds of CSV a report can download; the file name is built from the import and the kind. */
-export type CsvKind = "failed-rows" | "changes";
+export type CsvKind = "failed-rows" | "changes" | `${RowsType}-rows`;
 
 /** The shape of a generated-client result for a call made with `parseAs: "blob"`. */
 type BlobResult = Readonly<{ data?: unknown; error?: unknown; response?: Response }>;
