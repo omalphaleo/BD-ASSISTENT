@@ -6,8 +6,8 @@ sequence (a manager or admin only reads), an edit carries AI sections only and t
 always rebuilt by the drafting engine's composer (never concatenated here), every edit is
 re-validated, and a failed check blocks approval. The engine is reached only through the
 contract (`DraftingEngine`); the routes in review_api.py are thin wrappers. In M4 "approved" is
-the end of the line: nothing is queued or sent (M5 adds that, and must then refuse an undo once a
-message of the sequence has been sent).
+the end of the line for this module: nothing is queued or sent here. M5 plans and sends from
+the outreach module, and an undo is refused once the campaign has started (M5-A4).
 """
 
 import uuid
@@ -62,6 +62,12 @@ REVIEWABLE = (SequenceStatus.READY, SequenceStatus.NEEDS_ATTENTION)
 # Sequences that still need a decision; the campaign is approved when none is left (D-090).
 UNDECIDED = (SequenceStatus.GENERATING, *REVIEWABLE)
 CHECK_ORDER = {check: index for index, check in enumerate(ValidatorCheck)}
+# Campaign states in which messages may exist in the send queue, so an approval cannot be undone.
+STARTED_CAMPAIGN_STATUSES = (
+    CampaignStatus.RUNNING,
+    CampaignStatus.PAUSED,
+    CampaignStatus.COMPLETED,
+)
 
 
 class SequenceNotFoundError(Exception):
@@ -82,6 +88,10 @@ class ApprovalBlockedError(Exception):
 
 class NotApprovedError(Exception):
     """Undo was asked for a sequence that is not approved."""
+
+
+class UndoAfterStartError(Exception):
+    """Undo was asked after the campaign started sending (running, paused or completed)."""
 
 
 class SectionNotEditableError(Exception):
@@ -602,18 +612,22 @@ def undo_approval(
 ) -> SequenceDetail:
     """Take an approval back: the sequence is Ready again and the campaign is open for review.
 
-    Allowed while no message of the sequence has been sent; in M4 nothing is ever sent.
-    [planned M5] once messages exist, an undo must be refused after the first send.
+    Allowed only before the campaign starts sending (M5-A4 decision 2): once it is running,
+    paused or completed, messages exist in the outreach queue and `campaigns` may not look at
+    them, so the campaign status alone decides. Stricter than "until the first send" on purpose.
 
     Raises:
         SequenceNotFoundError: No such sequence, or it is another rep's.
         PermissionDeniedError: A manager or admin may not undo.
         NotApprovedError: The sequence is not approved.
+        UndoAfterStartError: The campaign is running, paused or completed.
     """
     ctx = _load(db, actor, sequence_id, lock=True)
     require_owner(actor, ctx.campaign.owner_id)
     if ctx.sequence.status is not SequenceStatus.APPROVED:
         raise NotApprovedError
+    if ctx.campaign.status in STARTED_CAMPAIGN_STATUSES:
+        raise UndoAfterStartError
     ctx.sequence.status = SequenceStatus.READY
     if ctx.campaign.status is CampaignStatus.APPROVED:
         ctx.campaign.status = CampaignStatus.AWAITING_REVIEW

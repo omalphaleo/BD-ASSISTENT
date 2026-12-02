@@ -124,7 +124,10 @@ describe("UploadWizard", () => {
     await user.click(screen.getByRole("button", { name: "Use this worksheet" }));
 
     await waitFor(() => expect(worksheetMock).toHaveBeenCalled());
-    expect(worksheetMock.mock.calls[0][0].body).toEqual({ worksheet: "Leads" });
+    expect(worksheetMock.mock.calls[0][0].body).toEqual({
+      worksheet: "Leads",
+      allow_duplicate: false, // the wizard always states whether "import anyway" was chosen (D-109)
+    });
     expect(await screen.findByText(/worksheet Leads: 5 rows/)).toBeInTheDocument();
   });
 

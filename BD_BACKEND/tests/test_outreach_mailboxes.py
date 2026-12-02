@@ -1,0 +1,197 @@
+"""Tests of mailbox administration on a real PostgreSQL (M5-A1).
+
+Needed because every queued email is sent from a mailbox (D-002, D-013): only an admin manages
+them, an address is unique and lowercase, an owner must be an active user, a mailbox is never
+deleted, and one used by a running or paused campaign cannot be deactivated. Users are synthetic.
+"""
+
+import uuid
+
+import pytest
+from factories.campaigns import make_campaign
+from factories.core import make_user
+from factories.outreach import make_mailbox
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.audit.models import AuditLog
+from app.campaigns.models import CampaignStatus
+from app.core.models import UserRole
+from app.core.permissions import PermissionDeniedError
+from app.outreach import mailboxes
+from app.outreach.mailboxes import (
+    MailboxAddressError,
+    MailboxAddressTakenError,
+    MailboxChanges,
+    MailboxInUseError,
+    MailboxNotFoundError,
+    MailboxOwnerError,
+)
+
+
+def _admin(db: Session):
+    """A synthetic admin user."""
+    return make_user(db, role=UserRole.ADMIN)
+
+
+def _audit(db: Session, action: str) -> list[AuditLog]:
+    """Audit rows of one action."""
+    return list(db.scalars(select(AuditLog).where(AuditLog.action == action)))
+
+
+def test_create_stores_trimmed_lowercase_address_and_audits_without_it(db_session: Session) -> None:
+    """The address is normalised; the audit row names the mailbox id and flags, not the address."""
+    admin = _admin(db_session)
+    mailbox = mailboxes.create_mailbox(db_session, admin, "  Sales.One@Example.COM ")
+    assert mailbox.address == "sales.one@example.com"
+    assert mailbox.is_active is True
+    row = _audit(db_session, "mailbox.created")[0]
+    assert row.object_id == str(mailbox.id)
+    assert "example.com" not in str(row.summary)
+
+
+def test_create_with_owner_and_display_name(db_session: Session) -> None:
+    """An active user of any role may own a mailbox (here a manager)."""
+    admin = _admin(db_session)
+    manager = make_user(db_session, role=UserRole.MANAGER)
+    mailbox = mailboxes.create_mailbox(
+        db_session, admin, "m@example.com", display_name="Team", owner_id=manager.id
+    )
+    assert (mailbox.owner_id, mailbox.display_name) == (manager.id, "Team")
+
+
+@pytest.mark.parametrize("address", ["", "nope", "a@b", "a b@example.com", "@example.com"])
+def test_create_rejects_invalid_addresses(db_session: Session, address: str) -> None:
+    """A malformed address raises MailboxAddressError and adds nothing."""
+    with pytest.raises(MailboxAddressError):
+        mailboxes.create_mailbox(db_session, _admin(db_session), address)
+    assert _audit(db_session, "mailbox.created") == []
+
+
+def test_duplicate_address_is_refused_case_insensitively(db_session: Session) -> None:
+    """The same address in other letter case is refused and the session stays usable."""
+    admin = _admin(db_session)
+    mailboxes.create_mailbox(db_session, admin, "dup@example.com")
+    with pytest.raises(MailboxAddressTakenError):
+        mailboxes.create_mailbox(db_session, admin, "DUP@example.com")
+    assert len(mailboxes.list_mailboxes(db_session, admin)) == 1
+
+
+def test_owner_must_be_an_active_existing_user(db_session: Session) -> None:
+    """An unknown or deactivated owner is refused on create and on update."""
+    admin = _admin(db_session)
+    inactive = make_user(db_session, is_active=False)
+    with pytest.raises(MailboxOwnerError):
+        mailboxes.create_mailbox(db_session, admin, "a@example.com", owner_id=inactive.id)
+    with pytest.raises(MailboxOwnerError):
+        mailboxes.create_mailbox(db_session, admin, "b@example.com", owner_id=uuid.uuid4())
+    mailbox = make_mailbox(db_session)
+    with pytest.raises(MailboxOwnerError):
+        mailboxes.update_mailbox(
+            db_session,
+            admin,
+            mailbox.id,
+            MailboxChanges(owner_id=inactive.id, set_fields=frozenset({"owner_id"})),
+        )
+
+
+def test_update_sets_and_clears_the_owner(db_session: Session) -> None:
+    """Sending owner_id null clears it; leaving the field out keeps it."""
+    admin = _admin(db_session)
+    rep = make_user(db_session)
+    mailbox = make_mailbox(db_session)
+    mailboxes.update_mailbox(
+        db_session,
+        admin,
+        mailbox.id,
+        MailboxChanges(owner_id=rep.id, set_fields=frozenset({"owner_id"})),
+    )
+    assert mailbox.owner_id == rep.id
+    mailboxes.update_mailbox(
+        db_session,
+        admin,
+        mailbox.id,
+        MailboxChanges(display_name="Renamed", set_fields=frozenset({"display_name"})),
+    )
+    assert (mailbox.owner_id, mailbox.display_name) == (rep.id, "Renamed")
+    mailboxes.update_mailbox(
+        db_session,
+        admin,
+        mailbox.id,
+        MailboxChanges(owner_id=None, set_fields=frozenset({"owner_id"})),
+    )
+    assert mailbox.owner_id is None
+
+
+def test_update_audits_changed_field_names_and_skips_no_ops(db_session: Session) -> None:
+    """The audit row lists field names; a request that changes nothing writes no row."""
+    admin = _admin(db_session)
+    mailbox = make_mailbox(db_session)
+    changes = MailboxChanges(is_active=False, set_fields=frozenset({"is_active"}))
+    mailboxes.update_mailbox(db_session, admin, mailbox.id, changes)
+    mailboxes.update_mailbox(db_session, admin, mailbox.id, changes)
+    rows = _audit(db_session, "mailbox.updated")
+    assert [r.summary for r in rows] == [{"fields": ["is_active"]}]
+
+
+def test_deactivate_and_reactivate_an_unused_mailbox(db_session: Session) -> None:
+    """With no live campaign a mailbox can be switched off and on again; history stays."""
+    admin = _admin(db_session)
+    mailbox = make_mailbox(db_session)
+    off = MailboxChanges(is_active=False, set_fields=frozenset({"is_active"}))
+    on = MailboxChanges(is_active=True, set_fields=frozenset({"is_active"}))
+    assert mailboxes.update_mailbox(db_session, admin, mailbox.id, off).is_active is False
+    assert mailboxes.update_mailbox(db_session, admin, mailbox.id, on).is_active is True
+
+
+@pytest.mark.parametrize("status", [CampaignStatus.RUNNING, CampaignStatus.PAUSED])
+def test_deactivation_is_refused_while_a_live_campaign_uses_the_mailbox(
+    db_session: Session, status: CampaignStatus
+) -> None:
+    """A running or paused campaign blocks deactivation; the mailbox stays active."""
+    admin = _admin(db_session)
+    mailbox = make_mailbox(db_session)
+    make_campaign(db_session, mailbox_id=mailbox.id, status=status)
+    with pytest.raises(MailboxInUseError):
+        mailboxes.update_mailbox(
+            db_session,
+            admin,
+            mailbox.id,
+            MailboxChanges(is_active=False, set_fields=frozenset({"is_active"})),
+        )
+    assert mailbox.is_active is True
+
+
+@pytest.mark.parametrize(
+    "status", [CampaignStatus.DRAFT, CampaignStatus.APPROVED, CampaignStatus.COMPLETED]
+)
+def test_a_campaign_that_is_not_live_does_not_block_deactivation(
+    db_session: Session, status: CampaignStatus
+) -> None:
+    """Draft, approved and completed campaigns do not send, so they do not block."""
+    mailbox = make_mailbox(db_session)
+    make_campaign(db_session, mailbox_id=mailbox.id, status=status)
+    changes = MailboxChanges(is_active=False, set_fields=frozenset({"is_active"}))
+    assert (
+        mailboxes.update_mailbox(db_session, _admin(db_session), mailbox.id, changes).is_active
+        is False
+    )
+
+
+def test_unknown_mailbox_is_not_found(db_session: Session) -> None:
+    """Updating an id that does not exist raises MailboxNotFoundError."""
+    with pytest.raises(MailboxNotFoundError):
+        mailboxes.update_mailbox(db_session, _admin(db_session), uuid.uuid4(), MailboxChanges())
+
+
+@pytest.mark.parametrize("role", [UserRole.REP, UserRole.MANAGER])
+def test_only_an_admin_manages_mailboxes(db_session: Session, role: UserRole) -> None:
+    """The service itself refuses rep and manager, for reads and writes."""
+    user = make_user(db_session, role=role)
+    mailbox = make_mailbox(db_session)
+    with pytest.raises(PermissionDeniedError):
+        mailboxes.list_mailboxes(db_session, user)
+    with pytest.raises(PermissionDeniedError):
+        mailboxes.create_mailbox(db_session, user, "x@example.com")
+    with pytest.raises(PermissionDeniedError):
+        mailboxes.update_mailbox(db_session, user, mailbox.id, MailboxChanges())

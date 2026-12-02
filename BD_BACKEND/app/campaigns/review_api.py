@@ -26,6 +26,7 @@ from app.campaigns.review import (
     SectionNotEditableError,
     SequenceNotFoundError,
     SequenceNotReviewableError,
+    UndoAfterStartError,
 )
 from app.campaigns.review_schemas import (
     BulkApproveRequest,
@@ -51,6 +52,7 @@ EMAIL_NOT_FOUND = "Email not found"
 NOT_REVIEWABLE = "The sequence cannot be changed in its current state"
 APPROVAL_BLOCKED = "A check failed, so the sequence cannot be approved"
 NOT_APPROVED = "The sequence is not approved"
+UNDO_AFTER_START = "The campaign has started sending, so the approval cannot be undone"
 SECTION_NOT_EDITABLE = "Only the AI-written sections of this email can be edited"
 DEFAULT_PAGE_SIZE = 50
 MAX_PAGE_SIZE = 200
@@ -241,10 +243,12 @@ def reject_sequence(sequence_id: SequenceId, request: Request, approver: Approve
     responses=_ACTION_RESPONSES,
 )
 def undo_approval(sequence_id: SequenceId, request: Request, approver: Approver, db: Db) -> Any:
-    """Take an approval back while nothing from the sequence has been sent."""
+    """Take an approval back; refused (409) once the campaign has started sending."""
     try:
         return review.undo_approval(db, approver, sequence_id, ip_address=_client_ip(request))
     except SequenceNotFoundError:
         return _error(NOT_FOUND, SEQUENCE_NOT_FOUND)
     except NotApprovedError:
         return _error(CONFLICT, NOT_APPROVED)
+    except UndoAfterStartError:
+        return _error(CONFLICT, UNDO_AFTER_START)

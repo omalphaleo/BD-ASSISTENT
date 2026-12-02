@@ -8,13 +8,16 @@
  * drafting progress, and refreshes by itself while the campaign is generating. A draft can be
  * submitted and a stuck generating campaign can be re-queued; every button is shown to every
  * signed-in user and the server allows or refuses (a refusal appears as a message). Review links
- * go to the review pages by path only (built in M4-B5).
+ * go to the review pages by path only (built in M4-B5). From M5-A8 it also mounts the sending
+ * panel (`components/campaigns/operation`), which shows itself only for an approved, running,
+ * paused or completed campaign and reloads this screen after a start, pause or resume.
  */
 import { useCurrentUser } from "@/lib/auth-context";
 import Link from "next/link";
 import { useState } from "react";
 
 import CampaignSummary from "@/components/campaigns/CampaignSummary";
+import OperationPanel from "@/components/campaigns/operation/OperationPanel";
 import {
   retryCampaignCampaignsCampaignIdRetryPost,
   submitCampaignCampaignsCampaignIdSubmitPost,
@@ -133,6 +136,8 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
           Back to campaigns
         </Link>
       </div>
+
+      <OperationPanel campaignId={campaignId} status={campaign.status} onChanged={reload} />
 
       <h2>Leads</h2>
       {items.length === 0 && <p>No leads in this campaign.</p>}

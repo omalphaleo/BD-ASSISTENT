@@ -70,6 +70,17 @@ describe("SourceProfilesAdmin", () => {
 
   it("creates a profile, opens it and reloads the list", async () => {
     mocks.create.mockResolvedValue({ data: detail({ id: "p2", name: "New" }), response: { status: 201 } });
+    // The edit drawer opens inside the list row, so the reloaded list must contain the new profile.
+    mocks.list
+      .mockResolvedValueOnce({ data: [summary()], response: { status: 200 } })
+      .mockResolvedValue({
+        data: [summary(), summary({ id: "p2", name: "New", layout: "custom" })],
+        response: { status: 200 },
+      });
+    mocks.read.mockResolvedValue({
+      data: detail({ id: "p2", name: "New", layout: "custom" }),
+      response: { status: 200 },
+    });
     const user = userEvent.setup();
     render(<SourceProfilesAdmin />);
     await screen.findByText("Apollo EU");
@@ -79,7 +90,7 @@ describe("SourceProfilesAdmin", () => {
     await user.click(screen.getByRole("button", { name: "Create profile" }));
 
     expect(mocks.create).toHaveBeenCalledWith({ body: { name: "New", layout: "custom" } });
-    expect(await screen.findByRole("region", { name: "Profile Apollo EU" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Profile New" })).toBeInTheDocument();
     expect(mocks.list).toHaveBeenCalledTimes(2);
   });
 

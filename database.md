@@ -172,13 +172,13 @@ The compliance tables stand apart on purpose: `opt_outs` is matched to people by
 
 **File Location:** `BD_BACKEND/app/core/models.py` (class `ClockOffset`, table `clock_offsets`).
 
-**Purpose:** Lets an admin move the app's notion of "now" forward or back for testing scheduled sending. A missing row means offset zero. Today `core.clock` keeps its own in-memory offset and does not read this table yet. The offset must be zero before real sending is activated (decision record 0002). Example: `offset_seconds = 86400` makes the app think it is one day later.
+**Purpose:** Lets an admin move the app's notion of "now" forward for testing scheduled sending. A missing row means offset zero. Since M5-A2, `core/clock_service.py` reads and writes it and every process copies it into `core.clock`. The service allows 0 to 365 days forward only and refuses changes while real sending is on; the offset must be zero before real sending is activated (decision record 0002). No schema change in M5-A2. Example: `offset_seconds = 86400` makes the app think it is one day later.
 
 | Field Name | Type | Description |
 |---|---|---|
 | `id` | UUID (primary key) | Unique id of the row. |
 | `singleton` | Boolean, required, default `true` | Always `true`. Together with a unique constraint it limits the table to one row. |
-| `offset_seconds` | BigInteger, required, default `0` | Signed seconds added to real time. Negative moves the clock back. |
+| `offset_seconds` | BigInteger, required, default `0` | Seconds added to real time. The column is signed, but the service only stores 0 to 365 days (31,536,000 seconds). |
 | `updated_at` | DateTime (timezone), required | When the offset last changed. |
 | `updated_by` | UUID, optional, foreign key to `users.id` (SET NULL) | The admin who last changed it. |
 

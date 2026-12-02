@@ -13,6 +13,7 @@ import pytest
 from csrf_client import CsrfTestClient
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
+from matrix_routes_m5 import M5_EXPECTED_ROUTES
 from matrix_routes_w1 import W1_EXPECTED_ROUTES
 from matrix_routes_w2 import W2_EXPECTED_ROUTES
 from sqlalchemy import update
@@ -61,6 +62,9 @@ EXPECTED_MATRIX: dict[str, set[str]] = {
     "edit_draft": {REP},
     "approve_draft": {REP},
     "view_all_drafts": {MANAGER, ADMIN},
+    "operate_campaign": {REP},  # M5-A0; whether managers and admins may operate is open (U21)
+    "view_outbox": ALL,  # M5-A0; a rep sees own, others read-only (object-level, not here)
+    "view_dashboard": ALL,  # M5-A0; figures are scoped by role in the service
     "add_opt_out": ALL,
     "view_opt_outs": ALL,
     "add_note": ALL,
@@ -113,6 +117,8 @@ M1_TO_M3_REAL_ROUTES = {
     # M2-A5: report, change summary and CSV downloads (D-050, D-111).
     ("GET", "/imports/{import_id}/report"): "import_leads",
     ("GET", "/imports/{import_id}/changes"): "import_leads",
+    ("GET", "/imports"): "import_leads",  # upload history; reps see own, others all (object-level)
+    ("GET", "/imports/{import_id}/download/rows.csv"): "download_import_files",
     ("GET", "/imports/{import_id}/download/failed-rows.csv"): "download_import_files",
     ("GET", "/imports/{import_id}/download/changes.csv"): "download_import_files",
     # M2-A6: source profile admin (admins only, D-049, D-104).
@@ -176,7 +182,12 @@ M1_TO_M3_REAL_ROUTES = {
 }
 
 # Every route the real app must declare: the old set plus each M4 lane's own set.
-EXPECTED_REAL_ROUTES = {**M1_TO_M3_REAL_ROUTES, **W1_EXPECTED_ROUTES, **W2_EXPECTED_ROUTES}
+EXPECTED_REAL_ROUTES = {
+    **M1_TO_M3_REAL_ROUTES,
+    **W1_EXPECTED_ROUTES,
+    **W2_EXPECTED_ROUTES,
+    **M5_EXPECTED_ROUTES,
+}
 
 
 def _override_session(app: FastAPI, session: Session) -> None:
@@ -301,7 +312,7 @@ def test_real_routes_declare_what_the_matrix_expects() -> None:
 
 def test_no_route_is_claimed_by_two_expected_sets() -> None:
     """The M1-M3 set and the two M4 lane sets never list the same (method, path) twice."""
-    sets = [M1_TO_M3_REAL_ROUTES, W1_EXPECTED_ROUTES, W2_EXPECTED_ROUTES]
+    sets = [M1_TO_M3_REAL_ROUTES, W1_EXPECTED_ROUTES, W2_EXPECTED_ROUTES, M5_EXPECTED_ROUTES]
     total = sum(len(route_set) for route_set in sets)
     assert len(EXPECTED_REAL_ROUTES) == total
 

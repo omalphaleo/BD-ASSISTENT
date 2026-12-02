@@ -52,8 +52,9 @@ describe("ImportProgress", () => {
 
     expect(await screen.findByText("50 of 200 rows (25%)")).toBeInTheDocument();
     expect(screen.getByText("Importing")).toBeInTheDocument();
-    expect(screen.getByText("40 new leads")).toBeInTheDocument();
-    expect(screen.getByText("1 quarantined")).toBeInTheDocument();
+    // Counters are shown as a labelled grid (T-177): the number sits in the box of its label.
+    expect(screen.getByText("New leads").closest(".stat")).toHaveTextContent("40");
+    expect(screen.getByText("Quarantined").closest(".stat")).toHaveTextContent("1");
     expect(screen.queryByText("owners panel")).not.toBeInTheDocument();
   });
 
@@ -89,13 +90,16 @@ describe("ImportProgress", () => {
     expect(screen.getByText("Completed")).toBeInTheDocument();
   });
 
-  it("a completed import shows the owner panel to managers and admins only", async () => {
+  it("a completed import shows no owner panel while the section is hidden (T-177)", async () => {
+    // SHOW_UNMATCHED_OWNERS_UI is false in ImportProgress, so neither role sees the panel. When
+    // the flag is turned back on, restore the "managers and admins only" check here.
     mocks.progress.mockResolvedValue({
       data: { ...BASE, status: "completed", finished: true, percent: 100 },
       response: { status: 200 },
     });
     const { unmount } = render(<ImportProgress importId="i" canAssign />);
-    expect(await screen.findByText("owners panel")).toBeInTheDocument();
+    await screen.findByText("Completed");
+    expect(screen.queryByText("owners panel")).not.toBeInTheDocument();
     unmount();
 
     render(<ImportProgress importId="i" canAssign={false} />);

@@ -6,17 +6,31 @@ and recipient address always belong together. All data is synthetic; times come 
 core.clock.now().
 """
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from sqlalchemy.orm import Session
 
-from app.campaigns.models import CampaignLead, EmailDraft, EmailSequence
-from app.core.clock import now
+from app.campaigns.models import (
+    Campaign,
+    CampaignLead,
+    CampaignStatus,
+    EmailDraft,
+    EmailSequence,
+    SequenceStatus,
+)
+from app.core.clock import now, real_now, set_offset
 from app.core.models import User
 from app.leads.models import Person
-from app.outreach.models import Mailbox, OutreachMessage, SendAttempt
-from factories.campaigns import make_email_draft
+from app.outreach.models import Mailbox, OutreachMessage, OutreachMessageStatus, SendAttempt
+from factories.campaigns import (
+    make_campaign,
+    make_campaign_lead,
+    make_email_draft,
+    make_email_sequence,
+    make_reviewable_sequence,
+)
 from factories.common import next_number, persist
+from factories.core import make_user
 from factories.leads import make_person_email
 
 # How far ahead a default message is planned; only has to be in the future.
@@ -58,6 +72,65 @@ def make_outreach_message(
         "idempotency_key": f"idempotency-key-{next_number()}",
     }
     return persist(session, OutreachMessage(**{**fields, **overrides}))
+
+
+def make_startable_campaign(
+    session: Session,
+    *,
+    owner: User | None = None,
+    leads: int = 1,
+    with_mailbox: bool = True,
+) -> Campaign:
+    """Insert an approved campaign ready for "Start sending" (M5-A4 tests).
+
+    Each lead has an approved three-email sequence and one primary work address. The owner gets
+    one active mailbox unless `with_mailbox` is False.
+    """
+    owner = owner or make_user(session)
+    campaign = make_campaign(session, owner=owner, status=CampaignStatus.APPROVED)
+    if with_mailbox:
+        make_mailbox(session, owner=owner)
+    for _ in range(leads):
+        sequence = make_reviewable_sequence(
+            session, campaign=campaign, status=SequenceStatus.APPROVED
+        )
+        lead = session.get(CampaignLead, sequence.campaign_lead_id)
+        make_person_email(session, person=session.get(Person, lead.person_id), is_primary=True)
+    return campaign
+
+
+def freeze_clock_at(moment: datetime) -> None:
+    """Make core.clock.now() read `moment` (to within the test's run time) in this process.
+
+    Needed because the sending window and the daily and hourly caps depend on the time of day,
+    which a test must not leave to the real clock. Tests undo it with core.clock.reset_offset().
+    """
+    set_offset(moment - real_now())
+
+
+def make_counted_message(
+    session: Session,
+    *,
+    mailbox: Mailbox,
+    when: datetime,
+    person: Person | None = None,
+    status: OutreachMessageStatus = OutreachMessageStatus.SENT,
+    **overrides: object,
+) -> OutreachMessage:
+    """Insert a message that counts toward the caps: sent (or scheduled) at `when`.
+
+    It gets its own campaign, lead and first-email draft for `person` (a new person if none is
+    given), so one person can have several counted messages without sharing a draft.
+    """
+    lead = make_campaign_lead(session, campaign=make_campaign(session), person=person)
+    draft = make_email_draft(session, sequence=make_email_sequence(session, campaign_lead=lead))
+    fields: dict[str, object] = {
+        "status": status,
+        "planned_for": when,
+        "scheduled_for": when,
+        "sent_at": when if status is OutreachMessageStatus.SENT else None,
+    }
+    return make_outreach_message(session, draft=draft, mailbox=mailbox, **{**fields, **overrides})
 
 
 def make_send_attempt(
