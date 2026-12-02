@@ -1,11 +1,13 @@
-"""Campaign operation routes under /campaigns: start, pause, resume and the estimate (M5-A4).
+"""Campaign operation routes under /campaigns: start, pause, resume, estimate, status, results.
 
 Needed so the owning rep can start, pause and resume a campaign and see when it can finish
-(D-015, D-083), and a manager or admin can read the estimate. Lives in outreach because campaigns
-may not import outreach. Thin handlers: the rules are in campaign_control.py. Start, pause and
-resume need OPERATE_CAMPAIGN (rep only) and the estimate needs VIEW_OUTBOX; each service re-checks
-ownership. Errors use fixed messages and never echo input: 404 unknown campaign (or another rep's),
-409 wrong state, no mailbox, ambiguous mailbox, or nothing to plan.
+(D-015, D-083), and a manager or admin can read the estimate. M5-A8 adds the per-lead
+sending-status read and the results CSV download (D-087). Lives in outreach because campaigns
+may not import outreach. Thin handlers: the rules are in campaign_control.py, progress.py and
+results.py. Start, pause and resume need OPERATE_CAMPAIGN (rep only), the estimate and the status
+need VIEW_OUTBOX and the CSV needs EXPORT_CSV; each service re-checks ownership. Errors use fixed
+messages and never echo input: 404 unknown campaign (or another rep's), 409 wrong state, no
+mailbox, ambiguous mailbox, or nothing to plan, 422 a results file that is too large.
 """
 
 import functools
@@ -13,7 +15,7 @@ import uuid
 from collections.abc import Callable
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Path, Request
+from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
@@ -21,14 +23,15 @@ from app.campaigns.services import CampaignNotFoundError
 from app.core.models import User
 from app.core.permissions import Permission, require_permission
 from app.db import get_session
-from app.outreach import campaign_control
+from app.outreach import campaign_control, progress, results
 from app.outreach.campaign_control import CampaignStateError, NoPlannableLeadsError
 from app.outreach.planning import AmbiguousMailboxError, NoMailboxError
 from app.outreach.schemas import (
+    CampaignEstimateResponse,
     ControlProblemResponse,
-    EstimateResponse,
     PauseResponse,
     ResumeResponse,
+    SendingStatusResponse,
     StartResponse,
 )
 
@@ -37,10 +40,15 @@ router = APIRouter(prefix="/campaigns", tags=["campaign-control"])
 # HTTP codes as numbers: named constants were renamed between Starlette versions.
 CONFLICT = 409
 NOT_FOUND = 404
+UNPROCESSABLE = 422
+CSV_MEDIA_TYPE = "text/csv; charset=utf-8"
+MAX_PAGE_SIZE = 200
+DEFAULT_PAGE_SIZE = 50
 
 Db = Annotated[Session, Depends(get_session)]
 Operator = Annotated[User, Depends(require_permission(Permission.OPERATE_CAMPAIGN))]
 Viewer = Annotated[User, Depends(require_permission(Permission.VIEW_OUTBOX))]
+Exporter = Annotated[User, Depends(require_permission(Permission.EXPORT_CSV))]
 CampaignId = Annotated[uuid.UUID, Path()]
 
 RESPONSES: dict[int | str, dict[str, Any]] = {
@@ -127,12 +135,14 @@ def resume_campaign(campaign_id: CampaignId, request: Request, operator: Operato
     return ResumeResponse(status=result.status.value, resumed_messages=result.resumed_messages)
 
 
-@router.get("/{campaign_id}/estimate", response_model=EstimateResponse, responses=RESPONSES)
+@router.get(
+    "/{campaign_id}/estimate", response_model=CampaignEstimateResponse, responses=RESPONSES
+)
 @_map_errors
 def get_estimate(campaign_id: CampaignId, viewer: Viewer, db: Db) -> Any:
     """When the campaign can finish under the limits (an approximation; read-only for managers)."""
     estimate = campaign_control.estimate_campaign(db, viewer, campaign_id)
-    return EstimateResponse(
+    return CampaignEstimateResponse(
         status=estimate.status.value,
         remaining_first_emails=estimate.remaining_first_emails,
         daily_capacity=estimate.daily_capacity,
@@ -144,4 +154,47 @@ def get_estimate(campaign_id: CampaignId, viewer: Viewer, db: Db) -> Any:
         sequence_calendar_days=estimate.sequence_calendar_days,
         warnings=estimate.warnings,
         assumptions=estimate.assumptions,
+    )
+
+
+@router.get(
+    "/{campaign_id}/sending-status", response_model=SendingStatusResponse, responses=RESPONSES
+)
+@_map_errors
+def get_sending_status(
+    campaign_id: CampaignId,
+    viewer: Viewer,
+    db: Db,
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> Any:
+    """Per-lead status of the three emails and the campaign totals (read-only for managers)."""
+    return progress.get_sending_status(db, viewer, campaign_id, limit=limit, offset=offset)
+
+
+@router.get(
+    "/{campaign_id}/results.csv",
+    response_class=Response,
+    responses={
+        200: {"content": {"text/csv": {}}, "description": "One row per recipient."},
+        NOT_FOUND: RESPONSES[NOT_FOUND],
+        UNPROCESSABLE: {"description": "More recipients than one export holds."},
+    },
+)
+@_map_errors
+def download_results(campaign_id: CampaignId, request: Request, exporter: Exporter, db: Db) -> Any:
+    """Download the campaign results as CSV (audited, D-087)."""
+    try:
+        export = results.export_results(db, exporter, campaign_id, ip_address=_client_ip(request))
+    except results.ResultsTooLargeError as error:
+        return _problem(
+            UNPROCESSABLE,
+            "results_too_large",
+            f"{error.total} recipients; one export holds at most {error.limit}",
+        )
+    filename = f"campaign-results-{campaign_id}.csv"
+    return Response(
+        content=export.csv,
+        media_type=CSV_MEDIA_TYPE,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )

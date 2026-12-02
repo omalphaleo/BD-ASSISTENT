@@ -65,11 +65,11 @@ describe("AppShell", () => {
     expect(within(nav).queryByRole("link", { name: "Users" })).not.toBeInTheDocument();
   });
 
-  it("admin: the main navigation shows the Admin and Users links", () => {
+  it("admin: the main navigation shows one Admin link; Users is an Admin tab (T-213)", () => {
     renderShell(ADMIN);
 
     const nav = screen.getByRole("navigation", { name: "Main" });
     expect(within(nav).getByRole("link", { name: "Admin" })).toBeInTheDocument();
-    expect(within(nav).getByRole("link", { name: "Users" })).toBeInTheDocument();
+    expect(within(nav).queryByRole("link", { name: "Users" })).not.toBeInTheDocument();
   });
 });

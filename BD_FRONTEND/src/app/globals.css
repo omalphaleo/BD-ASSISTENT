@@ -2079,6 +2079,145 @@ button.tab {
   border-radius: var(--radius-control);
 }
 
+/* ---------- Dashboard tiles and the notification bell (M5-A10) ---------- */
+.dash-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-3);
+  padding: 0;
+  margin: var(--space-4) 0;
+  list-style: none;
+}
+
+.dash-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+}
+
+/* Figures that ask for action get a warning accent while they are above zero. */
+.dash-tile-attention {
+  background: var(--warn-soft);
+  border-color: var(--warn);
+}
+
+.dash-value {
+  font-size: 2rem;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.dash-label {
+  font-weight: 600;
+}
+
+.dash-hint {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.bell {
+  position: relative;
+}
+
+.bell-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 6px;
+  color: var(--text-secondary);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.bell-button:hover {
+  color: var(--text-primary);
+  border-color: var(--border-subtle);
+}
+
+.bell-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 16px;
+  padding: 0 4px;
+  font-size: 0.7rem;
+  line-height: 16px;
+  text-align: center;
+  color: #fff;
+  background: var(--danger);
+  border-radius: 8px;
+}
+
+.bell-panel {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  z-index: 30;
+  width: min(360px, 90vw);
+  max-height: 70vh;
+  padding: var(--space-3);
+  overflow-y: auto;
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-sm);
+}
+
+.bell-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+.bell-list {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.bell-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: var(--space-2);
+  text-align: left;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.bell-item:hover {
+  background: var(--bg-primary);
+}
+
+.bell-item-unread {
+  font-weight: 600;
+}
+
+.bell-when {
+  font-size: var(--text-sm);
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.bell-empty {
+  margin: var(--space-2) 0;
+  color: var(--text-secondary);
+}
+
 @media (max-width: 720px) {
   .app-header {
     gap: var(--space-3);

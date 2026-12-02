@@ -334,6 +334,107 @@
         "title": "CampaignCreate",
         "type": "object"
       },
+      "CampaignEstimateResponse": {
+        "description": "The completion estimate. An approximation: `assumptions` must be shown beside the dates.\n\nNamed `Campaign...` so it does not collide with the import estimate (`EstimateResponse` in\nimports/schemas.py): a clash makes the generated client rename both models.",
+        "properties": {
+          "assumptions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Assumptions",
+            "type": "array"
+          },
+          "daily_capacity": {
+            "title": "Daily Capacity",
+            "type": "integer"
+          },
+          "estimated_end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated End Date"
+          },
+          "estimated_first_email_end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated First Email End"
+          },
+          "first_email_business_days": {
+            "title": "First Email Business Days",
+            "type": "integer"
+          },
+          "remaining_first_emails": {
+            "title": "Remaining First Emails",
+            "type": "integer"
+          },
+          "sequence_calendar_days": {
+            "title": "Sequence Calendar Days",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "target_completion_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Completion Date"
+          },
+          "target_met": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Met"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "status",
+          "remaining_first_emails",
+          "daily_capacity",
+          "first_email_business_days",
+          "estimated_first_email_end",
+          "estimated_end_date",
+          "target_completion_date",
+          "target_met",
+          "sequence_calendar_days",
+          "warnings",
+          "assumptions"
+        ],
+        "title": "CampaignEstimateResponse",
+        "type": "object"
+      },
       "CampaignLeadListResponse": {
         "description": "One page of a campaign's leads and the total number of leads.",
         "properties": {
@@ -1661,6 +1762,72 @@
         "title": "CreateUserRequest",
         "type": "object"
       },
+      "DashboardResponse": {
+        "description": "The simple activity page of D-102: one set of figures for the caller's scope.",
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "failed_sends": {
+            "title": "Failed Sends",
+            "type": "integer"
+          },
+          "follow_ups_past_due": {
+            "title": "Follow Ups Past Due",
+            "type": "integer"
+          },
+          "leads_awaiting_review": {
+            "title": "Leads Awaiting Review",
+            "type": "integer"
+          },
+          "leads_needing_attention": {
+            "title": "Leads Needing Attention",
+            "type": "integer"
+          },
+          "replies": {
+            "items": {
+              "$ref": "#/components/schemas/ReplyCount"
+            },
+            "title": "Replies",
+            "type": "array"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/DashboardScope"
+          },
+          "sent_last_7_days": {
+            "title": "Sent Last 7 Days",
+            "type": "integer"
+          },
+          "sent_today": {
+            "title": "Sent Today",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "scope",
+          "as_of",
+          "sent_today",
+          "sent_last_7_days",
+          "failed_sends",
+          "leads_awaiting_review",
+          "leads_needing_attention",
+          "follow_ups_past_due",
+          "replies"
+        ],
+        "title": "DashboardResponse",
+        "type": "object"
+      },
+      "DashboardScope": {
+        "description": "Whose campaigns the figures cover: a rep's own, or every campaign (D-023, D-102).",
+        "enum": [
+          "own",
+          "team"
+        ],
+        "title": "DashboardScope",
+        "type": "string"
+      },
       "DefaultTimezoneResponse": {
         "description": "The global default zone (IANA name) and its row version (0 = never saved, code default).",
         "properties": {
@@ -2153,6 +2320,59 @@
           "detail"
         ],
         "title": "ErrorResponse",
+        "type": "object"
+      },
+      "EstimateResponse": {
+        "description": "What the file itself shows before the import starts (no match or duplicate numbers).",
+        "properties": {
+          "blocking_issues": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Blocking Issues",
+            "type": "array"
+          },
+          "can_start": {
+            "title": "Can Start",
+            "type": "boolean"
+          },
+          "rows_total": {
+            "title": "Rows Total",
+            "type": "integer"
+          },
+          "rows_without_email": {
+            "title": "Rows Without Email",
+            "type": "integer"
+          },
+          "rows_without_first_name": {
+            "title": "Rows Without First Name",
+            "type": "integer"
+          },
+          "unmapped_columns": {
+            "items": {
+              "$ref": "#/components/schemas/UnmappedColumnResponse"
+            },
+            "title": "Unmapped Columns",
+            "type": "array"
+          },
+          "warning_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Warning Counts",
+            "type": "object"
+          }
+        },
+        "required": [
+          "rows_total",
+          "rows_without_email",
+          "rows_without_first_name",
+          "warning_counts",
+          "unmapped_columns",
+          "blocking_issues",
+          "can_start"
+        ],
+        "title": "EstimateResponse",
         "type": "object"
       },
       "ExclusionCount": {
@@ -3683,6 +3903,88 @@
         "title": "LeadChangeResponse",
         "type": "object"
       },
+      "LeadSendingRow": {
+        "description": "One lead of a started campaign with the three step cells (a step may be absent).",
+        "properties": {
+          "company_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          },
+          "first_email": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StepCell"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "follow_up_1": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StepCell"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "follow_up_2": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StepCell"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "person_id": {
+            "format": "uuid",
+            "title": "Person Id",
+            "type": "string"
+          },
+          "recipient_address": {
+            "title": "Recipient Address",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "person_id",
+          "name",
+          "title",
+          "company_name",
+          "recipient_address",
+          "first_email",
+          "follow_up_1",
+          "follow_up_2"
+        ],
+        "title": "LeadSendingRow",
+        "type": "object"
+      },
       "LeadStatusFlagType": {
         "description": "Business flags set by BD users (D-022, D-065, D-101).",
         "enum": [
@@ -4120,6 +4422,20 @@
         "title": "MappingResponse",
         "type": "object"
       },
+      "MarkAllReadResponse": {
+        "description": "How many unread alerts the \"mark all as read\" call changed.",
+        "properties": {
+          "updated": {
+            "title": "Updated",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "updated"
+        ],
+        "title": "MarkAllReadResponse",
+        "type": "object"
+      },
       "MergeDuplicateRequest": {
         "additionalProperties": false,
         "description": "Body of POST /duplicates/{id}/merge.",
@@ -4292,6 +4608,113 @@
         ],
         "title": "NoteResponse",
         "type": "object"
+      },
+      "NotificationItem": {
+        "description": "One in-app alert as the bell shows it.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "read_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read At"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/NotificationType"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "title",
+          "link",
+          "created_at",
+          "read_at"
+        ],
+        "title": "NotificationItem",
+        "type": "object"
+      },
+      "NotificationListResponse": {
+        "description": "The newest alerts of the signed-in user plus the total number still unread.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/NotificationItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "unread_count": {
+            "title": "Unread Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "unread_count"
+        ],
+        "title": "NotificationListResponse",
+        "type": "object"
+      },
+      "NotificationProblemResponse": {
+        "description": "Error body of the notification routes (fixed text, no internal detail).",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail",
+          "code"
+        ],
+        "title": "NotificationProblemResponse",
+        "type": "object"
+      },
+      "NotificationType": {
+        "description": "The alert kinds named in the plan (section R); the list is an [ASSUMPTION] to confirm.",
+        "enum": [
+          "failed_send",
+          "new_reply",
+          "draft_needs_attention",
+          "sla_reminder"
+        ],
+        "title": "NotificationType",
+        "type": "string"
       },
       "OptOutListResponse": {
         "description": "One page of opt-outs.",
@@ -5715,6 +6138,39 @@
         "title": "RemoveProfileColumnsRequest",
         "type": "object"
       },
+      "ReplyCategory": {
+        "description": "What a reply is. The six agreed categories (D-030) plus the two safe fallbacks (D-094).",
+        "enum": [
+          "interested",
+          "not_now",
+          "not_interested",
+          "out_of_office",
+          "wrong_person",
+          "unsubscribe",
+          "unclear",
+          "unclassified"
+        ],
+        "title": "ReplyCategory",
+        "type": "string"
+      },
+      "ReplyCount": {
+        "description": "How many replies carry one category (zero until M6 stores classifications, D-102).",
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/ReplyCategory"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "category",
+          "count"
+        ],
+        "title": "ReplyCount",
+        "type": "object"
+      },
       "ResumeResponse": {
         "description": "Result of resuming: the new status and how many held messages were planned again.",
         "properties": {
@@ -6444,6 +6900,48 @@
         "title": "SendingProblemResponse",
         "type": "object"
       },
+      "SendingStatusResponse": {
+        "description": "One page of per-lead sending status plus the campaign totals by queue status.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LeadSendingRow"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "description": "Leads that have queued messages.",
+            "title": "Total",
+            "type": "integer"
+          },
+          "totals": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Number of queue rows per status.",
+            "title": "Totals",
+            "type": "object"
+          }
+        },
+        "required": [
+          "totals",
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "SendingStatusResponse",
+        "type": "object"
+      },
       "SequenceDetail": {
         "description": "A whole sequence for review: summary, the three emails and the applied guidance.",
         "properties": {
@@ -7013,6 +7511,41 @@
           "updated_at"
         ],
         "title": "StateMappingResponse",
+        "type": "object"
+      },
+      "StepCell": {
+        "description": "One step of one lead's sequence as the operation panel shows it (M5-A8).",
+        "properties": {
+          "defer_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the message waits (machine-readable).",
+            "title": "Defer Reason"
+          },
+          "status": {
+            "description": "Queue status: planned, scheduled, held, sent, failed ...",
+            "title": "Status",
+            "type": "string"
+          },
+          "when": {
+            "description": "Send time if sent, else scheduled time, else planned time.",
+            "format": "date-time",
+            "title": "When",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "when",
+          "defer_reason"
+        ],
+        "title": "StepCell",
         "type": "object"
       },
       "StructureListResponse": {
@@ -8005,160 +8538,6 @@
         ],
         "title": "WorksheetResponse",
         "type": "object"
-      },
-      "app__imports__schemas__EstimateResponse": {
-        "description": "What the file itself shows before the import starts (no match or duplicate numbers).",
-        "properties": {
-          "blocking_issues": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Blocking Issues",
-            "type": "array"
-          },
-          "can_start": {
-            "title": "Can Start",
-            "type": "boolean"
-          },
-          "rows_total": {
-            "title": "Rows Total",
-            "type": "integer"
-          },
-          "rows_without_email": {
-            "title": "Rows Without Email",
-            "type": "integer"
-          },
-          "rows_without_first_name": {
-            "title": "Rows Without First Name",
-            "type": "integer"
-          },
-          "unmapped_columns": {
-            "items": {
-              "$ref": "#/components/schemas/UnmappedColumnResponse"
-            },
-            "title": "Unmapped Columns",
-            "type": "array"
-          },
-          "warning_counts": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "title": "Warning Counts",
-            "type": "object"
-          }
-        },
-        "required": [
-          "rows_total",
-          "rows_without_email",
-          "rows_without_first_name",
-          "warning_counts",
-          "unmapped_columns",
-          "blocking_issues",
-          "can_start"
-        ],
-        "title": "EstimateResponse",
-        "type": "object"
-      },
-      "app__outreach__schemas__EstimateResponse": {
-        "description": "The completion estimate. An approximation: `assumptions` must be shown beside the dates.",
-        "properties": {
-          "assumptions": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Assumptions",
-            "type": "array"
-          },
-          "daily_capacity": {
-            "title": "Daily Capacity",
-            "type": "integer"
-          },
-          "estimated_end_date": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Estimated End Date"
-          },
-          "estimated_first_email_end": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Estimated First Email End"
-          },
-          "first_email_business_days": {
-            "title": "First Email Business Days",
-            "type": "integer"
-          },
-          "remaining_first_emails": {
-            "title": "Remaining First Emails",
-            "type": "integer"
-          },
-          "sequence_calendar_days": {
-            "title": "Sequence Calendar Days",
-            "type": "integer"
-          },
-          "status": {
-            "title": "Status",
-            "type": "string"
-          },
-          "target_completion_date": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Target Completion Date"
-          },
-          "target_met": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Target Met"
-          },
-          "warnings": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Warnings",
-            "type": "array"
-          }
-        },
-        "required": [
-          "status",
-          "remaining_first_emails",
-          "daily_capacity",
-          "first_email_business_days",
-          "estimated_first_email_end",
-          "estimated_end_date",
-          "target_completion_date",
-          "target_met",
-          "sequence_calendar_days",
-          "warnings",
-          "assumptions"
-        ],
-        "title": "EstimateResponse",
-        "type": "object"
       }
     }
   },
@@ -8480,7 +8859,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/app__outreach__schemas__EstimateResponse"
+                  "$ref": "#/components/schemas/CampaignEstimateResponse"
                 }
               }
             },
@@ -8717,6 +9096,76 @@
         ]
       }
     },
+    "/campaigns/{campaign_id}/results.csv": {
+      "get": {
+        "description": "Download the campaign results as CSV (audited, D-087).",
+        "operationId": "download_results_campaigns__campaign_id__results_csv_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {}
+            },
+            "description": "One row per recipient."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "No such campaign, or another rep's."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Download Results",
+        "tags": [
+          "campaign-control"
+        ]
+      }
+    },
     "/campaigns/{campaign_id}/resume": {
       "post": {
         "description": "Resume a paused campaign (owner only); held messages are planned again from now (D-015).",
@@ -8868,6 +9317,113 @@
         "summary": "Retry Campaign",
         "tags": [
           "campaigns"
+        ]
+      }
+    },
+    "/campaigns/{campaign_id}/sending-status": {
+      "get": {
+        "description": "Per-lead status of the three emails and the campaign totals (read-only for managers).",
+        "operationId": "get_sending_status_campaigns__campaign_id__sending_status_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendingStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "No such campaign, or another rep's."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "Wrong state, or nothing to plan."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Get Sending Status",
+        "tags": [
+          "campaign-control"
         ]
       }
     },
@@ -11682,7 +12238,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/app__imports__schemas__EstimateResponse"
+                  "$ref": "#/components/schemas/EstimateResponse"
                 }
               }
             },
@@ -12950,6 +13506,230 @@
         "summary": "Retire Knowledge Item",
         "tags": [
           "knowledge-items"
+        ]
+      }
+    },
+    "/notifications": {
+      "get": {
+        "description": "The caller's newest alerts and the number still unread.",
+        "operationId": "list_notifications_notifications_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "List Notifications",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/notifications/dashboard": {
+      "get": {
+        "description": "The activity figures: a rep's own, or team totals for a manager or admin.",
+        "operationId": "get_dashboard_notifications_dashboard_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          }
+        },
+        "summary": "Get Dashboard",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/notifications/read-all": {
+      "post": {
+        "description": "Mark every unread alert of the caller read.",
+        "operationId": "mark_all_read_notifications_read_all_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarkAllReadResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          }
+        },
+        "summary": "Mark All Read",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/notifications/{notification_id}/read": {
+      "post": {
+        "description": "Mark one alert of the caller read (idempotent).",
+        "operationId": "mark_notification_read_notifications__notification_id__read_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notification_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Notification Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationProblemResponse"
+                }
+              }
+            },
+            "description": "No such alert, or it belongs to another user."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Mark Notification Read",
+        "tags": [
+          "notifications"
         ]
       }
     },

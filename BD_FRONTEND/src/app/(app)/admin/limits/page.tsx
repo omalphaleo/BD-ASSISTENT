@@ -1,11 +1,20 @@
 /**
- * Empty shell for the Sending limits admin screen (task M5-A0).
+ * The Sending limits admin screen (shell from task M5-A0, filled in task M5-A9).
  *
- * Needed so the route and its menu entry exist now; the limits form arrives in M5-A9.
+ * Needed so an admin can set the global sending limits, the window and the default time zone
+ * (D-083). Holds no logic; the form and the server do the work.
  */
-import PlaceholderPage from "@/components/PlaceholderPage";
+import DefaultTimezoneField from "@/components/admin/sending/DefaultTimezoneField";
+import LimitsForm from "@/components/admin/sending/LimitsForm";
 
-/** Renders the placeholder for Sending limits. */
+/** Renders the sending limits and the default time zone. */
 export default function SendingLimitsPage() {
-  return <PlaceholderPage title="Sending limits" availability="The sending limits arrive in M5." />;
+  return (
+    <section>
+      <h1>Sending limits</h1>
+      <LimitsForm />
+      <h2>Default time zone</h2>
+      <DefaultTimezoneField />
+    </section>
+  );
 }

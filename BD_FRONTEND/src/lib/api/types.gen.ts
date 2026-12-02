@@ -218,6 +218,61 @@ export type CampaignCreate = {
 };
 
 /**
+ * CampaignEstimateResponse
+ *
+ * The completion estimate. An approximation: `assumptions` must be shown beside the dates.
+ *
+ * Named `Campaign...` so it does not collide with the import estimate (`EstimateResponse` in
+ * imports/schemas.py): a clash makes the generated client rename both models.
+ */
+export type CampaignEstimateResponse = {
+    /**
+     * Assumptions
+     */
+    assumptions: Array<string>;
+    /**
+     * Daily Capacity
+     */
+    daily_capacity: number;
+    /**
+     * Estimated End Date
+     */
+    estimated_end_date: string | null;
+    /**
+     * Estimated First Email End
+     */
+    estimated_first_email_end: string | null;
+    /**
+     * First Email Business Days
+     */
+    first_email_business_days: number;
+    /**
+     * Remaining First Emails
+     */
+    remaining_first_emails: number;
+    /**
+     * Sequence Calendar Days
+     */
+    sequence_calendar_days: number;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Target Completion Date
+     */
+    target_completion_date: string | null;
+    /**
+     * Target Met
+     */
+    target_met: boolean | null;
+    /**
+     * Warnings
+     */
+    warnings: Array<string>;
+};
+
+/**
  * CampaignLeadListResponse
  *
  * One page of a campaign's leads and the total number of leads.
@@ -1001,6 +1056,54 @@ export type CreateUserRequest = {
 };
 
 /**
+ * DashboardResponse
+ *
+ * The simple activity page of D-102: one set of figures for the caller's scope.
+ */
+export type DashboardResponse = {
+    /**
+     * As Of
+     */
+    as_of: string;
+    /**
+     * Failed Sends
+     */
+    failed_sends: number;
+    /**
+     * Follow Ups Past Due
+     */
+    follow_ups_past_due: number;
+    /**
+     * Leads Awaiting Review
+     */
+    leads_awaiting_review: number;
+    /**
+     * Leads Needing Attention
+     */
+    leads_needing_attention: number;
+    /**
+     * Replies
+     */
+    replies: Array<ReplyCount>;
+    scope: DashboardScope;
+    /**
+     * Sent Last 7 Days
+     */
+    sent_last_7_days: number;
+    /**
+     * Sent Today
+     */
+    sent_today: number;
+};
+
+/**
+ * DashboardScope
+ *
+ * Whose campaigns the figures cover: a rep's own, or every campaign (D-023, D-102).
+ */
+export type DashboardScope = 'own' | 'team';
+
+/**
  * DefaultTimezoneResponse
  *
  * The global default zone (IANA name) and its row version (0 = never saved, code default).
@@ -1339,6 +1442,44 @@ export type ErrorResponse = {
      * Detail
      */
     detail: string;
+};
+
+/**
+ * EstimateResponse
+ *
+ * What the file itself shows before the import starts (no match or duplicate numbers).
+ */
+export type EstimateResponse = {
+    /**
+     * Blocking Issues
+     */
+    blocking_issues: Array<string>;
+    /**
+     * Can Start
+     */
+    can_start: boolean;
+    /**
+     * Rows Total
+     */
+    rows_total: number;
+    /**
+     * Rows Without Email
+     */
+    rows_without_email: number;
+    /**
+     * Rows Without First Name
+     */
+    rows_without_first_name: number;
+    /**
+     * Unmapped Columns
+     */
+    unmapped_columns: Array<UnmappedColumnResponse>;
+    /**
+     * Warning Counts
+     */
+    warning_counts: {
+        [key: string]: number;
+    };
 };
 
 /**
@@ -2194,6 +2335,37 @@ export type LeadChangeResponse = {
 };
 
 /**
+ * LeadSendingRow
+ *
+ * One lead of a started campaign with the three step cells (a step may be absent).
+ */
+export type LeadSendingRow = {
+    /**
+     * Company Name
+     */
+    company_name: string | null;
+    first_email: StepCell | null;
+    follow_up_1: StepCell | null;
+    follow_up_2: StepCell | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Person Id
+     */
+    person_id: string;
+    /**
+     * Recipient Address
+     */
+    recipient_address: string;
+    /**
+     * Title
+     */
+    title: string | null;
+};
+
+/**
  * LeadStatusFlagType
  *
  * Business flags set by BD users (D-022, D-065, D-101).
@@ -2479,6 +2651,18 @@ export type MappingResponse = {
 };
 
 /**
+ * MarkAllReadResponse
+ *
+ * How many unread alerts the "mark all as read" call changed.
+ */
+export type MarkAllReadResponse = {
+    /**
+     * Updated
+     */
+    updated: number;
+};
+
+/**
  * MergeDuplicateRequest
  *
  * Body of POST /duplicates/{id}/merge.
@@ -2601,6 +2785,74 @@ export type NoteResponse = {
      */
     id: string;
 };
+
+/**
+ * NotificationItem
+ *
+ * One in-app alert as the bell shows it.
+ */
+export type NotificationItem = {
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Link
+     */
+    link: string | null;
+    /**
+     * Read At
+     */
+    read_at: string | null;
+    /**
+     * Title
+     */
+    title: string;
+    type: NotificationType;
+};
+
+/**
+ * NotificationListResponse
+ *
+ * The newest alerts of the signed-in user plus the total number still unread.
+ */
+export type NotificationListResponse = {
+    /**
+     * Items
+     */
+    items: Array<NotificationItem>;
+    /**
+     * Unread Count
+     */
+    unread_count: number;
+};
+
+/**
+ * NotificationProblemResponse
+ *
+ * Error body of the notification routes (fixed text, no internal detail).
+ */
+export type NotificationProblemResponse = {
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Detail
+     */
+    detail: string;
+};
+
+/**
+ * NotificationType
+ *
+ * The alert kinds named in the plan (section R); the list is an [ASSUMPTION] to confirm.
+ */
+export type NotificationType = 'failed_send' | 'new_reply' | 'draft_needs_attention' | 'sla_reminder';
 
 /**
  * OptOutListResponse
@@ -3398,6 +3650,26 @@ export type RemoveProfileColumnsRequest = {
 };
 
 /**
+ * ReplyCategory
+ *
+ * What a reply is. The six agreed categories (D-030) plus the two safe fallbacks (D-094).
+ */
+export type ReplyCategory = 'interested' | 'not_now' | 'not_interested' | 'out_of_office' | 'wrong_person' | 'unsubscribe' | 'unclear' | 'unclassified';
+
+/**
+ * ReplyCount
+ *
+ * How many replies carry one category (zero until M6 stores classifications, D-102).
+ */
+export type ReplyCount = {
+    category: ReplyCategory;
+    /**
+     * Count
+     */
+    count: number;
+};
+
+/**
  * ResumeResponse
  *
  * Result of resuming: the new status and how many held messages were planned again.
@@ -3813,6 +4085,40 @@ export type SendingProblemResponse = {
 };
 
 /**
+ * SendingStatusResponse
+ *
+ * One page of per-lead sending status plus the campaign totals by queue status.
+ */
+export type SendingStatusResponse = {
+    /**
+     * Items
+     */
+    items: Array<LeadSendingRow>;
+    /**
+     * Limit
+     */
+    limit: number;
+    /**
+     * Offset
+     */
+    offset: number;
+    /**
+     * Total
+     *
+     * Leads that have queued messages.
+     */
+    total: number;
+    /**
+     * Totals
+     *
+     * Number of queue rows per status.
+     */
+    totals: {
+        [key: string]: number;
+    };
+};
+
+/**
  * SequenceDetail
  *
  * A whole sequence for review: summary, the three emails and the applied guidance.
@@ -4206,6 +4512,32 @@ export type StateMappingResponse = {
      * Updated At
      */
     updated_at: string;
+};
+
+/**
+ * StepCell
+ *
+ * One step of one lead's sequence as the operation panel shows it (M5-A8).
+ */
+export type StepCell = {
+    /**
+     * Defer Reason
+     *
+     * Why the message waits (machine-readable).
+     */
+    defer_reason: string | null;
+    /**
+     * Status
+     *
+     * Queue status: planned, scheduled, held, sent, failed ...
+     */
+    status: string;
+    /**
+     * When
+     *
+     * Send time if sent, else scheduled time, else planned time.
+     */
+    when: string;
 };
 
 /**
@@ -4787,96 +5119,6 @@ export type WorksheetResponse = {
     selectable: boolean;
 };
 
-/**
- * EstimateResponse
- *
- * What the file itself shows before the import starts (no match or duplicate numbers).
- */
-export type AppImportsSchemasEstimateResponse = {
-    /**
-     * Blocking Issues
-     */
-    blocking_issues: Array<string>;
-    /**
-     * Can Start
-     */
-    can_start: boolean;
-    /**
-     * Rows Total
-     */
-    rows_total: number;
-    /**
-     * Rows Without Email
-     */
-    rows_without_email: number;
-    /**
-     * Rows Without First Name
-     */
-    rows_without_first_name: number;
-    /**
-     * Unmapped Columns
-     */
-    unmapped_columns: Array<UnmappedColumnResponse>;
-    /**
-     * Warning Counts
-     */
-    warning_counts: {
-        [key: string]: number;
-    };
-};
-
-/**
- * EstimateResponse
- *
- * The completion estimate. An approximation: `assumptions` must be shown beside the dates.
- */
-export type AppOutreachSchemasEstimateResponse = {
-    /**
-     * Assumptions
-     */
-    assumptions: Array<string>;
-    /**
-     * Daily Capacity
-     */
-    daily_capacity: number;
-    /**
-     * Estimated End Date
-     */
-    estimated_end_date: string | null;
-    /**
-     * Estimated First Email End
-     */
-    estimated_first_email_end: string | null;
-    /**
-     * First Email Business Days
-     */
-    first_email_business_days: number;
-    /**
-     * Remaining First Emails
-     */
-    remaining_first_emails: number;
-    /**
-     * Sequence Calendar Days
-     */
-    sequence_calendar_days: number;
-    /**
-     * Status
-     */
-    status: string;
-    /**
-     * Target Completion Date
-     */
-    target_completion_date: string | null;
-    /**
-     * Target Met
-     */
-    target_met: boolean | null;
-    /**
-     * Warnings
-     */
-    warnings: Array<string>;
-};
-
 export type LoginAuthLoginPostData = {
     body: LoginRequest;
     path?: never;
@@ -5109,7 +5351,7 @@ export type GetEstimateCampaignsCampaignIdEstimateGetResponses = {
     /**
      * Successful Response
      */
-    200: AppOutreachSchemasEstimateResponse;
+    200: CampaignEstimateResponse;
 };
 
 export type GetEstimateCampaignsCampaignIdEstimateGetResponse = GetEstimateCampaignsCampaignIdEstimateGetResponses[keyof GetEstimateCampaignsCampaignIdEstimateGetResponses];
@@ -5211,6 +5453,46 @@ export type PauseCampaignCampaignsCampaignIdPausePostResponses = {
 
 export type PauseCampaignCampaignsCampaignIdPausePostResponse = PauseCampaignCampaignsCampaignIdPausePostResponses[keyof PauseCampaignCampaignsCampaignIdPausePostResponses];
 
+export type DownloadResultsCampaignsCampaignIdResultsCsvGetData = {
+    body?: never;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+    };
+    query?: never;
+    url: '/campaigns/{campaign_id}/results.csv';
+};
+
+export type DownloadResultsCampaignsCampaignIdResultsCsvGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign, or another rep's.
+     */
+    404: ControlProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type DownloadResultsCampaignsCampaignIdResultsCsvGetError = DownloadResultsCampaignsCampaignIdResultsCsvGetErrors[keyof DownloadResultsCampaignsCampaignIdResultsCsvGetErrors];
+
+export type DownloadResultsCampaignsCampaignIdResultsCsvGetResponses = {
+    /**
+     * One row per recipient.
+     */
+    200: unknown;
+};
+
 export type ResumeCampaignCampaignsCampaignIdResumePostData = {
     body?: never;
     path: {
@@ -5302,6 +5584,61 @@ export type RetryCampaignCampaignsCampaignIdRetryPostResponses = {
 };
 
 export type RetryCampaignCampaignsCampaignIdRetryPostResponse = RetryCampaignCampaignsCampaignIdRetryPostResponses[keyof RetryCampaignCampaignsCampaignIdRetryPostResponses];
+
+export type GetSendingStatusCampaignsCampaignIdSendingStatusGetData = {
+    body?: never;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+    };
+    query?: {
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+    };
+    url: '/campaigns/{campaign_id}/sending-status';
+};
+
+export type GetSendingStatusCampaignsCampaignIdSendingStatusGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign, or another rep's.
+     */
+    404: ControlProblemResponse;
+    /**
+     * Wrong state, or nothing to plan.
+     */
+    409: ControlProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type GetSendingStatusCampaignsCampaignIdSendingStatusGetError = GetSendingStatusCampaignsCampaignIdSendingStatusGetErrors[keyof GetSendingStatusCampaignsCampaignIdSendingStatusGetErrors];
+
+export type GetSendingStatusCampaignsCampaignIdSendingStatusGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: SendingStatusResponse;
+};
+
+export type GetSendingStatusCampaignsCampaignIdSendingStatusGetResponse = GetSendingStatusCampaignsCampaignIdSendingStatusGetResponses[keyof GetSendingStatusCampaignsCampaignIdSendingStatusGetResponses];
 
 export type StartCampaignCampaignsCampaignIdStartPostData = {
     body?: never;
@@ -7001,7 +7338,7 @@ export type ReadEstimateImportsImportIdEstimateGetResponses = {
     /**
      * Successful Response
      */
-    200: AppImportsSchemasEstimateResponse;
+    200: EstimateResponse;
 };
 
 export type ReadEstimateImportsImportIdEstimateGetResponse = ReadEstimateImportsImportIdEstimateGetResponses[keyof ReadEstimateImportsImportIdEstimateGetResponses];
@@ -7710,6 +8047,144 @@ export type RetireKnowledgeItemKnowledgeItemsItemIdRetirePostResponses = {
 };
 
 export type RetireKnowledgeItemKnowledgeItemsItemIdRetirePostResponse = RetireKnowledgeItemKnowledgeItemsItemIdRetirePostResponses[keyof RetireKnowledgeItemKnowledgeItemsItemIdRetirePostResponses];
+
+export type ListNotificationsNotificationsGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/notifications';
+};
+
+export type ListNotificationsNotificationsGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type ListNotificationsNotificationsGetError = ListNotificationsNotificationsGetErrors[keyof ListNotificationsNotificationsGetErrors];
+
+export type ListNotificationsNotificationsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: NotificationListResponse;
+};
+
+export type ListNotificationsNotificationsGetResponse = ListNotificationsNotificationsGetResponses[keyof ListNotificationsNotificationsGetResponses];
+
+export type GetDashboardNotificationsDashboardGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/notifications/dashboard';
+};
+
+export type GetDashboardNotificationsDashboardGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+};
+
+export type GetDashboardNotificationsDashboardGetError = GetDashboardNotificationsDashboardGetErrors[keyof GetDashboardNotificationsDashboardGetErrors];
+
+export type GetDashboardNotificationsDashboardGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: DashboardResponse;
+};
+
+export type GetDashboardNotificationsDashboardGetResponse = GetDashboardNotificationsDashboardGetResponses[keyof GetDashboardNotificationsDashboardGetResponses];
+
+export type MarkAllReadNotificationsReadAllPostData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/notifications/read-all';
+};
+
+export type MarkAllReadNotificationsReadAllPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+};
+
+export type MarkAllReadNotificationsReadAllPostError = MarkAllReadNotificationsReadAllPostErrors[keyof MarkAllReadNotificationsReadAllPostErrors];
+
+export type MarkAllReadNotificationsReadAllPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: MarkAllReadResponse;
+};
+
+export type MarkAllReadNotificationsReadAllPostResponse = MarkAllReadNotificationsReadAllPostResponses[keyof MarkAllReadNotificationsReadAllPostResponses];
+
+export type MarkNotificationReadNotificationsNotificationIdReadPostData = {
+    body?: never;
+    path: {
+        /**
+         * Notification Id
+         */
+        notification_id: string;
+    };
+    query?: never;
+    url: '/notifications/{notification_id}/read';
+};
+
+export type MarkNotificationReadNotificationsNotificationIdReadPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such alert, or it belongs to another user.
+     */
+    404: NotificationProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type MarkNotificationReadNotificationsNotificationIdReadPostError = MarkNotificationReadNotificationsNotificationIdReadPostErrors[keyof MarkNotificationReadNotificationsNotificationIdReadPostErrors];
+
+export type MarkNotificationReadNotificationsNotificationIdReadPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: NotificationItem;
+};
+
+export type MarkNotificationReadNotificationsNotificationIdReadPostResponse = MarkNotificationReadNotificationsNotificationIdReadPostResponses[keyof MarkNotificationReadNotificationsNotificationIdReadPostResponses];
 
 export type ListOptOutsOptOutsGetData = {
     body?: never;

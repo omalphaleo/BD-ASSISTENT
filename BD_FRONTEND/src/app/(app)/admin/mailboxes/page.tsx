@@ -1,11 +1,17 @@
 /**
- * Empty shell for the Mailboxes admin screen (task M5-A0).
+ * The Mailboxes admin screen (shell from task M5-A0, filled in task M5-A9).
  *
- * Needed so the route and its menu entry exist now; the mailbox list arrives in M5-A9.
+ * Needed so an admin can add, rename, assign and switch on or off the sending mailboxes (D-002).
+ * Holds no logic; the panel and the server do the work.
  */
-import PlaceholderPage from "@/components/PlaceholderPage";
+import MailboxesPanel from "@/components/admin/sending/MailboxesPanel";
 
-/** Renders the placeholder for Mailboxes. */
+/** Renders the mailbox administration. */
 export default function MailboxesPage() {
-  return <PlaceholderPage title="Mailboxes" availability="The mailbox admin arrives in M5." />;
+  return (
+    <section>
+      <h1>Mailboxes</h1>
+      <MailboxesPanel />
+    </section>
+  );
 }

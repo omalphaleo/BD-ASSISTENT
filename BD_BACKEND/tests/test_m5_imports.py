@@ -13,7 +13,11 @@ import pytest
 APP_DIR = Path(__file__).resolve().parent.parent / "app"
 M5_PACKAGES = ("outreach", "mail", "notifications")
 # The only mail module outreach may import (m5.md section 12, rule 2): the Sender contract.
-OUTREACH_MAY_IMPORT_FROM_MAIL = {"app.mail.contracts"}
+# M5-A7 (approved 2026-12-01): also app.mail.senders, the one module that picks the sender and
+# builds the email, so outreach never knows which sender (mock now, Graph in M7) is in use.
+OUTREACH_MAY_IMPORT_FROM_MAIL = {"app.mail.contracts", "app.mail.senders"}
+# M5-A7 decision 8: the only notifications module outreach may import (the failed-send alert).
+OUTREACH_MAY_IMPORT_FROM_NOTIFICATIONS = {"app.notifications.services"}
 # Libraries that open a network connection. M5 has only the MockSender; Graph arrives in M7.
 NETWORK_MODULES = {
     "socket",
@@ -47,6 +51,11 @@ def _imports(path: Path, prefix: str) -> set[str]:
     return modules
 
 
+def _is_allowed(name: str, allowed: set[str]) -> bool:
+    """True when name is an allowed module or a symbol imported from one (`_imports` lists both)."""
+    return any(name == module or name.startswith(f"{module}.") for module in allowed)
+
+
 def _in_package(name: str, package: str) -> bool:
     """True when name is app.<package> or a module or symbol inside it."""
     root = f"app.{package}"
@@ -72,18 +81,27 @@ def test_outreach_reaches_mail_only_through_its_contracts() -> None:
         for path in (APP_DIR / "outreach").rglob("*.py")
         for module in sorted(_imports(path, "app"))
         if _in_package(module, "mail")
-        and module not in OUTREACH_MAY_IMPORT_FROM_MAIL
+        and not _is_allowed(module, OUTREACH_MAY_IMPORT_FROM_MAIL)
         and module != "app.mail"
     ]
     assert not offenders, offenders
 
 
-def test_mail_does_not_import_notifications() -> None:
-    """No file under app/mail imports app.notifications (notifications sits above mail).
+def test_outreach_reaches_notifications_only_through_its_service() -> None:
+    """Files under app/outreach import only app.notifications.services (the failed-send alert)."""
+    offenders = [
+        f"{path.relative_to(APP_DIR)} imports {module}"
+        for path in (APP_DIR / "outreach").rglob("*.py")
+        for module in sorted(_imports(path, "app"))
+        if _in_package(module, "notifications")
+        and not _is_allowed(module, OUTREACH_MAY_IMPORT_FROM_NOTIFICATIONS)
+        and module != "app.notifications"
+    ]
+    assert not offenders, offenders
 
-    outreach -> notifications (the failed-send alert) is deliberately not asserted here: how
-    outreach reaches the alert without an upward import is decided in M5-A7.
-    """
+
+def test_mail_does_not_import_notifications() -> None:
+    """No file under app/mail imports app.notifications (notifications sits above mail)."""
     offenders = [
         f"{path.relative_to(APP_DIR)} imports {module}"
         for path in (APP_DIR / "mail").rglob("*.py")

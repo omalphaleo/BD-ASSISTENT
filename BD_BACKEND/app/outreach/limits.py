@@ -3,7 +3,8 @@
 Needed because the scheduler (scheduler.py) may only give a message a send slot when the sending
 window and all limits of D-082 and D-083 allow it, and must say why not otherwise. `enforce_limits`
 answers that for one message: it returns the first failing `DeferReason` and the earliest time the
-message could pass, or "allowed". The scheduler is its only caller; A7 re-checks at send time.
+message could pass, or "allowed". The scheduler calls it, and the send pipeline (sending.py)
+calls it again at send time.
 
 Rules (M5-A5 plan, decisions 3 to 7):
 - Check order, first failure wins: outside_window, min_gap, contact_limit, company_cap, daily_cap,
@@ -27,7 +28,7 @@ from datetime import datetime, time, timedelta
 from typing import Final
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import ColumnElement, func, select
+from sqlalchemy import ColumnElement, func, select, true
 from sqlalchemy.orm import Session
 
 from app.compliance.contracts import EligibilityContext, EligibilityReason
@@ -89,12 +90,27 @@ def _day_bounds(current: datetime, default_zone: ZoneInfo) -> tuple[datetime, da
     )
 
 
-def _counted_times(db: Session, *conditions: ColumnElement[bool]) -> list[datetime]:
+def _not_excluded(exclude_message_id: uuid.UUID | None) -> ColumnElement[bool]:
+    """Condition that leaves out the message being judged, so it never counts against itself."""
+    if exclude_message_id is None:
+        return true()
+    return OutreachMessage.id != exclude_message_id
+
+
+def _counted_times(
+    db: Session,
+    exclude_message_id: uuid.UUID | None,
+    *conditions: ColumnElement[bool],
+) -> list[datetime]:
     """Occupancy times of the counted messages that match the conditions, oldest first."""
     return list(
         db.scalars(
             select(_slot_time())
-            .where(OutreachMessage.status.in_(COUNTED_STATUSES), *conditions)
+            .where(
+                OutreachMessage.status.in_(COUNTED_STATUSES),
+                _not_excluded(exclude_message_id),
+                *conditions,
+            )
             .order_by(_slot_time())
         )
     )
@@ -159,6 +175,7 @@ def _company_cap_verdict(
     zone: ZoneInfo,
     current: datetime,
     window: tuple[time, time],
+    exclude_message_id: uuid.UUID | None,
 ) -> LimitVerdict:
     """Defer when `company_daily_cap` other people of the company were contacted today.
 
@@ -175,6 +192,7 @@ def _company_cap_verdict(
             .where(
                 Person.company_id == person.company_id,
                 OutreachMessage.status.in_(COUNTED_STATUSES),
+                _not_excluded(exclude_message_id),
                 _slot_time() >= day_start,
                 _slot_time() < day_end,
             )
@@ -194,11 +212,13 @@ def _daily_cap_verdict(
     zone: ZoneInfo,
     current: datetime,
     window: tuple[time, time],
+    exclude_message_id: uuid.UUID | None,
 ) -> LimitVerdict:
     """Defer when the mailbox already sent or holds `mailbox_daily_cap` emails today."""
     day_start, day_end = _day_bounds(current, default_zone)
     today = _counted_times(
         db,
+        exclude_message_id,
         OutreachMessage.mailbox_id == message.mailbox_id,
         _slot_time() >= day_start,
         _slot_time() < day_end,
@@ -209,7 +229,11 @@ def _daily_cap_verdict(
 
 
 def _hourly_cap_verdict(
-    db: Session, message: OutreachMessage, limits: SendingLimits, current: datetime
+    db: Session,
+    message: OutreachMessage,
+    limits: SendingLimits,
+    current: datetime,
+    exclude_message_id: uuid.UUID | None,
 ) -> LimitVerdict:
     """Defer when the mailbox has `mailbox_hourly_cap` emails inside the last 60 minutes.
 
@@ -218,6 +242,7 @@ def _hourly_cap_verdict(
     """
     recent = _counted_times(
         db,
+        exclude_message_id,
         OutreachMessage.mailbox_id == message.mailbox_id,
         _slot_time() > current - ROLLING_HOUR,
     )
@@ -235,6 +260,8 @@ def enforce_limits(
     default_zone: ZoneInfo,
     zone: ZoneInfo,
     current: datetime,
+    *,
+    exclude_message_id: uuid.UUID | None = None,
 ) -> LimitVerdict:
     """Check one message against the window and every limit; the first failure wins.
 
@@ -246,6 +273,10 @@ def enforce_limits(
         default_zone: The `sending.default_timezone` zone that defines a "day" for the caps.
         zone: The recipient's zone, which defines the sending window and business days.
         current: The moment being judged (from `core.clock.now()`, passed in by the caller).
+        exclude_message_id: A queue row that must not count toward the caps. The send-time
+            recheck passes the row it is about to send, which is already `scheduled` or `sending`
+            and would otherwise count against itself (M5-A7 decision 2); the scheduler passes
+            nothing, because its rows are `planned` or `deferred`, which are never counted.
 
     Returns:
         `ALLOWED`, or the first failing reason with the earliest time it could pass.
@@ -262,10 +293,14 @@ def enforce_limits(
     verdict = _contact_limit_verdict(db, person, limits, zone, current, window_start)
     if not verdict.allowed:
         return verdict
-    verdict = _company_cap_verdict(db, person, limits, default_zone, zone, current, window)
+    verdict = _company_cap_verdict(
+        db, person, limits, default_zone, zone, current, window, exclude_message_id
+    )
     if not verdict.allowed:
         return verdict
-    verdict = _daily_cap_verdict(db, message, limits, default_zone, zone, current, window)
+    verdict = _daily_cap_verdict(
+        db, message, limits, default_zone, zone, current, window, exclude_message_id
+    )
     if not verdict.allowed:
         return verdict
-    return _hourly_cap_verdict(db, message, limits, current)
+    return _hourly_cap_verdict(db, message, limits, current, exclude_message_id)

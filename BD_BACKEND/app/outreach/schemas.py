@@ -166,8 +166,12 @@ class ResumeResponse(BaseModel):
     resumed_messages: int
 
 
-class EstimateResponse(BaseModel):
-    """The completion estimate. An approximation: `assumptions` must be shown beside the dates."""
+class CampaignEstimateResponse(BaseModel):
+    """The completion estimate. An approximation: `assumptions` must be shown beside the dates.
+
+    Named `Campaign...` so it does not collide with the import estimate (`EstimateResponse` in
+    imports/schemas.py): a clash makes the generated client rename both models.
+    """
 
     status: str
     remaining_first_emails: int
@@ -180,3 +184,34 @@ class EstimateResponse(BaseModel):
     sequence_calendar_days: int
     warnings: list[str]
     assumptions: list[str]
+
+
+class StepCell(BaseModel):
+    """One step of one lead's sequence as the operation panel shows it (M5-A8)."""
+
+    status: str = Field(description="Queue status: planned, scheduled, held, sent, failed ...")
+    when: datetime = Field(description="Send time if sent, else scheduled time, else planned time.")
+    defer_reason: str | None = Field(description="Why the message waits (machine-readable).")
+
+
+class LeadSendingRow(BaseModel):
+    """One lead of a started campaign with the three step cells (a step may be absent)."""
+
+    person_id: uuid.UUID
+    name: str
+    title: str | None
+    company_name: str | None
+    recipient_address: str
+    first_email: StepCell | None
+    follow_up_1: StepCell | None
+    follow_up_2: StepCell | None
+
+
+class SendingStatusResponse(BaseModel):
+    """One page of per-lead sending status plus the campaign totals by queue status."""
+
+    totals: dict[str, int] = Field(description="Number of queue rows per status.")
+    items: list[LeadSendingRow]
+    total: int = Field(description="Leads that have queued messages.")
+    limit: int
+    offset: int

@@ -3141,3 +3141,65 @@ Status update: Completed (2026-12-01)
 - Summary: Implemented M5-A6 (backend only): `mail/{rendering,threads,mock,senders,outbox,schemas,outbox_api}.py` (email HTML and text with the Unsubscribe mailto, thread at step 1, `MockSender` with one idempotent Outbox copy, `deliver_message` for A7, `GET /outbox` and `GET /outbox/{id}` scoped by role), four test files (37 tests), a `make_planned_messages` factory, matrix and scaffold test updates, regenerated `openapi.json` and client. Baseline 2672 pass, 1 xfailed; after 2709 pass, 1 xfailed; ruff clean. Docs updated (`filedescription.md`, `FILE_STRUCTURE.md`, `ARCHITECTURE.md`, `milestone/m5.md`). No migration, no frontend change.
 - Status update (2026-12-01): Completed.
 - Status: Completed
+
+## T-208: Plan M5-A8 (2026-12-01)
+- Prompt: Create a detailed implementation plan for M5-A8 based on the existing project documentation, architecture, approved decisions, and the completed M1, M2, M3, M5-A0 to M5-A7 implementation. Review docs and code, break down tasks (backend and frontend), identify unresolved requirements with options, pros, cons and a recommendation, present unresolved questions one at a time, make no code changes, do not finalize until all decisions are resolved and I explicitly approve; verify earlier tasks against the actual code, verify dependencies and integration risks, and distinguish existing, new and deferred work.
+- Follow-ups: seven decisions answered "a" one at a time (edit CampaignDetail, per-lead status endpoint, history, results CSV, Outbox detail page, Start confirmation, test scope), then "approved no need to commit a7".
+- Summary: Implemented M5-A8: backend `outreach/{progress,results}.py` with `GET /campaigns/{id}/sending-status` and `GET /campaigns/{id}/results.csv` (audited, formula-neutralised); frontend Outbox list and `/outbox/[messageId]` (sandboxed iframe), the campaign sending panel (estimate, per-lead status, history, Start with confirmation, Pause, Resume, results download), mounted by `CampaignDetail`. Baseline 2748 pass, 1 xfailed; after 2759 pass, 1 xfailed; Vitest 496 pass; ruff, tsc and ESLint clean. The outreach estimate model was renamed `CampaignEstimateResponse` to fix a generated-client name clash that had broken `tsc`. Docs updated (`filedescription.md`, `FILE_STRUCTURE.md`, `ARCHITECTURE.md`, `milestone/m5.md`). No migration.
+- Status update (2026-12-01): Completed.
+- Status: Completed
+
+## T-209: Plan and implement M5-A9 (2026-12-01)
+- Prompt: Create a detailed implementation plan for M5-A9 (admin settings screens) from the docs and the actual code of M1 to M5-A8; list unresolved decisions one at a time with options and a recommendation; make no change until approved. Follow-up: "approved".
+- Summary: Six decisions approved (admin-only clock banner on every screen, default time zone field, /admin link cards, add-and-remove recipient editor, clock quick advance with confirmed reset, active-reps owner picker). Implemented the frontend only: lib/admin, components/admin/sending (limits form, default zone, mailboxes, test recipients, test clock, banner, admin home), five pages, one approved AppShell edit. Vitest 535 pass (39 new, baseline 496), tsc and ESLint clean. No backend, migration or dependency change. Docs updated (filedescription.md, FILE_STRUCTURE.md, milestone/m5.md).
+- Status update (2026-12-01): Completed.
+- Status: Completed
+
+## T-210: Plan M5-A10 (2026-12-01)
+- Prompt: Create a detailed implementation plan for M5-A10 (dashboards and failed-send notification) from the docs and the actual code of M1 to M5-A9; review docs and code, break down backend and frontend tasks, list unresolved decisions one at a time with options, pros, cons and a recommendation; make no code change and do not finalise the plan until approved. Follow-ups: nine decisions answered "a" one at a time, then "approved".
+- Summary: Implemented M5-A10: backend `notifications/{dashboard,schemas}.py`, generic `notify()` plus bell list and read state in `services.py`, routes `GET /notifications/dashboard`, `GET /notifications`, `POST /notifications/read-all`, `POST /notifications/{id}/read` (all `VIEW_DASHBOARD`); frontend dashboard page, header bell (one approved `AppShell` edit), `lib/dashboard`. Backend 2786 pass, 1 xfailed (27 new); Vitest 562 pass (27 new); ruff check, tsc and ESLint clean; `openapi.json` and client regenerated. No migration, dependency or model change. Docs updated (filedescription.md, FILE_STRUCTURE.md, ARCHITECTURE.md, milestone/m5.md).
+- Status update (2026-12-02): Completed.
+- Status: Completed
+
+## T-211: Plan M5-A11 (2026-12-02)
+- Prompt: Create a detailed implementation plan for M5-A11 (integration, end to end, Graph spike note) based on the existing project documentation, architecture, approved decisions, and the completed M1, M2, M3, M5-A0 to M5-A10 implementation. Review docs and code, break down tasks (backend and frontend), identify unresolved requirements with options, pros, cons and a recommendation, present unresolved questions one at a time, make no code changes, do not finalize until all decisions are resolved and I explicitly approve; verify earlier tasks against the actual code, verify dependencies and integration risks, and distinguish existing, new and deferred work.
+- Follow-ups: six decisions answered one at a time ("a", "a", "a", "a", "a", "approve": journey window handling, browser versus pytest scope, self-made mailbox and leads, spike location and depth, acceptance evidence in `m5.md`, housekeeping a to g), then "approved".
+- Summary: Wrote `tests/e2e/{journey-helpers,m4-journey.spec,m5-journey.spec}.ts` (M4 and M5 browser journeys), the Graph crash-window spike note `docs/decisions/03-graph-crash-window-spike-2026-12-02.md` (web-checked, open points for M7, pointer in `plan.md` 11.3), the `m5.md` section 15a acceptance evidence table (3 findings: no send-time test for Qualified or Handed Off, test-recipient enforcement is a badge only, journeys not yet run) and the A10 and A11 status rows; README, ARCHITECTURE, FILE_STRUCTURE and filedescription updated. Backend baseline 2786 pass, 1 xfailed, ruff clean, `export_openapi --check` exit 0, tsc and ESLint clean; Vitest not re-run (no `src` change) and both journeys written but not run (no running stack or E2E accounts). No backend code, migration, dependency or model change.
+- Status update (2026-12-02): Needs input (run the journeys against the full stack and decide the three findings before gate G4).
+- Status: Needs input
+
+## T-212: Run the stack and test M5 by hand (2026-12-02)
+- Prompt: Follow-ups after T-211: "run all test"; "give command to run interactive pgdb via docker and give query to check current user"; "give insert query for [REDACTED test admin] as admin and [REDACTED test rep] as rep"; "run frontend and backend container to test m5 and give steps to check functionality which we did in m5".
+- Summary: Ran the full checks (ruff, pytest 2786 pass and 1 xfailed, tsc, ESLint, Vitest 562 pass in a node:22-slim container) and corrected the A11 row in `m5.md`. Gave the psql command and the users query, generated two Argon2id hashes with `hash_password` (no database write) for the INSERT the user ran, and started db, api, worker and frontend (healthy, login page 200, CORS ok, scheduler tick running). Gave manual M5 test steps. No code change.
+- Status update (2026-12-02): Completed.
+- Status: Completed
+
+## T-213: Admin sub-navigation like Settings (2026-12-02)
+- Prompt: (two screenshots: the Admin page with the long main menu, and the Settings page with its Voice & Profiles / Email Structures tabs) "make navbar in admin page and remove field from main nav-bar which present in admin page and put it on admin nav-bar like we did on settings".
+- Summary: The main menu now has one Admin link (and My profile); Mappings, Sending limits, Mailboxes, Test recipients, Test clock and Users moved into an Admin tab row (Overview plus those six) in the same underline style as Import and Settings. New `lib/admin/tabs.ts`, `components/admin/AdminTabs.tsx`, `app/(app)/admin/layout.tsx`; `nav-active.ts` hides the six entries and highlights Admin on every admin page and `/users`; the Users page shows the tabs. One existing AppShell test assertion changed (admin no longer sees Users in the main menu). tsc and ESLint clean; Vitest 566 pass (4 new). Frontend container rebuilt. No backend, migration or dependency change; `nav-items.ts` untouched. Docs updated (filedescription.md, FILE_STRUCTURE.md).
+- Status update (2026-12-02): Completed.
+- Status: Completed
+
+## T-214: Remove the Admin overview page (2026-12-02)
+- Prompt: "remove overview page show sending limits page only"
+- Summary: Removed the Overview tab and the `AdminHome` card list (component and its one test); `/admin` now redirects to Sending limits, which is the first of six Admin tabs. The Admin menu link still highlights on every admin page. tsc and ESLint clean; Vitest 565 pass. Frontend container rebuilt. Docs updated (filedescription.md). No backend change.
+- Status update (2026-12-02): Completed.
+- Status: Completed
+
+## T-215: Entire app workflow (2026-12-02)
+- Prompt: (pasted the 14-step M5 manual test table) "give me entire workflow for app"
+- Summary: Explained the whole app workflow from import to reply handling, marking what is built (M1 to M5) and what is planned (M6 to M8). No code change.
+- Status update (2026-12-02): Completed.
+- Status: Completed
+
+## T-216: Why drafts stay "Generating" (2026-12-02)
+- Prompt: (screenshot of a campaign page: 8 eligible leads, all "Generating", message "Drafting was queued again.") "why email not generate"
+- Summary: Worker logs show the Gemini key in `.env` is set, so the real engine runs, and Google answers 429 RESOURCE_EXHAUSTED (quota). After 5 failures the drafting circuit breaker opens ("AI drafting is paused after repeated failures"), so every sequence stays "Generating"/retryable. Gave the options: wait for the quota, use another key or a paid tier, or blank the key for the sample engine in development. No code change.
+- Status update (2026-12-02): Completed.
+- Status: Completed
+
+## T-217: Apply the updated .env to the containers (2026-12-02)
+- Prompt: "i update env file so update it too on docker please"
+- Summary: Recreated the api and worker containers (`docker compose up -d --force-recreate api worker`) so they read the updated `.env`; both healthy, `GEMINI_API_KEY` is set in both (presence and length only checked, value never printed), and the worker restart reset the AI circuit breaker. No code change.
+- Status update (2026-12-02): Completed.
+- Status: Completed

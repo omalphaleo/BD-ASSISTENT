@@ -28,7 +28,16 @@ M5_EXPECTED_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/campaigns/{campaign_id}/pause"): "operate_campaign",
     ("POST", "/campaigns/{campaign_id}/resume"): "operate_campaign",
     ("GET", "/campaigns/{campaign_id}/estimate"): "view_outbox",
+    # M5-A8: per-lead sending status (read-only for others) and the results CSV (D-087).
+    ("GET", "/campaigns/{campaign_id}/sending-status"): "view_outbox",
+    ("GET", "/campaigns/{campaign_id}/results.csv"): "export_csv",
     # M5-A6: the Outbox. Every role may view; a rep is limited to own campaigns in the service.
     ("GET", "/outbox"): "view_outbox",
     ("GET", "/outbox/{message_id}"): "view_outbox",
+    # M5-A10: the dashboard and the bell. Every role may use them; figures are scoped by role
+    # and alerts by owner in the service (decision 6).
+    ("GET", "/notifications/dashboard"): "view_dashboard",
+    ("GET", "/notifications"): "view_dashboard",
+    ("POST", "/notifications/read-all"): "view_dashboard",
+    ("POST", "/notifications/{notification_id}/read"): "view_dashboard",
 }

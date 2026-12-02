@@ -1,11 +1,13 @@
 /**
- * Empty shell for the Dashboard screen (task M5-A0).
+ * The Dashboard route (task M5-A10; the shell came from M5-A0).
  *
- * Needed so the route and its menu entry exist now; the activity figures arrive in M5-A10.
+ * Needed so the activity page is reachable at /dashboard from the menu. The page only renders the
+ * client component; the figures, the scope per role and every permission are enforced by the
+ * server (D-102).
  */
-import PlaceholderPage from "@/components/PlaceholderPage";
+import Dashboard from "@/components/dashboard/Dashboard";
 
-/** Renders the placeholder for Dashboard. */
+/** Renders the dashboard. */
 export default function DashboardPage() {
-  return <PlaceholderPage title="Dashboard" availability="The dashboard arrives in M5." />;
+  return <Dashboard />;
 }

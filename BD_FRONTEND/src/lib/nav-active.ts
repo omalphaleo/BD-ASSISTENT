@@ -1,17 +1,30 @@
 /**
- * Menu rules for the Import and Settings areas (tasks T-173, T-180).
+ * Menu rules for the Import, Settings and Admin areas (tasks T-173, T-180, T-213).
  *
- * Needed because Quarantine, Duplicates and Unassigned are sub-tabs of Import, and "Voice and
- * profiles" and "Structures" are sub-tabs of one Settings link, instead of separate top-level
- * menu links: `NavBar` shows the reduced menu and keeps the parent link highlighted on the
- * sub-tab pages. Kept apart from `nav-items.ts` (the list of menu entries) so that file stays as
- * it was; the server still enforces access whatever the menu shows.
+ * Needed because Quarantine, Duplicates and Unassigned are sub-tabs of Import, "Voice and
+ * profiles" and "Structures" are sub-tabs of one Settings link, and the admin screens (Mappings,
+ * Sending limits, Mailboxes, Test recipients, Test clock, Users) are tabs of one Admin link,
+ * instead of separate top-level menu links: `NavBar` shows the reduced menu and keeps the parent
+ * link highlighted on the sub-tab pages. Kept apart from `nav-items.ts` (the list of menu
+ * entries) so that file stays as it was; the server still enforces access whatever the menu
+ * shows.
  */
 import type { NavItem } from "./nav-items";
 
 export const IMPORT_PATH = "/leads/import";
 export const SETTINGS_PATH = "/content/voice";
 export const SETTINGS_LABEL = "Settings";
+export const ADMIN_PATH = "/admin";
+
+/** Menu entries that moved into the Admin tabs (see `lib/admin/tabs.ts`). */
+export const ADMIN_SUBTAB_PATHS: readonly string[] = [
+  "/admin/mappings",
+  "/admin/limits",
+  "/admin/mailboxes",
+  "/admin/test-recipients",
+  "/admin/test-clock",
+  "/users",
+];
 
 /** Menu entries that moved into the Import sub-tabs (see `lib/import/tabs.ts`). */
 export const IMPORT_SUBTAB_PATHS: readonly string[] = [
@@ -33,13 +46,16 @@ function isUnder(pathname: string, base: string): boolean {
 }
 
 /**
- * Builds the main menu: Import sub-tab entries are dropped, and the Voice entry becomes
- * "Settings" while the Structures entry is dropped (it is the second Settings tab).
+ * Builds the main menu: Import and Admin sub-tab entries are dropped, and the Voice entry
+ * becomes "Settings" while the Structures entry is dropped (it is the second Settings tab).
  */
 export function mainMenuItems(items: readonly NavItem[]): NavItem[] {
   return items
     .filter(
-      (item) => !IMPORT_SUBTAB_PATHS.includes(item.path) && item.path !== "/content/structures",
+      (item) =>
+        !IMPORT_SUBTAB_PATHS.includes(item.path) &&
+        !ADMIN_SUBTAB_PATHS.includes(item.path) &&
+        item.path !== "/content/structures",
     )
     .map((item) => (item.path === SETTINGS_PATH ? { ...item, label: SETTINGS_LABEL } : item));
 }
@@ -47,10 +63,12 @@ export function mainMenuItems(items: readonly NavItem[]): NavItem[] {
 /**
  * Returns the menu path to highlight for a URL path: the longest menu path that equals the URL
  * path or is a parent of it (so /leads/import/123 highlights Import, not Leads). Import sub-tab
- * pages count as Import and the Settings pages as Settings.
+ * pages count as Import, the Settings pages as Settings, and every admin page (including Users)
+ * as Admin.
  */
 export function activeNavPath(items: readonly NavItem[], pathname: string): string | null {
   if (IMPORT_SUBTAB_PATHS.some((path) => isUnder(pathname, path))) return IMPORT_PATH;
+  if (isUnder(pathname, ADMIN_PATH) || isUnder(pathname, "/users")) return ADMIN_PATH;
   if (SETTINGS_PAGE_PATHS.some((path) => isUnder(pathname, path))) return SETTINGS_PATH;
   let best: string | null = null;
   for (const item of items) {

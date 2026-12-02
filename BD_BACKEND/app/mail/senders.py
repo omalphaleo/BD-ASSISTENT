@@ -15,6 +15,7 @@ from app.content.models import EmailStructureStep
 from app.leads.models import PersonEmail
 from app.mail.contracts import RenderedEmail, Sender, SendResult
 from app.mail.mock import MockSender
+from app.mail.models import OutboxMessage
 from app.mail.rendering import build_email, message_id_for, reply_subject
 from app.mail.threads import (
     ThreadNotFoundError,
@@ -95,6 +96,26 @@ def prepare_email(db: Session, message: OutreachMessage) -> RenderedEmail:
         match_token=thread.match_token,
         conversation_id=conversation_id_of(thread.id),
         earlier_message_ids=earlier,
+    )
+
+
+def stored_send_result(db: Session, message: OutreachMessage) -> SendResult | None:
+    """The result of an email already handed over for this queue row, or None.
+
+    Used by crash recovery (outreach/recovery.py): a worker that died after the copy was stored
+    but before the row was marked `sent` must finish the row, not send again. Outreach may not
+    import `mail.models`, so the lookup lives here. In M7 the Graph sender answers the same
+    question from Sent Items (plan section 11.3).
+    """
+    copy = db.scalars(
+        select(OutboxMessage).where(OutboxMessage.outreach_message_id == message.id)
+    ).one_or_none()
+    if copy is None:
+        return None
+    return SendResult(
+        message_id=copy.internet_message_id,
+        conversation_id=str(message.thread_id or ""),
+        sent_at=copy.created_at,
     )
 
 

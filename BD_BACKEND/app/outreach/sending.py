@@ -1,0 +1,393 @@
+"""The send pipeline: claim a scheduled message, recheck everything, deliver it, record it (M5-A7).
+
+Needed because the scheduler (scheduler.py) only gives a message a slot; nothing else sends it.
+`send_message` takes one `scheduled` row through two transactions (M5-A7 decision 4):
+
+1. Claim (committed at once): the row becomes `sending` with `claimed_by` and `claimed_at`, taken
+   with FOR UPDATE SKIP LOCKED so two workers never claim the same row.
+2. Process (one transaction): recheck, deliver, write the result, commit once. A crash in this
+   phase rolls everything back and leaves the row `sending`; recovery.py resets it after a timeout.
+
+Recheck, in this order, immediately before sending (D-011, D-082, D-083):
+- Campaign paused, or the mailbox deactivated: the row goes back to `held` (D-015; M5-A7 6a).
+  A campaign that is not running at all: the row is cancelled.
+- The recipient: an address that is invalid, an opt-out on any address, a reply, Qualified or
+  Handed Off, an open duplicate, or (step 1 only) cooling-off cancels this step and the rest of
+  the sequence. The 90-day cooling-off applies to entering a campaign, not to its own follow-ups,
+  so steps 2 and 3 ignore it (D-082, M5-A7 decision 1). The contact limit is not decided here but
+  by `enforce_limits`, which defers (decision 5).
+- Limits and the sending window: `enforce_limits` with this row excluded from the caps; a failure
+  defers the row with its reason and wake-up time.
+
+Then `deliver_message` builds and hands over the email. `EmailNotReadyError` fails the row at once
+(it cannot fix itself); any other sender error is a technical failure retried on the D-097
+schedule (retries.py). A failed step cancels the later steps and alerts the rep (decision 3, 8).
+A send writes the attempt, the outbound touch and `last_contacted_at` (decision 9), and completes
+the campaign when nothing is left to send. Sends are not audited one by one (m5.md section 7).
+"""
+
+import logging
+import uuid
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Final
+
+from sqlalchemy import and_, exists, select
+from sqlalchemy.orm import Session
+
+from app.campaigns.models import Campaign, CampaignStatus, EmailDraft
+from app.compliance.contracts import EligibilityContext, EligibilityReason
+from app.compliance.eligibility import check_eligibility
+from app.content.models import EmailStructureStep
+from app.core.clock import now
+from app.core.clock_service import refresh_offset
+from app.leads.models import (
+    EmailType,
+    Person,
+    PersonEmail,
+    Touch,
+    TouchChannel,
+    TouchDirection,
+    TouchStatus,
+)
+from app.mail.contracts import SendResult
+from app.mail.senders import EmailNotReadyError, deliver_message
+from app.notifications.services import notify_failed_send
+from app.outreach.calendar import load_zone, resolve_zone
+from app.outreach.contracts import SendOutcome
+from app.outreach.limits import enforce_limits
+from app.outreach.models import Mailbox, OutreachMessage, OutreachMessageStatus
+from app.outreach.retries import (
+    EMAIL_NOT_READY,
+    error_class_of,
+    fail_immediately,
+    record_failure,
+    record_success,
+)
+from app.outreach.settings import read_default_timezone, read_sending_limits
+
+logger = logging.getLogger(__name__)
+
+# Statuses that still wait to be sent: a campaign is not finished while one of its rows has one.
+OPEN_STATUSES: Final = (
+    OutreachMessageStatus.PLANNED,
+    OutreachMessageStatus.SCHEDULED,
+    OutreachMessageStatus.DEFERRED,
+    OutreachMessageStatus.SENDING,
+    OutreachMessageStatus.HELD,
+)
+# Sibling steps that are cancelled when one step cannot go; `sending` is excluded on purpose (a
+# sibling being sent by another worker is never touched).
+CANCELLABLE_STATUSES: Final = (
+    OutreachMessageStatus.PLANNED,
+    OutreachMessageStatus.SCHEDULED,
+    OutreachMessageStatus.DEFERRED,
+    OutreachMessageStatus.HELD,
+)
+# Left out of the eligibility answer here: the contact limit is decided by enforce_limits (it
+# defers instead of cancelling, decision 5).
+RECHECK_IGNORED_REASONS: Final = frozenset({EligibilityReason.CONTACT_LIMIT})
+# Cooling-off does not apply to the follow-ups of a sequence that already started (D-082).
+FOLLOW_UP_IGNORED_REASONS: Final = RECHECK_IGNORED_REASONS | {EligibilityReason.COOLING_OFF}
+
+
+@dataclass(frozen=True, slots=True)
+class SendRunResult:
+    """What one `send_message` call did (ids and kinds only, never lead data).
+
+    Attributes:
+        claimed: False when the row was not `scheduled` and due, or another worker took it: nothing
+            was done.
+        outcome: How the attempt ended; None when nothing was claimed or when the row was put back
+            on hold (paused campaign or deactivated mailbox), which is not a send outcome.
+    """
+
+    claimed: bool
+    outcome: SendOutcome | None = None
+
+
+NOT_CLAIMED: Final = SendRunResult(claimed=False)
+
+
+def _release_claim(message: OutreachMessage) -> None:
+    """Clear the claim fields together (the table requires both or neither)."""
+    message.claimed_by = None
+    message.claimed_at = None
+
+
+def claim_message(db: Session, message_id: uuid.UUID, worker_id: str) -> bool:
+    """Phase 1: take one due `scheduled` row for this worker and commit the claim.
+
+    Args:
+        db: Open session; this function commits (or rolls back when it claims nothing).
+        message_id: The queue row to send.
+        worker_id: A label for this worker, stored in `claimed_by`.
+
+    Returns:
+        True when the row is now `sending` and owned by this worker.
+    """
+    current = now()
+    message = db.scalars(
+        select(OutreachMessage)
+        .where(
+            OutreachMessage.id == message_id,
+            OutreachMessage.status == OutreachMessageStatus.SCHEDULED,
+            OutreachMessage.scheduled_for <= current,
+        )
+        # SKIP LOCKED: a row another worker holds is not waited for, it is simply not ours.
+        .with_for_update(skip_locked=True)
+    ).one_or_none()
+    if message is None:
+        db.rollback()
+        return False
+    message.status = OutreachMessageStatus.SENDING
+    message.claimed_by = worker_id
+    message.claimed_at = current
+    db.commit()
+    return True
+
+
+def _cancel_open_siblings(db: Session, message: OutreachMessage) -> None:
+    """Cancel every other waiting step of the message's sequence (D-082: the sequence stops)."""
+    draft = db.get(EmailDraft, message.draft_id)
+    assert draft is not None  # CASCADE parent of the queue row
+    siblings = db.scalars(
+        select(OutreachMessage)
+        .join(EmailDraft, EmailDraft.id == OutreachMessage.draft_id)
+        .where(
+            EmailDraft.sequence_id == draft.sequence_id,
+            OutreachMessage.id != message.id,
+            OutreachMessage.status.in_(CANCELLABLE_STATUSES),
+        )
+        .with_for_update()
+    )
+    for sibling in siblings:
+        sibling.status = OutreachMessageStatus.CANCELLED
+        sibling.scheduled_for = None
+        sibling.next_retry_at = None
+        sibling.defer_reason = None
+
+
+def cancel_sequence(db: Session, message: OutreachMessage) -> None:
+    """Cancel this row and every other open step of its sequence."""
+    message.status = OutreachMessageStatus.CANCELLED
+    message.scheduled_for = None
+    message.next_retry_at = None
+    message.defer_reason = None
+    _release_claim(message)
+    _cancel_open_siblings(db, message)
+
+
+def _hold(message: OutreachMessage) -> None:
+    """Put the row back on hold with no slot; a resume re-plans it (D-015)."""
+    message.status = OutreachMessageStatus.HELD
+    message.scheduled_for = None
+    message.next_retry_at = None
+    message.defer_reason = None
+    _release_claim(message)
+
+
+def complete_campaign_if_done(db: Session, campaign: Campaign) -> bool:
+    """Mark a running campaign `completed` when none of its rows is waiting any more.
+
+    `sent`, `cancelled` and `failed` rows count as finished (decision 9). Flushes first so the
+    caller's pending status changes are part of the check.
+
+    Returns:
+        True when the campaign was completed by this call.
+    """
+    db.flush()
+    if campaign.status != CampaignStatus.RUNNING:
+        return False
+    waiting = db.scalar(
+        select(
+            exists().where(
+                OutreachMessage.campaign_id == campaign.id,
+                OutreachMessage.status.in_(OPEN_STATUSES),
+            )
+        )
+    )
+    if waiting:
+        return False
+    campaign.status = CampaignStatus.COMPLETED
+    return True
+
+
+def finalize_sent(
+    db: Session,
+    message: OutreachMessage,
+    campaign: Campaign,
+    sent_at: datetime,
+    started_at: datetime,
+) -> None:
+    """Record a successful send: `sent`, the attempt, the outbound touch, `last_contacted_at`.
+
+    The touch and `last_contacted_at` are what the contact limit, the minimum gap and the
+    cooling-off read, so they are written in the same transaction as the status (decision 9).
+    Also used by recovery.py when a crash left a stored copy behind.
+    """
+    record_success(db, message, started_at)
+    message.status = OutreachMessageStatus.SENT
+    message.sent_at = sent_at
+    message.defer_reason = None
+    message.next_retry_at = None
+    _release_claim(message)
+    db.add(
+        Touch(
+            person_id=message.person_id,
+            channel=TouchChannel.EMAIL,
+            direction=TouchDirection.OUTBOUND,
+            rep_id=campaign.owner_id,
+            status=TouchStatus.SENT,
+            occurred_at=sent_at,
+            campaign_id=campaign.id,
+            outreach_message_id=message.id,
+        )
+    )
+    person = db.get(Person, message.person_id)
+    assert person is not None  # CASCADE parent of the queue row
+    # Only ever forward: an older import date must not move the contact time back.
+    if person.last_contacted_at is None or person.last_contacted_at < sent_at:
+        person.last_contacted_at = sent_at
+    complete_campaign_if_done(db, campaign)
+
+
+def _stop_sequence_after_failure(db: Session, message: OutreachMessage, campaign: Campaign) -> None:
+    """A step used up its attempts: cancel the later steps, alert the rep, maybe finish."""
+    _cancel_open_siblings(db, message)
+    notify_failed_send(db, message)
+    complete_campaign_if_done(db, campaign)
+
+
+def _recipient_blocks(
+    db: Session,
+    message: OutreachMessage,
+    person: Person,
+    step: EmailStructureStep,
+    cooling_off_days: int,
+) -> bool:
+    """True when the recipient may no longer be emailed (the whole sequence is cancelled).
+
+    The address itself must still be a usable work address (D-072, D-096), and the person must
+    pass the one eligibility service, with the contact limit left to `enforce_limits` and
+    cooling-off ignored for follow-ups.
+    """
+    address = db.get(PersonEmail, message.person_email_id)
+    if address is None or address.type != EmailType.WORK or address.is_invalid:
+        return True
+    is_follow_up = step != EmailStructureStep.FIRST_EMAIL
+    ignored = FOLLOW_UP_IGNORED_REASONS if is_follow_up else RECHECK_IGNORED_REASONS
+    context = EligibilityContext(now=now(), cooling_off_days=cooling_off_days)
+    return not check_eligibility(db, person, context, ignore_reasons=ignored).eligible
+
+
+def _process_claimed(db: Session, message: OutreachMessage, started_at: datetime) -> SendRunResult:
+    """Phase 2 on a row this worker holds: recheck, deliver, write the result (no commit)."""
+    campaign = db.get(Campaign, message.campaign_id)
+    mailbox = db.get(Mailbox, message.mailbox_id)
+    draft = db.get(EmailDraft, message.draft_id)
+    person = db.get(Person, message.person_id)
+    # All are CASCADE or RESTRICT parents of the queue row, so they exist while it does.
+    assert campaign is not None
+    assert mailbox is not None
+    assert draft is not None
+    assert person is not None
+
+    if campaign.status == CampaignStatus.PAUSED or not mailbox.is_active:
+        _hold(message)
+        return SendRunResult(claimed=True)
+    if campaign.status != CampaignStatus.RUNNING:
+        cancel_sequence(db, message)
+        complete_campaign_if_done(db, campaign)
+        return SendRunResult(claimed=True, outcome=SendOutcome.CANCELLED)
+
+    limits = read_sending_limits(db)
+    if _recipient_blocks(db, message, person, draft.step, limits.cooling_off_days):
+        cancel_sequence(db, message)
+        complete_campaign_if_done(db, campaign)
+        return SendRunResult(claimed=True, outcome=SendOutcome.CANCELLED)
+
+    default_zone = load_zone(read_default_timezone(db))
+    zone = resolve_zone(person.timezone, person.country, default_zone).zone
+    verdict = enforce_limits(
+        db, message, person, limits, default_zone, zone, now(), exclude_message_id=message.id
+    )
+    if not verdict.allowed:
+        message.status = OutreachMessageStatus.DEFERRED
+        message.defer_reason = str(verdict.reason)
+        message.next_retry_at = verdict.retry_at
+        message.scheduled_for = None
+        _release_claim(message)
+        return SendRunResult(claimed=True, outcome=SendOutcome.DEFERRED)
+
+    return _deliver(db, message, campaign, started_at)
+
+
+def _deliver(
+    db: Session, message: OutreachMessage, campaign: Campaign, started_at: datetime
+) -> SendRunResult:
+    """Hand the email to the sender and record the outcome of the attempt."""
+    result: SendResult | None = None
+    try:
+        # A savepoint: if delivery fails half way, its writes (thread, copy) roll back and the
+        # attempt is recorded cleanly in the outer transaction.
+        with db.begin_nested():
+            result = deliver_message(db, message)
+    except EmailNotReadyError:
+        # Not a sender failure and retrying cannot fix it (decision 6b): fail at once.
+        outcome = fail_immediately(db, message, EMAIL_NOT_READY, started_at)
+    except Exception as error:  # noqa: BLE001 - the Sender contract: any sender error is retryable
+        outcome = record_failure(db, message, error_class_of(error), started_at)
+    else:
+        finalize_sent(db, message, campaign, result.sent_at, started_at)
+        return SendRunResult(claimed=True, outcome=SendOutcome.SENT)
+    if outcome == SendOutcome.FAILED:
+        _stop_sequence_after_failure(db, message, campaign)
+    return SendRunResult(claimed=True, outcome=outcome)
+
+
+def send_message(db: Session, message_id: uuid.UUID, worker_id: str) -> SendRunResult:
+    """Send one `scheduled` message: claim it, recheck, deliver, record, commit.
+
+    Safe to call twice for the same row and from two workers: only the one that claims the row
+    does anything, and a repeat after a crash finds the stored copy (the mock sender is
+    idempotent per queue row).
+
+    Args:
+        db: Open session; this function owns the transactions and commits.
+        message_id: The queue row to send.
+        worker_id: Label of this worker, stored in `claimed_by`.
+
+    Returns:
+        What happened. `claimed` is False when the row was not due or another worker had it.
+    """
+    # The worker has its own process clock: copy the admin's saved test-clock offset first.
+    refresh_offset(db)
+    if not claim_message(db, message_id, worker_id):
+        return NOT_CLAIMED
+    started_at = now()
+    message = db.scalars(
+        select(OutreachMessage)
+        .where(
+            and_(
+                OutreachMessage.id == message_id,
+                OutreachMessage.status == OutreachMessageStatus.SENDING,
+                OutreachMessage.claimed_by == worker_id,
+            )
+        )
+        .with_for_update()
+    ).one_or_none()
+    if message is None:
+        # Recovery reset the row between the two phases; whoever owns it now is not us.
+        db.rollback()
+        return NOT_CLAIMED
+    try:
+        run = _process_claimed(db, message, started_at)
+    except Exception:
+        # A bug or a lost connection: undo this phase; the row stays `sending` and recovery.py
+        # resets it after the timeout, so nothing is lost and nothing is sent twice.
+        db.rollback()
+        raise
+    db.commit()
+    logger.info("send_message: outcome=%s", run.outcome)
+    return run

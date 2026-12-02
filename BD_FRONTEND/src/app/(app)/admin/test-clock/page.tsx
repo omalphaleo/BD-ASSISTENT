@@ -1,11 +1,17 @@
 /**
- * Empty shell for the Test clock admin screen (task M5-A0).
+ * The Test clock admin screen (shell from task M5-A0, filled in task M5-A9).
  *
- * Needed so the route and its menu entry exist now; the clock controls arrive in M5-A9.
+ * Needed so an admin can move application time forward for demos and reset it. Holds no logic;
+ * the panel and the server do the work.
  */
-import PlaceholderPage from "@/components/PlaceholderPage";
+import TestClockPanel from "@/components/admin/sending/TestClockPanel";
 
-/** Renders the placeholder for Test clock. */
+/** Renders the test-clock controls. */
 export default function TestClockPage() {
-  return <PlaceholderPage title="Test clock" availability="The test clock arrives in M5." />;
+  return (
+    <section>
+      <h1>Test clock</h1>
+      <TestClockPanel />
+    </section>
+  );
 }
