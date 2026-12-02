@@ -4,12 +4,63 @@
  * the app's theme variables (--bg, --fg, --muted, --border, --accent, --error), so light and dark
  * mode follow the rest of the app. Semantic tints (ok, warn, info) are mixed from a few base
  * colours with color-mix, so they stay readable in both themes.
+ *
+ * Look (T-190): quiet enterprise style. White cards with a hairline border and at most the
+ * smallest shared shadow, sentence-case table headers, regular-weight labels, soft accent
+ * tints, and the shared design tokens (--radius-card, --radius-control, --border-subtle)
+ * instead of local values.
  */
 .page {
-  --surface: color-mix(in srgb, var(--fg) 3%, var(--bg));
+  --surface: color-mix(in srgb, var(--fg) 4%, var(--bg-surface));
   --surface-hover: color-mix(in srgb, var(--fg) 6%, var(--bg));
-  --radius: 10px;
+  --radius: var(--radius-card);
+  /*
+   * T-200: the page sits on a slightly deeper "stage" so white cards stand out from it, and every
+   * card shares one firmer edge and one soft two-layer shadow. All mixed from theme variables, so
+   * light and dark mode both follow.
+   */
+  --stage: color-mix(in srgb, var(--fg) 5%, var(--bg));
+  /* T-210: helper text was too faint; light mode overrides it with the sage token below (T-216). */
+  --muted: color-mix(in srgb, var(--fg) 72%, var(--bg));
+  --edge: color-mix(in srgb, var(--border-strong) 60%, var(--border-subtle));
+  --card-shadow:
+    0 1px 2px color-mix(in srgb, var(--fg) 7%, transparent),
+    0 2px 8px color-mix(in srgb, var(--fg) 4%, transparent);
+  padding: 12px 24px;
+  background: var(--stage);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
   display: block;
+  /*
+   * The shell's 1200px cap is lifted for this page (`data-fullwidth`, see
+   * `.app-main:has([data-fullwidth])` in globals.css), and the card is capped at 1650px and
+   * centred instead (T-214): about 135px less than a 1920px screen on each side. On smaller
+   * screens the shell's 24px side padding is the only margin, so nothing is squeezed. The
+   * results column is minmax(0, 1fr) and the table scrolls inside its card, so the page itself
+   * never scrolls sideways.
+   */
+  max-width: 1650px;
+  margin-inline: auto;
+}
+
+/*
+ * Sage theme (T-216), light mode only (the dark theme keeps its earlier look): the page area is
+ * the sage page colour itself, so the cards stand out on it with the shared white edge, shadow,
+ * table header tint and selected-row colour from globals.css.
+ */
+:global(:root:not([data-theme="dark"])) .page {
+  --stage: var(--bg-primary);
+  --surface: var(--bg-muted);
+  --edge: var(--card-border);
+  --card-shadow: var(--shadow-sm);
+  --muted: var(--text-secondary);
+  border: 0;
+  /* T-218: the sage page has no card edge, so the heading sits 12px under the navbar and the pager 12px above the window bottom (the shell supplies those 12px). */
+  padding-block: 0;
+}
+
+:global(:root:not([data-theme="dark"])) .table th {
+  font-weight: 500;
 }
 
 /* ---------- header ---------- */
@@ -19,24 +70,26 @@
   align-items: center;
   justify-content: space-between;
   gap: 4px 16px;
-  margin-bottom: 16px;
+  margin-bottom: 12px; /* T-218: was 24px */
 }
 
 .title {
   margin: 0;
-  font-size: 1.6rem;
-  letter-spacing: -0.01em;
+  font-size: var(--text-xl);
+  font-weight: 600;
+  letter-spacing: -0.015em;
 }
 
 .subtitle {
   margin: 4px 0 0;
   color: var(--muted);
-  font-size: 0.92rem;
+  font-size: var(--text-sm);
 }
 
 .total {
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
 }
 
 /* "N leads match" and Export CSV on one row, right side of the page header. */
@@ -50,13 +103,33 @@
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 20px;
+  gap: 24px;
   align-items: start;
 }
 
 @media (min-width: 1000px) {
   .layout {
-    grid-template-columns: 300px minmax(0, 1fr);
+    grid-template-columns: 340px minmax(0, 1fr);
+    /*
+     * T-214: the card itself fills the window under the navbar (header height plus the shell's
+     * 24px top and bottom padding), so there is no gap below it. Its header keeps its height and
+     * this row takes everything left; the sidebar and the table scroll inside it, so the page
+     * never scrolls. The floor keeps a usable list in very short windows.
+     */
+    flex: 1 1 0;
+    min-height: 0;
+    align-items: stretch;
+  }
+
+  .page {
+    display: flex;
+    flex-direction: column;
+    /* T-218: the shell's top and bottom padding is 12px on this page (24px together). */
+    height: max(560px, calc(100dvh - var(--header-height) - 24px));
+  }
+
+  .page > .header {
+    flex: none;
   }
 }
 
@@ -68,15 +141,64 @@
 .sidebar {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 24px; /* clear air between the Search, Saved segments and Filters cards (T-196) */
   min-width: 0;
+}
+
+/* On wide screens the sidebar scrolls on its own, independent of the results table (T-207). */
+@media (min-width: 1000px) {
+  .sidebar {
+    gap: 10px;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 4px; /* keeps the card shadows clear of the scrollbar */
+  }
 }
 
 .results {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
+}
+
+/* The chips, selection bar, notices and pager keep their height; only the table window flexes. */
+@media (min-width: 1000px) {
+  .results {
+    min-height: 0;
+  }
+
+  .results > * {
+    flex: 0 0 auto;
+  }
+
+  .results > .tableWrap,
+.sidebar {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--fg) 28%, transparent) transparent;
+}
+
+.tableWrap::-webkit-scrollbar,
+.sidebar::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.tableWrap::-webkit-scrollbar-thumb,
+.sidebar::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--fg) 28%, transparent);
+  border-radius: 999px;
+}
+
+.tableWrap::-webkit-scrollbar-track,
+.sidebar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.tableWrap {
+    flex: 1 1 0;
+    min-height: 0;
+  }
 }
 
 /* ---------- filter panel ---------- */
@@ -86,14 +208,50 @@
   flex: none;
   height: auto;
   background: var(--bg-surface);
-  border: 1px solid var(--border);
+  border: var(--card-border-width) solid var(--edge);
   border-radius: var(--radius);
+  box-shadow: var(--card-shadow);
 }
 
+/* The "Filters" heading is a button that folds the whole panel (T-192). */
 .panelHead {
-  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 12px;
+  font: inherit;
+  font-size: var(--text-sm);
   font-weight: 600;
-  border-bottom: 1px solid var(--border);
+  color: var(--text-primary);
+  text-align: left;
+  /* A faint tint makes each card title read as a header band, apart from the card body. */
+  background: var(--surface);
+  border: 0;
+  border-bottom: 1px solid var(--edge);
+  border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
+  cursor: pointer;
+}
+
+/* The "Saved segments" title is a plain div, not a button, so it gets no pointer. */
+div.panelHead {
+  cursor: default;
+}
+
+button.panelHead:hover {
+  background: var(--bg-hover);
+}
+
+.panelHead:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* Folded: no divider, and the button rounds all four corners of the card. */
+.panelHeadClosed {
+  border-bottom: 0;
+  border-radius: calc(var(--radius) - 1px);
 }
 
 .panelBody {
@@ -114,7 +272,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 14px 16px;
+  padding: 12px;
 }
 
 .stack {
@@ -132,6 +290,30 @@
   font-size: 0.85rem;
 }
 
+/* A heading that folds its list: label and chevron on one line, no button chrome. */
+.groupToggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 0;
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-primary);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.groupToggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .cardBody ul {
   display: flex;
   flex-direction: column;
@@ -144,9 +326,9 @@
   flex-direction: column;
   gap: 8px;
   padding: 10px 12px;
-  background: var(--bg-elevated);
+  background: var(--surface);
   border: 1px solid var(--border-subtle);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
 }
 
 .segmentTop {
@@ -262,18 +444,42 @@
   cursor: not-allowed;
 }
 
-.panelFooter {
+/* The filter form stacks its cards (Filters, Prospects) with the same gap as the sidebar (T-197). */
+.filterForm {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+/* Apply filters and Clear all sit under both cards and apply to the whole form; no box of their own. */
+.actions {
   display: flex;
   gap: 8px;
-  padding: 12px 14px;
-  background: var(--surface);
-  border-top: 1px solid var(--border);
-  /* The panel no longer clips its corners, so the footer rounds its own. */
-  border-radius: 0 0 var(--radius) var(--radius);
+}
+
+/*
+ * T-207: on wide screens the sidebar is a window-high box that scrolls on its own, so the page
+ * never needs scrolling to reach the buttons. margin-top:auto puts them at the bottom when the
+ * cards are short; sticky keeps them in view at the bottom when the cards are taller than the
+ * window. The stage colour hides the cards that scroll under them.
+ */
+@media (min-width: 1000px) {
+  .filterForm {
+    flex: 1 0 auto;
+  }
+
+  .actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    margin-top: auto;
+    padding: 12px 0 4px;
+    background: var(--stage);
+  }
 }
 
 .section {
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .section:last-child {
@@ -286,11 +492,11 @@
   justify-content: space-between;
   gap: 8px;
   width: 100%;
-  padding: 11px 14px;
+  padding: 12px 16px;
   font: inherit;
-  font-weight: 600;
-  font-size: 0.92rem;
-  color: var(--fg);
+  font-weight: 500;
+  font-size: var(--text-sm);
+  color: var(--text-primary);
   text-align: left;
   background: transparent;
   border: 0;
@@ -311,12 +517,13 @@
 }
 
 .chevron {
+  flex: none;
   color: var(--muted);
-  font-size: 0.75rem;
   transition: transform 0.15s ease;
 }
 
-.chevronOpen {
+.chevronOpen,
+.chevronDown {
   transform: rotate(90deg);
 }
 
@@ -325,17 +532,17 @@
   min-width: 20px;
   margin-left: 8px;
   padding: 0 7px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   line-height: 20px;
   text-align: center;
-  color: var(--accent-fg);
-  background: var(--accent);
-  border-radius: 999px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: var(--radius-pill);
 }
 
 .sectionBody {
-  padding: 0 14px 14px;
+  padding: 0 12px 12px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -345,58 +552,100 @@
 .input,
 .select {
   width: 100%;
-  padding: 8px 10px;
+  min-height: var(--field-height);
+  padding: var(--field-padding);
   font: inherit;
-  font-size: 0.9rem;
-  color: var(--fg);
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  font-size: var(--field-font-size);
+  color: var(--text-primary);
+  background: var(--input-bg);
+  border: var(--field-border-width) solid var(--input-border);
+  border-top-width: var(--field-border-top-width);
+  border-radius: var(--field-radius);
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
 }
 
+/* A soft ring instead of a heavy outline: still clearly visible for keyboard users. */
 .searchInput:focus-visible,
 .input:focus-visible,
 .select:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-  border-color: var(--accent);
+  outline: none;
+  background-color: var(--input-focus-bg);
+  border: 3px solid var(--focus-ring);
 }
 
+/* The scrolling list sits in a hairline box so it reads as one control under its search field. */
 .optionList {
   display: flex;
   flex-direction: column;
+  gap: 1px;
   max-height: 220px;
   overflow-y: auto;
-  margin: 0 -4px;
-  padding: 0 4px 6px;
+  padding: 4px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+}
+
+/* "2 selected" on the left, a quiet Clear on the right, for the open section only. */
+.sectionMeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.textButton {
+  padding: 2px 4px;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--accent);
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.textButton:hover {
+  text-decoration: underline;
+}
+
+.textButton:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .option {
   display: flex;
   align-items: center;
   gap: 9px;
-  padding: 5px 6px;
-  font-size: 0.9rem;
+  padding: 6px 8px;
+  font-size: var(--text-sm);
   border-radius: 6px;
   cursor: pointer;
 }
 
 .option:hover {
-  background: var(--surface-hover);
+  background: var(--bg-hover);
 }
 
+/* A ticked option stays visibly selected without any colour fill beyond a soft tint. */
+.option:has(input:checked) {
+  font-weight: 500;
+  background: var(--accent-soft);
+}
+
+/* Size and border come from the shared checkbox rule in globals.css (T-217). */
 .option input {
   flex: none;
-  width: 16px;
-  height: 16px;
-  margin: 0;
-  accent-color: var(--accent);
 }
 
 .hint {
   margin: 0;
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
 }
 
 .fieldRow {
@@ -409,7 +658,8 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
   color: var(--muted);
 }
 
@@ -441,12 +691,14 @@
 /* ---------- buttons ---------- */
 .primary,
 .secondary {
-  padding: 8px 14px;
+  min-height: var(--field-height);
+  padding: 7px 14px;
   font: inherit;
-  font-size: 0.9rem;
-  font-weight: 600;
-  border-radius: 8px;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  border-radius: var(--radius-control);
   cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
 }
 
 .primary {
@@ -457,22 +709,26 @@
 }
 
 .primary:hover:not(:disabled) {
-  filter: brightness(1.08);
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
 }
 
 .secondary {
-  color: var(--fg);
-  background: transparent;
-  border: 1px solid var(--border);
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
 }
 
 .secondary:hover:not(:disabled) {
-  background: var(--surface-hover);
+  background: var(--bg-hover);
 }
 
+/* Clearly inactive, not just faded: grey text on a flat grey fill (T-210). */
 .primary:disabled,
 .secondary:disabled {
-  opacity: 0.55;
+  color: var(--text-disabled);
+  background: var(--surface);
+  border-color: var(--border-subtle);
   cursor: not-allowed;
 }
 
@@ -498,16 +754,17 @@
   gap: 6px;
   padding: 3px 10px;
   font: inherit;
-  font-size: 0.82rem;
-  color: var(--fg);
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
-  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+  border-radius: var(--radius-pill);
   cursor: pointer;
 }
 
 .chip:hover {
-  background: color-mix(in srgb, var(--accent) 24%, transparent);
+  background: color-mix(in srgb, var(--accent) 16%, var(--bg-surface));
 }
 
 .chipRemove {
@@ -521,57 +778,60 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
-  padding: 10px 14px;
-  background: var(--surface);
-  border: 1px solid var(--border);
+  padding: 10px 16px;
+  background: var(--bg-surface);
+  border: var(--card-border-width) solid var(--edge);
   border-radius: var(--radius);
+  box-shadow: var(--card-shadow);
 }
 
 .selectionBarActive {
-  background: color-mix(in srgb, var(--accent) 10%, var(--bg));
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--edge));
 }
 
 .selectionText {
   flex: 1;
   min-width: 160px;
-  font-size: 0.92rem;
-  font-weight: 600;
+  font-size: var(--text-sm);
+  font-weight: 500;
 }
 
 /* ---------- results table ---------- */
 .tableWrap {
-  overflow-x: auto;
-  border: 1px solid var(--border);
+  /* Both directions scroll inside the card: rows vertically (the header row stays), columns sideways. */
+  overflow: auto;
+  background: var(--bg-surface);
+  border: var(--card-border-width) solid var(--edge);
   border-radius: var(--radius);
+  box-shadow: var(--card-shadow);
 }
 
 .table {
   width: 100%;
   min-width: 860px;
   border-collapse: collapse;
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
 }
 
+/* Sentence-case headers read calmer than shouting uppercase ones. */
 .table th {
   position: sticky;
   top: 0;
-  padding: 10px 12px;
+  padding: 11px 14px;
   text-align: left;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   font-weight: 600;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
   white-space: nowrap;
   color: var(--muted);
   background: var(--surface);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--edge);
 }
 
 .table td {
-  padding: 10px 12px;
+  padding: 12px 14px;
   vertical-align: middle;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .table tbody tr:last-child td {
@@ -579,11 +839,12 @@
 }
 
 .table tbody tr:hover {
-  background: var(--surface-hover);
+  background: var(--bg-hover);
 }
 
-.rowSelected {
-  background: color-mix(in srgb, var(--accent) 8%, transparent);
+.rowSelected,
+.table tbody tr.rowSelected:hover {
+  background: var(--bg-selected);
 }
 
 /* Long text stays on one line and ends in an ellipsis; the full value is in the title tooltip. */
@@ -606,11 +867,9 @@
   width: 36px;
 }
 
+/* Size and border come from the shared checkbox rule in globals.css (T-217). */
 .checkCell input {
-  width: 16px;
-  height: 16px;
   margin: 0;
-  accent-color: var(--accent);
 }
 
 .sortButton {
@@ -644,7 +903,7 @@
 .subCell {
   display: block;
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
 }
 
 .dim {
@@ -661,13 +920,13 @@
 .badge {
   display: inline-block;
   padding: 1px 8px;
-  font-size: 0.75rem;
-  font-weight: 600;
+  font-size: var(--text-xs);
+  font-weight: 500;
   white-space: nowrap;
   color: var(--muted);
   background: var(--surface-hover);
-  border: 1px solid var(--border);
-  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
 }
 
 .badgeOk {
@@ -696,6 +955,8 @@
 
 /* ---------- pager and states ---------- */
 .pager {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -713,9 +974,10 @@
   padding: 36px 16px;
   text-align: center;
   color: var(--muted);
-  background: var(--surface);
-  border: 1px dashed var(--border);
+  background: var(--bg-surface);
+  border: var(--card-border-width) solid var(--edge);
   border-radius: var(--radius);
+  box-shadow: var(--card-shadow);
 }
 
 .notice {
@@ -724,8 +986,74 @@
   align-items: center;
   gap: 8px 12px;
   margin: 0;
-  padding: 10px 14px;
+  padding: 10px 16px;
   color: var(--error);
-  border: 1px solid var(--error);
+  background: var(--danger-soft);
+  border: 1px solid color-mix(in srgb, var(--error) 35%, transparent);
   border-radius: var(--radius);
+}
+
+/* The pager's count line matches the 14px body text (T-210). */
+.pager .total {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+/*
+ * Compact left panel (T-220). Only the fields, buttons and cards inside the sidebar are tightened
+ * so the four cards and Apply / Clear all fit a 768px-high window without scrolling; the shared
+ * 46px field styles (globals.css) and the results pane are untouched. The 2px borders and the
+ * heavier top edge (the recessed look) stay. The sidebar keeps overflow-y: auto only as a safety
+ * net: it shows no scrollbar while the content fits, and when Filter By is open and too tall only
+ * the cards scroll, because Apply / Clear all are sticky at the bottom (see .actions).
+ */
+.sidebar {
+  gap: 8px;
+}
+
+.sidebar .input,
+.sidebar .select,
+.sidebar .searchInput,
+.sidebar .primary,
+.sidebar .secondary {
+  min-height: 38px;
+  padding: 8px 12px;
+  font-size: var(--text-sm);
+}
+
+.sidebar .cardBody {
+  gap: 6px;
+  padding: 10px 12px;
+}
+
+.sidebar .stack {
+  gap: 4px;
+}
+
+.sidebar .panelHead {
+  padding: 8px 12px;
+}
+
+.sidebar .sectionButton {
+  padding: 8px 12px;
+}
+
+.sidebar .sectionBody {
+  padding: 0 12px 10px;
+}
+
+.sidebar .option {
+  padding: 3px 6px;
+}
+
+.sidebar .segmentCard {
+  padding: 8px 10px;
+}
+
+.sidebar .filterForm {
+  gap: 8px;
+}
+
+.sidebar .actions {
+  padding: 8px 0 2px;
 }

@@ -134,3 +134,6 @@ export function describeReleaseResult(released: boolean, issues: string[]): stri
   }
   return `Not released yet. Still to fix: ${issues.map(issueLabel).join("; ")}.`;
 }
+
+/** Window event sent after a quarantined row is saved, released or discarded (T-205). */
+export const QUARANTINE_CHANGED_EVENT = "quarantine-changed";

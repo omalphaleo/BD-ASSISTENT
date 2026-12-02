@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * One AI assist bar per card (voice or segment profile): pick the fields, describe, generate, undo.
+ * One AI assist bar per card (voice or segment profile): describe, tick the fields, generate, undo.
  *
  * Needed so the admin asks for several boxes in one go ("friendly, no jargon") and gets cohesive
  * text from a single AI call, instead of a button on every box. `useAiAssist` holds the state so
@@ -47,9 +47,9 @@ type Args = Readonly<{
 /** State and actions of one bar. Pass the result to `AiAssistBar` and to `aiTargetClass`. */
 export function useAiAssist({ section, fields, values, apply, context = {} }: Args) {
   const [open, setOpen] = useState(false);
-  const [selected, setSelected] = useState<ReadonlySet<string>>(
-    () => new Set(fields.map((field) => field.name)),
-  );
+  // Nothing is ticked at first (and again after each generation); Generate stays disabled
+  // until at least one box is ticked.
+  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
   const [instruction, setInstruction] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -100,6 +100,8 @@ export function useAiAssist({ section, fields, values, apply, context = {} }: Ar
     setPrevious(Object.fromEntries(Object.keys(generated).map((name) => [name, values[name] ?? ""])));
     apply(generated);
     setInstruction("");
+    // Every box starts unticked again, so the next generation needs a fresh choice.
+    setSelected(new Set());
   }
 
   function undo() {
@@ -131,6 +133,7 @@ export function useAiAssist({ section, fields, values, apply, context = {} }: Ar
 
 /** The collapsible bar: a "✨ AI assist" toggle, then prompt row, field pills and undo. */
 export default function AiAssistBar({ ai }: Readonly<{ ai: ReturnType<typeof useAiAssist> }>) {
+  const allSelected = ai.selected.size === ai.fields.length;
   function handleKey(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === "Enter") {
       // Enter must not submit the surrounding Save form.
@@ -141,7 +144,6 @@ export default function AiAssistBar({ ai }: Readonly<{ ai: ReturnType<typeof use
     }
   }
 
-  const allSelected = ai.selected.size === ai.fields.length;
   return (
     <div className="ai-bar">
       <div className="ai-bar-top">

@@ -1,7 +1,7 @@
 """Tests for the built-in content defaults and the idempotent seed (M4-A2, D-084, D-085, D-112).
 
 Needed because "restore default" and the editing screens depend on the voice, the three size
-profiles, the six industry profiles and the three structures existing with exactly the approved
+profiles, the seven industry profiles and the three structures existing with exactly the approved
 wording, and because the seed must never overwrite an admin's edits. Runs on a real PostgreSQL;
 all data is synthetic.
 """
@@ -46,13 +46,14 @@ def test_seed_creates_everything_with_version_one(db_session: Session) -> None:
         result.size_profiles_added,
         result.industry_profiles_added,
         result.structures_added,
-    ) == (1, 3, 6, 3)
+    ) == (1, 3, 6, 3)  # Retail already exists: migration 0021 created it
     assert _count(db_session, VoiceSetting) == 1
     assert _count(db_session, SizeProfile) == 3
-    assert _count(db_session, IndustryProfile) == 6
+    assert _count(db_session, IndustryProfile) == 7
     assert _count(db_session, EmailStructure) == 3
     versions = list(db_session.scalars(select(ConfigVersion)))
-    assert len(versions) == 4  # the voice and 3 structures; empty profiles get no version
+    # the voice, 3 structures and the 4 industries with default wording; empty profiles get none
+    assert len(versions) == 8
     assert {version.version_number for version in versions} == {1}
     assert all(version.created_by is None for version in versions)
 
@@ -73,19 +74,19 @@ def test_seed_twice_adds_nothing_and_keeps_admin_edits(db_session: Session) -> N
         second.structures_added,
     ) == (0, 0, 0, 0)
     assert db_session.scalars(select(VoiceSetting)).one().tone == "edited by an admin"
-    assert _count(db_session, ConfigVersion) == 4
+    assert _count(db_session, ConfigVersion) == 8
 
 
 def test_voice_default_holds_only_documented_wording(db_session: Session) -> None:
-    """Voice tone, differentiator and banned words are the documented ones; the rest is empty."""
+    """Voice company description, differentiator, tone and banned phrase are the fixed defaults."""
     seed_defaults(db_session)
 
     voice = db_session.scalars(select(VoiceSetting)).one()
 
-    assert voice.tone == "clear, practical, peer-to-peer"
+    assert voice.tone == "Clear, practical, peer-to-peer."
     assert "Salesforce expertise" in voice.differentiator
-    assert voice.banned_words == ["guarantee", "100%"]
-    assert voice.company_description == ""
+    assert voice.banned_words == ["guarantee 100%"]
+    assert voice.company_description.startswith("Alphaleo is a technology consulting")
 
 
 def test_size_bands_follow_d085_and_guidance_starts_empty(db_session: Session) -> None:

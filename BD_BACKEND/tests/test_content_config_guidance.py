@@ -48,7 +48,7 @@ def _size(db: Session, key: SizeProfileKey) -> SizeProfile:
         ("Information", IndustryProfileKey.IT_SERVICES),
         # Decision 3: consulting and marketing firms are not IT/Services.
         ("Professional, Scientific, and Technical Services", IndustryProfileKey.GENERAL),
-        ("Retail Trade", IndustryProfileKey.GENERAL),
+        ("Retail Trade", IndustryProfileKey.RETAIL),
         ("Unknown", IndustryProfileKey.GENERAL),
         (None, IndustryProfileKey.GENERAL),
     ],
@@ -56,12 +56,12 @@ def _size(db: Session, key: SizeProfileKey) -> SizeProfile:
 def test_industry_maps_to_a_profile_or_general(
     industry: str | None, expected: IndustryProfileKey
 ) -> None:
-    """Five NAICS sectors have a profile; everything else, Unknown and None use General."""
+    """Six NAICS sectors have a profile; everything else, Unknown and None use General."""
     assert pick_industry_key(industry) is expected
 
 
 def test_each_listed_industry_has_exactly_one_sector() -> None:
-    """The mapping covers the five named industries once each (General is only the fallback)."""
+    """The mapping covers the six named industries once each (General is only the fallback)."""
     assert sorted(INDUSTRY_PROFILE_BY_SECTOR.values()) == sorted(
         key for key in IndustryProfileKey if key is not IndustryProfileKey.GENERAL
     )
@@ -97,12 +97,13 @@ def test_tone_comes_from_the_most_specific_non_empty_layer(db_session: Session) 
     db_session.flush()
 
     both = resolve_profiles(db_session, "Health Care and Social Assistance", 50)
-    size_only = resolve_profiles(db_session, "Retail Trade", 50)  # General has an empty tone
-    voice_only = resolve_profiles(db_session, "Retail Trade", None)
+    hospitality = "Accommodation and Food Services"  # Hospitality has no tone of its own
+    size_only = resolve_profiles(db_session, hospitality, 50)
+    voice_only = resolve_profiles(db_session, hospitality, None)
 
     assert both.tone == "industry tone"
     assert size_only.tone == "size tone"
-    assert voice_only.tone == "clear, practical, peer-to-peer"
+    assert voice_only.tone == "Clear, practical, peer-to-peer."
 
 
 def test_text_fields_are_combined_industry_first(db_session: Session) -> None:
@@ -113,6 +114,7 @@ def test_text_fields_are_combined_industry_first(db_session: Session) -> None:
     industry.pain_points, size.pain_points = "industry pain", "size pain"
     industry.avoid, size.avoid = "industry avoid", "size avoid"
     industry.offerings = "industry offering"  # size left empty: only the industry text shows
+    industry.example_phrases = ""  # Manufacturing ships default phrases; clear them here
     db_session.flush()
 
     result = resolve_profiles(db_session, "Manufacturing", 5000)
@@ -136,7 +138,7 @@ def test_banned_words_and_voice_fields_always_come_from_the_voice(db_session: Se
     assert result.banned_words == ("guarantee", "act now")
     assert result.company_description == "We build Salesforce solutions."
     assert "Salesforce expertise" in result.differentiator
-    assert result.voice_tone == "clear, practical, peer-to-peer"
+    assert result.voice_tone == "Clear, practical, peer-to-peer."
 
 
 def test_summary_names_the_profiles_that_applied(db_session: Session) -> None:

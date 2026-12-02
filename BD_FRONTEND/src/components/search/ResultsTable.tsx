@@ -9,6 +9,7 @@
  * sideways inside its card on narrow screens instead of breaking the page layout.
  */
 import Link from "next/link";
+import { useEffect, useRef } from "react";
 
 import BadgeList from "@/components/search/BadgeList";
 import styles from "@/components/search/search.module.css";
@@ -42,6 +43,15 @@ export default function ResultsTable({
   onTogglePage: () => void;
   onSort: (field: SortField) => void;
 }>) {
+  // The table scrolls inside its own window (T-207); a new page, filter or sort starts at the top.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = scrollRef.current;
+    if (box) {
+      box.scrollTop = 0;
+      box.scrollLeft = 0;
+    }
+  }, [rows]);
   const allMatching = selection.kind === "all";
   const pageIds = rows.map((row) => row.person_id);
 
@@ -66,7 +76,7 @@ export default function ResultsTable({
   }
 
   return (
-    <div className={styles.tableWrap}>
+    <div className={styles.tableWrap} ref={scrollRef}>
       <table className={styles.table}>
         <caption className="visually-hidden">Leads matching the filters</caption>
         <thead>

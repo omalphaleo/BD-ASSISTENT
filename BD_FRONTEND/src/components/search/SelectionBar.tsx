@@ -11,11 +11,10 @@
 import styles from "@/components/search/search.module.css";
 import { selectedCount, type Selection } from "@/lib/search/selection";
 
-/** Renders the count, the select-all-matching and clear buttons, and the campaign button. */
+/** Renders the count, Clear selection, the campaign button and, at the far right, Select all. */
 export default function SelectionBar({
   selection,
   total,
-  pageFullySelected,
   onSelectAllMatching,
   onClear,
   onAddToCampaign,
@@ -23,7 +22,6 @@ export default function SelectionBar({
 }: Readonly<{
   selection: Selection;
   total: number;
-  pageFullySelected: boolean;
   onSelectAllMatching: () => void;
   onClear: () => void;
   onAddToCampaign: () => void;
@@ -31,7 +29,9 @@ export default function SelectionBar({
   canAddToCampaign: boolean;
 }>) {
   const count = selectedCount(selection, total);
-  const canWiden = selection.kind === "rows" && pageFullySelected && count < total;
+  // "Select all" is always offered (T-194): it selects every lead matching the applied filters,
+  // on every page, not only the rows shown. Nothing to select when there are no matches.
+  const canSelectAll = selection.kind === "rows" && total > 0;
   return (
     <div
       className={`${styles.selectionBar} ${count > 0 ? styles.selectionBarActive : ""}`}
@@ -41,11 +41,6 @@ export default function SelectionBar({
         {count} selected
         {selection.kind === "all" ? " (every lead matching the filters)" : ""}
       </span>
-      {canWiden && (
-        <button className={styles.secondary} type="button" onClick={onSelectAllMatching}>
-          Select all {total} matching
-        </button>
-      )}
       {count > 0 && (
         <button className={styles.secondary} type="button" onClick={onClear}>
           Clear selection
@@ -63,6 +58,15 @@ export default function SelectionBar({
           Add to campaign
         </button>
       )}
+      <button
+        className={styles.secondary}
+        type="button"
+        disabled={!canSelectAll}
+        title={`Select all ${total} leads matching the current filters`}
+        onClick={onSelectAllMatching}
+      >
+        Select all
+      </button>
     </div>
   );
 }

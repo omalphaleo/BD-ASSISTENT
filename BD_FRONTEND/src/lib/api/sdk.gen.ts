@@ -866,7 +866,9 @@ export const getTimelinePeoplePersonIdTimelineGet = <ThrowOnError extends boolea
 /**
  * List Quarantine
  *
- * List quarantined rows, newest first. Any BD user sees every record (D-107).
+ * List quarantined rows, newest first, optionally only those of one import.
+ *
+ * Any BD user sees every record (D-107).
  */
 export const listQuarantineQuarantineGet = <ThrowOnError extends boolean = false>(options?: Options<ListQuarantineQuarantineGetData, ThrowOnError>): RequestResult<ListQuarantineQuarantineGetResponses, ListQuarantineQuarantineGetErrors, ThrowOnError> => (options?.client ?? client).get<ListQuarantineQuarantineGetResponses, ListQuarantineQuarantineGetErrors, ThrowOnError>({ url: '/quarantine', ...options });
 

@@ -86,6 +86,9 @@ test.describe("M3 demo journey", () => {
     // 2. Search and filter: the unique job title finds only the first lead.
     await page.goto("/leads");
     await expect(page.getByRole("heading", { name: "Leads", level: 1 })).toBeVisible();
+    // Job title is a foldable section inside the Filters panel: open both.
+    await page.getByRole("button", { name: "Filter By" }).click();
+    await page.getByRole("button", { name: /^Job title/ }).click();
     await page.getByRole("textbox", { name: /^Job title/ }).fill(title);
     await page.getByRole("button", { name: "Add job title" }).click();
     await page.getByRole("button", { name: "Apply filters" }).click();

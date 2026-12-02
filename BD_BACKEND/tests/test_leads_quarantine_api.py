@@ -167,6 +167,23 @@ def test_list_filters_by_status_and_issue_and_rejects_unknown_values(
     assert kept.id != gone.id
 
 
+def test_list_filters_by_import_id(db_session: Session, app: FastAPI) -> None:
+    """import_id keeps only the rows parked from that import; the total counts only them too."""
+    rep = make_user(db_session)
+    mine = _parked(db_session, rep)
+    _parked(db_session, rep)  # another import's row must not appear
+    client = _client(db_session, app, rep)
+    wanted = next(
+        item for item in client.get(BASE_URL).json()["items"] if item["id"] == str(mine.id)
+    )["import_file_id"]
+
+    body = client.get(BASE_URL, params={"import_id": wanted}).json()
+
+    assert body["total"] == 1
+    assert [item["id"] for item in body["items"]] == [str(mine.id)]
+    assert client.get(BASE_URL, params={"import_id": "not-a-uuid"}).status_code == 422
+
+
 def test_get_one_and_unknown_id(db_session: Session, app: FastAPI) -> None:
     """GET returns the record, and an unknown id gives a fixed 404 body."""
     rep = make_user(db_session)

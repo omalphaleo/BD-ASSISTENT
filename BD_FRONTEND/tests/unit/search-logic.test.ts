@@ -151,8 +151,8 @@ describe("format", () => {
 
   it("page count is at least 1 and rounds up", () => {
     expect(pageCount(0)).toBe(1);
-    expect(pageCount(50)).toBe(1);
-    expect(pageCount(51)).toBe(2);
+    expect(pageCount(100)).toBe(1);
+    expect(pageCount(101)).toBe(2);
   });
 
   it("failure messages cover no answer, 403, 422 and anything else", () => {

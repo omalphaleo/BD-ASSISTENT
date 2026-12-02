@@ -14,7 +14,11 @@ from sqlalchemy.orm import Session
 
 from app.ai import field_assist
 from app.ai.adapter import AiInvalidOutputError, AiProvider, AiUnavailableError, build_provider
-from app.ai.field_assist import SectionAssistRequest, SectionAssistResponse
+from app.ai.field_assist import (
+    SectionAssistRequest,
+    SectionAssistResponse,
+    UnclearInstructionError,
+)
 from app.config import get_settings
 from app.core.models import User
 from app.core.permissions import Permission, require_permission
@@ -24,6 +28,7 @@ router = APIRouter(prefix="/content", tags=["content"])
 
 # HTTP 502 and 503 as numbers: the status-name constants were renamed between Starlette versions.
 BAD_GATEWAY = 502
+BAD_REQUEST = 400
 SERVICE_UNAVAILABLE = 503
 AI_UNAVAILABLE_MESSAGE = "AI assist is unavailable right now. You can write the text yourself."
 AI_UNUSABLE_MESSAGE = "The AI answer could not be used. Try rephrasing your instruction."
@@ -67,6 +72,9 @@ def ai_assist_section(
     """
     try:
         return field_assist.assist_section(db, body, provider=provider, settings=get_settings())
+    except UnclearInstructionError as error:
+        # 400 with a fixed message: the screen shows it as is and leaves every box unchanged.
+        raise HTTPException(status_code=BAD_REQUEST, detail=str(error)) from error
     except AiUnavailableError as error:
         raise HTTPException(
             status_code=SERVICE_UNAVAILABLE, detail=AI_UNAVAILABLE_MESSAGE

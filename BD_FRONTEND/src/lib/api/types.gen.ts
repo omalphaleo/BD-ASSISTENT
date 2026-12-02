@@ -2109,7 +2109,7 @@ export type IndustryMappingResponse = {
  *
  * The industries with their own guidance, plus the General fallback (D-037, D-085).
  */
-export type IndustryProfileKey = 'manufacturing' | 'real_estate' | 'hospitality' | 'healthcare' | 'it_services' | 'general';
+export type IndustryProfileKey = 'manufacturing' | 'real_estate' | 'retail' | 'hospitality' | 'healthcare' | 'it_services' | 'general';
 
 /**
  * IndustryProfileListResponse
@@ -9084,6 +9084,12 @@ export type ListQuarantineQuarantineGetData = {
          * Only rows with this reason code
          */
         issue?: RowIssue | null;
+        /**
+         * Import Id
+         *
+         * Only rows parked from this import
+         */
+        import_id?: string | null;
         /**
          * Limit
          */

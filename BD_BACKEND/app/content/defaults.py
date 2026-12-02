@@ -58,10 +58,19 @@ class SizeProfileDefaults:
 
 @dataclass(frozen=True, slots=True)
 class IndustryProfileDefaults:
-    """One industry profile (or the General fallback) with empty guidance (D-085)."""
+    """One industry profile (or the General fallback) with its default guidance (D-085, T-203).
+
+    The five guidance texts default to empty; Manufacturing, Real Estate, Retail and General
+    carry the approved wording below, and "reset to default" returns to exactly these texts.
+    """
 
     key: IndustryProfileKey
     name: str
+    pain_points: str = ""
+    offerings: str = ""
+    tone: str = ""
+    avoid: str = ""
+    example_phrases: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,18 +96,27 @@ class StructureDefaults:
     sections: tuple[SectionDefaults, ...]
 
 
-# Every profile text field starts empty; only the voice below carries documented wording.
+# Size profiles and the industries without approved wording start empty.
 EMPTY_GUIDANCE = ""
 
+# Fixed company wording (T-201): seeded on first start and re-applied by "Restore default voice".
 DEFAULT_VOICE = VoiceDefaults(
-    company_description="",
-    # The D-038 candidate differentiators; the single lead-with message is pending leadership.
-    differentiator=(
-        "Salesforce expertise, customized solutions, integration capabilities and ongoing support."
+    company_description=(
+        "Alphaleo is a technology consulting and digital transformation company that helps "
+        "businesses modernise operations through Salesforce, CRM, AI, data engineering, cloud "
+        "solutions, and system integration. It provides end-to-end services, from business "
+        "consulting and technology strategy to implementation and managed services. The company "
+        "focuses on delivering scalable technology solutions that improve business efficiency, "
+        "customer experience, and growth."
     ),
-    tone="clear, practical, peer-to-peer",
-    # The two examples named in Q-CONTENT-09 check 6; the admin extends the list.
-    banned_words=("guarantee", "100%"),
+    differentiator=(
+        "Salesforce expertise, customised business solutions, seamless integration "
+        "capabilities, and ongoing technical support to ensure optimal performance and "
+        "scalability."
+    ),
+    tone="Clear, practical, peer-to-peer.",
+    # One banned phrase, matched as a whole phrase by the banned-words validator.
+    banned_words=("guarantee 100%",),
 )
 
 DEFAULT_SIZE_PROFILES: tuple[SizeProfileDefaults, ...] = (
@@ -107,13 +125,111 @@ DEFAULT_SIZE_PROFILES: tuple[SizeProfileDefaults, ...] = (
     SizeProfileDefaults(SizeProfileKey.ENTERPRISE, "Enterprise", 1001, None),
 )
 
+_SEMI_FORMAL_TONE = (
+    "Professional, polite, and consultative. Semi-formal, concise, with a soft call to action."
+)
+_FRIENDLY_TONE = (
+    "Professional, friendly, and consultative. Semi-formal, concise, with a soft call to action."
+)
+_AVOID_WITH_FEATURE_LISTS = (
+    "Pushy language, Salesforce jargon, guaranteed results or ROI claims, long feature lists, "
+    "mentioning competitors."
+)
+
+# Example phrases are one per line, as the AI assist guide for the box asks.
 DEFAULT_INDUSTRY_PROFILES: tuple[IndustryProfileDefaults, ...] = (
-    IndustryProfileDefaults(IndustryProfileKey.MANUFACTURING, "Manufacturing"),
-    IndustryProfileDefaults(IndustryProfileKey.REAL_ESTATE, "Real Estate"),
+    IndustryProfileDefaults(
+        IndustryProfileKey.MANUFACTURING,
+        "Manufacturing",
+        pain_points=(
+            "Leads, RFQs, and enquiries scattered across teams; no pipeline visibility or "
+            "reliable forecasting; manual follow-ups and approvals; disconnected ERP systems."
+        ),
+        offerings=(
+            "Salesforce CRM for leads, RFQs, and opportunities; pipeline visibility and "
+            "forecasting; workflow automation; real-time dashboards; ERP integration."
+        ),
+        tone=_SEMI_FORMAL_TONE,
+        avoid=(
+            "Pushy language, Salesforce jargon, guaranteed results or ROI claims, implying ERP "
+            "replacement, mentioning competitors."
+        ),
+        example_phrases=(
+            "Are you getting full visibility into your manufacturing sales pipeline?\n"
+            "Salesforce can help bring these processes into one platform.\n"
+            "Would you be open to a brief 15-minute discovery discussion next week?"
+        ),
+    ),
+    IndustryProfileDefaults(
+        IndustryProfileKey.REAL_ESTATE,
+        "Real Estate",
+        pain_points=(
+            "Property inquiries and leads scattered across channels; poor tracking of buyer "
+            "journeys, brokers, and inventory; slow follow-ups; limited visibility into "
+            "bookings and team performance."
+        ),
+        offerings=(
+            "Salesforce CRM for inquiries, leads, and buyer journeys; centralized customer, "
+            "broker, and project management; pipeline and bookings visibility; automated "
+            "reminders and lead assignment; reporting and insights."
+        ),
+        tone=_FRIENDLY_TONE,
+        avoid=_AVOID_WITH_FEATURE_LISTS,
+        example_phrases=(
+            "Exploring Salesforce CRM for your real estate business.\n"
+            "Streamline sales and customer management using Salesforce CRM.\n"
+            "Respond faster and close deals more efficiently.\n"
+            "Happy to schedule a quick 15-minute discussion to understand your current process."
+        ),
+    ),
+    IndustryProfileDefaults(
+        IndustryProfileKey.RETAIL,
+        "Retail",
+        pain_points=(
+            "Fragmented customer data; manual order tracking; limited inventory visibility; "
+            "delayed follow-ups; poor coordination across sales, operations, and supply chain."
+        ),
+        offerings=(
+            "Salesforce for end-to-end visibility (lead, order, inventory, delivery); "
+            "centralized customer, vendor, and partner data; inventory and order management; "
+            "automated follow-ups and approvals; real-time sales and store dashboards; "
+            "scalability across locations and channels."
+        ),
+        tone=_FRIENDLY_TONE,
+        avoid=_AVOID_WITH_FEATURE_LISTS,
+        example_phrases=(
+            "Still exploring ways to improve sales visibility?\n"
+            "Streamline sales operations, improve inventory visibility, and enhance customer "
+            "experience.\n"
+            "Bring everything into one centralized platform.\n"
+            "I'd love to understand how you're currently managing your sales and operations.\n"
+            "Would you be open to a quick 15-20 minute conversation next week?"
+        ),
+    ),
     IndustryProfileDefaults(IndustryProfileKey.HOSPITALITY, "Hospitality"),
     IndustryProfileDefaults(IndustryProfileKey.HEALTHCARE, "Healthcare"),
     IndustryProfileDefaults(IndustryProfileKey.IT_SERVICES, "IT/Services"),
-    IndustryProfileDefaults(IndustryProfileKey.GENERAL, "General"),
+    IndustryProfileDefaults(
+        IndustryProfileKey.GENERAL,
+        "General",
+        pain_points=(
+            "Scattered data; manual tracking; limited visibility into sales activities; missed "
+            "follow-ups."
+        ),
+        offerings=(
+            "Salesforce for end-to-end sales cycle visibility; unified customer, partner, and "
+            "internal data; automated follow-ups and processes; real-time pipeline and "
+            "performance tracking; scalable setup for growth."
+        ),
+        tone=_SEMI_FORMAL_TONE,
+        avoid=_AVOID_WITH_FEATURE_LISTS,
+        example_phrases=(
+            "Improving sales visibility and 360° customer experience with Salesforce.\n"
+            "Improve sales visibility, process efficiency, and team coordination.\n"
+            "I'd be glad to understand how you're currently managing your sales and operations.\n"
+            "Would you be open to a quick 15-20 minute conversation?"
+        ),
+    ),
 )
 
 _GREETING_TEXT = f"Hi {FIRST_NAME_TOKEN},"

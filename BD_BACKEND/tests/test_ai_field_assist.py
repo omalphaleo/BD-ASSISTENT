@@ -20,7 +20,12 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.ai.fake import FakeProvider, server_error
-from app.ai.field_assist import DEFAULT_FIELD_ASSIST_MODEL, MAX_FIELD_LENGTH
+from app.ai.field_assist import (
+    DEFAULT_FIELD_ASSIST_MODEL,
+    MAX_FIELD_LENGTH,
+    UNCLEAR_INSTRUCTION_MESSAGE,
+    check_instruction,
+)
 from app.ai.field_assist_api import get_ai_provider
 from app.config import get_settings
 from app.core import services
@@ -144,7 +149,7 @@ def test_voice_section_accepts_banned_words(db_session: Session, app: FastAPI) -
     _use_provider(app, FakeProvider([{"tone": "Warm.", "banned_words": "guarantee\n100%"}]))
     body = {
         "section": "voice",
-        "instruction": "friendly",
+        "instruction": "friendly and warm tone",
         "target_fields": ["tone", "banned_words"],
         "current_values": {},
         "context": {},
@@ -253,3 +258,31 @@ def test_bad_requests_are_422(db_session: Session, app: FastAPI, change: dict[st
 
     assert response.status_code == 422
     assert provider.calls == []
+
+
+@pytest.mark.parametrize(
+    "instruction",
+    ["dgejoirhhej", "hello", "Hi there", "asdf qwrtp", "make it better", "aaaaaa bbbbbb"],
+)
+def test_unclear_instruction_is_declined_without_calling_the_ai(
+    db_session: Session, app: FastAPI, instruction: str
+) -> None:
+    """Gibberish, a greeting or a vague wish: 400 with the fixed message and no AI call."""
+    provider = FakeProvider([{"pain_points": "should never be used"}])
+    _use_provider(app, provider)
+    client = _admin_client(db_session, app)
+
+    response = client.post(URL, json={**BODY, "instruction": instruction})
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == UNCLEAR_INSTRUCTION_MESSAGE
+    assert provider.calls == []
+
+
+@pytest.mark.parametrize(
+    "instruction",
+    ["Focus on slow month-end close", "friendly tone for retailers", "mention ERP integration"],
+)
+def test_clear_instruction_passes_the_check(instruction: str) -> None:
+    """A real wish with at least two meaningful words is accepted."""
+    check_instruction(instruction)

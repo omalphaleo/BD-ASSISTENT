@@ -209,6 +209,7 @@ def list_items(
     *,
     status: QuarantineStatus | None = QuarantineStatus.OPEN,
     issue: RowIssue | None = None,
+    import_id: uuid.UUID | None = None,
     limit: int = 50,
     offset: int = 0,
 ) -> tuple[list[QuarantineItem], int]:
@@ -219,6 +220,7 @@ def list_items(
     Args:
         status: Only this status; None lists every status.
         issue: Only records that carry this reason code.
+        import_id: Only records parked from this import (the report's Quarantined card).
         limit: Page size.
         offset: Records to skip.
 
@@ -230,7 +232,18 @@ def list_items(
         filters.append(QuarantineRecord.status == status)
     if issue is not None:
         filters.append(QuarantineRecord.issues.contains([issue.value]))
-    total = db.scalar(select(func.count()).select_from(QuarantineRecord).where(*filters)) or 0
+    if import_id is not None:
+        filters.append(RawRow.import_file_id == import_id)
+    # The raw row is joined for the count too, because the import filter lives on it.
+    total = (
+        db.scalar(
+            select(func.count())
+            .select_from(QuarantineRecord)
+            .outerjoin(RawRow, RawRow.id == QuarantineRecord.raw_row_id)
+            .where(*filters)
+        )
+        or 0
+    )
     rows = db.execute(
         _item_query()
         .where(*filters)

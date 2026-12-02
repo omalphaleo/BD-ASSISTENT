@@ -3009,6 +3009,305 @@ Status update: Completed (2026-12-01)
 - Status update (2026-12-01): Completed.
 - Status: Completed
 
+## T-187: Renumber migration 0018_sequence_guidance to 0019 and update my references (2026-12-01)
+- Prompt: "In BD_BACKEND/migrations/versions/0019_sequence_guidance.py change the four id lines: docstring "Revision ID: 0018" becomes "Revision ID: 0019", "Revises: 0017" becomes "Revises: 0018", and in the code revision = "0018" becomes revision = "0019" and down_revision = "0017" becomes down_revision = "0018". Then update every reference that is mine from 0018 to 0019: the comment in app/campaigns/models.py, tests/test_campaign_sequences_migration.py (its round trip must downgrade to 0018, not 0017), database.md, FILE_STRUCTURE.md, filedescription.md and milestone/m4.md. Never edit or rename A's 0018_widen_company_naics_sic.py, and leave A's mentions of 0018 alone. Run git grep for "sequence_guidance" and show me every hit, and run the grep for the ids in that file. Don't commit."
+- Summary: Renumbered 0018_sequence_guidance to 0019 (revision 0019, down_revision 0018) in the migration, models.py comments, the migration round-trip test (now downgrades to 0018), database.md, FILE_STRUCTURE.md (also lists A's 0018, next planned 0020+), filedescription.md and milestone/m4.md. A's 0018 file and mentions untouched. Not run: pytest/alembic. Nothing committed.
+- Status update (2026-12-01): Completed.
+- Status: Completed
+
+## T-188: Same renumbering prompt as T-187, sent again (2026-12-01)
+- Prompt: "[Repeat of the T-187 prompt: renumber 0018_sequence_guidance to 0019, update my references, never touch A's 0018, run git grep for sequence_guidance and the id grep, don't commit.]"
+- Summary: The work was already done under T-187; re-ran the greps and confirmed the migration reads 0019/0018 and no further edits were needed. Nothing committed.
+- Status update (2026-12-01): Completed.
+- Status: Completed
+
+## T-189: Remove six Leads filters and modernize the Leads tab UI (2026-12-01)
+- Prompt: "In the Leads tab, remove only these six filters: **Existing customer, In conversation, Partner, Competitor, Qualified, and Handed off to sales.** Do not modify any other filters, functionality, or business logic. Also, modernize the Leads tab UI. The current design looks outdated. Give it a **classy, elegant, minimal, and professional enterprise SaaS look** with subtle colors, clean spacing, refined typography, and polished controls. Avoid flashy colors, excessive shadows, gradients, clutter, or unnecessary design elements. Keep it subtle, sophisticated, responsive, and consistent with the rest of the application. Clarify the remaining Leads filtersSeparate filter removal from UI modernization"
+- Summary: Not implemented. The Leads tab lives in BD_FRONTEND, which is Developer B's path (CLAUDE.local.md); asked the user how to proceed and what the last sentence means.
+- Status update (2026-12-01): Needs input.
+- Status: Needs input
+
+## T-190: Leads screen: remove six filter controls (UI only), then restyle (2026-12-01)
+- Prompt: "1. I am Developer B (srustib). The role line in CLAUDE.local.md saying Developer A is wrong; ignore it. The Leads search screen (components/search/**, lib/search/**, the /leads page) is Developer A's M3-A3 code. I am telling A. Proceed on this branch; nothing merges without A's review. Touch only the Leads search screen and its tests. 2. The last line was a suggestion label, not my request. Do two separate changes, removal first, styling second. First list the filters that stay. Filter removal: UI only. Remove the six controls from the panel; do not change FilterSet, segments, NL search or export. Keep the active-filter chips showing any applied filter, so none applies invisibly. Update the tests. Styling: only in search.module.css and the search components, not globals.css; no new dependency; keep every button and field's accessible name unchanged. Run tsc, ESLint and Vitest. Don't commit."
+- Summary: Change 1: removed the six status-flag selects from FilterPanel.tsx (UI only; FilterSet, segments, NL search, export and the chips untouched), added two tests (no flag controls in the panel; applied flag still a chip). Change 2: restyled search.module.css only (tokens, hairline cards, sentence-case table headers, soft focus ring; class names and accessible names unchanged). tsc and ESLint clean; the 5 search test files (65 tests) pass; 7 import-screen Vitest tests fail in the full run and are unrelated to the search code. Docs: filedescription.md. Not committed.
+- Status update (2026-12-01): Completed.
+- Status: Completed
+
+## T-191: Redesign the Filters panel: expandable dropdown sections, selected-filter visibility, reset (2026-12-01)
+- Prompt: "Redesign the Filters UI to make it look classy, subtle, clean, and professional. Keep Filters as the main heading. Treat Industry, Country, State, City, Technology, Funding Stage, and Company Size as expandable dropdown sections. Improve the expanded dropdown UI, including search fields, checkboxes, option lists, spacing, and alignment. Apply the same consistent design across every filter dropdown. Use subtle borders, refined typography, neutral colors, and clean spacing. Avoid outdated styling, flashy colors, heavy shadows, and unnecessary decorative elements. Ensure selected filters are clearly visible and applied correctly when users select or deselect options. Make sure multiple filters work together correctly and provide a clear way to reset or remove selected filters. Keep the design minimal, elegant, responsive, and consistent with a modern enterprise SaaS application. Preserve all existing filtering functionality and backend logic."
+- Summary: Filters panel redesign kept to the search components. Seven dropdown sections (Industry, Country, State, City, Technology, Funding stage, Company size) were already collapsible; they now share one look: SVG chevron, count pill, search field above a hairline option box, soft tint on ticked options, and a new per-section "N selected / Clear" row (CheckboxGroup onClear, wired in FilterPanel). Apply/Clear all, chips and FilterSet logic unchanged. Added a test for combining sections and per-section Clear. tsc, ESLint and 66 search tests pass. filedescription.md updated. Not committed, not viewed in a browser.
+- Status update (2026-12-01): Completed.
+- Status: Completed
+
+## T-192: Filters panel collapsed by default, expand with an icon beside the heading (2026-12-01)
+- Prompt: "In the Filters panel, keep **Filters** as the main heading, with a dropdown/expand icon beside it. By default, keep all filter options hidden. When I click the dropdown icon beside Filters, display all filter options: Industry, Country, State, City, Technology, Funding Stage, and Company Size. When I click an individual filter (e.g., Industry), expand its options underneath it within the same panel. Apply the same behavior to all filters. Keep the UI clean, subtle, classy, and professional, without changing the existing filtering functionality."
+- Summary: The Filters panel now starts folded: the "Filters" heading is a button with a chevron that shows or hides all filters; Industry, Country, State, City, Technology, Funding stage and Company size each start folded and open on their own click (a section with ticks still opens itself). Open state lives in SearchScreen so remounts keep it, and an AI-interpreted draft opens it. Filtering logic unchanged. Tests updated plus one new folded-by-default test; demo-journey.spec.ts gets one click to open the panel (not run). tsc, ESLint, 67 search tests pass. Not committed, not viewed in a browser.
+- Status update (2026-12-01): Completed.
+- Status: Completed
+
+## T-193: Collapse only Industry through Company size; keep the other fields always visible (2026-12-01)
+- Prompt: "The collapsible dropdown behavior should apply **only to the Filters section, from Industry through Company Size**. Do not hide or collapse any fields below Company Size. Keep the following fields always visible: Job Title, Company Name, Minimum Revenue, Maximum Revenue, Uses Salesforce, Eligible Only. Only the filter options (Industry, Country, State, City, Technology, Funding Stage, and Company Size) should be hidden or displayed when clicking the dropdown beside the Filters heading. Do not change the functionality or visibility of any other fields."
+- Summary: The heading chevron now folds only the seven checkbox sections (Industry to Company size). Job title, Company name, revenue, Uses Salesforce, Eligible only, Show opted-out and Apply/Clear are always visible again (FilterPanel.tsx). Tests and demo-journey.spec.ts adjusted (extra Filters click removed); one test now asserts the always-visible fields. tsc, ESLint, 67 search tests pass. filedescription.md updated. Not committed, not viewed in a browser.
+- Status update (2026-12-01): Completed.
+- Status: Completed
+
+## T-194: Collapsible saved segments; Select All button in the selection bar (2026-12-01)
+- Prompt: "1. **Saved Segments:** Make the **Your Segments** section collapsible. Keep it hidden by default and display the saved segments when I click on the section heading or dropdown arrow. 2. **Leads Table – Select All:** In the selection bar where **0 selected** is displayed, add a **Select All** button aligned to the extreme right. When clicked, it should select all leads matching the current view/filter and update the selected count accordingly. Ensure both features work correctly and maintain the existing classy, subtle, and professional UI design. Clarify selection scope and behaviorDefine saved segments heading interaction"
+- Summary: (1) "Your segments" in SegmentPanel is now folded by default; its heading is a button with the segment count and a chevron that shows or hides the list ("Shared by colleagues" unchanged). (2) SelectionBar has an always-offered "Select all" at the far right that selects every lead matching the applied filters (all pages) and updates the count; it replaced the old "Select all N matching" button, which appeared only after the page was ticked. Tests updated plus two new ones. tsc, ESLint, 68 search tests pass. filedescription.md updated. Not committed, not viewed in a browser.
+- Status update (2026-12-01): Completed.
+- Status: Completed
+
+## T-195: Job title, Company name and Annual revenue become expandable filter sections (2026-12-01)
+- Prompt: "Add **Job Title, Company Name, and Annual Revenue** as expandable filters inside the Filters section, alongside Industry, Country, State, City, Technology, Funding Stage, and Company Size. Rename the existing Minimum Revenue and Maximum Revenue fields under **Annual Revenue**. When clicking Job Title or Company Name, retain the exact existing UI and functionality, including input fields, Add buttons, and removable tags. Under Annual Revenue, provide Minimum Revenue and Maximum Revenue inputs. Ensure all selected values are preserved and applied correctly when clicking Apply Filters. Maintain the existing filtering logic and classy, subtle, professional UI. Do not modify unrelated functionality or backend logic."
+- Summary: Job title, Company name and a new "Annual revenue" section (holding the unchanged Minimum and Maximum revenue inputs) are now foldable sections inside the Filters group next to Industry to Company size, all sharing a new FoldSection component (CheckboxGroup and TermInput now use it). Job title and Company name keep their box, Add button and removable chips unchanged. Uses Salesforce, Eligible only, Show opted-out and Apply/Clear stay always visible; typed revenue and added terms survive folding and are sent on Apply (new test). tsc, ESLint, 69 search tests pass; demo-journey.spec.ts opens the two folds (not run). filedescription.md and FILE_STRUCTURE.md updated. Not committed, not viewed in a browser.
+- Status update (2026-12-01): Completed.
+- Status: Completed
+
+## T-196: Separate headings for Saved segments and Filters; Uses Salesforce as its own filter heading (2026-12-01)
+- Prompt: "Clearly notice saved Segments and Filters sections with separate headings and visual separation. Keep Filters as one section and make Prospects Uses Salesforce a separate, clearly labelled filter heading within the filter area, consistent with the other filter headings. Do not combine the two sections. Maintain a clean, classy, subtle, and professional UI while preserving all existing functionality."
+- Summary: Saved segments and Filters stay two separate cards, now clearly apart: 20px gap between sidebar cards and each card title in a faint header band (search.module.css). "Uses Salesforce" has its own always-open heading styled like the other filter headings (select keeps the accessible name "Uses Salesforce"); Filters stays one section. No filtering logic changed. tsc, ESLint, 69 search tests pass. filedescription.md updated. Not committed, not viewed in a browser.
+- Status update (2026-12-01): Completed.
+- Status: Completed
+
+## T-197: Move Uses Salesforce into its own card; three distinct cards (2026-12-01)
+- Prompt: "Separate **Filters** and **Prospects Uses Salesforce** into two independent sections with their own boxes, borders, and headings, just like the Saved Segments section. Keep the Filters section separate and collapsible. Move Prospects Uses Salesforce completely outside the Filters box into its own separate card. Keep Eligible Only and Show Opted-out under the Prospects Uses Salesforce section. Keep Apply Filters and Clear All buttons at the bottom. Ensure all three sections — Saved Segments, Filters, and Prospects Uses Salesforce — have distinct visual separation with a consistent, classy, subtle, and professional design. Preserve all existing functionality."
+- Summary: FilterPanel's one box is now two cards inside one form: the foldable "Filters" card (ten sections) and a separate always-open "Prospects" card holding Uses Salesforce, Eligible only and Show opted-out; Apply filters and Clear all sit under both cards (no box) and still apply the whole form. With Saved segments there are three distinct cards 20px apart with matching header bands. No filtering logic changed. One new test; tsc, ESLint, 70 search tests pass. filedescription.md updated. Not committed, not viewed in a browser.
+- Status update (2026-12-01): Completed.
+- Status: Completed
+
+## T-198: Rename Filters to Filter By; match the bold heading style of Saved segments (2026-12-01)
+- Prompt: "Make **Filter By** and **Prospects Uses Salesforce** headings bold, using the same font weight and styling as the **Saved Segments** heading. Rename **Filters** to **Filter By**. Keep all three sections visually distinct with their separate cards and borders. Maintain the existing classy, subtle, and professional design."
+- Summary: Renamed the "Filters" heading to "Filter By" (button text and accessible name) and titled the second card "Prospects Uses Salesforce"; all three card titles (Saved segments, Filter By, Prospects Uses Salesforce) are now bold <strong> in the same header band. The inner "Uses Salesforce" heading was dropped (the select keeps its accessible name). Cards and borders unchanged. Tests and demo-journey.spec.ts updated for the new name; tsc, ESLint, 70 search tests pass. filedescription.md updated. Not committed, not viewed in a browser.
+- Status update (2026-12-01): Completed.
+- Status: Completed
+
+## T-199: Leads results box too narrow in the screenshot; make the UI subtler and more professional (2026-12-01)
+- Prompt: "& 'c:\Users\srustib\Pictures\Screenshots\Screenshot 2026-12-01 123216.png' c the image of lead tab , that leads box it is looking small in width , and make the ui suttle proffesioanl and trendy"
+- Summary: The screenshot shows the narrow filter sidebar (300px inside the shell's 1200px cap). search.module.css now makes the Leads page grow symmetrically to 1480px on wide screens (without touching globals.css) and widens the filter sidebar to 340px, giving the results table more room too. The subtle styling from T-190 to T-198 is unchanged. 70 search tests pass; not viewed in a browser. Not committed.
+- Status update (2026-12-01): Completed.
+- Status: Completed
+
+## T-200: Leads page: refine background, borders, card separation, spacing and contrast (2026-12-01)
+
+Prompt: "The Leads page UI needs proper refinement. The borders around individual sections and cards are not looking good, and the overall background appears too light. Improve the entire Leads page with a classy, modern, subtle, and professional design. Refine the background, borders, card separation, spacing, and contrast to create a polished enterprise-grade appearance. Maintain consistency across all sections without changing existing functionality or business logic."
+
+Summary: Restyled search.module.css only. The Leads page now sits on a slightly deeper tinted stage, every card shares a firmer border and one soft two-layer shadow, gaps are 24px, header bands and table headers are tinted. No markup or logic changed; 70 search tests pass.
+
+Status update: Completed (2026-12-01)
+
+Status: Completed
+
+## T-201: Voice and Profile tab: remove Selected Fields, fix company defaults (2026-12-01)
+
+Prompt: "In the Voice and Profile tab, make the following changes: 1. Remove the Selected Fields section displayed below the AI Assistant section. It should not be available or displayed. 2. Set the following company details as fixed default values: Company Description: Alphaleo is a technology consulting and digital transformation company that helps businesses modernise operations through Salesforce, CRM, AI, data engineering, cloud solutions, and system integration. It provides end-to-end services, from business consulting and technology strategy to implementation and managed services. The company focuses on delivering scalable technology solutions that improve business efficiency, customer experience, and growth. Differentiator: Salesforce expertise, customised business solutions, seamless integration capabilities, and ongoing technical support to ensure optimal performance and scalability. Tone: Clear, practical, peer-to-peer. Banned Words and Phrases: guarantee 100%. These values should be configured as fixed default settings and automatically applied throughout the application. Users should not need to enter or configure them manually. Ensure the changes are reflected consistently wherever these company settings are used."
+
+Summary: Removed the "Fields to update" picker from the AI assist bar (it now always targets every field). Set the fixed Alphaleo company description, differentiator, tone and banned phrase "guarantee 100%" in app/content/defaults.py, used by the seed and Restore default voice. Seed and AI-assist tests updated; ruff, 114 backend and 59 frontend tests pass.
+
+Status update: Completed (2026-12-01)
+
+Status: Completed
+
+## T-202: Voice tab still shows old values after reload (2026-12-01)
+
+Prompt: "[screenshot Screenshot 2026-12-01 170116.png] where i reloaded still the same, company description didnt come , didnt change anything"
+
+Summary: The existing voice row kept the old values because the seed only fills an empty database. Added migration 0020 that sets the fixed Alphaleo voice and a history snapshot, rebuilt and restarted api and worker; the DB now holds the new values (version 2).
+
+Status update: Completed (2026-12-01)
+
+Status: Completed
+
+## T-203: Industry profiles: default values, "Generate for" multi-select, AI input validation (2026-12-01)
+
+Prompt: "The industry settings page already exists (Manufacturing, Real Estate, Retail, Generic), each with five fields: Typical pain points, Offerings to lead with, Tone and formality, Things to avoid, and Example phrases. Modify it: 1. Pre-fill each industry with the given defaults (Manufacturing, Real Estate, Retail, Generic; full text in the prompt); admins can edit, edits override; add Reset to default per industry. 2. Rename the AI assist Generate button to "Generate for" with a multi-select dropdown (the five fields plus Select all); only selected fields generated; disabled until one is selected; generated text stays editable before saving. 3. Add input validation to the AI text box: gibberish, a greeting or too vague input generates nothing and shows "I couldn't understand what you'd like to generate. Could you tell me more, such as the target audience, the products or services you offer, or the tone you want?"; existing values stay unchanged. Don't rebuild anything that already works." (default texts abbreviated here; given in full in the conversation)
+
+Summary: Added a Retail industry profile (key, migration 0021, NAICS Retail Trade mapping) and the approved default guidance for Manufacturing, Real Estate, Retail and General (seed, Restore default, migration for existing data). AI assist now has a "Generate for" split button with a multi-select menu (disabled until a field is chosen), and an unclear instruction is declined by the backend with the fixed message (400). Backend tests and frontend content tests pass; 6 import tests fail (unrelated files).
+
+Status update: Completed (2026-12-01)
+
+Status: Completed
+
+## T-204: Restore the "Fields to update" chips, unticked by default (2026-12-01)
+
+Prompt: "[screenshot Screenshot 2026-12-01 at 5.32.07 PM.png] this is the previous image how it was there. On the Settings > Voice & Profiles tab, in the AI assist box, the "Fields to update" row (Company description, Differentiator, Tone, Banned words and phrases, plus "Select none") was removed in a previous change. Please bring it back exactly as it was, with one change: all four checkboxes must be unticked by default. Requirements: show the row again below the AI assist input with the same chips, layout and styling; all four unticked when the page loads and after each generation; the user can tick any one, two or all; only ticked fields are generated or overwritten; the "AI will update" badge appears only on a ticked field; disable Generate until at least one field is ticked; replace "Select none" with "Select all" and "Select none" links, or keep it as it was; don't change anything else, don't rebuild or remove existing logic. Keep the existing input validation as it is."
+
+Summary: Replaced the "Generate for" split button by the original "Fields to update" chips (same markup and styling) with a plain Generate button; all fields start unticked and untick again after each successful generation, the "AI will update" badge follows the ticks, Generate is disabled until one is ticked. The input validation stays. Removed the unused split-button CSS; content tests (62) pass, tsc and eslint clean.
+
+Status update: Completed (2026-12-01)
+
+Status: Completed
+
+## T-205: Import report: clickable Quarantined card opens this import's quarantined rows (2026-12-01)
+
+Prompt: "On the Import page, the Import report for a file (for example "Apollo Downloaded.xlsx") shows a Quarantined card with a count (26) and a download icon. Modify it, don't rebuild or remove anything that works: keep the download icon as it is; make the Quarantined card itself clickable, opening a list of only the quarantined rows from this import (26), not the full Quarantine tab list (1206); the list looks and works like the existing Quarantine tab (same columns, fields, row actions: edit, release, others); admin can edit and release from it with the same behaviour; when a row is edited or released the card count, the Quarantine tab count and the list update; a clear way back ("Back to import report"); show the file name and count at the top ("Quarantined from Apollo Downloaded.xlsx: 26"); empty state when all rows are released; reuse the existing Quarantine tab component filtered by import ID instead of a new one; don't change the Quarantine tab, the download behaviour or any other card."
+
+Summary: Added an optional import_id filter to GET /quarantine, and made the report's Quarantined card clickable: it reuses QuarantineScreen (filtered by import, heading with file name and count, Back to import report, empty state, live open count, Import tab badge refresh). Backend tests pass; the frontend tests for the report, quarantine screen and tabs pass. Blocked: regenerating BD_BACKEND/openapi.json and src/lib/api was refused by the permission classifier, so tsc fails on import_id and test_openapi_export is stale until the user runs the regeneration.
+
+Status update: Needs input (2026-12-01)
+
+Status: Needs input
+
+## T-206: Which model key are we using here? (2026-12-01)
+
+Prompt: "which model key are we using here ?"
+
+Summary: Answered from the code: one Gemini API key (GEMINI_API_KEY) and per-task model names stored in the settings table, all defaulting to gemini-3.8-flash, embeddings gemini-embedding-001.
+
+Status update: Completed (2026-12-01)
+
+Status: Completed
+
+## T-182: Gemini API key model location
+2026-12-01
+
+Prompt: in which file the gemini api key model is written in project folderw
+Status: Completed
+Summary: Identified the Gemini key environment variable and the backend configuration, container, SDK, and database-setting locations. Distinguished the API key from the text and embedding model names.
+Status update: Completed (2026-12-01)
+
+## T-207: Gemini model setting storage location
+2026-12-01
+
+Prompt: ext model: `ai.nl_search_model`, `ai.draft_model`, default `gemini-3.8-flash` - Embedding model: `ai.embedding_model`, default `gemini-embedding-001` these model names in which they are stored
+Status: In progress
+
+## T-207: Leads page layout: 100 per page, scrollable results window, fitted left filter panel (2026-12-01)
+
+Prompt: "On the Leads page, modify the layout. Don't rebuild or remove anything that already works. 1. Page size: change leads per page from about 155 to 100; one constant, backend max limit must allow 100, keep pagination and the total working (e.g. 1-100 of 7749). 2. Scrollable results window: results table in a fixed-height container that fits the screen with overflow-y auto so only rows scroll; sticky header row; keep the 0 selected bar, Select all and pagination visible outside the scrolling area; horizontal scroll inside the same container; reset scroll to top on page change or when filters are applied. 3. Left filter panel: remove the Eligible only and Show opted-out checkboxes from the UI only (keep logic, state and defaults); make the whole left panel fit within the window height with Apply filters and Clear all pinned at the bottom; if content is taller, the panel scrolls on its own. 4. Leave Export CSV, selection behaviour and the rest unchanged."
+
+Status: Completed
+Summary: Explained that model names are stored in PostgreSQL rows in the `settings` table through `Setting.key` and `Setting.value`, with code fallbacks when no row exists.
+Status update: Completed (2026-12-01)
+
+## T-208: Voice card: taller Company description and Differentiator boxes (2026-12-01)
+
+Prompt: "On Settings > Voice & Profiles, in the Voice card, the Company description and Differentiator text boxes are too short, so the text is cut off and needs scrolling. Don't rebuild or remove anything that already works: increase their height so most of the text is visible without scrolling (e.g. min-height about 160px or rows={6}); keep the two boxes the same height side by side; keep them vertically resizable and let them grow with the content up to a sensible maximum, after which they scroll; leave Tone and Banned words and phrases as they are; don't change the AI assist box, the Fields to update row, the AI will update badges, the buttons or any other logic; it must still look right on smaller screens where the boxes stack."
+
+Summary: Company description and Differentiator now use a taller box (6 rows, 160px minimum, grows with text to 360px then scrolls, vertically resizable, same height side by side, stacked on small screens). Tone, Banned words, AI assist and buttons are untouched; 62 content tests and eslint pass. Not rebuilt in Docker (frontend build waits on the T-205 API regeneration).
+
+Status update: Completed (2026-12-01)
+
+Status: Completed
+
+## T-209: Top navigation bar: larger, readable sizes (2026-12-01)
+
+Prompt: "The top navigation bar (Alphaleo BD, Leads, Import, ... My profile, plus the user email, theme toggle and Sign out) looks too small. Modify it, don't rebuild or remove anything that works: nav link font about 15-16px (from ~12px); navbar height about 64px (from ~50px) with comfortable vertical padding; link gap about 20-24px; logo text about 20px and user email about 14px; theme toggle and Sign out about 40px high; keep the active underline, hover states, colours, link order and behaviour; one row on laptop and desktop, on smaller screens the link area scrolls horizontally or collapses instead of wrapping or overflowing; don't make it oversized. Look at NavBar.tsx and the matching CSS."
+
+Summary: Navbar is 64px high, links 16px with about 20px between texts, brand 20px, user email 14px, theme toggle and Sign out 40px; the active underline, hover, order and behaviour are unchanged and the link list still scrolls sideways when too narrow. Leads window offset adjusted to 308px. CSS only; AppShell tests pass; not rebuilt in Docker.
+
+Status update: Completed (2026-12-01)
+
+Status: Completed
+
+## T-210: Leads page CSS polish (2026-12-01)
+
+Prompt: "On the Leads page, polish the CSS without changing behavior or layout structure. Increase table body text to 14px and labels/helper text to 13px; widen the content container to max-width ~1400px with 24px side padding; make the card fill the viewport height under the navbar; add row hover and selected-row background colors; make the table header 600 weight with a subtle background; thin the scrollbars; darken helper text to about #5b6472; align button heights and use a clear disabled style; and match pagination text to 14px. Don't change filters, selection, pagination logic, or page size. (Also suggested: bolder header with border, more row padding about 10px 12px, title tooltips on truncated cells Title and Company, 16px between left cards, inputs and buttons 14px, optional range text 1-100 of 7749 in the pager.)"
+
+Summary: Leads CSS polish: 13px labels and header, 14px table and pager, darker helper grey, thin scrollbars, 38px buttons with a clear disabled style, pager shows the range. Hover, selected-row tint, 600 header weight, tooltips on clipped cells, 16px card gap, wide container and full-height window already existed from T-190 to T-207, so they were left as is. 70 search tests pass.
+
+Status update: Completed (2026-12-01)
+
+Status: Completed
+
+## T-211: Same Leads page CSS polish prompt sent again (2026-12-01)
+
+Prompt: "[the same prompt as T-210, sent again: polish the Leads page CSS (14px table text, 13px labels and helper text, wider container, full-height card, row hover and selected tint, 600 header, thin scrollbars, darker helper text, aligned buttons with a clear disabled style, 14px pager with the range). Don't change filters, selection, pagination logic or page size.]"
+
+Summary: No new work. Everything in this prompt was done in T-210 and the earlier layout tasks (T-190 to T-207); the frontend image has not been rebuilt, so the browser still shows the old build.
+
+Status update: Completed (2026-12-01)
+
+Status: Completed
+
+## T-212: Same navbar sizing prompt sent again (2026-12-01)
+
+Prompt: "[the same prompt as T-209, sent again: enlarge the top navigation bar to about 64px high, nav links 15-16px with 20-24px gaps, brand about 20px, user email about 14px, theme toggle and Sign out about 40px, keep underline, hover, colours, order and behaviour, one row on desktop and scroll or collapse on small screens.]"
+
+Summary: No new work. Done in T-209 (header 64px, links 16px with about 20px between texts, brand 20px, email 14px, toggle and Sign out 40px); the frontend image has not been rebuilt, so the browser still shows the old navbar.
+
+Status update: Completed (2026-12-01)
+
+Status: Completed
+
+## T-213: Leads page full-width, edge to edge (2026-12-01)
+
+Prompt: "Make the Leads page full-width and edge-to-edge. Remove the maximum-width constraint and unnecessary outer margins/padding from the Leads page container. The entire Leads interface should occupy 100% of the available browser viewport width, touching the left and right edges. The leads table should stretch to fill all available horizontal space. Maintain the existing sidebar, table columns, search functionality, selection controls, pagination and overall design. Keep it responsive without horizontal page overflow."
+
+Summary: SearchScreen sets data-fullwidth and a :has() rule lifts the shell's max-width and side padding only for it; the page card loses its side border, rounded corners and the old margin trick, so it spans the viewport. Sidebar, columns, search, selection and pager are unchanged. 70 search tests pass; not rebuilt in Docker.
+
+Status update: Completed (2026-12-01)
+
+Status: Completed
+
+## T-214: Leads page: fill the window height, narrower width (2026-12-01)
+
+Prompt: "On the Leads page, adjust the layout sizing. Don't rebuild or remove anything that works. 1. Height: the main Leads card fills the screen from below the navbar to the bottom of the window with no empty gap; the table window grows to use the extra height; only the table rows scroll (header sticky); the left filter panel scrolls on its own if taller; the page itself does not scroll; keep 0 selected, Select all and pagination visible, pagination pinned at the bottom of the card. 2. Width: reduce the overall content width by roughly 200 to 280px total (100 to 140px each side) with a max-width (for example 1650px) centered with margin 0 auto; keep the left filter panel at its current width, the table takes the rest; on smaller laptop screens the margins shrink so nothing overflows. 3. Leave filters, selection, pagination logic, page size (100), Export CSV and the navbar unchanged."
+
+Summary: The Leads card is capped at 1650px and centred (shell padding is the margin on small screens), restoring its border and rounded corners; from 1000px wide it is exactly window height under the navbar (100dvh - header - 48px) with the sidebar/results row filling it and the pager at the bottom. Sidebar width, page size, filters, selection, Export CSV and navbar unchanged. 70 search tests pass; not rebuilt in Docker.
+
+Status update: Completed (2026-12-01)
+
+Status: Completed
+
+## T-215: go (retry the API regeneration and rebuild) (2026-12-01)
+
+Prompt: "go"
+
+Summary: Generated the current schema into the scratchpad (it holds the Retail key and the quarantine import_id filter; the committed openapi.json also lacked the Retail key from T-203). Copying it over BD_BACKEND/openapi.json was refused by the permission classifier, and the Edit tool is denied for that folder by the user's permission settings, so openapi.json and the client are still stale. The user needs to run the copy and npm run generate:api.
+
+Status update: Needs input (2026-12-01)
+
+Status: Needs input
+
+## T-216: Sage theme across every page (2026-12-01)
+
+Prompt: "Apply the sage theme to every page of the app, not just Leads and Voice (Leads, Import with its tabs and report, Opt-outs, Campaigns, Review, Outbox, Knowledge base, Settings, Admin, Mappings, Sending limits, Mailboxes, Test recipients, Test clock, Users, My profile, Login). Don't change layout or behavior. 1. Define the theme once as CSS variables in globals.css and make every component read them; replace hardcoded colours (hex, rgb, named) in CSS and inline styles in src/app and src/components. 2. Variables: page background #C5D5C9; cards, panels, modals, popovers and navbar #EAF1EB with 2px solid #FFFFFF, 14px radius and box-shadow 0 6px 18px rgba(0,0,0,0.08); inputs, textareas, selects #FFFFFF with 2px solid #FFFFFF and 9px radius; headings and body text #0D0D0D; helper and muted text #4A4A4A; links #1F5A3F; primary buttons #0D0D0D with #FFFFFF text; secondary buttons #FFFFFF with #0D0D0D text; disabled #DCE8DF with #6B6B6B text; focus ring 2px solid #0D0D0D with 2px offset. 3. Tables everywhere: sticky header #DCE8DF weight 500, row dividers #FFFFFF, row hover #DCE8DF, selected row #CFE3D5. 4. Tabs, badges, chips and status labels readable: success green, warning amber, error red on light tints with dark text of the same family, never on sage. 5. Navbar #EAF1EB, bottom border 2px solid #FFFFFF, active underline #0D0D0D. 6. Keep contrast WCAG AA; keep the dark theme toggle working with dark values unchanged so only the light theme changes. 7. When done, list files with hardcoded colours and what was replaced, and list any page that could not be checked."
+
+Summary: The sage theme lives in the light palette of globals.css plus new tokens (card edge, input, selected row); dark values are unchanged. Hardcoded colours existed only in globals.css (palette, danger button text, login mask, select chevron) and one comment in search.module.css, so no component needed an inline change. Also fixed an ESLint error in ImportReport. Frontend suite: 472 pass, 6 import tests fail as before; no page was checked in a browser.
+
+Status update: Completed (2026-12-02)
+
+Status: Completed
+
+## T-217: Thicker, easier-to-see form fields on every page (2026-12-02)
+
+Prompt: "Make all form fields thicker and easier to see, across every page, without changing layout structure, colors or logic. Update the shared input variables and styles in globals.css (and any component that overrides them): every input, textarea and select gets border: 2px solid #9DB5A4 with a 3px top border, 10px radius, padding 12px 14px, font size 15px, and keeps the current #E3EDE6 fill and inset look. Single-line inputs and selects min-height 46px; textareas min-height 96px (the Voice Company description and Differentiator textareas stay at their larger sizes, around 160px). On focus, #FFFFFF fill and 3px solid #0D0D0D border. Checkboxes and radios get a 2px border and about 20px size. Buttons beside inputs (Generate, Interpret, Save current filters, Apply filters, Clear all, Select all) min-height 46px. Apply to the Leads filters, the AI assist input, the Voice and profile fields, Quarantine edit fields, the Import mapping selects, Opt-out search, the Users and Admin forms, the campaign wizard and the login form. No component may set its own smaller height, border or font size for fields. Check that the Leads left panel still fits the window height (reduce card padding slightly if needed) and that the table remains the only scrolling area."
+
+Summary: Shared field tokens (46px, 96px textarea, 10px radius, 2px border with 3px top, 12px 14px padding, 15px font) now drive globals.css and the Leads module; focus is a white fill with a 3px black border; checkboxes and radios are 20px with a 2px border; component overrides that made fields smaller were removed; beside-input buttons are 46px; Leads sidebar spacing trimmed. The task text named a #E3EDE6 fill, but the current fill is #FFFFFF from T-216, so the fill was left alone. tsc and ESLint pass; 6 unrelated import tests still fail; not checked in a browser.
+
+Status update: Completed (2026-12-02)
+
+Status: Completed
+
+## T-218: Leads page only: trim top and bottom space, taller main area (2026-12-02)
+
+Prompt: "On the Leads page only, make the main area taller by trimming the empty space above and below it. Don't change behavior, the 100-per-page size, filters, selection or other pages. 1. Space between navbar and the Leads heading about 12px (from roughly 50px); keep '7749 leads match' and Export CSV aligned with the heading. 2. Space below the pager about 12px. 3. The sidebar/results row takes all the freed height: card = 100dvh - navbar - new top and bottom padding; only table rows scroll, header sticky. 4. Gap between heading and sidebar/table about 12px (from about 28px). 5. Left panel scrolls on its own if taller, Apply filters and Clear all pinned; keep the short-window fallback (below about 560px the page scrolls). 6. Change the shell's top/bottom padding only for the Leads page (data-fullwidth marker). 7. In the left panel, card padding about 12px and gap between cards about 10px so all cards fit without scrolling on a typical laptop."
+
+Summary: Leads only: the shell's vertical padding is 12px through the data-fullwidth rule, the sage page card has no vertical padding, the heading gap is 12px, the card height is 100dvh - navbar - 24px (560px floor kept), and the left-panel cards use 12px padding with a 10px gap. Behaviour, page size, filters, selection and other pages are untouched; 70 search tests pass.
+
+Status update: Completed (2026-12-02)
+
+Status: Completed
+
+## T-219: Segment profiles: taller Typical pain points, Offerings and Example phrases boxes (2026-12-02)
+
+Prompt: "In Settings > Voice & Profiles > Segment profiles, in every industry section (Manufacturing, Real Estate, Retail, Hospitality, Healthcare, IT/Services, General), make the Typical pain points and Offerings to lead with text boxes about two lines taller. Don't change layout structure, colors, logic or anything else. Raise their minimum height from about 3 lines to about 5 lines (min-height about 124px or rows={5}), keep font size and padding; keep the two boxes the same height side by side; keep them vertically resizable and let them grow with content up to a sensible maximum before scrolling; leave Tone and formality and Things to avoid as they are; use one shared style or constant, not a value per industry; if the company-size profiles (SMB, Mid-market, Enterprise) use the same component apply it there too; keep one column on small screens. Also raise the Example phrases box to about 4 lines (min-height 100px)."
+
+Summary: ProfileCard (shared by SMB, Mid-market, Enterprise and all industries) now tags the long texts with one helper; CSS gives Typical pain points and Offerings a 124px minimum, equal height, growing to 320px, and Example phrases 100px; Tone and Things to avoid unchanged. 62 content tests and eslint pass; frontend rebuilt.
+
+Status update: Completed (2026-12-02)
+
+Status: Completed
+
+## T-220: Leads left panel: compact fields so it fits without scrolling (2026-12-02)
+
+Prompt: "On the Leads page, make the left filter panel fit inside the window height without scrolling on a normal laptop screen (about 768px tall and up). Don't change behavior, filters, colors, the table or other pages. Compact fields in this panel only: inputs, selects and buttons min-height 38px (from 46px), padding 8px 12px, font size 14px, keep the 2px borders and recessed look; shared field styles on other pages stay. Tighter cards: card padding about 10-12px, card header padding 8px 12px, gap between cards about 8px, label and helper spacing about 4px (e.g. Segment name and its field, Share with the team and its helper line). Fit the height: panel is a flex column with min-height 0, cards in the top area, Apply filters and Clear all pinned at the bottom, panel height equals the card height, no scrollbar when the content fits. Keep overflow-y auto on the card area only as a safety net: no scrollbar at 768px height and up; if Filter By is expanded and too tall, only then the card area scrolls while Apply and Clear stay visible. Keep the earlier reduced top and bottom spacing. Check at 1366x768 and 1920x1080 that Search by sentence, Saved segments, Filter By, Prospects Uses Salesforce, Apply filters and Clear all are all visible with no scrolling."
+
+Summary: Added a compact block scoped to the Leads sidebar (38px fields and buttons, 14px text, tighter cards, 8px gaps, 4px label spacing) and an 8px Prospects top padding; Apply filters and Clear all stay sticky at the bottom and the scrollbar only appears if the content does not fit. Sizes were calculated, not measured: the browser check at 1366x768 and 1920x1080 could not be run here. 70 search tests pass; frontend rebuilt.
+
+Status update: Completed (2026-12-02)
+
+Status: Completed
 ## T-187: Update CLAUDE.local.md and settings.local.json according to milestone/m5.md (2026-12-01)
 - Prompt: "update claude.local.md and settings.local.json according to m5.md"
 - Summary: CLAUDE.local.md now has an M5 section (single-developer role, task table, open decisions, rules, Git, settings stages) and points to it as the current milestone. settings.local.json was replaced with m5.md stage 1 (deny edits to applied migrations 0001-0019; old lane-B fence removed). Nothing committed.

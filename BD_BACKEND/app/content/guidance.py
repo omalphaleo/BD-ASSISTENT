@@ -23,7 +23,7 @@ from app.content.models import (
     VoiceSetting,
 )
 
-# A lead's standardized industry is a NAICS sector name (D-076). Only these five sectors have
+# A lead's standardized industry is a NAICS sector name (D-076). Only these six sectors have
 # their own profile; every other sector, a missing industry and "Unknown" use General (M4-A2
 # decision 3). IT/Services is "Information" only; consulting and marketing firms (sector
 # "Professional, Scientific, and Technical Services") get General. The names are copied from
@@ -31,6 +31,7 @@ from app.content.models import (
 INDUSTRY_PROFILE_BY_SECTOR: dict[str, IndustryProfileKey] = {
     "Manufacturing": IndustryProfileKey.MANUFACTURING,
     "Real Estate and Rental and Leasing": IndustryProfileKey.REAL_ESTATE,
+    "Retail Trade": IndustryProfileKey.RETAIL,
     "Accommodation and Food Services": IndustryProfileKey.HOSPITALITY,
     "Health Care and Social Assistance": IndustryProfileKey.HEALTHCARE,
     "Information": IndustryProfileKey.IT_SERVICES,

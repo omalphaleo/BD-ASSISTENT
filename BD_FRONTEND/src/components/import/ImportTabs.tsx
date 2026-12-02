@@ -18,6 +18,7 @@ import {
   listUnassignedPeopleUnassignedGet,
 } from "@/lib/api/sdk.gen";
 import { useCurrentUser } from "@/lib/auth-context";
+import { QUARANTINE_CHANGED_EVENT } from "@/lib/quality/quarantine";
 import { tabsForRole, type ImportTabId } from "@/lib/import/tabs";
 
 type Counts = Partial<Record<ImportTabId, number>>;
@@ -47,6 +48,14 @@ export default function ImportTabs({ active }: Readonly<{ active: ImportTabId }>
   const tabs = tabsForRole(role);
   const [counts, setCounts] = useState<Counts>({});
 
+  // Bumped when a quarantined row is saved, released or discarded elsewhere on the page.
+  const [refreshKey, setRefreshKey] = useState(0);
+  useEffect(() => {
+    const refresh = () => setRefreshKey((key) => key + 1);
+    window.addEventListener(QUARANTINE_CHANGED_EVENT, refresh);
+    return () => window.removeEventListener(QUARANTINE_CHANGED_EVENT, refresh);
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     const visible = new Set(tabsForRole(role).map((tab) => tab.id));
@@ -60,7 +69,7 @@ export default function ImportTabs({ active }: Readonly<{ active: ImportTabId }>
     return () => {
       cancelled = true;
     };
-  }, [role]);
+  }, [role, refreshKey]);
 
   return (
     <nav className="tabs" aria-label="Import sections">

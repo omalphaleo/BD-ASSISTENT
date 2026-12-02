@@ -54,6 +54,8 @@ function toDraft(voice: VoiceResponse): VoiceDraft {
 // The banned words are the voice's fourth box; the API calls it banned_words.
 const BANNED_FIELD = { name: "banned_words", label: BANNED_WORDS_LABEL } as const;
 const VOICE_ASSIST_FIELDS = [...VOICE_FIELDS, BANNED_FIELD];
+// The long free-text boxes that need room to read without scrolling (T-208).
+const TALL_FIELDS: ReadonlySet<string> = new Set(["company_description", "differentiator"]);
 
 /** The editor (admin) or the read-only text (everyone else) of one loaded voice. */
 function VoiceBody({
@@ -189,13 +191,17 @@ function VoiceBody({
       <AiAssistBar ai={ai} />
       <div className="settings-grid">
       {VOICE_FIELDS.map((field) => (
-        <label className={`field ${aiTargetClass(ai, field.name)}`} key={field.name}>
+        // The two long texts get a taller box (T-208); Tone and Banned words keep the short one.
+        <label
+          className={`field ${TALL_FIELDS.has(field.name) ? "field-tall" : ""} ${aiTargetClass(ai, field.name)}`}
+          key={field.name}
+        >
           <span className="field-label-row">
             {field.label}
             {aiTargetClass(ai, field.name) && <span className="ai-target-badge">AI will update</span>}
           </span>
           <textarea
-            rows={2}
+            rows={TALL_FIELDS.has(field.name) ? 6 : 2}
             value={draft[field.name]}
             onChange={(event) => setDraft({ ...draft, [field.name]: event.target.value })}
           />

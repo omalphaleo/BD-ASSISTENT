@@ -14,12 +14,18 @@ import ImportReport from "@/components/import/ImportReport";
 import { pageCount, reasonText, saveCsvResult, valueText } from "@/lib/import/report";
 
 const mocks = vi.hoisted(() => ({
+  quarantine: vi.fn(),
   report: vi.fn(),
   changes: vi.fn(),
   rowsCsv: vi.fn(),
 }));
 
-vi.mock("@/lib/api-client", () => ({}));
+vi.mock("@/lib/api-client", () => ({
+  listQuarantineQuarantineGet: mocks.quarantine,
+  fixQuarantineRecordQuarantineRecordIdPatch: vi.fn(),
+  releaseQuarantineRecordQuarantineRecordIdReleasePost: vi.fn(),
+  discardQuarantineRecordQuarantineRecordIdDiscardPost: vi.fn(),
+}));
 vi.mock("@/lib/api/sdk.gen", () => ({
   getImportReportImportsImportIdReportGet: mocks.report,
   getImportChangesImportsImportIdChangesGet: mocks.changes,
@@ -62,6 +68,11 @@ function changesPage(page: number, total: number) {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  // Rows of this import still waiting: none by default (tests that need rows override it).
+  mocks.quarantine.mockResolvedValue({
+    data: { items: [], total: 0, limit: 25, offset: 0 },
+    response: { status: 200 },
+  });
   vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: vi.fn(() => "blob:x"), revokeObjectURL: vi.fn() }));
 });
 
@@ -150,6 +161,52 @@ describe("ImportReport", () => {
     fireEvent.click(screen.getByRole("button", { name: "Download Rejected CSV" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Import not found");
     expect(mocks.rowsCsv.mock.calls[1][0]).toMatchObject({ query: { type: "rejected" } });
+  });
+
+  it("the Quarantined card opens only this import's rows, with a way back and an empty state", async () => {
+    mocks.report.mockResolvedValue({ data: REPORT, response: { status: 200 } });
+    mocks.changes.mockResolvedValue({ data: changesPage(1, 2), response: { status: 200 } });
+    mocks.quarantine.mockResolvedValue({
+      data: { items: [], total: 1, limit: 25, offset: 0 },
+      response: { status: 200 },
+    });
+    render(<ImportReport importId="i1" />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Show the quarantined rows of this import" }));
+
+    expect(await screen.findByText("Quarantined from leads.csv: 1")).toBeInTheDocument();
+    // The list is asked for this import only.
+    await waitFor(() =>
+      expect(mocks.quarantine).toHaveBeenCalledWith({
+        query: expect.objectContaining({ import_id: "i1", status: "open" }),
+      }),
+    );
+    // Every row released: the empty state, and the heading count follows.
+    mocks.quarantine.mockResolvedValue({
+      data: { items: [], total: 0, limit: 25, offset: 0 },
+      response: { status: 200 },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "← Back to import report" }));
+    expect(await screen.findByText("Why rows failed")).toBeInTheDocument();
+  });
+
+  it("the card shows how many rows are still waiting, and the download icon does not open it", async () => {
+    mocks.report.mockResolvedValue({ data: { ...REPORT, quarantined: 26 }, response: { status: 200 } });
+    mocks.changes.mockResolvedValue({ data: changesPage(1, 2), response: { status: 200 } });
+    mocks.rowsCsv.mockResolvedValue({ data: new Blob(["a"]), response: { status: 200 } });
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    mocks.quarantine.mockResolvedValue({
+      data: { items: [], total: 20, limit: 25, offset: 0 },
+      response: { status: 200 },
+    });
+    render(<ImportReport importId="i1" />);
+
+    const card = (await screen.findByText("Quarantined")).closest(".stat");
+    await waitFor(() => expect(card).toHaveTextContent("20"));
+    fireEvent.click(screen.getByRole("button", { name: "Download Quarantined CSV" }));
+
+    await waitFor(() => expect(mocks.rowsCsv).toHaveBeenCalledOnce());
+    expect(screen.queryByText(/Quarantined from/)).not.toBeInTheDocument();
   });
 
   it("shows no download icon on a metric whose count is 0", async () => {

@@ -10,9 +10,9 @@
  * server's message. File content comes from uploads, so it is rendered as plain text only.
  */
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
-import "@/lib/api-client";
+import { listQuarantineQuarantineGet } from "@/lib/api-client";
 import {
   downloadRowsImportsImportIdDownloadRowsCsvGet,
   getImportReportImportsImportIdReportGet,
@@ -24,6 +24,7 @@ import StatGrid, { type Stat } from "@/components/import/StatGrid";
 import { statusText } from "@/lib/import/progress";
 
 import ImportChangesList from "@/components/import/ImportChangesList";
+import QuarantineScreen from "@/components/quality/QuarantineScreen";
 
 type Props = Readonly<{ importId: string }>;
 
@@ -36,6 +37,32 @@ export default function ImportReport({ importId }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [busy, setBusy] = useState<CsvKind | null>(null);
+  // "report" is the normal page; "quarantine" lists only this import's quarantined rows.
+  const [view, setView] = useState<"report" | "quarantine">("report");
+  // Rows of this import still waiting in quarantine; null until known (the card then shows the
+  // report's own figure).
+  const [openQuarantined, setOpenQuarantined] = useState<number | null>(null);
+
+  const refreshOpenQuarantined = useCallback(async () => {
+    const result = await listQuarantineQuarantineGet({
+      query: { status: "open", import_id: importId, limit: 1, offset: 0 },
+    });
+    if (result.data) setOpenQuarantined(result.data.total);
+  }, [importId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadOpenCount() {
+      const result = await listQuarantineQuarantineGet({
+        query: { status: "open", import_id: importId, limit: 1, offset: 0 },
+      });
+      if (!cancelled && result.data) setOpenQuarantined(result.data.total);
+    }
+    void loadOpenCount();
+    return () => {
+      cancelled = true;
+    };
+  }, [importId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -96,6 +123,28 @@ export default function ImportReport({ importId }: Props) {
     );
   }
 
+  if (view === "quarantine") {
+    const waiting = openQuarantined ?? report.quarantined;
+    return (
+      <section aria-labelledby="report-quarantine-title">
+        <p>
+          <button className="button button-secondary" type="button" onClick={() => setView("report")}>
+            ← Back to import report
+          </button>
+        </p>
+        <QuarantineScreen
+          importId={importId}
+          onChanged={() => void refreshOpenQuarantined()}
+          heading={
+            <h2 id="report-quarantine-title">
+              Quarantined from {report.filename}: {waiting.toLocaleString()}
+            </h2>
+          }
+        />
+      </section>
+    );
+  }
+
   return (
     <section aria-labelledby="report-title">
       <h2 id="report-title">Import report</h2>
@@ -114,7 +163,21 @@ export default function ImportReport({ importId }: Props) {
               stat("Leads updated", report.updated, "updated", "Updated"),
               stat("Unchanged", report.unchanged, "unchanged", "Unchanged"),
               stat("Possible duplicates", report.duplicates_found, "duplicates", "Duplicates"),
-              stat("Quarantined", report.quarantined, "quarantined", "Quarantined"),
+              {
+                // The card shows how many of this import's rows are still waiting, and opens
+                // them; the CSV icon still downloads the original quarantined rows.
+                ...stat(
+                  "Quarantined",
+                  openQuarantined ?? report.quarantined,
+                  "quarantined",
+                  "Quarantined",
+                ),
+                keepDownload: report.quarantined > 0,
+                open: {
+                  title: "Show the quarantined rows of this import",
+                  onClick: () => setView("quarantine"),
+                },
+              },
               stat("Rejected", report.rejected, "rejected", "Rejected"),
             ]}
           />
