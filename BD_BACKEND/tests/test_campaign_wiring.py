@@ -49,7 +49,13 @@ REP = RepSignature(name="Rep One", title=None, company_line="Alphaleo", phone=No
 
 
 def _use_settings(monkeypatch: pytest.MonkeyPatch, **fields: object) -> None:
-    """Make the wiring read these settings instead of the environment."""
+    """Make the wiring read these settings instead of the environment.
+
+    The key defaults to None on purpose: otherwise a GEMINI_API_KEY in the developer's
+    environment (docker-compose passes it through) would select the real engine and the
+    "keyless" tests would call Gemini, which tests must never do.
+    """
+    fields.setdefault("gemini_api_key", None)
     settings = Settings(database_url=DATABASE_URL, **fields)
     monkeypatch.setattr(wiring, "get_settings", lambda: settings)
 

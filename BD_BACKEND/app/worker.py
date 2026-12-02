@@ -2,8 +2,8 @@
 
 Needed so the PostgreSQL-backed job queue has an app object to run; the `worker` service
 in docker-compose.yml applies the queue schema and then starts this app. Task modules are
-listed in import_paths (app.core.tasks, app.imports.tasks and, empty until M4-A1 and M4-B3,
-app.ai.tasks and app.campaigns.tasks).
+listed in import_paths (app.core.tasks, app.imports.tasks, app.ai.tasks, app.campaigns.tasks
+and, holding only task names until M5-A5, app.outreach.tasks).
 
 Start with:        procrastinate --app=app.worker.app worker
 Apply queue schema: procrastinate --app=app.worker.app schema --apply
@@ -24,5 +24,6 @@ app = procrastinate.App(
         "app.imports.tasks",
         "app.ai.tasks",
         "app.campaigns.tasks",
+        "app.outreach.tasks",
     ],
 )

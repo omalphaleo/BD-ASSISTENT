@@ -1,0 +1,508 @@
+"""Campaign operation: start, pause, resume and the completion estimate (M5-A4).
+
+Needed because a rep turns an approved campaign into queued messages only by an explicit
+"Start sending" (decision 1, D-091), may pause it and must explicitly resume it (D-015), and wants
+to know when it can finish under the limits before pressing start (D-083). Lives in outreach
+because `campaigns` may not import it. Only the owning rep operates a campaign (decision 3);
+managers and admins may read the estimate. Every call re-checks permission and ownership, locks
+the campaign row, writes one audit event with ids and counts only, and is safe to repeat: a
+second start, pause or resume on the wrong state is refused and changes nothing.
+
+Rules (M5-A4 plan, decisions 1 to 8):
+- Start: approved -> running. Plans three messages per eligible lead (planning.py), stores the
+  resolved mailbox on the campaign, and refuses when no lead can be planned.
+- Pause: running -> paused. Planned, scheduled and deferred messages become held and lose their
+  slot and defer reason; a message already being sent finishes (A7 must not send held rows).
+- Resume: paused -> running. Held messages become planned again, never earlier than now.
+- Estimate: a pure approximation that ignores other campaigns' load (decision 8).
+"""
+
+import uuid
+from collections import Counter
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import date, datetime
+from typing import Final
+
+from sqlalchemy import func, select, update
+from sqlalchemy.orm import Session
+
+from app.audit.services import AuditAction, record
+from app.campaigns.models import (
+    Campaign,
+    CampaignLead,
+    CampaignStatus,
+    EmailDraft,
+    EmailSequence,
+    SequenceStatus,
+)
+from app.campaigns.services import CampaignNotFoundError, can_view_campaign
+from app.content.models import EmailStructureStep
+from app.core.clock import now
+from app.core.models import User
+from app.core.permissions import Permission, PermissionDeniedError, has_permission, is_owner
+from app.leads.models import Person
+from app.outreach.calendar import (
+    FOLLOW_UP_BUSINESS_DAYS,
+    add_business_days,
+    follow_up_due,
+    load_zone,
+    next_send_slot,
+    parse_window_time,
+    resolve_zone,
+)
+from app.outreach.models import OutreachMessage, OutreachMessageStatus
+from app.outreach.planning import (
+    FOLLOW_UP_STEP_NUMBER,
+    plan_messages,
+    resolve_campaign_mailbox,
+)
+from app.outreach.settings import SendingLimits, read_default_timezone, read_sending_limits
+
+# Messages that pause holds: waiting for a slot or a retry. A message in `sending` finishes.
+HOLDABLE_STATUSES: Final = (
+    OutreachMessageStatus.PLANNED,
+    OutreachMessageStatus.SCHEDULED,
+    OutreachMessageStatus.DEFERRED,
+)
+# First emails in these states still have to go out (the others are done or will never go).
+FIRST_EMAIL_PENDING_STATUSES: Final = (
+    OutreachMessageStatus.PLANNED,
+    OutreachMessageStatus.SCHEDULED,
+    OutreachMessageStatus.HELD,
+    OutreachMessageStatus.SENDING,
+    OutreachMessageStatus.DEFERRED,
+)
+ESTIMATE_STATUSES: Final = (
+    CampaignStatus.APPROVED,
+    CampaignStatus.RUNNING,
+    CampaignStatus.PAUSED,
+)
+MINUTES_PER_HOUR: Final = 60
+LAST_FOLLOW_UP_STEP: Final = 3  # the step whose due date ends the sequence (D-082)
+ONE_WEEK_DAYS: Final = 7  # BD's "full campaign within one week" target (D-029)
+
+# Estimate warning and assumption codes (machine-readable; the screen words them).
+WARNING_TARGET_NOT_MET: Final = "target_not_met"
+WARNING_ONE_WEEK_UNREACHABLE: Final = "one_week_target_unreachable"
+ASSUMPTION_IGNORES_OTHER_CAMPAIGNS: Final = "ignores_other_campaigns_load"
+ASSUMPTION_DEFAULT_ZONE: Final = "uses_default_time_zone"
+
+
+class CampaignStateError(Exception):
+    """The campaign is not in the state this action needs (for example start on a draft)."""
+
+
+class NoPlannableLeadsError(Exception):
+    """Start found no lead it could plan; carries the skipped counts so the rep sees why."""
+
+    def __init__(self, skipped: dict[str, int]) -> None:
+        super().__init__("no lead could be planned")
+        self.skipped = skipped
+
+
+@dataclass(frozen=True, slots=True)
+class StartResult:
+    """What start did: the new status, leads planned, rows created and leads skipped by reason."""
+
+    status: CampaignStatus
+    planned_leads: int
+    created_messages: int
+    skipped: dict[str, int]
+
+
+@dataclass(frozen=True, slots=True)
+class PauseResult:
+    """What pause did: the new status and how many messages were held."""
+
+    status: CampaignStatus
+    held_messages: int
+
+
+@dataclass(frozen=True, slots=True)
+class ResumeResult:
+    """What resume did: the new status and how many held messages were planned again."""
+
+    status: CampaignStatus
+    resumed_messages: int
+
+
+@dataclass(frozen=True, slots=True)
+class Estimate:
+    """The completion estimate of a campaign (an approximation, see `assumptions`).
+
+    Attributes:
+        status: The campaign's current status.
+        remaining_first_emails: First emails still to send.
+        daily_capacity: Emails per business day the mailbox limits allow.
+        first_email_business_days: Business days needed to send every remaining first email.
+        estimated_first_email_end: Date the last first email goes out, or None if none remain
+            and none were sent.
+        estimated_end_date: Date the last follow-up is due (step 3), or None as above.
+        target_completion_date: The rep's wanted end date, if any.
+        target_met: Whether the estimate meets the target; None when there is no target.
+        sequence_calendar_days: Calendar days from a first email to its last follow-up.
+        warnings: WARNING_* codes.
+        assumptions: ASSUMPTION_* codes that the screen must show beside the dates.
+    """
+
+    status: CampaignStatus
+    remaining_first_emails: int
+    daily_capacity: int
+    first_email_business_days: int
+    estimated_first_email_end: date | None
+    estimated_end_date: date | None
+    target_completion_date: date | None
+    target_met: bool | None
+    sequence_calendar_days: int
+    warnings: list[str]
+    assumptions: list[str]
+
+
+def _require(actor: User, permission: Permission) -> None:
+    """Re-check a capability inside the service (a hidden button is not access control).
+
+    Raises:
+        PermissionDeniedError: the actor's role does not grant the capability.
+    """
+    if not has_permission(actor, permission):
+        raise PermissionDeniedError
+
+
+def _load_for_operation(db: Session, actor: User, campaign_id: uuid.UUID) -> Campaign:
+    """Lock and return the actor's own campaign for start, pause or resume.
+
+    Raises:
+        PermissionDeniedError: a manager or admin (read-only, decision 3).
+        CampaignNotFoundError: no such campaign, or it is another rep's.
+    """
+    _require(actor, Permission.OPERATE_CAMPAIGN)
+    campaign = db.get(Campaign, campaign_id, with_for_update=True)
+    if campaign is None or not is_owner(actor, campaign.owner_id):
+        raise CampaignNotFoundError
+    return campaign
+
+
+def _record(
+    db: Session,
+    action: AuditAction,
+    actor: User,
+    campaign: Campaign,
+    summary: dict[str, object],
+    ip_address: str | None,
+) -> None:
+    """Write the audit event: ids and counts only, never recipient or lead details."""
+    record(
+        db,
+        action=action,
+        actor_user_id=actor.id,
+        object_type="campaign",
+        object_id=str(campaign.id),
+        summary=summary,
+        ip_address=ip_address,
+    )
+
+
+def start_campaign(
+    db: Session, actor: User, campaign_id: uuid.UUID, *, ip_address: str | None = None
+) -> StartResult:
+    """Start sending an approved campaign (decision 1): plan its messages and set it running.
+
+    Raises:
+        PermissionDeniedError: a manager or admin may not operate a campaign.
+        CampaignNotFoundError: no such campaign, or it is another rep's.
+        CampaignStateError: the campaign is not approved.
+        NoMailboxError / AmbiguousMailboxError: no single usable mailbox (decision 5).
+        NoPlannableLeadsError: every lead was skipped; nothing is changed.
+    """
+    campaign = _load_for_operation(db, actor, campaign_id)
+    if campaign.status is not CampaignStatus.APPROVED:
+        raise CampaignStateError
+    mailbox = resolve_campaign_mailbox(db, campaign)
+    plan = plan_messages(db, campaign, mailbox)
+    if plan.planned_leads == 0:
+        # Nothing was written (a lead is counted as planned only when its rows exist), so the
+        # campaign stays approved; the request's session closes and releases the row lock.
+        raise NoPlannableLeadsError(plan.skipped)
+    # Stored so a later change of the owner's mailboxes cannot re-route a running campaign.
+    campaign.mailbox_id = mailbox.id
+    campaign.status = CampaignStatus.RUNNING
+    _record(
+        db,
+        AuditAction.CAMPAIGN_STARTED,
+        actor,
+        campaign,
+        {
+            "planned_leads": plan.planned_leads,
+            "created_messages": plan.created_messages,
+            "skipped": plan.skipped,
+            "mailbox_id": str(mailbox.id),
+        },
+        ip_address,
+    )
+    db.commit()
+    return StartResult(
+        status=campaign.status,
+        planned_leads=plan.planned_leads,
+        created_messages=plan.created_messages,
+        skipped=plan.skipped,
+    )
+
+
+def pause_campaign(
+    db: Session, actor: User, campaign_id: uuid.UUID, *, ip_address: str | None = None
+) -> PauseResult:
+    """Pause a running campaign: waiting messages become held and lose slot and defer reason.
+
+    Raises:
+        PermissionDeniedError: a manager or admin may not operate a campaign.
+        CampaignNotFoundError: no such campaign, or it is another rep's.
+        CampaignStateError: the campaign is not running.
+    """
+    campaign = _load_for_operation(db, actor, campaign_id)
+    if campaign.status is not CampaignStatus.RUNNING:
+        raise CampaignStateError
+    held = db.execute(
+        update(OutreachMessage)
+        .where(
+            OutreachMessage.campaign_id == campaign.id,
+            OutreachMessage.status.in_(HOLDABLE_STATUSES),
+        )
+        .values(status=OutreachMessageStatus.HELD, scheduled_for=None, defer_reason=None)
+    ).rowcount
+    campaign.status = CampaignStatus.PAUSED
+    _record(db, AuditAction.CAMPAIGN_PAUSED, actor, campaign, {"held_messages": held}, ip_address)
+    db.commit()
+    return PauseResult(status=campaign.status, held_messages=held)
+
+
+def _step_one_sent_at(db: Session, campaign_id: uuid.UUID) -> dict[uuid.UUID, datetime]:
+    """When step 1 actually went out, per sequence (only sequences whose step 1 was sent)."""
+    rows = db.execute(
+        select(EmailDraft.sequence_id, OutreachMessage.sent_at)
+        .join(EmailDraft, EmailDraft.id == OutreachMessage.draft_id)
+        .where(
+            OutreachMessage.campaign_id == campaign_id,
+            EmailDraft.step == EmailStructureStep.FIRST_EMAIL,
+            OutreachMessage.sent_at.is_not(None),
+        )
+    )
+    return {sequence_id: sent_at for sequence_id, sent_at in rows if sent_at is not None}
+
+
+def resume_campaign(
+    db: Session, actor: User, campaign_id: uuid.UUID, *, ip_address: str | None = None
+) -> ResumeResult:
+    """Resume a paused campaign explicitly (D-015): held messages are planned again from now.
+
+    Step 1 returns at the current time. A follow-up returns at its business-day due time counted
+    from step 1's actual send (or from now when step 1 never went out), but never earlier than
+    now, so a long pause cannot release a burst of overdue emails.
+
+    Raises:
+        PermissionDeniedError: a manager or admin may not operate a campaign.
+        CampaignNotFoundError: no such campaign, or it is another rep's.
+        CampaignStateError: the campaign is not paused.
+    """
+    campaign = _load_for_operation(db, actor, campaign_id)
+    if campaign.status is not CampaignStatus.PAUSED:
+        raise CampaignStateError
+    current = now()
+    window_start = parse_window_time(read_sending_limits(db).window_start)
+    default_zone = load_zone(read_default_timezone(db))
+    sent_at_by_sequence = _step_one_sent_at(db, campaign.id)
+    held = list(
+        db.execute(
+            select(OutreachMessage, EmailDraft.step, EmailDraft.sequence_id)
+            .join(EmailDraft, EmailDraft.id == OutreachMessage.draft_id)
+            .where(
+                OutreachMessage.campaign_id == campaign.id,
+                OutreachMessage.status == OutreachMessageStatus.HELD,
+            )
+        )
+    )
+    people = {
+        person.id: person
+        for person in db.scalars(
+            select(Person).where(Person.id.in_({m.person_id for m, _, _ in held}))
+        )
+    }
+    for message, step, sequence_id in held:
+        message.status = OutreachMessageStatus.PLANNED
+        message.scheduled_for = None
+        message.defer_reason = None
+        if step is EmailStructureStep.FIRST_EMAIL:
+            message.planned_for = current
+            continue
+        person = people[message.person_id]
+        zone = resolve_zone(person.timezone, person.country, default_zone).zone
+        basis = sent_at_by_sequence.get(sequence_id, current)
+        due = follow_up_due(basis, FOLLOW_UP_STEP_NUMBER[step], zone, window_start)
+        message.planned_for = max(due, current)
+    campaign.status = CampaignStatus.RUNNING
+    _record(
+        db,
+        AuditAction.CAMPAIGN_RESUMED,
+        actor,
+        campaign,
+        {"resumed_messages": len(held)},
+        ip_address,
+    )
+    db.commit()
+    return ResumeResult(status=campaign.status, resumed_messages=len(held))
+
+
+def daily_send_capacity(limits: SendingLimits) -> int:
+    """First emails one mailbox can send on one business day under the limits (D-083).
+
+    The smaller of the daily cap and the hourly cap times the whole hours in the window. Pure, so
+    the scheduler (A5) can reuse it instead of copying the arithmetic.
+    """
+    start = parse_window_time(limits.window_start)
+    end = parse_window_time(limits.window_end)
+    window_minutes = (end.hour * MINUTES_PER_HOUR + end.minute) - (
+        start.hour * MINUTES_PER_HOUR + start.minute
+    )
+    window_hours = max(window_minutes // MINUTES_PER_HOUR, 0)
+    return min(limits.mailbox_daily_cap, limits.mailbox_hourly_cap * window_hours)
+
+
+def business_days_to_send(
+    company_counts: Sequence[int], daily_capacity: int, company_daily_cap: int
+) -> int:
+    """Business days needed to send one email per lead, honouring both caps (D-083).
+
+    Args:
+        company_counts: Leads per company (a lead without a company is a company of one).
+        daily_capacity: Emails the mailbox can send per business day.
+        company_daily_cap: At most this many people of one company are contacted per day.
+
+    Returns:
+        The number of business days; 0 when there is nothing to send.
+    """
+    remaining = [count for count in company_counts if count > 0]
+    days = 0
+    while remaining:
+        days += 1
+        room = daily_capacity
+        for index, count in enumerate(remaining):
+            take = min(count, company_daily_cap, room)
+            remaining[index] -= take
+            room -= take
+            if room == 0:
+                break
+        remaining = [count for count in remaining if count > 0]
+    return days
+
+
+def _company_counts(company_ids: Sequence[uuid.UUID | None]) -> list[int]:
+    """Leads per company; a lead with no company counts as a company of its own."""
+    known = Counter(company_id for company_id in company_ids if company_id is not None)
+    unknown = sum(1 for company_id in company_ids if company_id is None)
+    return [*known.values(), *([1] * unknown)]
+
+
+def _remaining_company_ids(db: Session, campaign: Campaign) -> list[uuid.UUID | None]:
+    """Company of each lead whose first email is still to send (decision 8 estimate input)."""
+    if campaign.status is CampaignStatus.APPROVED:
+        statement = (
+            select(Person.company_id)
+            .join(CampaignLead, CampaignLead.person_id == Person.id)
+            .join(EmailSequence, EmailSequence.campaign_lead_id == CampaignLead.id)
+            .where(
+                CampaignLead.campaign_id == campaign.id,
+                EmailSequence.status == SequenceStatus.APPROVED,
+            )
+        )
+    else:
+        statement = (
+            select(Person.company_id)
+            .join(OutreachMessage, OutreachMessage.person_id == Person.id)
+            .join(EmailDraft, EmailDraft.id == OutreachMessage.draft_id)
+            .where(
+                OutreachMessage.campaign_id == campaign.id,
+                EmailDraft.step == EmailStructureStep.FIRST_EMAIL,
+                OutreachMessage.status.in_(FIRST_EMAIL_PENDING_STATUSES),
+            )
+        )
+    return list(db.scalars(statement))
+
+
+def estimate_campaign(db: Session, actor: User, campaign_id: uuid.UUID) -> Estimate:
+    """Estimate when the campaign can finish, and warn when the target date cannot be met.
+
+    An approximation (decision 8): it spreads the remaining first emails over business days with
+    the mailbox and company caps, then adds the last follow-up's business-day offset. It ignores
+    other campaigns' queued load and uses the default zone for the calendar, and says so.
+    Read-only for managers and admins (VIEW_OUTBOX); a rep sees only their own campaigns.
+
+    Raises:
+        PermissionDeniedError: the actor may not view the outbox.
+        CampaignNotFoundError: no such campaign, or it is another rep's.
+        CampaignStateError: the campaign is not approved, running or paused.
+    """
+    _require(actor, Permission.VIEW_OUTBOX)
+    campaign = db.get(Campaign, campaign_id)
+    if campaign is None or not can_view_campaign(actor, campaign):
+        raise CampaignNotFoundError
+    if campaign.status not in ESTIMATE_STATUSES:
+        raise CampaignStateError
+
+    limits = read_sending_limits(db)
+    zone = load_zone(read_default_timezone(db))
+    window_start = parse_window_time(limits.window_start)
+    window_end = parse_window_time(limits.window_end)
+    capacity = daily_send_capacity(limits)
+    remaining = _company_counts(_remaining_company_ids(db, campaign))
+    remaining_total = sum(remaining)
+    days = business_days_to_send(remaining, capacity, limits.company_daily_cap) if capacity else 0
+
+    current = now()
+    first_day = next_send_slot(current, zone, window_start, window_end).astimezone(zone).date()
+    first_end: date | None = add_business_days(first_day, days - 1) if days else None
+    latest_sent = db.scalar(
+        select(func.max(OutreachMessage.sent_at))
+        .join(EmailDraft, EmailDraft.id == OutreachMessage.draft_id)
+        .where(
+            OutreachMessage.campaign_id == campaign.id,
+            EmailDraft.step == EmailStructureStep.FIRST_EMAIL,
+        )
+    )
+    if latest_sent is not None:
+        sent_day = latest_sent.astimezone(zone).date()
+        first_end = sent_day if first_end is None else max(first_end, sent_day)
+    end_date = (
+        add_business_days(first_end, FOLLOW_UP_BUSINESS_DAYS[LAST_FOLLOW_UP_STEP])
+        if first_end is not None
+        else None
+    )
+
+    # D-029 flag: a first email on `first_day` has its last follow-up this many calendar days later.
+    last_due = follow_up_due(
+        datetime.combine(first_day, window_start, tzinfo=zone),
+        LAST_FOLLOW_UP_STEP,
+        zone,
+        window_start,
+    )
+    sequence_days = (last_due.astimezone(zone).date() - first_day).days
+
+    target = campaign.target_completion_date
+    target_met = None if target is None or end_date is None else end_date <= target
+    warnings = []
+    if target_met is False:
+        warnings.append(WARNING_TARGET_NOT_MET)
+    if sequence_days > ONE_WEEK_DAYS:
+        warnings.append(WARNING_ONE_WEEK_UNREACHABLE)
+    return Estimate(
+        status=campaign.status,
+        remaining_first_emails=remaining_total,
+        daily_capacity=capacity,
+        first_email_business_days=days,
+        estimated_first_email_end=first_end,
+        estimated_end_date=end_date,
+        target_completion_date=target,
+        target_met=target_met,
+        sequence_calendar_days=sequence_days,
+        warnings=warnings,
+        assumptions=[ASSUMPTION_IGNORES_OTHER_CAMPAIGNS, ASSUMPTION_DEFAULT_ZONE],
+    )

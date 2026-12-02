@@ -8,10 +8,13 @@ tokens, Message-IDs). All data is synthetic; times come only from core.clock.now
 
 from decimal import Decimal
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.campaigns.models import Campaign
+from app.campaigns.models import Campaign, EmailDraft
+from app.content.models import EmailStructureStep
 from app.core.clock import now
+from app.core.models import User
 from app.leads.models import Person
 from app.mail.models import (
     BounceKind,
@@ -25,10 +28,11 @@ from app.mail.models import (
     ReplyClassification,
 )
 from app.outreach.models import Mailbox, OutreachMessage
+from app.outreach.planning import plan_messages, resolve_campaign_mailbox
 from factories.campaigns import make_campaign
 from factories.common import next_number, persist
 from factories.leads import make_person
-from factories.outreach import make_mailbox, make_outreach_message
+from factories.outreach import make_mailbox, make_outreach_message, make_startable_campaign
 
 
 def make_mail_thread(
@@ -112,3 +116,26 @@ def make_bounce_record(
         "kind": BounceKind.PERMANENT,
     }
     return persist(session, BounceRecord(**{**fields, **overrides}))
+
+
+def make_planned_messages(
+    session: Session, *, owner: User | None = None, reuse_mailbox: Mailbox | None = None
+) -> tuple[Campaign, Mailbox, list[OutreachMessage]]:
+    """Plan one approved lead through the real planner and return its three queue rows in order.
+
+    Needed by the M5-A6 tests: rendering and the mock sender work on genuine queue rows (step 1,
+    follow-up 1, follow-up 2), each with its approved draft, mailbox and work address.
+    """
+    # A second campaign of the same rep passes the first one's mailbox, so the rep keeps exactly
+    # one active mailbox (the planner refuses to guess between two).
+    campaign = make_startable_campaign(session, owner=owner, with_mailbox=reuse_mailbox is None)
+    mailbox = reuse_mailbox or resolve_campaign_mailbox(session, campaign)
+    plan_messages(session, campaign, mailbox)
+    rows = session.execute(
+        select(OutreachMessage, EmailDraft.step)
+        .join(EmailDraft, EmailDraft.id == OutreachMessage.draft_id)
+        .where(OutreachMessage.campaign_id == campaign.id)
+    ).all()
+    order = {step: index for index, step in enumerate(EmailStructureStep)}
+    messages = [message for message, _ in sorted(rows, key=lambda row: order[row[1]])]
+    return campaign, mailbox, messages

@@ -504,7 +504,7 @@ Limits are global admin settings with no per-campaign override in the MVP. Savin
 - **Claiming:** row lock with `SKIP LOCKED`, set status `sending`, record `claimed_at`.
 - **Idempotency key** per message, unique-constrained. Mock outbox and Graph both keyed on it.
 - **Send-time recheck** by calling the same `check_eligibility()` plus limit enforcement inside the transaction. Failing means the message is **deferred with a reason**, or cancelled if permanently ineligible (e.g. opt-out, reply received).
-- **Crash window:** a worker may die after Graph accepts a message but before the DB commit. To avoid a duplicate, I suggest creating the message as a Graph draft first and saving its ID, then sending, and having `recover_stuck` check Sent Items for that ID before retrying. `[SUGGESTION]` Needs a spike in M7.
+- **Crash window:** a worker may die after Graph accepts a message but before the DB commit. To avoid a duplicate, I suggest creating the message as a Graph draft first and saving its ID, then sending, and having `recover_stuck` check Sent Items for that ID before retrying. `[SUGGESTION]` Needs a spike in M7. The written spike note (M5-A11, no code) is `docs/decisions/03-graph-crash-window-spike-2026-12-02.md`.
 - **Pause/resume:** pausing flips pending rows to a held state. Resume re-plans from "now", respecting spacing.
 - **Completion estimate:** simulated forward pass of the scheduler against limits and the target completion date, with a warning if the target is unreachable.
 
@@ -1334,7 +1334,7 @@ Limits are global admin settings with no per-campaign override in the MVP. Savin
 - **Claiming:** row lock with `SKIP LOCKED`, set status `sending`, record `claimed_at`.
 - **Idempotency key** per message, unique-constrained. Mock outbox and Graph both keyed on it.
 - **Send-time recheck** by calling the same `check_eligibility()` plus limit enforcement inside the transaction. Failing means the message is **deferred with a reason**, or cancelled if permanently ineligible (e.g. opt-out, reply received).
-- **Crash window:** a worker may die after Graph accepts a message but before the DB commit. To avoid a duplicate, I suggest creating the message as a Graph draft first and saving its ID, then sending, and having `recover_stuck` check Sent Items for that ID before retrying. `[SUGGESTION]` Needs a spike in M7.
+- **Crash window:** a worker may die after Graph accepts a message but before the DB commit. To avoid a duplicate, I suggest creating the message as a Graph draft first and saving its ID, then sending, and having `recover_stuck` check Sent Items for that ID before retrying. `[SUGGESTION]` Needs a spike in M7. The written spike note (M5-A11, no code) is `docs/decisions/03-graph-crash-window-spike-2026-12-02.md`.
 - **Pause/resume:** pausing flips pending rows to a held state. Resume re-plans from "now", respecting spacing.
 - **Completion estimate:** simulated forward pass of the scheduler against limits and the target completion date, with a warning if the target is unreachable.
 

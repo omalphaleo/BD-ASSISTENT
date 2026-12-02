@@ -13,8 +13,9 @@ Design choices:
   renewal; using a session never extends it.
 - A session is active only if its hash matches, it is not revoked, it has not expired and
   its user is active, so disabling a user ends their sessions immediately.
-- Every time comparison uses core.clock.now() passed as a parameter (never SQL now()), so
-  the test clock offset affects expiry.
+- Every time comparison uses core.clock.session_now() (never SQL now()), so the automated-test
+  offset affects expiry but the admin test clock (M5-A2) does not: advancing it never logs
+  anyone out.
 
 Login and logout also live here. login() gives the same InvalidCredentialsError and
 similar timing for an unknown email, a wrong password and a disabled user, and records each
@@ -39,7 +40,7 @@ from sqlalchemy.orm import Session
 from app.audit import services as audit
 from app.audit.services import AuditAction
 from app.config import get_settings
-from app.core.clock import now
+from app.core.clock import session_now
 from app.core.login_throttle import LoginThrottleLimits, ThrottleScope, find_throttle_scope
 from app.core.models import User, UserSession
 from app.core.passwords import hash_password, password_needs_rehash, verify_password
@@ -108,7 +109,7 @@ def create_session(
         lifetime = timedelta(hours=get_settings().session_lifetime_hours)
 
     token = generate_session_token()
-    created_at = now()
+    created_at = session_now()
     row = UserSession(
         user_id=user.id,
         token_hash=hash_session_token(token),
@@ -145,7 +146,7 @@ def get_active_session(db: Session, token: str) -> AuthenticatedSession | None:
         .where(
             UserSession.token_hash == hash_session_token(token),
             UserSession.revoked_at.is_(None),
-            UserSession.expires_at > now(),
+            UserSession.expires_at > session_now(),
             User.is_active.is_(True),
         )
         .execution_options(populate_existing=True)
@@ -177,7 +178,7 @@ def revoke_session(db: Session, token: str) -> bool:
             UserSession.token_hash == hash_session_token(token),
             UserSession.revoked_at.is_(None),
         )
-        .values(revoked_at=now())
+        .values(revoked_at=session_now())
         .execution_options(synchronize_session=False)
     )
     result = cast(CursorResult, db.execute(statement))
@@ -200,7 +201,7 @@ def revoke_all_user_sessions(db: Session, user_id: UUID) -> int:
     statement = (
         update(UserSession)
         .where(UserSession.user_id == user_id, UserSession.revoked_at.is_(None))
-        .values(revoked_at=now())
+        .values(revoked_at=session_now())
         .execution_options(synchronize_session=False)
     )
     result = cast(CursorResult, db.execute(statement))

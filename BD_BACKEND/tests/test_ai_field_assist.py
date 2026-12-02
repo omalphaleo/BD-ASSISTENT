@@ -206,8 +206,15 @@ def test_an_unusable_answer_is_502(db_session: Session, app: FastAPI, answer: ob
     assert "could not be used" in response.json()["detail"]
 
 
-def test_without_a_key_ai_is_unavailable(db_session: Session, app: FastAPI) -> None:
+def test_without_a_key_ai_is_unavailable(
+    db_session: Session, app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """No GEMINI_API_KEY: 503 with a plain message the screen can show inline."""
+    # Force "no key" instead of reading the environment: docker-compose passes the developer's
+    # GEMINI_API_KEY through, and with it this test would build the real provider and call Gemini.
+    keyless = get_settings().model_copy(update={"gemini_api_key": None})
+    monkeypatch.setattr("app.ai.field_assist_api.get_settings", lambda: keyless)
+
     response = _admin_client(db_session, app).post(URL, json=BODY)
 
     assert response.status_code == 503

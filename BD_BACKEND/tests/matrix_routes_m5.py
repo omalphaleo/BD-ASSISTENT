@@ -1,0 +1,43 @@
+"""Expected permission of every M5 route (each M5 task fills in its own routes).
+
+Needed so M5 endpoint tasks list their routes here instead of editing the shared
+permission-matrix test, which is frozen after M5-A0 (m5.md section 12, rule 1).
+tests/test_permission_matrix.py merges this with the M1-M4 routes and fails if two files claim
+the same route. Each entry maps (HTTP method, path) to "public" or a capability value.
+"""
+
+M5_EXPECTED_ROUTES: dict[tuple[str, str], str] = {
+    # M5-A1: sending settings. Reads and writes are admin only (decision 9 of the A1 plan).
+    ("GET", "/sending/limits"): "manage_sending_limits",
+    ("PUT", "/sending/limits"): "manage_sending_limits",
+    ("GET", "/sending/test-recipients"): "manage_sending_limits",
+    ("PUT", "/sending/test-recipients"): "manage_sending_limits",
+    # M5-A3: global default time zone. Admin only, reads included.
+    ("GET", "/sending/default-timezone"): "manage_sending_limits",
+    ("PUT", "/sending/default-timezone"): "manage_sending_limits",
+    ("GET", "/sending/mailboxes"): "manage_mailboxes",
+    ("POST", "/sending/mailboxes"): "manage_mailboxes",
+    ("PATCH", "/sending/mailboxes/{mailbox_id}"): "manage_mailboxes",
+    # M5-A2: persistent test clock. Admin only, reads included.
+    ("GET", "/test-clock"): "manage_test_clock",
+    ("PUT", "/test-clock"): "manage_test_clock",
+    ("POST", "/test-clock/advance"): "manage_test_clock",
+    ("POST", "/test-clock/reset"): "manage_test_clock",
+    # M5-A4: campaign operation. Owner rep only to change; the estimate is read-only for others.
+    ("POST", "/campaigns/{campaign_id}/start"): "operate_campaign",
+    ("POST", "/campaigns/{campaign_id}/pause"): "operate_campaign",
+    ("POST", "/campaigns/{campaign_id}/resume"): "operate_campaign",
+    ("GET", "/campaigns/{campaign_id}/estimate"): "view_outbox",
+    # M5-A8: per-lead sending status (read-only for others) and the results CSV (D-087).
+    ("GET", "/campaigns/{campaign_id}/sending-status"): "view_outbox",
+    ("GET", "/campaigns/{campaign_id}/results.csv"): "export_csv",
+    # M5-A6: the Outbox. Every role may view; a rep is limited to own campaigns in the service.
+    ("GET", "/outbox"): "view_outbox",
+    ("GET", "/outbox/{message_id}"): "view_outbox",
+    # M5-A10: the dashboard and the bell. Every role may use them; figures are scoped by role
+    # and alerts by owner in the service (decision 6).
+    ("GET", "/notifications/dashboard"): "view_dashboard",
+    ("GET", "/notifications"): "view_dashboard",
+    ("POST", "/notifications/read-all"): "view_dashboard",
+    ("POST", "/notifications/{notification_id}/read"): "view_dashboard",
+}

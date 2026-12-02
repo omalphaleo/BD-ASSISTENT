@@ -218,6 +218,61 @@ export type CampaignCreate = {
 };
 
 /**
+ * CampaignEstimateResponse
+ *
+ * The completion estimate. An approximation: `assumptions` must be shown beside the dates.
+ *
+ * Named `Campaign...` so it does not collide with the import estimate (`EstimateResponse` in
+ * imports/schemas.py): a clash makes the generated client rename both models.
+ */
+export type CampaignEstimateResponse = {
+    /**
+     * Assumptions
+     */
+    assumptions: Array<string>;
+    /**
+     * Daily Capacity
+     */
+    daily_capacity: number;
+    /**
+     * Estimated End Date
+     */
+    estimated_end_date: string | null;
+    /**
+     * Estimated First Email End
+     */
+    estimated_first_email_end: string | null;
+    /**
+     * First Email Business Days
+     */
+    first_email_business_days: number;
+    /**
+     * Remaining First Emails
+     */
+    remaining_first_emails: number;
+    /**
+     * Sequence Calendar Days
+     */
+    sequence_calendar_days: number;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Target Completion Date
+     */
+    target_completion_date: string | null;
+    /**
+     * Target Met
+     */
+    target_met: boolean | null;
+    /**
+     * Warnings
+     */
+    warnings: Array<string>;
+};
+
+/**
  * CampaignLeadListResponse
  *
  * One page of a campaign's leads and the total number of leads.
@@ -451,6 +506,86 @@ export type ChooseProfileRequest = {
      * Source Profile Id
      */
     source_profile_id?: string | null;
+};
+
+/**
+ * ClockAdvanceRequest
+ *
+ * Amount to move the clock forward; the parts are added together and must total > 0.
+ */
+export type ClockAdvanceRequest = {
+    /**
+     * Days
+     */
+    days?: number;
+    /**
+     * Hours
+     */
+    hours?: number;
+    /**
+     * Minutes
+     */
+    minutes?: number;
+};
+
+/**
+ * ClockProblemResponse
+ *
+ * Fixed-message error body: a human `detail` and a machine `code`.
+ */
+export type ClockProblemResponse = {
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Detail
+     */
+    detail: string;
+};
+
+/**
+ * ClockSetRequest
+ *
+ * Absolute offset in seconds (the service enforces 0 to 365 days).
+ */
+export type ClockSetRequest = {
+    /**
+     * Offset Seconds
+     */
+    offset_seconds: number;
+};
+
+/**
+ * ClockStateResponse
+ *
+ * The clock as the admin screen needs it.
+ */
+export type ClockStateResponse = {
+    /**
+     * Changes Allowed
+     */
+    changes_allowed: boolean;
+    /**
+     * Current Time
+     */
+    current_time: string;
+    /**
+     * Max Offset Days
+     */
+    max_offset_days: number;
+    /**
+     * Offset Seconds
+     */
+    offset_seconds: number;
+    /**
+     * Real Time
+     */
+    real_time: string;
+    /**
+     * Shifted
+     */
+    shifted: boolean;
 };
 
 /**
@@ -820,6 +955,30 @@ export type ContactHistoryResponse = {
 };
 
 /**
+ * ControlProblemResponse
+ *
+ * Body of a 404 or 409 answer of the campaign-operation routes (M5-A4).
+ *
+ * `code` tells the screen which case it is; `skipped` is filled only for `no_plannable_leads`.
+ */
+export type ControlProblemResponse = {
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Detail
+     */
+    detail: string;
+    /**
+     * Skipped
+     */
+    skipped?: {
+        [key: string]: number;
+    };
+};
+
+/**
  * CreateIndustryMappingRequest
  *
  * Body of POST /reference-mappings/industries.
@@ -894,6 +1053,86 @@ export type CreateUserRequest = {
      */
     password: string;
     role: UserRole;
+};
+
+/**
+ * DashboardResponse
+ *
+ * The simple activity page of D-102: one set of figures for the caller's scope.
+ */
+export type DashboardResponse = {
+    /**
+     * As Of
+     */
+    as_of: string;
+    /**
+     * Failed Sends
+     */
+    failed_sends: number;
+    /**
+     * Follow Ups Past Due
+     */
+    follow_ups_past_due: number;
+    /**
+     * Leads Awaiting Review
+     */
+    leads_awaiting_review: number;
+    /**
+     * Leads Needing Attention
+     */
+    leads_needing_attention: number;
+    /**
+     * Replies
+     */
+    replies: Array<ReplyCount>;
+    scope: DashboardScope;
+    /**
+     * Sent Last 7 Days
+     */
+    sent_last_7_days: number;
+    /**
+     * Sent Today
+     */
+    sent_today: number;
+};
+
+/**
+ * DashboardScope
+ *
+ * Whose campaigns the figures cover: a rep's own, or every campaign (D-023, D-102).
+ */
+export type DashboardScope = 'own' | 'team';
+
+/**
+ * DefaultTimezoneResponse
+ *
+ * The global default zone (IANA name) and its row version (0 = never saved, code default).
+ */
+export type DefaultTimezoneResponse = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Version
+     */
+    version: number;
+};
+
+/**
+ * DefaultTimezoneUpdate
+ *
+ * The new zone name (exact IANA spelling) and the version the screen loaded.
+ */
+export type DefaultTimezoneUpdate = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Version
+     */
+    version: number;
 };
 
 /**
@@ -2096,11 +2335,122 @@ export type LeadChangeResponse = {
 };
 
 /**
+ * LeadSendingRow
+ *
+ * One lead of a started campaign with the three step cells (a step may be absent).
+ */
+export type LeadSendingRow = {
+    /**
+     * Company Name
+     */
+    company_name: string | null;
+    first_email: StepCell | null;
+    follow_up_1: StepCell | null;
+    follow_up_2: StepCell | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Person Id
+     */
+    person_id: string;
+    /**
+     * Recipient Address
+     */
+    recipient_address: string;
+    /**
+     * Title
+     */
+    title: string | null;
+};
+
+/**
  * LeadStatusFlagType
  *
  * Business flags set by BD users (D-022, D-065, D-101).
  */
 export type LeadStatusFlagType = 'existing_customer' | 'in_conversation' | 'partner' | 'competitor' | 'qualified' | 'handed_off_to_sales';
+
+/**
+ * LimitValues
+ *
+ * Every sending limit. Strict integers: `true` or `"30"` are rejected, not coerced.
+ */
+export type LimitValues = {
+    /**
+     * Company Daily Cap
+     */
+    company_daily_cap: number;
+    /**
+     * Cooling Off Days
+     */
+    cooling_off_days: number;
+    /**
+     * Mailbox Daily Cap
+     */
+    mailbox_daily_cap: number;
+    /**
+     * Mailbox Hourly Cap
+     */
+    mailbox_hourly_cap: number;
+    /**
+     * Min Gap Business Days
+     */
+    min_gap_business_days: number;
+    /**
+     * Person Contact Limit
+     */
+    person_contact_limit: number;
+    /**
+     * Window End
+     *
+     * 24-hour local time, HH:MM
+     */
+    window_end: string;
+    /**
+     * Window Start
+     *
+     * 24-hour local time, HH:MM
+     */
+    window_start: string;
+};
+
+/**
+ * LimitsResponse
+ *
+ * The effective limits and, per field, the row version the screen must send back.
+ */
+export type LimitsResponse = {
+    values: LimitValues;
+    /**
+     * Versions
+     *
+     * Version of each field's saved row; 0 means the code default is in use.
+     */
+    versions: {
+        [key: string]: number;
+    };
+};
+
+/**
+ * LimitsUpdate
+ *
+ * A complete limits form: all values, the versions seen, and whether warnings were accepted.
+ */
+export type LimitsUpdate = {
+    /**
+     * Confirm Conflicts
+     */
+    confirm_conflicts?: boolean;
+    values: LimitValues;
+    /**
+     * Versions
+     */
+    versions: {
+        [key: string]: number;
+    };
+};
 
 /**
  * LoginRequest
@@ -2116,6 +2466,100 @@ export type LoginRequest = {
      * Password
      */
     password: string;
+};
+
+/**
+ * MailboxCreate
+ *
+ * A new mailbox. The address is stored lowercase and is unique.
+ */
+export type MailboxCreate = {
+    /**
+     * Address
+     */
+    address: string;
+    /**
+     * Display Name
+     */
+    display_name?: string | null;
+    /**
+     * Is Active
+     */
+    is_active?: boolean;
+    /**
+     * Owner Id
+     */
+    owner_id?: string | null;
+};
+
+/**
+ * MailboxListResponse
+ *
+ * Every mailbox, oldest first.
+ */
+export type MailboxListResponse = {
+    /**
+     * Items
+     */
+    items: Array<MailboxResponse>;
+};
+
+/**
+ * MailboxResponse
+ *
+ * One mailbox as the admin sees it. Never holds credentials.
+ */
+export type MailboxResponse = {
+    /**
+     * Address
+     */
+    address: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Display Name
+     */
+    display_name: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Is Active
+     */
+    is_active: boolean;
+    /**
+     * Owner Id
+     */
+    owner_id: string | null;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+};
+
+/**
+ * MailboxUpdate
+ *
+ * Fields to change; fields left out stay as they are (`owner_id: null` clears the owner).
+ *
+ * The address cannot be changed: it is the mailbox's identity in the send history.
+ */
+export type MailboxUpdate = {
+    /**
+     * Display Name
+     */
+    display_name?: string | null;
+    /**
+     * Is Active
+     */
+    is_active?: boolean | null;
+    /**
+     * Owner Id
+     */
+    owner_id?: string | null;
 };
 
 /**
@@ -2204,6 +2648,18 @@ export type MappingResponse = {
      * Profile Suggestions
      */
     profile_suggestions: Array<ProfileSuggestionResponse>;
+};
+
+/**
+ * MarkAllReadResponse
+ *
+ * How many unread alerts the "mark all as read" call changed.
+ */
+export type MarkAllReadResponse = {
+    /**
+     * Updated
+     */
+    updated: number;
 };
 
 /**
@@ -2331,6 +2787,74 @@ export type NoteResponse = {
 };
 
 /**
+ * NotificationItem
+ *
+ * One in-app alert as the bell shows it.
+ */
+export type NotificationItem = {
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Link
+     */
+    link: string | null;
+    /**
+     * Read At
+     */
+    read_at: string | null;
+    /**
+     * Title
+     */
+    title: string;
+    type: NotificationType;
+};
+
+/**
+ * NotificationListResponse
+ *
+ * The newest alerts of the signed-in user plus the total number still unread.
+ */
+export type NotificationListResponse = {
+    /**
+     * Items
+     */
+    items: Array<NotificationItem>;
+    /**
+     * Unread Count
+     */
+    unread_count: number;
+};
+
+/**
+ * NotificationProblemResponse
+ *
+ * Error body of the notification routes (fixed text, no internal detail).
+ */
+export type NotificationProblemResponse = {
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Detail
+     */
+    detail: string;
+};
+
+/**
+ * NotificationType
+ *
+ * The alert kinds named in the plan (section R); the list is an [ASSUMPTION] to confirm.
+ */
+export type NotificationType = 'failed_send' | 'new_reply' | 'draft_needs_attention' | 'sla_reminder';
+
+/**
  * OptOutListResponse
  *
  * One page of opt-outs.
@@ -2414,6 +2938,242 @@ export type OptOutSource = 'manual' | 'imported' | 'reply';
 export type OptOutStatus = 'active' | 'removed' | 'all';
 
 /**
+ * OutboxDetail
+ *
+ * A sent email exactly as the recipient would see it.
+ */
+export type OutboxDetail = {
+    /**
+     * Attempts
+     */
+    attempts: number;
+    /**
+     * Campaign Id
+     */
+    campaign_id: string;
+    /**
+     * Campaign Name
+     */
+    campaign_name: string;
+    /**
+     * Defer Reason
+     *
+     * Why the message waits (machine-readable).
+     */
+    defer_reason: string | null;
+    /**
+     * Has Copy
+     *
+     * True once the sent email can be opened.
+     */
+    has_copy: boolean;
+    /**
+     * Headers
+     */
+    headers: {
+        [key: string]: string;
+    };
+    /**
+     * Html Body
+     *
+     * Show only in a sandboxed iframe, never inject it raw.
+     */
+    html_body: string;
+    /**
+     * Internet Message Id
+     */
+    internet_message_id: string;
+    /**
+     * Message Id
+     *
+     * The queue row (outreach message) id.
+     */
+    message_id: string;
+    /**
+     * Next Retry At
+     */
+    next_retry_at: string | null;
+    /**
+     * Planned For
+     */
+    planned_for: string;
+    /**
+     * Recipient Address
+     */
+    recipient_address: string;
+    /**
+     * Recipient Name
+     */
+    recipient_name: string;
+    /**
+     * Scheduled For
+     */
+    scheduled_for: string | null;
+    /**
+     * Sent At
+     */
+    sent_at: string | null;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Step
+     *
+     * first_email, follow_up_1 or follow_up_2.
+     */
+    step: string;
+    /**
+     * Subject
+     *
+     * Known once the email was sent.
+     */
+    subject: string | null;
+    /**
+     * Text Body
+     */
+    text_body: string;
+    /**
+     * Would Be Blocked In Real Mode
+     *
+     * The recipient is not on the test-recipient list (D-081); a badge only.
+     */
+    would_be_blocked_in_real_mode: boolean;
+};
+
+/**
+ * OutboxItem
+ *
+ * One queue row as the Outbox list shows it.
+ */
+export type OutboxItem = {
+    /**
+     * Attempts
+     */
+    attempts: number;
+    /**
+     * Campaign Id
+     */
+    campaign_id: string;
+    /**
+     * Campaign Name
+     */
+    campaign_name: string;
+    /**
+     * Defer Reason
+     *
+     * Why the message waits (machine-readable).
+     */
+    defer_reason: string | null;
+    /**
+     * Has Copy
+     *
+     * True once the sent email can be opened.
+     */
+    has_copy: boolean;
+    /**
+     * Message Id
+     *
+     * The queue row (outreach message) id.
+     */
+    message_id: string;
+    /**
+     * Next Retry At
+     */
+    next_retry_at: string | null;
+    /**
+     * Planned For
+     */
+    planned_for: string;
+    /**
+     * Recipient Address
+     */
+    recipient_address: string;
+    /**
+     * Recipient Name
+     */
+    recipient_name: string;
+    /**
+     * Scheduled For
+     */
+    scheduled_for: string | null;
+    /**
+     * Sent At
+     */
+    sent_at: string | null;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Step
+     *
+     * first_email, follow_up_1 or follow_up_2.
+     */
+    step: string;
+    /**
+     * Subject
+     *
+     * Known once the email was sent.
+     */
+    subject: string | null;
+    /**
+     * Would Be Blocked In Real Mode
+     *
+     * The recipient is not on the test-recipient list (D-081); a badge only.
+     */
+    would_be_blocked_in_real_mode: boolean;
+};
+
+/**
+ * OutboxListResponse
+ *
+ * One page of the Outbox and the total number of matching rows.
+ */
+export type OutboxListResponse = {
+    /**
+     * Items
+     */
+    items: Array<OutboxItem>;
+    /**
+     * Limit
+     */
+    limit: number;
+    /**
+     * Offset
+     */
+    offset: number;
+    /**
+     * Total
+     */
+    total: number;
+};
+
+/**
+ * OutboxProblemResponse
+ *
+ * Body of a 404 or 409 answer; `code` tells the screen which case it is.
+ */
+export type OutboxProblemResponse = {
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Detail
+     */
+    detail: string;
+};
+
+/**
+ * OutreachMessageStatus
+ *
+ * Where a queued email is in its life. The value list is an [ASSUMPTION]: the docs name
+ * the states (planned, scheduled, sending, deferred, failed, held on pause) but no full list.
+ */
+export type OutreachMessageStatus = 'planned' | 'scheduled' | 'held' | 'sending' | 'sent' | 'deferred' | 'failed' | 'cancelled';
+
+/**
  * OwnerSummary
  *
  * The rep who owns the lead; the user's sign-in email is the only display name stored.
@@ -2427,6 +3187,22 @@ export type OwnerSummary = {
      * Name
      */
     name: string;
+};
+
+/**
+ * PauseResponse
+ *
+ * Result of pausing: the new status and how many waiting messages were held.
+ */
+export type PauseResponse = {
+    /**
+     * Held Messages
+     */
+    held_messages: number;
+    /**
+     * Status
+     */
+    status: string;
 };
 
 /**
@@ -2874,6 +3650,42 @@ export type RemoveProfileColumnsRequest = {
 };
 
 /**
+ * ReplyCategory
+ *
+ * What a reply is. The six agreed categories (D-030) plus the two safe fallbacks (D-094).
+ */
+export type ReplyCategory = 'interested' | 'not_now' | 'not_interested' | 'out_of_office' | 'wrong_person' | 'unsubscribe' | 'unclear' | 'unclassified';
+
+/**
+ * ReplyCount
+ *
+ * How many replies carry one category (zero until M6 stores classifications, D-102).
+ */
+export type ReplyCount = {
+    category: ReplyCategory;
+    /**
+     * Count
+     */
+    count: number;
+};
+
+/**
+ * ResumeResponse
+ *
+ * Result of resuming: the new status and how many held messages were planned again.
+ */
+export type ResumeResponse = {
+    /**
+     * Resumed Messages
+     */
+    resumed_messages: number;
+    /**
+     * Status
+     */
+    status: string;
+};
+
+/**
  * RowIssue
  *
  * Why a row must be quarantined. The values are stored in QuarantineRecord.issues.
@@ -3249,6 +4061,64 @@ export type SelectWorksheetRequest = {
 };
 
 /**
+ * SendingProblemResponse
+ *
+ * Body of a 409 or 422 answer. `code` tells the screen which case it is.
+ */
+export type SendingProblemResponse = {
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Detail
+     */
+    detail: string;
+    /**
+     * Problems
+     */
+    problems?: Array<string>;
+    /**
+     * Warnings
+     */
+    warnings?: Array<string>;
+};
+
+/**
+ * SendingStatusResponse
+ *
+ * One page of per-lead sending status plus the campaign totals by queue status.
+ */
+export type SendingStatusResponse = {
+    /**
+     * Items
+     */
+    items: Array<LeadSendingRow>;
+    /**
+     * Limit
+     */
+    limit: number;
+    /**
+     * Offset
+     */
+    offset: number;
+    /**
+     * Total
+     *
+     * Leads that have queued messages.
+     */
+    total: number;
+    /**
+     * Totals
+     *
+     * Number of queue rows per status.
+     */
+    totals: {
+        [key: string]: number;
+    };
+};
+
+/**
  * SequenceDetail
  *
  * A whole sequence for review: summary, the three emails and the applied guidance.
@@ -3563,6 +4433,32 @@ export type SourceProfileResponse = {
 };
 
 /**
+ * StartResponse
+ *
+ * Result of "Start sending": leads planned, rows created and leads skipped by reason.
+ */
+export type StartResponse = {
+    /**
+     * Created Messages
+     */
+    created_messages: number;
+    /**
+     * Planned Leads
+     */
+    planned_leads: number;
+    /**
+     * Skipped
+     */
+    skipped: {
+        [key: string]: number;
+    };
+    /**
+     * Status
+     */
+    status: string;
+};
+
+/**
  * StateMappingListResponse
  *
  * One page of state mappings.
@@ -3616,6 +4512,32 @@ export type StateMappingResponse = {
      * Updated At
      */
     updated_at: string;
+};
+
+/**
+ * StepCell
+ *
+ * One step of one lead's sequence as the operation panel shows it (M5-A8).
+ */
+export type StepCell = {
+    /**
+     * Defer Reason
+     *
+     * Why the message waits (machine-readable).
+     */
+    defer_reason: string | null;
+    /**
+     * Status
+     *
+     * Queue status: planned, scheduled, held, sent, failed ...
+     */
+    status: string;
+    /**
+     * When
+     *
+     * Send time if sent, else scheduled time, else planned time.
+     */
+    when: string;
 };
 
 /**
@@ -3713,6 +4635,38 @@ export type TargetFieldResponse = {
      * Value Type
      */
     value_type: string;
+};
+
+/**
+ * TestRecipientsResponse
+ *
+ * The test-recipient allow-list and its row version (0 = never saved, empty list).
+ */
+export type TestRecipientsResponse = {
+    /**
+     * Addresses
+     */
+    addresses: Array<string>;
+    /**
+     * Version
+     */
+    version: number;
+};
+
+/**
+ * TestRecipientsUpdate
+ *
+ * The whole new list and the version the screen loaded.
+ */
+export type TestRecipientsUpdate = {
+    /**
+     * Addresses
+     */
+    addresses: Array<string>;
+    /**
+     * Version
+     */
+    version: number;
 };
 
 /**
@@ -4356,6 +5310,52 @@ export type GetCampaignCampaignsCampaignIdGetResponses = {
 
 export type GetCampaignCampaignsCampaignIdGetResponse = GetCampaignCampaignsCampaignIdGetResponses[keyof GetCampaignCampaignsCampaignIdGetResponses];
 
+export type GetEstimateCampaignsCampaignIdEstimateGetData = {
+    body?: never;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+    };
+    query?: never;
+    url: '/campaigns/{campaign_id}/estimate';
+};
+
+export type GetEstimateCampaignsCampaignIdEstimateGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign, or another rep's.
+     */
+    404: ControlProblemResponse;
+    /**
+     * Wrong state, or nothing to plan.
+     */
+    409: ControlProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type GetEstimateCampaignsCampaignIdEstimateGetError = GetEstimateCampaignsCampaignIdEstimateGetErrors[keyof GetEstimateCampaignsCampaignIdEstimateGetErrors];
+
+export type GetEstimateCampaignsCampaignIdEstimateGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: CampaignEstimateResponse;
+};
+
+export type GetEstimateCampaignsCampaignIdEstimateGetResponse = GetEstimateCampaignsCampaignIdEstimateGetResponses[keyof GetEstimateCampaignsCampaignIdEstimateGetResponses];
+
 export type ListCampaignLeadsCampaignsCampaignIdLeadsGetData = {
     body?: never;
     path: {
@@ -4407,6 +5407,138 @@ export type ListCampaignLeadsCampaignsCampaignIdLeadsGetResponses = {
 
 export type ListCampaignLeadsCampaignsCampaignIdLeadsGetResponse = ListCampaignLeadsCampaignsCampaignIdLeadsGetResponses[keyof ListCampaignLeadsCampaignsCampaignIdLeadsGetResponses];
 
+export type PauseCampaignCampaignsCampaignIdPausePostData = {
+    body?: never;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+    };
+    query?: never;
+    url: '/campaigns/{campaign_id}/pause';
+};
+
+export type PauseCampaignCampaignsCampaignIdPausePostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign, or another rep's.
+     */
+    404: ControlProblemResponse;
+    /**
+     * Wrong state, or nothing to plan.
+     */
+    409: ControlProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type PauseCampaignCampaignsCampaignIdPausePostError = PauseCampaignCampaignsCampaignIdPausePostErrors[keyof PauseCampaignCampaignsCampaignIdPausePostErrors];
+
+export type PauseCampaignCampaignsCampaignIdPausePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: PauseResponse;
+};
+
+export type PauseCampaignCampaignsCampaignIdPausePostResponse = PauseCampaignCampaignsCampaignIdPausePostResponses[keyof PauseCampaignCampaignsCampaignIdPausePostResponses];
+
+export type DownloadResultsCampaignsCampaignIdResultsCsvGetData = {
+    body?: never;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+    };
+    query?: never;
+    url: '/campaigns/{campaign_id}/results.csv';
+};
+
+export type DownloadResultsCampaignsCampaignIdResultsCsvGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign, or another rep's.
+     */
+    404: ControlProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type DownloadResultsCampaignsCampaignIdResultsCsvGetError = DownloadResultsCampaignsCampaignIdResultsCsvGetErrors[keyof DownloadResultsCampaignsCampaignIdResultsCsvGetErrors];
+
+export type DownloadResultsCampaignsCampaignIdResultsCsvGetResponses = {
+    /**
+     * One row per recipient.
+     */
+    200: unknown;
+};
+
+export type ResumeCampaignCampaignsCampaignIdResumePostData = {
+    body?: never;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+    };
+    query?: never;
+    url: '/campaigns/{campaign_id}/resume';
+};
+
+export type ResumeCampaignCampaignsCampaignIdResumePostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign, or another rep's.
+     */
+    404: ControlProblemResponse;
+    /**
+     * Wrong state, or nothing to plan.
+     */
+    409: ControlProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type ResumeCampaignCampaignsCampaignIdResumePostError = ResumeCampaignCampaignsCampaignIdResumePostErrors[keyof ResumeCampaignCampaignsCampaignIdResumePostErrors];
+
+export type ResumeCampaignCampaignsCampaignIdResumePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: ResumeResponse;
+};
+
+export type ResumeCampaignCampaignsCampaignIdResumePostResponse = ResumeCampaignCampaignsCampaignIdResumePostResponses[keyof ResumeCampaignCampaignsCampaignIdResumePostResponses];
+
 export type RetryCampaignCampaignsCampaignIdRetryPostData = {
     body?: never;
     path: {
@@ -4452,6 +5584,107 @@ export type RetryCampaignCampaignsCampaignIdRetryPostResponses = {
 };
 
 export type RetryCampaignCampaignsCampaignIdRetryPostResponse = RetryCampaignCampaignsCampaignIdRetryPostResponses[keyof RetryCampaignCampaignsCampaignIdRetryPostResponses];
+
+export type GetSendingStatusCampaignsCampaignIdSendingStatusGetData = {
+    body?: never;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+    };
+    query?: {
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+    };
+    url: '/campaigns/{campaign_id}/sending-status';
+};
+
+export type GetSendingStatusCampaignsCampaignIdSendingStatusGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign, or another rep's.
+     */
+    404: ControlProblemResponse;
+    /**
+     * Wrong state, or nothing to plan.
+     */
+    409: ControlProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type GetSendingStatusCampaignsCampaignIdSendingStatusGetError = GetSendingStatusCampaignsCampaignIdSendingStatusGetErrors[keyof GetSendingStatusCampaignsCampaignIdSendingStatusGetErrors];
+
+export type GetSendingStatusCampaignsCampaignIdSendingStatusGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: SendingStatusResponse;
+};
+
+export type GetSendingStatusCampaignsCampaignIdSendingStatusGetResponse = GetSendingStatusCampaignsCampaignIdSendingStatusGetResponses[keyof GetSendingStatusCampaignsCampaignIdSendingStatusGetResponses];
+
+export type StartCampaignCampaignsCampaignIdStartPostData = {
+    body?: never;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+    };
+    query?: never;
+    url: '/campaigns/{campaign_id}/start';
+};
+
+export type StartCampaignCampaignsCampaignIdStartPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign, or another rep's.
+     */
+    404: ControlProblemResponse;
+    /**
+     * Wrong state, or nothing to plan.
+     */
+    409: ControlProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type StartCampaignCampaignsCampaignIdStartPostError = StartCampaignCampaignsCampaignIdStartPostErrors[keyof StartCampaignCampaignsCampaignIdStartPostErrors];
+
+export type StartCampaignCampaignsCampaignIdStartPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: StartResponse;
+};
+
+export type StartCampaignCampaignsCampaignIdStartPostResponse = StartCampaignCampaignsCampaignIdStartPostResponses[keyof StartCampaignCampaignsCampaignIdStartPostResponses];
 
 export type SubmitCampaignCampaignsCampaignIdSubmitPostData = {
     body?: never;
@@ -6815,6 +8048,144 @@ export type RetireKnowledgeItemKnowledgeItemsItemIdRetirePostResponses = {
 
 export type RetireKnowledgeItemKnowledgeItemsItemIdRetirePostResponse = RetireKnowledgeItemKnowledgeItemsItemIdRetirePostResponses[keyof RetireKnowledgeItemKnowledgeItemsItemIdRetirePostResponses];
 
+export type ListNotificationsNotificationsGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/notifications';
+};
+
+export type ListNotificationsNotificationsGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type ListNotificationsNotificationsGetError = ListNotificationsNotificationsGetErrors[keyof ListNotificationsNotificationsGetErrors];
+
+export type ListNotificationsNotificationsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: NotificationListResponse;
+};
+
+export type ListNotificationsNotificationsGetResponse = ListNotificationsNotificationsGetResponses[keyof ListNotificationsNotificationsGetResponses];
+
+export type GetDashboardNotificationsDashboardGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/notifications/dashboard';
+};
+
+export type GetDashboardNotificationsDashboardGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+};
+
+export type GetDashboardNotificationsDashboardGetError = GetDashboardNotificationsDashboardGetErrors[keyof GetDashboardNotificationsDashboardGetErrors];
+
+export type GetDashboardNotificationsDashboardGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: DashboardResponse;
+};
+
+export type GetDashboardNotificationsDashboardGetResponse = GetDashboardNotificationsDashboardGetResponses[keyof GetDashboardNotificationsDashboardGetResponses];
+
+export type MarkAllReadNotificationsReadAllPostData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/notifications/read-all';
+};
+
+export type MarkAllReadNotificationsReadAllPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+};
+
+export type MarkAllReadNotificationsReadAllPostError = MarkAllReadNotificationsReadAllPostErrors[keyof MarkAllReadNotificationsReadAllPostErrors];
+
+export type MarkAllReadNotificationsReadAllPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: MarkAllReadResponse;
+};
+
+export type MarkAllReadNotificationsReadAllPostResponse = MarkAllReadNotificationsReadAllPostResponses[keyof MarkAllReadNotificationsReadAllPostResponses];
+
+export type MarkNotificationReadNotificationsNotificationIdReadPostData = {
+    body?: never;
+    path: {
+        /**
+         * Notification Id
+         */
+        notification_id: string;
+    };
+    query?: never;
+    url: '/notifications/{notification_id}/read';
+};
+
+export type MarkNotificationReadNotificationsNotificationIdReadPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such alert, or it belongs to another user.
+     */
+    404: NotificationProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type MarkNotificationReadNotificationsNotificationIdReadPostError = MarkNotificationReadNotificationsNotificationIdReadPostErrors[keyof MarkNotificationReadNotificationsNotificationIdReadPostErrors];
+
+export type MarkNotificationReadNotificationsNotificationIdReadPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: NotificationItem;
+};
+
+export type MarkNotificationReadNotificationsNotificationIdReadPostResponse = MarkNotificationReadNotificationsNotificationIdReadPostResponses[keyof MarkNotificationReadNotificationsNotificationIdReadPostResponses];
+
 export type ListOptOutsOptOutsGetData = {
     body?: never;
     path?: never;
@@ -6964,6 +8335,118 @@ export type RemoveOptOutOptOutsOptOutIdRemovePostResponses = {
 };
 
 export type RemoveOptOutOptOutsOptOutIdRemovePostResponse = RemoveOptOutOptOutsOptOutIdRemovePostResponses[keyof RemoveOptOutOptOutsOptOutIdRemovePostResponses];
+
+export type ListOutboxOutboxGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Campaign Id
+         */
+        campaign_id?: string | null;
+        /**
+         * Status
+         */
+        status?: OutreachMessageStatus | null;
+        /**
+         * Step
+         */
+        step?: EmailStructureStep | null;
+        /**
+         * Date From
+         *
+         * UTC day, inclusive.
+         */
+        date_from?: string | null;
+        /**
+         * Date To
+         *
+         * UTC day, inclusive.
+         */
+        date_to?: string | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+    };
+    url: '/outbox';
+};
+
+export type ListOutboxOutboxGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type ListOutboxOutboxGetError = ListOutboxOutboxGetErrors[keyof ListOutboxOutboxGetErrors];
+
+export type ListOutboxOutboxGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: OutboxListResponse;
+};
+
+export type ListOutboxOutboxGetResponse = ListOutboxOutboxGetResponses[keyof ListOutboxOutboxGetResponses];
+
+export type GetOutboxMessageOutboxMessageIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Message Id
+         */
+        message_id: string;
+    };
+    query?: never;
+    url: '/outbox/{message_id}';
+};
+
+export type GetOutboxMessageOutboxMessageIdGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * No such message, or another rep's.
+     */
+    404: OutboxProblemResponse;
+    /**
+     * The email was not sent yet.
+     */
+    409: OutboxProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type GetOutboxMessageOutboxMessageIdGetError = GetOutboxMessageOutboxMessageIdGetErrors[keyof GetOutboxMessageOutboxMessageIdGetErrors];
+
+export type GetOutboxMessageOutboxMessageIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: OutboxDetail;
+};
+
+export type GetOutboxMessageOutboxMessageIdGetResponse = GetOutboxMessageOutboxMessageIdGetResponses[keyof GetOutboxMessageOutboxMessageIdGetResponses];
 
 export type AssignOwnerInBulkPeopleOwnerPostData = {
     body: BulkAssignOwnerRequest;
@@ -8373,6 +9856,320 @@ export type UpdateSegmentSegmentsSegmentIdPatchResponses = {
 
 export type UpdateSegmentSegmentsSegmentIdPatchResponse = UpdateSegmentSegmentsSegmentIdPatchResponses[keyof UpdateSegmentSegmentsSegmentIdPatchResponses];
 
+export type GetDefaultTimezoneSendingDefaultTimezoneGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/sending/default-timezone';
+};
+
+export type GetDefaultTimezoneSendingDefaultTimezoneGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+};
+
+export type GetDefaultTimezoneSendingDefaultTimezoneGetError = GetDefaultTimezoneSendingDefaultTimezoneGetErrors[keyof GetDefaultTimezoneSendingDefaultTimezoneGetErrors];
+
+export type GetDefaultTimezoneSendingDefaultTimezoneGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: DefaultTimezoneResponse;
+};
+
+export type GetDefaultTimezoneSendingDefaultTimezoneGetResponse = GetDefaultTimezoneSendingDefaultTimezoneGetResponses[keyof GetDefaultTimezoneSendingDefaultTimezoneGetResponses];
+
+export type PutDefaultTimezoneSendingDefaultTimezonePutData = {
+    body: DefaultTimezoneUpdate;
+    path?: never;
+    query?: never;
+    url: '/sending/default-timezone';
+};
+
+export type PutDefaultTimezoneSendingDefaultTimezonePutErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * Stale version, or confirm needed.
+     */
+    409: SendingProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type PutDefaultTimezoneSendingDefaultTimezonePutError = PutDefaultTimezoneSendingDefaultTimezonePutErrors[keyof PutDefaultTimezoneSendingDefaultTimezonePutErrors];
+
+export type PutDefaultTimezoneSendingDefaultTimezonePutResponses = {
+    /**
+     * Successful Response
+     */
+    200: DefaultTimezoneResponse;
+};
+
+export type PutDefaultTimezoneSendingDefaultTimezonePutResponse = PutDefaultTimezoneSendingDefaultTimezonePutResponses[keyof PutDefaultTimezoneSendingDefaultTimezonePutResponses];
+
+export type GetLimitsSendingLimitsGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/sending/limits';
+};
+
+export type GetLimitsSendingLimitsGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+};
+
+export type GetLimitsSendingLimitsGetError = GetLimitsSendingLimitsGetErrors[keyof GetLimitsSendingLimitsGetErrors];
+
+export type GetLimitsSendingLimitsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: LimitsResponse;
+};
+
+export type GetLimitsSendingLimitsGetResponse = GetLimitsSendingLimitsGetResponses[keyof GetLimitsSendingLimitsGetResponses];
+
+export type PutLimitsSendingLimitsPutData = {
+    body: LimitsUpdate;
+    path?: never;
+    query?: never;
+    url: '/sending/limits';
+};
+
+export type PutLimitsSendingLimitsPutErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * Stale version, or confirm needed.
+     */
+    409: SendingProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type PutLimitsSendingLimitsPutError = PutLimitsSendingLimitsPutErrors[keyof PutLimitsSendingLimitsPutErrors];
+
+export type PutLimitsSendingLimitsPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: LimitsResponse;
+};
+
+export type PutLimitsSendingLimitsPutResponse = PutLimitsSendingLimitsPutResponses[keyof PutLimitsSendingLimitsPutResponses];
+
+export type ListMailboxesSendingMailboxesGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/sending/mailboxes';
+};
+
+export type ListMailboxesSendingMailboxesGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+};
+
+export type ListMailboxesSendingMailboxesGetError = ListMailboxesSendingMailboxesGetErrors[keyof ListMailboxesSendingMailboxesGetErrors];
+
+export type ListMailboxesSendingMailboxesGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: MailboxListResponse;
+};
+
+export type ListMailboxesSendingMailboxesGetResponse = ListMailboxesSendingMailboxesGetResponses[keyof ListMailboxesSendingMailboxesGetResponses];
+
+export type CreateMailboxSendingMailboxesPostData = {
+    body: MailboxCreate;
+    path?: never;
+    query?: never;
+    url: '/sending/mailboxes';
+};
+
+export type CreateMailboxSendingMailboxesPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No mailbox has that id.
+     */
+    404: unknown;
+    /**
+     * Stale version, or confirm needed.
+     */
+    409: SendingProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type CreateMailboxSendingMailboxesPostError = CreateMailboxSendingMailboxesPostErrors[keyof CreateMailboxSendingMailboxesPostErrors];
+
+export type CreateMailboxSendingMailboxesPostResponses = {
+    /**
+     * Successful Response
+     */
+    201: MailboxResponse;
+};
+
+export type CreateMailboxSendingMailboxesPostResponse = CreateMailboxSendingMailboxesPostResponses[keyof CreateMailboxSendingMailboxesPostResponses];
+
+export type UpdateMailboxSendingMailboxesMailboxIdPatchData = {
+    body: MailboxUpdate;
+    path: {
+        /**
+         * Mailbox Id
+         */
+        mailbox_id: string;
+    };
+    query?: never;
+    url: '/sending/mailboxes/{mailbox_id}';
+};
+
+export type UpdateMailboxSendingMailboxesMailboxIdPatchErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No mailbox has that id.
+     */
+    404: unknown;
+    /**
+     * Stale version, or confirm needed.
+     */
+    409: SendingProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type UpdateMailboxSendingMailboxesMailboxIdPatchError = UpdateMailboxSendingMailboxesMailboxIdPatchErrors[keyof UpdateMailboxSendingMailboxesMailboxIdPatchErrors];
+
+export type UpdateMailboxSendingMailboxesMailboxIdPatchResponses = {
+    /**
+     * Successful Response
+     */
+    200: MailboxResponse;
+};
+
+export type UpdateMailboxSendingMailboxesMailboxIdPatchResponse = UpdateMailboxSendingMailboxesMailboxIdPatchResponses[keyof UpdateMailboxSendingMailboxesMailboxIdPatchResponses];
+
+export type GetTestRecipientsSendingTestRecipientsGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/sending/test-recipients';
+};
+
+export type GetTestRecipientsSendingTestRecipientsGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+};
+
+export type GetTestRecipientsSendingTestRecipientsGetError = GetTestRecipientsSendingTestRecipientsGetErrors[keyof GetTestRecipientsSendingTestRecipientsGetErrors];
+
+export type GetTestRecipientsSendingTestRecipientsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: TestRecipientsResponse;
+};
+
+export type GetTestRecipientsSendingTestRecipientsGetResponse = GetTestRecipientsSendingTestRecipientsGetResponses[keyof GetTestRecipientsSendingTestRecipientsGetResponses];
+
+export type PutTestRecipientsSendingTestRecipientsPutData = {
+    body: TestRecipientsUpdate;
+    path?: never;
+    query?: never;
+    url: '/sending/test-recipients';
+};
+
+export type PutTestRecipientsSendingTestRecipientsPutErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * Stale version, or confirm needed.
+     */
+    409: SendingProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type PutTestRecipientsSendingTestRecipientsPutError = PutTestRecipientsSendingTestRecipientsPutErrors[keyof PutTestRecipientsSendingTestRecipientsPutErrors];
+
+export type PutTestRecipientsSendingTestRecipientsPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: TestRecipientsResponse;
+};
+
+export type PutTestRecipientsSendingTestRecipientsPutResponse = PutTestRecipientsSendingTestRecipientsPutResponses[keyof PutTestRecipientsSendingTestRecipientsPutResponses];
+
 export type ListSequencesSequencesGetData = {
     body?: never;
     path?: never;
@@ -8944,6 +10741,146 @@ export type RemoveSourceProfileColumnsSourceProfilesProfileIdRemoveColumnsPostRe
 };
 
 export type RemoveSourceProfileColumnsSourceProfilesProfileIdRemoveColumnsPostResponse = RemoveSourceProfileColumnsSourceProfilesProfileIdRemoveColumnsPostResponses[keyof RemoveSourceProfileColumnsSourceProfilesProfileIdRemoveColumnsPostResponses];
+
+export type GetClockTestClockGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/test-clock';
+};
+
+export type GetClockTestClockGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+};
+
+export type GetClockTestClockGetError = GetClockTestClockGetErrors[keyof GetClockTestClockGetErrors];
+
+export type GetClockTestClockGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ClockStateResponse;
+};
+
+export type GetClockTestClockGetResponse = GetClockTestClockGetResponses[keyof GetClockTestClockGetResponses];
+
+export type PutClockTestClockPutData = {
+    body: ClockSetRequest;
+    path?: never;
+    query?: never;
+    url: '/test-clock';
+};
+
+export type PutClockTestClockPutErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * Real sending is on.
+     */
+    409: ClockProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type PutClockTestClockPutError = PutClockTestClockPutErrors[keyof PutClockTestClockPutErrors];
+
+export type PutClockTestClockPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: ClockStateResponse;
+};
+
+export type PutClockTestClockPutResponse = PutClockTestClockPutResponses[keyof PutClockTestClockPutResponses];
+
+export type AdvanceClockTestClockAdvancePostData = {
+    body: ClockAdvanceRequest;
+    path?: never;
+    query?: never;
+    url: '/test-clock/advance';
+};
+
+export type AdvanceClockTestClockAdvancePostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * Real sending is on.
+     */
+    409: ClockProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type AdvanceClockTestClockAdvancePostError = AdvanceClockTestClockAdvancePostErrors[keyof AdvanceClockTestClockAdvancePostErrors];
+
+export type AdvanceClockTestClockAdvancePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: ClockStateResponse;
+};
+
+export type AdvanceClockTestClockAdvancePostResponse = AdvanceClockTestClockAdvancePostResponses[keyof AdvanceClockTestClockAdvancePostResponses];
+
+export type ResetClockTestClockResetPostData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/test-clock/reset';
+};
+
+export type ResetClockTestClockResetPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * Real sending is on.
+     */
+    409: ClockProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type ResetClockTestClockResetPostError = ResetClockTestClockResetPostErrors[keyof ResetClockTestClockResetPostErrors];
+
+export type ResetClockTestClockResetPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: ClockStateResponse;
+};
+
+export type ResetClockTestClockResetPostResponse = ResetClockTestClockResetPostResponses[keyof ResetClockTestClockResetPostResponses];
 
 export type ListUsersUsersGetData = {
     body?: never;

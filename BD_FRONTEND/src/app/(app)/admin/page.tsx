@@ -1,11 +1,13 @@
 /**
- * Empty shell for the Admin screen (task B3).
+ * The Admin landing route: opens Sending limits (task B3 shell, M5-A9, changed in T-213/T-214).
  *
- * Needed so the route exists now; the admin settings screens arrive in milestone M5.
+ * Needed so the single "Admin" menu link lands on a real screen instead of an overview list; the
+ * other admin screens are reached from the Admin tab row. Holds no logic; the server decides who
+ * may open each screen.
  */
-import PlaceholderPage from "@/components/PlaceholderPage";
+import { redirect } from "next/navigation";
 
-/** Renders the placeholder for Admin. */
-export default function AdminPage() {
-  return <PlaceholderPage title="Admin" availability="The admin settings screens arrive in M5." />;
+/** Sends the visitor to the Sending limits page. */
+export default function AdminPage(): never {
+  redirect("/admin/limits");
 }

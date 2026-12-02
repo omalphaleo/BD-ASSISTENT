@@ -156,10 +156,11 @@ class Setting(Base):
 class ClockOffset(Base):
     """The admin test-clock offset, stored as at most one row.
 
-    Table only in A2: core.clock keeps its in-memory offset and does not read this table
-    yet. A missing row means an offset of zero; the first row appears when an admin first
-    changes the offset. Changing it while real sending is active is blocked, and it must be
-    zero before real sending is activated (decision record 0002; enforced in a later service).
+    Read and written by core.clock_service (M5-A2): each process copies it into core.clock
+    so the API and the worker see the same time. A missing row means an offset of zero; the
+    first row appears when an admin first changes the offset. The service allows 0 to 365
+    days forward only and refuses changes while real sending is active; the offset must be
+    zero before real sending is activated (decision record 0002; the activation check is M8).
     """
 
     __tablename__ = "clock_offsets"

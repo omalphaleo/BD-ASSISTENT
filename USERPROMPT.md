@@ -3008,3 +3008,198 @@ Status update: Completed (2026-12-01)
 - Summary: M4-B4 row now ends "Backend: 2260 tests pass" (the openapi clause removed); M4-B5 row now says it was browser-tested by hand on the sample engine up to bulk approve and the committed journey is still to do (M4-B6). Nothing else changed. Nothing committed.
 - Status update (2026-12-01): Completed.
 - Status: Completed
+
+## T-187: Update CLAUDE.local.md and settings.local.json according to milestone/m5.md (2026-12-01)
+- Prompt: "update claude.local.md and settings.local.json according to m5.md"
+- Summary: CLAUDE.local.md now has an M5 section (single-developer role, task table, open decisions, rules, Git, settings stages) and points to it as the current milestone. settings.local.json was replaced with m5.md stage 1 (deny edits to applied migrations 0001-0019; old lane-B fence removed). Nothing committed.
+- Status update (2026-12-01): Completed.
+- Status: Completed
+
+## T-188: Implement M5-A0, names and scaffold (2026-12-01)
+- Prompt: "approved" (approval of the M5-A0 plan agreed in the planning session: seam-only contracts, resource-named router prefixes, three permissions, nine audit actions, Dashboard plus four admin shells, empty matrix_routes_m5.py; the earlier planning prompts were deliberately not logged)
+- Summary: M5-A0 scaffold written: seam-only contracts (`mail/contracts.py`, `outreach/contracts.py`), `outreach/tasks.py` job names, five empty routers mounted in `main.py`, three permissions, nine audit actions, worker path, five page shells and menu entries, `matrix_routes_m5.py`, `test_m5_scaffold.py`, `test_m5_imports.py`, and the docs. Ruff, tsc and ESLint clean; backend 2362 pass and 3 fail (two sample-engine wiring tests and the permission-matrix real-routes test, none on A0 files; baseline on clean `main` still to confirm); Vitest cannot start locally (undici needs a newer Node). Nothing committed.
+- Status update (2026-12-01): Needs input.
+- Status: Needs input
+
+## T-189: Read m5.md and Q-A.md (2026-12-01)
+- Prompt: "read m5.md and q-a.md"
+- Summary: Read `milestone/m5.md` and `docs/requirements/Q-A.md` in full; no files changed other than this log entry.
+- Status update (2026-12-01): Completed.
+- Status: Completed
+
+## T-190: Plan M5-A1 (propose first, no code) (2026-12-01)
+- Prompt: "Create a detailed implementation plan for M5-A1 based on the existing project documentation, architecture, approved decisions, and the completed M1, M2, M3, M4, and M5-A0 implementation. Before implementation: 1. Review the relevant documentation and existing code to understand the M5-A1 requirements, current implementation status, and dependencies. 2. Break down the implementation into clear tasks and logical steps, covering backend and frontend wherever applicable. 3. Identify any unresolved requirements, ambiguities, dependencies, or technical decisions. 4. For each unresolved item, explain the available options, their pros and cons, and your recommendation. 5. Highlight any additional suggestions or potential improvements that require my approval. Important: 1. Do not make assumptions about unclear requirements. 2. Do not make any implementation or code changes yet. 3. Present unresolved questions one at a time so I can review and make decisions. 4. Do not finalize the implementation plan until all necessary decisions are resolved and I explicitly approve it. 5. Follow the existing architecture, CLAUDE.md instructions, established coding conventions, and previously approved project decisions. Avoid introducing unnecessary scope. 6. Verify completed M1, M2, M3, M4, and M5-A0 tasks against the actual code rather than assuming the documentation accurately reflects the current implementation. 7. Verify all dependencies and identify unfinished tasks, cross-branch changes, integration risks, or pending decisions that could affect M5-A1 before proposing the implementation approach. 8. Clearly distinguish existing functionality, new implementation work, and any deferred scope. The goal is to produce a complete, technically sound, and mutually agreed-upon M5-A1 implementation plan before starting development."
+- Summary: Verified m5.md against the code for M5-A1 (settings service, limits, mailboxes, test recipients). Found that A1 is backend-only, that eligibility still uses constants, that `HEAD` lacks `78955a7`, and listed open decisions to be asked one at a time. No code changed.
+- Status update (2026-12-01): Needs input.
+- Status: Needs input
+
+## T-191: M5-A1 plan, decision 1 answer (2026-12-01)
+- Prompt: "b"
+- Summary: Decision 1 recorded: Option B. A1 stores and validates `sending.person_contact_limit` (and window, gap); wiring it into `check_eligibility` is deferred to M5-A7 together with the decision-5 `compliance` change. Next question asked.
+- Status update (2026-12-01): Needs input.
+- Status: Needs input
+
+## T-192: M5-A1 plan, decision 2 answer (2026-12-01)
+- Prompt: "a"
+- Summary: Decision 2 recorded: Option A. Code defaults, no seeded rows; a `Setting` row is written on the first admin edit. Next question asked.
+- Status update (2026-12-01): Needs input.
+- Status: Needs input
+
+## T-193: M5-A1 plan, decision 3 answer (2026-12-01)
+- Prompt: "a"
+- Summary: Decision 3 recorded: Option A. One `PUT` returns 409 with warning codes on a conflict; re-sending with `confirm_conflicts=true` saves, and the confirmed warning codes go into the audit summary. Next question asked.
+- Status update (2026-12-01): Needs input.
+- Status: Needs input
+
+## T-194: M5-A1 plan, decision 4 answer (2026-12-01)
+- Prompt: "A"
+- Summary: Decision 4 recorded: Option A. Test recipients are exact addresses only (lowercased, trimmed, validated, no duplicates), stored as the whole-list `sending.test_recipients` setting with a `GET` and a whole-list `PUT`; audit holds counts and version only. Next question asked.
+- Status update (2026-12-01): Needs input.
+- Status: Needs input
+
+## T-195: M5-A1 plan, decision 7 answer (2026-12-01)
+- Prompt: "a"
+- Summary: Decision 7 recorded: Option A, one `Setting` row per key (cooling-off stays in `campaigns.cooling_off_days`); one `PUT /sending/limits` with the versions the admin saw; stale versions give 409 `version_conflict`, conflicting values give 409 `limit_conflict`; one audit event per save. Decisions 5 (mailbox Option A) and 6 (global caps, Option A) were answered at the user's request without log entries. Next question asked.
+- Status update (2026-12-01): Needs input.
+- Status: Needs input
+
+## T-196: M5-A1 plan, decision 8 answer (2026-12-01)
+- Prompt: "a"
+- Summary: Decision 8 recorded: Option A. `sending.window_start` and `sending.window_end` are `"HH:MM"` strings, same-day only (start before end, at least 1 hour); Monday to Friday stays a code constant for M5-A3. Next question asked.
+- Status update (2026-12-01): Needs input.
+- Status: Needs input
+
+## T-197: M5-A1 plan, decision 9 answer (2026-12-01)
+- Prompt: "a"
+- Summary: Decision 9 recorded: Option A. All `GET` endpoints for limits, mailboxes and test recipients are admin only; no new permission. Draft plan presented for approval.
+- Status update (2026-12-01): Needs input.
+- Status: Needs input
+
+## T-198: Implement M5-A1, settings, limits, mailboxes, test recipients (2026-12-01)
+- Prompt: "approved" (approval of the M5-A1 plan: nine decisions, value bounds as proposed, `read_sending_limits` helper)
+- Follow-up T-203 (below): the user asked to fix the failing `test_ai_field_assist.py` test.
+- Summary: M5-A1 written, backend only: `outreach/{settings,mailboxes,schemas,settings_api}.py` (typed versioned limits, window, test recipients, mailbox admin, seven admin-only `/sending` routes), three test files, matrix rows, one-line `test_m5_scaffold.py` update, regenerated `openapi.json` and client, and the docs. Ruff, tsc and ESLint clean; 112 targeted tests pass; full backend run 2456 pass, 1 xfailed, 1 fail (`test_ai_field_assist.py::test_without_a_key_ai_is_unavailable`, a key in the environment, not an A1 file). An accidental `ruff format app` touched two unrelated files and was reverted. Vitest not run. Nothing committed.
+- Status update (2026-12-01): Needs input.
+- Status: Needs input
+
+## T-199: Build docker image (2026-12-01)
+- Prompt: "build docker image"
+- Summary: Built the backend image `alphaleo-bd-backend:latest` (shared by `api` and `worker`) with `docker compose build api worker`. The first attempt failed on a Docker Hub timeout; the retry succeeded. The frontend image was not built.
+- Status update (2026-12-01): Completed.
+- Status: Completed
+
+## T-200: Run container (2026-12-01)
+- Prompt: "run container"
+- Summary: Ran `docker compose up -d db api worker`; db is healthy, api and worker are up, and `/health` on `127.0.0.1:8000` returns ok with the database ok.
+- Status update (2026-12-01): Completed.
+- Status: Completed
+
+## T-201: Read m5.md and Q-A.md (2026-12-01)
+
+- Prompt: "read m5.md and q-a.md"
+- Summary: Read `milestone/m5.md` and `docs/requirements/Q-A.md` in full; no files changed other than this log.
+- Status update (2026-12-01): Completed.
+- Status: Completed
+
+## T-202: Plan M5-A2 (2026-12-01)
+- Prompt: "Create a detailed implementation plan for M5-A2 based on the existing project documentation, architecture, approved decisions, and the completed M1-M4, M5-A0 and M5-A1 implementation; review docs and code, break down tasks, list unresolved items with options and a recommendation, present unresolved questions one at a time, no code changes, do not finalize until I explicitly approve." (full text in the user message; no secrets)
+- Summary: Checked the M5-A2 docs against `core/clock.py`, `clock_api.py`, `ClockOffset`, migration `0005`, sessions, worker and A1 settings code. Presented the draft scope and found six open decisions, to be asked one at a time; no code changed.
+- Status update (2026-12-01): Needs input.
+- Status: Needs input
+
+## T-203: Fix the failed test (2026-12-01)
+- Prompt: "FIX THAT FAILED TEST"
+- Summary: `test_ai_field_assist.py::test_without_a_key_ai_is_unavailable` failed because docker-compose passes the developer's `GEMINI_API_KEY` into the container, so the test built the real provider and got a 200 (it would have called Gemini). The test now forces a keyless `get_settings` with `monkeypatch`. Ruff clean; full backend run 2457 pass, 1 xfailed.
+- Status update (2026-12-01): Completed.
+- Status: Completed
+
+## T-204: Plan M5-A4 (2026-12-01)
+- Prompt: "Create a detailed implementation plan for M5-A4 based on the existing project documentation, architecture, approved decisions, and the completed M1, M2, M3, M5-A0, M5-A1, M5-A2, and M5-A3 implementation. Review docs and code first; break down tasks (backend and frontend); identify unresolved requirements with options, pros and cons and a recommendation; highlight suggestions needing approval. Do not assume, do not change code, present unresolved questions one at a time, do not finalize the plan until all decisions are resolved and I explicitly approve it. Follow CLAUDE.md and approved decisions, avoid scope creep; verify M1-M3 and M5-A0..A3 against the actual code; verify dependencies and integration risks; distinguish existing, new and deferred scope."
+- Summary: Read m5.md, the outreach, calendar, settings, campaigns and review code. Eight decisions were put to the user one at a time and all were approved as option A (explicit Start; refuse undo once running, paused or completed; owner-only operation; provisional planned_for for steps 2 and 3; resolve and store the mailbox; primary usable work address else skip; pause holds and clears slot, resume never earlier than now; pure estimate ignoring other campaigns). No code changed; the final plan awaits approval.
+- Follow-up prompts (same entry): "A" (decisions 1 to 8, one answer each); "approved" (the final M5-A4 plan and its four extra points); "Build A4 on the current m5/dev-a working tree".
+- Implementation summary (2026-12-01): Added `outreach/planning.py` and `outreach/campaign_control.py`, the four `/campaigns` routes, response schemas, the undo-after-start refusal in `campaigns/review.py` and `review_api.py`, a `make_startable_campaign` factory and four new test files (50 tests). Ruff clean; full backend run 2621 pass, 1 xfailed; `openapi.json` and the client regenerated. Docs updated (`filedescription.md`, `FILE_STRUCTURE.md`, `ARCHITECTURE.md`, `milestone/m5.md`). No migration.
+- Status update (2026-12-01): Completed.
+- Status: Completed
+
+## T-205: Command to create an admin and a rep user (2026-12-01)
+- Prompt: "create user om@om.com as admin with password [REDACTED] and rep@rep.com as rep password [REDACTED] give command instead of executing"
+- Summary: Gave a `docker compose exec api python` command that inserts both users directly (hashing with `hash_password`); nothing was executed.
+- Status update (2026-12-01): Completed.
+- Status: Completed
+
+## T-206: Plan M5-A5 (2026-12-01)
+- Prompt: "Create a detailed implementation plan for M5-A5 based on the existing project documentation, architecture, approved decisions, and the completed M1, M2, M3, M5-A0, M5-A1, M5-A2, M5-A3, and M5-A4 implementation. Review docs and code first; break down tasks (backend and frontend); identify unresolved requirements with options, pros and cons and a recommendation; highlight suggestions needing approval. Do not assume, do not change code, present unresolved questions one at a time, do not finalize the plan until all decisions are resolved and I explicitly approve it. Follow CLAUDE.md and approved decisions, avoid scope creep; verify M1-M3 and M5-A0..A4 against the actual code; verify dependencies and integration risks; distinguish existing, new and deferred scope."
+- Summary: Read m5.md, outreach, calendar, settings, planning, campaign_control, eligibility and clock code. Eight decisions were put to the user one at a time and all approved as option A (decision 1: each tick decides with next_retry_at wake-up; 2/2b: scheduler recomputes follow-up planned_for from step 1's sent_at, each step waits for the previous; 3: rolling 60-minute hourly cap over scheduled/sending/sent rows; 4: day = calendar day in sending.default_timezone, company cap counts distinct people; 5: contact limit via check_eligibility with the setting, min gap in limits.py; 6: advisory lock + SKIP LOCKED, batch 200; 7: follow-ups first then earliest planned_for, reason order outside_window, min_gap, contact_limit, company_cap, daily_cap, hourly_cap; 8: extras 8a to 8f as recommended). No code changed; the final plan awaits approval.
+- Follow-up prompts (same entry): "b", "a", "a", "a", "a", "a", "a" (decisions 1 to 7, one answer each); "approve" (decision 8, extras 8a to 8f); "approved" (the final M5-A5 plan).
+- Implementation summary (2026-12-01): Added `outreach/limits.py` (`enforce_limits`: window, minimum gap, contact limit, company, daily and rolling-hourly caps, first failing reason wins, wake-up times) and `outreach/scheduler.py` (`scheduler_tick`: saved test clock, advisory lock, SKIP LOCKED batch of 200, follow-up due-time correction, follow-ups first, schedule or defer), the periodic `outreach.scheduler_tick` task in `outreach/tasks.py`, four new test files (51 tests), `freeze_clock_at` and `make_counted_message` factories, and an autouse conftest fixture that turns off the periodic deferrer in in-process test workers (the tick otherwise added a job to `test_sample_job.py`). Baseline 2621 pass, 1 xfailed; after 2672 pass, 1 xfailed; ruff clean. Docs updated (`filedescription.md`, `FILE_STRUCTURE.md`, `ARCHITECTURE.md`, `milestone/m5.md`). No migration, endpoint or frontend change.
+- Status update (2026-12-01): Completed.
+- Status: Completed
+
+## T-207: Plan M5-A6 (2026-12-01)
+- Prompt: Create a detailed implementation plan for M5-A6 based on the existing project documentation, architecture, approved decisions, and the completed M1, M2, M3, M5-A0 to M5-A5 implementation. Review docs and code, break down tasks (backend and frontend), identify unresolved requirements with options, pros, cons and a recommendation, present unresolved questions one at a time, make no code changes, do not finalize until all decisions are resolved and I explicitly approve; verify earlier tasks against the actual code, verify dependencies and integration risks, and distinguish existing, new and deferred work.
+- Follow-ups: seven decisions answered "a" one at a time (thread creation, follow-up subject, Message-ID, unsubscribe mailto, footer, real-mode badge, Outbox scope), then "approved".
+- Summary: Implemented M5-A6 (backend only): `mail/{rendering,threads,mock,senders,outbox,schemas,outbox_api}.py` (email HTML and text with the Unsubscribe mailto, thread at step 1, `MockSender` with one idempotent Outbox copy, `deliver_message` for A7, `GET /outbox` and `GET /outbox/{id}` scoped by role), four test files (37 tests), a `make_planned_messages` factory, matrix and scaffold test updates, regenerated `openapi.json` and client. Baseline 2672 pass, 1 xfailed; after 2709 pass, 1 xfailed; ruff clean. Docs updated (`filedescription.md`, `FILE_STRUCTURE.md`, `ARCHITECTURE.md`, `milestone/m5.md`). No migration, no frontend change.
+- Status update (2026-12-01): Completed.
+- Status: Completed
+
+## T-208: Plan M5-A8 (2026-12-01)
+- Prompt: Create a detailed implementation plan for M5-A8 based on the existing project documentation, architecture, approved decisions, and the completed M1, M2, M3, M5-A0 to M5-A7 implementation. Review docs and code, break down tasks (backend and frontend), identify unresolved requirements with options, pros, cons and a recommendation, present unresolved questions one at a time, make no code changes, do not finalize until all decisions are resolved and I explicitly approve; verify earlier tasks against the actual code, verify dependencies and integration risks, and distinguish existing, new and deferred work.
+- Follow-ups: seven decisions answered "a" one at a time (edit CampaignDetail, per-lead status endpoint, history, results CSV, Outbox detail page, Start confirmation, test scope), then "approved no need to commit a7".
+- Summary: Implemented M5-A8: backend `outreach/{progress,results}.py` with `GET /campaigns/{id}/sending-status` and `GET /campaigns/{id}/results.csv` (audited, formula-neutralised); frontend Outbox list and `/outbox/[messageId]` (sandboxed iframe), the campaign sending panel (estimate, per-lead status, history, Start with confirmation, Pause, Resume, results download), mounted by `CampaignDetail`. Baseline 2748 pass, 1 xfailed; after 2759 pass, 1 xfailed; Vitest 496 pass; ruff, tsc and ESLint clean. The outreach estimate model was renamed `CampaignEstimateResponse` to fix a generated-client name clash that had broken `tsc`. Docs updated (`filedescription.md`, `FILE_STRUCTURE.md`, `ARCHITECTURE.md`, `milestone/m5.md`). No migration.
+- Status update (2026-12-01): Completed.
+- Status: Completed
+
+## T-209: Plan and implement M5-A9 (2026-12-01)
+- Prompt: Create a detailed implementation plan for M5-A9 (admin settings screens) from the docs and the actual code of M1 to M5-A8; list unresolved decisions one at a time with options and a recommendation; make no change until approved. Follow-up: "approved".
+- Summary: Six decisions approved (admin-only clock banner on every screen, default time zone field, /admin link cards, add-and-remove recipient editor, clock quick advance with confirmed reset, active-reps owner picker). Implemented the frontend only: lib/admin, components/admin/sending (limits form, default zone, mailboxes, test recipients, test clock, banner, admin home), five pages, one approved AppShell edit. Vitest 535 pass (39 new, baseline 496), tsc and ESLint clean. No backend, migration or dependency change. Docs updated (filedescription.md, FILE_STRUCTURE.md, milestone/m5.md).
+- Status update (2026-12-01): Completed.
+- Status: Completed
+
+## T-210: Plan M5-A10 (2026-12-01)
+- Prompt: Create a detailed implementation plan for M5-A10 (dashboards and failed-send notification) from the docs and the actual code of M1 to M5-A9; review docs and code, break down backend and frontend tasks, list unresolved decisions one at a time with options, pros, cons and a recommendation; make no code change and do not finalise the plan until approved. Follow-ups: nine decisions answered "a" one at a time, then "approved".
+- Summary: Implemented M5-A10: backend `notifications/{dashboard,schemas}.py`, generic `notify()` plus bell list and read state in `services.py`, routes `GET /notifications/dashboard`, `GET /notifications`, `POST /notifications/read-all`, `POST /notifications/{id}/read` (all `VIEW_DASHBOARD`); frontend dashboard page, header bell (one approved `AppShell` edit), `lib/dashboard`. Backend 2786 pass, 1 xfailed (27 new); Vitest 562 pass (27 new); ruff check, tsc and ESLint clean; `openapi.json` and client regenerated. No migration, dependency or model change. Docs updated (filedescription.md, FILE_STRUCTURE.md, ARCHITECTURE.md, milestone/m5.md).
+- Status update (2026-12-02): Completed.
+- Status: Completed
+
+## T-211: Plan M5-A11 (2026-12-02)
+- Prompt: Create a detailed implementation plan for M5-A11 (integration, end to end, Graph spike note) based on the existing project documentation, architecture, approved decisions, and the completed M1, M2, M3, M5-A0 to M5-A10 implementation. Review docs and code, break down tasks (backend and frontend), identify unresolved requirements with options, pros, cons and a recommendation, present unresolved questions one at a time, make no code changes, do not finalize until all decisions are resolved and I explicitly approve; verify earlier tasks against the actual code, verify dependencies and integration risks, and distinguish existing, new and deferred work.
+- Follow-ups: six decisions answered one at a time ("a", "a", "a", "a", "a", "approve": journey window handling, browser versus pytest scope, self-made mailbox and leads, spike location and depth, acceptance evidence in `m5.md`, housekeeping a to g), then "approved".
+- Summary: Wrote `tests/e2e/{journey-helpers,m4-journey.spec,m5-journey.spec}.ts` (M4 and M5 browser journeys), the Graph crash-window spike note `docs/decisions/03-graph-crash-window-spike-2026-12-02.md` (web-checked, open points for M7, pointer in `plan.md` 11.3), the `m5.md` section 15a acceptance evidence table (3 findings: no send-time test for Qualified or Handed Off, test-recipient enforcement is a badge only, journeys not yet run) and the A10 and A11 status rows; README, ARCHITECTURE, FILE_STRUCTURE and filedescription updated. Backend baseline 2786 pass, 1 xfailed, ruff clean, `export_openapi --check` exit 0, tsc and ESLint clean; Vitest not re-run (no `src` change) and both journeys written but not run (no running stack or E2E accounts). No backend code, migration, dependency or model change.
+- Status update (2026-12-02): Needs input (run the journeys against the full stack and decide the three findings before gate G4).
+- Status: Needs input
+
+## T-212: Run the stack and test M5 by hand (2026-12-02)
+- Prompt: Follow-ups after T-211: "run all test"; "give command to run interactive pgdb via docker and give query to check current user"; "give insert query for [REDACTED test admin] as admin and [REDACTED test rep] as rep"; "run frontend and backend container to test m5 and give steps to check functionality which we did in m5".
+- Summary: Ran the full checks (ruff, pytest 2786 pass and 1 xfailed, tsc, ESLint, Vitest 562 pass in a node:22-slim container) and corrected the A11 row in `m5.md`. Gave the psql command and the users query, generated two Argon2id hashes with `hash_password` (no database write) for the INSERT the user ran, and started db, api, worker and frontend (healthy, login page 200, CORS ok, scheduler tick running). Gave manual M5 test steps. No code change.
+- Status update (2026-12-02): Completed.
+- Status: Completed
+
+## T-213: Admin sub-navigation like Settings (2026-12-02)
+- Prompt: (two screenshots: the Admin page with the long main menu, and the Settings page with its Voice & Profiles / Email Structures tabs) "make navbar in admin page and remove field from main nav-bar which present in admin page and put it on admin nav-bar like we did on settings".
+- Summary: The main menu now has one Admin link (and My profile); Mappings, Sending limits, Mailboxes, Test recipients, Test clock and Users moved into an Admin tab row (Overview plus those six) in the same underline style as Import and Settings. New `lib/admin/tabs.ts`, `components/admin/AdminTabs.tsx`, `app/(app)/admin/layout.tsx`; `nav-active.ts` hides the six entries and highlights Admin on every admin page and `/users`; the Users page shows the tabs. One existing AppShell test assertion changed (admin no longer sees Users in the main menu). tsc and ESLint clean; Vitest 566 pass (4 new). Frontend container rebuilt. No backend, migration or dependency change; `nav-items.ts` untouched. Docs updated (filedescription.md, FILE_STRUCTURE.md).
+- Status update (2026-12-02): Completed.
+- Status: Completed
+
+## T-214: Remove the Admin overview page (2026-12-02)
+- Prompt: "remove overview page show sending limits page only"
+- Summary: Removed the Overview tab and the `AdminHome` card list (component and its one test); `/admin` now redirects to Sending limits, which is the first of six Admin tabs. The Admin menu link still highlights on every admin page. tsc and ESLint clean; Vitest 565 pass. Frontend container rebuilt. Docs updated (filedescription.md). No backend change.
+- Status update (2026-12-02): Completed.
+- Status: Completed
+
+## T-215: Entire app workflow (2026-12-02)
+- Prompt: (pasted the 14-step M5 manual test table) "give me entire workflow for app"
+- Summary: Explained the whole app workflow from import to reply handling, marking what is built (M1 to M5) and what is planned (M6 to M8). No code change.
+- Status update (2026-12-02): Completed.
+- Status: Completed
+
+## T-216: Why drafts stay "Generating" (2026-12-02)
+- Prompt: (screenshot of a campaign page: 8 eligible leads, all "Generating", message "Drafting was queued again.") "why email not generate"
+- Summary: Worker logs show the Gemini key in `.env` is set, so the real engine runs, and Google answers 429 RESOURCE_EXHAUSTED (quota). After 5 failures the drafting circuit breaker opens ("AI drafting is paused after repeated failures"), so every sequence stays "Generating"/retryable. Gave the options: wait for the quota, use another key or a paid tier, or blank the key for the sample engine in development. No code change.
+- Status update (2026-12-02): Completed.
+- Status: Completed
+
+## T-217: Apply the updated .env to the containers (2026-12-02)
+- Prompt: "i update env file so update it too on docker please"
+- Summary: Recreated the api and worker containers (`docker compose up -d --force-recreate api worker`) so they read the updated `.env`; both healthy, `GEMINI_API_KEY` is set in both (presence and length only checked, value never printed), and the worker restart reset the AI circuit breaker. No code change.
+- Status update (2026-12-02): Completed.
+- Status: Completed

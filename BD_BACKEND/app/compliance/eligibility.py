@@ -333,19 +333,33 @@ def _warnings(facts: PersonFacts) -> tuple[EligibilityWarning, ...]:
     return ()
 
 
-def check_eligibility(db: Session, person: Person, ctx: EligibilityContext) -> EligibilityResult:
+def check_eligibility(
+    db: Session,
+    person: Person,
+    ctx: EligibilityContext,
+    *,
+    ignore_reasons: frozenset[EligibilityReason] = frozenset(),
+) -> EligibilityResult:
     """Say whether one person may be contacted, listing every reason that blocks them.
 
     Args:
         db: Open session; only reads happen.
         person: The lead to judge.
         ctx: Time and limits, usually from build_context(); tests pass a fixed one.
+        ignore_reasons: Reasons left out of the answer. Only the send path uses it, to leave out
+            COOLING_OFF for a message of the person's own running sequence (D-082: the 90-day
+            cooling-off applies to entering a new campaign, not to its follow-ups). Search and
+            campaign creation never pass it, so they are unchanged.
 
     Returns:
         An EligibilityResult whose reasons follow EligibilityReason order.
     """
     facts = load_facts(db, person, ctx)
-    reasons = tuple(rule.reason for rule in _RULES if rule.record(facts, ctx))
+    reasons = tuple(
+        rule.reason
+        for rule in _RULES
+        if rule.reason not in ignore_reasons and rule.record(facts, ctx)
+    )
     return EligibilityResult(reasons=reasons, warnings=_warnings(facts))
 
 

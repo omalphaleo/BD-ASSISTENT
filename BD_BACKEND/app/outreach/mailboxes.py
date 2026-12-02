@@ -1,0 +1,191 @@
+"""Mailbox administration: list, create, edit, set owner, activate and deactivate (M5-A1).
+
+Needed because every queued email is sent from a mailbox (D-002, D-013) and only the admin may
+add or change one (`MANAGE_MAILBOXES`). A mailbox is never deleted, only deactivated, so its send
+history stays intact; deactivating one that a running or paused campaign still uses is refused,
+so a live send is never left without a sender. Routes in settings_api.py are thin wrappers.
+Audit rows hold the mailbox id and the changed field names, never addresses.
+"""
+
+import uuid
+from dataclasses import dataclass, field
+
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.audit.services import AuditAction, record
+from app.campaigns.models import Campaign, CampaignStatus
+from app.core.models import User
+from app.core.permissions import Permission, PermissionDeniedError, has_permission
+from app.outreach.models import Mailbox
+from app.outreach.settings import EMAIL_FORMAT, MAX_EMAIL_LENGTH
+
+# Campaigns in these states still send or will resume sending, so their mailbox must stay active.
+LIVE_CAMPAIGN_STATUSES = (CampaignStatus.RUNNING, CampaignStatus.PAUSED)
+
+
+class MailboxNotFoundError(Exception):
+    """No mailbox has that id."""
+
+
+class MailboxAddressError(Exception):
+    """The address is not a valid email address."""
+
+
+class MailboxAddressTakenError(Exception):
+    """A mailbox with that address already exists."""
+
+
+class MailboxOwnerError(Exception):
+    """The chosen owner does not exist or is not an active user."""
+
+
+class MailboxInUseError(Exception):
+    """A running or paused campaign still sends from this mailbox, so it cannot be deactivated."""
+
+
+@dataclass(frozen=True, slots=True)
+class MailboxChanges:
+    """The fields an edit may change. `set_fields` names the ones the caller actually sent,
+    because "no owner" (None) and "leave the owner alone" must not look the same.
+    """
+
+    display_name: str | None = None
+    owner_id: uuid.UUID | None = None
+    is_active: bool | None = None
+    set_fields: frozenset[str] = field(default_factory=frozenset)
+
+
+def _require(actor: User) -> None:
+    """Re-check MANAGE_MAILBOXES inside the service.
+
+    Raises:
+        PermissionDeniedError: the actor may not manage mailboxes.
+    """
+    if not has_permission(actor, Permission.MANAGE_MAILBOXES):
+        raise PermissionDeniedError
+
+
+def _check_owner(db: Session, owner_id: uuid.UUID) -> None:
+    """Raise MailboxOwnerError unless the user exists and is active (any role may own one)."""
+    owner = db.get(User, owner_id)
+    if owner is None or not owner.is_active:
+        raise MailboxOwnerError
+
+
+def list_mailboxes(db: Session, actor: User) -> list[Mailbox]:
+    """Every mailbox, oldest first (admin only).
+
+    Raises:
+        PermissionDeniedError: the actor may not manage mailboxes.
+    """
+    _require(actor)
+    return list(db.scalars(select(Mailbox).order_by(Mailbox.created_at, Mailbox.address)))
+
+
+def create_mailbox(
+    db: Session,
+    actor: User,
+    address: str,
+    *,
+    display_name: str | None = None,
+    owner_id: uuid.UUID | None = None,
+    is_active: bool = True,
+    ip_address: str | None = None,
+) -> Mailbox:
+    """Add a mailbox (admin only). The address is stored trimmed and lowercase and is unique.
+
+    Raises:
+        PermissionDeniedError: the actor may not manage mailboxes.
+        MailboxAddressError: the address is not a valid email address.
+        MailboxAddressTakenError: a mailbox with that address exists.
+        MailboxOwnerError: the owner is not an active user.
+    """
+    _require(actor)
+    cleaned = address.strip().lower()
+    if len(cleaned) > MAX_EMAIL_LENGTH or not EMAIL_FORMAT.match(cleaned):
+        raise MailboxAddressError
+    if owner_id is not None:
+        _check_owner(db, owner_id)
+    mailbox = Mailbox(
+        address=cleaned, display_name=display_name, owner_id=owner_id, is_active=is_active
+    )
+    try:
+        # A savepoint, so a duplicate address does not poison the caller's transaction.
+        with db.begin_nested():
+            db.add(mailbox)
+    except IntegrityError as error:
+        raise MailboxAddressTakenError from error
+    record(
+        db,
+        action=AuditAction.MAILBOX_CREATED,
+        actor_user_id=actor.id,
+        object_type="mailbox",
+        object_id=str(mailbox.id),
+        summary={"owner_set": owner_id is not None, "is_active": is_active},
+        ip_address=ip_address,
+    )
+    db.commit()
+    return mailbox
+
+
+def _live_campaign_uses(db: Session, mailbox_id: uuid.UUID) -> bool:
+    """True when a running or paused campaign names this mailbox."""
+    statement = (
+        select(Campaign.id)
+        .where(Campaign.mailbox_id == mailbox_id, Campaign.status.in_(LIVE_CAMPAIGN_STATUSES))
+        .limit(1)
+    )
+    return db.scalars(statement).first() is not None
+
+
+def update_mailbox(
+    db: Session,
+    actor: User,
+    mailbox_id: uuid.UUID,
+    changes: MailboxChanges,
+    *,
+    ip_address: str | None = None,
+) -> Mailbox:
+    """Change a mailbox's display name, owner or active flag (admin only).
+
+    The address never changes. Nothing is written or audited when the request changes nothing.
+
+    Raises:
+        PermissionDeniedError: the actor may not manage mailboxes.
+        MailboxNotFoundError: no mailbox has that id.
+        MailboxOwnerError: the new owner is not an active user.
+        MailboxInUseError: deactivating while a running or paused campaign uses the mailbox.
+    """
+    _require(actor)
+    mailbox = db.scalars(select(Mailbox).where(Mailbox.id == mailbox_id).with_for_update()).first()
+    if mailbox is None:
+        raise MailboxNotFoundError
+    wanted: dict[str, object] = {
+        name: getattr(changes, name)
+        for name in ("display_name", "owner_id", "is_active")
+        if name in changes.set_fields
+    }
+    changed = [name for name, value in wanted.items() if getattr(mailbox, name) != value]
+    if not changed:
+        return mailbox
+    if "owner_id" in changed and wanted["owner_id"] is not None:
+        _check_owner(db, wanted["owner_id"])  # type: ignore[arg-type]
+    if "is_active" in changed and wanted["is_active"] is False:
+        if _live_campaign_uses(db, mailbox.id):
+            raise MailboxInUseError
+    for name in changed:
+        setattr(mailbox, name, wanted[name])
+    db.flush()
+    record(
+        db,
+        action=AuditAction.MAILBOX_UPDATED,
+        actor_user_id=actor.id,
+        object_type="mailbox",
+        object_id=str(mailbox.id),
+        summary={"fields": changed},
+        ip_address=ip_address,
+    )
+    db.commit()
+    return mailbox
