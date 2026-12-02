@@ -52,6 +52,7 @@ class IndustryProfileKey(enum.StrEnum):
 
     MANUFACTURING = "manufacturing"
     REAL_ESTATE = "real_estate"
+    RETAIL = "retail"
     HOSPITALITY = "hospitality"
     HEALTHCARE = "healthcare"
     IT_SERVICES = "it_services"

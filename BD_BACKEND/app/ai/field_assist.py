@@ -1,7 +1,7 @@
 """AI assist for several text fields of one writing-settings card at once (M4, D-085).
 
 Needed so an admin editing the voice or a size/industry profile can describe what they want
-("friendly, no jargon"), tick the boxes that may change and get cohesive, non-repeating text for
+("friendly, no jargon"), choose the boxes that may change and get cohesive, non-repeating text for
 all of them from one AI call, instead of writing every box by hand. The AI receives only the
 section name, the rules of each target field, the admin's instruction, the current text of the
 target fields and a little context (for example the segment name and the boxes that stay
@@ -14,6 +14,7 @@ Used by POST /content/ai-assist-section.
 """
 
 import json
+import re
 from enum import StrEnum
 from typing import Annotated, Any
 
@@ -249,6 +250,58 @@ def validate_output(raw: dict[str, str], target_fields: list[str]) -> dict[str, 
         raise AiInvalidOutputError("the AI answer held an unusable text") from error
 
 
+# --- Is the instruction something the AI can act on? (T-203) ---
+
+UNCLEAR_INSTRUCTION_MESSAGE = (
+    "I couldn't understand what you'd like to generate. Could you tell me more, such as the "
+    "target audience, the products or services you offer, or the tone you want?"
+)
+# Greetings and filler that say nothing about what to write; matched on whole words.
+GREETING_WORDS = frozenset(
+    {
+        "hi", "hii", "hello", "hey", "heya", "yo", "hola", "greetings", "good", "morning",
+        "afternoon", "evening", "thanks", "thank", "you", "ok", "okay", "test", "testing",
+        "please", "help", "generate", "write", "something", "anything", "stuff", "text",
+        "there", "how", "are", "is", "it", "me", "a", "the", "make", "better", "nice", "great",
+        "best", "improve", "fix", "do", "this", "that", "some",
+    }
+)
+VOWELS = frozenset("aeiouy")
+# Five or more consonants in a row ("dgjkr") do not occur in ordinary English words.
+_CONSONANT_RUN = re.compile(r"[^aeiouy\W\d_]{5,}")
+MIN_MEANINGFUL_WORDS = 2
+
+
+class UnclearInstructionError(ValueError):
+    """The admin's instruction is gibberish, a greeting or too vague to act on."""
+
+
+def _is_real_word(word: str) -> bool:
+    """A word that looks like language: has a vowel, no long consonant run, not a keyboard mash."""
+    return (
+        len(word) >= 2
+        and any(letter in VOWELS for letter in word)
+        and _CONSONANT_RUN.search(word) is None
+        and not re.search(r"(.){3,}", word)
+    )
+
+
+def check_instruction(instruction: str) -> None:
+    """Refuse an instruction the AI cannot act on, before any AI call is made.
+
+    A heuristic, not a language model: it needs at least two real words that are not greetings or
+    filler ("hello", "dgejoirhhej" and "write something" are refused; "friendly tone for
+    retailers" passes). Existing field values are never touched when it refuses.
+
+    Raises:
+        UnclearInstructionError: gibberish, a greeting, or too vague.
+    """
+    words = re.findall(r"[a-z]+", instruction.lower())
+    meaningful = [w for w in words if _is_real_word(w) and w not in GREETING_WORDS]
+    if len(meaningful) < MIN_MEANINGFUL_WORDS:
+        raise UnclearInstructionError(UNCLEAR_INSTRUCTION_MESSAGE)
+
+
 def read_field_assist_model(db: Session) -> str:
     """Return the model name from Settings, or the default when it is missing or unusable."""
     value = db.execute(
@@ -271,10 +324,13 @@ def assist_section(
     The caller has already checked that the user may edit the content settings.
 
     Raises:
+        UnclearInstructionError: the instruction is gibberish, a greeting or too vague; no AI
+            call is made.
         AiUnavailableError: the provider is off, slow, rate limited or down.
         AiInvalidOutputError: the answer was not the expected JSON, did not have exactly the
             target keys, or a text was empty, too long or held a contact detail.
     """
+    check_instruction(request.instruction)
     result = generate_structured(
         provider=provider,
         task=TASK,

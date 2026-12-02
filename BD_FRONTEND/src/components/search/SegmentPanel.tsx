@@ -8,7 +8,8 @@
  * sees Rename, Share and Delete, but the server decides and re-checks every change. Applying a
  * segment hands its filters to the screen, which runs the search like any other Apply. A segment
  * whose saved filters are no longer supported is listed with Apply switched off. Names are shown
- * as plain text and never as HTML.
+ * as plain text and never as HTML. The "Your segments" list is folded by default (T-194): its
+ * heading is a button with a chevron and the number of segments, and a click shows or hides them.
  */
 import { useState } from "react";
 
@@ -22,6 +23,9 @@ import {
   ownerLabel,
 } from "@/lib/search/segments";
 import { useSegments } from "@/lib/search/use-segments";
+
+/** Heading of the foldable list of the caller's own segments. */
+const YOUR_SEGMENTS = "Your segments";
 
 /** One row: the name, who shared it, and the actions the caller may use. */
 function SegmentRow({
@@ -68,7 +72,11 @@ function SegmentRow({
           >
             Save name
           </button>
-          <button type="button" className={styles.secondary} onClick={() => setRenaming(false)}>
+          <button
+            type="button"
+            className={styles.secondary}
+            onClick={() => setRenaming(false)}
+          >
             Cancel
           </button>
         </span>
@@ -76,7 +84,9 @@ function SegmentRow({
         <span className={styles.segmentTop}>
           <span className={styles.segmentName}>
             <strong>{segment.name}</strong>
-            {!segment.can_edit && <span className={styles.hint}>{ownerLabel(segment)}</span>}
+            {!segment.can_edit && (
+              <span className={styles.hint}>{ownerLabel(segment)}</span>
+            )}
           </span>
           <span className={isShared ? "badge badge-ok" : "badge"}>
             {isShared ? "Shared" : "Private"}
@@ -86,7 +96,8 @@ function SegmentRow({
 
       {!segment.filters_valid && (
         <p className={styles.error} role="status">
-          This segment uses filters that are no longer supported, so it cannot be applied.
+          This segment uses filters that are no longer supported, so it cannot
+          be applied.
         </p>
       )}
 
@@ -103,13 +114,18 @@ function SegmentRow({
         {segment.can_edit && !renaming && !confirmingDelete && (
           // Rename, share and delete live in a "•••" menu so every card keeps one tidy row.
           <details className={styles.menu}>
-            <summary className={styles.menuButton} aria-label={`More actions for ${segment.name}`}>
+            <summary
+              className={styles.menuButton}
+              aria-label={`More actions for ${segment.name}`}
+            >
               •••
             </summary>
             {/* Any click on an action closes the menu again. */}
             <div
               className={styles.menuList}
-              onClick={(event) => event.currentTarget.closest("details")?.removeAttribute("open")}
+              onClick={(event) =>
+                event.currentTarget.closest("details")?.removeAttribute("open")
+              }
             >
               <button
                 type="button"
@@ -153,7 +169,11 @@ function SegmentRow({
             >
               Yes, delete
             </button>
-            <button type="button" className={styles.secondary} onClick={() => setConfirmingDelete(false)}>
+            <button
+              type="button"
+              className={styles.secondary}
+              onClick={() => setConfirmingDelete(false)}
+            >
               Keep
             </button>
           </span>
@@ -171,9 +191,14 @@ export default function SegmentPanel({
   const { segments, error, busy, create, update, remove } = useSegments();
   const [name, setName] = useState("");
   const [share, setShare] = useState(false);
+  const [yourOpen, setYourOpen] = useState(false);
 
   async function save() {
-    const saved = await create(name.trim(), filters, share ? "shared" : "private");
+    const saved = await create(
+      name.trim(),
+      filters,
+      share ? "shared" : "private",
+    );
     if (saved) {
       setName("");
       setShare(false);
@@ -206,10 +231,16 @@ export default function SegmentPanel({
             />
           </label>
           <label className={styles.option}>
-            <input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} />
+            <input
+              type="checkbox"
+              checked={share}
+              onChange={(e) => setShare(e.target.checked)}
+            />
             <span>Share with the team</span>
           </label>
-          <p className={styles.hint}>Segments are private unless you share them.</p>
+          <p className={styles.hint}>
+            Segments are private unless you share them.
+          </p>
           <button
             type="submit"
             className={`${styles.secondary} ${styles.fullWidth}`}
@@ -224,36 +255,73 @@ export default function SegmentPanel({
             {error}
           </p>
         )}
-        {segments === null && !error && <p className={styles.hint}>Loading segments…</p>}
+        {segments === null && !error && (
+          <p className={styles.hint}>Loading segments…</p>
+        )}
         {segments !== null && segments.length === 0 && (
           <p className={styles.hint}>No saved segments yet.</p>
         )}
 
         {[
-          { title: "Your segments", items: groups.editable },
+          { title: YOUR_SEGMENTS, items: groups.editable },
           { title: "Shared by colleagues", items: groups.sharedByOthers },
         ].map(
           ({ title, items }) =>
             items.length > 0 && (
               <div key={title}>
-                <h3>{title}</h3>
-                <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
-                  {items.map((segment) => (
-                    <SegmentRow
-                      key={segment.id}
-                      segment={segment}
-                      busy={busy}
-                      onApply={onApply}
-                      onRename={(id, next) => update(id, { name: next.trim() })}
-                      onToggleShare={(s) =>
-                        void update(s.id, {
-                          visibility: s.visibility === "shared" ? "private" : "shared",
-                        })
-                      }
-                      onDelete={remove}
-                    />
-                  ))}
-                </ul>
+                {title === YOUR_SEGMENTS ? (
+                  <h3>
+                    <button
+                      type="button"
+                      className={styles.groupToggle}
+                      aria-expanded={yourOpen}
+                      onClick={() => setYourOpen((current) => !current)}
+                    >
+                      <span>
+                        {title}
+                        <span className={styles.count}>{items.length}</span>
+                      </span>
+                      <svg
+                        className={`${styles.chevron} ${yourOpen ? styles.chevronOpen : ""}`}
+                        width="14"
+                        height="14"
+                        viewBox="0 0 16 16"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.75"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M6 3.5 10.5 8 6 12.5" />
+                      </svg>
+                    </button>
+                  </h3>
+                ) : (
+                  <h3>{title}</h3>
+                )}
+                {(title !== YOUR_SEGMENTS || yourOpen) && (
+                  <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+                    {items.map((segment) => (
+                      <SegmentRow
+                        key={segment.id}
+                        segment={segment}
+                        busy={busy}
+                        onApply={onApply}
+                        onRename={(id, next) =>
+                          update(id, { name: next.trim() })
+                        }
+                        onToggleShare={(s) =>
+                          void update(s.id, {
+                            visibility:
+                              s.visibility === "shared" ? "private" : "shared",
+                          })
+                        }
+                        onDelete={remove}
+                      />
+                    ))}
+                  </ul>
+                )}
               </div>
             ),
         )}

@@ -463,7 +463,7 @@ def test_size_profile_restore_clears_guidance_and_audits(db_session: Session, ap
 def test_industry_profiles_list_in_agreed_order_with_general_last(
     db_session: Session, app: FastAPI
 ) -> None:
-    """The six industry profiles come back as Manufacturing .. IT/Services, then General."""
+    """The seven industry profiles come back as Manufacturing .. IT/Services, then General."""
     client, _ = _admin(db_session, app)
 
     keys = [p["key"] for p in client.get("/content/profiles/industry").json()["profiles"]]
@@ -471,6 +471,7 @@ def test_industry_profiles_list_in_agreed_order_with_general_last(
     assert keys == [
         "manufacturing",
         "real_estate",
+        "retail",
         "hospitality",
         "healthcare",
         "it_services",
@@ -714,3 +715,21 @@ def test_audit_rows_never_hold_the_edited_wording(db_session: Session, app: Fast
 
     assert len(rows) == 3
     assert all(SECRET_TEXT not in str(row.summary) for row in rows)
+
+
+def test_industry_restore_default_returns_the_approved_wording(
+    db_session: Session, app: FastAPI
+) -> None:
+    """An edited Manufacturing profile resets to the approved default text, not to empty."""
+    from app.content.defaults import INDUSTRY_DEFAULTS_BY_KEY
+    from app.content.models import IndustryProfileKey
+
+    client, _ = _admin(db_session, app)
+    client.patch("/content/profiles/industry/manufacturing", json={"tone": "edited tone"})
+
+    body = client.post("/content/profiles/industry/manufacturing/restore-default").json()
+
+    expected = INDUSTRY_DEFAULTS_BY_KEY[IndustryProfileKey.MANUFACTURING]
+    assert body["tone"] == expected.tone
+    assert body["example_phrases"] == expected.example_phrases
+    assert body["pain_points"].startswith("Leads, RFQs, and enquiries")

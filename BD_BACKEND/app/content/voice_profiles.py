@@ -323,8 +323,12 @@ def _restore_profile[Row: (SizeProfile, IndustryProfile)](
     key: SizeProfileKey | IndustryProfileKey,
     default_name: str,
     ip_address: str | None,
+    default_texts: Mapping[str, str] | None = None,
 ) -> Row:
     """Reset one profile's name and guidance to the defaults and record it.
+
+    `default_texts` holds the built-in guidance by field name (industries with approved wording);
+    a field it does not name resets to empty.
 
     Nothing is saved or audited when the profile already equals the default (no empty version).
     """
@@ -333,7 +337,7 @@ def _restore_profile[Row: (SizeProfile, IndustryProfile)](
     before = profile_snapshot(profile)
     profile.name = default_name
     for field in PROFILE_GUIDANCE_FIELDS:
-        setattr(profile, field, EMPTY_GUIDANCE)
+        setattr(profile, field, (default_texts or {}).get(field, EMPTY_GUIDANCE))
     if profile_snapshot(profile) == before:
         return profile
     db.flush()
@@ -515,7 +519,7 @@ def update_industry_profile(
 def restore_industry_profile_default(
     db: Session, actor: User, key: IndustryProfileKey, *, ip_address: str | None = None
 ) -> IndustryProfileResponse:
-    """Reset one industry profile to the built-in default, an empty guidance text (admin only).
+    """Reset one industry profile to its built-in default guidance text (admin only).
 
     Raises:
         PermissionDeniedError: the actor may not edit content settings.
@@ -529,6 +533,10 @@ def restore_industry_profile_default(
         key,
         INDUSTRY_DEFAULTS_BY_KEY[key].name,
         ip_address,
+        default_texts={
+            field: getattr(INDUSTRY_DEFAULTS_BY_KEY[key], field)
+            for field in PROFILE_GUIDANCE_FIELDS
+        },
     )
     return _industry_response(profile)
 

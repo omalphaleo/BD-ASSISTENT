@@ -16,10 +16,13 @@ export default function Pagination({
   onOffsetChange,
 }: Readonly<{ offset: number; total: number; onOffsetChange: (next: number) => void }>) {
   const page = Math.floor(offset / PAGE_SIZE) + 1;
+  // The range on screen, for example "1–100 of 7749" (T-210).
+  const first = total === 0 ? 0 : offset + 1;
+  const last = Math.min(offset + PAGE_SIZE, total);
   return (
     <nav className={styles.pager} aria-label="Pages">
       <span className={styles.total}>
-        Page {page} of {pageCount(total)} · {total} leads
+        {first}–{last} of {total} leads · Page {page} of {pageCount(total)}
       </span>
       <div className={styles.pagerButtons}>
         <button

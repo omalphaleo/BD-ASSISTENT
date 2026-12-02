@@ -34,6 +34,9 @@ export function readDetail(error: unknown): string | null {
  */
 export function describeContentFailure(status: number | undefined, error?: unknown): string {
   if (status === undefined) return MESSAGE_UNREACHABLE;
+  // 400 comes from the AI assist route when the instruction is unclear; its fixed message is
+  // shown as is (it never repeats what the admin typed).
+  if (status === 400) return readDetail(error) ?? MESSAGE_GENERIC;
   if (status === 403) return MESSAGE_FORBIDDEN;
   if (status === 404) return MESSAGE_NOT_FOUND;
   if (status === 409) return readDetail(error) ?? MESSAGE_CONFLICT_DEFAULT;

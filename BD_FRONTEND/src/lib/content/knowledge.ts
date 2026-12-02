@@ -43,6 +43,7 @@ export const SIZE_LABELS: Record<SizeProfileKey, string> = {
 export const INDUSTRY_LABELS: Record<IndustryProfileKey, string> = {
   manufacturing: "Manufacturing",
   real_estate: "Real Estate",
+  retail: "Retail",
   hospitality: "Hospitality",
   healthcare: "Healthcare",
   it_services: "IT/Services",

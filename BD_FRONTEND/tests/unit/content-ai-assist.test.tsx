@@ -1,8 +1,7 @@
 /**
  * Tests for the one-per-card AI assist bar used on the voice and profile forms (M4).
  *
- * Needed so the bar opens, only the ticked fields are sent and changed, unticked boxes stay
- * untouched (and travel only as context), Select all / none works, Enter does not submit the
+ * Needed so the bar opens, only the ticked "Fields to update" are sent and changed (the button stays disabled until one is chosen), an unclear instruction is declined with the server's message, Enter does not submit the
  * Save form, an unavailable AI shows inline, and one click undoes every AI change. The generated
  * API function is faked; data is synthetic.
  */
@@ -61,13 +60,18 @@ function Card({ onSubmit }: Readonly<{ onSubmit: () => void }>) {
 
 const PLACEHOLDER = /Describe what you want to generate or update/;
 
-/** The textarea of a box by its label (the pills share the label text but are checkboxes). */
+/** The textarea of a box by its label . */
 function box(label: string) {
   return screen.getByRole("textbox", { name: new RegExp(`^${label}`) });
 }
 
 function open() {
   fireEvent.click(screen.getByRole("button", { name: /AI assist/ }));
+}
+
+/** Ticks the given fields (the "Fields to update" chips) by label. */
+function choose(...labels: string[]) {
+  for (const label of labels) fireEvent.click(screen.getByRole("checkbox", { name: label }));
 }
 
 function type(text: string) {
@@ -88,40 +92,58 @@ describe("AiAssistBar", () => {
     expect(screen.queryByPlaceholderText(PLACEHOLDER)).not.toBeInTheDocument();
   });
 
-  it("lists every field as a checked pill and marks the targeted boxes", () => {
+  it("every field starts unticked, Generate is disabled, and the badge shows only when ticked", () => {
     const { container } = render(<Card onSubmit={() => {}} />);
     open();
+    type("make it sharper please");
 
+    expect(screen.getByText("Fields to update")).toBeInTheDocument();
+    for (const field of FIELDS) {
+      expect(screen.getByRole("checkbox", { name: field.label })).not.toBeChecked();
+    }
+    expect(screen.getByRole("button", { name: "Generate" })).toBeDisabled();
+    expect(container.querySelectorAll(".field-ai-target")).toHaveLength(0);
+    choose("Things to avoid");
+    expect(screen.getByRole("button", { name: "Generate" })).toBeEnabled();
+    expect(container.querySelectorAll(".field-ai-target")).toHaveLength(1);
+  });
+
+  it("Select all ticks every field and the link then reads Select none", () => {
+    render(<Card onSubmit={() => {}} />);
+    open();
+
+    fireEvent.click(screen.getByRole("button", { name: "Select all" }));
     for (const field of FIELDS) {
       expect(screen.getByRole("checkbox", { name: field.label })).toBeChecked();
     }
-    expect(container.querySelectorAll(".field-ai-target")).toHaveLength(3);
-    fireEvent.click(screen.getByRole("checkbox", { name: "Things to avoid" }));
-    expect(container.querySelectorAll(".field-ai-target")).toHaveLength(2);
-  });
-
-  it("Select none / Select all toggles every pill, and Generate needs a ticked field", () => {
-    render(<Card onSubmit={() => {}} />);
-    open();
-    type("anything");
-
     fireEvent.click(screen.getByRole("button", { name: "Select none" }));
     expect(screen.getByRole("checkbox", { name: "Typical pain points" })).not.toBeChecked();
-    expect(screen.getByRole("button", { name: "Generate" })).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: "Select all" }));
-    expect(screen.getByRole("checkbox", { name: "Things to avoid" })).toBeChecked();
-    expect(screen.getByRole("button", { name: "Generate" })).toBeEnabled();
   });
 
-  it("sends only the ticked fields, updates only them and keeps the others as context", async () => {
+  it("unticks every field again after a successful generation", async () => {
+    mocks.assist.mockResolvedValue({
+      data: { generated_values: { pain_points: "new pain" } },
+      response: { status: 200 },
+    });
+    render(<Card onSubmit={() => {}} />);
+    open();
+    choose("Typical pain points");
+    type("make it sharper please");
+    fireEvent.click(screen.getByRole("button", { name: "Generate" }));
+
+    await waitFor(() => expect(box("Typical pain points")).toHaveValue("new pain"));
+    expect(screen.getByRole("checkbox", { name: "Typical pain points" })).not.toBeChecked();
+  });
+
+  it("sends and updates only the chosen fields and keeps the others as context", async () => {
     mocks.assist.mockResolvedValue({
       data: { generated_values: { pain_points: "new pain", offerings: "new offer" } },
       response: { status: 200 },
     });
     render(<Card onSubmit={() => {}} />);
     open();
-    fireEvent.click(screen.getByRole("checkbox", { name: "Things to avoid" }));
-    type("make it sharper");
+    choose("Typical pain points", "Offerings to lead with");
+    type("make it sharper please");
     fireEvent.click(screen.getByRole("button", { name: "Generate" }));
 
     await waitFor(() => expect(box("Typical pain points")).toHaveValue("new pain"));
@@ -130,12 +152,26 @@ describe("AiAssistBar", () => {
     expect(mocks.assist.mock.calls[0][0]).toEqual({
       body: {
         section: "segment_profile",
-        instruction: "make it sharper",
+        instruction: "make it sharper please",
         target_fields: ["pain_points", "offerings"],
         current_values: { pain_points: "old pain", offerings: "old offer" },
         context: { segment: "SMB", "Things to avoid": "keep me" },
       },
     });
+  });
+
+  it("an unclear instruction shows the server's message and leaves every box unchanged", async () => {
+    const message = "I couldn't understand what you'd like to generate. Could you tell me more?";
+    mocks.assist.mockResolvedValue({ error: { detail: message }, response: { status: 400 } });
+    render(<Card onSubmit={() => {}} />);
+    open();
+    choose("Typical pain points");
+    type("hello");
+    fireEvent.click(screen.getByRole("button", { name: "Generate" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(box("Typical pain points")).toHaveValue("old pain");
+    expect(screen.getByPlaceholderText(PLACEHOLDER)).toHaveValue("hello");
   });
 
   it("Enter generates and does not submit the surrounding Save form", async () => {
@@ -146,6 +182,7 @@ describe("AiAssistBar", () => {
     const submitted = vi.fn();
     render(<Card onSubmit={submitted} />);
     open();
+    choose("Typical pain points");
     type("shorter");
     fireEvent.keyDown(screen.getByPlaceholderText(PLACEHOLDER), { key: "Enter" });
 
@@ -158,6 +195,7 @@ describe("AiAssistBar", () => {
     mocks.assist.mockReturnValue(new Promise((resolve) => (finish = resolve)));
     render(<Card onSubmit={() => {}} />);
     open();
+    choose("Typical pain points", "Offerings to lead with", "Things to avoid");
     type("go");
     fireEvent.click(screen.getByRole("button", { name: "Generate" }));
 
@@ -173,6 +211,7 @@ describe("AiAssistBar", () => {
     });
     render(<Card onSubmit={() => {}} />);
     open();
+    choose("Typical pain points", "Offerings to lead with", "Things to avoid");
     type("go");
     fireEvent.click(screen.getByRole("button", { name: "Generate" }));
 
@@ -188,6 +227,7 @@ describe("AiAssistBar", () => {
     });
     render(<Card onSubmit={() => {}} />);
     open();
+    choose("Typical pain points", "Offerings to lead with", "Things to avoid");
     type("go");
     fireEvent.click(screen.getByRole("button", { name: "Generate" }));
     fireEvent.click(await screen.findByText("Undo AI changes"));

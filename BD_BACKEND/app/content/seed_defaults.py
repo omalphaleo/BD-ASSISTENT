@@ -33,7 +33,7 @@ from app.content.models import (
 )
 from app.content.structures import structure_snapshot
 from app.content.versions import snapshot_config
-from app.content.voice_profiles import voice_snapshot
+from app.content.voice_profiles import PROFILE_GUIDANCE_FIELDS, profile_snapshot, voice_snapshot
 from app.db import get_engine
 
 
@@ -91,10 +91,23 @@ def _seed_industry_profiles(session: Session) -> int:
     for default in DEFAULT_INDUSTRY_PROFILES:
         if default.key in existing:
             continue
-        profile = IndustryProfile(key=default.key, name=default.name)
+        profile = IndustryProfile(
+            key=default.key,
+            name=default.name,
+            pain_points=default.pain_points,
+            offerings=default.offerings,
+            tone=default.tone,
+            avoid=default.avoid,
+            example_phrases=default.example_phrases,
+        )
         session.add(profile)
         session.flush()
-        # No version 1 for an empty profile, as for the size profiles above.
+        # Only a profile that carries default wording gets version 1; an empty one has none,
+        # as for the size profiles above.
+        if any(getattr(default, field) for field in PROFILE_GUIDANCE_FIELDS):
+            snapshot_config(
+                session, ConfigType.INDUSTRY_PROFILE, profile.id, profile_snapshot(profile), None
+            )
         added += 1
     return added
 

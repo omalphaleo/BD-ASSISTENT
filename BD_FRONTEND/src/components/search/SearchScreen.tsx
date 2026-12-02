@@ -34,7 +34,6 @@ import { EMPTY_FILTERS, type FilterSet } from "@/lib/search/filters";
 import { nextSort } from "@/lib/search/format";
 import {
   NO_SELECTION,
-  isPageSelected,
   selectAllMatching,
   toggleRow,
   togglePage,
@@ -60,6 +59,8 @@ export default function SearchScreen() {
   // Bumped when the NL box loads a draft, so the filter panel remounts and its typed revenue
   // boxes show the interpreted values.
   const [draftVersion, setDraftVersion] = useState(0);
+  // The filter panel starts folded; it lives here so a remount (see the key below) keeps it open.
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [campaignError, setCampaignError] = useState<string | null>(null);
 
   const { data, error, loading } = useSearchResults({
@@ -99,10 +100,11 @@ export default function SearchScreen() {
   function loadInterpretedDraft(next: FilterSet) {
     applyFilters(next);
     setDraftVersion((version) => version + 1);
+    setFiltersOpen(true); // show the interpreted filters so the user can review them
   }
 
   return (
-    <section className={styles.page}>
+    <section className={styles.page} data-fullwidth>
       <header className={styles.header}>
         <div>
           <h1 className={styles.title}>Leads</h1>
@@ -138,6 +140,8 @@ export default function SearchScreen() {
             draft={draft}
             options={options}
             onChange={setDraft}
+            open={filtersOpen}
+            onToggleOpen={() => setFiltersOpen((current) => !current)}
             onApply={applyFilters}
             onClear={() => applyFilters(EMPTY_FILTERS)}
           />
@@ -172,7 +176,6 @@ export default function SearchScreen() {
               <SelectionBar
                 selection={selection}
                 total={total}
-                pageFullySelected={isPageSelected(selection, pageIds)}
                 onSelectAllMatching={() => setSelection(selectAllMatching(applied))}
                 onClear={() => setSelection(NO_SELECTION)}
                 onAddToCampaign={addToCampaign}

@@ -812,7 +812,7 @@ Added by migration 0008 (task A5). Tables only: the eligibility service, opt-out
 | Field Name | Type | Description |
 |---|---|---|
 | `id` | UUID (primary key) | Unique id. |
-| `key` | Text, required, unique, one of `manufacturing`, `real_estate`, `hospitality`, `healthcare`, `it_services`, `general` | Which industry (CHECK, `IndustryProfileKey`). |
+| `key` | Text, required, unique, one of `manufacturing`, `real_estate`, `retail`, `hospitality`, `healthcare`, `it_services`, `general` | Which industry (CHECK, `IndustryProfileKey`). |
 | `name` | Text (100), required | Display name. |
 | `pain_points`, `offerings`, `tone`, `avoid`, `example_phrases` | Text, required, default `''` | Same guidance fields as `size_profiles`. |
 | `created_at` | DateTime (timezone), required | From `TimestampMixin`. |

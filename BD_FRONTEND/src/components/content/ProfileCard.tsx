@@ -19,6 +19,17 @@ import { changedFields, PROFILE_FIELDS } from "@/lib/content/config";
 import { describeContentFailure } from "@/lib/content/messages";
 import type { LoadResult } from "@/lib/content/useLoad";
 
+// One shared sizing rule for every profile, size or industry (T-219): the two long texts get the
+// taller box and the example phrases (one per line) a medium one. The heights live in globals.css.
+const TALL_FIELDS: ReadonlySet<string> = new Set(["pain_points", "offerings"]);
+const PHRASES_FIELD = "example_phrases";
+
+function fieldSizeClass(name: string): string {
+  if (TALL_FIELDS.has(name)) return "field-profile-tall";
+  if (name === PHRASES_FIELD) return "field-profile-phrases";
+  return "";
+}
+
 /** The guidance texts every profile has, whatever its kind. */
 export type ProfileTexts = {
   pain_points: string;
@@ -134,7 +145,7 @@ export default function ProfileCard<P extends ProfileTexts & { name: string }>({
               <div className="profile-fields-grid">
                 {PROFILE_FIELDS.map((field) => (
                   <label
-                    className={`field ${aiTargetClass(ai, field.name)}`}
+                    className={`field ${fieldSizeClass(field.name)} ${aiTargetClass(ai, field.name)}`}
                     key={field.name}
                   >
                     <span className="field-label-row">

@@ -7,8 +7,8 @@
  */
 import type { Badge, SearchRow, SortField } from "@/lib/api/types.gen";
 
-/** Results per page: the API's default page size, kept in step with `DEFAULT_PAGE_SIZE` there. */
-export const PAGE_SIZE = 50;
+/** Results per page (T-207). Must stay at or below the API's `MAX_PAGE_SIZE` (200). */
+export const PAGE_SIZE = 100;
 
 /** Shown where a value is missing. */
 export const EMPTY_CELL = "—";

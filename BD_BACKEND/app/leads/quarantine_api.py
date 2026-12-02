@@ -81,12 +81,23 @@ def list_quarantine(
         QuarantineStatusFilter.OPEN
     ),
     issue: Annotated[RowIssue | None, Query(description="Only rows with this reason code")] = None,
+    import_id: Annotated[
+        uuid.UUID | None, Query(description="Only rows parked from this import")
+    ] = None,
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> Any:
-    """List quarantined rows, newest first. Any BD user sees every record (D-107)."""
+    """List quarantined rows, newest first, optionally only those of one import.
+
+    Any BD user sees every record (D-107).
+    """
     items, total = quarantine.list_items(
-        db, status=status_filter.to_status(), issue=issue, limit=limit, offset=offset
+        db,
+        status=status_filter.to_status(),
+        issue=issue,
+        import_id=import_id,
+        limit=limit,
+        offset=offset,
     )
     return QuarantineListResponse(
         items=[QuarantineRecordResponse.from_item(item) for item in items],

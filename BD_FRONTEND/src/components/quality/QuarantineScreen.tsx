@@ -10,8 +10,12 @@
  * allows or refuses each call (a refusal is shown as a message). The one answer worth knowing
  * is 503 on release: the row is valid but the import step is not built yet (M2-B4), so the
  * screen says so and leaves the row where it is.
+ *
+ * The import report reuses this screen for one import (`importId`): the list is filtered to that
+ * import's rows, the page heading is replaced by the caller's `heading` and every change calls
+ * `onChanged` so the report can refresh its Quarantined count (T-205).
  */
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 
 import QuarantineEditor from "@/components/quality/QuarantineEditor";
 import {
@@ -26,6 +30,7 @@ import {
 } from "@/lib/api-client";
 import {
   ISSUE_OPTIONS,
+  QUARANTINE_CHANGED_EVENT,
   STATUS_OPTIONS,
   describeFailure,
   describeReleaseResult,
@@ -44,8 +49,17 @@ function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString();
 }
 
+type Props = Readonly<{
+  /** Only the rows parked from this import; omitted on the Quarantine tab (all rows). */
+  importId?: string;
+  /** Replaces the title and intro when the list sits inside the import report. */
+  heading?: ReactNode;
+  /** Called after a save, release or discard, so the caller can refresh its counts. */
+  onChanged?: () => void;
+}>;
+
 /** Renders the filters, the list of quarantined rows and the row actions. */
-export default function QuarantineScreen() {
+export default function QuarantineScreen({ importId, heading, onChanged }: Props = {}) {
   const [status, setStatus] = useState<QuarantineStatusFilter>("open");
   const [issue, setIssue] = useState<RowIssue | "">("");
   const [offset, setOffset] = useState(0);
@@ -57,14 +71,20 @@ export default function QuarantineScreen() {
   const [busyId, setBusyId] = useState<string | null>(null);
 
   // A new key means "the list on screen is out of date": filters, page and reloads all change it.
-  const requestKey = `${status}|${issue}|${offset}|${reloadCount}`;
+  const requestKey = `${importId ?? ""}|${status}|${issue}|${offset}|${reloadCount}`;
   const loading = loaded?.key !== requestKey;
 
   useEffect(() => {
     let cancelled = false;
     async function load() {
       const result = await listQuarantineQuarantineGet({
-        query: { status, issue: issue === "" ? undefined : issue, limit: PAGE_SIZE, offset },
+        query: {
+          status,
+          issue: issue === "" ? undefined : issue,
+          import_id: importId,
+          limit: PAGE_SIZE,
+          offset,
+        },
       });
       if (cancelled) return; // a newer request replaced this one
       setLoaded({
@@ -77,13 +97,20 @@ export default function QuarantineScreen() {
     return () => {
       cancelled = true;
     };
-  }, [status, issue, offset, requestKey]);
+  }, [status, issue, offset, importId, requestKey]);
 
   const records = loaded?.data?.items ?? [];
   const total = loaded?.data?.total ?? 0;
 
   function reload() {
     setReloadCount((count) => count + 1);
+  }
+
+  /** A row changed state: refresh this list and tell the counts on the page around it. */
+  function reloadAfterChange() {
+    reload();
+    onChanged?.();
+    window.dispatchEvent(new Event(QUARANTINE_CHANGED_EVENT));
   }
 
   function changeStatus(next: QuarantineStatusFilter) {
@@ -102,7 +129,7 @@ export default function QuarantineScreen() {
   function failWith(action: QuarantineAction, response: Response | undefined, error: unknown) {
     const code = response?.status;
     setNotice({ kind: "error", text: describeFailure(action, code, error) });
-    if (code === 404 || code === 409) reload();
+    if (code === 404 || code === 409) reloadAfterChange();
   }
 
   async function handleSave(record: QuarantineRecordResponse, changes: Record<string, string>) {
@@ -126,7 +153,7 @@ export default function QuarantineScreen() {
           ? "Saved. The row passes validation and is ready to release."
           : `Saved. Still to fix: ${remaining.map(issueLabel).join("; ")}.`,
     });
-    reload();
+    reloadAfterChange();
   }
 
   async function handleRelease(record: QuarantineRecordResponse) {
@@ -144,7 +171,7 @@ export default function QuarantineScreen() {
       kind: result.data.released ? "success" : "info",
       text: describeReleaseResult(result.data.released, result.data.record.issues),
     });
-    reload();
+    reloadAfterChange();
   }
 
   async function handleDiscard(record: QuarantineRecordResponse) {
@@ -160,7 +187,7 @@ export default function QuarantineScreen() {
       return;
     }
     setNotice({ kind: "success", text: "Row discarded." });
-    reload();
+    reloadAfterChange();
   }
 
   const firstShown = total === 0 ? 0 : offset + 1;
@@ -168,11 +195,15 @@ export default function QuarantineScreen() {
 
   return (
     <section>
-      <h1>Quarantine</h1>
-      <p>
-        Rows from imports that need a fix before they can become leads. Correct a row, then release
-        it, or discard it.
-      </p>
+      {heading ?? (
+        <>
+          <h1>Quarantine</h1>
+          <p>
+            Rows from imports that need a fix before they can become leads. Correct a row, then
+            release it, or discard it.
+          </p>
+        </>
+      )}
 
       <div className="toolbar">
         <label className="field">
@@ -212,7 +243,13 @@ export default function QuarantineScreen() {
       )}
 
       {loading && <p aria-live="polite">Loading…</p>}
-      {!loading && loaded?.data && records.length === 0 && <p>No rows match these filters.</p>}
+      {!loading && loaded?.data && records.length === 0 && (
+        <p>
+          {importId && status === "open" && issue === ""
+            ? "No rows from this import are waiting: every quarantined row has been released or discarded."
+            : "No rows match these filters."}
+        </p>
+      )}
 
       {records.length > 0 && (
         <table className="data-table">

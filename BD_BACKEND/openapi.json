@@ -3160,6 +3160,7 @@
         "enum": [
           "manufacturing",
           "real_estate",
+          "retail",
           "hospitality",
           "healthcare",
           "it_services",
@@ -12974,7 +12975,7 @@
     },
     "/quarantine": {
       "get": {
-        "description": "List quarantined rows, newest first. Any BD user sees every record (D-107).",
+        "description": "List quarantined rows, newest first, optionally only those of one import.\n\nAny BD user sees every record (D-107).",
         "operationId": "list_quarantine_quarantine_get",
         "parameters": [
           {
@@ -13002,6 +13003,25 @@
               ],
               "description": "Only rows with this reason code",
               "title": "Issue"
+            }
+          },
+          {
+            "description": "Only rows parked from this import",
+            "in": "query",
+            "name": "import_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only rows parked from this import",
+              "title": "Import Id"
             }
           },
           {

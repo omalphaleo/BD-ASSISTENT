@@ -105,6 +105,12 @@ describe("segment helpers", () => {
   });
 });
 
+/** "Your segments" starts folded: waits for its heading, then opens it if it is closed. */
+async function openYourSegments() {
+  const heading = await screen.findByRole("button", { name: /^Your segments/ });
+  if (heading.getAttribute("aria-expanded") !== "true") await userEvent.click(heading);
+}
+
 describe("SegmentPanel", () => {
   it("lists own and colleagues' segments apart; colleagues' have Apply only and show the owner", async () => {
     listMock.mockResolvedValue(
@@ -114,9 +120,10 @@ describe("SegmentPanel", () => {
       ),
     );
     render(<SegmentPanel filters={{}} onApply={vi.fn()} />);
+    await openYourSegments();
 
     expect(await screen.findByText("My list")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Your segments" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /^Your segments/ })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Shared by colleagues" })).toBeInTheDocument();
     expect(screen.getByText(/colleague@example.com/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Rename segment My list" })).toBeInTheDocument();
@@ -124,6 +131,19 @@ describe("SegmentPanel", () => {
     expect(screen.queryByRole("button", { name: "Rename segment Team list" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Delete segment Team list" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Share with the team: Team list/ })).toBeNull();
+  });
+
+  it("Your segments starts folded; its heading shows the count and a click shows or hides the list", async () => {
+    listMock.mockResolvedValue(listOf(segment("1", { name: "My list" })));
+    render(<SegmentPanel filters={{}} onApply={vi.fn()} />);
+    const toggle = await screen.findByRole("button", { name: /^Your segments/ });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(toggle).toHaveTextContent("1");
+    expect(screen.queryByText("My list")).not.toBeInTheDocument();
+    await userEvent.click(toggle);
+    expect(screen.getByText("My list")).toBeInTheDocument();
+    await userEvent.click(toggle);
+    expect(screen.queryByText("My list")).not.toBeInTheDocument();
   });
 
   it("shows a note when there are no segments", async () => {
@@ -147,6 +167,7 @@ describe("SegmentPanel", () => {
         body: { name: "Pharma CFOs", filters: { titles: ["CFO"] }, visibility: "private" },
       }),
     );
+    await openYourSegments(); // the list is folded by default
     expect(await screen.findByText("Pharma CFOs")).toBeInTheDocument(); // list reloaded
     expect(screen.getByLabelText("Segment name")).toHaveValue("");
   });
@@ -169,6 +190,7 @@ describe("SegmentPanel", () => {
     listMock.mockResolvedValue(listOf(segment("1", { name: "Old name" })));
     updateMock.mockResolvedValue(ok());
     render(<SegmentPanel filters={{}} onApply={vi.fn()} />);
+    await openYourSegments();
 
     await userEvent.click(await screen.findByRole("button", { name: "Rename segment Old name" }));
     const box = screen.getByLabelText("New name for Old name");
@@ -187,6 +209,7 @@ describe("SegmentPanel", () => {
     );
     updateMock.mockResolvedValue(ok());
     render(<SegmentPanel filters={{}} onApply={vi.fn()} />);
+    await openYourSegments();
 
     await userEvent.click(await screen.findByRole("button", { name: "Share with the team: Private one" }));
     await waitFor(() =>
@@ -202,6 +225,7 @@ describe("SegmentPanel", () => {
     listMock.mockResolvedValue(listOf(segment("1", { name: "Doomed" })));
     deleteMock.mockResolvedValue(ok(204));
     render(<SegmentPanel filters={{}} onApply={vi.fn()} />);
+    await openYourSegments();
 
     await userEvent.click(await screen.findByRole("button", { name: "Delete segment Doomed" }));
     expect(deleteMock).not.toHaveBeenCalled();
@@ -216,6 +240,7 @@ describe("SegmentPanel", () => {
   it("a segment with unsupported saved filters is listed, cannot be applied, but can still be deleted", async () => {
     listMock.mockResolvedValue(listOf(segment("1", { name: "Stale", filters_valid: false, filters: null })));
     render(<SegmentPanel filters={{}} onApply={vi.fn()} />);
+    await openYourSegments();
 
     expect(await screen.findByText(/no longer supported/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Apply segment Stale" })).toBeDisabled();
@@ -226,6 +251,7 @@ describe("SegmentPanel", () => {
     const onApply = vi.fn();
     listMock.mockResolvedValue(listOf(segment("1", { name: "Mine", filters: { titles: ["CFO"], industries: ["Pharma"] } })));
     render(<SegmentPanel filters={{}} onApply={onApply} />);
+    await openYourSegments();
 
     await userEvent.click(await screen.findByRole("button", { name: "Apply segment Mine" }));
 
@@ -236,6 +262,7 @@ describe("SegmentPanel", () => {
     listMock.mockResolvedValue(listOf(segment("1", { name: "Mine" })));
     updateMock.mockResolvedValue(refused(403));
     render(<SegmentPanel filters={{}} onApply={vi.fn()} />);
+    await openYourSegments();
     await userEvent.click(await screen.findByRole("button", { name: "Share with the team: Mine" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Only the owner can change this segment.");
@@ -246,6 +273,7 @@ describe("SegmentPanel", () => {
     listMock.mockResolvedValue(listOf(segment("1", { name: "Mine" })));
     deleteMock.mockRejectedValue(new Error("network down"));
     render(<SegmentPanel filters={{}} onApply={vi.fn()} />);
+    await openYourSegments();
     await userEvent.click(await screen.findByRole("button", { name: "Delete segment Mine" }));
     await userEvent.click(screen.getByRole("button", { name: "Confirm delete of Mine" }));
 
@@ -264,6 +292,7 @@ describe("SegmentPanel", () => {
   it("shows a hostile segment name as text, not as markup", async () => {
     listMock.mockResolvedValue(listOf(segment("1", { name: "<img src=x onerror=alert(1)>" })));
     const { container } = render(<SegmentPanel filters={{}} onApply={vi.fn()} />);
+    await openYourSegments();
 
     expect(await screen.findByText("<img src=x onerror=alert(1)>")).toBeInTheDocument();
     expect(container.querySelector("img")).toBeNull();
@@ -280,6 +309,7 @@ describe("SearchScreen with segments", () => {
     searchMock.mockResolvedValue({ data: { items: [item], total: 1, limit: 50, offset: 0 }, response: { status: 200 } });
     listMock.mockResolvedValue(listOf(segment("1", { name: "Pharma CFOs", filters: { industries: ["Pharma"] } })));
     render(<SearchScreen />);
+    await openYourSegments();
     await userEvent.click(await screen.findByRole("checkbox", { name: "Select First1 Last" }));
     expect(screen.getByRole("status")).toHaveTextContent("1 selected");
 
