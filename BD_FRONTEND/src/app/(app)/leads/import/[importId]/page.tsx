@@ -7,15 +7,11 @@
  */
 import ImportRunner from "@/components/import/ImportRunner";
 
-/** Renders the Import heading and the host for the import named in the URL. */
+/** Renders the host for the import named in the URL (no page heading, T-271). */
 export default async function ImportPage({
   params,
 }: Readonly<{ params: Promise<{ importId: string }> }>) {
   const { importId } = await params;
-  return (
-    <section>
-      <h1>Import</h1>
-      <ImportRunner importId={importId} />
-    </section>
-  );
+  // No wrapper section: ImportRunner renders its own so the progress/report stage can fit the window.
+  return <ImportRunner importId={importId} />;
 }

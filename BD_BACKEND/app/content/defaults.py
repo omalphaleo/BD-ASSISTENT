@@ -279,7 +279,7 @@ DEFAULT_STRUCTURES: tuple[StructureDefaults, ...] = (
                 6,
                 "call_to_action",
                 SectionKind.FIXED,
-                "Would a 15-minute call next week be useful?",
+                "Would a 15-minute call be useful?",
             ),
             SectionDefaults(7, "signature", SectionKind.FIXED, _SIGNATURE_CONTENT),
             SectionDefaults(8, FOOTER_SECTION_NAME, SectionKind.FIXED, _FOOTER_CONTENT),

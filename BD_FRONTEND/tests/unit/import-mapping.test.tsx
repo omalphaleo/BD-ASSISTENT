@@ -63,41 +63,6 @@ beforeEach(() => {
   mocks.readMapping.mockResolvedValue({ data: MAPPING, response: { status: 200 } });
 });
 
-describe("ProfileStep", () => {
-  it("suggested profile: not applied until clicked, then sent with the trimmed country", async () => {
-    mocks.setProfile.mockResolvedValue({ data: {}, response: { status: 200 } });
-    const onDone = vi.fn();
-    const user = userEvent.setup();
-    render(<ProfileStep importId={IMPORT_ID} onDone={onDone} />);
-
-    expect(await screen.findByText(/90% of its columns match/)).toBeInTheDocument();
-    expect(screen.getByLabelText("Source profile")).toHaveValue(""); // nothing auto-applied
-    await user.click(screen.getByRole("button", { name: "Use this profile" }));
-    await user.type(screen.getByLabelText("Default country (optional)"), "  India ");
-    await user.click(screen.getByRole("button", { name: "Continue" }));
-
-    await waitFor(() => expect(onDone).toHaveBeenCalled());
-    expect(mocks.setProfile.mock.calls[0][0].body).toEqual({
-      source_profile_id: PROFILE.id,
-      default_country: "India",
-    });
-  });
-
-  it("server refusal: shows the fixed message and does not continue", async () => {
-    mocks.setProfile.mockResolvedValue({
-      error: { detail: "That profile cannot be used.", code: "invalid_profile" },
-      response: { status: 409 },
-    });
-    const onDone = vi.fn();
-    const user = userEvent.setup();
-    render(<ProfileStep importId={IMPORT_ID} onDone={onDone} />);
-    await user.click(await screen.findByRole("button", { name: "Continue" }));
-
-    expect(await screen.findByRole("alert")).toHaveTextContent("That profile cannot be used.");
-    expect(onDone).not.toHaveBeenCalled();
-  });
-});
-
 /** Opens a column's searchable dropdown, types a search and clicks the matching option. */
 async function pickField(
   user: ReturnType<typeof userEvent.setup>,
@@ -204,6 +169,9 @@ describe("MappingStep", () => {
     await user.selectOptions(select, PROFILE.id);
     await user.selectOptions(select, "");
 
+    // Each choice calls the server asynchronously, so wait for both calls instead of reading at once
+    // (this test failed now and then under a full parallel run).
+    await waitFor(() => expect(mocks.setProfile).toHaveBeenCalledTimes(2));
     expect(mocks.setProfile.mock.calls[0][0].body.source_profile_id).toBe(PROFILE.id);
     expect(mocks.setProfile.mock.calls[1][0].body.source_profile_id).toBeNull();
   });

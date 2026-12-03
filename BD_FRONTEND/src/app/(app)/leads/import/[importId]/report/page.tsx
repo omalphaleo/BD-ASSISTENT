@@ -8,14 +8,13 @@
 import ImportReport from "@/components/import/ImportReport";
 import ImportTabs from "@/components/import/ImportTabs";
 
-/** Renders the Import report heading and the report for the import named in the URL. */
+/** Renders the import tabs and the report for the import named in the URL (no page heading, T-271). */
 export default async function ImportReportPage({
   params,
 }: Readonly<{ params: Promise<{ importId: string }> }>) {
   const { importId } = await params;
   return (
     <section className="fit-page">
-      <h1>Import</h1>
       <ImportTabs active="upload" />
       <ImportReport importId={importId} />
     </section>

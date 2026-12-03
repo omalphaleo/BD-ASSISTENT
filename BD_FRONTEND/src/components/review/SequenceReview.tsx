@@ -230,11 +230,11 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
               onClick={() =>
                 void act(
                   () => rejectSequenceSequencesSequenceIdRejectPost({ path }),
-                  "Rejected.",
+                  "Cancelled.",
                 )
               }
             >
-              Reject
+              Cancel
             </button>
           )}
           {summary.status === "approved" && (
@@ -255,8 +255,11 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
         </div>
       )}
 
+      {/* Goes to the campaign page, where every lead of the campaign can be opened (T-272). */}
       <p className="review-back-link">
-        <Link href={`/review?campaign=${summary.campaign_id}`}>Back to the review queue</Link>
+        <Link className="button button-secondary" href={`/campaigns/${summary.campaign_id}`}>
+          Go to campaign leads
+        </Link>
       </p>
     </section>
   );

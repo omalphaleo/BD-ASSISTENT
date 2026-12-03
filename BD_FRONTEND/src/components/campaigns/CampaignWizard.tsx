@@ -13,7 +13,6 @@
  * handoff) instead of the segment list. The request names exactly one lead source: the ticked
  * ids when rows were ticked, the filters for "select all matching", or the saved segment.
  */
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 
@@ -28,6 +27,7 @@ import {
   describeCampaignFailure,
   isValidName,
   MAX_CAMPAIGN_NAME_LENGTH,
+  openDatePicker,
   PLANNED_NOTE,
   targetDateError,
 } from "@/lib/campaigns/campaigns";
@@ -123,7 +123,7 @@ export default function CampaignWizard() {
             segment.
           </p>
         )}
-        <div className="row-actions">
+        <div className="row-actions campaign-review-actions">
           <button
             className="button"
             type="button"
@@ -132,9 +132,6 @@ export default function CampaignWizard() {
           >
             Submit for drafting
           </button>
-          <Link className="button button-secondary" href={`/campaigns/${draft.id}`}>
-            Save draft and leave
-          </Link>
         </div>
       </section>
     );
@@ -147,7 +144,7 @@ export default function CampaignWizard() {
         Step 1 of 2: choose the leads. Opted-out and other ineligible leads are kept out
         automatically and counted in the next step.
       </p>
-      <form onSubmit={(e) => void createDraft(e)} aria-label="New campaign">
+      <form className="campaign-form" onSubmit={(e) => void createDraft(e)} aria-label="New campaign">
         <label className="field">
           <span>Campaign name</span>
           <input
@@ -158,7 +155,7 @@ export default function CampaignWizard() {
           />
         </label>
         {handoff ? (
-          <div className="field">
+          <div className="field campaign-handoff">
             <p>
               <strong>{handoff.count}</strong> lead{handoff.count === 1 ? "" : "s"} selected on the
               Leads page.
@@ -179,7 +176,13 @@ export default function CampaignWizard() {
         )}
         <label className="field">
           <span>Target date (optional, {PLANNED_NOTE})</span>
-          <input type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} />
+          {/* A click anywhere in the box opens the calendar, not only the small icon (T-274). */}
+          <input
+            type="date"
+            value={targetDate}
+            onChange={(e) => setTargetDate(e.target.value)}
+            onClick={(e) => openDatePicker(e.currentTarget)}
+          />
         </label>
         {dateError && (
           <p className="notice notice-error" role="alert">

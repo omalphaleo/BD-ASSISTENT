@@ -11,6 +11,7 @@ W2_EXPECTED_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/campaigns"): "create_campaign",
     ("POST", "/campaigns/{campaign_id}/submit"): "create_campaign",
     ("POST", "/campaigns/{campaign_id}/retry"): "create_campaign",  # M4-B3
+    ("POST", "/campaigns/{campaign_id}/approve-ready"): "approve_draft",
     ("GET", "/campaigns"): "view_campaigns",
     ("GET", "/campaigns/{campaign_id}"): "view_campaigns",
     ("GET", "/campaigns/{campaign_id}/leads"): "view_campaigns",  # M4-B3

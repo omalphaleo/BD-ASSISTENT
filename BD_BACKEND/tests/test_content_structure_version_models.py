@@ -212,10 +212,12 @@ def test_duplicate_version_number_is_rejected(
 
 def test_same_version_number_for_different_configs_is_accepted(db_session: Session) -> None:
     """Different configurations each start at version 1."""
+    # Baseline: migrations already insert version rows (e.g. the Retail profile, 0021).
+    before = db_session.scalar(select(func.count()).select_from(ConfigVersion))
     db_session.add_all([_version(uuid.uuid4(), 1), _version(uuid.uuid4(), 1)])
     db_session.flush()
 
-    assert db_session.scalar(select(func.count()).select_from(ConfigVersion)) == 2
+    assert db_session.scalar(select(func.count()).select_from(ConfigVersion)) == before + 2
 
 
 def test_version_number_zero_is_rejected(assert_rejected: Rejected) -> None:

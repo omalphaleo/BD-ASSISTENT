@@ -121,11 +121,10 @@ M1_TO_M3_REAL_ROUTES = {
     ("GET", "/imports"): "import_leads",
     ("GET", "/imports/{import_id}/report"): "import_leads",
     ("GET", "/imports/{import_id}/changes"): "import_leads",
-    ("GET", "/imports"): "import_leads",  # upload history; reps see own, others all (object-level)
+    # ("GET", "/imports") above is also the upload history; reps see own, others all (object-level)
     ("GET", "/imports/{import_id}/download/rows.csv"): "download_import_files",
     ("GET", "/imports/{import_id}/download/failed-rows.csv"): "download_import_files",
     ("GET", "/imports/{import_id}/download/changes.csv"): "download_import_files",
-    ("GET", "/imports/{import_id}/download/rows.csv"): "download_import_files",
     # M2-A6 / D-114: every role lists, creates and trims profiles; rename/deactivate is admin-only.
     ("GET", "/source-profiles"): "manage_import_profiles",
     ("POST", "/source-profiles"): "manage_import_profiles",

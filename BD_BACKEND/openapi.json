@@ -47,6 +47,33 @@
         "title": "AddOptOutRequest",
         "type": "object"
       },
+      "ApproveReadyResponse": {
+        "description": "What \"Approve all ready\" did for one campaign: counts for the screen, reasons for detail.",
+        "properties": {
+          "approved_count": {
+            "title": "Approved Count",
+            "type": "integer"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/BulkSkip"
+            },
+            "title": "Skipped",
+            "type": "array"
+          },
+          "skipped_count": {
+            "title": "Skipped Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "approved_count",
+          "skipped_count",
+          "skipped"
+        ],
+        "title": "ApproveReadyResponse",
+        "type": "object"
+      },
       "AssignLeadOwnerRequest": {
         "additionalProperties": false,
         "description": "Body of POST /people/{id}/owner: the user who becomes the owner.",
@@ -332,6 +359,41 @@
       "AssignedSearchRow": {
         "description": "One lead owned by the authenticated user and its contact-history status.",
         "properties": {
+          "active_campaign_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Campaign Id"
+          },
+          "active_campaign_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Campaign Name"
+          },
+          "active_campaign_target_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Campaign Target Date"
+          },
           "badges": {
             "items": {
               "$ref": "#/components/schemas/Badge"
@@ -360,6 +422,18 @@
               }
             ]
           },
+          "cooling_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cooling Until"
+          },
           "country": {
             "anyOf": [
               {
@@ -385,6 +459,11 @@
             },
             "title": "Flags",
             "type": "array"
+          },
+          "in_cooling_period": {
+            "default": false,
+            "title": "In Cooling Period",
+            "type": "boolean"
           },
           "last_contacted_at": {
             "anyOf": [
@@ -489,10 +568,11 @@
         "type": "object"
       },
       "AssistSection": {
-        "description": "The two cards that have an AI assist bar.",
+        "description": "The cards that have an AI assist bar.",
         "enum": [
           "voice",
-          "segment_profile"
+          "segment_profile",
+          "structure_instruction"
         ],
         "title": "AssistSection",
         "type": "string"
@@ -799,6 +879,10 @@
             "title": "Offset",
             "type": "integer"
           },
+          "ready_count": {
+            "title": "Ready Count",
+            "type": "integer"
+          },
           "total": {
             "title": "Total",
             "type": "integer"
@@ -807,6 +891,7 @@
         "required": [
           "items",
           "total",
+          "ready_count",
           "limit",
           "offset"
         ],
@@ -6829,6 +6914,41 @@
       "SearchRow": {
         "description": "One lead in the results.",
         "properties": {
+          "active_campaign_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Campaign Id"
+          },
+          "active_campaign_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Campaign Name"
+          },
+          "active_campaign_target_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Campaign Target Date"
+          },
           "badges": {
             "items": {
               "$ref": "#/components/schemas/Badge"
@@ -6857,6 +6977,18 @@
               }
             ]
           },
+          "cooling_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cooling Until"
+          },
           "country": {
             "anyOf": [
               {
@@ -6878,6 +7010,11 @@
             },
             "title": "Flags",
             "type": "array"
+          },
+          "in_cooling_period": {
+            "default": false,
+            "title": "In Cooling Period",
+            "type": "boolean"
           },
           "last_contacted_at": {
             "anyOf": [
@@ -9315,6 +9452,73 @@
           }
         },
         "summary": "Get Campaign",
+        "tags": [
+          "campaigns"
+        ]
+      }
+    },
+    "/campaigns/{campaign_id}/approve-ready": {
+      "post": {
+        "description": "Approve all Ready sequences of the campaign; rejected and other ones are left as they are.",
+        "operationId": "approve_ready_campaigns__campaign_id__approve_ready_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApproveReadyResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "No such campaign, or another rep's."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Approve Ready",
         "tags": [
           "campaigns"
         ]

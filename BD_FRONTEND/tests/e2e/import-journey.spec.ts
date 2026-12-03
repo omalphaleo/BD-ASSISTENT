@@ -72,10 +72,10 @@ test.describe("import journey", () => {
 
     // 5. Progress until the worker finishes, then the report.
     await expect(page.getByRole("heading", { name: "Import progress" })).toBeVisible();
-    await page.getByRole("link", { name: "View the full report" }).click({
+    // The report replaces the progress card by itself when the worker finishes (T-271).
+    await expect(page.getByRole("heading", { name: "Import report", level: 2 })).toBeVisible({
       timeout: IMPORT_TIMEOUT_MS,
     });
-    await expect(page.getByRole("heading", { name: "Import report", level: 2 })).toBeVisible();
     const reportUrl = page.url();
     // The updated lead's title change is listed in the change summary.
     await expect(page.getByText("Senior Engineer")).toBeVisible();

@@ -3,8 +3,8 @@
  *
  * Needed so turning a structure into form values, and the form values back into the smallest
  * valid update request, is one tested function pair instead of logic inside the component.
- * Admins edit values only: a fixed section's text, an AI section's character limit and whether
- * it is optional, and the word limits. Whether placeholders are known, whether the footer keeps
+ * Admins edit values only: a fixed section's text, an AI section's instruction, character limit
+ * and whether it is optional, and the word limits. Whether placeholders are known, whether the footer keeps
  * its unsubscribe line and whether a fixed section may carry a limit are decided by the server
  * and shown as its message. Names, kinds and order are never sent.
  */
@@ -57,6 +57,8 @@ function sectionChange(
     change.content = draft.content;
     return change;
   }
+  // An AI section's content is its instruction to the AI; the server refuses a blank one.
+  if (draft.content !== saved.content) change.content = draft.content;
   const limit = parseLimit(draft.maxChars);
   if (limit.kind === "invalid") return "invalid";
   if (limit.kind === "value" && limit.value !== saved.max_chars) change.max_chars = limit.value;

@@ -5,10 +5,10 @@
  *
  * Needed so the uploader sees how far a large import is instead of a frozen page. It asks the
  * server for the counters every few seconds until the import is finished and shows them as the
- * server reports them (nothing is calculated here). A completed import can show the assigned-lead
- * summary to admins; the separate unmatched-owner assignment panel remains independently gated.
+ * server reports them (nothing is calculated here). As soon as the import is finished (completed
+ * or failed) the full import report is shown in its place (T-271); the separate unmatched-owner
+ * assignment panel remains independently gated.
  */
-import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import "@/lib/api-client";
@@ -17,11 +17,11 @@ import type { ImportProgressResponse } from "@/lib/api/types.gen";
 import { errorMessage } from "@/lib/import/errors";
 import { POLL_INTERVAL_MS, statusText } from "@/lib/import/progress";
 
-import AssignedLeadsPanel from "@/components/import/AssignedLeadsPanel";
+import ImportReport from "@/components/import/ImportReport";
 import StatGrid from "@/components/import/StatGrid";
 import UnmatchedOwnersPanel from "@/components/import/UnmatchedOwnersPanel";
 
-type Props = Readonly<{ importId: string; canAssign: boolean; canViewAssigned: boolean }>;
+type Props = Readonly<{ importId: string; canAssign: boolean }>;
 
 // Feature flag: the "Leads without an owner" section is hidden, not removed (T-177).
 const SHOW_UNMATCHED_OWNERS_UI = false;
@@ -33,11 +33,8 @@ function statusBadgeClass(status: ImportProgressResponse["status"]): string {
   return "badge badge-warn";
 }
 
-const MESSAGE_FAILED_IMPORT =
-  "The import stopped because of a problem with the file or the server. Ask an administrator for help.";
-
 /** Renders progress, completed-import summaries and the separately gated owner panel. */
-export default function ImportProgress({ importId, canAssign, canViewAssigned }: Props) {
+export default function ImportProgress({ importId, canAssign }: Props) {
   const [progress, setProgress] = useState<ImportProgressResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -72,6 +69,22 @@ export default function ImportProgress({ importId, canAssign, canViewAssigned }:
     return error ? <p role="alert">{error}</p> : <p>Loading the import…</p>;
   }
 
+  // Finished (completed or failed): the full report replaces the progress card at once, so the
+  // user never has to click through to it (T-271). It fetches its own data when it mounts and
+  // explains a failed import itself.
+  if (progress.finished) {
+    return (
+      <>
+        <ImportReport importId={importId} inline />
+        {/* Hidden for now (T-177): the owner-assignment panel and its backend stay intact. Set
+            SHOW_UNMATCHED_OWNERS_UI to true to bring the "Leads without an owner" section back. */}
+        {SHOW_UNMATCHED_OWNERS_UI && progress.status === "completed" && canAssign && (
+          <UnmatchedOwnersPanel importId={importId} />
+        )}
+      </>
+    );
+  }
+
   return (
     <section aria-labelledby="progress-title">
       <h2 id="progress-title">Import progress</h2>
@@ -92,7 +105,7 @@ export default function ImportProgress({ importId, canAssign, canViewAssigned }:
         </p>
         {error && <p role="alert">{error}</p>}
 
-        <h3>{progress.finished ? "Final counts" : "So far"}</h3>
+        <h3>So far</h3>
         <StatGrid
           stats={[
             { label: "New leads", value: progress.imported },
@@ -103,22 +116,7 @@ export default function ImportProgress({ importId, canAssign, canViewAssigned }:
             { label: "Rejected", value: progress.rejected },
           ]}
         />
-
-        {progress.status === "failed" && <p role="alert">{MESSAGE_FAILED_IMPORT}</p>}
-        {progress.finished && (
-          <Link className="button progress-report-link" href={`/leads/import/${importId}/report`}>
-            View the full report
-          </Link>
-        )}
       </div>
-      {/* Hidden for now (T-177): the owner-assignment panel and its backend stay intact. Set
-          SHOW_UNMATCHED_OWNERS_UI to true to bring the "Leads without an owner" section back. */}
-      {SHOW_UNMATCHED_OWNERS_UI && progress.status === "completed" && canAssign && (
-        <UnmatchedOwnersPanel importId={importId} />
-      )}
-      {progress.status === "completed" && canViewAssigned && (
-        <AssignedLeadsPanel importId={importId} />
-      )}
     </section>
   );
 }

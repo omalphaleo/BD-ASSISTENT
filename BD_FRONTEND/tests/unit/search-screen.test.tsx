@@ -157,10 +157,24 @@ describe("SearchScreen", () => {
     expect(container.querySelector("img")).toBeNull();
   });
 
-  it("shows an empty message when nothing matches", async () => {
+  it("empty result: the message sits inside the table under the headers, with toolbar and pager", async () => {
+    // Same card as a populated result: header row, disabled toolbar actions and a 0–0 pager (T-270).
     searchMock.mockResolvedValue(answer([]));
     render(<SearchScreen />);
-    expect(await screen.findByText("No leads match these filters.")).toBeInTheDocument();
+
+    const message = await screen.findByText("No leads match these filters.");
+    const table = screen.getByRole("table");
+    expect(table).toContainElement(message);
+    expect(message.closest("td")).toHaveAttribute("colspan", "9");
+    for (const name of ["Name", "Title", "Company", "Location", "Email", "Owner", "Last contacted", "Status"]) {
+      expect(within(table).getByRole("columnheader", { name: new RegExp(name) })).toBeInTheDocument();
+    }
+    expect(screen.getByText("There are no leads yet. Import a lead file and they will show up here.")).toBeInTheDocument();
+    expect(screen.getByText("0 selected")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Select all" })).toBeDisabled();
+    expect(screen.getByText(/0–0 of 0 leads/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Previous" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
   });
 
   it("shows the permission message for a 403 and retries on request", async () => {
@@ -373,7 +387,8 @@ describe("SearchScreen", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Assigned" }));
 
-    expect(await screen.findByText("No assigned leads match these filters.")).toBeInTheDocument();
+    const message = await screen.findByText("No assigned leads match these filters.");
+    expect(screen.getByRole("table")).toContainElement(message);
   });
 
   it("lets a manager assign selected leads to an active rep and refreshes the table", async () => {

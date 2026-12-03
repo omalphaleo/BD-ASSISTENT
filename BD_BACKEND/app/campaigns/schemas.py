@@ -125,5 +125,7 @@ class CampaignLeadListResponse(BaseModel):
 
     items: list[CampaignLeadResponse]
     total: int
+    # Ready sequences in the whole campaign (not just this page); drives "Approve all ready".
+    ready_count: int
     limit: int
     offset: int

@@ -752,12 +752,6 @@ input[type="radio"]:focus-visible {
     overflow-y: auto;
   }
 
-  /* Review's multi-column queue uses the window width and leaves scrolling to its list. */
-  .app-main:has(> .review-queue-page) {
-    padding-inline: 24px;
-    overflow: hidden;
-  }
-
   .app-main > * {
     flex: none;
   }
@@ -785,6 +779,11 @@ input[type="radio"]:focus-visible {
     flex: 1 1 0;
     min-height: 0;
     overflow: auto;
+  }
+
+  /* Quarantine: the card wraps its rows instead of filling the window, and still scrolls when long. */
+  .fit-page > .fit-scroll.fit-scroll-snug {
+    flex: 0 1 auto;
   }
 
   .fit-scroll .data-table th {
@@ -1086,6 +1085,17 @@ button.tab {
 
 .data-table tbody tr:hover {
   background: var(--bg-hover);
+}
+
+/* The single "nothing to show" row of a table: centred, roomy, no hover highlight. */
+.data-table td.table-empty {
+  padding: 48px 16px;
+  text-align: center;
+  color: var(--text-secondary);
+}
+
+.data-table tbody tr:hover:has(td.table-empty) {
+  background: transparent;
 }
 
 /* A table placed straight in the page (no wrapper) still gets a frame. */
@@ -1672,6 +1682,9 @@ button.tab {
 }
 
 .accordion-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   margin-left: var(--space-2);
   font-size: var(--text-sm);
   font-weight: 600;
@@ -1685,9 +1698,9 @@ button.tab {
 
 .word-limits {
   display: grid;
-  grid-template-columns: repeat(2, minmax(160px, 220px));
+  grid-template-columns: repeat(2, 120px);
   align-items: end;
-  gap: var(--space-4);
+  gap: 14px;
   padding: var(--space-4) 0;
   border-bottom: 1px solid var(--border-subtle);
 }
@@ -1704,7 +1717,8 @@ button.tab {
 
 .section-card {
   margin-top: var(--space-3);
-  padding: 14px var(--space-4);
+  padding: 0;
+  overflow: hidden;
   background: var(--bg-elevated);
   border: var(--card-border-width) solid var(--card-border);
   border-radius: var(--radius-control);
@@ -1728,8 +1742,15 @@ button.tab {
 }
 
 .section-textarea {
-  max-width: 640px;
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
   margin-top: var(--space-2);
+}
+
+.section-textarea textarea {
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .fixed-text {
@@ -1741,13 +1762,27 @@ button.tab {
 /* Character limit and the "is optional" checkbox on one baseline. */
 .section-controls {
   display: flex;
-  align-items: flex-end;
-  gap: 24px;
-  margin-top: var(--space-2);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  margin-top: 12px;
 }
 
+/* Label, compact input and the checkbox follow each other on one line. */
 .section-controls .field {
-  max-width: 220px;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  width: auto;
+  max-width: none;
+}
+
+.section-controls .field span {
+  white-space: nowrap;
+}
+
+.section-controls .field input {
+  width: 100px;
 }
 
 .check-field {
@@ -1757,6 +1792,108 @@ button.tab {
   min-height: var(--control-height);
   font-size: var(--text-sm);
   font-weight: 500;
+}
+
+/* Structure section rows (T-279): one clickable summary row, edit controls in .section-body. */
+.section-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: 12px var(--space-4);
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.section-header:hover {
+  background: var(--bg-hover);
+}
+
+.section-header .section-head {
+  flex: none;
+}
+
+/* One-line preview of the instruction or text; the rest is cut with an ellipsis. */
+.section-preview {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.section-meta {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.section-meta .badge {
+  margin: 0;
+}
+
+.section-chevron {
+  display: inline-flex;
+  align-items: center;
+  margin-left: var(--space-2);
+  color: var(--text-link);
+}
+
+/* Chevron icon (T-280): points down when closed, turns up when open. */
+.chevron-icon {
+  width: 16px;
+  height: 16px;
+  transition: transform 0.15s;
+}
+
+.chevron-icon-open {
+  transform: rotate(180deg);
+}
+
+/* The expanded drawer: a soft tinted surface under the white header row. */
+.section-body {
+  padding: 16px 20px;
+  background: var(--bg-primary);
+  border-top: 1px solid var(--border-subtle);
+}
+
+/* Instruction label on the left, the AI assist pill on the right. */
+.section-body .ai-bar-top-split {
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.section-body .ai-bar-top-split > :first-child {
+  margin-right: auto;
+}
+
+.section-field-label {
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+/* Crisp white writing box inside the drawer; read-only keeps the muted look. */
+.section-body textarea:not([readonly]) {
+  min-height: 76px;
+  padding: 10px 12px;
+  background: var(--bg-surface);
+  border-radius: 8px;
+}
+
+/* In the footer, Edit and Save sit right before the history toggle, pushed to the right. */
+.card-footer .editable-field-actions {
+  margin-left: auto;
+}
+
+.card-footer .editable-field-actions + .history-toggle {
+  margin-left: 0;
 }
 
 .card-footer {
@@ -3097,6 +3234,34 @@ button.tab {
   margin: 0;
 }
 
+/* New campaign, step 1 (T-272): one even gap between the name, the leads, the date and the button. */
+.campaign-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.campaign-form > .button[type="submit"] {
+  align-self: flex-start;
+  margin-top: 4px; /* 16px form gap + 4px = 20px above the primary button (T-273) */
+}
+
+/* The "N leads selected" text and the "Use a saved segment instead" button get air between them. */
+.campaign-handoff {
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+/* Review step (T-273): the action row sits 20px below the card, aligned with its left edge. */
+.campaign-review-actions {
+  justify-content: flex-start;
+  margin-top: 20px;
+}
+
+.campaign-handoff p {
+  margin: 0;
+}
+
 @media (max-width: 960px) {
   .review-row-top,
   .review-row-bottom {
@@ -3214,6 +3379,13 @@ button.tab {
   font-size: var(--text-base);
   font-weight: 650;
   letter-spacing: -0.01em;
+}
+
+/* Lead count and "Approve all ready" button, vertically centred on one line. */
+.campaign-card-head-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
 }
 
 .campaign-card-meta {
@@ -3838,44 +4010,157 @@ button.tab {
   color: var(--text-secondary);
 }
 
-/* ---------- Review queue matches the Leads table (T-251) ---------- */
-/* One fixed-height scroll card, a sticky header per table and a band heading per group. */
-.review-queue-page .fit-scroll {
-  padding: 0;
+/* ---------- Review queue: one collapsible card per campaign (T-251, T-275) ---------- */
+/*
+ * T-276: the page matches /campaigns (`ui-page`, a `card ui-page-header`, and `card` campaign
+ * cards), so the surface, border, radius and shadow come from `.card` and the page scrolls inside
+ * the shared centred `.app-main`. Only what differs from a plain card is set here.
+ */
+.review-campaign-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
-.review-queue-page .fit-scroll > section {
+.review-campaign {
+  flex: none;
+  padding: 0; /* the header button and the tables fill the card edge to edge */
+  overflow: hidden; /* clips the table corners to the card radius */
+}
+
+.review-campaign-heading {
+  margin: 0;
+  font-size: var(--text-base);
+}
+
+.review-campaign-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 52px;
+  padding: 10px var(--space-4);
+  font: inherit;
+  font-weight: 700;
+  color: var(--text-primary);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.review-campaign-toggle:hover {
+  background: var(--bg-hover);
+}
+
+.review-campaign-toggle:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: -2px;
+}
+
+.review-campaign-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.review-campaign-pills {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.review-campaign-pills .badge {
   margin: 0;
 }
 
-.review-queue-page .fit-scroll > section + section {
-  border-top: var(--card-border-width) solid var(--card-border);
+/* A CSS chevron (no glyph font): points down when closed, up when open. */
+.review-campaign-chevron {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border-right: 2px solid var(--text-secondary);
+  border-bottom: 2px solid var(--text-secondary);
+  transform: rotate(45deg);
+  transition: transform 0.15s ease;
 }
 
-.review-queue-page .fit-scroll h2 {
+.review-campaign-chevron-open {
+  transform: rotate(-135deg);
+}
+
+.review-campaign-body {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.review-status-group + .review-status-group {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.review-status-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 10px var(--space-4);
+  background: var(--bg-muted);
+}
+
+.review-status-head h3 {
   margin: 0;
-  padding: 10px 14px;
   font-size: var(--text-sm);
   font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--navbar-fg);
-  background: var(--navbar-bg);
 }
 
-.review-queue-page .fit-scroll .data-table {
+/*
+ * Every table of a card has the same fixed columns, so Select, Lead, Company, Checks and Open
+ * line up from the Ready table down to the Cancelled one. The header cells come from `.data-table`
+ * and `.ui-data-table` (light tint, uppercase, muted), the same as on /campaigns (T-276).
+ */
+.review-table {
+  table-layout: fixed;
+  width: 100%;
   border: 0;
   border-radius: 0;
 }
 
-.review-queue-page .fit-scroll .data-table th {
-  font-size: 0.8125rem;
-  font-weight: 600;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--text-secondary);
-  background: var(--bg-muted);
-  border-bottom: 1px solid var(--card-border);
+.review-col-select {
+  width: 72px;
+}
+
+.review-col-lead,
+.review-col-company {
+  width: 32%;
+}
+
+.review-col-checks {
+  width: auto;
+}
+
+.review-col-open {
+  width: 88px;
+}
+
+.review-clip {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  .review-campaign-toggle {
+    flex-wrap: wrap;
+  }
+
+  .review-col-lead,
+  .review-col-company {
+    width: 40%;
+  }
 }
 
 /* Voice form (T-251): tighter rhythm between the stacked fields. */

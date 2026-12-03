@@ -8,6 +8,7 @@
  * server validates the target date again.
  */
 import type {
+  ApproveReadyResponse,
   CampaignLeadResponse,
   CampaignResponse,
   CampaignStatus,
@@ -110,6 +111,13 @@ export function leadProgressLabel(lead: CampaignLeadResponse): string {
   return "Not started";
 }
 
+/** The confirmation after "Approve all ready": how many were approved and how many were left. */
+export function describeApproveReady(result: ApproveReadyResponse): string {
+  const approved = `Approved ${result.approved_count} lead${result.approved_count === 1 ? "" : "s"}`;
+  if (result.skipped_count === 0) return `${approved}.`;
+  return `${approved} (${result.skipped_count} left for one-by-one review).`;
+}
+
 /** True while the server is still drafting, so the detail screen keeps asking for news. */
 export function isDrafting(status: CampaignStatus | undefined): boolean {
   return status === "generating";
@@ -148,6 +156,23 @@ export function todayIso(now: Date = new Date()): string {
 export function targetDateError(value: string, today: string = todayIso()): string | null {
   if (value === "") return null;
   return value < today ? "The target date cannot be in the past." : null;
+}
+
+/**
+ * Opens the browser's calendar for a date input (T-274).
+ *
+ * Browsers open it only from the small icon; calling this from the input's click makes the whole
+ * box work. Does nothing where `showPicker` is missing (older browsers); the typed entry and the
+ * icon still work there. Some browsers refuse it outside a user gesture or inside a frame
+ * (NotAllowedError), which is harmless, so that one error is ignored.
+ */
+export function openDatePicker(input: HTMLInputElement): void {
+  if (typeof input.showPicker !== "function") return;
+  try {
+    input.showPicker();
+  } catch (error) {
+    if (!(error instanceof DOMException && error.name === "NotAllowedError")) throw error;
+  }
 }
 
 /** The longest campaign name the server accepts (the `campaigns.name` column). */

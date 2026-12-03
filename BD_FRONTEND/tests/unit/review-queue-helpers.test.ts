@@ -12,6 +12,7 @@ import {
   changedSections,
   checkLabel,
   describeReviewFailure,
+  groupByCampaign,
   groupSequences,
   isCleanReady,
   resultLabel,
@@ -47,6 +48,41 @@ describe("groupSequences", () => {
 
     expect(groups.map((g) => g.label)).toEqual(["Ready", "Needs attention", "Approved"]);
     expect(groups[0].items.map((i) => i.id)).toEqual(["c", "d"]);
+  });
+});
+
+describe("groupByCampaign", () => {
+  it("groups by campaign then status, campaigns with Ready first, then by name", () => {
+    const campaigns = groupByCampaign([
+      summary({ id: "1", campaign_id: "a", campaign_name: "Alpha", status: "approved" }),
+      summary({ id: "2", campaign_id: "b", campaign_name: "Beta", status: "ready" }),
+      summary({ id: "3", campaign_id: "b", campaign_name: "Beta", status: "rejected" }),
+      summary({ id: "4", campaign_id: "c", campaign_name: "Aardvark", status: "ready", warning_count: 1 }),
+    ]);
+
+    // Aardvark and Beta have Ready rows (by name); Alpha has none, so it is last.
+    expect(campaigns.map((c) => c.campaignName)).toEqual(["Aardvark", "Beta", "Alpha"]);
+    const beta = campaigns[1];
+    expect(beta.total).toBe(2);
+    expect(beta.groups.map((g) => g.label)).toEqual(["Ready", "Cancelled"]);
+    expect(beta.count("ready")).toBe(1);
+    expect(beta.count("approved")).toBe(0);
+    expect(beta.hasReady).toBe(true);
+    expect(campaigns[2].hasReady).toBe(false);
+  });
+
+  it("offers only clean Ready rows to a campaign's bulk approval", () => {
+    const [campaign] = groupByCampaign([
+      summary({ id: "clean" }),
+      summary({ id: "warned", warning_count: 1 }),
+      summary({ id: "failed", failure_count: 1 }),
+    ]);
+
+    expect(campaign.cleanReady.map((i) => i.id)).toEqual(["clean"]);
+  });
+
+  it("returns no campaigns for an empty queue", () => {
+    expect(groupByCampaign([])).toEqual([]);
   });
 });
 

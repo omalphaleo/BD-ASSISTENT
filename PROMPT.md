@@ -169,8 +169,24 @@ All entries below are `draft`: the schemas come from the requirements, and the p
 - Change history:
   - 2026-11-29 v2: Created for M4-A4 (one call for the whole sequence, offerings, feedback and word budget in the input, redaction of contact details, output schema built from the structures). Approved plan 2026-11-29. Golden-set evaluation: not run yet (needs a live key, G4).
 
+### FIELD_ASSIST v4
+- Status: draft (golden-set evaluation needs a live key).
+- Purpose: v3 plus input guardrails (T-278). The system prompt gains two rules: an off-topic, hostile or rule-changing instruction makes every field the exact text `__REJECTED__` (the server turns that into HTTP 400 "Please enter keywords or writing guidance relevant to this email section." and never shows it); and the `structure_instruction` value must be a concise imperative instruction with no filler or markdown. Server-side, a regex pre-check (`_OFF_TOPIC_PATTERN`: injection phrases, code/joke/translate requests, links, code fences) refuses before any AI call, and a structure instruction over 1000 characters is refused as unusable.
+- Used by, model, user template, input and output schema: unchanged from v3.
+- Change history:
+  - 2026-12-04 v4: Added the rejection rule and the structure-instruction style rule. Approved by the user 2026-12-04. Golden-set evaluation: not run yet.
+
+### FIELD_ASSIST v3
+- Status: superseded by v4 (was draft: same golden-set caveat as v2: needs a live key).
+- Purpose: v2 plus a third card: the admin can generate or refine the "Instruction to the AI" of one AI-written section of an email structure on Settings > Structures (T-277). The text only fills the box; the admin presses Save.
+- Used by: `app.ai.field_assist.assist_section()` via `POST /content/ai-assist-section` (admin only, `EDIT_CONTENT_CONFIG`).
+- Model compatibility, system prompt, user template and output schema: unchanged from v2.
+- Input schema: as v2, with `section` also `structure_instruction`, whose only field is `instruction` (guide: the writing instruction for one email section, at most 600 characters); `context` carries the email name and section name.
+- Change history:
+  - 2026-12-04 v3: Added the `structure_instruction` section. Requested by the user 2026-12-04. Golden-set evaluation: not run yet.
+
 ### FIELD_ASSIST v2
-- Status: draft (the text is written and used by `POST /content/ai-assist-section`, but the golden-set evaluation of rule 5 has not run: it needs a live key. The endpoint answers "AI unavailable" until `GEMINI_API_KEY` is set. Becomes `active` when the evaluation passes.)
+- Status: superseded by v3 (was draft: the text is written and used by `POST /content/ai-assist-section`, but the golden-set evaluation of rule 5 has not run: it needs a live key. The endpoint answers "AI unavailable" until `GEMINI_API_KEY` is set. Becomes `active` when the evaluation passes.)
 - Purpose: Let an admin generate or refine several voice or profile boxes of one card at once from one instruction, with cohesive, non-repeating text. The ticked boxes are the only ones written; the texts only fill the boxes and the admin reviews them and presses Save. (D-085, D-112; milestone M4.)
 - Used by: `app.ai.field_assist.assist_section()`, called from `POST /content/ai-assist-section` in `content/config_api.py` (admin only, `EDIT_CONTENT_CONFIG`)
 - Model compatibility: Gemini text model with structured JSON output, temperature 0.5. The model name is the `Setting` row `ai.field_assist_model`; when missing, the code default `gemini-3.8-flash` (task `field_assist`).

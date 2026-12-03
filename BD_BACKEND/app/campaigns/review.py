@@ -44,6 +44,7 @@ from app.campaigns.models import (
     ValidatorCheck,
 )
 from app.campaigns.review_schemas import (
+    ApproveReadyResponse,
     BulkApproveResponse,
     BulkSkip,
     BulkSkipReason,
@@ -56,7 +57,7 @@ from app.campaigns.review_schemas import (
     SequenceListResponse,
     SequenceSummary,
 )
-from app.campaigns.services import can_view_campaign
+from app.campaigns.services import CampaignNotFoundError, can_view_campaign
 from app.core.clock import now
 from app.core.models import User, UserRole
 from app.core.permissions import is_owner, require_owner
@@ -560,6 +561,49 @@ def bulk_approve(
     )
     db.commit()
     return BulkApproveResponse(approved=approved, skipped=skipped)
+
+
+def approve_ready_in_campaign(
+    db: Session,
+    actor: User,
+    campaign_id: uuid.UUID,
+    engine: DraftingEngine,
+    *,
+    ip_address: str | None = None,
+) -> ApproveReadyResponse:
+    """Approve every Ready sequence of one campaign; everything else is left untouched.
+
+    The server picks the ids itself (status Ready only), so rejected, approved, generating and
+    needs-attention sequences are never selected. Each one still goes through `bulk_approve`'s
+    rules: clean drafts and a clean re-check at approval time (D-091); a sequence with warnings
+    stays Ready for one-by-one review.
+
+    Returns:
+        The approved and skipped counts, and each skipped id with its reason.
+
+    Raises:
+        CampaignNotFoundError: No such campaign, or it is another rep's.
+        PermissionDeniedError: A manager or admin can see it but may not approve (read-only).
+    """
+    campaign = db.get(Campaign, campaign_id)
+    if campaign is None or not can_view_campaign(actor, campaign):
+        raise CampaignNotFoundError
+    require_owner(actor, campaign.owner_id)
+    ready_ids = db.scalars(
+        select(EmailSequence.id)
+        .join(CampaignLead, CampaignLead.id == EmailSequence.campaign_lead_id)
+        .where(
+            CampaignLead.campaign_id == campaign.id,
+            EmailSequence.status == SequenceStatus.READY,
+        )
+        .order_by(EmailSequence.id)
+    ).all()
+    result = bulk_approve(db, actor, ready_ids, engine, ip_address=ip_address)
+    return ApproveReadyResponse(
+        approved_count=len(result.approved),
+        skipped_count=len(result.skipped),
+        skipped=result.skipped,
+    )
 
 
 def _bulk_approve_one(

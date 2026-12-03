@@ -193,6 +193,9 @@ export default function QuarantineScreen({ importId, heading, onChanged }: Props
 
   const firstShown = total === 0 ? 0 : offset + 1;
   const lastShown = Math.min(offset + PAGE_SIZE, total);
+  // The card, column headers and pager always show once data has loaded, even with 0 rows, so the
+  // layout does not jump between the empty and populated states.
+  const showTable = records.length > 0 || (!loading && Boolean(loaded?.data));
 
   return (
     <section className="fit-page">
@@ -244,16 +247,8 @@ export default function QuarantineScreen({ importId, heading, onChanged }: Props
       )}
 
       {loading && <p aria-live="polite">Loading…</p>}
-      {!loading && loaded?.data && records.length === 0 && (
-        <p>
-          {importId && status === "open" && issue === ""
-            ? "No rows from this import are waiting: every quarantined row has been released or discarded."
-            : "No rows match these filters."}
-        </p>
-      )}
-
-      {records.length > 0 && (
-        <div className="fit-scroll">
+      {showTable && (
+        <div className="fit-scroll fit-scroll-snug">
         <table className="data-table">
           <caption className="visually-hidden">Quarantined import rows</caption>
           <thead>
@@ -266,6 +261,15 @@ export default function QuarantineScreen({ importId, heading, onChanged }: Props
             </tr>
           </thead>
           <tbody>
+            {records.length === 0 && (
+              <tr>
+                <td colSpan={5} className="table-empty">
+                  {importId && status === "open" && issue === ""
+                    ? "No rows from this import are waiting: every quarantined row has been released or discarded."
+                    : "No rows match these filters."}
+                </td>
+              </tr>
+            )}
             {records.map((record) => {
               const isOpen = record.status === "open";
               const busy = busyId === record.id;
@@ -374,7 +378,7 @@ export default function QuarantineScreen({ importId, heading, onChanged }: Props
         </div>
       )}
 
-      {total > 0 && (
+      {showTable && (
         <nav className="pager" aria-label="Pages">
           <span>
             Showing {firstShown}–{lastShown} of {total}
