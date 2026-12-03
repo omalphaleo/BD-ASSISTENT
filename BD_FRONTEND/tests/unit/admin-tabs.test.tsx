@@ -8,6 +8,8 @@ import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import AdminTabs from "@/components/admin/AdminTabs";
+import DevTestingTabs from "@/components/admin/DevTestingTabs";
+import { DEV_TESTING_TABS, activeDevTestingTab } from "@/lib/admin/dev-testing-tabs";
 import { ADMIN_TABS, activeAdminTab } from "@/lib/admin/tabs";
 import { activeNavPath, mainMenuItems } from "@/lib/nav-active";
 import { NAV_ITEMS } from "@/lib/nav-items";
@@ -16,10 +18,11 @@ const pathnameMock = vi.hoisted(() => ({ value: "/admin" }));
 vi.mock("next/navigation", () => ({ usePathname: () => pathnameMock.value }));
 
 describe("main menu with the Admin tabs", () => {
-  it("shows Admin and My profile but none of the six admin screens", () => {
+  it("shows Admin, Dev testing right after it, and My profile, but none of the sub-tab screens", () => {
     const labels = mainMenuItems(NAV_ITEMS).map((item) => item.label);
 
     expect(labels).toContain("Admin");
+    expect(labels[labels.indexOf("Admin") + 1]).toBe("Dev testing");
     expect(labels).toContain("My profile");
     for (const hidden of [
       "Mappings",
@@ -40,12 +43,14 @@ describe("main menu with the Admin tabs", () => {
       "/admin",
       "/admin/limits",
       "/admin/mailboxes",
-      "/admin/test-recipients",
-      "/admin/test-clock",
       "/admin/mappings",
       "/users",
     ]) {
       expect(activeNavPath(items, path)).toBe("/admin");
+    }
+    // The two testing tools highlight their own menu link, not Admin (T-261).
+    for (const path of ["/dev-testing", "/dev-testing/test-recipients", "/dev-testing/test-clock"]) {
+      expect(activeNavPath(items, path)).toBe("/dev-testing");
     }
     expect(activeNavPath(items, "/profile")).toBe("/profile");
   });
@@ -56,8 +61,7 @@ describe("activeAdminTab", () => {
     expect(activeAdminTab("/admin")).toBeNull(); // redirects to Sending limits
     expect(activeAdminTab("/admin/limits")).toBe("limits");
     expect(activeAdminTab("/admin/mailboxes")).toBe("mailboxes");
-    expect(activeAdminTab("/admin/test-recipients")).toBe("recipients");
-    expect(activeAdminTab("/admin/test-clock")).toBe("clock");
+    expect(activeAdminTab("/admin/test-recipients")).toBeNull(); // moved to Dev testing
     expect(activeAdminTab("/admin/mappings")).toBe("mappings");
     expect(activeAdminTab("/admin/source-profiles")).toBeNull();
     expect(activeAdminTab("/users")).toBe("users");
@@ -66,21 +70,45 @@ describe("activeAdminTab", () => {
 });
 
 describe("AdminTabs", () => {
-  it("lists the six tabs (no Overview) and marks the one for the current page", () => {
-    pathnameMock.value = "/admin/test-clock";
+  it("lists the four tabs (no Overview, no testing tools) and marks the one for the current page", () => {
+    pathnameMock.value = "/admin/mailboxes";
     render(<AdminTabs />);
 
     const nav = screen.getByRole("navigation", { name: "Admin sections" });
     expect(within(nav).getAllByRole("link")).toHaveLength(ADMIN_TABS.length);
-    expect(within(nav).getByRole("link", { name: "Test clock" })).toHaveAttribute(
+    expect(within(nav).getByRole("link", { name: "Mailboxes" })).toHaveAttribute(
       "aria-current",
       "page",
     );
-    expect(ADMIN_TABS).toHaveLength(6);
+    expect(ADMIN_TABS).toHaveLength(4);
+    expect(within(nav).queryByRole("link", { name: "Test clock" })).not.toBeInTheDocument();
+    expect(within(nav).queryByRole("link", { name: "Test recipients" })).not.toBeInTheDocument();
     expect(within(nav).queryByRole("link", { name: "Overview" })).not.toBeInTheDocument();
     expect(within(nav).getByRole("link", { name: "Sending limits" })).not.toHaveAttribute(
       "aria-current",
     );
     expect(within(nav).getByRole("link", { name: "Users" })).toHaveAttribute("href", "/users");
+  });
+});
+
+describe("Dev testing tabs", () => {
+  it("maps each dev-testing URL to its tab and anything else to null", () => {
+    expect(activeDevTestingTab("/dev-testing/test-recipients")).toBe("recipients");
+    expect(activeDevTestingTab("/dev-testing/test-clock")).toBe("clock");
+    expect(activeDevTestingTab("/dev-testing")).toBeNull(); // redirects to Test recipients
+    expect(activeDevTestingTab("/admin/limits")).toBeNull();
+  });
+
+  it("lists Test recipients and Test clock and marks the current one", () => {
+    pathnameMock.value = "/dev-testing/test-clock";
+    render(<DevTestingTabs />);
+
+    const nav = screen.getByRole("navigation", { name: "Dev testing sections" });
+    expect(within(nav).getAllByRole("link")).toHaveLength(DEV_TESTING_TABS.length);
+    expect(within(nav).getByRole("link", { name: "Test clock" })).toHaveAttribute("aria-current", "page");
+    expect(within(nav).getByRole("link", { name: "Test recipients" })).toHaveAttribute(
+      "href",
+      "/dev-testing/test-recipients",
+    );
   });
 });

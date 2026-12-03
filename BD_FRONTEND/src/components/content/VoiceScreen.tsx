@@ -5,13 +5,14 @@
  *
  * Needed so every BD user can read the voice the AI writes in, and so an admin can edit it,
  * restore the built-in default and read the change history (D-112). Admins get the form; every
- * other role gets a read-only view. The role only chooses the layout: the server enforces who
- * may save or restore, and its refusal appears as a message.
+ * other role gets a read-only view. AI-generated fields remain outlined after generation so the
+ * admin can see what changed. The server enforces who may save or restore.
  */
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
-import AiAssistBar, { aiTargetClass, useAiAssist } from "@/components/content/AiAssistBar";
+import EditableField from "@/components/content/EditableField";
+import FieldAiAssist from "@/components/content/FieldAiAssist";
 import Notice, { type NoticeMessage } from "@/components/content/Notice";
 import RestoreDefaultButton from "@/components/content/RestoreDefaultButton";
 import VersionHistory from "@/components/content/VersionHistory";
@@ -57,7 +58,7 @@ const VOICE_ASSIST_FIELDS = [...VOICE_FIELDS, BANNED_FIELD];
 // The long free-text boxes that need room to read without scrolling (T-208).
 const TALL_FIELDS: ReadonlySet<string> = new Set(["company_description", "differentiator"]);
 
-/** The editor (admin) or the read-only text (everyone else) of one loaded voice. */
+/** The voice editor highlights AI-changed boxes; everyone else sees read-only text. */
 function VoiceBody({
   voice,
   isAdmin,
@@ -76,21 +77,16 @@ function VoiceBody({
   const [notice, setNotice] = useState<NoticeMessage | null>(null);
   const [busy, setBusy] = useState(false);
 
-  // One AI assist bar for the whole voice card.
-  const ai = useAiAssist({
-    section: "voice",
-    fields: VOICE_ASSIST_FIELDS,
-    values: { ...draft, banned_words: bannedText },
-    apply: (values) => {
-      const { banned_words: banned, ...texts } = values;
-      setDraft((current) => ({ ...current, ...texts }));
-      if (banned !== undefined) setBannedText(banned);
-    },
-  });
-
   const current: VoiceDraft = { ...draft, banned_words: parseBannedWords(bannedText) };
   const changes = changedFields(toDraft(saved), current);
-  const hasChanges = Object.keys(changes).length > 0;
+  // Current text of every box by API field name (banned words as the one-per-line text).
+  const texts: Record<string, string> = { ...draft, banned_words: bannedText };
+
+  /** The other boxes' text, as background so the AI's text for one box fits the rest (T-248). */
+  function contextFor(name: string): Record<string, string> {
+    const entries = VOICE_ASSIST_FIELDS.filter((f) => f.name !== name && texts[f.name].trim() !== "");
+    return Object.fromEntries(entries.map((f) => [f.label, texts[f.name].slice(0, 1500)]));
+  }
 
   function adopt(result: VoiceResponse, text: string) {
     setSaved(result);
@@ -100,17 +96,34 @@ function VoiceBody({
     onChanged();
   }
 
-  async function handleSave(event: FormEvent) {
-    event.preventDefault();
+  /**
+   * Saves one field only (T-248, T-252); resolves true on success so the box leaves edit mode. Other boxes keep their unsaved edits: only this box's draft is
+   * reset from the server's answer, and the history reloads through onChanged.
+   */
+  async function handleSaveField(name: keyof VoiceDraft, label: string): Promise<boolean> {
     setBusy(true);
     setNotice(null);
-    const result = await updateVoiceContentVoicePatch({ body: changes as VoiceUpdate });
+    const result = await updateVoiceContentVoicePatch({
+      body: { [name]: current[name] } as VoiceUpdate,
+    });
     setBusy(false);
     if (!result.data) {
       setNotice({ kind: "error", text: describeContentFailure(result.response?.status, result.error) });
-      return;
+      return false;
     }
-    adopt(result.data, "Voice saved.");
+    const answer = result.data;
+    setSaved(answer);
+    if (name === "banned_words") setBannedText(formatBannedWords(answer.banned_words));
+    else setDraft((existing) => ({ ...existing, [name]: answer[name] }));
+    setNotice({ kind: "success", text: `${label} saved.` });
+    onChanged();
+    return true;
+  }
+
+  /** Cancel on one box: back to its last saved text. */
+  function revertField(name: keyof VoiceDraft) {
+    if (name === "banned_words") setBannedText(formatBannedWords(saved.banned_words));
+    else setDraft((existing) => ({ ...existing, [name]: saved[name] }));
   }
 
   async function runRestore(
@@ -185,44 +198,43 @@ function VoiceBody({
   return (
     <form
       className="card settings-form"
-      onSubmit={(event) => void handleSave(event)}
+      onSubmit={(event: FormEvent) => event.preventDefault()}
       aria-label="Edit voice"
     >
-      <AiAssistBar ai={ai} />
-      <div className="settings-grid">
-      {VOICE_FIELDS.map((field) => (
-        // The two long texts get a taller box (T-208); Tone and Banned words keep the short one.
-        <label
-          className={`field ${TALL_FIELDS.has(field.name) ? "field-tall" : ""} ${aiTargetClass(ai, field.name)}`}
-          key={field.name}
-        >
-          <span className="field-label-row">
-            {field.label}
-            {aiTargetClass(ai, field.name) && <span className="ai-target-badge">AI will update</span>}
-          </span>
-          <textarea
-            rows={TALL_FIELDS.has(field.name) ? 6 : 2}
-            value={draft[field.name]}
-            onChange={(event) => setDraft({ ...draft, [field.name]: event.target.value })}
-          />
-        </label>
-      ))}
-      <label className={`field ${aiTargetClass(ai, BANNED_FIELD.name)}`}>
-        <span className="field-label-row">
-          {BANNED_FIELD.label} (one per line)
-          {aiTargetClass(ai, BANNED_FIELD.name) && (
-            <span className="ai-target-badge">AI will update</span>
-          )}
-        </span>
-        <textarea rows={2} value={bannedText} onChange={(event) => setBannedText(event.target.value)} />
-      </label>
+      <div className="settings-grid settings-grid-single">
+        {VOICE_ASSIST_FIELDS.map((field) => {
+          const name = field.name as keyof VoiceDraft;
+          const isBanned = name === "banned_words";
+          return (
+            <FieldAiAssist
+              key={name}
+              section="voice"
+              field={field}
+              values={{ [name]: texts[name] }}
+              context={contextFor(name)}
+              onApply={(text) => (isBanned ? setBannedText(text) : setDraft({ ...draft, [name]: text }))}
+            >
+              {(aiChanged) => (
+                // The two long texts get a taller box (T-208); Tone and Banned words keep the short one.
+                <EditableField
+                  label={isBanned ? `${field.label} (one per line)` : field.label}
+                  value={texts[name]}
+                  rows={TALL_FIELDS.has(name) ? 6 : 2}
+                  className={`${TALL_FIELDS.has(name) ? "field-tall" : ""} ${aiChanged ? "field-ai-changed" : ""}`}
+                  dirty={name in changes}
+                  busy={busy}
+                  onChange={(text) => (isBanned ? setBannedText(text) : setDraft({ ...draft, [name]: text }))}
+                  onRevert={() => revertField(name)}
+                  onSave={() => handleSaveField(name, field.label)}
+                />
+              )}
+            </FieldAiAssist>
+          );
+        })}
       </div>
       <Notice message={notice} />
-      {/* One footer row: Save and Restore on the left, history on the right. */}
+      {/* Footer row: Restore on the left, history on the right. Each field has its own Save. */}
       <div className="card-footer">
-        <button className="button" type="submit" disabled={busy || !hasChanges}>
-          Save voice
-        </button>
         <RestoreDefaultButton label="Restore default voice" busy={busy} onConfirm={() => void handleRestore()} />
         <VersionHistory
           load={() => getVoiceVersionsContentVoiceVersionsGet()}

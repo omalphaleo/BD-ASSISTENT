@@ -5,10 +5,10 @@
  *
  * Needed so the admin asks for several boxes in one go ("friendly, no jargon") and gets cohesive
  * text from a single AI call, instead of a button on every box. `useAiAssist` holds the state so
- * the card can also mark the targeted boxes (`aiTargetClass`) and its textareas stay plain.
- * Only the ticked fields are sent and changed; everything else is untouched. Nothing is saved
- * here: the card's own Save still sends the text through the server's rules. Used in admin
- * forms only; the server refuses anyone who is not an admin.
+ * The card marks targets before generation and keeps actually changed boxes highlighted afterward.
+ * Only the ticked fields are sent and changed; everything else is untouched. Nothing is saved here:
+ * the card's own Save still sends the text through the server's rules. Used in admin forms only;
+ * the server refuses anyone who is not an admin.
  */
 import { useState, type KeyboardEvent } from "react";
 
@@ -28,9 +28,15 @@ export function aiTargetClass(ai: AiAssistState, name: string): string {
   return ai.open && ai.selected.has(name) ? "field-ai-target" : "";
 }
 
+/** CSS class that keeps a box highlighted after its value actually changed through AI. */
+export function aiChangedClass(ai: AiAssistState, name: string): string {
+  return ai.changed.has(name) ? "field-ai-changed" : "";
+}
+
 export type AiAssistState = {
   open: boolean;
   selected: ReadonlySet<string>;
+  changed: ReadonlySet<string>;
 };
 
 type Args = Readonly<{
@@ -44,7 +50,7 @@ type Args = Readonly<{
   context?: Readonly<Record<string, string>>;
 }>;
 
-/** State and actions of one bar. Pass the result to `AiAssistBar` and to `aiTargetClass`. */
+/** State and actions of one bar, including which boxes the latest AI run changed. */
 export function useAiAssist({ section, fields, values, apply, context = {} }: Args) {
   const [open, setOpen] = useState(false);
   // Nothing is ticked at first (and again after each generation); Generate stays disabled
@@ -53,10 +59,13 @@ export function useAiAssist({ section, fields, values, apply, context = {} }: Ar
   const [instruction, setInstruction] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [changed, setChanged] = useState<ReadonlySet<string>>(() => new Set());
   // The texts before the last AI change, only for the boxes it changed; null when nothing to undo.
   const [previous, setPrevious] = useState<Record<string, string> | null>(null);
 
-  const targets = fields.map((field) => field.name).filter((name) => selected.has(name));
+  // A bar with one box (the per-field assist, T-248) always targets it; no ticking needed.
+  const isTarget = (name: string) => fields.length === 1 || selected.has(name);
+  const targets = fields.map((field) => field.name).filter(isTarget);
 
   function toggle(name: string) {
     const next = new Set(selected);
@@ -78,7 +87,7 @@ export function useAiAssist({ section, fields, values, apply, context = {} }: Ar
     const fullContext: Record<string, string> = { ...context };
     for (const field of fields) {
       const text = (values[field.name] ?? "").trim();
-      if (!selected.has(field.name) && text !== "") {
+      if (!isTarget(field.name) && text !== "") {
         fullContext[field.label] = text.slice(0, MAX_CONTEXT_VALUE_LENGTH);
       }
     }
@@ -97,7 +106,15 @@ export function useAiAssist({ section, fields, values, apply, context = {} }: Ar
       return;
     }
     const generated = result.data.generated_values;
-    setPrevious(Object.fromEntries(Object.keys(generated).map((name) => [name, values[name] ?? ""])));
+    const changedNames = Object.keys(generated).filter(
+      (name) => (values[name] ?? "") !== generated[name],
+    );
+    setPrevious(
+      changedNames.length > 0
+        ? Object.fromEntries(changedNames.map((name) => [name, values[name] ?? ""]))
+        : null,
+    );
+    setChanged(new Set(changedNames));
     apply(generated);
     setInstruction("");
     // Every box starts unticked again, so the next generation needs a fresh choice.
@@ -108,11 +125,13 @@ export function useAiAssist({ section, fields, values, apply, context = {} }: Ar
     if (previous === null) return;
     apply(previous);
     setPrevious(null);
+    setChanged(new Set());
   }
 
   return {
     open,
     selected,
+    changed,
     instruction,
     busy,
     error,

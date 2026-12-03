@@ -19,6 +19,7 @@ import {
 import {
   describeAdminFailure,
   INT_LIMIT_FIELDS,
+  LIMIT_FIELD_HINTS,
   LIMIT_FIELD_LABELS,
   parseWholeNumber,
   problemOf,
@@ -154,40 +155,57 @@ function LimitsEditor({
       )}
 
       {INT_LIMIT_FIELDS.map((field) => (
-        <label className="field" key={field}>
-          <span>{LIMIT_FIELD_LABELS[field]}</span>
+        <div className="field-with-hint" key={field}>
+          <label className="field">
+            <span>{LIMIT_FIELD_LABELS[field]}</span>
+            <input
+              type="text"
+              inputMode="numeric"
+              aria-describedby={`${field}-hint`}
+              value={draft[field] ?? ""}
+              onChange={(event) => setField(field, event.target.value)}
+            />
+          </label>
+          <p className="field-hint" id={`${field}-hint`}>
+            {LIMIT_FIELD_HINTS[field]}
+          </p>
+        </div>
+      ))}
+      <div className="field-with-hint">
+        <label className="field">
+          <span>Daily sending start time (HH:MM)</span>
           <input
             type="text"
-            inputMode="numeric"
-            value={draft[field] ?? ""}
-            onChange={(event) => setField(field, event.target.value)}
+            aria-describedby="window-start-hint"
+            value={draft.window_start ?? ""}
+            onChange={(event) => setField("window_start", event.target.value)}
           />
         </label>
-      ))}
-      <label className="field">
-        <span>Sending window starts (local time, HH:MM)</span>
-        <input
-          type="text"
-          value={draft.window_start ?? ""}
-          onChange={(event) => setField("window_start", event.target.value)}
-        />
-      </label>
-      <label className="field">
-        <span>Sending window ends (local time, HH:MM)</span>
-        <input
-          type="text"
-          value={draft.window_end ?? ""}
-          onChange={(event) => setField("window_end", event.target.value)}
-        />
-      </label>
+        <p className="field-hint" id="window-start-hint">
+          Use 24-hour format, for example 09:00. Applied in the contact&apos;s local time.
+        </p>
+      </div>
+      <div className="field-with-hint">
+        <label className="field">
+          <span>Daily sending end time (HH:MM)</span>
+          <input
+            type="text"
+            aria-describedby="window-end-hint"
+            value={draft.window_end ?? ""}
+            onChange={(event) => setField("window_end", event.target.value)}
+          />
+        </label>
+        <p className="field-hint" id="window-end-hint">
+          Emails are sent only between the start and end times, Monday to Friday.
+        </p>
+      </div>
       <p className="field-hint">
-        The window applies Monday to Friday in the lead&apos;s time zone. Opt-outs are enforced
-        whatever these settings say.
+        Contacts who opted out are never emailed, whatever is set on this page.
       </p>
 
       {warnings.length > 0 && (
         <div className="notice notice-warning" role="alert">
-          <p>These limits conflict with each other:</p>
+          <p>These settings do not work well together:</p>
           <ul>
             {warnings.map((code) => (
               <li key={code}>{warningLabel(code)}</li>

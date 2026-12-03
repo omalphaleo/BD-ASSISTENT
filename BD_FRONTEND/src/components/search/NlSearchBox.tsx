@@ -5,10 +5,10 @@
  *
  * Needed so BD can type "CFOs at pharma companies in Karnataka" instead of ticking filters. It
  * hands the interpreted filters to the screen, which shows them in the filter panel and applies
- * them at once; the user can still edit them and press "Apply filters" again. Anything the
- * app could not use is listed under the box. If the AI is off or fails, a plain message appears
- * and everything else on the screen keeps working. It holds no business rule: the server proposes
- * and validates the filters.
+ * them at once; the user can still edit them and press "Apply filters" again. Filter fields the
+ * server could not apply are listed under the box, but unmatched words are not shown. If AI search
+ * fails, a plain message appears and everything else on the screen keeps working. It holds no
+ * business rule: the server proposes and validates the filters.
  */
 import { useId, useState } from "react";
 
@@ -45,7 +45,7 @@ export default function NlSearchBox({ onInterpreted }: Props) {
       return;
     }
     onInterpreted(outcome.filters);
-    setNotices(describeNotices(outcome.droppedFields, outcome.unrecognisedTerms));
+    setNotices(describeNotices(outcome.droppedFields));
   }
 
   return (

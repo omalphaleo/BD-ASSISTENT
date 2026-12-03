@@ -12,13 +12,25 @@ export const CLOCK_CHANGED_EVENT = "alphaleo:test-clock-changed";
 
 /** Readable names of the limit fields, in the order the form shows them. */
 export const LIMIT_FIELD_LABELS = {
-  mailbox_daily_cap: "Emails per mailbox per day",
-  mailbox_hourly_cap: "Emails per mailbox per hour",
-  person_contact_limit: "Emails per person in 30 days",
-  min_gap_business_days: "Minimum gap between emails to one person (business days)",
-  company_daily_cap: "People per company contacted per day",
-  cooling_off_days: "Cooling-off before a new campaign (days)",
+  mailbox_daily_cap: "Maximum emails per sending account in one day",
+  mailbox_hourly_cap: "Maximum emails per sending account in one hour",
+  person_contact_limit: "Maximum emails to one contact in 30 days",
+  min_gap_business_days: "Minimum days between emails to the same contact",
+  company_daily_cap: "Maximum contacts emailed per company in one day",
+  cooling_off_days: "Waiting period before a company can be in a new campaign (days)",
 } as const;
+
+/** One plain sentence under each limit field saying what it does (T-260). */
+export const LIMIT_FIELD_HINTS: Record<keyof typeof LIMIT_FIELD_LABELS, string> = {
+  mailbox_daily_cap:
+    "When a sending account reaches this number, it stops sending until the next day.",
+  mailbox_hourly_cap: "Spreads sending out: no sending account sends more than this in one hour.",
+  person_contact_limit: "Prevents contacting the same person too often.",
+  min_gap_business_days: "Counted in working days (Monday to Friday).",
+  company_daily_cap: "Prevents emailing many people at the same company on one day.",
+  cooling_off_days:
+    "After a company is contacted, it cannot be added to another campaign until this many days have passed.",
+};
 
 export type IntLimitField = keyof typeof LIMIT_FIELD_LABELS;
 export const INT_LIMIT_FIELDS = Object.keys(LIMIT_FIELD_LABELS) as IntLimitField[];
@@ -26,9 +38,9 @@ export const INT_LIMIT_FIELDS = Object.keys(LIMIT_FIELD_LABELS) as IntLimitField
 /** Readable texts of the server's limit-conflict warning codes (D-083). */
 export const WARNING_LABELS: Record<string, string> = {
   contact_limit_below_sequence_length:
-    "The contact limit is lower than the 3-email sequence, so some leads cannot receive every step.",
+    "The per-contact limit is lower than the 3-email sequence, so some contacts will not receive every email.",
   min_gap_exceeds_follow_up_spacing:
-    "The minimum gap is longer than the spacing between follow-ups, so a follow-up would be delayed.",
+    "The minimum days between emails is longer than the planned follow-up spacing, so follow-ups will be sent late.",
 };
 
 /** The text of a warning code, or the raw code if this build does not know it. */

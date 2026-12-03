@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   getVoice: vi.fn(),
   updateVoice: vi.fn(),
   restoreVoice: vi.fn(),
+  assist: vi.fn(),
   voiceVersions: vi.fn(),
   listSizes: vi.fn(),
   updateSize: vi.fn(),
@@ -41,6 +42,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/auth-context", () => ({ useCurrentUser: () => ({ role: mocks.role }) }));
 vi.mock("@/lib/content/api", () => ({
+  aiAssistSectionContentAiAssistSectionPost: mocks.assist,
   getVoiceContentVoiceGet: mocks.getVoice,
   updateVoiceContentVoicePatch: mocks.updateVoice,
   restoreVoiceDefaultContentVoiceRestoreDefaultPost: mocks.restoreVoice,
@@ -145,32 +147,85 @@ beforeEach(() => {
 });
 
 describe("Voice screen", () => {
-  it("saves only the changed fields and keeps the save button disabled until something changes", async () => {
+  it("saves only that field and keeps its Save button disabled until the field changes", async () => {
     const user = userEvent.setup();
     mocks.updateVoice.mockResolvedValue(ok({ ...voice, tone: "warm" }));
     render(<VoiceScreen />);
-    const save = await screen.findByRole("button", { name: "Save voice" });
+    const save = await screen.findByRole("button", { name: "Save Tone" });
     expect(save).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save Differentiator" })).toBeDisabled();
 
+    await user.click(screen.getByRole("button", { name: "Edit Tone" }));
     const tone = screen.getByLabelText("Tone");
     await user.clear(tone);
     await user.type(tone, "warm");
     await user.click(save);
 
     await waitFor(() => expect(mocks.updateVoice).toHaveBeenCalledWith({ body: { tone: "warm" } }));
-    expect(await screen.findByRole("status")).toHaveTextContent("Voice saved.");
-    expect(screen.getByRole("button", { name: "Save voice" })).toBeDisabled();
+    expect(await screen.findByRole("status")).toHaveTextContent("Tone saved.");
+    expect(screen.getByRole("button", { name: "Save Tone" })).toBeDisabled();
+  });
+
+  it("a field is read-only until its Edit is clicked, and Cancel puts the saved text back", async () => {
+    const user = userEvent.setup();
+    render(<VoiceScreen />);
+    const tone = await screen.findByLabelText("Tone");
+    expect(tone).toHaveAttribute("readonly");
+
+    await user.click(screen.getByRole("button", { name: "Edit Tone" }));
+    expect(tone).not.toHaveAttribute("readonly");
+    await user.type(tone, "!");
+    expect(screen.getByRole("button", { name: "Save Tone" })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "Cancel editing Tone" }));
+
+    expect(tone).toHaveAttribute("readonly");
+    expect(tone).toHaveValue(voice.tone);
+    expect(screen.getByRole("button", { name: "Save Tone" })).toBeDisabled();
+  });
+
+  it("each of the four fields has its own AI assist button and no shared bar", async () => {
+    render(<VoiceScreen />);
+    await screen.findByRole("button", { name: "Save Tone" });
+
+    for (const label of ["Company description", "Differentiator", "Tone", "Banned words and phrases"]) {
+      expect(screen.getByRole("button", { name: `AI assist for ${label}` })).toBeInTheDocument();
+    }
+    expect(screen.getAllByRole("button", { name: /^AI assist for/ })).toHaveLength(4);
+  });
+
+  it("AI assist on Tone opens its own box, fills only Tone, and Save sends only Tone", async () => {
+    const user = userEvent.setup();
+    mocks.assist.mockResolvedValue(ok({ generated_values: { tone: "Warm and plain." } }));
+    mocks.updateVoice.mockResolvedValue(ok({ ...voice, tone: "Warm and plain." }));
+    render(<VoiceScreen />);
+
+    await user.click(await screen.findByRole("button", { name: "AI assist for Tone" }));
+    expect(screen.queryByLabelText("Keywords or instructions for Differentiator")).toBeNull();
+    await user.type(screen.getByLabelText("Keywords or instructions for Tone"), "warm, plain");
+    await user.click(screen.getByRole("button", { name: "Generate Tone" }));
+
+    await waitFor(() => expect(screen.getByLabelText("Tone")).toHaveValue("Warm and plain."));
+    expect(mocks.assist.mock.calls[0][0].body).toMatchObject({
+      section: "voice",
+      instruction: "warm, plain",
+      target_fields: ["tone"],
+    });
+    await user.click(screen.getByRole("button", { name: "Save Tone" }));
+    await waitFor(() =>
+      expect(mocks.updateVoice).toHaveBeenCalledWith({ body: { tone: "Warm and plain." } }),
+    );
   });
 
   it("sends the banned words as a cleaned list", async () => {
     const user = userEvent.setup();
     mocks.updateVoice.mockResolvedValue(ok(voice));
     render(<VoiceScreen />);
-    const box = await screen.findByLabelText(/Banned words/);
+    const box = await screen.findByLabelText(/^Banned words and phrases/);
 
+    await user.click(screen.getByRole("button", { name: "Edit Banned words and phrases (one per line)" }));
     await user.clear(box);
     await user.type(box, "risk free,{Enter}100%");
-    await user.click(screen.getByRole("button", { name: "Save voice" }));
+    await user.click(screen.getByRole("button", { name: "Save Banned words and phrases (one per line)" }));
 
     await waitFor(() =>
       expect(mocks.updateVoice).toHaveBeenCalledWith({ body: { banned_words: ["risk free", "100%"] } }),
@@ -200,8 +255,9 @@ describe("Voice screen", () => {
     render(<VoiceScreen />);
     const tone = await screen.findByLabelText("Tone");
 
+    await user.click(screen.getByRole("button", { name: "Edit Tone" }));
     await user.type(tone, "!");
-    await user.click(screen.getByRole("button", { name: "Save voice" }));
+    await user.click(screen.getByRole("button", { name: "Save Tone" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("only an admin");
   });
@@ -279,8 +335,9 @@ describe("Profiles screen", () => {
     await user.click(await screen.findByRole("button", { name: /SMB/ })); // rows start closed
     const form = await screen.findByRole("form", { name: "Edit SMB" });
 
+    await user.click(within(form).getByRole("button", { name: "Edit Tone and formality" }));
     await user.type(within(form).getByLabelText("Tone and formality"), "friendly");
-    await user.click(within(form).getByRole("button", { name: "Save SMB" }));
+    await user.click(within(form).getByRole("button", { name: "Save Tone and formality" }));
 
     await waitFor(() =>
       expect(mocks.updateSize).toHaveBeenCalledWith({ path: { key: "smb" }, body: { tone: "friendly" } }),
@@ -328,6 +385,7 @@ describe("Structures screen", () => {
     render(<StructuresScreen />);
     await user.click(await screen.findByRole("button", { name: /First email/ })); // cards start closed
     const form = await screen.findByRole("form", { name: "Edit First email" });
+    await user.click(within(form).getByRole("button", { name: "Edit First email" }));
 
     const max = within(form).getByLabelText("Maximum words");
     await user.clear(max);
@@ -362,6 +420,7 @@ describe("Structures screen", () => {
     render(<StructuresScreen />);
     await user.click(await screen.findByRole("button", { name: /First email/ })); // cards start closed
     const form = await screen.findByRole("form", { name: "Edit First email" });
+    await user.click(within(form).getByRole("button", { name: "Edit First email" }));
 
     const footer = within(form).getByLabelText("Text of footer");
     await user.clear(footer);
@@ -378,6 +437,7 @@ describe("Structures screen", () => {
     render(<StructuresScreen />);
     await user.click(await screen.findByRole("button", { name: /First email/ })); // cards start closed
     const form = await screen.findByRole("form", { name: "Edit First email" });
+    await user.click(within(form).getByRole("button", { name: "Edit First email" }));
 
     const max = within(form).getByLabelText("Maximum words");
     await user.clear(max);

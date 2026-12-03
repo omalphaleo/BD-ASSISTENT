@@ -170,7 +170,7 @@ describe("ClockBanner", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("test clock is shifted");
     expect(screen.getByRole("link", { name: "Open the test clock" })).toHaveAttribute(
       "href",
-      "/admin/test-clock",
+      "/dev-testing/test-clock",
     );
   });
 

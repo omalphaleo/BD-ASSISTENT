@@ -87,6 +87,17 @@ describe("Dashboard", () => {
     expect(screen.getByRole("cell", { name: "Not now" })).toBeInTheDocument();
   });
 
+  it("keeps the reply table inside the fixed-window scroller", async () => {
+    // Dashboard results scroll below the fixed heading and activity tiles.
+    mocks.dashboard.mockResolvedValue({ data: figures() });
+    const { container } = render(<Dashboard />);
+    await screen.findByRole("heading", { name: "Replies by category" });
+
+    const scroller = container.querySelector(".fit-page > .fit-scroll");
+    expect(scroller).toBeInTheDocument();
+    expect(scroller?.querySelector(".data-table")).toBeInTheDocument();
+  });
+
   it("hides the note and shows the counts when replies exist", async () => {
     mocks.dashboard.mockResolvedValue({
       data: figures({ replies: [{ category: "interested", count: 2 }] }),

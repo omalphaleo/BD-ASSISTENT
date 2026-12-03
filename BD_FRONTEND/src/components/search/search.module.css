@@ -1022,7 +1022,7 @@ button.panelHead:hover {
 
 .link {
   font-weight: 600;
-  color: var(--accent);
+  color: var(--text-link);
   text-decoration: none;
 }
 

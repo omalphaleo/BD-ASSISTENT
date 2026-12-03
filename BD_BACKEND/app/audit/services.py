@@ -1,8 +1,7 @@
 """Audit service: the AuditAction vocabulary and record(), which appends an audit row.
 
-Needed so login and user management can log sensitive actions in one
-way. record() only adds and flushes, never commits: the caller's commit makes the audit row
-and the action it describes succeed or fail together.
+Needed so sensitive actions across the system use one validation boundary. record() only adds
+and flushes, never commits: the caller's commit makes the audit row and action atomic.
 """
 
 import uuid
@@ -34,6 +33,7 @@ class AuditAction(StrEnum):
     IMPORT_FAILED = "import.failed"
     IMPORT_OWNER_ASSIGNED = "import.owner_assigned"  # D-075
     IMPORT_REPORT_DOWNLOADED = "import.report_downloaded"  # D-111
+    IMPORT_DATA_CLEARED = "import.data_cleared"
     SOURCE_PROFILE_CREATED = "source_profile.created"
     SOURCE_PROFILE_UPDATED = "source_profile.updated"
     # M2 W2: data quality and resolution.

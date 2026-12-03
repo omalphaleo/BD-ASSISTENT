@@ -4,8 +4,8 @@
  * Horizontal sub-tabs of the Admin area, in the same underline style as Import and Settings
  * (task T-213).
  *
- * Needed so the main menu keeps one "Admin" link while Sending limits, Mailboxes, Test
- * recipients, Test clock, Mappings and Users are reached from this row. Links only: the active
+ * Needed so the main menu keeps one "Admin" link while Sending limits, Mailboxes,
+ * Mappings and Users are reached from this row. Links only: the active
  * tab comes from the URL, and every rule and permission stays on the server.
  */
 import Link from "next/link";

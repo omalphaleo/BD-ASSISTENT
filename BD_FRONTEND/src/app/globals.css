@@ -26,7 +26,7 @@
   --text-primary: #183153;
   --text-secondary: #183153;
   --text-disabled: #6b6b6b;
-  --text-link: #006f73;
+  --text-link: #183153;
 
   /* Lines */
   --border-subtle: #d9e3ef;
@@ -52,8 +52,8 @@
   --ok-soft: #e4f5ec;
   --warn: #8a5300;
   --warn-soft: #fdf1dc;
-  --info: #1d4ed8;
-  --info-soft: #e8eefc;
+  --info: #008f95;
+  --info-soft: #eaf2f8;
 
   /* Shadows */
   --shadow-sm: 0 3px 12px rgba(20, 43, 69, 0.06);
@@ -370,7 +370,7 @@ select,
   padding-right: 36px;
   appearance: none;
   -webkit-appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%234a4a4a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23183153' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 12px center;
   background-size: 16px 16px;
@@ -710,6 +710,14 @@ input[type="radio"]:focus-visible {
   padding-inline: 24px;
 }
 
+.fit-scroll {
+  overflow: auto;
+  background: var(--bg-surface);
+  border: var(--card-border-width) solid var(--card-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-sm);
+}
+
 /*
  * Window-fit layout (T-221), shared by every page. From 1000px wide and 560px high the signed-in
  * shell is exactly the window high: the navbar stays on top, the page itself never scrolls, and
@@ -742,6 +750,12 @@ input[type="radio"]:focus-visible {
     margin: 0;
     padding: 12px max(24px, calc((100% - 1200px) / 2));
     overflow-y: auto;
+  }
+
+  /* Review's multi-column queue uses the window width and leaves scrolling to its list. */
+  .app-main:has(> .review-queue-page) {
+    padding-inline: 24px;
+    overflow: hidden;
   }
 
   .app-main > * {
@@ -934,6 +948,7 @@ button.tab {
 .table-card {
   margin-bottom: 16px;
   overflow: hidden;
+  background: var(--bg-surface);
   border: 2px solid var(--border-subtle);
   border-radius: 10px;
 }
@@ -1478,7 +1493,7 @@ button.tab {
 
 .settings-form .field-tall textarea {
   flex: 1 1 auto;
-  min-height: 160px;
+  min-height: 112px;
   max-height: 360px;
   field-sizing: content;
   resize: vertical;
@@ -1492,7 +1507,15 @@ button.tab {
 
 /* Segment profiles (T-181): one bordered list of collapsed rows, each opening an inset drawer. */
 .profiles-section {
-  margin-top: 28px;
+  margin-top: var(--space-5);
+}
+
+/* Settings headings (T-251): page title > section title (accent underline) > group band > row. */
+.profiles-section > .section-header h2 {
+  margin: 0 0 var(--space-2);
+  padding-bottom: var(--space-2);
+  border-bottom: 3px solid var(--accent-primary);
+  width: 100%;
 }
 
 .section-header {
@@ -1509,15 +1532,15 @@ button.tab {
   border-radius: 10px;
 }
 
+/* T-251: a group heading ("Company size", "Industry") is a dark band, clearly above its rows. */
 .profile-group {
-  padding: 10px var(--space-4);
-  font-size: var(--text-xs);
-  font-weight: 600;
+  padding: 12px var(--space-4);
+  font-size: var(--text-sm);
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--text-secondary);
-  background: var(--bg-muted);
-  border-bottom: 1px solid var(--border-subtle);
+  letter-spacing: 0.06em;
+  color: var(--navbar-fg);
+  background: var(--navbar-bg);
 }
 
 .profile-row {
@@ -1528,20 +1551,28 @@ button.tab {
   border-bottom: 0;
 }
 
+/* Each profile row sits on a plain surface with an accent edge, so it reads below the group band. */
+.profile-row {
+  border-left: 4px solid var(--accent-primary);
+}
+
 .profile-name {
+  font-size: var(--text-base);
   font-weight: 600;
+  color: var(--text-primary);
 }
 
 .profile-drawer {
-  padding: 20px;
+  padding: var(--space-4) var(--space-5);
   background: var(--bg-elevated);
   border-top: 1px solid var(--border-subtle);
 }
 
+/* T-251: the profile's text boxes stack one below another with one even gap. */
 .profile-fields-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3) var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
   max-width: 1080px;
 }
 
@@ -2005,8 +2036,9 @@ button.tab {
   border-color: var(--accent);
 }
 
-/* A box the AI will update: tinted border and a small badge next to its label. */
-.field-ai-target textarea {
+/* Targets are tinted before generation; changed fields keep the same highlight afterward. */
+.field-ai-target textarea,
+.field-ai-changed textarea {
   border-color: var(--accent);
   background: var(--bg-hover);
 }
@@ -2224,10 +2256,6 @@ button.tab {
   gap: var(--space-3);
 }
 
-.section-gap {
-  margin-top: var(--space-6);
-}
-
 /* Changes table: compact summary rows, details open on demand. */
 .changes-table td {
   height: 48px;
@@ -2395,10 +2423,10 @@ button.tab {
   border-radius: var(--radius-card);
 }
 
-/* Figures that ask for action get a warning accent while they are above zero. */
+/* Figures that ask for action use the teal accent while they are above zero. */
 .dash-tile-attention {
-  background: var(--warn-soft);
-  border-color: var(--warn);
+  background: var(--bg-surface);
+  border-color: var(--accent-primary);
 }
 
 .dash-value {
@@ -2527,6 +2555,11 @@ button.tab {
   .app-main {
     padding: var(--space-4);
   }
+}
+
+.review-queue-page {
+  width: 100%;
+  min-width: 0;
 }
 
 /* ---------- Sequence review page, collapsible email accordion & scoped AI chat ---------- */
@@ -3672,7 +3705,7 @@ button.tab {
 }
 
 .admin-mailbox-footer {
-  justify-content: space-between;
+  justify-content: flex-end;
   margin-top: 0;
 }
 
@@ -3703,44 +3736,245 @@ button.tab {
   }
 }
 
-/* Source profile bar above the mapping table (D-114). */
-.profile-bar {
-  margin-bottom: var(--space-5);
-  padding: var(--space-4);
-  background: var(--bg-surface);
-  border: 2px solid var(--border-subtle);
-  border-radius: 10px;
+/* ---------- Per-field AI assist on the Voice form (T-248) ---------- */
+/* One block per box: AI button above, field, prompt row below, then the box's own Save. */
+.field-assist {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
 }
 
-/* One aligned controls row: equal-height controls, wraps as a whole on narrow screens. */
-.profile-bar-row {
-  display: grid;
-  grid-template-columns: minmax(220px, 1.4fr) minmax(160px, 1fr) repeat(3, auto);
-  align-items: end;
-  gap: var(--space-3);
+.field-assist-save {
+  display: flex;
+  justify-content: flex-end;
 }
 
-.profile-bar-row .button {
+/* Voice form (T-250): the four fields stack one below another instead of a 2x2 grid. */
+.settings-grid.settings-grid-single {
+  grid-template-columns: 1fr;
+}
+
+/* ---------- Searchable select (T-251) ---------- */
+.searchable-select {
+  position: relative;
+  width: 100%;
+}
+
+.searchable-select-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
   min-height: var(--control-height);
+  padding: 8px 12px;
+  font: inherit;
+  text-align: left;
+  color: var(--text-primary);
+  background: var(--input-bg);
+  border: var(--field-border-width) solid var(--input-border);
+  border-radius: var(--field-radius);
+  cursor: pointer;
+}
+
+.searchable-select-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-@media (max-width: 900px) {
-  .profile-bar-row {
-    grid-template-columns: 1fr 1fr;
-  }
+/* Fixed so a scrolling table around the button cannot clip the list. */
+.searchable-select-panel {
+  position: fixed;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  background: var(--bg-surface);
+  border: var(--card-border-width) solid var(--card-border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-lg);
 }
 
-/* The single panel under the row; scrolls inside so the mapping table stays in view. */
-.profile-bar-panel {
-  max-height: 50vh;
-  margin-top: var(--space-4);
+.searchable-select-panel ul {
+  margin: 0;
+  padding: 0;
   overflow-y: auto;
+  list-style: none;
 }
 
-/* Compact one-line suggestion banner at the top of the card. */
-.profile-bar .match-callout {
-  max-width: none;
+.searchable-select-group {
+  padding: 6px 10px;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  background: var(--bg-muted);
+}
+
+.searchable-select-option {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  font: inherit;
+  text-align: left;
+  color: var(--text-primary);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.searchable-select-option:hover,
+.searchable-select-option:focus-visible,
+.searchable-select-option[aria-selected="true"] {
+  background: var(--bg-selected);
+}
+
+.searchable-select-empty {
+  padding: 8px 10px;
+  color: var(--text-secondary);
+}
+
+/* ---------- Review queue matches the Leads table (T-251) ---------- */
+/* One fixed-height scroll card, a sticky header per table and a band heading per group. */
+.review-queue-page .fit-scroll {
+  padding: 0;
+}
+
+.review-queue-page .fit-scroll > section {
+  margin: 0;
+}
+
+.review-queue-page .fit-scroll > section + section {
+  border-top: var(--card-border-width) solid var(--card-border);
+}
+
+.review-queue-page .fit-scroll h2 {
+  margin: 0;
+  padding: 10px 14px;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--navbar-fg);
+  background: var(--navbar-bg);
+}
+
+.review-queue-page .fit-scroll .data-table {
+  border: 0;
+  border-radius: 0;
+}
+
+.review-queue-page .fit-scroll .data-table th {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-secondary);
+  background: var(--bg-muted);
+  border-bottom: 1px solid var(--card-border);
+}
+
+/* Voice form (T-251): tighter rhythm between the stacked fields. */
+.settings-grid.settings-grid-single {
+  gap: var(--space-3);
+}
+
+.settings-form .field-assist {
+  gap: var(--space-1);
+}
+
+.settings-form .ai-bar-top {
+  margin-bottom: 0;
+}
+
+/* ---------- Edit and Save buttons at the right of a field's label line (T-252) ---------- */
+.editable-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.editable-field-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.card-edit-bar {
+  justify-content: flex-end;
   margin-bottom: var(--space-3);
-  padding: 6px var(--space-3);
+}
+
+.button-small {
+  min-height: 32px;
+  padding: 4px 14px;
+  font-size: var(--text-sm);
+}
+
+/* A locked box reads as plain text until Edit is clicked. */
+.editable-field textarea[readonly],
+.accordion-body input[readonly],
+.accordion-body textarea[readonly] {
+  background: var(--bg-muted);
+  cursor: default;
+}
+
+/* ---------- Import report layout (T-253) ---------- */
+/* The two summary cards share one row height, so Totals and "Why rows failed" line up. */
+.report-summary {
+  align-items: stretch;
+  margin: var(--space-4) 0 var(--space-5);
+}
+
+/* One title style for every block of the report: card titles and the "What changed" section. */
+.report-summary h3 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+/* Every tile has the same height and puts its number and label in the same places, with or
+   without a download icon, so a row of tiles reads as one even strip. */
+.report-summary .stat {
+  min-height: 88px;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+
+.report-summary .stat dt {
+  font-size: var(--text-sm);
+}
+
+.report-summary .stat-open {
+  font-size: var(--text-sm);
+}
+
+/* "Why rows failed" table fills its card without a second frame. */
+.report-summary .reason-table {
+  border: 0;
+}
+
+/* A limit field with its one-line explanation right under it (T-260). */
+.field-with-hint {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.field-with-hint .field-hint {
+  margin: 0;
+}
+
+/* ---------- Read-only Settings view: every field in its own box (T-264) ---------- */
+.read-only > div {
+  padding: var(--space-3) var(--space-4);
+  background: var(--bg-surface);
+  border: var(--card-border-width) solid var(--card-border);
+  border-radius: var(--radius-control);
 }
