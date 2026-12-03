@@ -5,7 +5,8 @@
  *
  * Needed so a rep starts the day on their own figures and a manager or admin sees team totals.
  * The server decides the scope and counts every figure; this screen only shows what it returns
- * (tiles that lead to the detail screens, and the replies by category). There is no automatic
+ * (tiles that lead to detail screens, and replies by category). On desktop, the title and tiles
+ * stay visible while the reply table scrolls within the fixed app window. There is no automatic
  * refresh: the Refresh button reloads. Replies stay at zero until reply handling arrives (M6).
  */
 import Link from "next/link";
@@ -20,16 +21,22 @@ import { useDashboardLoaded } from "@/lib/dashboard/use-dashboard";
 import { getDashboardNotificationsDashboardGet } from "@/lib/dashboard/api";
 import { formatWhen } from "@/lib/outbox/outbox";
 
-/** Loads the figures and renders the tiles, the replies table and the Refresh button. */
+/** Loads figures and renders a fixed-window dashboard with scrollable replies on desktop. */
 export default function Dashboard() {
   const { data, error, loading, reload } = useDashboardLoaded("dashboard", () =>
     getDashboardNotificationsDashboardGet(),
   );
 
-  if (loading) return <p aria-busy="true">Loading the dashboard…</p>;
+  if (loading) {
+    return (
+      <section className="fit-page">
+        <p aria-busy="true">Loading the dashboard…</p>
+      </section>
+    );
+  }
   if (error || !data) {
     return (
-      <section>
+      <section className="fit-page">
         <h1>Dashboard</h1>
         <p className="notice notice-error" role="alert">
           {error}
@@ -42,7 +49,7 @@ export default function Dashboard() {
   }
 
   return (
-    <section>
+    <section className="fit-page">
       <div className="section-head">
         <h1>{dashboardTitle(data.scope)}</h1>
         <button type="button" className="button button-secondary" onClick={reload}>
@@ -77,22 +84,24 @@ export default function Dashboard() {
           No replies yet. Replies appear here once reply handling is switched on (milestone 6).
         </p>
       )}
-      <table className="data-table">
-        <thead>
-          <tr>
-            <th>Category</th>
-            <th>Replies</th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.replies.map((item) => (
-            <tr key={item.category}>
-              <td>{replyLabel(item.category)}</td>
-              <td>{item.count.toLocaleString()}</td>
+      <div className="fit-scroll">
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>Category</th>
+              <th>Replies</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {data.replies.map((item) => (
+              <tr key={item.category}>
+                <td>{replyLabel(item.category)}</td>
+                <td>{item.count.toLocaleString()}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }

@@ -72,18 +72,26 @@ export default function ReviewQueue({ campaignId }: Readonly<{ campaignId?: stri
     setBusy(false);
   }
 
-  if (loading) return <p aria-live="polite">Loading…</p>;
+  if (loading) {
+    return (
+      <section className="fit-page review-queue-page">
+        <p aria-live="polite">Loading…</p>
+      </section>
+    );
+  }
   if (error) {
     return (
-      <p className="notice notice-error" role="alert">
-        {error}
-      </p>
+      <section className="fit-page review-queue-page">
+        <p className="notice notice-error" role="alert">
+          {error}
+        </p>
+      </section>
     );
   }
 
   const groups = groupSequences(items);
   return (
-    <section className="fit-page">
+    <section className="fit-page review-queue-page">
       <h1>Review</h1>
       <p>
         {total === 0
@@ -169,59 +177,59 @@ export default function ReviewQueue({ campaignId }: Readonly<{ campaignId?: stri
         </div>
       )}
 
-      {groups.map((group) => (
-        <section key={group.status} aria-label={group.label}>
-          <h2>
-            {group.label} ({group.items.length})
-          </h2>
-          <div className="fit-scroll">
-          <table className="data-table">
-            <caption className="visually-hidden">{group.label} sequences</caption>
-            <thead>
-              <tr>
-                {isRep && group.status === "ready" && <th scope="col">Select</th>}
-                <th scope="col">Lead</th>
-                <th scope="col">Company</th>
-                <th scope="col">Campaign</th>
-                <th scope="col">Checks</th>
-                <th scope="col" />
-              </tr>
-            </thead>
-            <tbody>
-              {group.items.map((item) => (
-                <tr key={item.id}>
-                  {isRep && group.status === "ready" && (
-                    <td>
-                      {isCleanReady(item) ? (
-                        <input
-                          type="checkbox"
-                          aria-label={`Select ${item.lead_name}`}
-                          checked={selected.has(item.id)}
-                          onChange={() => toggle(item.id)}
-                        />
-                      ) : null}
-                    </td>
-                  )}
-                  <td>{item.lead_name}</td>
-                  <td>{item.company_name ?? "—"}</td>
-                  <td>{item.campaign_name}</td>
-                  <td>
-                    {item.failure_count > 0
-                      ? `${item.failure_count} failed`
-                      : item.warning_count > 0
-                        ? `${item.warning_count} warning${item.warning_count === 1 ? "" : "s"}`
-                        : "Clean"}
-                  </td>
-                  <td>
-                    <Link href={`/review/${item.id}`}>Open</Link>
-                  </td>
+      <div className="fit-scroll">
+        {groups.map((group) => (
+          <section key={group.status} aria-label={group.label}>
+            <h2>
+              {group.label} ({group.items.length})
+            </h2>
+            <table className="data-table">
+              <caption className="visually-hidden">{group.label} sequences</caption>
+              <thead>
+                <tr>
+                  {isRep && group.status === "ready" && <th scope="col">Select</th>}
+                  <th scope="col">Lead</th>
+                  <th scope="col">Company</th>
+                  <th scope="col">Campaign</th>
+                  <th scope="col">Checks</th>
+                  <th scope="col" />
                 </tr>
-              ))}
-            </tbody>
-          </table>
-          </div>
-        </section>
-      ))}
+              </thead>
+              <tbody>
+                {group.items.map((item) => (
+                  <tr key={item.id}>
+                    {isRep && group.status === "ready" && (
+                      <td>
+                        {isCleanReady(item) ? (
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${item.lead_name}`}
+                            checked={selected.has(item.id)}
+                            onChange={() => toggle(item.id)}
+                          />
+                        ) : null}
+                      </td>
+                    )}
+                    <td>{item.lead_name}</td>
+                    <td>{item.company_name ?? "—"}</td>
+                    <td>{item.campaign_name}</td>
+                    <td>
+                      {item.failure_count > 0
+                        ? `${item.failure_count} failed`
+                        : item.warning_count > 0
+                          ? `${item.warning_count} warning${item.warning_count === 1 ? "" : "s"}`
+                          : "Clean"}
+                    </td>
+                    <td>
+                      <Link href={`/review/${item.id}`}>Open</Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        ))}
+      </div>
     </section>
   );
 }

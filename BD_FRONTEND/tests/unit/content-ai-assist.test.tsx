@@ -1,15 +1,19 @@
 /**
  * Tests for the one-per-card AI assist bar used on the voice and profile forms (M4).
  *
- * Needed so the bar opens, only the ticked "Fields to update" are sent and changed (the button stays disabled until one is chosen), an unclear instruction is declined with the server's message, Enter does not submit the
- * Save form, an unavailable AI shows inline, and one click undoes every AI change. The generated
- * API function is faked; data is synthetic.
+ * Needed so the bar opens, only the ticked "Fields to update" are sent and changed, AI-changed
+ * boxes stay highlighted, errors show inline, Enter does not submit the Save form, and Undo restores
+ * AI changes. The generated API function is faked; data is synthetic.
  */
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import AiAssistBar, { aiTargetClass, useAiAssist } from "@/components/content/AiAssistBar";
+import AiAssistBar, {
+  aiChangedClass,
+  aiTargetClass,
+  useAiAssist,
+} from "@/components/content/AiAssistBar";
 
 const mocks = vi.hoisted(() => ({ assist: vi.fn() }));
 
@@ -46,7 +50,10 @@ function Card({ onSubmit }: Readonly<{ onSubmit: () => void }>) {
     >
       <AiAssistBar ai={ai} />
       {FIELDS.map((field) => (
-        <label key={field.name} className={aiTargetClass(ai, field.name)}>
+        <label
+          key={field.name}
+          className={`${aiTargetClass(ai, field.name)} ${aiChangedClass(ai, field.name)}`}
+        >
           {field.label}
           <textarea
             value={values[field.name]}
@@ -133,6 +140,23 @@ describe("AiAssistBar", () => {
 
     await waitFor(() => expect(box("Typical pain points")).toHaveValue("new pain"));
     expect(screen.getByRole("checkbox", { name: "Typical pain points" })).not.toBeChecked();
+  });
+
+  it("highlights only boxes whose values actually changed in the latest AI response", async () => {
+    mocks.assist.mockResolvedValue({
+      data: { generated_values: { pain_points: "new pain", offerings: "old offer" } },
+      response: { status: 200 },
+    });
+    const { container } = render(<Card onSubmit={() => {}} />);
+    open();
+    choose("Typical pain points", "Offerings to lead with");
+    type("make it sharper please");
+    fireEvent.click(screen.getByRole("button", { name: "Generate" }));
+
+    await waitFor(() => expect(box("Typical pain points")).toHaveValue("new pain"));
+    expect(container.querySelectorAll(".field-ai-target")).toHaveLength(0);
+    expect(box("Typical pain points").closest("label")).toHaveClass("field-ai-changed");
+    expect(box("Offerings to lead with").closest("label")).not.toHaveClass("field-ai-changed");
   });
 
   it("sends and updates only the chosen fields and keeps the others as context", async () => {
@@ -235,6 +259,7 @@ describe("AiAssistBar", () => {
     expect(box("Typical pain points")).toHaveValue("old pain");
     expect(box("Offerings to lead with")).toHaveValue("old offer");
     expect(box("Things to avoid")).toHaveValue("keep me");
+    expect(box("Typical pain points").closest("label")).not.toHaveClass("field-ai-changed");
     expect(screen.queryByText("Undo AI changes")).not.toBeInTheDocument();
   });
 });

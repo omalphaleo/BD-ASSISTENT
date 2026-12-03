@@ -52,11 +52,10 @@ const ADMIN_LABELS = [
   "Outbox",
   ...CONTENT_LABELS,
   "Admin",
+  "Dev testing",
   "Mappings",
   "Sending limits",
   "Mailboxes",
-  "Test recipients",
-  "Test clock",
   "Users",
   "My profile",
 ];

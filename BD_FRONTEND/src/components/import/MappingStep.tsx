@@ -11,6 +11,7 @@
  */
 import { useEffect, useState, type ReactNode } from "react";
 
+import SearchableSelect, { type SelectOption } from "@/components/SearchableSelect";
 import "@/lib/api-client";
 import {
   listProfileOptionsImportsProfilesGet,
@@ -134,7 +135,17 @@ export default function MappingStep({ importId, onDone, leave }: Props) {
   }
 
   const repeated = duplicateTargets(selection);
-  const groups = groupFields(fields);
+  // "Ignore" first, then every lead field under its group heading; searchable by label.
+  const fieldOptions: SelectOption[] = [
+    { value: IGNORE_VALUE, label: "Ignore this column" },
+    ...groupFields(fields).flatMap(([group, groupItems]) =>
+      groupItems.map((field) => ({
+        value: field.key,
+        label: `${field.label}${field.required ? " (required)" : ""}`,
+        group,
+      })),
+    ),
+  ];
   const issues = saved?.blocking_issues ?? [];
   const canContinue = saved !== null && issues.length === 0;
 
@@ -170,23 +181,12 @@ export default function MappingStep({ importId, onDone, leave }: Props) {
                   <td>{column.column_index + 1}</td>
                   <td>{label}</td>
                   <td>
-                    <select
-                      aria-label={`Field for column ${column.column_index + 1}: ${label}`}
+                    <SearchableSelect
+                      ariaLabel={`Field for column ${column.column_index + 1}: ${label}`}
                       value={current ?? IGNORE_VALUE}
-                      onChange={(event) => choose(column.column_index, event.target.value)}
-                    >
-                      <option value={IGNORE_VALUE}>Ignore this column</option>
-                      {groups.map(([group, groupFields]) => (
-                        <optgroup key={group} label={group}>
-                          {groupFields.map((field) => (
-                            <option key={field.key} value={field.key}>
-                              {field.label}
-                              {field.required ? " (required)" : ""}
-                            </option>
-                          ))}
-                        </optgroup>
-                      ))}
-                    </select>
+                      options={fieldOptions}
+                      onChange={(value) => choose(column.column_index, value)}
+                    />
                     {/* Hints are sub-labels under the select, so they wrap inside the fixed
                       column and never change its width. */}
                     {current && repeated.has(current) && (

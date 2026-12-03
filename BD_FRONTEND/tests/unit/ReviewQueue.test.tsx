@@ -66,6 +66,18 @@ describe("ReviewQueue", () => {
     expect(screen.getByText("1 failed")).toBeInTheDocument();
   });
 
+  it("uses the full-width fit page and keeps status tables in its fixed-window scroller", async () => {
+    // Review uses the available desktop width while the grouped results remain the only scroller.
+    const { container } = render(<ReviewQueue />);
+    await screen.findByRole("heading", { name: "Ready (2)" });
+
+    const page = container.querySelector(".fit-page.review-queue-page");
+    expect(page).toBeInTheDocument();
+    const scroller = container.querySelector(".review-queue-page > .fit-scroll");
+    expect(scroller).toBeInTheDocument();
+    expect(scroller?.querySelectorAll(".data-table")).toHaveLength(3);
+  });
+
   it("asks for one campaign's sequences when a campaign id is given", async () => {
     render(<ReviewQueue campaignId="c1" />);
     await screen.findByRole("heading", { name: "Ready (2)" });

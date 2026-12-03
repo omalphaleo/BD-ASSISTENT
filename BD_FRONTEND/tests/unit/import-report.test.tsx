@@ -246,6 +246,9 @@ describe("ImportReport", () => {
     expect(screen.getByText("New leads").closest(".stat")).not.toHaveAttribute("aria-disabled");
     expect(screen.getByRole("button", { name: "Download New CSV" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Show the leads this import updated" })).toBeEnabled();
+    // Cards without a list link to their CSV: live with rows, absent at 0 (T-258).
+    expect(screen.getByRole("button", { name: "Download the new rows as CSV" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Download the rejected rows as CSV" })).not.toBeInTheDocument();
   });
 
   it("Leads updated opens the existing changes list with the file name and count", async () => {

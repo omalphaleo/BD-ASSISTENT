@@ -137,6 +137,22 @@ export default function ImportReport({ importId }: Props) {
     return { ...card, open: { title, onClick: () => setView(target) } };
   }
 
+  /**
+   * Cards with no list screen (New leads, Unchanged, Rejected) link to their CSV instead, the same
+   * file as the corner icon (T-258). A card at 0 is disabled by StatGrid, so its link never fires.
+   */
+  function withDownloadLink(card: Stat, type: RowsType, fileName: string): Stat {
+    return {
+      ...card,
+      open: {
+        title: `Download the ${fileName.toLowerCase()} rows as CSV`,
+        onClick: () => {
+          if (busy === null) void download(type);
+        },
+      },
+    };
+  }
+
   const back = (
     <Link className="button button-secondary" href={`/leads/import/${importId}`}>
       ← Back to import
@@ -206,13 +222,17 @@ export default function ImportReport({ importId }: Props) {
           <StatGrid
             stats={[
               { label: "Rows received", value: report.received },
-              stat("New leads", report.imported, "new", "New"),
+              withDownloadLink(stat("New leads", report.imported, "new", "New"), "new", "New"),
               withOpen(
                 stat("Leads updated", report.updated, "updated", "Updated"),
                 "updated",
                 "Show the leads this import updated",
               ),
-              stat("Unchanged", report.unchanged, "unchanged", "Unchanged"),
+              withDownloadLink(
+                stat("Unchanged", report.unchanged, "unchanged", "Unchanged"),
+                "unchanged",
+                "Unchanged",
+              ),
               withOpen(
                 stat(
                   "Possible duplicates",
@@ -233,7 +253,11 @@ export default function ImportReport({ importId }: Props) {
                 "quarantined",
                 "Show the quarantined rows of this import",
               ),
-              stat("Rejected", report.rejected, "rejected", "Rejected"),
+              withDownloadLink(
+                stat("Rejected", report.rejected, "rejected", "Rejected"),
+                "rejected",
+                "Rejected",
+              ),
             ]}
           />
         </div>
@@ -265,8 +289,8 @@ export default function ImportReport({ importId }: Props) {
 
       {downloadError && <p role="alert">{downloadError}</p>}
 
-      <h3 className="section-gap">What changed in this import</h3>
-      <ImportChangesList importId={importId} back={back} />
+      {/* The per-lead changes list is no longer on the report (T-254); "Leads updated" opens it. */}
+      <p>{back}</p>
     </section>
   );
 }

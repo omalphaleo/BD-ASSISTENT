@@ -3,9 +3,9 @@
  *
  * Needed so the box's promises cannot regress unnoticed: the sentence is sent through the
  * generated client, interpreted filters only fill the draft (no search runs until the user presses
- * Apply), what the app could not use is shown, and an AI outage shows a plain message while normal
- * search keeps working. The generated client is faked, so no request is sent; the sentences and
- * leads are synthetic.
+ * Apply), dropped filter fields are explained without listing unmatched words, and an AI outage
+ * shows a plain message while normal search keeps working. The generated client is faked, so no
+ * request is sent; the sentences and leads are synthetic.
  */
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -106,10 +106,9 @@ describe("nl-search helpers", () => {
     expect(describeNlFailure(500, {})).toMatch(/failed/);
   });
 
-  it("lists what was not understood and what was ignored, and nothing when all was used", () => {
-    expect(describeNotices([], [])).toEqual([]);
-    expect(describeNotices(["salary"], ["pharma-ish"])).toEqual([
-      "Not understood: pharma-ish.",
+  it("only lists fields the server could not apply", () => {
+    expect(describeNotices([])).toEqual([]);
+    expect(describeNotices(["salary"])).toEqual([
       "Ignored (not a filter you can set this way): salary.",
     ]);
   });
@@ -147,7 +146,7 @@ describe("NlSearchBox", () => {
     expect(button).toBeEnabled();
   });
 
-  it("hands the interpreted filters to the screen and lists what was not used", async () => {
+  it("hands over interpreted filters without listing unmatched words", async () => {
     interpretMock.mockResolvedValue(
       interpreted({ dropped_fields: ["salary"], unrecognised_terms: ["underwater"] }),
     );
@@ -161,7 +160,7 @@ describe("NlSearchBox", () => {
       expect(onInterpreted).toHaveBeenCalledWith({ titles: ["CFO"], industries: ["Pharma"] }),
     );
     expect(screen.getByText(/Filters applied/)).toBeInTheDocument();
-    expect(screen.getByText("Not understood: underwater.")).toBeInTheDocument();
+    expect(screen.queryByText("Not understood: underwater.")).not.toBeInTheDocument();
     expect(screen.getByText(/Ignored .*: salary\./)).toBeInTheDocument();
   });
 
@@ -179,7 +178,7 @@ describe("NlSearchBox", () => {
 
   it("shows hostile text from the server as text, not markup", async () => {
     interpretMock.mockResolvedValue(
-      interpreted({ unrecognised_terms: ["<img src=x onerror=alert(1)>"] }),
+      interpreted({ dropped_fields: ["<img src=x onerror=alert(1)>"] }),
     );
     render(<NlSearchBox onInterpreted={vi.fn()} />);
 

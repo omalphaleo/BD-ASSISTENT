@@ -40,13 +40,12 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { label: "Voice and profiles", path: "/content/voice", roles: ALL_ROLES },
   { label: "Structures", path: "/content/structures", roles: ALL_ROLES },
   { label: "Admin", path: "/admin", roles: ["admin"] },
+  // T-261: Test recipients and Test clock moved out of Admin into their own menu link.
+  { label: "Dev testing", path: "/dev-testing", roles: ["admin"] },
   { label: "Mappings", path: "/admin/mappings", roles: ["admin"] },
-  // M5 admin entries (M5-A0): mirror MANAGE_SENDING_LIMITS, MANAGE_MAILBOXES and
-  // MANAGE_TEST_CLOCK (admin only); the server still enforces them.
+  // M5 admin entries (M5-A0): mirror MANAGE_SENDING_LIMITS and MANAGE_MAILBOXES (admin only); the server still enforces them.
   { label: "Sending limits", path: "/admin/limits", roles: ["admin"] },
   { label: "Mailboxes", path: "/admin/mailboxes", roles: ["admin"] },
-  { label: "Test recipients", path: "/admin/test-recipients", roles: ["admin"] },
-  { label: "Test clock", path: "/admin/test-clock", roles: ["admin"] },
   { label: "Users", path: "/users", roles: ["admin"] },
   { label: "My profile", path: "/profile", roles: ALL_ROLES },
 ];

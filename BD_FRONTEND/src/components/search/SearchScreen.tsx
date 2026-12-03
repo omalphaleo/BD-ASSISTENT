@@ -396,9 +396,6 @@ export default function SearchScreen() {
           {/* Sentence search (M3-A6): fills the draft filters below; the user still presses Apply. */}
           <NlSearchBox onInterpreted={loadInterpretedDraft} />
 
-          {/* Saves the applied filters; applying a segment is the same as pressing Apply (page 1, no selection). */}
-      <SegmentPanel filters={applied} onApply={applyFilters} />
-
       {/* Remounted when an applied revenue changes, so its typed text follows a removed chip. */}
           <FilterPanel
             key={`${applied.revenue_min ?? ""}|${applied.revenue_max ?? ""}|${draftVersion}`}
@@ -410,6 +407,10 @@ export default function SearchScreen() {
             onApply={applyFilters}
             onClear={() => applyFilters(EMPTY_FILTERS)}
           />
+
+          {/* Last box of the sidebar for every role (T-259). Saves the applied filters; applying a
+              segment is the same as pressing Apply (page 1, no selection). */}
+          <SegmentPanel filters={applied} onApply={applyFilters} />
         </aside>
 
         <div className={styles.results}>
