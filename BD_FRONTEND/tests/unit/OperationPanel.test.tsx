@@ -224,7 +224,7 @@ describe("estimate and status", () => {
     expect(await screen.findByText("Completion estimate")).toBeInTheDocument();
     const alerts = screen.getAllByRole("alert").map((node) => node.textContent);
     expect(alerts.join(" ")).toMatch(/target completion date cannot be met/i);
-    expect(alerts.join(" ")).toMatch(/9 calendar days/);
+    expect(alerts.join(" ")).toMatch(/more than 7 calendar days/);
     expect(
       screen.getByText(/Other campaigns' queued emails are not counted/),
     ).toBeInTheDocument();

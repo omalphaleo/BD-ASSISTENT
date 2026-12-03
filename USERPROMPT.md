@@ -1,4 +1,4 @@
-﻿# USERPROMPT.md
+# USERPROMPT.md
 
 History of every prompt given to Claude Code (tasks, questions and explanations). **Append-only**: never overwrite, reorder or delete earlier records. The workflow that Claude must follow is in `CLAUDE.md`. AI SDK prompts do not belong here; they live in `PROMPT.md`.
 
@@ -3894,3 +3894,73 @@ Summary: Implemented the Rep-only Assigned view with owner-scoped Done/Pending f
 Summary: Updated architecture and file documentation; TypeScript and lint pass, 495 frontend tests pass across 51 files, and 157 focused backend tests pass.
 Status update: Needs input — implementation is complete and awaiting user approval. Date: 2026-12-02.
 Status update: Completed — user approved this phase. Date: 2026-12-02.
+
+## T-239: Calendar-day follow-up spacing with weekend rollover and IST UI display (2026-12-03)
+
+**Prompt:**
+> Make two updates to the scheduling and UI time display behavior:
+> 1. Follow-up spacing (count calendar days, roll weekends forward to Monday):
+>    - Change follow-up offsets to count calendar days (+3 for Step 2, +7 for Step 3) from Step 1's send date, rolling Saturday/Sunday forward to next Monday at window start.
+>    - Check `min_gap_business_days` interaction and resolve conflicts cleanly (Option A approved: default `min_gap_business_days = 1`, conflict warning when `> 1`).
+> 2. Display times in India Standard Time (`Asia/Kolkata` / IST) in the UI while keeping UTC in DB and API.
+
+**Status:** Completed
+
+**Summary:**
+- Changed follow-up scheduling in `BD_BACKEND/app/outreach/calendar.py` (`add_calendar_days_skip_weekend`, `FOLLOW_UP_CALENDAR_DAYS`) and `campaign_control.py` to count +3/+7 calendar days from Step 1's send date and roll Saturday/Sunday targets forward to Monday; updated `settings.py` default `min_gap_business_days` to `1` (`MIN_FOLLOW_UP_BUSINESS_GAP = 1`) so Friday Step 1 sends reach Monday Follow-up 1 without `MIN_GAP` deferral.
+- Centralized frontend IST (`Asia/Kolkata`) display formatting in `BD_FRONTEND/src/lib/datetime.ts` (`formatDateTimeIST`, `formatDateIST`, `todayIstIso`) across Outbox, Campaign Operation, Test Clock, Dashboard, Notifications, Content, Import, Quarantine, Opt-outs, and Search while keeping UTC in DB/API/CSV; updated `docs/plan.md`, `milestone/m5.md`, `FILE_STRUCTURE.md`, and `filedescription.md`.
+
+**Status update:** Completed (2026-12-03)
+
+## T-240: Leads table campaign/cooling-off highlighting and campaign review per-lead override (proposal first) (2026-12-03)
+
+**Prompt:** Update the Leads search table and the New campaign review screen so reps see active/recent campaigns and cooling-off status upfront: highlight rows (tint/accent + badge) with active campaign (name, status, owner) and cooling-off days left; replace the static "Excluded leads by reason" table with an expandable list of all selected leads (name, title, company, email, eligibility reason, active campaign) with per-lead include/exclude checkbox (eligible checked by default; cooling_off-only blocked unchecked but overridable; hard blocks opt_out, invalid_email, possible_duplicate, qualified/handed_off, replied locked); update summary cards and enable Submit for drafting at >=1 included; backend exposes per-lead campaign and cooling-off metadata in Leads search and review payload, persists the audited cooling-off override so Drafting (M4) and send-time recheck (M5 outreach/sending.py) honor it while still enforcing opt-outs, replies, invalid emails and caps. Inspect first, propose exact schema/model/API changes (migration needs approval), edge cases and file list, wait for explicit approval before edits. Update docs/plan.md, milestone/m5.md, database.md, USERPROMPT.md once approved and implemented.
+
+**Status:** Needs input
+
+**Summary:**
+- Inspected eligibility, campaign selection/services/models, send recheck, search and the review summary screen; wrote a proposal (no code changed).
+- Waiting for the user's approval of the proposal (migration 0022, API changes, boundary choices).
+
+**Status update:** Needs input (2026-12-03)
+
+## T-241: Move source profile selection/creation into the Import Map-the-columns step for all roles (proposal first) (2026-12-03)
+
+**Prompt (verbatim):**
+Refactor the Source Profile UI flow and permissions so source profiles are selected and created directly inside the Import column-mapping step by both Admins and regular users (Reps and Managers), instead of under Admin -> Mappings: (1) Permissions update in BD_BACKEND/app/core/permissions.py, BD_BACKEND/app/imports/, tests/test_permission_matrix.py: allow Rep, Manager and Admin to create, edit/save mappings on, and use source profiles (updating the D-104 Admin-only restriction); keep industry and state manual mappings Admin-only and update the matrix and M2 import permission tests. (2) Remove the Source profile tab from Admin -> Mappings (BD_FRONTEND/src/components/admin/). (3) In the Map the columns step (BD_FRONTEND/src/components/import/), add a Source profile bar above the mapping table: matched-profile suggestion badge (e.g. Alphaleo BD sheet - 100% match), a dropdown of existing profiles (or No profile (built-in column names)) that applies saved mappings immediately, and a + Create new source profile inline action (Name + Layout label, option to save current mappings) usable by all roles; streamline the preceding Source profile and country step (keep Default country with upload/worksheet selection). Follow CLAUDE.md: inspect the listed files first, note affected M2 backend/frontend tests, propose the exact UI flow, permission changes and file list, and wait for explicit approval before editing. Update docs/plan.md, FILE_STRUCTURE.md, filedescription.md and USERPROMPT.md once approved and implemented.
+
+**Status:** Completed
+
+**Summary:**
+- Inspected permissions, imports API/services, matrix test and the import/admin frontend; wrote a proposal (no code changed).
+- Waiting for approval of the flow, permission split and file list.
+
+**Status update:** Needs input (2026-12-03)
+
+**Follow-up (2026-12-03): approved.** Implemented with my recommended defaults for the three open questions (the user replied only "approved"): rename/deactivate stays admin-only, SourceProfilesAdmin kept as an admin-only Manage profiles toggle in the profile bar, new permission MANAGE_IMPORT_PROFILES (all roles, D-114).
+
+**Summary (final):**
+- Backend: new MANAGE_IMPORT_PROFILES (all roles) guards /source-profiles list/create/read/remove-columns and save-as-default; PATCH and reference-mappings stay admin-only. Frontend: new ProfileBar above the mapping table, ProfileStep removed, Mappings admin page shows manual mappings only. Tests, plan.md, Q-A.md (D-114), FILE_STRUCTURE.md, filedescription.md updated.
+- Not run here: pytest, ruff, vitest, openapi/client regeneration (sandbox cannot reach the venv; vitest native binding is broken). tsc was clean.
+
+**Status update:** Completed (2026-12-03), pending the user running make check and regenerating openapi.json and the client
+
+## T-242: Clean up Source Profile card layout in the Map-the-columns step (proposal first) (2026-12-03)
+
+**Prompt (verbatim):**
+Clean up the Source Profile UI layout on the Import column-mapping step (BD_FRONTEND/src/components/import/) to remove the duplicate New source profile form and fix the button alignment: (1) When Manage profiles is expanded, show only the profiles management table (Rename, Activate/Deactivate, Edit), not the embedded New source profile card, because + Create new source profile already creates profiles; make Create and Manage mutually exclusive (or a modal/drawer/tabbed toggle) so both never stack and push the table off-screen. (2) Align the Source profile dropdown, Default country input, + Create new source profile button and Manage profiles button on one clean horizontal row/grid with uniform height and spacing; keep the 100% match banner compact at the top of the card. Follow CLAUDE.md: inspect first, propose the exact layout fix and file list, wait for explicit approval before editing; update affected Vitest tests and USERPROMPT.md once implemented. Also: manage, deactivate and delete can be done only by admin, not rep.
+
+**Status:** Completed
+
+**Summary:**
+- Inspected ProfileBar, SourceProfilesAdmin and related CSS; wrote a layout proposal (no code changed). Waiting for approval; one open question on delete.
+
+**Status update:** Needs input (2026-12-03)
+
+**Follow-up (2026-12-03): approved.** Delete was not answered, so profiles stay deactivate-only (no delete route).
+
+**Summary (final):**
+- ProfileBar: compact match banner, one aligned grid row (dropdown, country, Create, admin-only Manage, Update), one scrollable panel (Create or Manage, never both). SourceProfilesAdmin gets showCreate (false in the bar). CSS, import-mapping and import-source-profiles tests, filedescription.md updated.
+- tsc and eslint clean; Vitest could not run locally (broken native binding); frontend image rebuilt and running.
+
+**Status update:** Completed (2026-12-03)

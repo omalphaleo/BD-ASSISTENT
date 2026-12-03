@@ -19,6 +19,7 @@ import {
   uploadImportFileImportsUploadPost,
 } from "@/lib/api/sdk.gen";
 import type { DuplicateFileResponse, UploadResponse } from "@/lib/api/types.gen";
+import { formatDateTimeIST } from "@/lib/datetime";
 import { errorMessage } from "@/lib/import/errors";
 
 const ACCEPTED_FILE_TYPES = ".csv,.xlsx";
@@ -34,9 +35,9 @@ type Step =
   | { kind: "worksheet"; upload: UploadResponse }
   | { kind: "ready"; upload: UploadResponse };
 
-/** Formats an ISO timestamp for the duplicate warning (the user's locale and time zone). */
+/** Formats an ISO timestamp for the duplicate warning in IST. */
 function formatWhen(iso: string): string {
-  return new Date(iso).toLocaleString();
+  return formatDateTimeIST(iso);
 }
 
 /**

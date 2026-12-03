@@ -539,7 +539,7 @@ export const putMappingImportsImportIdMappingPut = <ThrowOnError extends boolean
 /**
  * Save As Profile Default
  *
- * Save the import's mapping as the defaults of a source profile (admins only).
+ * Save the import's mapping as the defaults of a source profile (any BD user, D-114).
  */
 export const saveAsProfileDefaultImportsImportIdMappingSaveAsDefaultPost = <ThrowOnError extends boolean = false>(options: Options<SaveAsProfileDefaultImportsImportIdMappingSaveAsDefaultPostData, ThrowOnError>): RequestResult<SaveAsProfileDefaultImportsImportIdMappingSaveAsDefaultPostResponses, SaveAsProfileDefaultImportsImportIdMappingSaveAsDefaultPostErrors, ThrowOnError> => (options.client ?? client).post<SaveAsProfileDefaultImportsImportIdMappingSaveAsDefaultPostResponses, SaveAsProfileDefaultImportsImportIdMappingSaveAsDefaultPostErrors, ThrowOnError>({
     url: '/imports/{import_id}/mapping/save-as-default',

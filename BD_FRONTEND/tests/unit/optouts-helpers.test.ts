@@ -21,8 +21,8 @@ describe("sourceLabel", () => {
 });
 
 describe("formatDate", () => {
-  it("shows the UTC calendar date of a timestamp", () => {
-    expect(formatDate("2026-11-27T23:30:00Z")).toBe("2026-11-27");
+  it("shows the IST calendar date of a timestamp", () => {
+    expect(formatDate("2026-11-27T23:30:00Z")).toBe("2026-11-28");
   });
 
   it("shows a dash for a missing or unreadable value", () => {

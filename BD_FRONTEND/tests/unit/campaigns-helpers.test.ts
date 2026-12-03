@@ -75,10 +75,12 @@ describe("drafting state", () => {
 });
 
 describe("describeSequenceTiming", () => {
-  it("reads the stored business days (D-082)", () => {
+  it("reads the stored follow-up offsets (D-082)", () => {
     expect(
       describeSequenceTiming({ follow_up_1_business_day: 3, follow_up_2_business_day: 7 }),
-    ).toBe("First email, follow-up 1 on business day 3, follow-up 2 on business day 7");
+    ).toBe(
+      "First email, follow-up 1 after 3 calendar days, follow-up 2 after 7 calendar days (next Monday if weekend)",
+    );
   });
 
   it("falls back to a generic sentence when the config has no days", () => {
@@ -87,8 +89,8 @@ describe("describeSequenceTiming", () => {
 });
 
 describe("dates", () => {
-  it("formats timestamps as a UTC date and shows a dash for nothing or nonsense", () => {
-    expect(formatDate("2026-11-29T23:30:00Z")).toBe("2026-11-29");
+  it("formats timestamps as an IST date and shows a dash for nothing or nonsense", () => {
+    expect(formatDate("2026-11-29T23:30:00Z")).toBe("2026-11-30");
     expect(formatDate(null)).toBe("—");
     expect(formatDate("not a date")).toBe("—");
   });

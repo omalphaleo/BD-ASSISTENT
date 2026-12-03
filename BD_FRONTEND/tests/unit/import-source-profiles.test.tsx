@@ -111,6 +111,14 @@ describe("SourceProfilesAdmin", () => {
     );
   });
 
+  it("showCreate=false renders the table without the New source profile card", async () => {
+    render(<SourceProfilesAdmin showCreate={false} />);
+    await screen.findByText("Apollo EU");
+
+    expect(screen.queryByText("New source profile")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Create profile" })).toBeNull();
+  });
+
   it("deactivating shows the server's warning and does not block", async () => {
     mocks.edit.mockResolvedValue({
       data: detail({ is_active: false, warnings: ["2 imports in progress use this profile."] }),

@@ -56,7 +56,8 @@ class Permission(enum.StrEnum):
     FIX_QUARANTINE = "fix_quarantine"
     DISCARD_QUARANTINE = "discard_quarantine"  # rep: importer only (object-level, planned)
     SET_LEAD_STATUS_FLAG = "set_lead_status_flag"
-    MANAGE_SOURCE_PROFILES = "manage_source_profiles"  # also industry / state mappings
+    MANAGE_SOURCE_PROFILES = "manage_source_profiles"  # admin: rename/deactivate, industry/state
+    MANAGE_IMPORT_PROFILES = "manage_import_profiles"  # all roles: create/use/save profile mappings
     REVIEW_DUPLICATES = "review_duplicates"
     EXPORT_CSV = "export_csv"  # within the caller's own visibility (object-level, planned)
     DOWNLOAD_IMPORT_FILES = "download_import_files"  # rep: importer only (object-level)
@@ -104,7 +105,8 @@ PERMISSION_ROLES: dict[Permission, frozenset[UserRole]] = {
     Permission.FIX_QUARANTINE: _ALL_ROLES,
     Permission.DISCARD_QUARANTINE: _ALL_ROLES,
     Permission.SET_LEAD_STATUS_FLAG: _ALL_ROLES,  # D-101
-    Permission.MANAGE_SOURCE_PROFILES: _ADMIN_ONLY,  # D-104
+    Permission.MANAGE_SOURCE_PROFILES: _ADMIN_ONLY,  # D-104: rename/deactivate, industry/state
+    Permission.MANAGE_IMPORT_PROFILES: _ALL_ROLES,  # D-114 supersedes D-104 for profiles
     Permission.REVIEW_DUPLICATES: _MANAGER_UP,
     Permission.EXPORT_CSV: _ALL_ROLES,  # D-087
     Permission.DOWNLOAD_IMPORT_FILES: _ALL_ROLES,  # D-111

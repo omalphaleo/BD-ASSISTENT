@@ -1,10 +1,10 @@
 """Tests of the send calendar: zones, sending window, business days and follow-up dates (M5-A3).
 
 Needed because every send must land inside Monday to Friday office hours in the prospect's zone
-(D-014, D-083) and follow-ups are due on business day 3 and 7 (D-082); daylight-saving bugs would
-mean emails at night or on the wrong day. The calendar is pure date logic, so these tests need no
-database. All instants are synthetic; expected UTC values are worked out from each zone's offset
-in the comment beside it.
+(D-014, D-083) and follow-ups are due 3 and 7 calendar days after step 1 with weekend targets
+rolled forward to Monday (D-082); daylight-saving bugs would mean emails at night or on the wrong
+day. The calendar is pure date logic, so these tests need no database. All instants are synthetic;
+expected UTC values are worked out from each zone's offset in the comment beside it.
 """
 
 from datetime import UTC, date, datetime, time
@@ -14,7 +14,7 @@ import pytest
 
 from app.outreach import calendar
 from app.outreach.calendar import ZoneSource
-from app.outreach.settings import FIRST_FOLLOW_UP_BUSINESS_DAY
+from app.outreach.settings import MIN_FOLLOW_UP_BUSINESS_GAP
 
 KOLKATA = ZoneInfo("Asia/Kolkata")  # UTC+05:30, no daylight saving
 NEW_YORK = ZoneInfo("America/New_York")  # UTC-05:00 in winter, UTC-04:00 in summer
@@ -128,9 +128,30 @@ def test_weekdays_are_business_days_and_weekends_are_not() -> None:
     assert flags == [True, True, True, True, True, False, False]
 
 
-def test_step_two_matches_the_settings_follow_up_constant() -> None:
-    """The calendar's step 2 offset equals the one the settings conflict warning uses."""
-    assert calendar.FOLLOW_UP_BUSINESS_DAYS[2] == FIRST_FOLLOW_UP_BUSINESS_DAY
+def test_calendar_days_roll_weekend_targets_forward_to_monday() -> None:
+    """+3 and +7 calendar days count weekends, rolling Sat/Sun targets forward to Monday."""
+    assert calendar.add_calendar_days_skip_weekend(date(2026, 12, 7), 3) == date(2026, 12, 10)
+    assert calendar.add_calendar_days_skip_weekend(date(2026, 12, 7), 7) == date(2026, 12, 14)
+    # Wednesday +3 = Saturday -> Monday; Thursday +3 = Sunday -> Monday; Friday +3 = Monday
+    assert calendar.add_calendar_days_skip_weekend(date(2026, 12, 2), 3) == date(2026, 12, 7)
+    assert calendar.add_calendar_days_skip_weekend(date(2026, 12, 3), 3) == date(2026, 12, 7)
+    assert calendar.add_calendar_days_skip_weekend(date(2026, 12, 4), 3) == date(2026, 12, 7)
+    assert calendar.add_calendar_days_skip_weekend(date(2026, 12, 4), 7) == date(2026, 12, 11)
+    assert calendar.add_calendar_days_skip_weekend(date(2026, 12, 5), 0) == date(2026, 12, 7)
+
+
+def test_negative_calendar_days_are_refused() -> None:
+    """A negative calendar-day offset raises ValueError."""
+    with pytest.raises(ValueError):
+        calendar.add_calendar_days_skip_weekend(date(2026, 12, 7), -1)
+
+
+def test_min_follow_up_gap_matches_friday_to_monday_business_days() -> None:
+    """Friday step 1 -> Monday step 2 is 1 business day, matching the settings conflict guard."""
+    assert MIN_FOLLOW_UP_BUSINESS_GAP == 1
+    assert calendar.add_business_days(date(2026, 12, 4), MIN_FOLLOW_UP_BUSINESS_GAP) == date(
+        2026, 12, 7
+    )
 
 
 # --- Window text ---
@@ -262,17 +283,23 @@ def test_a_day_with_no_window_is_skipped() -> None:
 # --- follow_up_due (decision 4) ---
 
 
-def test_follow_ups_are_due_at_the_window_start_on_business_day_three_and_seven() -> None:
-    """Step 1 on Mon 7 Dec 2026 10:30 IST: step 2 Thu 10 Dec 09:00 IST, step 3 Wed 16 Dec 09:00."""
+def test_follow_ups_are_due_at_the_window_start_three_and_seven_calendar_days_later() -> None:
+    """Step 1 on Mon 7 Dec 2026 10:30 IST: step 2 Thu 10 Dec 09:00 IST, step 3 Mon 14 Dec 09:00."""
     sent = utc(2026, 12, 7, 5, 0)
     assert calendar.follow_up_due(sent, 2, KOLKATA, START) == utc(2026, 12, 10, 3, 30)
-    assert calendar.follow_up_due(sent, 3, KOLKATA, START) == utc(2026, 12, 16, 3, 30)
+    assert calendar.follow_up_due(sent, 3, KOLKATA, START) == utc(2026, 12, 14, 3, 30)
 
 
-def test_follow_ups_after_a_friday_send_skip_the_weekend() -> None:
-    """Step 1 on Fri 4 Dec 16:30 IST: step 2 is Wed 9 Dec 09:00 IST (03:30Z)."""
-    due = calendar.follow_up_due(utc(2026, 12, 4, 11, 0), 2, KOLKATA, START)
-    assert due == utc(2026, 12, 9, 3, 30)
+def test_follow_ups_after_a_thursday_or_friday_send_roll_weekends_to_monday() -> None:
+    """Thu 3 Dec (+3 = Sun) and Fri 4 Dec (+3 = Mon) both land on Mon 7 Dec 09:00 IST."""
+    thu_due_2 = calendar.follow_up_due(utc(2026, 12, 3, 5, 0), 2, KOLKATA, START)
+    thu_due_3 = calendar.follow_up_due(utc(2026, 12, 3, 5, 0), 3, KOLKATA, START)
+    fri_due_2 = calendar.follow_up_due(utc(2026, 12, 4, 11, 0), 2, KOLKATA, START)
+    fri_due_3 = calendar.follow_up_due(utc(2026, 12, 4, 11, 0), 3, KOLKATA, START)
+    assert thu_due_2 == utc(2026, 12, 7, 3, 30)
+    assert thu_due_3 == utc(2026, 12, 10, 3, 30)
+    assert fri_due_2 == utc(2026, 12, 7, 3, 30)
+    assert fri_due_3 == utc(2026, 12, 11, 3, 30)
 
 
 def test_the_count_starts_from_the_leads_local_date() -> None:
@@ -282,15 +309,15 @@ def test_the_count_starts_from_the_leads_local_date() -> None:
 
 
 def test_follow_up_dates_follow_the_daylight_saving_shift() -> None:
-    """Step 1 on Fri 6 Mar 2026 (EST): step 2 is Wed 11 Mar and step 3 Tue 17 Mar, both 13:00Z."""
+    """Step 1 on Fri 6 Mar 2026 (EST): step 2 is Mon 9 Mar and step 3 Fri 13 Mar, both 13:00Z."""
     sent = utc(2026, 3, 6, 15, 0)
-    assert calendar.follow_up_due(sent, 2, NEW_YORK, START) == utc(2026, 3, 11, 13, 0)
-    assert calendar.follow_up_due(sent, 3, NEW_YORK, START) == utc(2026, 3, 17, 13, 0)
+    assert calendar.follow_up_due(sent, 2, NEW_YORK, START) == utc(2026, 3, 9, 13, 0)
+    assert calendar.follow_up_due(sent, 3, NEW_YORK, START) == utc(2026, 3, 13, 13, 0)
 
 
 def test_a_window_start_inside_a_gap_gives_the_first_instant_that_exists() -> None:
     """Due on Fri 27 Mar 2026 in Israel with a 02:30 start (skipped): due at 00:00Z."""
-    sent = utc(2026, 3, 24, 8, 0)  # Tuesday; +3 business days is that Friday
+    sent = utc(2026, 3, 24, 8, 0)  # Tuesday; +3 calendar days is that Friday
     assert calendar.follow_up_due(sent, 2, JERUSALEM, time(2, 30)) == utc(2026, 3, 27, 0, 0)
 
 

@@ -25,7 +25,7 @@ DEFAULT_VALUES: dict[str, object] = {
     "mailbox_daily_cap": 30,
     "mailbox_hourly_cap": 8,
     "person_contact_limit": 3,
-    "min_gap_business_days": 2,
+    "min_gap_business_days": 1,
     "company_daily_cap": 2,
     "cooling_off_days": 90,
     "window_start": "09:00",
@@ -166,7 +166,7 @@ def test_boundary_values_are_accepted(db_session: Session) -> None:
     ("changes", "warning"),
     [
         ({"person_contact_limit": 2}, "contact_limit_below_sequence_length"),
-        ({"min_gap_business_days": 4}, "min_gap_exceeds_follow_up_spacing"),
+        ({"min_gap_business_days": 2}, "min_gap_exceeds_follow_up_spacing"),
     ],
 )
 def test_conflicting_values_need_confirmation(

@@ -1,8 +1,9 @@
-"""Source profile admin routes under /source-profiles (M2-A6).
+"""Source profile routes under /source-profiles (M2-A6, D-114).
 
-Needed so admins can list, create, edit, deactivate and trim the saved mapping of source
-profiles from the admin page. Every route requires MANAGE_SOURCE_PROFILES (admins only, D-049,
-D-104). Thin handlers: the rules (case-insensitive unique names, warnings, audit) are in
+Needed so any BD user can list, create and trim the saved mapping of source profiles from the
+import mapping step (MANAGE_IMPORT_PROFILES, all roles; D-114 supersedes D-104 here). Renaming,
+relabelling and deactivating a shared profile stays admin-only (MANAGE_SOURCE_PROFILES, D-049).
+Thin handlers: the rules (case-insensitive unique names, warnings, audit) are in
 imports.profiles. Profiles are never deleted; the uploader's picker lives in imports.mapping_api.
 """
 
@@ -51,6 +52,7 @@ ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
 }
 
 Db = Annotated[Session, Depends(get_session)]
+ProfileUser = Annotated[User, Depends(require_permission(Permission.MANAGE_IMPORT_PROFILES))]
 ProfileAdmin = Annotated[User, Depends(require_permission(Permission.MANAGE_SOURCE_PROFILES))]
 
 
@@ -92,7 +94,7 @@ def _detail(
 
 
 @router.get("", response_model=list[SourceProfileResponse])
-def list_source_profiles(_actor: ProfileAdmin, db: Db) -> Any:
+def list_source_profiles(_actor: ProfileUser, db: Db) -> Any:
     """Every source profile, active and inactive."""
     return [_summary(profile) for profile in list_profiles(db)]
 
@@ -104,7 +106,7 @@ def list_source_profiles(_actor: ProfileAdmin, db: Db) -> Any:
     responses=ERROR_RESPONSES,
 )
 def create_source_profile(
-    body: CreateSourceProfileRequest, request: Request, actor: ProfileAdmin, db: Db
+    body: CreateSourceProfileRequest, request: Request, actor: ProfileUser, db: Db
 ) -> Any:
     """Create an active profile with no saved mapping."""
     try:
@@ -117,7 +119,7 @@ def create_source_profile(
 
 
 @router.get("/{profile_id}", response_model=SourceProfileDetailResponse, responses=ERROR_RESPONSES)
-def read_source_profile(profile_id: uuid.UUID, _actor: ProfileAdmin, db: Db) -> Any:
+def read_source_profile(profile_id: uuid.UUID, _actor: ProfileUser, db: Db) -> Any:
     """One profile with its saved header -> field map."""
     try:
         return _detail(get_profile(db, profile_id))
@@ -160,7 +162,7 @@ def remove_source_profile_columns(
     profile_id: uuid.UUID,
     body: RemoveProfileColumnsRequest,
     request: Request,
-    actor: ProfileAdmin,
+    actor: ProfileUser,
     db: Db,
 ) -> Any:
     """Forget saved header mappings of a profile."""

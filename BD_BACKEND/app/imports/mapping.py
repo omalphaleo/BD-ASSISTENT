@@ -516,7 +516,7 @@ def save_mapping_as_default(
 ) -> SourceProfile:
     """Merge the import's saved mapping into a profile's defaults for later files; commits.
 
-    Only the caller's permission (MANAGE_SOURCE_PROFILES, admins, D-049) is checked by the
+    Only the caller's permission (MANAGE_IMPORT_PROFILES, all roles, D-114) is checked by the
     route. Columns with no header cannot be remembered (a header is the key, D-040) and are
     skipped. Existing defaults for other headers, and the profile's formats, are kept.
 

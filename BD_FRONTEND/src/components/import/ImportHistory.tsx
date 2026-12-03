@@ -14,6 +14,7 @@ import { useEffect, useState } from "react";
 import "@/lib/api-client";
 import { listImportsImportsGet } from "@/lib/api/sdk.gen";
 import type { ImportHistoryItem, ImportStatus } from "@/lib/api/types.gen";
+import { formatDateTimeIST } from "@/lib/datetime";
 import { errorMessage } from "@/lib/import/errors";
 import { statusText } from "@/lib/import/progress";
 
@@ -92,7 +93,7 @@ export default function ImportHistory({ refreshKey = 0 }: Readonly<{ refreshKey?
                     <Link href={`/leads/import/${item.id}`}>{item.filename}</Link>
                     {item.worksheet && <div className="muted">Sheet: {item.worksheet}</div>}
                   </td>
-                  <td>{new Date(item.created_at).toLocaleString()}</td>
+                  <td>{formatDateTimeIST(item.created_at)}</td>
                   <td>{summary(item)}</td>
                   <td>
                     <span className={badgeClass(item.status)}>{statusText(item.status)}</span>

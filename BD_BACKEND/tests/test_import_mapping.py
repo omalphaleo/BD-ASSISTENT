@@ -375,16 +375,16 @@ def test_admin_saves_the_mapping_as_profile_defaults_and_the_next_file_uses_them
     assert suggested[3]["target_field"] == "department"
 
 
-def test_reps_cannot_save_profile_defaults(
+def test_reps_can_save_profile_defaults(
     rep_client: TestClient, db_session: Session, apollo_import: uuid.UUID
 ) -> None:
-    """Saving defaults needs MANAGE_SOURCE_PROFILES (admins): a rep gets 403."""
+    """D-114: saving defaults needs MANAGE_IMPORT_PROFILES (all roles); a rep is not 403."""
     profile = _add_profile(db_session, "P", {})
     response = rep_client.post(
         f"/imports/{apollo_import}/mapping/save-as-default",
         json={"source_profile_id": str(profile.id)},
     )
-    assert response.status_code == 403
+    assert response.status_code != 403
 
 
 def test_save_as_default_needs_a_saved_mapping(

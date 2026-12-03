@@ -54,6 +54,7 @@ EXPECTED_MATRIX: dict[str, set[str]] = {
     "discard_quarantine": ALL,
     "set_lead_status_flag": ALL,
     "manage_source_profiles": {ADMIN},
+    "manage_import_profiles": ALL,  # D-114
     "review_duplicates": {MANAGER, ADMIN},
     "export_csv": ALL,
     "download_import_files": ALL,
@@ -105,7 +106,7 @@ M1_TO_M3_REAL_ROUTES = {
     ("PUT", "/imports/{import_id}/profile"): "import_leads",
     ("GET", "/imports/{import_id}/mapping"): "import_leads",
     ("PUT", "/imports/{import_id}/mapping"): "import_leads",
-    ("POST", "/imports/{import_id}/mapping/save-as-default"): "manage_source_profiles",
+    ("POST", "/imports/{import_id}/mapping/save-as-default"): "manage_import_profiles",
     ("GET", "/imports/{import_id}/preview"): "import_leads",
     ("GET", "/imports/{import_id}/estimate"): "import_leads",
     # M2-A3: start the background import and read its progress.
@@ -125,12 +126,12 @@ M1_TO_M3_REAL_ROUTES = {
     ("GET", "/imports/{import_id}/download/failed-rows.csv"): "download_import_files",
     ("GET", "/imports/{import_id}/download/changes.csv"): "download_import_files",
     ("GET", "/imports/{import_id}/download/rows.csv"): "download_import_files",
-    # M2-A6: source profile admin (admins only, D-049, D-104).
-    ("GET", "/source-profiles"): "manage_source_profiles",
-    ("POST", "/source-profiles"): "manage_source_profiles",
-    ("GET", "/source-profiles/{profile_id}"): "manage_source_profiles",
+    # M2-A6 / D-114: every role lists, creates and trims profiles; rename/deactivate is admin-only.
+    ("GET", "/source-profiles"): "manage_import_profiles",
+    ("POST", "/source-profiles"): "manage_import_profiles",
+    ("GET", "/source-profiles/{profile_id}"): "manage_import_profiles",
     ("PATCH", "/source-profiles/{profile_id}"): "manage_source_profiles",
-    ("POST", "/source-profiles/{profile_id}/remove-columns"): "manage_source_profiles",
+    ("POST", "/source-profiles/{profile_id}/remove-columns"): "manage_import_profiles",
     # M2-B2: quarantine endpoints. Any BD user may list, fix and release (D-107); discard is
     # further limited to the importer, a manager or an admin inside leads.quarantine
     # (tests/test_leads_quarantine.py), which this role matrix does not model.

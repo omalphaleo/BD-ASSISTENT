@@ -100,7 +100,7 @@ describe("CampaignWizard", () => {
     expect(screen.getByText("Opted out")).toBeInTheDocument();
     expect(screen.getByText("Cooling off after a recent contact")).toBeInTheDocument();
     expect(screen.getByText(/Your own mailbox/)).toBeInTheDocument();
-    expect(screen.getByText(/business day 3, follow-up 2 on business day 7/)).toBeInTheDocument();
+    expect(screen.getByText(/after 3 calendar days, follow-up 2 after 7 calendar days/)).toBeInTheDocument();
     expect(screen.getByText(/planned: the completion estimate arrives with sending/)).toBeInTheDocument();
   });
 

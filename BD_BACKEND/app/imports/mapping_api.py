@@ -82,7 +82,7 @@ ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
 
 Db = Annotated[Session, Depends(get_session)]
 Importer = Annotated[User, Depends(require_permission(Permission.IMPORT_LEADS))]
-ProfileAdmin = Annotated[User, Depends(require_permission(Permission.MANAGE_SOURCE_PROFILES))]
+ProfileUser = Annotated[User, Depends(require_permission(Permission.MANAGE_IMPORT_PROFILES))]
 Storage = Annotated[FileStorage, Depends(get_file_storage)]
 
 
@@ -225,9 +225,9 @@ def put_mapping(
     responses=ERROR_RESPONSES,
 )
 def save_as_profile_default(
-    import_id: uuid.UUID, body: SaveDefaultRequest, request: Request, actor: ProfileAdmin, db: Db
+    import_id: uuid.UUID, body: SaveDefaultRequest, request: Request, actor: ProfileUser, db: Db
 ) -> Any:
-    """Save the import's mapping as the defaults of a source profile (admins only)."""
+    """Save the import's mapping as the defaults of a source profile (any BD user, D-114)."""
     try:
         profile = save_mapping_as_default(
             db, actor, import_id, body.source_profile_id, ip_address=_client_ip(request)

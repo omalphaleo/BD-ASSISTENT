@@ -98,12 +98,10 @@ export function parseLimit(text: string): LimitInput {
   return value > 0 ? { kind: "value", value } : { kind: "invalid" };
 }
 
-/** Formats a server timestamp as "YYYY-MM-DD HH:MM UTC", or a dash when missing or invalid. */
+import { formatDateTimeIST } from "@/lib/datetime";
+/** Formats a server timestamp as "YYYY-MM-DD HH:MM IST", or a dash when missing or invalid. */
 export function formatDateTime(iso: string | null | undefined): string {
-  if (!iso) return "—";
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "—";
-  return `${date.toISOString().slice(0, 16).replace("T", " ")} UTC`;
+  return formatDateTimeIST(iso);
 }
 
 /** Shows one value of a version snapshot as readable text (snapshots hold mixed JSON). */

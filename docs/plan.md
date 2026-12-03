@@ -117,7 +117,8 @@ All checks are enforced server-side in a central permission layer (`core.permiss
 | Quarantine fix / release | ✔ | ✔ | ✔ |
 | Quarantine discard | importer only | ✔ | ✔ |
 | Set Qualified / Handed Off on any lead (logged) | ✔ (D-101) | ✔ | ✔ |
-| Create / edit source profiles and industry / state mappings | ✖ | ✖ | ✔ (D-104) |
+| Create source profiles and save mappings into them (import mapping step) | ✔ (D-114) | ✔ | ✔ |
+| Rename / deactivate source profiles; edit industry / state mappings | ✖ | ✖ | ✔ (D-104, D-114) |
 | Duplicate review (merge / not-a-duplicate) | ✖ | ✔ | ✔ |
 | Remove opt-out (reason required) | ✖ | ✔ | ✔ |
 | Erase person | ✖ | ✖ | ✔ (D-099) |
@@ -483,21 +484,21 @@ Rules:
 
 ### 11.2 Scheduling rules (defaults from brief) `[AGREED]`
 - Max 3 emails per person per 30 days
-- Min 2 business days between emails to the same person
+- Min 1 business day between emails to the same person (updated from 2 in T-239 so Friday step 1 sends reach Monday follow-up 1 without deferral)
 - 90-day cooling-off before a new campaign to the same person
 - Max 2 people per company per day
 - Max 30 per mailbox per day; max 8 per mailbox per rolling hour (defaults; the admin raises them gradually, D-083)
 - Mon–Fri, 09:00–17:00 in the prospect's time zone, falling back to the rep's time zone when location is unknown; no holiday calendar (D-014, D-083)
-- Step 1 on day 0; step 2 on business day 3; step 3 on business day 7, counted from the first email (D-082)
+- Step 1 on day 0; step 2 after 3 calendar days; step 3 after 7 calendar days, counted from the first email and rolling Saturday/Sunday targets forward to Monday (D-082, updated T-239)
 - When a cap is reached, due follow-ups go before new first emails, then oldest first (D-082). The 90-day cooling-off applies to entering a new campaign, not to follow-ups
 - All three emails of a sequence are drafted at campaign start and reviewed together (D-090). Pausing requires an explicit resume (D-015)
 - Retries after technical failures at 30 min, 4 h, 20 h, then Failed (notify rep)
 
 Limits are global admin settings with no per-campaign override in the MVP. Saving conflicting settings (for example a sequence longer than the contact limit) shows a warning and asks for confirmation. Opt-outs are always enforced, whatever the settings (D-083). `[AGREED]`
 
-**Settled by Q-A:** time-zone fallback is the rep's; there is no holiday calendar; follow-ups count toward the 3-per-30-days limit and the 90-day cooling-off applies only to entering a new campaign (D-082, D-083). Time zone is derived from the lead's city, state and country, with a default country set per import (D-078). "Business day 3" counts from step 1's actual send date `[ASSUMPTION]`.
+**Settled by Q-A:** time-zone fallback is the rep's; there is no holiday calendar; follow-ups count toward the 3-per-30-days limit and the 90-day cooling-off applies only to entering a new campaign (D-082, D-083). Time zone is derived from the lead's city, state and country, with a default country set per import (D-078). Follow-up offsets (+3 and +7 calendar days, rolling weekend targets forward to Monday) count from step 1's actual send date `[ASSUMPTION]` (updated T-239).
 
-**Volume target `[UNRESOLVED]`:** BD wants about 800–1,000 emails per day per mailbox and a full campaign, follow-ups included, within one week (D-029). With the default sequence the last follow-up goes out about 9 calendar days after step 1, so the one-week target cannot be met, and the completion estimate must say so. The 800–1,000 per day figure needs validation against Microsoft 365 tenant policy and cold-email deliverability practice before it becomes a requirement. Defaults stay at 30 per day and 8 per hour.
+**Volume target `[UNRESOLVED]`:** BD wants about 800–1,000 emails per day per mailbox and a full campaign, follow-ups included, within one week (D-029). Under T-239 (+3/+7 calendar days, weekend rollover to Monday), a single-day batch finishes in 7 calendar days (`sequence_calendar_days == 7`), while multi-day send batches warn via `target_not_met` or `one_week_target_unreachable` when exceeding 7 days. The 800–1,000 per day figure needs validation against Microsoft 365 tenant policy and cold-email deliverability practice before it becomes a requirement. Defaults stay at 30 per day and 8 per hour.
 
 ### 11.3 Safety mechanisms
 - `outreach_messages` is the only outgoing queue. `[AGREED]`
@@ -947,7 +948,8 @@ All checks are enforced server-side in a central permission layer (`core.permiss
 | Quarantine fix / release | ✔ | ✔ | ✔ |
 | Quarantine discard | importer only | ✔ | ✔ |
 | Set Qualified / Handed Off on any lead (logged) | ✔ (D-101) | ✔ | ✔ |
-| Create / edit source profiles and industry / state mappings | ✖ | ✖ | ✔ (D-104) |
+| Create source profiles and save mappings into them (import mapping step) | ✔ (D-114) | ✔ | ✔ |
+| Rename / deactivate source profiles; edit industry / state mappings | ✖ | ✖ | ✔ (D-104, D-114) |
 | Duplicate review (merge / not-a-duplicate) | ✖ | ✔ | ✔ |
 | Remove opt-out (reason required) | ✖ | ✔ | ✔ |
 | Erase person | ✖ | ✖ | ✔ (D-099) |
@@ -1313,21 +1315,21 @@ Rules:
 
 ### 11.2 Scheduling rules (defaults from brief) `[AGREED]`
 - Max 3 emails per person per 30 days
-- Min 2 business days between emails to the same person
+- Min 1 business day between emails to the same person (updated from 2 in T-239 so Friday step 1 sends reach Monday follow-up 1 without deferral)
 - 90-day cooling-off before a new campaign to the same person
 - Max 2 people per company per day
 - Max 30 per mailbox per day; max 8 per mailbox per rolling hour (defaults; the admin raises them gradually, D-083)
 - Mon–Fri, 09:00–17:00 in the prospect's time zone, falling back to the rep's time zone when location is unknown; no holiday calendar (D-014, D-083)
-- Step 1 on day 0; step 2 on business day 3; step 3 on business day 7, counted from the first email (D-082)
+- Step 1 on day 0; step 2 after 3 calendar days; step 3 after 7 calendar days, counted from the first email and rolling Saturday/Sunday targets forward to Monday (D-082, updated T-239)
 - When a cap is reached, due follow-ups go before new first emails, then oldest first (D-082). The 90-day cooling-off applies to entering a new campaign, not to follow-ups
 - All three emails of a sequence are drafted at campaign start and reviewed together (D-090). Pausing requires an explicit resume (D-015)
 - Retries after technical failures at 30 min, 4 h, 20 h, then Failed (notify rep)
 
 Limits are global admin settings with no per-campaign override in the MVP. Saving conflicting settings (for example a sequence longer than the contact limit) shows a warning and asks for confirmation. Opt-outs are always enforced, whatever the settings (D-083). `[AGREED]`
 
-**Settled by Q-A:** time-zone fallback is the rep's; there is no holiday calendar; follow-ups count toward the 3-per-30-days limit and the 90-day cooling-off applies only to entering a new campaign (D-082, D-083). Time zone is derived from the lead's city, state and country, with a default country set per import (D-078). "Business day 3" counts from step 1's actual send date `[ASSUMPTION]`.
+**Settled by Q-A:** time-zone fallback is the rep's; there is no holiday calendar; follow-ups count toward the 3-per-30-days limit and the 90-day cooling-off applies only to entering a new campaign (D-082, D-083). Time zone is derived from the lead's city, state and country, with a default country set per import (D-078). Follow-up offsets (+3 and +7 calendar days, rolling weekend targets forward to Monday) count from step 1's actual send date `[ASSUMPTION]` (updated T-239).
 
-**Volume target `[UNRESOLVED]`:** BD wants about 800–1,000 emails per day per mailbox and a full campaign, follow-ups included, within one week (D-029). With the default sequence the last follow-up goes out about 9 calendar days after step 1, so the one-week target cannot be met, and the completion estimate must say so. The 800–1,000 per day figure needs validation against Microsoft 365 tenant policy and cold-email deliverability practice before it becomes a requirement. Defaults stay at 30 per day and 8 per hour.
+**Volume target `[UNRESOLVED]`:** BD wants about 800–1,000 emails per day per mailbox and a full campaign, follow-ups included, within one week (D-029). Under T-239 (+3/+7 calendar days, weekend rollover to Monday), a single-day batch finishes in 7 calendar days (`sequence_calendar_days == 7`), while multi-day send batches warn via `target_not_met` or `one_week_target_unreachable` when exceeding 7 days. The 800–1,000 per day figure needs validation against Microsoft 365 tenant policy and cold-email deliverability practice before it becomes a requirement. Defaults stay at 30 per day and 8 per hour.
 
 ### 11.3 Safety mechanisms
 - `outreach_messages` is the only outgoing queue. `[AGREED]`

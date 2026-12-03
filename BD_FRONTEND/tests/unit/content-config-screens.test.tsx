@@ -226,7 +226,7 @@ describe("Voice screen", () => {
     await user.click(screen.getByRole("button", { name: "Show history" }));
 
     expect(await screen.findByText("v2")).toBeInTheDocument();
-    expect(screen.getByText(/2026-11-29 14:02 UTC/)).toBeInTheDocument();
+    expect(screen.getByText(/2026-11-29 19:32 IST/)).toBeInTheDocument();
     expect(screen.getByText("warm")).toBeInTheDocument();
   });
 

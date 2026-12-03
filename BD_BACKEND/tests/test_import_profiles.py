@@ -291,19 +291,20 @@ def test_remove_columns_of_a_profile_with_invalid_defaults_is_refused(
 
 
 @pytest.mark.parametrize("role", [UserRole.REP, UserRole.MANAGER])
-def test_non_admins_cannot_use_any_profile_admin_route(
+def test_non_admins_may_list_create_and_trim_but_not_rename(
     db_session: Session, app: FastAPI, role: UserRole
 ) -> None:
-    """A rep and a manager get 403 on list, create, edit and remove-columns."""
+    """D-114: a rep and a manager can list, create and remove-columns; PATCH is 403."""
     client = _client(db_session, app, make_user(db_session, role=role))
     profile = make_source_profile(db_session)
 
-    assert client.get("/source-profiles").status_code == 403
-    assert client.post("/source-profiles", json={"name": "N", "layout": "x"}).status_code == 403
+    assert client.get("/source-profiles").status_code == 200
+    assert client.post("/source-profiles", json={"name": "N", "layout": "x"}).status_code == 201
     assert client.patch(f"/source-profiles/{profile.id}", json={"name": "Z"}).status_code == 403
+    # An unknown header is refused with 422 (not 403): the caller is allowed in.
     assert (
         client.post(
             f"/source-profiles/{profile.id}/remove-columns", json={"headers": ["a"]}
         ).status_code
-        == 403
+        != 403
     )

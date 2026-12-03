@@ -27,8 +27,8 @@ describe("labels", () => {
 });
 
 describe("formatWhen", () => {
-  it("shows a UTC date and time, and a dash for a missing or invalid value", () => {
-    expect(formatWhen("2031-03-05T09:04:59Z")).toBe("2031-03-05 09:04 UTC");
+  it("shows an IST date and time, and a dash for a missing or invalid value", () => {
+    expect(formatWhen("2031-03-05T09:04:59Z")).toBe("2031-03-05 14:34 IST");
     expect(formatWhen(null)).toBe("—");
     expect(formatWhen("not a date")).toBe("—");
   });

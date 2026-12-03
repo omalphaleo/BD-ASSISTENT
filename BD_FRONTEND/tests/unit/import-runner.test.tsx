@@ -23,14 +23,6 @@ vi.mock("@/lib/auth-context", () => ({
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
 // The runner passes the "Leave without importing" link to each step as `leave`, and the real
 // steps render it in their own action row; these stand-ins render it the same way.
-vi.mock("@/components/import/ProfileStep", () => ({
-  default: ({ onDone, leave }: { onDone: () => void; leave: ReactNode }) => (
-    <div>
-      <button onClick={onDone}>profile step</button>
-      {leave}
-    </div>
-  ),
-}));
 vi.mock("@/components/import/MappingStep", () => ({
   default: ({ onDone, leave }: { onDone: () => void; leave: ReactNode }) => (
     <div>
@@ -74,7 +66,7 @@ describe("ImportRunner", () => {
     mocks.status.mockResolvedValue(importWith("mapping"));
     render(<ImportRunner importId="i" />);
 
-    expect(await screen.findByText("profile step")).toBeInTheDocument();
+    expect(await screen.findByText("mapping step")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Leave without importing" })).toHaveAttribute(
       "href",
       "/leads/import",
@@ -86,7 +78,6 @@ describe("ImportRunner", () => {
     const user = userEvent.setup();
     render(<ImportRunner importId="i" />);
 
-    await user.click(await screen.findByText("profile step"));
     await user.click(await screen.findByText("mapping step"));
     await user.click(await screen.findByText("preview step"));
 
@@ -114,7 +105,7 @@ describe("ImportRunner", () => {
     render(<ImportRunner importId="i" />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Upload the file again");
-    expect(screen.queryByText("profile step")).not.toBeInTheDocument();
+    expect(screen.queryByText("mapping step")).not.toBeInTheDocument();
   });
 
   it("an import that cannot be loaded shows the server's message and a way back", async () => {

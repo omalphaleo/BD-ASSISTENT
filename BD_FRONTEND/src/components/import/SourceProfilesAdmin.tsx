@@ -20,8 +20,12 @@ import { errorMessage } from "@/lib/import/errors";
 
 import SourceProfileDetail from "./SourceProfileDetail";
 
-/** Renders the profile table, the create form and the detail panel of the selected profile. */
-export default function SourceProfilesAdmin() {
+/**
+ * Renders the profile table, the create form and the detail panel of the selected profile.
+ * `showCreate` (default true) hides the create card where another control already creates
+ * profiles (the import mapping step's profile bar, T-242).
+ */
+export default function SourceProfilesAdmin({ showCreate = true }: Readonly<{ showCreate?: boolean }> = {}) {
   const [profiles, setProfiles] = useState<SourceProfileResponse[] | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [name, setName] = useState("");
@@ -73,6 +77,7 @@ export default function SourceProfilesAdmin() {
   return (
     <div>
       {error && <p role="alert">{error}</p>}
+      {showCreate && (
       <form className="card profile-create" onSubmit={(event) => void handleCreate(event)}>
         <h2>New source profile</h2>
         <label className="field">
@@ -87,6 +92,7 @@ export default function SourceProfilesAdmin() {
           {busy ? "Creating…" : "Create profile"}
         </button>
       </form>
+      )}
 
       <h2>Profiles</h2>
       {profiles === null ? (

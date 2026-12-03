@@ -13085,7 +13085,7 @@
     },
     "/imports/{import_id}/mapping/save-as-default": {
       "post": {
-        "description": "Save the import's mapping as the defaults of a source profile (admins only).",
+        "description": "Save the import's mapping as the defaults of a source profile (any BD user, D-114).",
         "operationId": "save_as_profile_default_imports__import_id__mapping_save_as_default_post",
         "parameters": [
           {

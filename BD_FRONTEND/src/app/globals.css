@@ -3702,3 +3702,45 @@ button.tab {
     flex: 1 1 100%;
   }
 }
+
+/* Source profile bar above the mapping table (D-114). */
+.profile-bar {
+  margin-bottom: var(--space-5);
+  padding: var(--space-4);
+  background: var(--bg-surface);
+  border: 2px solid var(--border-subtle);
+  border-radius: 10px;
+}
+
+/* One aligned controls row: equal-height controls, wraps as a whole on narrow screens. */
+.profile-bar-row {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.4fr) minmax(160px, 1fr) repeat(3, auto);
+  align-items: end;
+  gap: var(--space-3);
+}
+
+.profile-bar-row .button {
+  min-height: var(--control-height);
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .profile-bar-row {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* The single panel under the row; scrolls inside so the mapping table stays in view. */
+.profile-bar-panel {
+  max-height: 50vh;
+  margin-top: var(--space-4);
+  overflow-y: auto;
+}
+
+/* Compact one-line suggestion banner at the top of the card. */
+.profile-bar .match-callout {
+  max-width: none;
+  margin-bottom: var(--space-3);
+  padding: 6px var(--space-3);
+}

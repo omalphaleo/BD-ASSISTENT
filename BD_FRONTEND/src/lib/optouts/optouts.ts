@@ -7,6 +7,7 @@
  * checks a role or a rule.
  */
 import type { OptOutSource, OptOutStatus } from "@/lib/api-client";
+import { formatDateIST } from "@/lib/datetime";
 
 /** Readable names for where an opt-out came from. */
 export const SOURCE_LABELS: Record<OptOutSource, string> = {
@@ -27,9 +28,7 @@ export function sourceLabel(source: string): string {
   return SOURCE_LABELS[source as OptOutSource] ?? source;
 }
 
-/** Formats a server timestamp as a UTC calendar date (YYYY-MM-DD), or a dash when missing. */
+/** Formats a server timestamp as an IST calendar date (YYYY-MM-DD), or a dash when missing. */
 export function formatDate(iso: string | null | undefined): string {
-  if (!iso) return "—";
-  const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? "—" : date.toISOString().slice(0, 10);
+  return formatDateIST(iso);
 }

@@ -43,8 +43,9 @@ from app.core.models import User
 from app.core.permissions import Permission, PermissionDeniedError, has_permission, is_owner
 from app.leads.models import Person
 from app.outreach.calendar import (
-    FOLLOW_UP_BUSINESS_DAYS,
+    FOLLOW_UP_CALENDAR_DAYS,
     add_business_days,
+    add_calendar_days_skip_weekend,
     follow_up_due,
     load_zone,
     next_send_slot,
@@ -432,9 +433,10 @@ def estimate_campaign(db: Session, actor: User, campaign_id: uuid.UUID) -> Estim
     """Estimate when the campaign can finish, and warn when the target date cannot be met.
 
     An approximation (decision 8): it spreads the remaining first emails over business days with
-    the mailbox and company caps, then adds the last follow-up's business-day offset. It ignores
-    other campaigns' queued load and uses the default zone for the calendar, and says so.
-    Read-only for managers and admins (VIEW_OUTBOX); a rep sees only their own campaigns.
+    the mailbox and company caps, then adds the last follow-up's calendar-day offset (rolling
+    weekends forward to Monday). It ignores other campaigns' queued load and uses the default zone
+    for the calendar, and says so. Read-only for managers and admins (VIEW_OUTBOX); a rep sees
+    only their own campaigns.
 
     Raises:
         PermissionDeniedError: the actor may not view the outbox.
@@ -472,7 +474,7 @@ def estimate_campaign(db: Session, actor: User, campaign_id: uuid.UUID) -> Estim
         sent_day = latest_sent.astimezone(zone).date()
         first_end = sent_day if first_end is None else max(first_end, sent_day)
     end_date = (
-        add_business_days(first_end, FOLLOW_UP_BUSINESS_DAYS[LAST_FOLLOW_UP_STEP])
+        add_calendar_days_skip_weekend(first_end, FOLLOW_UP_CALENDAR_DAYS[LAST_FOLLOW_UP_STEP])
         if first_end is not None
         else None
     )
