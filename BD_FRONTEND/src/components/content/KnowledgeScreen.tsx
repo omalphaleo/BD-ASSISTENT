@@ -130,7 +130,7 @@ export default function KnowledgeScreen() {
   }
 
   return (
-    <section>
+    <section className="fit-page">
       <h1>Knowledge base</h1>
       <p>
         These are the facts the AI may draw on when it writes emails (D-088). It uses only items
@@ -237,6 +237,7 @@ export default function KnowledgeScreen() {
       {!loading && data && items.length === 0 && <p>No knowledge items match.</p>}
 
       {items.length > 0 && (
+        <div className="fit-scroll">
         <table className="data-table">
           <caption className="visually-hidden">Knowledge items</caption>
           <thead>
@@ -339,6 +340,7 @@ export default function KnowledgeScreen() {
             })}
           </tbody>
         </table>
+        </div>
       )}
     </section>
   );

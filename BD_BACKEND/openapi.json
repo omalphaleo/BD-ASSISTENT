@@ -123,7 +123,7 @@
         "type": "object"
       },
       "AssignableUserResponse": {
-        "description": "An active user a manager can assign leads to.",
+        "description": "An active rep a manager or admin can assign leads to.",
         "properties": {
           "email": {
             "title": "Email",
@@ -140,6 +140,352 @@
           "email"
         ],
         "title": "AssignableUserResponse",
+        "type": "object"
+      },
+      "AssignedLeadResponse": {
+        "description": "One assigned lead and whether it has any contact-history entry.",
+        "properties": {
+          "company_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          },
+          "done": {
+            "title": "Done",
+            "type": "boolean"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "first_name": {
+            "title": "First Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "id",
+          "first_name",
+          "last_name",
+          "email",
+          "title",
+          "company_name",
+          "done"
+        ],
+        "title": "AssignedLeadResponse",
+        "type": "object"
+      },
+      "AssignedRepSummaryResponse": {
+        "description": "Current assignment and contact-history counts for one rep in an import.",
+        "properties": {
+          "assigned": {
+            "title": "Assigned",
+            "type": "integer"
+          },
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "pending": {
+            "title": "Pending",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "is_active",
+          "assigned",
+          "done",
+          "pending"
+        ],
+        "title": "AssignedRepSummaryResponse",
+        "type": "object"
+      },
+      "AssignedSearchRequest": {
+        "additionalProperties": false,
+        "description": "One current-user search, with the shared contact-history status filter.",
+        "properties": {
+          "direction": {
+            "$ref": "#/components/schemas/SortDirection",
+            "default": "asc"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/FilterSet-Input"
+          },
+          "limit": {
+            "default": 50,
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "sort": {
+            "$ref": "#/components/schemas/SortField",
+            "default": "name"
+          },
+          "status": {
+            "default": "all",
+            "enum": [
+              "all",
+              "done",
+              "pending"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "title": "AssignedSearchRequest",
+        "type": "object"
+      },
+      "AssignedSearchResponse": {
+        "description": "A page of the authenticated user's leads, with the total after filters.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AssignedSearchRow"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "AssignedSearchResponse",
+        "type": "object"
+      },
+      "AssignedSearchRow": {
+        "description": "One lead owned by the authenticated user and its contact-history status.",
+        "properties": {
+          "badges": {
+            "items": {
+              "$ref": "#/components/schemas/Badge"
+            },
+            "title": "Badges",
+            "type": "array"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "company": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CompanySummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "done": {
+            "title": "Done",
+            "type": "boolean"
+          },
+          "first_name": {
+            "title": "First Name",
+            "type": "string"
+          },
+          "flags": {
+            "items": {
+              "$ref": "#/components/schemas/LeadStatusFlagType"
+            },
+            "title": "Flags",
+            "type": "array"
+          },
+          "last_contacted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Contacted At"
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OwnerSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "person_id": {
+            "format": "uuid",
+            "title": "Person Id",
+            "type": "string"
+          },
+          "primary_email": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PrimaryEmail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "seniority": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seniority"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "person_id",
+          "first_name",
+          "last_name",
+          "title",
+          "seniority",
+          "city",
+          "state",
+          "country",
+          "company",
+          "primary_email",
+          "owner",
+          "last_contacted_at",
+          "flags",
+          "badges",
+          "done"
+        ],
+        "title": "AssignedSearchRow",
         "type": "object"
       },
       "AssistSection": {
@@ -3136,6 +3482,46 @@
           "industry_profile"
         ],
         "title": "GuidanceResponse",
+        "type": "object"
+      },
+      "ImportAssignedLeadsResponse": {
+        "description": "Rep counts plus an optional page of one rep's assigned leads.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AssignedLeadResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "reps": {
+            "items": {
+              "$ref": "#/components/schemas/AssignedRepSummaryResponse"
+            },
+            "title": "Reps",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "reps",
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "ImportAssignedLeadsResponse",
         "type": "object"
       },
       "ImportFileResponse": {
@@ -11194,7 +11580,7 @@
     },
     "/duplicates": {
       "get": {
-        "description": "List duplicate pairs, longest-waiting first.",
+        "description": "List duplicate pairs, longest-waiting first, optionally only those flagged by one import.",
         "operationId": "list_duplicates_duplicates_get",
         "parameters": [
           {
@@ -11204,6 +11590,25 @@
             "schema": {
               "$ref": "#/components/schemas/DuplicateStatusFilter",
               "default": "open"
+            }
+          },
+          {
+            "description": "Only pairs flagged by this import",
+            "in": "query",
+            "name": "import_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only pairs flagged by this import",
+              "title": "Import Id"
             }
           },
           {
@@ -11594,7 +11999,7 @@
     },
     "/imports/assignable-users": {
       "get": {
-        "description": "List the active users a manager may assign leads to (id and email only).",
+        "description": "List active reps a manager or admin may assign leads to (id and email only).",
         "operationId": "get_assignable_users_imports_assignable_users_get",
         "responses": {
           "200": {
@@ -11987,6 +12392,129 @@
           }
         },
         "summary": "Post Assign Owner",
+        "tags": [
+          "imports",
+          "imports"
+        ]
+      }
+    },
+    "/imports/{import_id}/assigned-leads": {
+      "get": {
+        "description": "Return the SQL counts for reps and optionally one rep's paged import leads.\n\nArgs:\n    import_id: Import whose assigned leads should be reviewed.\n    actor: Admin allowed by VIEW_ASSIGNED_IMPORT_LEADS.\n    db: Database session for the request.\n    owner_id: Optional rep whose leads should be listed.\n    status_filter: Include all, done or pending leads for that rep.\n    limit: Maximum number of detail rows to return.\n    offset: Number of matching detail rows to skip.\n\nReturns:\n    Rep summary counts and the requested page, or an empty item page without ``owner_id``.",
+        "operationId": "get_assigned_leads_imports__import_id__assigned_leads_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "import_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Import Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "owner_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Owner Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "done",
+                "pending"
+              ],
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportAssignedLeadsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "404": {
+            "description": "No such import, or not visible to you."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Get Assigned Leads",
         "tags": [
           "imports",
           "imports"
@@ -16370,6 +16898,68 @@
         "summary": "Update State Mapping",
         "tags": [
           "reference-mappings"
+        ]
+      }
+    },
+    "/search/assigned": {
+      "post": {
+        "description": "Return one page of the signed-in user's assigned leads.\n\nThe user scope is passed from the authenticated session; request-supplied owner or lead IDs\nare not part of this route's schema.",
+        "operationId": "search_assigned_leads_search_assigned_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignedSearchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignedSearchResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Search Assigned Leads",
+        "tags": [
+          "search"
         ]
       }
     },

@@ -7,6 +7,7 @@ Each entry maps (HTTP method, path) to "public" or a capability value.
 """
 
 W1_EXPECTED_ROUTES: dict[tuple[str, str], str] = {
+    ("POST", "/content/ai-assist-section"): "edit_content_config",
     # M4-A1: knowledge base. Every role reads (D-113); only the admin writes.
     ("GET", "/knowledge-items"): "view_content_config",
     ("GET", "/knowledge-items/{item_id}"): "view_content_config",

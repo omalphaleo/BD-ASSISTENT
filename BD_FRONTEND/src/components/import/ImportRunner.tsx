@@ -16,7 +16,12 @@ import "@/lib/api-client";
 import { useCurrentUser } from "@/lib/auth-context";
 import { getImportStatusImportsImportIdGet } from "@/lib/api/sdk.gen";
 import { errorMessage } from "@/lib/import/errors";
-import { canAssignOwners, stageForImport, type ImportStage } from "@/lib/import/progress";
+import {
+  canAssignOwners,
+  canViewAssignedImportLeads,
+  stageForImport,
+  type ImportStage,
+} from "@/lib/import/progress";
 
 import ImportProgress from "@/components/import/ImportProgress";
 import MappingStep from "@/components/import/MappingStep";
@@ -59,7 +64,13 @@ export default function ImportRunner({ importId }: Props) {
   }
 
   if (stage === "progress") {
-    return <ImportProgress importId={importId} canAssign={canAssignOwners(user.role)} />;
+    return (
+      <ImportProgress
+        importId={importId}
+        canAssign={canAssignOwners(user.role)}
+        canViewAssigned={canViewAssignedImportLeads(user.role)}
+      />
+    );
   }
 
   const leaveLink = (

@@ -107,6 +107,7 @@ export {
   mergeDuplicateDuplicatesCandidateIdMergePost,
   releaseQuarantineRecordQuarantineRecordIdReleasePost,
   removeOptOutOptOutsOptOutIdRemovePost,
+  searchLeadsSearchLeadsPost,
   setFlagPeoplePersonIdFlagsPost,
   updateIndustryMappingReferenceMappingsIndustriesMappingIdPatch,
   updateStateMappingReferenceMappingsStatesMappingIdPatch,

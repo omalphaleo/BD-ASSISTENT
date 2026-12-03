@@ -62,12 +62,19 @@ def list_duplicates(
     status_filter: Annotated[DuplicateStatusFilter, Query(alias="status")] = (
         DuplicateStatusFilter.OPEN
     ),
+    import_id: Annotated[
+        uuid.UUID | None, Query(description="Only pairs flagged by this import")
+    ] = None,
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> Any:
-    """List duplicate pairs, longest-waiting first."""
+    """List duplicate pairs, longest-waiting first, optionally only those flagged by one import."""
     views, total = duplicates.list_candidates(
-        db, status=status_filter.to_status(), limit=limit, offset=offset
+        db,
+        status=status_filter.to_status(),
+        limit=limit,
+        offset=offset,
+        import_id=import_id,
     )
     return DuplicateListResponse(
         items=[DuplicateCandidateResponse.from_view(view) for view in views],

@@ -12,7 +12,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
-import { listQuarantineQuarantineGet } from "@/lib/api-client";
+import { listDuplicatesDuplicatesGet, listQuarantineQuarantineGet } from "@/lib/api-client";
 import {
   downloadRowsImportsImportIdDownloadRowsCsvGet,
   getImportReportImportsImportIdReportGet,
@@ -24,9 +24,19 @@ import StatGrid, { type Stat } from "@/components/import/StatGrid";
 import { statusText } from "@/lib/import/progress";
 
 import ImportChangesList from "@/components/import/ImportChangesList";
+import DuplicatesScreen from "@/components/quality/DuplicatesScreen";
 import QuarantineScreen from "@/components/quality/QuarantineScreen";
 
 type Props = Readonly<{ importId: string }>;
+
+type CardView = "report" | "quarantined" | "updated" | "duplicates";
+
+// Heading of each card's list; the file name and the count follow it.
+const CARD_VIEW_TITLE: Record<Exclude<CardView, "report">, string> = {
+  quarantined: "Quarantined",
+  updated: "Leads updated",
+  duplicates: "Possible duplicates",
+};
 
 const MESSAGE_FAILED_IMPORT =
   "This import stopped before the end, so the numbers below cover only the rows handled so far.";
@@ -37,17 +47,25 @@ export default function ImportReport({ importId }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [busy, setBusy] = useState<CsvKind | null>(null);
-  // "report" is the normal page; "quarantine" lists only this import's quarantined rows.
-  const [view, setView] = useState<"report" | "quarantine">("report");
-  // Rows of this import still waiting in quarantine; null until known (the card then shows the
-  // report's own figure).
+  // "report" is the normal page; the others list only this import's rows of that outcome (T-222).
+  const [view, setView] = useState<CardView>("report");
+  // Rows and pairs of this import still waiting; null until known (the card then shows the
+  // report's own figure). They drop as the user works through the lists.
   const [openQuarantined, setOpenQuarantined] = useState<number | null>(null);
+  const [openDuplicates, setOpenDuplicates] = useState<number | null>(null);
 
   const refreshOpenQuarantined = useCallback(async () => {
     const result = await listQuarantineQuarantineGet({
       query: { status: "open", import_id: importId, limit: 1, offset: 0 },
     });
     if (result.data) setOpenQuarantined(result.data.total);
+  }, [importId]);
+
+  const refreshOpenDuplicates = useCallback(async () => {
+    const result = await listDuplicatesDuplicatesGet({
+      query: { status: "open", import_id: importId, limit: 1, offset: 0 },
+    });
+    if (result.data) setOpenDuplicates(result.data.total);
   }, [importId]);
 
   useEffect(() => {
@@ -58,7 +76,14 @@ export default function ImportReport({ importId }: Props) {
       });
       if (!cancelled && result.data) setOpenQuarantined(result.data.total);
     }
+    async function loadOpenDuplicates() {
+      const result = await listDuplicatesDuplicatesGet({
+        query: { status: "open", import_id: importId, limit: 1, offset: 0 },
+      });
+      if (!cancelled && result.data) setOpenDuplicates(result.data.total);
+    }
     void loadOpenCount();
+    void loadOpenDuplicates();
     return () => {
       cancelled = true;
     };
@@ -107,6 +132,11 @@ export default function ImportReport({ importId }: Props) {
     };
   }
 
+  /** Makes a card open its own list; a card at 0 is disabled by StatGrid and never opens. */
+  function withOpen(card: Stat, target: Exclude<CardView, "report">, title: string): Stat {
+    return { ...card, open: { title, onClick: () => setView(target) } };
+  }
+
   const back = (
     <Link className="button button-secondary" href={`/leads/import/${importId}`}>
       ← Back to import
@@ -123,24 +153,41 @@ export default function ImportReport({ importId }: Props) {
     );
   }
 
-  if (view === "quarantine") {
-    const waiting = openQuarantined ?? report.quarantined;
+  if (view !== "report") {
+    const counts: Record<Exclude<CardView, "report">, number> = {
+      quarantined: openQuarantined ?? report.quarantined,
+      updated: report.updated,
+      duplicates: openDuplicates ?? report.duplicates_found,
+    };
+    const title = `${CARD_VIEW_TITLE[view]} from ${report.filename}: ${counts[view].toLocaleString()}`;
+    const heading = <h2 id="report-card-title">{title}</h2>;
     return (
-      <section aria-labelledby="report-quarantine-title">
+      <section className="fit-page" aria-labelledby="report-card-title">
         <p>
           <button className="button button-secondary" type="button" onClick={() => setView("report")}>
             ← Back to import report
           </button>
         </p>
-        <QuarantineScreen
-          importId={importId}
-          onChanged={() => void refreshOpenQuarantined()}
-          heading={
-            <h2 id="report-quarantine-title">
-              Quarantined from {report.filename}: {waiting.toLocaleString()}
-            </h2>
-          }
-        />
+        {view === "quarantined" && (
+          <QuarantineScreen
+            importId={importId}
+            onChanged={() => void refreshOpenQuarantined()}
+            heading={heading}
+          />
+        )}
+        {view === "duplicates" && (
+          <DuplicatesScreen
+            importId={importId}
+            onChanged={() => void refreshOpenDuplicates()}
+            heading={heading}
+          />
+        )}
+        {view === "updated" && (
+          <>
+            {heading}
+            <ImportChangesList importId={importId} fit />
+          </>
+        )}
       </section>
     );
   }
@@ -160,24 +207,32 @@ export default function ImportReport({ importId }: Props) {
             stats={[
               { label: "Rows received", value: report.received },
               stat("New leads", report.imported, "new", "New"),
-              stat("Leads updated", report.updated, "updated", "Updated"),
+              withOpen(
+                stat("Leads updated", report.updated, "updated", "Updated"),
+                "updated",
+                "Show the leads this import updated",
+              ),
               stat("Unchanged", report.unchanged, "unchanged", "Unchanged"),
-              stat("Possible duplicates", report.duplicates_found, "duplicates", "Duplicates"),
-              {
-                // The card shows how many of this import's rows are still waiting, and opens
-                // them; the CSV icon still downloads the original quarantined rows.
-                ...stat(
+              withOpen(
+                stat(
+                  "Possible duplicates",
+                  openDuplicates ?? report.duplicates_found,
+                  "duplicates",
+                  "Duplicates",
+                ),
+                "duplicates",
+                "Show the possible duplicates of this import",
+              ),
+              withOpen(
+                stat(
                   "Quarantined",
                   openQuarantined ?? report.quarantined,
                   "quarantined",
                   "Quarantined",
                 ),
-                keepDownload: report.quarantined > 0,
-                open: {
-                  title: "Show the quarantined rows of this import",
-                  onClick: () => setView("quarantine"),
-                },
-              },
+                "quarantined",
+                "Show the quarantined rows of this import",
+              ),
               stat("Rejected", report.rejected, "rejected", "Rejected"),
             ]}
           />

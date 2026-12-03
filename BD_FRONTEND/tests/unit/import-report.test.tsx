@@ -14,6 +14,7 @@ import ImportReport from "@/components/import/ImportReport";
 import { pageCount, reasonText, saveCsvResult, valueText } from "@/lib/import/report";
 
 const mocks = vi.hoisted(() => ({
+  duplicates: vi.fn(),
   quarantine: vi.fn(),
   report: vi.fn(),
   changes: vi.fn(),
@@ -22,6 +23,9 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/api-client", () => ({
   listQuarantineQuarantineGet: mocks.quarantine,
+  listDuplicatesDuplicatesGet: mocks.duplicates,
+  markNotDuplicateDuplicatesCandidateIdNotDuplicatePost: vi.fn(),
+  mergeDuplicateDuplicatesCandidateIdMergePost: vi.fn(),
   fixQuarantineRecordQuarantineRecordIdPatch: vi.fn(),
   releaseQuarantineRecordQuarantineRecordIdReleasePost: vi.fn(),
   discardQuarantineRecordQuarantineRecordIdDiscardPost: vi.fn(),
@@ -70,6 +74,10 @@ beforeEach(() => {
   vi.resetAllMocks();
   // Rows of this import still waiting: none by default (tests that need rows override it).
   mocks.quarantine.mockResolvedValue({
+    data: { items: [], total: 0, limit: 25, offset: 0 },
+    response: { status: 200 },
+  });
+  mocks.duplicates.mockResolvedValue({
     data: { items: [], total: 0, limit: 25, offset: 0 },
     response: { status: 200 },
   });
@@ -147,7 +155,13 @@ describe("ImportReport", () => {
     mocks.changes.mockResolvedValue({ data: changesPage(1, 2), response: { status: 200 } });
     mocks.rowsCsv.mockResolvedValueOnce({ data: new Blob(["x"]), response: { status: 200 } });
     mocks.rowsCsv.mockResolvedValueOnce({ error: { detail: "Import not found" }, response: { status: 404 } });
+    // One quarantined row of this import is still waiting, so its card (and icon) is live.
+    mocks.quarantine.mockResolvedValue({
+      data: { items: [], total: 1, limit: 25, offset: 0 },
+      response: { status: 200 },
+    });
     render(<ImportReport importId="i1" />);
+    await waitFor(() => expect(screen.getByText("Quarantined").closest(".stat")).toHaveTextContent("1"));
 
     fireEvent.click(await screen.findByRole("button", { name: "Download Quarantined CSV" }));
     await waitFor(() => expect(mocks.rowsCsv).toHaveBeenCalledTimes(1));
@@ -209,7 +223,7 @@ describe("ImportReport", () => {
     expect(screen.queryByText(/Quarantined from/)).not.toBeInTheDocument();
   });
 
-  it("shows no download icon on a metric whose count is 0", async () => {
+  it("a card whose count is 0 is disabled: aria-disabled, No rows tooltip, no open button, disabled download", async () => {
     mocks.report.mockResolvedValue({
       data: { ...REPORT, quarantined: 0, rejected: 0, duplicates_found: 0, failure_reasons: [] },
       response: { status: 200 },
@@ -218,10 +232,54 @@ describe("ImportReport", () => {
     render(<ImportReport importId="i1" />);
 
     expect(await screen.findByText("No row was rejected or quarantined.")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Download Quarantined CSV" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Download Rejected CSV" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Download Duplicates CSV" })).not.toBeInTheDocument();
+    for (const label of ["Quarantined", "Rejected", "Possible duplicates"]) {
+      const card = screen.getByText(label).closest(".stat");
+      expect(card).toHaveAttribute("aria-disabled", "true");
+      expect(card).toHaveAttribute("title", "No rows");
+    }
+    // A disabled card has no open button and its download icon is disabled.
+    expect(screen.queryByRole("button", { name: "Show the quarantined rows of this import" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show the possible duplicates of this import" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Download Quarantined CSV" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Download Rejected CSV" })).toBeDisabled();
+    // Cards with rows stay live.
+    expect(screen.getByText("New leads").closest(".stat")).not.toHaveAttribute("aria-disabled");
     expect(screen.getByRole("button", { name: "Download New CSV" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Show the leads this import updated" })).toBeEnabled();
+  });
+
+  it("Leads updated opens the existing changes list with the file name and count", async () => {
+    mocks.report.mockResolvedValue({ data: REPORT, response: { status: 200 } });
+    mocks.changes.mockResolvedValue({ data: changesPage(1, 2), response: { status: 200 } });
+    render(<ImportReport importId="i1" />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Show the leads this import updated" }));
+
+    expect(await screen.findByText("Leads updated from leads.csv: 2")).toBeInTheDocument();
+    expect(screen.getByLabelText("Changed leads")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "← Back to import report" }));
+    expect(await screen.findByText("Why rows failed")).toBeInTheDocument();
+  });
+
+  it("Possible duplicates opens only this import's pairs and the card follows the open count", async () => {
+    mocks.report.mockResolvedValue({ data: { ...REPORT, duplicates_found: 3 }, response: { status: 200 } });
+    mocks.changes.mockResolvedValue({ data: changesPage(1, 2), response: { status: 200 } });
+    mocks.duplicates.mockResolvedValue({
+      data: { items: [], total: 2, limit: 25, offset: 0 },
+      response: { status: 200 },
+    });
+    render(<ImportReport importId="i1" />);
+
+    const card = (await screen.findByText("Possible duplicates")).closest(".stat");
+    await waitFor(() => expect(card).toHaveTextContent("2"));
+    fireEvent.click(screen.getByRole("button", { name: "Show the possible duplicates of this import" }));
+
+    expect(await screen.findByText("Possible duplicates from leads.csv: 2")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(mocks.duplicates).toHaveBeenCalledWith({
+        query: expect.objectContaining({ import_id: "i1", status: "open" }),
+      }),
+    );
   });
 });
 

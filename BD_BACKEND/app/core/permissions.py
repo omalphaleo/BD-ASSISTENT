@@ -52,6 +52,7 @@ class Permission(enum.StrEnum):
     VIEW_OWN_LEADS = "view_own_leads"
     VIEW_ALL_LEADS = "view_all_leads"
     ASSIGN_LEADS = "assign_leads"
+    VIEW_ASSIGNED_IMPORT_LEADS = "view_assigned_import_leads"
     FIX_QUARANTINE = "fix_quarantine"
     DISCARD_QUARANTINE = "discard_quarantine"  # rep: importer only (object-level, planned)
     SET_LEAD_STATUS_FLAG = "set_lead_status_flag"
@@ -99,6 +100,7 @@ PERMISSION_ROLES: dict[Permission, frozenset[UserRole]] = {
     Permission.VIEW_OWN_LEADS: _ALL_ROLES,
     Permission.VIEW_ALL_LEADS: _ALL_ROLES,  # D-001, D-026
     Permission.ASSIGN_LEADS: _MANAGER_UP,  # D-075
+    Permission.VIEW_ASSIGNED_IMPORT_LEADS: _ADMIN_ONLY,
     Permission.FIX_QUARANTINE: _ALL_ROLES,
     Permission.DISCARD_QUARANTINE: _ALL_ROLES,
     Permission.SET_LEAD_STATUS_FLAG: _ALL_ROLES,  # D-101

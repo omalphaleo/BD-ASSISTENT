@@ -49,6 +49,7 @@ EXPECTED_MATRIX: dict[str, set[str]] = {
     "view_own_leads": ALL,
     "view_all_leads": ALL,
     "assign_leads": {MANAGER, ADMIN},
+    "view_assigned_import_leads": {ADMIN},
     "fix_quarantine": ALL,
     "discard_quarantine": ALL,
     "set_lead_status_flag": ALL,
@@ -110,17 +111,20 @@ M1_TO_M3_REAL_ROUTES = {
     # M2-A3: start the background import and read its progress.
     ("POST", "/imports/{import_id}/start"): "import_leads",
     ("GET", "/imports/{import_id}/progress"): "import_leads",
-    # M2-A4: assign the leads whose source owner matched no user (D-075).
+    # M2-A4: source-owner assignment (D-075) and the separate admin-only assigned-lead view.
     ("GET", "/imports/assignable-users"): "assign_leads",
     ("GET", "/imports/{import_id}/unmatched-owners"): "assign_leads",
+    ("GET", "/imports/{import_id}/assigned-leads"): "view_assigned_import_leads",
     ("POST", "/imports/{import_id}/assign-owner"): "assign_leads",
     # M2-A5: report, change summary and CSV downloads (D-050, D-111).
+    ("GET", "/imports"): "import_leads",
     ("GET", "/imports/{import_id}/report"): "import_leads",
     ("GET", "/imports/{import_id}/changes"): "import_leads",
     ("GET", "/imports"): "import_leads",  # upload history; reps see own, others all (object-level)
     ("GET", "/imports/{import_id}/download/rows.csv"): "download_import_files",
     ("GET", "/imports/{import_id}/download/failed-rows.csv"): "download_import_files",
     ("GET", "/imports/{import_id}/download/changes.csv"): "download_import_files",
+    ("GET", "/imports/{import_id}/download/rows.csv"): "download_import_files",
     # M2-A6: source profile admin (admins only, D-049, D-104).
     ("GET", "/source-profiles"): "manage_source_profiles",
     ("POST", "/source-profiles"): "manage_source_profiles",
@@ -131,6 +135,7 @@ M1_TO_M3_REAL_ROUTES = {
     # further limited to the importer, a manager or an admin inside leads.quarantine
     # (tests/test_leads_quarantine.py), which this role matrix does not model.
     ("POST", "/search/leads"): "view_all_leads",  # M3-A2, D-001, D-026
+    ("POST", "/search/assigned"): "view_all_leads",  # Rep self-scoped Leads view
     ("GET", "/search/filter-options"): "view_all_leads",  # M3-A2
     ("POST", "/search/leads/export.csv"): "export_csv",  # M3-A5, D-087
     ("POST", "/search/nl-interpret"): "view_all_leads",  # M3-A6, plan section 9

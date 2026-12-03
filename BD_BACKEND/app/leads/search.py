@@ -1,15 +1,16 @@
-"""Lead search: a FilterSet becomes a query, a page of rows and the filter checkbox values (M3-A2).
+"""Lead search: filters become paged rows, including the authenticated user's assigned view.
 
 Needed so BD can find leads by industry, size, place, title, technology, revenue, funding,
 Salesforce use and status flags (D-024, D-025, D-063), with the default view, badges and
 paging the requirements describe (Q-LEADS-07, D-106). The query is built only from FilterSet
 fields; eligibility rules and badges come from compliance.eligibility so search never
-re-defines them. Read-only: no writes and no audit event.
+re-defines them. The assigned view adds server-side owner scoping and contact-history status.
+Read-only: no writes and no audit event.
 """
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from sqlalchemy import (
@@ -42,8 +43,10 @@ from app.leads.filters import (
     SortDirection,
     SortField,
 )
-from app.leads.models import Company, LeadStatusFlag, LeadStatusFlagType, Person, PersonEmail
+from app.leads.models import Company, LeadStatusFlag, LeadStatusFlagType, Person, PersonEmail, Touch
 from app.leads.search_schemas import (
+    AssignedSearchResponse,
+    AssignedSearchRow,
     Badge,
     CompanySummary,
     FilterOptionsResponse,
@@ -331,6 +334,78 @@ def search_leads(
     facts = load_page_facts(db, [person for person, _ in page], ctx) if page else None
     items = [to_row(person, company, facts) for person, company in page] if facts else []
     return SearchResponse(items=items, total=total or 0, limit=limit, offset=offset)
+
+
+def search_assigned_leads(
+    db: Session,
+    actor: User,
+    filters: FilterSet,
+    *,
+    status: Literal["all", "done", "pending"],
+    sort: SortField = SortField.NAME,
+    direction: SortDirection = SortDirection.ASC,
+    limit: int,
+    offset: int,
+) -> AssignedSearchResponse:
+    """Return a page of only the actor's current leads, optionally filtered by contact history.
+
+    Ownership always comes from the authenticated actor, never from request data. Done means
+    the person has at least one Touch, matching the existing import assignment view.
+
+    Args:
+        db: Database session.
+        actor: Authenticated user whose current ownership defines the result scope.
+        filters: The validated search definition.
+        status: One of all, done or pending.
+        sort: Column to order by.
+        direction: Ascending or descending.
+        limit: Page size, capped by the request schema.
+        offset: Rows to skip.
+
+    Returns:
+        A page of the actor's leads and the total matching the filters.
+    """
+    ctx = build_context(db)
+    join = Person.company_id == Company.id
+    has_touch = select(Touch.id).where(Touch.person_id == Person.id).exists()
+    scope_conditions: list[ColumnElement[bool]] = [Person.owner_id == actor.id]
+    if status == "done":
+        scope_conditions.append(has_touch)
+    elif status == "pending":
+        scope_conditions.append(~has_touch)
+
+    total = db.scalar(
+        apply_filters(
+            select(func.count(Person.id)).select_from(Person).outerjoin(Company, join),
+            filters,
+            ctx,
+        ).where(*scope_conditions)
+    )
+    page = db.execute(
+        apply_filters(
+            select(Person, Company, has_touch.label("done")).outerjoin(Company, join),
+            filters,
+            ctx,
+        )
+        .where(*scope_conditions)
+        .order_by(*order_by_terms(sort, direction))
+        .limit(limit)
+        .offset(offset)
+    ).all()
+    people = [person for person, _, _ in page]
+    facts = load_page_facts(db, people, ctx) if people else None
+    items = (
+        [
+            AssignedSearchRow(
+                **to_row(person, company, facts).model_dump(),
+                done=done,
+            )
+            for person, company, done in page
+        ]
+        if facts
+        else []
+    )
+    return AssignedSearchResponse(items=items, total=total or 0, limit=limit, offset=offset)
 
 
 # --- Filter checkbox values ---

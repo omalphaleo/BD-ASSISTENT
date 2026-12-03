@@ -1,8 +1,9 @@
-"""Tests for the /search endpoints, driven through the real app on a real PostgreSQL (M3-A2).
+"""Tests for /search endpoints, including the Rep-owned leads boundary (M3-A2).
 
 Needed because the route layer enforces who may search (VIEW_ALL_LEADS, every signed-in BD
 user, D-001), turns an invalid FilterSet into 422 without echoing lead data, and returns the
-page shape the generated client relies on. Users are synthetic and sign in through a real
+page shape the generated client relies on. The assigned view must derive ownership from the
+session and use contact history for Done/Pending. Users are synthetic and sign in through a real
 session cookie.
 """
 
@@ -11,7 +12,7 @@ from collections.abc import Iterator
 import pytest
 from csrf_client import CsrfTestClient
 from factories.core import make_user
-from factories.leads import make_company, make_person
+from factories.leads import make_company, make_person, make_touch
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
@@ -26,6 +27,7 @@ from app.main import app as real_app
 
 SEARCH_URL = "/search/leads"
 OPTIONS_URL = "/search/filter-options"
+ASSIGNED_URL = "/search/assigned"
 
 
 @pytest.fixture
@@ -156,3 +158,83 @@ def test_filter_options_are_capped_and_report_truncation(
 
     assert len(body["industries"]) == 2 and "industries" in body["truncated"]
     assert MAX_FILTER_OPTIONS == 500  # the real cap is unchanged outside this test
+
+
+def test_rep_assigned_search_cannot_be_widened_by_request_ids(
+    db_session: Session, app: FastAPI
+) -> None:
+    """Query IDs are ignored, body IDs are rejected, and an ID path cannot expose another Rep."""
+    rep = make_user(db_session, role=UserRole.REP, email="assigned.rep@example.com")
+    other_rep = make_user(db_session, role=UserRole.REP, email="other.rep@example.com")
+    own_lead = make_person(db_session, first_name="Own", owner_id=rep.id)
+    other_lead = make_person(db_session, first_name="Other", owner_id=other_rep.id)
+    client = _client(db_session, app, rep)
+
+    response = client.post(
+        f"{ASSIGNED_URL}?owner_id={other_rep.id}&person_id={other_lead.id}&ids={other_lead.id}",
+        json={},
+    )
+    assert response.status_code == 200
+    assert [row["person_id"] for row in response.json()["items"]] == [str(own_lead.id)]
+
+    body_tamper = client.post(
+        ASSIGNED_URL,
+        json={"owner_id": str(other_rep.id), "person_ids": [str(other_lead.id)]},
+    )
+    assert body_tamper.status_code == 422
+    assert client.post(f"{ASSIGNED_URL}/{other_lead.id}", json={}).status_code == 404
+
+
+@pytest.mark.parametrize(
+    ("status", "done"),
+    [("done", True), ("pending", False)],
+)
+def test_assigned_search_status_uses_contact_history_and_displays_owner_email(
+    db_session: Session, app: FastAPI, status: str, done: bool
+) -> None:
+    """Done requires a Touch; Pending has none, and the row includes the owner's email."""
+    rep = make_user(db_session, role=UserRole.REP, email="status.rep@example.com")
+    touched = make_person(db_session, first_name="Touched", owner_id=rep.id)
+    pending = make_person(db_session, first_name="Pending", owner_id=rep.id)
+    make_touch(db_session, person=touched)
+    client = _client(db_session, app, rep)
+
+    response = client.post(ASSIGNED_URL, json={"status": status})
+
+    assert response.status_code == 200
+    [row] = response.json()["items"]
+    expected_person = touched if done else pending
+    assert row["person_id"] == str(expected_person.id)
+    assert row["done"] is done
+    assert row["owner"]["name"] == "status.rep@example.com"
+
+
+def test_assigned_search_handles_empty_and_reassigned_leads(
+    db_session: Session, app: FastAPI
+) -> None:
+    """Empty owners get no rows; reassigned leads leave the former owner's view."""
+    rep = make_user(db_session, role=UserRole.REP)
+    other_rep = make_user(db_session, role=UserRole.REP)
+    client = _client(db_session, app, rep)
+
+    empty = client.post(ASSIGNED_URL, json={}).json()
+    assert (empty["total"], empty["items"]) == (0, [])
+
+    lead = make_person(db_session, first_name="Reassigned", owner_id=rep.id)
+    db_session.flush()
+    assert client.post(ASSIGNED_URL, json={}).json()["items"][0]["person_id"] == str(lead.id)
+
+    lead.owner_id = other_rep.id
+    db_session.flush()
+    reassigned = client.post(ASSIGNED_URL, json={}).json()
+    assert (reassigned["total"], reassigned["items"]) == (0, [])
+
+
+def test_deactivated_rep_cannot_read_assigned_leads(db_session: Session, app: FastAPI) -> None:
+    """A session belonging to a deactivated Rep is no longer authenticated."""
+    rep = make_user(db_session, role=UserRole.REP)
+    client = _client(db_session, app, rep)
+    rep.is_active = False
+    db_session.flush()
+
+    assert client.post(ASSIGNED_URL, json={}).status_code == 401

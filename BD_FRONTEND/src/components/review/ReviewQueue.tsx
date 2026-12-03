@@ -83,7 +83,7 @@ export default function ReviewQueue({ campaignId }: Readonly<{ campaignId?: stri
 
   const groups = groupSequences(items);
   return (
-    <section>
+    <section className="fit-page">
       <h1>Review</h1>
       <p>
         {total === 0
@@ -174,6 +174,7 @@ export default function ReviewQueue({ campaignId }: Readonly<{ campaignId?: stri
           <h2>
             {group.label} ({group.items.length})
           </h2>
+          <div className="fit-scroll">
           <table className="data-table">
             <caption className="visually-hidden">{group.label} sequences</caption>
             <thead>
@@ -218,6 +219,7 @@ export default function ReviewQueue({ campaignId }: Readonly<{ campaignId?: stri
               ))}
             </tbody>
           </table>
+          </div>
         </section>
       ))}
     </section>

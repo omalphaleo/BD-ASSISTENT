@@ -146,7 +146,7 @@ export default function OptOutsScreen() {
   }
 
   return (
-    <div>
+    <div className="fit-page">
       <h1>Opt-outs</h1>
       <p>
         Addresses on this list are never contacted. Anyone can add one; removing one needs a
@@ -246,6 +246,7 @@ export default function OptOutsScreen() {
       {!loading && loaded?.data && rows.length === 0 && <p>No opt-outs match this filter.</p>}
 
       {rows.length > 0 && (
+        <div className="fit-scroll">
         <table className="data-table">
           <caption className="visually-hidden">Opt-outs</caption>
           <thead>
@@ -311,6 +312,7 @@ export default function OptOutsScreen() {
             ))}
           </tbody>
         </table>
+        </div>
       )}
 
       {total > 0 && (

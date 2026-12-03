@@ -3,7 +3,8 @@
  *
  * Needed so the polling interval, the status wording and the "which step am I on after a refresh"
  * rule live in one tested place. This is presentation only: the server owns the status, the
- * counters and who may assign owners (D-050, D-075); the role check below only decides what is shown.
+ * counters and who may assign owners (D-050, D-075); the role checks below only decide what is
+ * shown.
  */
 import type { ImportFileResponse, ImportStatus, UserRole } from "@/lib/api/types.gen";
 
@@ -32,6 +33,11 @@ export function statusText(status: ImportStatus): string {
 /** True for roles that may assign owners; cosmetic, the server rejects everyone else. */
 export function canAssignOwners(role: UserRole): boolean {
   return ASSIGNER_ROLES.includes(role);
+}
+
+/** True only for admins, who may view import-scoped assigned-lead summaries (server enforced too). */
+export function canViewAssignedImportLeads(role: UserRole): boolean {
+  return role === "admin";
 }
 
 /**

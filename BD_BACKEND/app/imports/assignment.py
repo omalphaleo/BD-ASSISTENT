@@ -1,21 +1,21 @@
-"""Assigning the leads of an import whose source owner could not be matched (M2-A4, D-075).
+"""Import-scoped owner assignment and assigned-lead views (M2-A4, D-075).
 
-Needed because the pipeline only sets an owner when the source owner text matches exactly one
-user (imports.owners); the rest stay "Unassigned" and a manager must pick an owner. The
-unmatched leads are derived on read, with no extra table: a lead of the import (raw_rows.person_id)
-with no owner, grouped by the owner text that the saved "owner_name" column holds in its raw
-row. A manager then assigns a whole group to one user. The routes in imports.assignment_api
-call these functions. Assignment only fills empty owners, so it never takes a lead away from
-its owner (D-001, D-075).
+Needed because source owners may not match app users, so managers assign those leads, and later
+need to review current ownership and contact progress. Both unmatched and assigned views derive
+from raw rows and current lead records rather than stored snapshots; imports.assignment_api calls
+these functions. Assignment only fills empty owners (D-001), while assigned summaries follow
+reassignments and use contact history to distinguish done from pending.
 """
 
 import uuid
 from dataclasses import dataclass
+from typing import Literal
 
 from sqlalchemy import (
     ColumnElement,
     Select,
     String,
+    and_,
     distinct,
     func,
     literal,
@@ -26,12 +26,12 @@ from sqlalchemy import (
 from sqlalchemy.orm import Session
 
 from app.audit.services import AuditAction, record
-from app.core.models import User
+from app.core.models import User, UserRole
 from app.imports.errors import AssignErrorKind, AssignRejectedError
 from app.imports.models import ColumnMapping, ImportFile, ImportStatus, RawRow
 from app.imports.raw_keys import original_value_keys
 from app.imports.upload import get_import_for_viewer
-from app.leads.models import Person
+from app.leads.models import Company, Person, PersonEmail, Touch
 
 OWNER_NAME_FIELD = "owner_name"
 # Leads can be listed while the job runs (a partial view), but assigned only once it is done,
@@ -68,10 +68,49 @@ class AssignmentResult:
 
 @dataclass(frozen=True, slots=True)
 class AssignableUser:
-    """An active user a manager can assign leads to."""
+    """An active rep a manager or admin can assign leads to."""
 
     id: uuid.UUID
     email: str
+
+
+@dataclass(frozen=True, slots=True)
+class AssignedRepSummary:
+    """Current assigned, done and pending lead counts for one rep."""
+
+    id: uuid.UUID
+    email: str
+    is_active: bool
+    assigned: int
+    done: int
+    pending: int
+
+
+@dataclass(frozen=True, slots=True)
+class AssignedLead:
+    """One current lead owner-linked to an import, with its contact-history state."""
+
+    id: uuid.UUID
+    first_name: str
+    last_name: str | None
+    email: str | None
+    title: str | None
+    company_name: str | None
+    done: bool
+
+
+@dataclass(frozen=True, slots=True)
+class AssignedImportLeads:
+    """The rep summary and an optional paged list for one selected rep."""
+
+    reps: list[AssignedRepSummary]
+    items: list[AssignedLead]
+    total: int
+    limit: int
+    offset: int
+
+
+AssignedLeadStatus = Literal["all", "done", "pending"]
 
 
 def _trimmed(text: ColumnElement[str]) -> ColumnElement[str]:
@@ -142,10 +181,138 @@ def list_unmatched_owners(db: Session, actor: User, import_id: uuid.UUID) -> lis
     return [UnmatchedOwner(owner_group=g, display_name=d, lead_count=c) for g, d, c in rows]
 
 
+def list_assigned_leads(
+    db: Session,
+    actor: User,
+    import_id: uuid.UUID,
+    *,
+    owner_id: uuid.UUID | None = None,
+    status: AssignedLeadStatus = "all",
+    limit: int = 25,
+    offset: int = 0,
+) -> AssignedImportLeads:
+    """Return SQL-counted rep summaries and, when selected, one rep's paged leads.
+
+    A lead is done when at least one contact-history Touch exists. Distinct imported people
+    prevent multiple raw rows for the same lead from inflating summary or detail counts. The
+    owner join uses the current ``people.owner_id``, so reassignment moves counts immediately;
+    inactive reps remain visible because assignment history is not removed on deactivation.
+
+    Args:
+        db: Open database session.
+        actor: Admin allowed by VIEW_ASSIGNED_IMPORT_LEADS.
+        import_id: Import whose linked leads are listed.
+        owner_id: Optional rep selected for the detail list.
+        status: Whether to include all, done or pending leads for that rep.
+        limit: Maximum number of detail rows to return.
+        offset: Number of matching detail rows to skip.
+
+    Returns:
+        Rep summary counts and an optional page of selected-rep leads.
+
+    Raises:
+        ImportNotFoundError: If the import does not exist or is not visible to the actor.
+    """
+    get_import_for_viewer(db, actor, import_id)
+    contact_exists = select(Touch.id).where(Touch.person_id == Person.id).exists()
+    assigned_people = (
+        select(
+            Person.id.label("person_id"),
+            Person.owner_id.label("owner_id"),
+            contact_exists.label("has_contact"),
+        )
+        .where(
+            Person.id.in_(_import_leads(import_id).distinct()),
+            Person.owner_id.is_not(None),
+        )
+        .subquery()
+    )
+    summary_rows = db.execute(
+        select(
+            User.id,
+            User.email,
+            User.is_active,
+            func.count(assigned_people.c.person_id).label("assigned"),
+            func.count(assigned_people.c.person_id)
+            .filter(assigned_people.c.has_contact.is_(True))
+            .label("done"),
+            func.count(assigned_people.c.person_id)
+            .filter(assigned_people.c.has_contact.is_(False))
+            .label("pending"),
+        )
+        .select_from(assigned_people)
+        .join(User, User.id == assigned_people.c.owner_id)
+        .where(User.role == UserRole.REP)
+        .group_by(User.id, User.email, User.is_active)
+        .order_by(User.email, User.id)
+    ).all()
+    reps = [
+        AssignedRepSummary(
+            id=row.id,
+            email=row.email,
+            is_active=row.is_active,
+            assigned=row.assigned,
+            done=row.done,
+            pending=row.pending,
+        )
+        for row in summary_rows
+    ]
+
+    if owner_id is None:
+        return AssignedImportLeads(reps=reps, items=[], total=0, limit=limit, offset=offset)
+
+    details = (
+        select(
+            Person.id,
+            Person.first_name,
+            Person.last_name,
+            PersonEmail.address.label("email"),
+            Person.title,
+            Company.name.label("company_name"),
+            assigned_people.c.has_contact.label("done"),
+        )
+        .select_from(assigned_people)
+        .join(User, User.id == assigned_people.c.owner_id)
+        .join(Person, Person.id == assigned_people.c.person_id)
+        .outerjoin(Company, Company.id == Person.company_id)
+        .outerjoin(
+            PersonEmail,
+            and_(PersonEmail.person_id == Person.id, PersonEmail.is_primary.is_(True)),
+        )
+        .where(User.id == owner_id, User.role == UserRole.REP)
+    )
+    if status == "done":
+        details = details.where(assigned_people.c.has_contact.is_(True))
+    elif status == "pending":
+        details = details.where(assigned_people.c.has_contact.is_(False))
+
+    total = db.scalar(select(func.count()).select_from(details.subquery())) or 0
+    detail_rows = db.execute(
+        details.order_by(Person.last_name.asc().nulls_last(), Person.first_name, Person.id)
+        .limit(limit)
+        .offset(offset)
+    ).all()
+    items = [
+        AssignedLead(
+            id=row.id,
+            first_name=row.first_name,
+            last_name=row.last_name,
+            email=row.email,
+            title=row.title,
+            company_name=row.company_name,
+            done=row.done,
+        )
+        for row in detail_rows
+    ]
+    return AssignedImportLeads(reps=reps, items=items, total=total, limit=limit, offset=offset)
+
+
 def list_assignable_users(db: Session) -> list[AssignableUser]:
-    """Every active user, ordered by email, for the "assign to" picker."""
+    """List active reps, ordered by email, for owner-assignment pickers."""
     rows = db.execute(
-        select(User.id, User.email).where(User.is_active.is_(True)).order_by(User.email)
+        select(User.id, User.email)
+        .where(User.is_active.is_(True), User.role == UserRole.REP)
+        .order_by(User.email)
     ).all()
     return [AssignableUser(id=user_id, email=email) for user_id, email in rows]
 
