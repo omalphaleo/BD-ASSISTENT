@@ -36,7 +36,7 @@ function AdminClockBanner() {
   return (
     <p className="notice notice-warning" role="status">
       The test clock is shifted ({formatClockOffset(data.offset_seconds)}). The app thinks it is{" "}
-      {formatWhen(data.current_time)}. <Link href="/admin/test-clock">Open the test clock</Link>
+      {formatWhen(data.current_time)}. <Link href="/dev-testing/test-clock">Open the test clock</Link>
     </p>
   );
 }

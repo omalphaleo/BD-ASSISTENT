@@ -50,22 +50,10 @@ export function describeNlFailure(status: number | undefined, error: unknown): s
   return MESSAGE_GENERIC;
 }
 
-/**
- * The lines to show under the box about what the app did not apply: fields it refused and parts
- * of the sentence it could not map. An empty list means everything was understood.
- */
-export function describeNotices(
-  droppedFields: readonly string[],
-  unrecognisedTerms: readonly string[],
-): string[] {
-  const lines: string[] = [];
-  if (unrecognisedTerms.length > 0) {
-    lines.push(`Not understood: ${unrecognisedTerms.join(", ")}.`);
-  }
-  if (droppedFields.length > 0) {
-    lines.push(`Ignored (not a filter you can set this way): ${droppedFields.join(", ")}.`);
-  }
-  return lines;
+/** A notice for filter fields the AI could not apply; unmatched words are not shown. */
+export function describeNotices(droppedFields: readonly string[]): string[] {
+  if (droppedFields.length === 0) return [];
+  return [`Ignored (not a filter you can set this way): ${droppedFields.join(", ")}.`];
 }
 
 /** Sends the sentence to the server and returns draft filters or a failure message. */

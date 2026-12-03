@@ -54,6 +54,8 @@ export default function StructureCard({
   const [busy, setBusy] = useState(false);
   const [historyKey, setHistoryKey] = useState(0);
   const [open, setOpen] = useState(false);
+  // Values are locked until the admin clicks Edit (T-252).
+  const [editing, setEditing] = useState(false);
   const bodyId = useId();
 
   const plan = buildStructureUpdate(saved, draft);
@@ -81,12 +83,20 @@ export default function StructureCard({
     }
     setSaved(result.data);
     setDraft(toStructureDraft(result.data));
+    setEditing(false);
     setNotice({ kind: "success", text: success });
     setHistoryKey((key) => key + 1);
   }
 
-  function handleSave(event: FormEvent) {
-    event.preventDefault();
+  /** Cancel: throws away unsaved edits and locks the values again. */
+  function cancelEdit() {
+    setDraft(toStructureDraft(saved));
+    setNotice(null);
+    setEditing(false);
+  }
+
+  function handleSave(event?: FormEvent) {
+    event?.preventDefault();
     if (!plan.ok) {
       setNotice({ kind: "error", text: plan.message });
       return;
@@ -149,6 +159,29 @@ export default function StructureCard({
       {open && (
         <div className="accordion-body" id={bodyId}>
           <form onSubmit={handleSave} aria-label={`Edit ${saved.name}`}>
+            {isAdmin && (
+              // Edit unlocks the values; Save stores every changed value of this structure at once.
+              <div className="editable-field-actions card-edit-bar">
+                <button
+                  type="button"
+                  className="button button-secondary button-small"
+                  aria-label={`${editing ? "Cancel editing" : "Edit"} ${saved.name}`}
+                  disabled={busy}
+                  onClick={() => (editing ? cancelEdit() : setEditing(true))}
+                >
+                  {editing ? "Cancel" : "Edit"}
+                </button>
+                <button
+                  type="button"
+                  className="button button-small"
+                  aria-label={`Save ${saved.name}`}
+                  disabled={busy || !hasChanges}
+                  onClick={() => handleSave()}
+                >
+                  Save
+                </button>
+              </div>
+            )}
             {isAdmin ? (
               <div className="word-limits">
                 <label className="field">
@@ -157,6 +190,7 @@ export default function StructureCard({
                     type="text"
                     inputMode="numeric"
                     placeholder="No change"
+                    readOnly={!editing}
                     value={draft.minWords}
                     onChange={(event) => setDraft({ ...draft, minWords: event.target.value })}
                   />
@@ -166,6 +200,7 @@ export default function StructureCard({
                   <input
                     type="text"
                     inputMode="numeric"
+                    readOnly={!editing}
                     value={draft.maxWords}
                     onChange={(event) => setDraft({ ...draft, maxWords: event.target.value })}
                   />
@@ -205,6 +240,7 @@ export default function StructureCard({
                       <span>{`Text of ${sectionLabel(section.name)}`}</span>
                       <textarea
                         rows={section.content.includes("\n") ? 4 : 2}
+                        readOnly={!editing}
                         value={draft.sections[section.name].content}
                         onChange={(event) =>
                           setSection(section.name, { content: event.target.value })
@@ -219,6 +255,7 @@ export default function StructureCard({
                         <input
                           type="text"
                           inputMode="numeric"
+                          readOnly={!editing}
                           value={draft.sections[section.name].maxChars}
                           onChange={(event) =>
                             setSection(section.name, { maxChars: event.target.value })
@@ -228,6 +265,7 @@ export default function StructureCard({
                       <label className="check-field">
                         <input
                           type="checkbox"
+                          disabled={!editing}
                           checked={draft.sections[section.name].optional}
                           onChange={(event) =>
                             setSection(section.name, { optional: event.target.checked })
@@ -242,13 +280,10 @@ export default function StructureCard({
             </ol>
 
             <Notice message={isAdmin ? notice : null} />
-            {/* One footer row: Save and Restore on the left, history on the right. */}
+            {/* Footer row: Restore on the left, history on the right. Edit and Save sit at the top. */}
             <div className="card-footer">
               {isAdmin && (
                 <>
-                  <button className="button" type="submit" disabled={busy || !hasChanges}>
-                    Save {saved.name}
-                  </button>
                   <RestoreDefaultButton
                     label={`Restore default for ${saved.name}`}
                     busy={busy}

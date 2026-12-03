@@ -1,8 +1,7 @@
 /**
  * Sub-tab definitions of the Admin area (task T-213).
  *
- * Needed so the admin screens (sending limits, mailboxes, test recipients, test clock, mappings
- * and users) sit inside one Admin section instead of the main menu, like Import and Settings.
+ * Needed so the admin screens (sending limits, mailboxes, mappings and users) sit inside one Admin section instead of the main menu, like Import and Settings.
  * Presentation only: the tabs are shown to admins, but the server enforces who may open each
  * screen, so hiding or showing a tab is not access control.
  */
@@ -10,8 +9,6 @@
 export type AdminTabId =
   | "limits"
   | "mailboxes"
-  | "recipients"
-  | "clock"
   | "mappings"
   | "users";
 
@@ -21,8 +18,6 @@ export type AdminTab = { id: AdminTabId; label: string; path: string };
 export const ADMIN_TABS: readonly AdminTab[] = [
   { id: "limits", label: "Sending limits", path: "/admin/limits" },
   { id: "mailboxes", label: "Mailboxes", path: "/admin/mailboxes" },
-  { id: "recipients", label: "Test recipients", path: "/admin/test-recipients" },
-  { id: "clock", label: "Test clock", path: "/admin/test-clock" },
   { id: "mappings", label: "Mappings", path: "/admin/mappings" },
   { id: "users", label: "Users", path: "/users" },
 ];

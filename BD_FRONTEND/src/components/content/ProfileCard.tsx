@@ -5,12 +5,17 @@
  *
  * Needed so the Profiles page shows nine profiles with the same behaviour (five guidance texts,
  * save, restore default, history) without nine copies of the form. The calls are passed in, so
- * the same card serves both kinds. The role only chooses the layout (D-113); the server
- * enforces who may save or restore, and a refusal appears as a message.
+ * the same card serves both kinds. Admins see a highlight on fields changed by AI generation.
+ * The server enforces who may save or restore, and a refusal appears as a message.
  */
 import { useId, useState, type FormEvent } from "react";
 
-import AiAssistBar, { aiTargetClass, useAiAssist } from "@/components/content/AiAssistBar";
+import EditableField from "@/components/content/EditableField";
+import AiAssistBar, {
+  aiChangedClass,
+  aiTargetClass,
+  useAiAssist,
+} from "@/components/content/AiAssistBar";
 import Notice, { type NoticeMessage } from "@/components/content/Notice";
 import RestoreDefaultButton from "@/components/content/RestoreDefaultButton";
 import VersionHistory from "@/components/content/VersionHistory";
@@ -58,7 +63,7 @@ function textsOf(profile: ProfileTexts): ProfileTexts {
   };
 }
 
-/** Renders one profile; `subtitle` names the lead range it applies to. */
+/** Renders one profile; AI-changed boxes stay highlighted until undone or a later successful run. */
 export default function ProfileCard<P extends ProfileTexts & { name: string }>({
   profile,
   subtitle,
@@ -84,7 +89,6 @@ export default function ProfileCard<P extends ProfileTexts & { name: string }>({
   });
 
   const changes = changedFields(saved, draft);
-  const hasChanges = Object.keys(changes).length > 0;
 
   async function run(call: Promise<LoadResult<P>>, success: string) {
     setBusy(true);
@@ -105,9 +109,28 @@ export default function ProfileCard<P extends ProfileTexts & { name: string }>({
     setHistoryKey((key) => key + 1);
   }
 
-  function handleSave(event: FormEvent) {
-    event.preventDefault();
-    void run(calls.update(changes as ProfileGuidanceUpdate), `${profile.name} saved.`);
+  /**
+   * Saves one box only (T-252). Other boxes keep their unsaved edits: only this box's saved and
+   * draft text are updated from the server's answer. Resolves true on success.
+   */
+  async function handleSaveField(name: keyof ProfileTexts, label: string): Promise<boolean> {
+    setBusy(true);
+    setNotice(null);
+    const result = await calls.update({ [name]: draft[name] } as ProfileGuidanceUpdate);
+    setBusy(false);
+    if (!result.data) {
+      setNotice({
+        kind: "error",
+        text: describeContentFailure(result.response?.status, result.error),
+      });
+      return false;
+    }
+    const answer = textsOf(result.data);
+    setSaved((existing) => ({ ...existing, [name]: answer[name] }));
+    setDraft((existing) => ({ ...existing, [name]: answer[name] }));
+    setNotice({ kind: "success", text: `${label} saved.` });
+    setHistoryKey((key) => key + 1);
+    return true;
   }
 
   /** Throws away unsaved edits and closes the drawer. */
@@ -140,33 +163,30 @@ export default function ProfileCard<P extends ProfileTexts & { name: string }>({
       {open && (
         <div className="profile-drawer" id={bodyId}>
           {isAdmin ? (
-            <form onSubmit={handleSave} aria-label={`Edit ${profile.name}`}>
+            <form onSubmit={(event: FormEvent) => event.preventDefault()} aria-label={`Edit ${profile.name}`}>
               <AiAssistBar ai={ai} />
               <div className="profile-fields-grid">
                 {PROFILE_FIELDS.map((field) => (
-                  <label
-                    className={`field ${fieldSizeClass(field.name)} ${aiTargetClass(ai, field.name)}`}
+                  <EditableField
                     key={field.name}
-                  >
-                    <span className="field-label-row">
-                      {field.label}
-                      {aiTargetClass(ai, field.name) && (
+                    label={field.label}
+                    value={draft[field.name]}
+                    className={`${fieldSizeClass(field.name)} ${aiTargetClass(ai, field.name)} ${aiChangedClass(ai, field.name)}`}
+                    badge={
+                      aiTargetClass(ai, field.name) ? (
                         <span className="ai-target-badge">AI will update</span>
-                      )}
-                    </span>
-                    <textarea
-                      rows={2}
-                      value={draft[field.name]}
-                      onChange={(event) => setDraft({ ...draft, [field.name]: event.target.value })}
-                    />
-                  </label>
+                      ) : null
+                    }
+                    dirty={field.name in changes}
+                    busy={busy}
+                    onChange={(text) => setDraft({ ...draft, [field.name]: text })}
+                    onRevert={() => setDraft({ ...draft, [field.name]: saved[field.name] })}
+                    onSave={() => handleSaveField(field.name, field.label)}
+                  />
                 ))}
               </div>
               <Notice message={notice} />
               <div className="card-footer">
-                <button className="button" type="submit" disabled={busy || !hasChanges}>
-                  Save {profile.name}
-                </button>
                 <RestoreDefaultButton
                   label={`Restore default for ${profile.name}`}
                   busy={busy}

@@ -36,7 +36,6 @@ export default function MailboxesPanel() {
   const [address, setAddress] = useState("");
   const [name, setName] = useState("");
   const [owner, setOwner] = useState(NO_OWNER);
-  const [active, setActive] = useState(true);
 
   if (mailboxes.loading || users.loading) return <p aria-live="polite">Loading the mailboxes…</p>;
   if (!mailboxes.data || !users.data) {
@@ -87,7 +86,7 @@ export default function MailboxesPanel() {
             address: address.trim(),
             display_name: name.trim() || null,
             owner_id: owner === NO_OWNER ? null : owner,
-            is_active: active,
+            is_active: true, // a new mailbox starts active; Deactivate is in the list (T-264)
           },
         }),
       "The mailbox was added.",
@@ -96,7 +95,6 @@ export default function MailboxesPanel() {
       setAddress("");
       setName("");
       setOwner(NO_OWNER);
-      setActive(true);
     }
   }
 
@@ -302,14 +300,6 @@ export default function MailboxesPanel() {
             </label>
           </div>
           <div className="card-footer admin-mailbox-footer">
-            <label className="check-field">
-              <input
-                type="checkbox"
-                checked={active}
-                onChange={(event) => setActive(event.target.checked)}
-              />
-              <span>Active</span>
-            </label>
             <button className="button" type="submit" disabled={busy}>
               Add mailbox
             </button>

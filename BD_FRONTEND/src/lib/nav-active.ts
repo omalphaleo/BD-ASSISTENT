@@ -3,7 +3,7 @@
  *
  * Needed because Quarantine, Duplicates and Unassigned are sub-tabs of Import, "Voice and
  * profiles" and "Structures" are sub-tabs of one Settings link, and the admin screens (Mappings,
- * Sending limits, Mailboxes, Test recipients, Test clock, Users) are tabs of one Admin link,
+ * Sending limits, Mailboxes, Users) are tabs of one Admin link,
  * instead of separate top-level menu links: `NavBar` shows the reduced menu and keeps the parent
  * link highlighted on the sub-tab pages. Kept apart from `nav-items.ts` (the list of menu
  * entries) so that file stays as it was; the server still enforces access whatever the menu
@@ -15,14 +15,13 @@ export const IMPORT_PATH = "/leads/import";
 export const SETTINGS_PATH = "/content/voice";
 export const SETTINGS_LABEL = "Settings";
 export const ADMIN_PATH = "/admin";
+export const DEV_TESTING_PATH = "/dev-testing";
 
 /** Menu entries that moved into the Admin tabs (see `lib/admin/tabs.ts`). */
 export const ADMIN_SUBTAB_PATHS: readonly string[] = [
   "/admin/mappings",
   "/admin/limits",
   "/admin/mailboxes",
-  "/admin/test-recipients",
-  "/admin/test-clock",
   "/users",
 ];
 
@@ -68,6 +67,7 @@ export function mainMenuItems(items: readonly NavItem[]): NavItem[] {
  */
 export function activeNavPath(items: readonly NavItem[], pathname: string): string | null {
   if (IMPORT_SUBTAB_PATHS.some((path) => isUnder(pathname, path))) return IMPORT_PATH;
+  if (isUnder(pathname, DEV_TESTING_PATH)) return DEV_TESTING_PATH;
   if (isUnder(pathname, ADMIN_PATH) || isUnder(pathname, "/users")) return ADMIN_PATH;
   if (SETTINGS_PAGE_PATHS.some((path) => isUnder(pathname, path))) return SETTINGS_PATH;
   let best: string | null = null;

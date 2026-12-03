@@ -17,7 +17,7 @@ export default function SandboxedEmail({ html }: Readonly<{ html: string }>) {
       style={{
         width: "100%",
         minHeight: 420,
-        border: "1px solid #c8c8c8",
+        border: "1px solid var(--border-subtle)",
         background: "#fff",
       }}
     />

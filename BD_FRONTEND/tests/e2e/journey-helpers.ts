@@ -181,7 +181,7 @@ export function isWeekendInSendingZone(instant: Date): boolean {
  * held back as "outside the sending window" for a reason the journey is not testing.
  */
 export async function skipWeekend(adminPage: Page): Promise<void> {
-  await adminPage.goto("/admin/test-clock");
+  await adminPage.goto("/dev-testing/test-clock");
   for (let guard = 0; guard < 3; guard += 1) {
     if (!isWeekendInSendingZone(await readClockTime(adminPage))) return;
     await adminPage.getByRole("button", { name: "+1 day" }).click();
@@ -191,7 +191,7 @@ export async function skipWeekend(adminPage: Page): Promise<void> {
 
 /** Advances the clock by whole days on the admin screen, then skips a weekend if it landed on one. */
 export async function advanceClockDays(adminPage: Page, days: number): Promise<void> {
-  await adminPage.goto("/admin/test-clock");
+  await adminPage.goto("/dev-testing/test-clock");
   const form = adminPage.getByRole("form", { name: "Custom advance" });
   await form.getByLabel("Days").fill(String(days));
   await form.getByRole("button", { name: "Advance" }).click();
@@ -201,7 +201,7 @@ export async function advanceClockDays(adminPage: Page, days: number): Promise<v
 
 /** Puts the clock back to real time (cleanup; a shifted clock would confuse the next run). */
 export async function resetClock(adminPage: Page): Promise<void> {
-  await adminPage.goto("/admin/test-clock");
+  await adminPage.goto("/dev-testing/test-clock");
   const reset = adminPage.getByRole("button", { name: "Reset to real time" });
   // The button is disabled while the clock is not shifted, so there is nothing to undo.
   if (await reset.isDisabled()) return;
