@@ -48,7 +48,7 @@ beforeEach(() => {
 describe("ImportProgress", () => {
   it("shows the server's counters and percent while processing", async () => {
     mocks.progress.mockResolvedValue({ data: BASE, response: { status: 200 } });
-    render(<ImportProgress importId="i" canAssign />);
+    render(<ImportProgress importId="i" canAssign canViewAssigned={false} />);
 
     expect(await screen.findByText("50 of 200 rows (25%)")).toBeInTheDocument();
     expect(screen.getByText("Importing")).toBeInTheDocument();
@@ -65,7 +65,7 @@ describe("ImportProgress", () => {
         data: { ...BASE, status: "completed", received: 200, percent: 100, finished: true },
         response: { status: 200 },
       });
-    render(<ImportProgress importId="i" canAssign />);
+    render(<ImportProgress importId="i" canAssign canViewAssigned={false} />);
 
     expect(await screen.findByText("200 of 200 rows (100%)")).toBeInTheDocument();
     const callsWhenFinished = mocks.progress.mock.calls.length;
@@ -83,7 +83,7 @@ describe("ImportProgress", () => {
         data: { ...BASE, status: "completed", finished: true, percent: 100 },
         response: { status: 200 },
       });
-    render(<ImportProgress importId="i" canAssign={false} />);
+    render(<ImportProgress importId="i" canAssign={false} canViewAssigned={false} />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Cannot reach the server");
     await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
@@ -97,12 +97,12 @@ describe("ImportProgress", () => {
       data: { ...BASE, status: "completed", finished: true, percent: 100 },
       response: { status: 200 },
     });
-    const { unmount } = render(<ImportProgress importId="i" canAssign />);
+    const { unmount } = render(<ImportProgress importId="i" canAssign canViewAssigned={false} />);
     await screen.findByText("Completed");
     expect(screen.queryByText("owners panel")).not.toBeInTheDocument();
     unmount();
 
-    render(<ImportProgress importId="i" canAssign={false} />);
+    render(<ImportProgress importId="i" canAssign={false} canViewAssigned={false} />);
     await screen.findByText("Completed");
     expect(screen.queryByText("owners panel")).not.toBeInTheDocument();
   });
@@ -112,7 +112,7 @@ describe("ImportProgress", () => {
       data: { ...BASE, status: "failed", finished: true },
       response: { status: 200 },
     });
-    render(<ImportProgress importId="i" canAssign />);
+    render(<ImportProgress importId="i" canAssign canViewAssigned={false} />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("The import stopped");
     expect(screen.queryByText("owners panel")).not.toBeInTheDocument();
@@ -123,7 +123,7 @@ describe("ImportProgress", () => {
       error: { detail: "Import not found" },
       response: { status: 404 },
     });
-    render(<ImportProgress importId="i" canAssign />);
+    render(<ImportProgress importId="i" canAssign canViewAssigned={false} />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Import not found");
   });
