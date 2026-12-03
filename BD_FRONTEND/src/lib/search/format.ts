@@ -41,9 +41,10 @@ export function displayLocation(row: SearchRow): string {
   return parts.length > 0 ? parts.join(", ") : EMPTY_CELL;
 }
 
-/** The date part of an ISO timestamp for the list, or a dash when never contacted. */
+import { formatDateIST } from "@/lib/datetime";
+/** The IST date part of an ISO timestamp for the list, or a dash when never contacted. */
 export function formatDate(iso: string | null): string {
-  return iso ? new Date(iso).toLocaleDateString() : EMPTY_CELL;
+  return iso ? formatDateIST(iso) : EMPTY_CELL;
 }
 
 /** The next sort order after the user clicks a header: the first click ascends, a repeat flips. */

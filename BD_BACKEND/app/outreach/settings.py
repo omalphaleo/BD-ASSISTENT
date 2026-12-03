@@ -36,10 +36,11 @@ MIN_WINDOW_MINUTES = 60  # a shorter window leaves no usable sending time (decis
 MAX_EMAIL_LENGTH = 320
 MAX_TEST_RECIPIENTS = 100
 
-# The fixed sequence is 3 emails with follow-ups on business day 3 and 7 (D-082). A contact
-# limit under 3 cannot fit it, and a minimum gap above 3 business days delays step 2.
+# The fixed sequence is 3 emails with follow-ups at +3 and +7 calendar days (weekend rolled
+# forward to Monday, D-082). A contact limit under 3 cannot fit it, and a Friday Step 1 send
+# puts Step 2 on Monday (1 business day later), so a minimum gap above 1 business day delays it.
 SEQUENCE_LENGTH = 3
-FIRST_FOLLOW_UP_BUSINESS_DAY = 3
+MIN_FOLLOW_UP_BUSINESS_GAP = 1
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,7 +59,7 @@ INT_LIMITS: Final[dict[str, IntLimit]] = {
     "mailbox_daily_cap": IntLimit("sending.mailbox_daily_cap", 30, 1, 2000),
     "mailbox_hourly_cap": IntLimit("sending.mailbox_hourly_cap", 8, 1, 200),
     "person_contact_limit": IntLimit("sending.person_contact_limit", 3, 1, 20),
-    "min_gap_business_days": IntLimit("sending.min_gap_business_days", 2, 0, 10),
+    "min_gap_business_days": IntLimit("sending.min_gap_business_days", 1, 0, 10),
     "company_daily_cap": IntLimit("sending.company_daily_cap", 2, 1, 50),
     "cooling_off_days": IntLimit(COOLING_OFF_SETTING_KEY, 90, 1, 730),
 }
@@ -248,7 +249,7 @@ def _conflict_warnings(values: Mapping[str, object], changed: set[str]) -> list[
     warnings: list[str] = []
     if values["person_contact_limit"] < SEQUENCE_LENGTH:  # type: ignore[operator]
         warnings.append(WARNING_CONTACT_LIMIT)
-    if values["min_gap_business_days"] > FIRST_FOLLOW_UP_BUSINESS_DAY:  # type: ignore[operator]
+    if values["min_gap_business_days"] > MIN_FOLLOW_UP_BUSINESS_GAP:  # type: ignore[operator]
         warnings.append(WARNING_MIN_GAP)
     return [w for w in warnings if changed.intersection(WARNING_FIELDS[w])]
 

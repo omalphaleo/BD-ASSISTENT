@@ -2271,6 +2271,8 @@ segment guidance, email structures and knowledge items read-only; only
 admins edit them. The review screen shows each lead's applicable guidance.
 Refines D-085 and D-112.
 
+**D-114** (2026-12-03, T-241) — Any BD user (rep, manager, admin) can create, select, and save column mappings into source profiles from the import "Map the columns" step. Renaming, relabelling and deactivating a shared profile, and the industry and state manual mappings, stay admin-only. Supersedes the source-profile part of D-104.
+
 ---
 
 ## Open Questions & Assumptions

@@ -7,8 +7,9 @@ idempotent (a draft that already has a row is left alone) and it never sends or 
 
 Rules (M5-A4 plan, decisions 4 to 6):
 - Step 1 is planned for the start time. Steps 2 and 3 get a provisional `planned_for` counted from
-  the start date (business days 3 and 7, D-082) because step 1's real send time is unknown; A5 and
-  A7 replace it from step 1's actual send, and A5 considers steps 2 and 3 only after step 1 sent.
+  the start date (+3 and +7 calendar days, rolling weekends forward to Monday, D-082) because
+  step 1's real send time is unknown; A5 and A7 replace it from step 1's actual send, and A5
+  considers steps 2 and 3 only after step 1 sent.
 - The address is the primary usable work address, else the only usable work address. Several
   candidates without one clear choice are never guessed: the lead is skipped and counted.
 - A lead that is ineligible at start (opt-out, reply, bounce, flags, contact limit, cooling-off,
@@ -129,7 +130,7 @@ def idempotency_key(draft_id: uuid.UUID) -> str:
 def _provisional_planned_for(
     step: EmailStructureStep, start: datetime, zone: ZoneInfo, window_start_text: str
 ) -> datetime:
-    """Step 1 is planned for the start; follow-ups for business day 3 or 7 after it (decision 4)."""
+    """Step 1 is planned for the start; follow-ups at +3 and +7 calendar days (weekend -> Mon)."""
     if step is EmailStructureStep.FIRST_EMAIL:
         return start
     return follow_up_due(

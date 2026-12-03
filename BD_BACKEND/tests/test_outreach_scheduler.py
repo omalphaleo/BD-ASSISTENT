@@ -168,7 +168,7 @@ def _send_step_one(
 
 
 def test_tick_recomputes_follow_up_due_times_from_the_real_send(db_session: Session) -> None:
-    """Once step 1 is sent, steps 2 and 3 get the business-day 3 and 7 due times (D-082)."""
+    """Once step 1 is sent, steps 2 and 3 get the +3 and +7 calendar-day due times (D-082)."""
     campaign = _running(db_session)
     sent_at = WEDNESDAY_10 - timedelta(days=1)
     rows = _send_step_one(db_session, campaign, sent_at)
@@ -182,10 +182,11 @@ def test_tick_recomputes_follow_up_due_times_from_the_real_send(db_session: Sess
 def test_follow_up_is_scheduled_when_due_and_step_three_waits_for_step_two(
     db_session: Session,
 ) -> None:
-    """Step 2 goes on business day 3; step 3 stays planned until step 2 is sent (decision 2b)."""
+    """Fri step 1 -> Mon step 2 (weekend rollover); step 3 waits for step 2 (decision 2b)."""
     campaign = _running(db_session)
     rows = _send_step_one(db_session, campaign, WEDNESDAY_10 - timedelta(days=5))  # Friday Dec 4
-    # Business day 3 after Friday is Wednesday 9 December: step 2 is due at 09:00 today.
+    # +3 calendar days from Friday Dec 4 is Mon Dec 7 09:00 IST (1 biz day; default min_gap=1).
+    freeze_clock_at(datetime(2026, 12, 7, 3, 30, tzinfo=UTC))  # Monday Dec 7 09:00 IST
     result = scheduler_tick(db_session)
     assert rows[SECOND].status is SCHEDULED
     assert rows[THIRD].status is PLANNED  # its own date has not come, and step 2 is not sent

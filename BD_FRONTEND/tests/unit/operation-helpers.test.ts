@@ -67,7 +67,7 @@ describe("describeSkipped", () => {
 describe("estimate texts", () => {
   it("shows the D-029 flag and the assumptions, and falls back to the code", () => {
     expect(warningLabel("one_week_target_unreachable")).toMatch(
-      /9 calendar days/,
+      /more than 7 calendar days/,
     );
     expect(warningLabel("target_not_met")).toMatch(/cannot be met/);
     expect(assumptionLabel("uses_default_time_zone")).toMatch(

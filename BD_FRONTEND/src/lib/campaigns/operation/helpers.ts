@@ -43,7 +43,7 @@ const WARNING_LABELS: Record<string, string> = {
   target_not_met:
     "The target completion date cannot be met under the current limits.",
   one_week_target_unreachable:
-    "The default sequence ends about 9 calendar days after the first email, so a one-week " +
+    "The sequence spans more than 7 calendar days after the first email, so a one-week " +
     "campaign (D-029) cannot be reached.",
 };
 

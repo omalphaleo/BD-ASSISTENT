@@ -28,6 +28,7 @@ import {
   type QuarantineStatusFilter,
   type RowIssue,
 } from "@/lib/api-client";
+import { formatDateIST } from "@/lib/datetime";
 import {
   ISSUE_OPTIONS,
   QUARANTINE_CHANGED_EVENT,
@@ -44,9 +45,9 @@ const PAGE_SIZE = 25;
 type Notice = Readonly<{ kind: "success" | "info" | "error"; text: string }>;
 type Loaded = Readonly<{ key: string; data: QuarantineListResponse | null; error: string | null }>;
 
-/** Formats the creation time for the list; the exact instant is not needed on screen. */
+/** Formats the creation date in IST for the list; the exact instant is not needed on screen. */
 function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString();
+  return formatDateIST(iso);
 }
 
 type Props = Readonly<{

@@ -150,10 +150,10 @@ def test_plan_creates_three_planned_messages_per_lead(db_session: Session) -> No
     assert all(r.scheduled_for is None and r.attempts == 0 for r in rows)
 
 
-def test_plan_sets_step_one_to_now_and_follow_ups_to_business_days_3_and_7(
+def test_plan_sets_step_one_to_now_and_follow_ups_to_calendar_days_3_and_7(
     db_session: Session,
 ) -> None:
-    """Step 1 is planned for the start; steps 2 and 3 are provisional (decision 4, D-082)."""
+    """Step 1 planned for start; steps 2/3 use +3/+7 calendar days (weekend -> Mon, D-082)."""
     campaign = make_startable_campaign(db_session)
     plan_messages(db_session, campaign, resolve_campaign_mailbox(db_session, campaign))
     by_step = {

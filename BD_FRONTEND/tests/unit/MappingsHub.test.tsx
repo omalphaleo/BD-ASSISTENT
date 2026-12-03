@@ -1,39 +1,21 @@
 /**
- * Component test for the Mappings page tabs (T-192).
+ * Component test for the Mappings admin page body (D-114).
  *
- * Needed so the page keeps its two areas, Source profile and Manual mapping, and switches
- * between them. Both child screens are replaced by stubs, so no API call is made.
+ * Needed so the page keeps showing only the manual (industry and state) mappings now that the
+ * Source profile tab moved into the import mapping step. The screen itself is faked.
  */
 import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import MappingsHub from "@/components/admin/MappingsHub";
 
-// Stand-ins for the two real screens, which have their own tests.
-vi.mock("@/components/import/SourceProfilesAdmin", () => ({
-  default: () => <p>profiles-screen</p>,
-}));
-vi.mock("@/components/admin/MappingsScreen", () => ({
-  default: () => <p>manual-screen</p>,
-}));
+vi.mock("@/components/admin/MappingsScreen", () => ({ default: () => <p>manual-screen</p> }));
 
 describe("MappingsHub", () => {
-  it("opens on Source profile and switches to Manual mapping and back", async () => {
-    const user = userEvent.setup();
+  it("shows the manual mappings and no Source profile tab", () => {
     render(<MappingsHub />);
 
-    expect(screen.getByRole("button", { name: "Source profile" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
-    expect(screen.getByText("profiles-screen")).toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "Manual mapping" }));
     expect(screen.getByText("manual-screen")).toBeInTheDocument();
-    expect(screen.queryByText("profiles-screen")).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "Source profile" }));
-    expect(screen.getByText("profiles-screen")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Source profile" })).toBeNull();
   });
 });

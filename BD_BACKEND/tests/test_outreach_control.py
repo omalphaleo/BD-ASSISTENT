@@ -288,7 +288,7 @@ def test_business_days_to_send_honours_the_daily_and_company_caps() -> None:
 
 
 def test_estimate_for_an_approved_campaign(db_session: Session) -> None:
-    """The estimate counts the approved leads, always flags D-029 and labels its assumptions."""
+    """Estimate counts approved leads, ends in 7 calendar days for 1-day batch, labels."""
     campaign = make_startable_campaign(db_session, leads=3)
     owner = _owner(db_session, campaign)
     estimate = control.estimate_campaign(db_session, owner, campaign.id)
@@ -296,8 +296,8 @@ def test_estimate_for_an_approved_campaign(db_session: Session) -> None:
     assert (estimate.remaining_first_emails, estimate.first_email_business_days) == (3, 1)
     assert estimate.daily_capacity == 30
     assert estimate.estimated_end_date > estimate.estimated_first_email_end
-    assert estimate.sequence_calendar_days >= 9
-    assert control.WARNING_ONE_WEEK_UNREACHABLE in estimate.warnings
+    assert estimate.sequence_calendar_days == 7
+    assert control.WARNING_ONE_WEEK_UNREACHABLE not in estimate.warnings
     assert estimate.target_met is None
     assert control.ASSUMPTION_IGNORES_OTHER_CAMPAIGNS in estimate.assumptions
 

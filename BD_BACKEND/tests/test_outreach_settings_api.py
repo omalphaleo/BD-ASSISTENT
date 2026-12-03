@@ -26,7 +26,7 @@ VALUES = {
     "mailbox_daily_cap": 30,
     "mailbox_hourly_cap": 8,
     "person_contact_limit": 3,
-    "min_gap_business_days": 2,
+    "min_gap_business_days": 1,
     "company_daily_cap": 2,
     "cooling_off_days": 90,
     "window_start": "09:00",

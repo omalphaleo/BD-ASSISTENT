@@ -52,8 +52,9 @@ AUDIT_OBJECT_TYPE = "campaign"
 # import of the task) so tests record the calls instead of reaching the job queue.
 SequenceQueue = Callable[[Sequence[uuid.UUID]], int]
 
-# D-082: follow-up 1 on business day 3 and follow-up 2 on business day 7, counted from the first
-# email's send date. Copied onto each campaign so a later settings change never alters it.
+# D-082: follow-up 1 at +3 calendar days and follow-up 2 at +7 calendar days (rolling weekends
+# forward to Monday) from the first email's send date. Dict keys keep their legacy names for
+# OpenAPI compatibility; copied onto each campaign so a later settings change never alters it.
 FOLLOW_UP_1_BUSINESS_DAY = 3
 FOLLOW_UP_2_BUSINESS_DAY = 7
 

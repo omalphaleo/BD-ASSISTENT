@@ -5,27 +5,22 @@
  *
  * Needed so the uploader can see how each file column maps to a lead field, fix a missing or
  * wrong header by choosing a field for the column, ignore columns (they stay in the raw rows),
- * and save the mapping. Admins may also save it as a profile's default. Field lists, aliases and
- * the mandatory-field rule come from the server; the "used twice" hint is a courtesy and the
- * server's 422 is the source of truth. Showing the admin button is not access control.
+ * and save the mapping. The source profile bar above the table (ProfileBar, D-114) lets every
+ * role pick or create a profile and store this mapping in it. Field lists, aliases and the
+ * mandatory-field rule come from the server; the "used twice" hint is a courtesy and the
+ * server's 422 is the source of truth.
  */
 import { useEffect, useState, type ReactNode } from "react";
 
 import SearchableSelect, { type SelectOption } from "@/components/SearchableSelect";
 import "@/lib/api-client";
 import {
-  listProfileOptionsImportsProfilesGet,
   listTargetFieldsImportsTargetFieldsGet,
   putMappingImportsImportIdMappingPut,
   readMappingImportsImportIdMappingGet,
   saveAsProfileDefaultImportsImportIdMappingSaveAsDefaultPost,
 } from "@/lib/api/sdk.gen";
-import type {
-  MappingResponse,
-  ProfileOptionResponse,
-  TargetFieldResponse,
-} from "@/lib/api/types.gen";
-import { useCurrentUser } from "@/lib/auth-context";
+import type { MappingResponse, TargetFieldResponse } from "@/lib/api/types.gen";
 import { errorMessage } from "@/lib/import/errors";
 import {
   duplicateTargets,
@@ -36,33 +31,43 @@ import {
 } from "@/lib/import/mapping-form";
 import { blockingIssueText, originText } from "@/lib/import/messages";
 
+import ProfileBar from "@/components/import/ProfileBar";
+
 // `leave` is the "Leave without importing" link, placed by the host so it sits in the action row.
-type Props = Readonly<{ importId: string; onDone: () => void; leave?: ReactNode }>;
+type Props = Readonly<{
+  importId: string;
+  onDone: () => void;
+  leave?: ReactNode;
+  // The import's current profile and default country, so the bar starts on the saved choice.
+  initialProfileId?: string | null;
+  initialCountry?: string | null;
+}>;
 
 const IGNORE_VALUE = "";
 const NO_HEADER_LABEL = "(no header)";
 
-/** Renders the mapping table with save, continue and the admin-only save-as-default. */
-export default function MappingStep({ importId, onDone, leave }: Props) {
-  const user = useCurrentUser();
+/** Renders the profile bar, the mapping table, save and continue. */
+export default function MappingStep({
+  importId,
+  onDone,
+  leave,
+  initialProfileId = null,
+  initialCountry = null,
+}: Props) {
   const [mapping, setMapping] = useState<MappingResponse | null>(null);
   const [fields, setFields] = useState<TargetFieldResponse[]>([]);
   const [selection, setSelection] = useState<Selection>({});
   const [saved, setSaved] = useState<MappingResponse | null>(null);
-  const [profiles, setProfiles] = useState<ProfileOptionResponse[]>([]);
-  const [defaultProfileId, setDefaultProfileId] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const isAdmin = user.role === "admin";
 
   useEffect(() => {
     let cancelled = false;
     async function load() {
-      const [current, targets, options] = await Promise.all([
+      const [current, targets] = await Promise.all([
         readMappingImportsImportIdMappingGet({ path: { import_id: importId } }),
         listTargetFieldsImportsTargetFieldsGet(),
-        listProfileOptionsImportsProfilesGet(),
       ]);
       if (cancelled) return;
       if (current.data && targets.data) {
@@ -73,10 +78,6 @@ export default function MappingStep({ importId, onDone, leave }: Props) {
       } else {
         const failed = current.data ? targets : current;
         setError(errorMessage(failed.error, failed.response));
-      }
-      if (options.data) {
-        setProfiles(options.data);
-        setDefaultProfileId(options.data[0]?.id ?? "");
       }
     }
     void load();
@@ -113,21 +114,42 @@ export default function MappingStep({ importId, onDone, leave }: Props) {
     setError(errorMessage(result.error, result.response));
   }
 
-  /** Admin only (the server enforces it): stores this mapping as the profile's defaults. */
-  async function saveAsDefault() {
-    setError(null);
-    setNotice(null);
-    setBusy(true);
-    const result = await saveAsProfileDefaultImportsImportIdMappingSaveAsDefaultPost({
-      path: { import_id: importId },
-      body: { source_profile_id: defaultProfileId },
-    });
-    setBusy(false);
-    if (result.data) {
-      setNotice(`Saved as the profile default (${result.data.columns_in_defaults} columns).`);
+  /**
+   * Reloads the server's suggestions after a profile choice, so its saved columns show at once.
+   * A mapping already saved for the file wins over a profile (server rule), so say so.
+   */
+  async function reloadMapping() {
+    const current = await readMappingImportsImportIdMappingGet({ path: { import_id: importId } });
+    if (!current.data) {
+      setError(errorMessage(current.error, current.response));
       return;
     }
-    setError(errorMessage(result.error, result.response));
+    setMapping(current.data);
+    setSelection(selectionFromColumns(current.data.columns));
+    setSaved(current.data.is_saved ? current.data : null);
+    setNotice(
+      current.data.is_saved
+        ? "Your saved mapping for this file was kept; the profile applies to unsaved files."
+        : null,
+    );
+  }
+
+  /** Saves the table, then stores it as a profile's defaults; resolves to an error or null. */
+  async function saveCurrentAs(profileId: string): Promise<string | null> {
+    const result = await putMappingImportsImportIdMappingPut({
+      path: { import_id: importId },
+      body: { columns: toEntries(selection) },
+    });
+    if (!result.data) return errorMessage(result.error, result.response);
+    setSaved(result.data);
+    setMapping(result.data);
+    const stored = await saveAsProfileDefaultImportsImportIdMappingSaveAsDefaultPost({
+      path: { import_id: importId },
+      body: { source_profile_id: profileId },
+    });
+    if (!stored.data) return errorMessage(stored.error, stored.response);
+    setNotice(`Saved as the profile default (${stored.data.columns_in_defaults} columns).`);
+    return null;
   }
 
   if (!mapping) {
@@ -152,6 +174,15 @@ export default function MappingStep({ importId, onDone, leave }: Props) {
   return (
     <section aria-labelledby="mapping-title">
       <h2 id="mapping-title">Map the columns</h2>
+      <ProfileBar
+        importId={importId}
+        suggestions={mapping.profile_suggestions}
+        initialProfileId={initialProfileId}
+        initialCountry={initialCountry}
+        onApplied={reloadMapping}
+        saveCurrentAs={saveCurrentAs}
+        disabled={busy}
+      />
       <p>
         Choose which lead field each column fills. Columns set to &quot;Ignore&quot; stay in the raw
         rows and are not lost.
@@ -229,31 +260,6 @@ export default function MappingStep({ importId, onDone, leave }: Props) {
         {leave}
       </div>
 
-      {isAdmin && profiles.length > 0 && (
-        <div className="profile-default-toolbar">
-          <label className="field">
-            <span>Profile to update</span>
-            <select
-              value={defaultProfileId}
-              onChange={(event) => setDefaultProfileId(event.target.value)}
-            >
-              {profiles.map((profile) => (
-                <option key={profile.id} value={profile.id}>
-                  {profile.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button
-            className="button button-secondary"
-            type="button"
-            disabled={busy || saved === null}
-            onClick={() => void saveAsDefault()}
-          >
-            Save as profile default
-          </button>
-        </div>
-      )}
     </section>
   );
 }

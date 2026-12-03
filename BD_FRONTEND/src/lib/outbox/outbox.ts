@@ -6,6 +6,7 @@
  * Presentation only: the server decides who sees which message, why a message waits and what the
  * email looks like (D-081, D-083); nothing here checks a role or a rule.
  */
+import { formatDateTimeIST } from "@/lib/datetime";
 import type {
   EmailStructureStep,
   OutreachMessageStatus,
@@ -83,12 +84,9 @@ export function deferLabel(reason: string): string {
   return DEFER_LABELS[reason] ?? reason;
 }
 
-/** Formats a server timestamp as "YYYY-MM-DD HH:MM UTC", or a dash when missing. */
+/** Formats a server timestamp as "YYYY-MM-DD HH:MM IST", or a dash when missing. */
 export function formatWhen(value: string | null | undefined): string {
-  if (!value) return "—";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
-  return `${date.toISOString().slice(0, 16).replace("T", " ")} UTC`;
+  return formatDateTimeIST(value);
 }
 
 /** The filters of the Outbox list, as kept in the address bar. */

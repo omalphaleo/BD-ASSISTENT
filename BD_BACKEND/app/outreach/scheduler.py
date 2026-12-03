@@ -101,8 +101,9 @@ def _correct_follow_up_due_times(
     """Recompute `planned_for` of follow-ups whose step 1 has been sent (decision 2).
 
     A4 gave steps 2 and 3 a provisional date from the campaign start. Once step 1 really went
-    out, the due time is the window start on business day 3 or 7 after that send. A row is written
-    only when its value changes, so a repeat tick changes nothing.
+    out, the due time is the window start 3 or 7 calendar days after that send (rolling weekends
+    forward to Monday). A row is written only when its value changes, so a repeat tick changes
+    nothing.
 
     Returns:
         How many follow-ups were corrected.

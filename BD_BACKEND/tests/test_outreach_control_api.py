@@ -146,8 +146,10 @@ def test_nothing_to_plan_is_409_with_the_skip_counts(db_session: Session, app: F
 def test_estimate_body_has_the_dates_warnings_and_assumptions(
     db_session: Session, app: FastAPI
 ) -> None:
-    """The estimate answers dates as ISO text and always lists its assumptions."""
+    """The estimate answers dates as ISO text and lists its warnings and assumptions."""
     campaign = make_startable_campaign(db_session)
+    campaign.target_completion_date = campaign.created_at.date()
+    db_session.flush()
     response = _client(db_session, app, _owner(db_session, campaign)).get(
         f"/campaigns/{campaign.id}/estimate"
     )
@@ -155,8 +157,9 @@ def test_estimate_body_has_the_dates_warnings_and_assumptions(
     assert response.status_code == 200
     assert body["status"] == "approved"
     assert len(body["estimated_end_date"]) == len("2026-01-01")
+    assert body["sequence_calendar_days"] == 7
     assert "ignores_other_campaigns_load" in body["assumptions"]
-    assert "one_week_target_unreachable" in body["warnings"]
+    assert "target_not_met" in body["warnings"]
 
 
 def test_undo_after_start_is_409(db_session: Session, app: FastAPI) -> None:

@@ -120,24 +120,23 @@ export function hasUnfinishedLead(leads: readonly CampaignLeadResponse[]): boole
   return leads.some((lead) => lead.sequence_status === "generating");
 }
 
+import { formatDateIST, todayIstIso } from "@/lib/datetime";
 /** The default timing as one sentence, read from the campaign's stored config (D-082). */
 export function describeSequenceTiming(config: CampaignResponse["sequence_config"]): string {
   const first = config.follow_up_1_business_day;
   const second = config.follow_up_2_business_day;
   if (first === undefined || second === undefined) return "Default three-email sequence";
-  return `First email, follow-up 1 on business day ${first}, follow-up 2 on business day ${second}`;
+  return `First email, follow-up 1 after ${first} calendar days, follow-up 2 after ${second} calendar days (next Monday if weekend)`;
 }
 
-/** Formats a server timestamp or date as a UTC calendar date (YYYY-MM-DD), or a dash when missing. */
+/** Formats a server timestamp or date as an IST calendar date (YYYY-MM-DD), or a dash when missing. */
 export function formatDate(value: string | null | undefined): string {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "—" : date.toISOString().slice(0, 10);
+  return formatDateIST(value);
 }
 
-/** Today's UTC date as YYYY-MM-DD; `now` is a parameter so tests can fix the clock. */
+/** Today's IST date as YYYY-MM-DD; `now` is a parameter so tests can fix the clock. */
 export function todayIso(now: Date = new Date()): string {
-  return now.toISOString().slice(0, 10);
+  return todayIstIso(now);
 }
 
 /**

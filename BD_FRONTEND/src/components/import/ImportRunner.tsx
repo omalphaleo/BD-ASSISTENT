@@ -15,6 +15,7 @@ import { useEffect, useState } from "react";
 import "@/lib/api-client";
 import { useCurrentUser } from "@/lib/auth-context";
 import { getImportStatusImportsImportIdGet } from "@/lib/api/sdk.gen";
+import type { ImportFileResponse } from "@/lib/api/types.gen";
 import { errorMessage } from "@/lib/import/errors";
 import {
   canAssignOwners,
@@ -26,7 +27,6 @@ import {
 import ImportProgress from "@/components/import/ImportProgress";
 import MappingStep from "@/components/import/MappingStep";
 import PreviewStep from "@/components/import/PreviewStep";
-import ProfileStep from "@/components/import/ProfileStep";
 
 type Props = Readonly<{ importId: string }>;
 
@@ -36,6 +36,7 @@ const UPLOAD_PAGE = "/leads/import";
 export default function ImportRunner({ importId }: Props) {
   const user = useCurrentUser();
   const [stage, setStage] = useState<ImportStage | null>(null);
+  const [imported, setImported] = useState<ImportFileResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -43,7 +44,10 @@ export default function ImportRunner({ importId }: Props) {
     async function load() {
       const result = await getImportStatusImportsImportIdGet({ path: { import_id: importId } });
       if (cancelled) return;
-      if (result.data) setStage(stageForImport(result.data));
+      if (result.data) {
+        setImported(result.data);
+        setStage(stageForImport(result.data));
+      }
       else setError(errorMessage(result.error, result.response));
     }
     void load();
@@ -87,11 +91,15 @@ export default function ImportRunner({ importId }: Props) {
           one.
         </p>
       )}
-      {stage === "profile" && (
-        <ProfileStep importId={importId} onDone={() => setStage("mapping")} leave={leaveLink} />
-      )}
-      {stage === "mapping" && (
-        <MappingStep importId={importId} onDone={() => setStage("preview")} leave={leaveLink} />
+      {/* The separate profile step is gone: the profile bar lives inside the mapping step. */}
+      {(stage === "profile" || stage === "mapping") && (
+        <MappingStep
+          importId={importId}
+          onDone={() => setStage("preview")}
+          leave={leaveLink}
+          initialProfileId={imported?.source_profile_id ?? null}
+          initialCountry={imported?.default_country ?? null}
+        />
       )}
       {stage === "preview" && (
         <PreviewStep
@@ -101,7 +109,7 @@ export default function ImportRunner({ importId }: Props) {
           leave={leaveLink}
         />
       )}
-      {/* Profile, mapping and preview place the link inside their own action row. */}
+      {/* Mapping and preview place the link inside their own action row. */}
       {stage === "worksheet" && <p>{leaveLink}</p>}
     </>
   );
