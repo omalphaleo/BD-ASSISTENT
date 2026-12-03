@@ -195,8 +195,8 @@ def test_an_outage_raises_ai_unavailable_and_writes_nothing(db_session: Session)
 
 
 def test_a_missing_api_key_is_ai_unavailable_before_any_work(db_session: Session) -> None:
-    """With no provider and no GEMINI_API_KEY the engine raises AiUnavailableError."""
-    engine = AiDraftingEngine(settings=SETTINGS.model_copy(update={"gemini_api_key": None}))
+    """With no provider and no GROQ_API_KEY the engine raises AiUnavailableError."""
+    engine = AiDraftingEngine(settings=SETTINGS.model_copy(update={"groq_api_key": None}))
 
     with pytest.raises(AiUnavailableError):
         engine.draft_sequence(db_session, REQUEST)

@@ -61,6 +61,41 @@ export function statusLabel(status: string): string {
   return STATUS_LABELS[status as CampaignStatus] ?? status;
 }
 
+/** Maps a campaign status onto semantic badge classes in globals.css. */
+export function campaignStatusBadgeClass(status: string): string {
+  switch (status) {
+    case "running":
+    case "approved":
+    case "completed":
+      return "badge badge-ok";
+    case "awaiting_review":
+    case "generating":
+    case "paused":
+      return "badge badge-warn";
+    case "cancelled":
+      return "badge badge-danger";
+    default:
+      return "badge";
+  }
+}
+
+/** Maps a lead's eligibility/sequence status onto semantic badge classes in globals.css. */
+export function leadProgressBadgeClass(lead: CampaignLeadResponse): string {
+  if (lead.eligibility_result === "excluded") return "badge badge-warn";
+  switch (lead.sequence_status) {
+    case "approved":
+    case "ready":
+      return "badge badge-ok";
+    case "generating":
+      return "badge badge-info";
+    case "needs_attention":
+    case "rejected":
+      return "badge badge-danger";
+    default:
+      return "badge";
+  }
+}
+
 /** The label of an exclusion reason, or the raw value if this build does not know it. */
 export function reasonLabel(reason: string): string {
   return REASON_LABELS[reason as EligibilityReason] ?? reason;

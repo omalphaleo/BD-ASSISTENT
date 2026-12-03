@@ -182,8 +182,8 @@ def test_failure_log_holds_only_the_error_class(caplog: pytest.LogCaptureFixture
 
 @pytest.mark.parametrize("key", [None, ""])
 def test_missing_key_means_ai_unavailable(key: str | None) -> None:
-    """No GEMINI_API_KEY: build_provider raises AiUnavailableError, not a startup failure."""
-    settings = Settings(database_url="postgresql+psycopg://x:y@localhost/z", gemini_api_key=key)
+    """No GROQ_API_KEY: build_provider raises AiUnavailableError, not a startup failure."""
+    settings = Settings(database_url="postgresql+psycopg://x:y@localhost/z", groq_api_key=key)
 
     with pytest.raises(AiUnavailableError):
         build_provider(settings)

@@ -102,9 +102,11 @@ def test_it_only_proposes_filters(db_session: Session, app: FastAPI) -> None:
 
 
 def test_without_a_key_ai_is_unavailable_but_the_app_works(
-    db_session: Session, app: FastAPI
+    db_session: Session, app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """No GEMINI_API_KEY: 503 with a plain message, and structured search still answers 200."""
+    """No GROQ_API_KEY: 503 with a plain message, and structured search still answers 200."""
+    keyless = get_settings().model_copy(update={"groq_api_key": None})
+    monkeypatch.setattr("app.leads.search_api.get_settings", lambda: keyless)
     client = _client(db_session, app, make_user(db_session))
 
     response = client.post(URL, json={"query": SENTENCE})

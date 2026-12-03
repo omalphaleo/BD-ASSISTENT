@@ -42,7 +42,7 @@ describe("CampaignList", () => {
 
     const link = await screen.findByRole("link", { name: "Q1 push" });
     expect(link).toHaveAttribute("href", "/campaigns/c1");
-    expect(screen.getByText("Awaiting review")).toBeInTheDocument();
+    expect(screen.getByText("Awaiting review")).toHaveClass("badge-warn");
     expect(screen.getByText("rep1@example.com")).toBeInTheDocument();
     expect(screen.getByText("31 / 40")).toBeInTheDocument();
     expect(screen.getByText("2026-12-15")).toBeInTheDocument();

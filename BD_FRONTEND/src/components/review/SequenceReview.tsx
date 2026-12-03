@@ -1,28 +1,34 @@
 "use client";
 
 /**
- * The review screen of one lead's three-email sequence (task M4-B5).
+ * The review screen of one lead's three-email sequence (task M4-B5, refactored for accordion + AI).
  *
- * Needed so the rep can read the three emails with their check results and the writing guidance
- * that applied (D-113), edit the AI-written parts, regenerate, approve, reject and undo an
- * approval. Managers and admins see the same page read-only (no buttons; the server refuses
- * their changes anyway). Every action calls the server and shows its answer: the server decides
- * whether a failed check blocks approval, what the final text is and who may act (D-086, D-091).
+ * Needed so the rep can inspect each email in a collapsible accordion, refine individual emails
+ * or fields with an isolated per-email AI assistant, save edits, regenerate, approve, reject, and
+ * undo an approval. Managers and admins see the same page read-only. Every action calls the
+ * server and shows its answer.
  */
 import Link from "next/link";
 import { useState } from "react";
 
+import {
+  createInitialEmailChatState,
+  type EmailChatState,
+} from "@/components/review/EmailAiChat";
 import EmailCard from "@/components/review/EmailCard";
 import { useCurrentUser } from "@/lib/auth-context";
 import {
   approveSequenceSequencesSequenceIdApprovePost,
   editEmailSequencesSequenceIdEmailsStepPatch,
-  regenerateSequenceSequencesSequenceIdRegeneratePost,
   rejectSequenceSequencesSequenceIdRejectPost,
   undoApprovalSequencesSequenceIdUndoApprovalPost,
   type SequenceDetail,
 } from "@/lib/review/api";
-import { describeReviewFailure, statusLabel } from "@/lib/review/review";
+import {
+  describeReviewFailure,
+  sequenceStatusBadgeClass,
+  statusLabel,
+} from "@/lib/review/review";
 import { useSequence } from "@/lib/review/use-review";
 
 type Answer = Readonly<{
@@ -37,7 +43,15 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
   const { detail, error, loading, setDetail, reload } = useSequence(sequenceId);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ kind: "info" | "error"; text: string } | null>(null);
-  const [feedback, setFeedback] = useState("");
+  const [expandedStep, setExpandedStep] = useState<number | null>(null);
+  const [chatsByStep, setChatsByStep] = useState<Record<number, EmailChatState>>({});
+
+  function updateStepChat(step: number, updater: (prev: EmailChatState) => EmailChatState) {
+    setChatsByStep((current) => {
+      const prev = current[step] ?? createInitialEmailChatState();
+      return { ...current, [step]: updater(prev) };
+    });
+  }
 
   /** Runs one action, shows the server's refusal or the new state of the sequence. */
   async function act(call: () => Promise<Answer>, doneText: string): Promise<boolean> {
@@ -74,17 +88,31 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
   const anyFailed = emails.some((email) => email.validation_status === "failed");
   const canApprove = isRep && summary.status === "ready" && !anyFailed;
   const path = { sequence_id: sequenceId };
+  const subtitleParts = [summary.lead_title, summary.company_name].filter(Boolean);
 
   return (
-    <section>
-      <h1>{summary.lead_name}</h1>
-      <p>
-        {[summary.lead_title, summary.company_name].filter(Boolean).join(" · ")}
-        {" · "}Campaign: <Link href={`/campaigns/${summary.campaign_id}`}>{summary.campaign_name}</Link>
-      </p>
-      <p>
-        Status: <span className="badge">{statusLabel(summary.status)}</span>
-      </p>
+    <section className="review-page">
+      <header className="card review-header-card">
+        <div className="review-header-top">
+          <div className="review-lead-identity">
+            <h1 className="review-lead-name">{summary.lead_name}</h1>
+            <p className="review-lead-meta">
+              {subtitleParts.length > 0 && <span>{subtitleParts.join(" · ")}</span>}
+              {subtitleParts.length > 0 && <span aria-hidden="true"> · </span>}
+              <span>
+                Campaign:{" "}
+                <Link href={`/campaigns/${summary.campaign_id}`}>{summary.campaign_name}</Link>
+              </span>
+            </p>
+          </div>
+          <div className="review-header-status">
+            <span className="review-header-status-label">Status</span>
+            <span className={sequenceStatusBadgeClass(summary.status)}>
+              {statusLabel(summary.status)}
+            </span>
+          </div>
+        </div>
+      </header>
 
       {summary.status === "generating" && (
         <p className="notice notice-info" role="status">
@@ -105,50 +133,85 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
         </p>
       )}
 
-      <section aria-label="Writing guidance">
-        <h2>Writing guidance applied</h2>
+      <section className="card review-guidance-card" aria-label="Writing guidance">
+        <h2 className="review-section-title">Writing guidance applied</h2>
         {guidance ? (
-          <ul>
-            <li>Voice: {guidance.voice_tone ?? "none"}</li>
-            <li>Company size: {guidance.size_profile ?? "none"}</li>
-            <li>Industry: {guidance.industry_profile ?? "none"}</li>
+          <ul className="review-guidance-grid">
+            <li className="review-guidance-item">
+              <span className="review-guidance-key">Voice</span>
+              <span className="review-guidance-value">
+                <span className="visually-hidden">Voice: </span>
+                {guidance.voice_tone ?? "none"}
+              </span>
+            </li>
+            <li className="review-guidance-item">
+              <span className="review-guidance-key">Company size</span>
+              <span className="review-guidance-value">
+                <span className="visually-hidden">Company size: </span>
+                {guidance.size_profile ?? "none"}
+              </span>
+            </li>
+            <li className="review-guidance-item">
+              <span className="review-guidance-key">Industry</span>
+              <span className="review-guidance-value">
+                <span className="visually-hidden">Industry: </span>
+                {guidance.industry_profile ?? "none"}
+              </span>
+            </li>
           </ul>
         ) : (
-          <p>No guidance is recorded for this sequence.</p>
+          <p className="review-guidance-empty">No guidance is recorded for this sequence.</p>
         )}
       </section>
 
-      {emails.length === 0 && <p>No emails were written for this lead yet.</p>}
-      {emails.map((email) => (
-        <EmailCard
-          // Remount after a save or a regenerate so the form shows the server's text.
-          key={`${email.step}:${JSON.stringify(email.ai_sections)}`}
-          email={email}
-          canEdit={isRep && open}
-          busy={busy}
-          onSave={(step, sections) =>
-            act(
-              () =>
-                editEmailSequencesSequenceIdEmailsStepPatch({
-                  path: { ...path, step },
-                  body: { ai_sections: sections },
-                }),
-              "Saved. The checks ran again.",
-            )
-          }
-        />
-      ))}
+      <section className="review-emails-section" aria-label="Sequence emails">
+        <div className="review-emails-heading">
+          <h2 className="review-section-title">Sequence emails ({emails.length})</h2>
+          <p className="review-emails-hint">
+            Select an email to inspect validation checks, edit fields, or open its scoped AI
+            assistant.
+          </p>
+        </div>
+
+        {emails.length === 0 && <p>No emails were written for this lead yet.</p>}
+        <div className="review-accordion-stack">
+          {emails.map((email) => (
+            <EmailCard
+              key={email.step}
+              sequenceId={sequenceId}
+              email={email}
+              leadName={summary.lead_name}
+              expanded={expandedStep === email.step}
+              canEdit={isRep && open}
+              busy={busy}
+              chatState={chatsByStep[email.step] ?? createInitialEmailChatState()}
+              onToggle={() =>
+                setExpandedStep((current) => (current === email.step ? null : email.step))
+              }
+              onSave={(step, sections) =>
+                act(
+                  () =>
+                    editEmailSequencesSequenceIdEmailsStepPatch({
+                      path: { ...path, step },
+                      body: { ai_sections: sections },
+                    }),
+                  "Saved. The checks ran again.",
+                )
+              }
+              onUpdateChat={(updater) => updateStepChat(email.step, updater)}
+            />
+          ))}
+        </div>
+      </section>
 
       {isRep && (
-        <div className="row-actions">
+        <div className="row-actions review-sequence-actions">
           {open && (
             <button
               className="button"
               type="button"
               disabled={busy || !canApprove}
-              title={
-                anyFailed ? "A failed check blocks approval" : undefined
-              }
+              title={anyFailed ? "A failed check blocks approval" : undefined}
               onClick={() =>
                 void act(
                   () => approveSequenceSequencesSequenceIdApprovePost({ path }),
@@ -192,38 +255,7 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
         </div>
       )}
 
-      {isRep && open && (
-        <form
-          aria-label="Regenerate"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void act(
-              () =>
-                regenerateSequenceSequencesSequenceIdRegeneratePost({
-                  path,
-                  body: { feedback: feedback.trim() === "" ? null : feedback.trim() },
-                }),
-              "Writing the emails again. This page refreshes by itself.",
-            ).then((ok) => ok && setFeedback(""));
-          }}
-        >
-          <h2>Write them again</h2>
-          <label className="field">
-            <span>Guidance for the rewrite (optional)</span>
-            <input
-              type="text"
-              value={feedback}
-              maxLength={500}
-              onChange={(e) => setFeedback(e.target.value)}
-            />
-          </label>
-          <button className="button button-secondary" type="submit" disabled={busy}>
-            Regenerate
-          </button>
-        </form>
-      )}
-
-      <p>
+      <p className="review-back-link">
         <Link href={`/review?campaign=${summary.campaign_id}`}>Back to the review queue</Link>
       </p>
     </section>

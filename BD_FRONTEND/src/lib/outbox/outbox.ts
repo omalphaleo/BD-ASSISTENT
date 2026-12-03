@@ -53,6 +53,26 @@ export function statusLabel(status: string): string {
   return STATUS_LABELS[status as OutreachMessageStatus] ?? status;
 }
 
+/** Maps an outreach message status onto semantic badge classes in globals.css. */
+export function outboxStatusBadgeClass(status: string): string {
+  switch (status) {
+    case "sent":
+      return "badge badge-ok";
+    case "deferred":
+    case "held":
+      return "badge badge-warn";
+    case "planned":
+    case "scheduled":
+    case "sending":
+      return "badge badge-info";
+    case "failed":
+    case "cancelled":
+      return "badge badge-danger";
+    default:
+      return "badge";
+  }
+}
+
 /** The label of a step, or the raw value if this build does not know it. */
 export function stepLabel(step: string): string {
   return STEP_LABELS[step as EmailStructureStep] ?? step;

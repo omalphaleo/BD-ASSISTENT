@@ -3,37 +3,41 @@
 /**
  * Per-lead sending status of a campaign (task M5-A8).
  *
- * Needed so the rep sees, for every lead, what happened to each of the three emails (status,
- * when, and why one waits), plus the campaign totals by status. The server builds the rows and
- * pages by lead; the screen only shows them.
+ * Shows the totals as color-coded status pills alongside Refresh in the card header, and each
+ * lead's three email step statuses inside a structured elevated table card.
  */
 import { useState } from "react";
 
+import {
+  describeReadFailure,
+  PANEL_PAGE_SIZE,
+} from "@/lib/campaigns/operation/helpers";
 import {
   getSendingStatusCampaignsCampaignIdSendingStatusGet,
   type StepCell,
 } from "@/lib/outbox/api";
 import {
-  describeReadFailure,
-  PANEL_PAGE_SIZE,
-} from "@/lib/campaigns/operation/helpers";
-import { deferLabel, formatWhen, statusLabel } from "@/lib/outbox/outbox";
+  deferLabel,
+  formatWhen,
+  outboxStatusBadgeClass,
+  statusLabel,
+} from "@/lib/outbox/outbox";
 import { useLoaded } from "@/lib/outbox/use-outbox";
 
-/** One step cell: status, time and the reason it waits, or a dash when the step was not queued. */
+/** One step cell: status badge, time and the reason it waits, or a dash when not queued. */
 function Cell({ cell }: Readonly<{ cell: StepCell | null }>) {
-  if (!cell) return <td>—</td>;
+  if (!cell) return <td className="campaign-cell-empty">—</td>;
   return (
     <td>
-      {statusLabel(cell.status)}
-      <br />
-      <small>{formatWhen(cell.when)}</small>
-      {cell.defer_reason && (
-        <>
-          <br />
-          <small>{deferLabel(cell.defer_reason)}</small>
-        </>
-      )}
+      <div className="campaign-step-cell">
+        <span className={outboxStatusBadgeClass(cell.status)}>
+          {statusLabel(cell.status)}
+        </span>
+        <span className="campaign-cell-time">{formatWhen(cell.when)}</span>
+        {cell.defer_reason && (
+          <span className="campaign-cell-reason">{deferLabel(cell.defer_reason)}</span>
+        )}
+      </div>
     </td>
   );
 }
@@ -53,21 +57,42 @@ export default function LeadStatusTable({
       }),
   );
 
-  if (loading) return <p aria-live="polite">Loading the lead status…</p>;
-  if (!data) {
+  if (loading) {
     return (
-      <p className="notice notice-error" role="alert">
-        {error ?? describeReadFailure(undefined)}
-      </p>
+      <section className="card campaign-table-card" aria-label="Status per lead">
+        <p aria-live="polite">Loading the lead status…</p>
+      </section>
     );
   }
+  if (!data) {
+    return (
+      <section className="card campaign-table-card" aria-label="Status per lead">
+        <p className="notice notice-error" role="alert">
+          {error ?? describeReadFailure(undefined)}
+        </p>
+      </section>
+    );
+  }
+
+  const totalEntries = Object.entries(data.totals);
+
   return (
-    <div>
-      <h3>Status per lead</h3>
-      <p>
-        {Object.entries(data.totals)
-          .map(([status, count]) => `${statusLabel(status)}: ${count}`)
-          .join(" · ") || "No emails are queued yet."}{" "}
+    <section className="card campaign-table-card" aria-label="Status per lead">
+      <div className="campaign-card-head">
+        <div className="campaign-card-head-left">
+          <h3 className="campaign-card-title">Status per lead</h3>
+          {totalEntries.length > 0 ? (
+            <div className="campaign-totals-badges" aria-label="Status totals">
+              {totalEntries.map(([status, count]) => (
+                <span key={status} className={outboxStatusBadgeClass(status)}>
+                  {statusLabel(status)}: {count}
+                </span>
+              ))}
+            </div>
+          ) : (
+            <span className="campaign-card-meta">No emails are queued yet.</span>
+          )}
+        </div>
         <button
           className="button button-secondary"
           type="button"
@@ -75,36 +100,43 @@ export default function LeadStatusTable({
         >
           Refresh
         </button>
-      </p>
+      </div>
+
       {data.items.length > 0 && (
-        <table className="data-table">
-          <caption className="visually-hidden">
-            Sending status of each lead
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">Lead</th>
-              <th scope="col">First email</th>
-              <th scope="col">Follow-up 1</th>
-              <th scope="col">Follow-up 2</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.items.map((row) => (
-              <tr key={row.person_id}>
-                <td>
-                  {row.name}
-                  <br />
-                  <small>{row.company_name ?? "—"}</small>
-                </td>
-                <Cell cell={row.first_email} />
-                <Cell cell={row.follow_up_1} />
-                <Cell cell={row.follow_up_2} />
+        <div className="campaign-table-scroll">
+          <table className="data-table">
+            <caption className="visually-hidden">
+              Sending status of each lead
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Lead</th>
+                <th scope="col">First email</th>
+                <th scope="col">Follow-up 1</th>
+                <th scope="col">Follow-up 2</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {data.items.map((row) => (
+                <tr key={row.person_id}>
+                  <td>
+                    <div className="campaign-lead-cell">
+                      <span className="campaign-lead-cell-name">{row.name}</span>
+                      <span className="campaign-lead-cell-company">
+                        {row.company_name ?? "—"}
+                      </span>
+                    </div>
+                  </td>
+                  <Cell cell={row.first_email} />
+                  <Cell cell={row.follow_up_1} />
+                  <Cell cell={row.follow_up_2} />
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
+
       {data.total > PANEL_PAGE_SIZE && (
         <div className="pager">
           <button
@@ -129,6 +161,6 @@ export default function LeadStatusTable({
           </button>
         </div>
       )}
-    </div>
+    </section>
   );
 }

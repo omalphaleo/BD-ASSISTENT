@@ -10,6 +10,7 @@
  */
 import type {
   BulkSkipReason,
+  CheckResultResponse,
   CheckStatus,
   DraftValidationStatus,
   SequenceStatus,
@@ -82,6 +83,79 @@ export function checkLabel(check: string): string {
 /** The label of a check result, or the raw value if this build does not know it. */
 export function resultLabel(result: string): string {
   return RESULT_LABELS[result as CheckStatus | DraftValidationStatus] ?? result;
+}
+
+/** Maps a check or email validation status onto the CSS badge class tokens in globals.css. */
+export function statusBadgeClass(status: string): string {
+  switch (status) {
+    case "passed":
+      return "badge badge-ok";
+    case "warning":
+      return "badge badge-warn";
+    case "failed":
+      return "badge badge-danger";
+    default:
+      return "badge";
+  }
+}
+
+/** Maps a sequence lifecycle status onto the CSS badge class tokens in globals.css. */
+export function sequenceStatusBadgeClass(status: string): string {
+  switch (status) {
+    case "approved":
+    case "ready":
+      return "badge badge-ok";
+    case "generating":
+      return "badge badge-warn";
+    case "needs_attention":
+    case "rejected":
+      return "badge badge-danger";
+    default:
+      return "badge";
+  }
+}
+
+/** Compact summary of an email's check results for the collapsed accordion header. */
+export function summarizeChecks(checks: readonly CheckResultResponse[]): string {
+  if (checks.length === 0) return "No checks yet";
+  let passed = 0;
+  let warnings = 0;
+  let failed = 0;
+  for (const check of checks) {
+    if (check.status === "passed") passed += 1;
+    else if (check.status === "warning") warnings += 1;
+    else if (check.status === "failed") failed += 1;
+  }
+  if (failed === 0 && warnings === 0) return `${passed}/${checks.length} passed`;
+  const parts: string[] = [];
+  if (failed > 0) parts.push(`${failed} failed`);
+  if (warnings > 0) parts.push(`${warnings} warning${warnings === 1 ? "" : "s"}`);
+  if (passed > 0) parts.push(`${passed} passed`);
+  return parts.join(" · ");
+}
+
+/** Plain-language text for a failed scoped email AI-assist request. */
+export function describeEmailAiFailure(status: number | undefined, error?: unknown): string {
+  switch (status) {
+    case undefined:
+      return "Cannot reach the AI assistant right now. Try again in a moment.";
+    case 401:
+      return "Your session has ended. Sign in again.";
+    case 403:
+      return "Not permitted: only the campaign owner can use AI editing on this email.";
+    case 404:
+      return readDetail(error) ?? "This email draft no longer exists.";
+    case 409:
+      return readDetail(error) ?? "This sequence cannot be edited in its current state.";
+    case 422:
+      return readDetail(error) ?? "Only AI-written fields of this email can be targeted.";
+    case 502:
+      return readDetail(error) ?? "The AI answer could not be used. Try rephrasing your prompt.";
+    case 503:
+      return readDetail(error) ?? "AI assistant is unavailable right now. You can edit manually.";
+    default:
+      return "Could not apply AI edit. Please try again.";
+  }
 }
 
 /** The label of a bulk-skip reason, or the raw value if this build does not know it. */

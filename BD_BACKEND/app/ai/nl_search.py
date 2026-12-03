@@ -32,7 +32,7 @@ PROMPT_VERSION = 2
 # Setting row that holds the model name; an admin can change it without a deploy. The default is
 # used when the row is missing or not a non-empty string (approved 2026-11-28).
 MODEL_SETTING_KEY = "ai.nl_search_model"
-DEFAULT_NL_SEARCH_MODEL = "gemini-3.8-flash"
+DEFAULT_NL_SEARCH_MODEL = "openai/gpt-oss-120b"
 # Caps on what the AI can make us show: it is model output, so its length is bounded.
 MAX_REPORTED_ITEMS = 20
 
