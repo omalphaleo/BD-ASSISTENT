@@ -125,7 +125,7 @@ export default function UnassignedScreen() {
   const allOnPageSelected = rows.length > 0 && rows.every((row) => selected.has(row.id));
 
   return (
-    <div>
+    <div className="fit-page">
       <h1>Unassigned leads</h1>
       <p>
         These leads have no owner yet. Tick the leads, choose who should own them and assign. An
@@ -199,6 +199,7 @@ export default function UnassignedScreen() {
       {!loading && loaded?.data && rows.length === 0 && <p>No unassigned leads match.</p>}
 
       {rows.length > 0 && (
+        <div className="fit-scroll">
         <table className="data-table">
           <caption className="visually-hidden">Unassigned leads</caption>
           <thead>
@@ -236,6 +237,7 @@ export default function UnassignedScreen() {
             ))}
           </tbody>
         </table>
+        </div>
       )}
 
       {total > 0 && (

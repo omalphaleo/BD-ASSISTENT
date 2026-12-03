@@ -9,7 +9,7 @@
  * answered. It decides nothing: the buttons are shown to every signed-in user and the server
  * allows or refuses each call (a refusal is shown as a message).
  */
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import DuplicateCompare from "@/components/quality/DuplicateCompare";
 import {
@@ -32,7 +32,16 @@ type Notice = Readonly<{ kind: "success" | "error"; text: string }>;
 type Loaded = Readonly<{ key: string; data: DuplicateListResponse | null; error: string | null }>;
 
 /** Renders the filter, the list of pairs and the comparison of the pair being reviewed. */
-export default function DuplicatesScreen() {
+type Props = Readonly<{
+  /** Only the pairs flagged by this import; omitted on the Duplicates tab (all pairs). */
+  importId?: string;
+  /** Replaces the title and intro when the list sits inside the import report. */
+  heading?: ReactNode;
+  /** Called after a merge or a "not a duplicate" decision, so the caller can refresh its counts. */
+  onChanged?: () => void;
+}>;
+
+export default function DuplicatesScreen({ importId, heading, onChanged }: Props = {}) {
   const [status, setStatus] = useState<DuplicateStatusFilter>("open");
   const [offset, setOffset] = useState(0);
   const [reloadCount, setReloadCount] = useState(0);
@@ -42,14 +51,14 @@ export default function DuplicatesScreen() {
   const [busy, setBusy] = useState(false);
 
   // A new key means "the list on screen is out of date": filter, page and reloads change it.
-  const requestKey = `${status}|${offset}|${reloadCount}`;
+  const requestKey = `${importId ?? ""}|${status}|${offset}|${reloadCount}`;
   const loading = loaded?.key !== requestKey;
 
   useEffect(() => {
     let cancelled = false;
     async function load() {
       const result = await listDuplicatesDuplicatesGet({
-        query: { status, limit: PAGE_SIZE, offset },
+        query: { status, import_id: importId, limit: PAGE_SIZE, offset },
       });
       if (cancelled) return; // a newer request replaced this one
       setLoaded({
@@ -62,13 +71,19 @@ export default function DuplicatesScreen() {
     return () => {
       cancelled = true;
     };
-  }, [status, offset, requestKey]);
+  }, [status, offset, importId, requestKey]);
 
   const pairs = loaded?.data?.items ?? [];
   const total = loaded?.data?.total ?? 0;
 
   function reload() {
     setReloadCount((count) => count + 1);
+  }
+
+  /** A pair was decided: refresh this list and tell the caller (the report's card count). */
+  function reloadAfterDecision() {
+    reload();
+    onChanged?.();
   }
 
   function changeStatus(next: DuplicateStatusFilter) {
@@ -101,7 +116,7 @@ export default function DuplicatesScreen() {
     }
     setReviewingId(null);
     setNotice({ kind: "success", text: "Merged. The two records are now one lead." });
-    reload();
+    reloadAfterDecision();
   }
 
   async function handleNotDuplicate(pair: DuplicateCandidateResponse) {
@@ -117,19 +132,23 @@ export default function DuplicatesScreen() {
     }
     setReviewingId(null);
     setNotice({ kind: "success", text: "Marked as not a duplicate. This pair will not be shown again." });
-    reload();
+    reloadAfterDecision();
   }
 
   const firstShown = total === 0 ? 0 : offset + 1;
   const lastShown = Math.min(offset + PAGE_SIZE, total);
 
   return (
-    <section>
-      <h1>Duplicates</h1>
-      <p>
-        People the import could not match with certainty. Compare each pair, then merge it or mark it as
-        not a duplicate. Until you decide, both records stay out of campaigns.
-      </p>
+    <section className="fit-page">
+      {heading ?? (
+        <>
+          <h1>Duplicates</h1>
+          <p>
+            People the import could not match with certainty. Compare each pair, then merge it or mark
+            it as not a duplicate. Until you decide, both records stay out of campaigns.
+          </p>
+        </>
+      )}
 
       <div className="toolbar">
         <label className="field">
@@ -156,9 +175,16 @@ export default function DuplicatesScreen() {
       )}
 
       {loading && <p aria-live="polite">Loading…</p>}
-      {!loading && loaded?.data && pairs.length === 0 && <p>No pairs match this filter.</p>}
+      {!loading && loaded?.data && pairs.length === 0 && (
+        <p>
+          {importId && status === "open"
+            ? "No pairs from this import are waiting: every one has been decided."
+            : "No pairs match this filter."}
+        </p>
+      )}
 
       {pairs.length > 0 && (
+        <div className="fit-scroll">
         <ul className="duplicate-list">
           {pairs.map((pair) => {
             const isReviewing = reviewingId === pair.id;
@@ -196,6 +222,7 @@ export default function DuplicatesScreen() {
             );
           })}
         </ul>
+        </div>
       )}
 
       {total > 0 && (

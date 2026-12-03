@@ -1,8 +1,9 @@
-"""Lead search routes under /search: run a search and list the filter values (M3-A2).
+"""Lead search routes under /search: run global and self-assigned searches (M3-A2).
 
 Needed so the Leads screen (M3-A3), saved segments, export and NL search all query leads through
 one contract. Thin handlers: the rules live in leads.search and leads.filters. Both routes need
-VIEW_ALL_LEADS (every BD user, D-001, D-026) and only read data, so they write no audit event.
+VIEW_ALL_LEADS (every BD user, D-001, D-026) and only read data, so they write no audit
+event. The assigned route derives ownership from the signed-in user and never accepts an owner ID.
 Search uses POST so the filter travels as the same JSON object segments store; it changes nothing.
 The CSV export (M3-A5) needs EXPORT_CSV and writes one audit event per download.
 POST /search/nl-interpret (M3-A6) turns a sentence into draft filters through the AI adapter; it
@@ -26,6 +27,8 @@ from app.db import get_session
 from app.leads import export, search
 from app.leads.export import ExportTooLargeError
 from app.leads.search_schemas import (
+    AssignedSearchRequest,
+    AssignedSearchResponse,
     ExportRequest,
     FilterOptionsResponse,
     NlInterpretRequest,
@@ -76,6 +79,27 @@ def search_leads(_viewer: Viewer, db: Db, request: SearchRequest) -> SearchRespo
     return search.search_leads(
         db,
         request.filters,
+        sort=request.sort,
+        direction=request.direction,
+        limit=request.limit,
+        offset=request.offset,
+    )
+
+
+@router.post("/assigned", response_model=AssignedSearchResponse)
+def search_assigned_leads(
+    viewer: Viewer, db: Db, request: AssignedSearchRequest
+) -> AssignedSearchResponse:
+    """Return one page of the signed-in user's assigned leads.
+
+    The user scope is passed from the authenticated session; request-supplied owner or lead IDs
+    are not part of this route's schema.
+    """
+    return search.search_assigned_leads(
+        db,
+        viewer,
+        request.filters,
+        status=request.status,
         sort=request.sort,
         direction=request.direction,
         limit=request.limit,

@@ -1,11 +1,11 @@
 """Tests for assigning the leads of an import whose source owner matched no user (M2-A4, D-075).
 
-Needed because the assignment promises several things that only meet in a real database: the
-unmatched leads are derived from the raw rows and the saved owner column, grouped by trimmed
-lower-case text; assignment only fills empty owners (D-001); the import must be completed;
-only managers and admins may assign (ASSIGN_LEADS); and the audit event holds counts, never
-the owner text. The pipeline runs for real with a fake `ingest_row` that creates synthetic
-people, so the raw rows and their links are exactly what production writes.
+Needed because assignment and the admin-only assigned-lead view promise several things that only
+meet in a real database: unmatched leads are derived from raw rows and the saved owner column;
+assignment only fills empty owners (D-001); the import must be completed; managers and admins may
+assign (ASSIGN_LEADS), but only admins may read the assigned-lead view; the picker returns active
+reps only; and the audit event holds counts, never owner text. The pipeline runs for real with a
+fake `ingest_row` that creates synthetic people, so rows and links match production.
 """
 
 import uuid
@@ -17,7 +17,7 @@ import pytest
 from csrf_client import CsrfTestClient
 from factories.core import make_user
 from factories.imports import make_column_mapping, make_import_file
-from factories.leads import make_person
+from factories.leads import make_person, make_touch
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from import_files import csv_bytes
@@ -33,10 +33,11 @@ from app.db import get_session
 from app.imports.assignment import (
     assign_owner_group,
     list_assignable_users,
+    list_assigned_leads,
     list_unmatched_owners,
 )
 from app.imports.errors import AssignErrorKind, AssignRejectedError, ImportNotFoundError
-from app.imports.models import ImportFile, ImportStatus
+from app.imports.models import ImportFile, ImportStatus, RawRow
 from app.imports.parsers import limits_from_settings
 from app.imports.pipeline import run_import
 from app.imports.raw_keys import original_value_keys
@@ -334,15 +335,85 @@ def test_a_rep_cannot_reach_another_reps_import(
         assign_owner_group(db_session, stranger, import_file.id, "zed", rep.id)
 
 
-def test_assignable_users_lists_only_active_users_by_email(db_session: Session) -> None:
-    """Deactivated users are left out and the rest are ordered by email."""
+def test_assignable_users_lists_only_active_reps_by_email(db_session: Session) -> None:
+    """Only active reps are offered for assignment, ordered by email."""
     active_b = make_user(db_session, email="b@example.com")
     active_a = make_user(db_session, email="a@example.com")
     make_user(db_session, email="c@example.com", is_active=False)
+    make_user(db_session, email="manager@example.com", role=UserRole.MANAGER)
+    make_user(db_session, email="admin@example.com", role=UserRole.ADMIN)
 
     emails = [u.email for u in list_assignable_users(db_session)]
 
     assert emails == [active_a.email, active_b.email]
+
+
+def test_assigned_import_summary_and_filtered_pages_use_current_owner_and_contact_history(
+    db_session: Session, storage: LocalDiskStorage, manager: User, rep: User
+) -> None:
+    """Counts use distinct current owners and touches; inactive reps stay in the summary."""
+    import_file = _processed_import(db_session, storage, rep, _owners("a", "b", "c", "d"))
+    people = db_session.scalars(
+        select(Person)
+        .join(RawRow, RawRow.person_id == Person.id)
+        .where(RawRow.import_file_id == import_file.id)
+        .order_by(RawRow.row_number)
+    ).all()
+    rep_a = make_user(db_session, email="a@example.com")
+    rep_b = make_user(db_session, email="b@example.com")
+    inactive_rep = make_user(db_session, email="inactive@example.com", is_active=False)
+    people[0].owner_id = rep_a.id
+    people[1].owner_id = rep_a.id
+    people[2].owner_id = inactive_rep.id
+    people[3].owner_id = rep_b.id
+    make_touch(db_session, person=people[0])
+    make_touch(db_session, person=people[2])
+    db_session.flush()
+
+    summary = list_assigned_leads(db_session, manager, import_file.id)
+    done_page = list_assigned_leads(
+        db_session, manager, import_file.id, owner_id=rep_a.id, status="done"
+    )
+    pending_page = list_assigned_leads(
+        db_session, manager, import_file.id, owner_id=rep_a.id, status="pending", limit=1
+    )
+
+    assert [
+        (item.email, item.is_active, item.assigned, item.done, item.pending)
+        for item in summary.reps
+    ] == [
+        ("a@example.com", True, 2, 1, 1),
+        ("b@example.com", True, 1, 0, 1),
+        ("inactive@example.com", False, 1, 1, 0),
+    ]
+    assert (done_page.total, [item.id for item in done_page.items]) == (1, [people[0].id])
+    assert done_page.items[0].done is True
+    assert (pending_page.total, len(pending_page.items)) == (1, 1)
+    assert pending_page.items[0].id == people[1].id
+    assert pending_page.items[0].done is False
+
+    # Reassignment changes the counts because ownership is read from the current Person row.
+    people[1].owner_id = rep_b.id
+    db_session.flush()
+    reassigned = list_assigned_leads(db_session, manager, import_file.id)
+    assert [(item.email, item.assigned) for item in reassigned.reps] == [
+        ("a@example.com", 1),
+        ("b@example.com", 2),
+        ("inactive@example.com", 1),
+    ]
+
+
+def test_assigned_import_view_is_empty_when_no_leads_have_owners(
+    db_session: Session, storage: LocalDiskStorage, manager: User, rep: User
+) -> None:
+    """An import with no current owners has no rep summaries or detail rows."""
+    import_file = _processed_import(db_session, storage, rep, _owners("a"))
+
+    result = list_assigned_leads(db_session, manager, import_file.id)
+
+    assert result.reps == []
+    assert result.items == []
+    assert result.total == 0
 
 
 def test_original_value_keys_use_the_header_or_the_position() -> None:
@@ -381,12 +452,13 @@ def _client(session: Session, app: FastAPI, user: User) -> TestClient:
 def test_routes_refuse_a_rep_with_403(
     db_session: Session, app: FastAPI, storage: LocalDiskStorage, rep: User
 ) -> None:
-    """ASSIGN_LEADS is manager-up: a rep, even the uploader, gets 403 on all three routes."""
+    """ASSIGN_LEADS is manager-up: a rep, even the uploader, gets 403 on every assignment route."""
     import_file = _processed_import(db_session, storage, rep, _owners("Zed"))
     client = _client(db_session, app, rep)
 
     assert client.get("/imports/assignable-users").status_code == 403
     assert client.get(f"/imports/{import_file.id}/unmatched-owners").status_code == 403
+    assert client.get(f"/imports/{import_file.id}/assigned-leads").status_code == 403
     body = {"owner_group": "zed", "user_id": str(rep.id)}
     assert client.post(f"/imports/{import_file.id}/assign-owner", json=body).status_code == 403
 
@@ -394,7 +466,7 @@ def test_routes_refuse_a_rep_with_403(
 def test_a_manager_lists_and_assigns_through_the_api(
     db_session: Session, app: FastAPI, storage: LocalDiskStorage, manager: User, rep: User
 ) -> None:
-    """Manager flow: pick a user from assignable-users, list the groups, assign one, list again."""
+    """Managers can assign leads but cannot access the admin-only assigned-lead view."""
     target = make_user(db_session, email="target@example.com")
     import_file = _processed_import(db_session, storage, rep, _owners("Zed Smith", "Zed Smith", ""))
     client = _client(db_session, app, manager)
@@ -406,6 +478,7 @@ def test_a_manager_lists_and_assigns_through_the_api(
         json={"owner_group": "zed smith", "user_id": str(target.id)},
     )
     after = client.get(f"/imports/{import_file.id}/unmatched-owners")
+    assigned_view = client.get(f"/imports/{import_file.id}/assigned-leads")
 
     assert users.status_code == 200
     assert {"id": str(target.id), "email": "target@example.com"} in users.json()
@@ -416,13 +489,53 @@ def test_a_manager_lists_and_assigns_through_the_api(
     assert assigned.status_code == 200
     assert assigned.json() == {"assigned": 2, "skipped": 0}
     assert [g["owner_group"] for g in after.json()] == [""]
+    assert assigned_view.status_code == 403
+
+
+def test_an_admin_reads_the_assigned_import_view(
+    db_session: Session, app: FastAPI, storage: LocalDiskStorage, rep: User
+) -> None:
+    """Admins may read the assigned-lead summary and filtered page."""
+    admin = make_user(db_session, role=UserRole.ADMIN)
+    target = make_user(db_session, email="target@example.com")
+    import_file = _processed_import(db_session, storage, rep, _owners("Zed", "Zed"))
+    people = db_session.scalars(
+        select(Person)
+        .join(RawRow, RawRow.person_id == Person.id)
+        .where(RawRow.import_file_id == import_file.id)
+    ).all()
+    people[0].owner_id = target.id
+    people[1].owner_id = target.id
+    make_touch(db_session, person=people[0])
+    db_session.flush()
+    client = _client(db_session, app, admin)
+
+    response = client.get(
+        f"/imports/{import_file.id}/assigned-leads",
+        params={"owner_id": str(target.id), "status": "pending"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["reps"][0] == {
+        "id": str(target.id),
+        "email": target.email,
+        "is_active": True,
+        "assigned": 2,
+        "done": 1,
+        "pending": 1,
+    }
+    assert response.json()["total"] == 1
+    assert len(response.json()["items"]) == 1
+    assert response.json()["items"][0]["done"] is False
 
 
 def test_the_api_answers_404_409_and_422(
     db_session: Session, app: FastAPI, storage: LocalDiskStorage, manager: User, rep: User
 ) -> None:
     """Unknown import 404, not completed 409 with a code, inactive user 422 with a code."""
+    admin = make_user(db_session, role=UserRole.ADMIN)
     client = _client(db_session, app, manager)
+    admin_client = _client(db_session, app, admin)
     missing = uuid.uuid4()
     processing = make_import_file(db_session, uploaded_by=rep.id, status=ImportStatus.PROCESSING)
     done = _processed_import(db_session, storage, rep, _owners("Zed"))
@@ -431,6 +544,7 @@ def test_the_api_answers_404_409_and_422(
     not_found = client.post(
         f"/imports/{missing}/assign-owner", json={"owner_group": "", "user_id": str(rep.id)}
     )
+    assigned_not_found = admin_client.get(f"/imports/{missing}/assigned-leads")
     too_early = client.post(
         f"/imports/{processing.id}/assign-owner", json={"owner_group": "", "user_id": str(rep.id)}
     )
@@ -439,5 +553,6 @@ def test_the_api_answers_404_409_and_422(
     )
 
     assert not_found.status_code == 404
+    assert assigned_not_found.status_code == 404
     assert (too_early.status_code, too_early.json()["code"]) == (409, "not_assignable_yet")
     assert (bad_user.status_code, bad_user.json()["code"]) == (422, "user_not_assignable")

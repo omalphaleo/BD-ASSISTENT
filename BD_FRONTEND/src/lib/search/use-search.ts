@@ -3,15 +3,20 @@
 /**
  * Data loading hooks for the Leads search screen (task M3-A3).
  *
- * Needed so the screen only describes what it wants (filters, order, page) and gets back the
- * rows, the total and a loading or error state. Calls the generated API client; holds no rule.
- * A stale answer (the user changed a filter while it was loading) is thrown away, the same way
- * the Quarantine screen does it.
+ * Needed so the screen only describes what it wants (scope, filters, order and page) and gets
+ * back the rows, the total and a loading or error state. Calls the generated API client; holds
+ * no rule. Results are hidden immediately when switching between owners' scopes or Assigned
+ * status filters, so rows never remain visible under a different scope/filter selection.
  */
 import { useEffect, useState } from "react";
 
-import { getFilterOptionsSearchFilterOptionsGet, searchLeadsSearchLeadsPost } from "@/lib/api/sdk.gen";
+import {
+  getFilterOptionsSearchFilterOptionsGet,
+  searchAssignedLeadsSearchAssignedPost,
+  searchLeadsSearchLeadsPost,
+} from "@/lib/api/sdk.gen";
 import type {
+  AssignedSearchResponse,
   FilterOptionsResponse,
   SearchResponse,
   SortDirection,
@@ -20,8 +25,13 @@ import type {
 import type { FilterSet } from "@/lib/search/filters";
 import { PAGE_SIZE, describeSearchFailure } from "@/lib/search/format";
 
+export type SearchScope = "all" | "assigned";
+export type AssignedStatusFilter = "all" | "done" | "pending";
+
 /** What to search for and which page to show. */
 export type SearchQuery = Readonly<{
+  scope: SearchScope;
+  status: AssignedStatusFilter;
   filters: FilterSet;
   sort: SortField;
   direction: SortDirection;
@@ -30,7 +40,15 @@ export type SearchQuery = Readonly<{
   reloadCount: number;
 }>;
 
-type Loaded = Readonly<{ key: string; data: SearchResponse | null; error: string | null }>;
+type SearchData = SearchResponse | AssignedSearchResponse;
+
+type Loaded = Readonly<{
+  key: string;
+  scope: SearchScope;
+  status: AssignedStatusFilter;
+  data: SearchData | null;
+  error: string | null;
+}>;
 
 /**
  * Loads one page of results whenever the query changes.
@@ -49,18 +67,24 @@ export function useSearchResults(query: SearchQuery) {
     // is read back from the key so the effect uses exactly what the key describes.
     const current = JSON.parse(key) as SearchQuery;
     async function load() {
-      const result = await searchLeadsSearchLeadsPost({
-        body: {
-          filters: current.filters,
-          sort: current.sort,
-          direction: current.direction,
-          limit: PAGE_SIZE,
-          offset: current.offset,
-        },
-      });
+      const body = {
+        filters: current.filters,
+        sort: current.sort,
+        direction: current.direction,
+        limit: PAGE_SIZE,
+        offset: current.offset,
+      };
+      const result =
+        current.scope === "assigned"
+          ? await searchAssignedLeadsSearchAssignedPost({
+              body: { ...body, status: current.status },
+            })
+          : await searchLeadsSearchLeadsPost({ body });
       if (cancelled) return; // a newer request replaced this one
       setLoaded({
         key,
+        scope: current.scope,
+        status: current.status,
         data: result.data ?? null,
         error: result.data ? null : describeSearchFailure(result.response?.status),
       });
@@ -71,7 +95,14 @@ export function useSearchResults(query: SearchQuery) {
     };
   }, [key]);
 
-  return { data: loaded?.data ?? null, error: loaded?.error ?? null, loading: loaded?.key !== key };
+  const sameScopeAndStatus =
+    loaded?.scope === query.scope &&
+    (query.scope === "all" || loaded?.status === query.status);
+  return {
+    data: sameScopeAndStatus ? loaded?.data ?? null : null,
+    error: sameScopeAndStatus ? loaded?.error ?? null : null,
+    loading: loaded?.key !== key,
+  };
 }
 
 /**

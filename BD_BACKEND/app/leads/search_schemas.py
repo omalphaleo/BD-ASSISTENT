@@ -9,7 +9,7 @@ on the lead page (m3.md decision 13).
 import enum
 import uuid
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
@@ -42,6 +42,12 @@ class SearchRequest(BaseModel):
     direction: SortDirection = SortDirection.ASC
     limit: int = Field(default=DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE)
     offset: int = Field(default=0, ge=0)
+
+
+class AssignedSearchRequest(SearchRequest):
+    """One current-user search, with the shared contact-history status filter."""
+
+    status: Literal["all", "done", "pending"] = "all"
 
 
 class ExportRequest(BaseModel):
@@ -128,6 +134,21 @@ class SearchResponse(BaseModel):
     so "select all matching" can show its count without a second endpoint."""
 
     items: list[SearchRow]
+    total: int
+    limit: int
+    offset: int
+
+
+class AssignedSearchRow(SearchRow):
+    """One lead owned by the authenticated user and its contact-history status."""
+
+    done: bool
+
+
+class AssignedSearchResponse(BaseModel):
+    """A page of the authenticated user's leads, with the total after filters."""
+
+    items: list[AssignedSearchRow]
     total: int
     limit: int
     offset: int

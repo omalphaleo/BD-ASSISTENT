@@ -26,6 +26,8 @@ from app.audit.services import AuditAction, record
 from app.core.clock import now
 from app.core.models import User
 from app.db import Base
+from app.imports.models import RawRow
+from app.leads.contracts import RowOutcomeKind
 from app.leads.matching import find_duplicate_decision
 from app.leads.models import (
     Company,
@@ -140,10 +142,31 @@ def _view(db: Session, candidate: DuplicateCandidate) -> CandidateView:
 
 
 def list_candidates(
-    db: Session, *, status: DuplicateStatus, limit: int, offset: int
+    db: Session,
+    *,
+    status: DuplicateStatus,
+    limit: int,
+    offset: int,
+    import_id: uuid.UUID | None = None,
 ) -> tuple[list[CandidateView], int]:
-    """List pairs with the given status, oldest first so the longest-waiting come first."""
+    """List pairs with the given status, oldest first so the longest-waiting come first.
+
+    With `import_id`, only pairs where one of the two people is the person of a row of that
+    import that was flagged as a possible duplicate (the report's "Possible duplicates" card).
+    """
     base = select(DuplicateCandidate).where(DuplicateCandidate.status == status)
+    if import_id is not None:
+        flagged_people = select(RawRow.person_id).where(
+            RawRow.import_file_id == import_id,
+            RawRow.outcome == RowOutcomeKind.POSSIBLE_DUPLICATE,
+            RawRow.person_id.is_not(None),
+        )
+        base = base.where(
+            or_(
+                DuplicateCandidate.person_a_id.in_(flagged_people),
+                DuplicateCandidate.person_b_id.in_(flagged_people),
+            )
+        )
     total = db.scalar(select(func.count()).select_from(base.subquery())) or 0
     rows = db.scalars(
         base.order_by(DuplicateCandidate.created_at, DuplicateCandidate.id)

@@ -2,11 +2,11 @@
  * Component tests for the Leads search screen (task M3-A3).
  *
  * Needed so the screen's behaviour cannot regress unnoticed: loading, empty, error and 403
- * states, paging and sorting calls, the filter panel and chips, row rendering (badges, the exact
- * lead link, hostile text shown as text), selection, "select all matching" and the disabled
- * "Add to campaign" button. The generated API client is faked, so no request is sent, and every
- * lead below is synthetic. "Add to campaign" is enabled by M4-B2 and hands the selection to the
- * campaign wizard (see the tests at the end of the selection group).
+ * states, paging and sorting calls, the filter panel and chips, the Rep Assigned view and its
+ * scoped status filtering, row rendering (assignment status,
+ * badges, the exact lead link and hostile text shown as text), selection, "select all matching",
+ * campaign handoff and manager/admin bulk assignment. The generated API client is faked, so no
+ * request is sent, and every lead below is synthetic.
  */
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -16,11 +16,22 @@ import ActiveFilterChips from "@/components/search/ActiveFilterChips";
 import SearchScreen from "@/components/search/SearchScreen";
 
 // Stand-ins created with vi.hoisted so the vi.mock factory below can use them.
-const { searchMock, optionsMock, listSegmentsMock, pushMock } = vi.hoisted(() => ({
+const {
+  searchMock,
+  assignedSearchMock,
+  optionsMock,
+  listSegmentsMock,
+  pushMock,
+  assignableUsersMock,
+  assignOwnerMock,
+} = vi.hoisted(() => ({
   searchMock: vi.fn(),
+  assignedSearchMock: vi.fn(),
   optionsMock: vi.fn(),
   listSegmentsMock: vi.fn(),
   pushMock: vi.fn(),
+  assignableUsersMock: vi.fn(),
+  assignOwnerMock: vi.fn(),
 }));
 
 // "Add to campaign" opens the wizard through the router.
@@ -33,6 +44,9 @@ vi.mock("@/lib/auth-context", () => ({ useCurrentUser: () => ({ role: auth.role 
 // Segment behaviour is tested in search-segments.test.tsx.
 vi.mock("@/lib/api/sdk.gen", () => ({
   searchLeadsSearchLeadsPost: searchMock,
+  searchAssignedLeadsSearchAssignedPost: assignedSearchMock,
+  getAssignableUsersImportsAssignableUsersGet: assignableUsersMock,
+  assignOwnerInBulkPeopleOwnerPost: assignOwnerMock,
   getFilterOptionsSearchFilterOptionsGet: optionsMock,
   listSegmentsSegmentsGet: listSegmentsMock,
   createSegmentSegmentsPost: vi.fn(),
@@ -92,8 +106,13 @@ async function openFilters(section?: RegExp) {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  auth.role = "rep";
   optionsMock.mockResolvedValue({ data: OPTIONS, response: { status: 200 } });
   listSegmentsMock.mockResolvedValue({ data: { items: [] }, response: { status: 200 } });
+  assignableUsersMock.mockResolvedValue({
+    data: [{ id: "rep-1", email: "rep@example.com" }],
+    response: { status: 200 },
+  });
 });
 
 describe("SearchScreen", () => {
@@ -109,7 +128,26 @@ describe("SearchScreen", () => {
     expect(screen.getByText("Opted out")).toBeInTheDocument();
     // Flag badges are only in the results table (the panel has no flag controls any more).
     expect(within(screen.getByRole("table")).getByText("Qualified")).toBeInTheDocument();
-    expect(screen.getByText("Unassigned")).toBeInTheDocument();
+    expect(within(screen.getByRole("table")).getAllByText("Unassigned", { exact: true })).toHaveLength(2);
+  });
+
+  it("shows assigned-to status text and keeps badges in the Status column", async () => {
+    // An owned lead keeps its owner label and engagement badges alongside the new status text.
+    searchMock.mockResolvedValue(
+      answer([
+        row("1", {
+          owner: { id: "rep-1", name: "rep@example.com" },
+          badges: ["replied"],
+        }),
+      ]),
+    );
+    render(<SearchScreen />);
+    const table = await screen.findByRole("table");
+    const rowElement = within(table).getAllByRole("row")[1];
+
+    expect(within(rowElement).getByText("rep@example.com")).toBeInTheDocument();
+    expect(within(rowElement).getByText("Assigned to rep@example.com")).toBeInTheDocument();
+    expect(within(rowElement).getByText("Replied")).toBeInTheDocument();
   });
 
   it("renders a hostile name as plain text, not as HTML", async () => {
@@ -236,6 +274,256 @@ describe("SearchScreen", () => {
     expect(screen.getByRole("status")).toHaveTextContent("0 selected");
   });
 
+  it("shows a self-scoped Assigned view with Done/Pending filtering for a Rep", async () => {
+    // The Assigned endpoint supplies the owner's email and contact-history status.
+    searchMock.mockResolvedValue(answer([row("global")]));
+    const assignedRows = [
+      row("done", { owner: { id: "rep-1", name: "rep@example.com" }, done: true }),
+      row("pending", { owner: { id: "rep-1", name: "rep@example.com" }, done: false }),
+    ];
+    assignedSearchMock
+      .mockResolvedValueOnce(answer(assignedRows, 2))
+      .mockResolvedValueOnce(answer([assignedRows[0]], 1))
+      .mockResolvedValueOnce(answer([assignedRows[1]], 1));
+    render(<SearchScreen />);
+    await screen.findByRole("link", { name: "Firstglobal Last" });
+
+    await userEvent.click(screen.getByRole("button", { name: "Assigned" }));
+    const table = await screen.findByRole("table");
+    expect(await screen.findByRole("link", { name: "Firstdone Last" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Firstpending Last" })).toBeInTheDocument();
+    expect(within(table).getAllByText("rep@example.com")).toHaveLength(2);
+    expect(within(table).getByText("Done")).toBeInTheDocument();
+    expect(within(table).getByText("Pending")).toBeInTheDocument();
+    expect(assignedSearchMock).toHaveBeenLastCalledWith({
+      body: {
+        filters: {},
+        sort: "name",
+        direction: "asc",
+        limit: 100,
+        offset: 0,
+        status: "all",
+      },
+    });
+    expect(screen.queryByRole("button", { name: "Export CSV" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Select all" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Assign to" })).not.toBeInTheDocument();
+    expect(assignableUsersMock).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: /^Done$/ }));
+    await waitFor(() =>
+      expect(assignedSearchMock).toHaveBeenLastCalledWith({
+        body: expect.objectContaining({ status: "done" }),
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("link", { name: "Firstpending Last" })).not.toBeInTheDocument(),
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: /^Pending$/ }));
+    await waitFor(() =>
+      expect(assignedSearchMock).toHaveBeenLastCalledWith({
+        body: expect.objectContaining({ status: "pending" }),
+      }),
+    );
+    expect(await screen.findByRole("link", { name: "Firstpending Last" })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole("link", { name: "Firstdone Last" })).not.toBeInTheDocument(),
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "All leads" }));
+    expect(await screen.findByRole("link", { name: "Firstglobal Last" })).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Filter assigned leads by status" })).not.toBeInTheDocument();
+  });
+
+  it("hides global rows while the Assigned request is loading", async () => {
+    // A previous all-leads response is not shown while the narrower owner-scoped query loads.
+    searchMock.mockResolvedValue(answer([row("outside")]));
+    let resolveAssigned!: (value: ReturnType<typeof answer>) => void;
+    assignedSearchMock.mockImplementation(
+      () =>
+        new Promise<ReturnType<typeof answer>>((resolve) => {
+          resolveAssigned = resolve;
+        }),
+    );
+    render(<SearchScreen />);
+    await screen.findByRole("link", { name: "Firstoutside Last" });
+
+    await userEvent.click(screen.getByRole("button", { name: "Assigned" }));
+
+    expect(screen.queryByRole("link", { name: "Firstoutside Last" })).not.toBeInTheDocument();
+    expect(screen.getByText("Loading…")).toBeInTheDocument();
+    resolveAssigned(
+      answer([
+        row("mine", {
+          owner: { id: "rep-1", name: "rep@example.com" },
+          done: true,
+        }),
+      ]),
+    );
+    expect(await screen.findByRole("link", { name: "Firstmine Last" })).toBeInTheDocument();
+  });
+
+  it("shows an empty state when a Rep has no assigned leads", async () => {
+    // A successful empty response is distinct from a failed request.
+    searchMock.mockResolvedValue(answer([row("global")]));
+    assignedSearchMock.mockResolvedValue(answer([]));
+    render(<SearchScreen />);
+    await screen.findByRole("link", { name: "Firstglobal Last" });
+
+    await userEvent.click(screen.getByRole("button", { name: "Assigned" }));
+
+    expect(await screen.findByText("No assigned leads match these filters.")).toBeInTheDocument();
+  });
+
+  it("lets a manager assign selected leads to an active rep and refreshes the table", async () => {
+    // Managers retain D-075 access and the result refresh shows the new owner status.
+    auth.role = "manager";
+    searchMock
+      .mockResolvedValueOnce(
+        answer([
+          row("1", { owner: { id: "old-rep", name: "old@example.com" } }),
+          row("2", { owner: { id: "rep-1", name: "rep@example.com" } }),
+        ], 2),
+      )
+      .mockResolvedValue(
+        answer(
+          [
+            row("1", { owner: { id: "rep-1", name: "rep@example.com" } }),
+            row("2", { owner: { id: "rep-1", name: "rep@example.com" } }),
+          ],
+          2,
+        ),
+      );
+    assignOwnerMock.mockResolvedValue({
+      data: { assigned: 1, unchanged: 1 },
+      response: { status: 200 },
+    });
+    render(<SearchScreen />);
+    await screen.findByRole("link", { name: "First1 Last" });
+    const assignButton = await screen.findByRole("button", { name: "Assign to" });
+    await userEvent.click(screen.getByRole("checkbox", { name: "Select First1 Last" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Select First2 Last" }));
+    await waitFor(() => expect(assignButton).toBeEnabled());
+    await userEvent.click(assignButton);
+    await userEvent.click(screen.getByRole("button", { name: "rep@example.com" }));
+
+    expect(assignOwnerMock).toHaveBeenCalledWith({
+      body: { person_ids: ["1", "2"], owner_id: "rep-1" },
+    });
+    expect(
+      await screen.findByText("Assigned 1 lead to rep@example.com. 1 already assigned to rep@example.com."),
+    ).toBeInTheDocument();
+    expect(await screen.findAllByText("Assigned to rep@example.com")).toHaveLength(2);
+    expect(
+      assignButton.compareDocumentPosition(screen.getByRole("button", { name: "Select all" })) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("keeps the selection and reports when the chosen rep was deactivated", async () => {
+    // The backend rejects a rep who became inactive after the picker loaded.
+    auth.role = "admin";
+    searchMock.mockResolvedValue(answer([row("1")]));
+    assignOwnerMock.mockResolvedValue(failure(422));
+    render(<SearchScreen />);
+    await screen.findByRole("link", { name: "First1 Last" });
+    await userEvent.click(screen.getByRole("checkbox", { name: "Select First1 Last" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Assign to" })).toBeEnabled());
+    await userEvent.click(screen.getByRole("button", { name: "Assign to" }));
+    await userEvent.click(screen.getByRole("button", { name: "rep@example.com" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("That rep is no longer active");
+    expect(screen.getByRole("status")).toHaveTextContent("1 selected");
+  });
+
+  it("reports an assignment request failure and keeps the selected leads", async () => {
+    // A network rejection is visible to the user and does not clear a retryable selection.
+    auth.role = "admin";
+    searchMock.mockResolvedValue(answer([row("1")]));
+    assignOwnerMock.mockRejectedValue(new Error("network unavailable"));
+    render(<SearchScreen />);
+    await screen.findByRole("link", { name: "First1 Last" });
+    await userEvent.click(screen.getByRole("checkbox", { name: "Select First1 Last" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Assign to" })).toBeEnabled());
+    await userEvent.click(screen.getByRole("button", { name: "Assign to" }));
+    await userEvent.click(screen.getByRole("button", { name: "rep@example.com" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not assign the selected leads");
+    expect(screen.getByRole("status")).toHaveTextContent("1 selected");
+  });
+
+  it("reports a network failure loading active reps", async () => {
+    // A rejected picker request fails explicitly instead of leaving assignment stuck in loading.
+    auth.role = "admin";
+    assignableUsersMock.mockRejectedValue(new Error("network unavailable"));
+    searchMock.mockResolvedValue(answer([row("1")]));
+    render(<SearchScreen />);
+    await screen.findByRole("link", { name: "First1 Last" });
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load active reps");
+    expect(screen.getByRole("button", { name: "Assign to" })).toBeDisabled();
+  });
+
+  it("resolves select-all-matching to IDs before calling the existing bulk endpoint", async () => {
+    // The existing endpoint accepts explicit IDs, so the selected filter is resolved first.
+    auth.role = "admin";
+    searchMock.mockResolvedValue(answer([row("1"), row("2")], 2));
+    assignOwnerMock.mockResolvedValue({
+      data: { assigned: 2, unchanged: 0 },
+      response: { status: 200 },
+    });
+    render(<SearchScreen />);
+    await screen.findByRole("link", { name: "First1 Last" });
+    await userEvent.click(screen.getByRole("button", { name: "Select all" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Assign to" })).toBeEnabled());
+    await userEvent.click(screen.getByRole("button", { name: "Assign to" }));
+    await userEvent.click(screen.getByRole("button", { name: "rep@example.com" }));
+
+    await waitFor(() =>
+      expect(assignOwnerMock).toHaveBeenCalledWith({
+        body: { person_ids: ["1", "2"], owner_id: "rep-1" },
+      }),
+    );
+  });
+
+  it("does not partially assign select-all-matching when it exceeds the bulk limit", async () => {
+    // More than the endpoint's 500-ID cap must fail before any assignment request.
+    auth.role = "admin";
+    searchMock.mockResolvedValue(answer([row("1")], 501));
+    render(<SearchScreen />);
+    await screen.findByRole("link", { name: "First1 Last" });
+    await userEvent.click(screen.getByRole("button", { name: "Select all" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Assign to" })).toBeEnabled());
+    await userEvent.click(screen.getByRole("button", { name: "Assign to" }));
+    await userEvent.click(screen.getByRole("button", { name: "rep@example.com" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("supports up to 500 leads");
+    expect(assignOwnerMock).not.toHaveBeenCalled();
+  });
+
+  it("disables assignment and explains when no active reps are available", async () => {
+    // An empty active-rep response leaves the action disabled with a visible explanation.
+    auth.role = "admin";
+    assignableUsersMock.mockResolvedValue({ data: [], response: { status: 200 } });
+    searchMock.mockResolvedValue(answer([row("1")]));
+    render(<SearchScreen />);
+    await screen.findByRole("link", { name: "First1 Last" });
+
+    expect(await screen.findByText("No active reps available")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Assign to" })).toBeDisabled();
+  });
+
+  it("does not render assignment controls for a rep", async () => {
+    // Reps cannot initiate owner assignment from the page.
+    searchMock.mockResolvedValue(answer([row("1")]));
+    render(<SearchScreen />);
+    await screen.findByRole("link", { name: "First1 Last" });
+
+    expect(screen.queryByRole("button", { name: "Assign to" })).not.toBeInTheDocument();
+    expect(assignableUsersMock).not.toHaveBeenCalled();
+  });
+
   it("Add to campaign passes the applied filters and the ticked ids to the wizard", async () => {
     searchMock.mockResolvedValue(answer([row("1"), row("2")], 2));
     pushMock.mockReset();
@@ -278,6 +566,7 @@ describe("SearchScreen", () => {
       const { unmount } = render(<SearchScreen />);
       await screen.findByRole("link", { name: "First1 Last" });
       expect(screen.queryByRole("button", { name: "Add to campaign" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Assigned" })).not.toBeInTheDocument();
       unmount();
     }
     auth.role = "rep";

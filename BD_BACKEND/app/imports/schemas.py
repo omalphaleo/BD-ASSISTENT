@@ -451,6 +451,39 @@ class UnmatchedOwnerResponse(BaseModel):
     is_blank: bool
 
 
+class AssignedRepSummaryResponse(BaseModel):
+    """Current assignment and contact-history counts for one rep in an import."""
+
+    id: uuid.UUID
+    email: str
+    is_active: bool
+    assigned: int
+    done: int
+    pending: int
+
+
+class AssignedLeadResponse(BaseModel):
+    """One assigned lead and whether it has any contact-history entry."""
+
+    id: uuid.UUID
+    first_name: str
+    last_name: str | None
+    email: str | None
+    title: str | None
+    company_name: str | None
+    done: bool
+
+
+class ImportAssignedLeadsResponse(BaseModel):
+    """Rep counts plus an optional page of one rep's assigned leads."""
+
+    reps: list[AssignedRepSummaryResponse]
+    items: list[AssignedLeadResponse]
+    total: int
+    limit: int
+    offset: int
+
+
 class AssignOwnerRequest(BaseModel):
     """Assign every still-unowned lead of one owner text (owner_group) to one user."""
 
@@ -466,7 +499,7 @@ class AssignOwnerResponse(BaseModel):
 
 
 class AssignableUserResponse(BaseModel):
-    """An active user a manager can assign leads to."""
+    """An active rep a manager or admin can assign leads to."""
 
     id: uuid.UUID
     email: str

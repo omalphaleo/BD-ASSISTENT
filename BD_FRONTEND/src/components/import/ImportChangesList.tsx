@@ -20,7 +20,7 @@ import { pageCount, valueText } from "@/lib/import/report";
 // Values longer than this start truncated, with a "Show full text" toggle (keywords, technologies).
 const LONG_VALUE_LIMIT = 80;
 
-type Props = Readonly<{ importId: string; back?: ReactNode }>;
+type Props = Readonly<{ importId: string; back?: ReactNode; fit?: boolean }>;
 type ChangedLead = ChangesPageResponse["items"][number];
 
 /** One old or new value; very long text is cut until the user asks for all of it. */
@@ -100,7 +100,7 @@ function ChangedLeadRows({ lead }: Readonly<{ lead: ChangedLead }>) {
 }
 
 /** Renders the changes table of one page and the footer bar with paging and `back`. */
-export default function ImportChangesList({ importId, back }: Props) {
+export default function ImportChangesList({ importId, back, fit = false }: Props) {
   const [page, setPage] = useState(1);
   const [data, setData] = useState<ChangesPageResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -129,12 +129,13 @@ export default function ImportChangesList({ importId, back }: Props) {
   const pages = data ? pageCount(data.total, data.page_size) : 1;
 
   return (
-    <div>
+    // `fit` (the report's Leads updated card view): the table scrolls inside, the pager stays below.
+    <div className={fit ? "fit-page" : undefined}>
       {error && <p role="alert">{error}</p>}
       {!data && !error && <p>Loading the changes…</p>}
       {data && data.total === 0 && <p>This import did not change any existing lead.</p>}
       {data && data.total > 0 && (
-        <div className="table-wrap">
+        <div className="table-wrap fit-scroll">
           <table className="data-table changes-table" aria-label="Changed leads">
             <thead>
               <tr>

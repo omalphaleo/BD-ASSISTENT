@@ -194,7 +194,7 @@ export default function QuarantineScreen({ importId, heading, onChanged }: Props
   const lastShown = Math.min(offset + PAGE_SIZE, total);
 
   return (
-    <section>
+    <section className="fit-page">
       {heading ?? (
         <>
           <h1>Quarantine</h1>
@@ -252,6 +252,7 @@ export default function QuarantineScreen({ importId, heading, onChanged }: Props
       )}
 
       {records.length > 0 && (
+        <div className="fit-scroll">
         <table className="data-table">
           <caption className="visually-hidden">Quarantined import rows</caption>
           <thead>
@@ -369,6 +370,7 @@ export default function QuarantineScreen({ importId, heading, onChanged }: Props
             })}
           </tbody>
         </table>
+        </div>
       )}
 
       {total > 0 && (

@@ -44,7 +44,7 @@ export default function CampaignList() {
 
   const rows = loaded?.data?.items ?? [];
   return (
-    <section>
+    <section className="fit-page">
       <h1>Campaigns</h1>
       <p>
         A campaign sends a three-email sequence to the eligible leads of a saved segment. Drafts
@@ -67,6 +67,7 @@ export default function CampaignList() {
       {loaded?.data && rows.length === 0 && <p>No campaigns yet.</p>}
 
       {rows.length > 0 && (
+        <div className="fit-scroll">
         <table className="data-table">
           <caption className="visually-hidden">Campaigns</caption>
           <thead>
@@ -100,6 +101,7 @@ export default function CampaignList() {
             ))}
           </tbody>
         </table>
+        </div>
       )}
     </section>
   );

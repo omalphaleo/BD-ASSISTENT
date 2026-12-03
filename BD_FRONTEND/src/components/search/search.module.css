@@ -1,12 +1,11 @@
 /*
- * Styles for the Leads search screen (task M3-A3).
- * A CSS Module kept inside components/search/ so the shared globals.css stays untouched. It reuses
- * the app's theme variables (--bg, --fg, --muted, --border, --accent, --error), so light and dark
- * mode follow the rest of the app. Semantic tints (ok, warn, info) are mixed from a few base
- * colours with color-mix, so they stay readable in both themes.
+ * Styles for the Leads search screen, Rep view switch and selected-lead assignment controls
+ * (task M3-A3). A CSS Module kept inside components/search/ for search-specific layout and
+ * controls. It reuses app theme variables, so the shared light palette and optional dark mode
+ * follow the rest of the app.
  *
- * Look (T-190): quiet enterprise style. White cards with a hairline border and at most the
- * smallest shared shadow, sentence-case table headers, regular-weight labels, soft accent
+ * Look (T-190, T-232, T-234): quiet enterprise style. White cards with a strong palette-colored
+ * outline, shared shadow, sentence-case table headers, regular-weight labels, soft accent
  * tints, and the shared design tokens (--radius-card, --radius-control, --border-subtle)
  * instead of local values.
  */
@@ -20,7 +19,7 @@
    * light and dark mode both follow.
    */
   --stage: color-mix(in srgb, var(--fg) 5%, var(--bg));
-  /* T-210: helper text was too faint; light mode overrides it with the sage token below (T-216). */
+  /* T-210: helper text was too faint; light mode uses the shared text token below. */
   --muted: color-mix(in srgb, var(--fg) 72%, var(--bg));
   --edge: color-mix(in srgb, var(--border-strong) 60%, var(--border-subtle));
   --card-shadow:
@@ -28,7 +27,7 @@
     0 2px 8px color-mix(in srgb, var(--fg) 4%, transparent);
   padding: 12px 24px;
   background: var(--stage);
-  border: 1px solid var(--border-subtle);
+  border: 2px solid var(--border-subtle);
   border-radius: 16px;
   display: block;
   /*
@@ -44,9 +43,8 @@
 }
 
 /*
- * Sage theme (T-216), light mode only (the dark theme keeps its earlier look): the page area is
- * the sage page colour itself, so the cards stand out on it with the shared white edge, shadow,
- * table header tint and selected-row colour from globals.css.
+ * Light palette (T-231): the page uses the shared page background, while cards and table headers
+ * use the common surface, border, shadow and selected-row tokens from globals.css.
  */
 :global(:root:not([data-theme="dark"])) .page {
   --stage: var(--bg-primary);
@@ -55,7 +53,7 @@
   --card-shadow: var(--shadow-sm);
   --muted: var(--text-secondary);
   border: 0;
-  /* T-218: the sage page has no card edge, so the heading sits 12px under the navbar and the pager 12px above the window bottom (the shell supplies those 12px). */
+  /* T-218: without a page card edge, the shell supplies the heading and pager breathing room. */
   padding-block: 0;
 }
 
@@ -80,6 +78,47 @@
   letter-spacing: -0.015em;
 }
 
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.leadViews {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+
+.viewButton {
+  min-height: 36px;
+  padding: 6px 12px;
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.viewButton:hover:not(.viewButtonActive) {
+  background: var(--bg-hover);
+}
+
+.viewButtonActive {
+  color: var(--accent-fg);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.viewButton:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .subtitle {
   margin: 4px 0 0;
   color: var(--muted);
@@ -97,6 +136,29 @@
   display: flex;
   align-items: center;
   gap: 12px;
+}
+
+.assignedStatusFilters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--bg-surface);
+  border: var(--card-border-width) solid var(--edge);
+  border-radius: var(--radius);
+  box-shadow: var(--card-shadow);
+}
+
+.assignedStatusLabel {
+  margin-right: 4px;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.assignedFilterButton {
+  flex: none;
 }
 
 /* ---------- layout: sidebar + results ---------- */
@@ -117,15 +179,19 @@
      * never scrolls. The floor keeps a usable list in very short windows.
      */
     flex: 1 1 0;
-    min-height: 0;
+    min-height: 420px;
     align-items: stretch;
   }
 
+  /*
+   * T-221: the height now comes from the shared window-fit layout (`fit-page` in globals.css):
+   * the card fills the area under the navbar. These two only keep a usable list in the short
+   * fallback, where the shell scrolls instead.
+   */
   .page {
     display: flex;
     flex-direction: column;
-    /* T-218: the shell's top and bottom padding is 12px on this page (24px together). */
-    height: max(560px, calc(100dvh - var(--header-height) - 24px));
+    min-height: 560px;
   }
 
   .page > .header {
@@ -327,7 +393,7 @@ button.panelHead:hover {
   gap: 8px;
   padding: 10px 12px;
   background: var(--surface);
-  border: 1px solid var(--border-subtle);
+  border: 2px solid var(--border-subtle);
   border-radius: var(--radius-control);
 }
 
@@ -398,7 +464,7 @@ button.panelHead:hover {
   color: var(--text-secondary);
   list-style: none;
   background: var(--bg-surface);
-  border: 1px solid var(--border-strong);
+  border: 2px solid var(--border-strong);
   border-radius: 8px;
   cursor: pointer;
 }
@@ -417,7 +483,7 @@ button.panelHead:hover {
   min-width: 160px;
   padding: 4px;
   background: var(--bg-elevated);
-  border: 1px solid var(--border-subtle);
+  border: 2px solid var(--border-subtle);
   border-radius: 8px;
   box-shadow: var(--shadow-md);
 }
@@ -582,7 +648,7 @@ button.panelHead:hover {
   overflow-y: auto;
   padding: 4px;
   background: var(--bg-surface);
-  border: 1px solid var(--border-strong);
+  border: 2px solid var(--border-strong);
   border-radius: var(--radius-control);
 }
 
@@ -684,7 +750,7 @@ button.panelHead:hover {
   padding: 8px 10px;
   font-size: 0.85rem;
   color: var(--error);
-  border: 1px solid var(--error);
+  border: 2px solid var(--error);
   border-radius: 8px;
 }
 
@@ -705,7 +771,7 @@ button.panelHead:hover {
   flex: 1;
   color: var(--accent-fg);
   background: var(--accent);
-  border: 1px solid var(--accent);
+  border: 2px solid var(--accent);
 }
 
 .primary:hover:not(:disabled) {
@@ -716,7 +782,7 @@ button.panelHead:hover {
 .secondary {
   color: var(--text-primary);
   background: var(--bg-surface);
-  border: 1px solid var(--border-strong);
+  border: 2px solid var(--border-strong);
 }
 
 .secondary:hover:not(:disabled) {
@@ -758,7 +824,7 @@ button.panelHead:hover {
   font-weight: 500;
   color: var(--text-primary);
   background: var(--accent-soft);
-  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+  border: 2px solid color-mix(in srgb, var(--accent) 22%, transparent);
   border-radius: var(--radius-pill);
   cursor: pointer;
 }
@@ -795,6 +861,70 @@ button.panelHead:hover {
   min-width: 160px;
   font-size: var(--text-sm);
   font-weight: 500;
+}
+
+.assignmentControl {
+  position: relative;
+}
+
+.assignmentMenu {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 6px);
+  left: 0;
+  display: grid;
+  min-width: 200px;
+  max-height: 240px;
+  gap: 2px;
+  overflow-y: auto;
+  padding: 6px;
+  background: var(--bg-surface);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  box-shadow: var(--card-shadow);
+}
+
+.assignmentMenuItem {
+  width: 100%;
+  padding: 8px 10px;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: calc(var(--radius-control) - 2px);
+  cursor: pointer;
+}
+
+.assignmentMenuItem:hover:not(:disabled),
+.assignmentMenuItem:focus-visible {
+  background: var(--bg-hover);
+}
+
+.assignmentMenuItem:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.assignmentMenuItem:disabled {
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+
+.assignmentEmpty {
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.assignmentToast {
+  position: fixed;
+  z-index: 20;
+  right: 24px;
+  bottom: 24px;
+  width: max-content;
+  max-width: min(420px, calc(100vw - 48px));
+  box-shadow: var(--card-shadow);
 }
 
 /* ---------- results table ---------- */
@@ -925,7 +1055,7 @@ button.panelHead:hover {
   white-space: nowrap;
   color: var(--muted);
   background: var(--surface-hover);
-  border: 1px solid var(--border-subtle);
+  border: 2px solid var(--border-subtle);
   border-radius: var(--radius-pill);
 }
 
@@ -989,7 +1119,7 @@ button.panelHead:hover {
   padding: 10px 16px;
   color: var(--error);
   background: var(--danger-soft);
-  border: 1px solid color-mix(in srgb, var(--error) 35%, transparent);
+  border: 2px solid color-mix(in srgb, var(--error) 35%, transparent);
   border-radius: var(--radius);
 }
 

@@ -95,7 +95,7 @@ export type AssignOwnerResponse = {
 /**
  * AssignableUserResponse
  *
- * An active user a manager can assign leads to.
+ * An active rep a manager or admin can assign leads to.
  */
 export type AssignableUserResponse = {
     /**
@@ -106,6 +106,180 @@ export type AssignableUserResponse = {
      * Id
      */
     id: string;
+};
+
+/**
+ * AssignedLeadResponse
+ *
+ * One assigned lead and whether it has any contact-history entry.
+ */
+export type AssignedLeadResponse = {
+    /**
+     * Company Name
+     */
+    company_name: string | null;
+    /**
+     * Done
+     */
+    done: boolean;
+    /**
+     * Email
+     */
+    email: string | null;
+    /**
+     * First Name
+     */
+    first_name: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Last Name
+     */
+    last_name: string | null;
+    /**
+     * Title
+     */
+    title: string | null;
+};
+
+/**
+ * AssignedRepSummaryResponse
+ *
+ * Current assignment and contact-history counts for one rep in an import.
+ */
+export type AssignedRepSummaryResponse = {
+    /**
+     * Assigned
+     */
+    assigned: number;
+    /**
+     * Done
+     */
+    done: number;
+    /**
+     * Email
+     */
+    email: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Is Active
+     */
+    is_active: boolean;
+    /**
+     * Pending
+     */
+    pending: number;
+};
+
+/**
+ * AssignedSearchRequest
+ *
+ * One current-user search, with the shared contact-history status filter.
+ */
+export type AssignedSearchRequest = {
+    direction?: SortDirection;
+    filters?: FilterSetInput;
+    /**
+     * Limit
+     */
+    limit?: number;
+    /**
+     * Offset
+     */
+    offset?: number;
+    sort?: SortField;
+    /**
+     * Status
+     */
+    status?: 'all' | 'done' | 'pending';
+};
+
+/**
+ * AssignedSearchResponse
+ *
+ * A page of the authenticated user's leads, with the total after filters.
+ */
+export type AssignedSearchResponse = {
+    /**
+     * Items
+     */
+    items: Array<AssignedSearchRow>;
+    /**
+     * Limit
+     */
+    limit: number;
+    /**
+     * Offset
+     */
+    offset: number;
+    /**
+     * Total
+     */
+    total: number;
+};
+
+/**
+ * AssignedSearchRow
+ *
+ * One lead owned by the authenticated user and its contact-history status.
+ */
+export type AssignedSearchRow = {
+    /**
+     * Badges
+     */
+    badges: Array<Badge>;
+    /**
+     * City
+     */
+    city: string | null;
+    company: CompanySummary | null;
+    /**
+     * Country
+     */
+    country: string | null;
+    /**
+     * Done
+     */
+    done: boolean;
+    /**
+     * First Name
+     */
+    first_name: string;
+    /**
+     * Flags
+     */
+    flags: Array<LeadStatusFlagType>;
+    /**
+     * Last Contacted At
+     */
+    last_contacted_at: string | null;
+    /**
+     * Last Name
+     */
+    last_name: string | null;
+    owner: OwnerSummary | null;
+    /**
+     * Person Id
+     */
+    person_id: string;
+    primary_email: PrimaryEmail | null;
+    /**
+     * Seniority
+     */
+    seniority: string | null;
+    /**
+     * State
+     */
+    state: string | null;
+    /**
+     * Title
+     */
+    title: string | null;
 };
 
 /**
@@ -1821,6 +1995,34 @@ export type GuidanceResponse = {
      * Voice Tone
      */
     voice_tone: string | null;
+};
+
+/**
+ * ImportAssignedLeadsResponse
+ *
+ * Rep counts plus an optional page of one rep's assigned leads.
+ */
+export type ImportAssignedLeadsResponse = {
+    /**
+     * Items
+     */
+    items: Array<AssignedLeadResponse>;
+    /**
+     * Limit
+     */
+    limit: number;
+    /**
+     * Offset
+     */
+    offset: number;
+    /**
+     * Reps
+     */
+    reps: Array<AssignedRepSummaryResponse>;
+    /**
+     * Total
+     */
+    total: number;
 };
 
 /**
@@ -6656,6 +6858,12 @@ export type ListDuplicatesDuplicatesGetData = {
     query?: {
         status?: DuplicateStatusFilter;
         /**
+         * Import Id
+         *
+         * Only pairs flagged by this import
+         */
+        import_id?: string | null;
+        /**
          * Limit
          */
         limit?: number;
@@ -7111,6 +7319,65 @@ export type PostAssignOwnerImportsImportIdAssignOwnerPostResponses = {
 };
 
 export type PostAssignOwnerImportsImportIdAssignOwnerPostResponse = PostAssignOwnerImportsImportIdAssignOwnerPostResponses[keyof PostAssignOwnerImportsImportIdAssignOwnerPostResponses];
+
+export type GetAssignedLeadsImportsImportIdAssignedLeadsGetData = {
+    body?: never;
+    path: {
+        /**
+         * Import Id
+         */
+        import_id: string;
+    };
+    query?: {
+        /**
+         * Owner Id
+         */
+        owner_id?: string | null;
+        /**
+         * Status
+         */
+        status?: 'all' | 'done' | 'pending';
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+    };
+    url: '/imports/{import_id}/assigned-leads';
+};
+
+export type GetAssignedLeadsImportsImportIdAssignedLeadsGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * No such import, or not visible to you.
+     */
+    404: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type GetAssignedLeadsImportsImportIdAssignedLeadsGetError = GetAssignedLeadsImportsImportIdAssignedLeadsGetErrors[keyof GetAssignedLeadsImportsImportIdAssignedLeadsGetErrors];
+
+export type GetAssignedLeadsImportsImportIdAssignedLeadsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ImportAssignedLeadsResponse;
+};
+
+export type GetAssignedLeadsImportsImportIdAssignedLeadsGetResponse = GetAssignedLeadsImportsImportIdAssignedLeadsGetResponses[keyof GetAssignedLeadsImportsImportIdAssignedLeadsGetResponses];
 
 export type GetImportChangesImportsImportIdChangesGetData = {
     body?: never;
@@ -9581,6 +9848,39 @@ export type UpdateStateMappingReferenceMappingsStatesMappingIdPatchResponses = {
 };
 
 export type UpdateStateMappingReferenceMappingsStatesMappingIdPatchResponse = UpdateStateMappingReferenceMappingsStatesMappingIdPatchResponses[keyof UpdateStateMappingReferenceMappingsStatesMappingIdPatchResponses];
+
+export type SearchAssignedLeadsSearchAssignedPostData = {
+    body: AssignedSearchRequest;
+    path?: never;
+    query?: never;
+    url: '/search/assigned';
+};
+
+export type SearchAssignedLeadsSearchAssignedPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type SearchAssignedLeadsSearchAssignedPostError = SearchAssignedLeadsSearchAssignedPostErrors[keyof SearchAssignedLeadsSearchAssignedPostErrors];
+
+export type SearchAssignedLeadsSearchAssignedPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: AssignedSearchResponse;
+};
+
+export type SearchAssignedLeadsSearchAssignedPostResponse = SearchAssignedLeadsSearchAssignedPostResponses[keyof SearchAssignedLeadsSearchAssignedPostResponses];
 
 export type GetFilterOptionsSearchFilterOptionsGetData = {
     body?: never;

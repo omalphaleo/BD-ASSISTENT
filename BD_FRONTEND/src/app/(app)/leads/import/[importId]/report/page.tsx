@@ -14,7 +14,7 @@ export default async function ImportReportPage({
 }: Readonly<{ params: Promise<{ importId: string }> }>) {
   const { importId } = await params;
   return (
-    <section>
+    <section className="fit-page">
       <h1>Import</h1>
       <ImportTabs active="upload" />
       <ImportReport importId={importId} />
