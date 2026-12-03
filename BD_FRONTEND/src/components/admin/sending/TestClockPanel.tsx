@@ -3,11 +3,9 @@
 /**
  * The test-clock controls of the admin (task M5-A9).
  *
- * Needed so a demo can move time forward day by day (follow-ups on business day 3 and 7, the
- * cooling-off) without waiting: quick "+1 day" and "+1 hour" buttons, a custom advance, and a
- * confirmed Reset to real time. The clock only moves forward (0 to 365 days in total) and is
- * refused while real sending is on; then every control is disabled and the reason is shown. The
- * server enforces all of this. After each change the clock banner is told to re-read.
+ * Displays Application time, Real time, and Shift in a 3-column stat grid inside a card,
+ * Days/Hours/Minutes in a 3-column horizontal form grid, and quick-shift + Advance + Reset
+ * controls aligned in the card footer.
  */
 import { useState, type FormEvent } from "react";
 
@@ -68,7 +66,6 @@ function ClockControls({ initial }: Readonly<{ initial: ClockStateResponse }>) {
       if (result.data) {
         setState(result.data);
         setNotice({ kind: "success", text: success });
-        // Lets the banner (mounted in the shell) re-read without polling.
         window.dispatchEvent(new Event(CLOCK_CHANGED_EVENT));
       } else {
         setNotice({
@@ -101,7 +98,14 @@ function ClockControls({ initial }: Readonly<{ initial: ClockStateResponse }>) {
   }
 
   return (
-    <section aria-label="Test clock">
+    <section className="card admin-panel-card" aria-label="Test clock">
+      <div className="admin-panel-head">
+        <h2 className="admin-panel-title">Test clock</h2>
+        <p className="admin-panel-subtitle">
+          The clock only moves forward, by at most {clock.max_offset_days} days in total.
+        </p>
+      </div>
+
       {notice && (
         <p
           className={`notice notice-${notice.kind}`}
@@ -116,58 +120,74 @@ function ClockControls({ initial }: Readonly<{ initial: ClockStateResponse }>) {
         </p>
       )}
 
-      <dl>
-        <dt>Application time</dt>
-        <dd>{formatWhen(clock.current_time)}</dd>
-        <dt>Real time</dt>
-        <dd>{formatWhen(clock.real_time)}</dd>
-        <dt>Shift</dt>
-        <dd>{formatClockOffset(clock.offset_seconds)}</dd>
+      <dl className="admin-clock-grid">
+        <div className="campaign-stat-tile">
+          <dt>Application time</dt>
+          <dd>{formatWhen(clock.current_time)}</dd>
+        </div>
+        <div className="campaign-stat-tile">
+          <dt>Real time</dt>
+          <dd>{formatWhen(clock.real_time)}</dd>
+        </div>
+        <div className="campaign-stat-tile">
+          <dt>Shift</dt>
+          <dd>{formatClockOffset(clock.offset_seconds)}</dd>
+        </div>
       </dl>
-      <p className="field-hint">
-        The clock only moves forward, by at most {clock.max_offset_days} days in total.
-      </p>
 
-      <div className="row-actions">
-        <button
-          className="button"
-          type="button"
-          disabled={busy || locked}
-          onClick={() => void advance({ days: 1 }, "1 day")}
-        >
-          +1 day
-        </button>
-        <button
-          className="button"
-          type="button"
-          disabled={busy || locked}
-          onClick={() => void advance({ hours: 1 }, "1 hour")}
-        >
-          +1 hour
-        </button>
-      </div>
+      <form className="admin-clock-form" onSubmit={advanceCustom} aria-label="Custom advance">
+        <div className="admin-clock-inputs">
+          <label className="field">
+            <span>Days</span>
+            <input type="text" inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value)} />
+          </label>
+          <label className="field">
+            <span>Hours</span>
+            <input type="text" inputMode="numeric" value={hours} onChange={(e) => setHours(e.target.value)} />
+          </label>
+          <label className="field">
+            <span>Minutes</span>
+            <input type="text" inputMode="numeric" value={minutes} onChange={(e) => setMinutes(e.target.value)} />
+          </label>
+        </div>
 
-      <form className="settings-form" onSubmit={advanceCustom} aria-label="Custom advance">
-        <label className="field">
-          <span>Days</span>
-          <input type="text" inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value)} />
-        </label>
-        <label className="field">
-          <span>Hours</span>
-          <input type="text" inputMode="numeric" value={hours} onChange={(e) => setHours(e.target.value)} />
-        </label>
-        <label className="field">
-          <span>Minutes</span>
-          <input type="text" inputMode="numeric" value={minutes} onChange={(e) => setMinutes(e.target.value)} />
-        </label>
-        <div className="card-footer">
-          <button className="button button-secondary" type="submit" disabled={busy || locked}>
-            Advance
-          </button>
+        <div className="card-footer admin-clock-footer">
+          <div className="row-actions">
+            <button
+              className="button button-secondary"
+              type="button"
+              disabled={busy || locked}
+              onClick={() => void advance({ days: 1 }, "1 day")}
+            >
+              +1 day
+            </button>
+            <button
+              className="button button-secondary"
+              type="button"
+              disabled={busy || locked}
+              onClick={() => void advance({ hours: 1 }, "1 hour")}
+            >
+              +1 hour
+            </button>
+            <button className="button" type="submit" disabled={busy || locked}>
+              Advance
+            </button>
+          </div>
+
+          {!confirmingReset && (
+            <button
+              className="button button-secondary"
+              type="button"
+              disabled={busy || locked || clock.offset_seconds === 0}
+              onClick={() => setConfirmingReset(true)}
+            >
+              Reset to real time
+            </button>
+          )}
         </div>
       </form>
 
-      {confirmingReset ? (
+      {confirmingReset && (
         <div className="notice notice-warning" role="alert">
           <p>Put the clock back to real time? Messages scheduled by the shifted clock keep their slots.</p>
           <div className="row-actions">
@@ -189,15 +209,6 @@ function ClockControls({ initial }: Readonly<{ initial: ClockStateResponse }>) {
             </button>
           </div>
         </div>
-      ) : (
-        <button
-          className="button button-secondary"
-          type="button"
-          disabled={busy || locked || clock.offset_seconds === 0}
-          onClick={() => setConfirmingReset(true)}
-        >
-          Reset to real time
-        </button>
       )}
     </section>
   );

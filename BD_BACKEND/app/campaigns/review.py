@@ -17,7 +17,13 @@ from dataclasses import dataclass
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app.ai.contracts import DraftedEmail, DraftingEngine, ValidationRequest
+from app.ai.contracts import (
+    DraftedEmail,
+    DraftingEngine,
+    EmailAssistRequest,
+    EmailAssistTurn,
+    ValidationRequest,
+)
 from app.audit.services import AuditAction, record
 from app.campaigns.drafting import (
     STEPS,
@@ -42,6 +48,8 @@ from app.campaigns.review_schemas import (
     BulkSkip,
     BulkSkipReason,
     CheckResultResponse,
+    EmailAiAssistRequest,
+    EmailAiAssistResponse,
     EmailDetail,
     GuidanceResponse,
     SequenceDetail,
@@ -698,6 +706,55 @@ def regenerate_sequence(
     return _detail(db, ctx)
 
 
+def assist_email(
+    db: Session,
+    actor: User,
+    sequence_id: uuid.UUID,
+    step: int,
+    body: EmailAiAssistRequest,
+    engine: DraftingEngine,
+) -> EmailAiAssistResponse:
+    """Suggest AI edits for selected fields of one email without modifying other steps or saving.
+
+    Raises:
+        SequenceNotFoundError: No such sequence, or it belongs to another rep.
+        PermissionDeniedError: A manager or admin may not edit.
+        SequenceNotReviewableError: The sequence is generating, approved or rejected.
+        DraftNotFoundError: The sequence has no draft for that step.
+        SectionNotEditableError: Any target or current section is fixed or unknown for this email.
+    """
+    ctx = _load(db, actor, sequence_id)
+    _require_reviewable(ctx, actor)
+    draft = _draft_for(db, ctx.sequence, step)
+    saved_sections = {str(k): str(v) for k, v in dict(draft.ai_sections).items()}
+    allowed = set(saved_sections)
+    if any(name not in allowed for name in body.target_fields):
+        raise SectionNotEditableError
+    if any(name not in allowed for name in body.current_sections):
+        raise SectionNotEditableError
+    merged_sections = {**saved_sections, **body.current_sections}
+    try:
+        result = engine.assist_email(
+            db,
+            EmailAssistRequest(
+                step=step,
+                lead=build_lead_facts(ctx.person, ctx.company),
+                instruction=body.instruction,
+                target_fields=tuple(body.target_fields),
+                current_sections=merged_sections,
+                history=tuple(
+                    EmailAssistTurn(role=turn.role, content=turn.content) for turn in body.history
+                ),
+            ),
+        )
+    except ValueError as error:
+        raise SectionNotEditableError from error
+    return EmailAiAssistResponse(
+        reply=result.reply,
+        suggested_sections=result.suggested_sections,
+    )
+
+
 __all__ = [
     "ApprovalBlockedError",
     "DraftNotFoundError",
@@ -707,6 +764,7 @@ __all__ = [
     "SequenceNotFoundError",
     "SequenceNotReviewableError",
     "approve_sequence",
+    "assist_email",
     "bulk_approve",
     "edit_email",
     "get_sequence",

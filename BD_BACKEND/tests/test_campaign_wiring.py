@@ -51,18 +51,18 @@ REP = RepSignature(name="Rep One", title=None, company_line="Alphaleo", phone=No
 def _use_settings(monkeypatch: pytest.MonkeyPatch, **fields: object) -> None:
     """Make the wiring read these settings instead of the environment.
 
-    The key defaults to None on purpose: otherwise a GEMINI_API_KEY in the developer's
+    The key defaults to None on purpose: otherwise a GROQ_API_KEY in the developer's
     environment (docker-compose passes it through) would select the real engine and the
-    "keyless" tests would call Gemini, which tests must never do.
+    "keyless" tests would call Groq, which tests must never do.
     """
-    fields.setdefault("gemini_api_key", None)
+    fields.setdefault("groq_api_key", None)
     settings = Settings(database_url=DATABASE_URL, **fields)
     monkeypatch.setattr(wiring, "get_settings", lambda: settings)
 
 
 def test_a_key_gives_the_real_engine(monkeypatch: pytest.MonkeyPatch) -> None:
-    """With a Gemini key set, the real engine is used, in development too."""
-    _use_settings(monkeypatch, gemini_api_key=SecretStr("synthetic-key"))
+    """With a Groq key set, the real engine is used, in development too."""
+    _use_settings(monkeypatch, groq_api_key=SecretStr("synthetic-key"))
 
     assert type(wiring.get_drafting_engine()) is AiDraftingEngine
 
@@ -72,7 +72,7 @@ def test_development_without_a_key_gives_the_sample_engine(
 ) -> None:
     """No key and APP_ENV=development: the keyless sample engine (an empty key counts as none)."""
     for key in (None, SecretStr("")):
-        _use_settings(monkeypatch, app_env="development", gemini_api_key=key)
+        _use_settings(monkeypatch, app_env="development", groq_api_key=key)
 
         assert isinstance(wiring.get_drafting_engine(), SampleDraftingEngine)
 
@@ -81,7 +81,7 @@ def test_other_environments_without_a_key_never_get_a_stand_in(
     db_session: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Outside development a missing key means "AI unavailable": the real engine, which refuses."""
-    _use_settings(monkeypatch, app_env="staging", gemini_api_key=None)
+    _use_settings(monkeypatch, app_env="staging", groq_api_key=None)
     engine = wiring.get_drafting_engine()
 
     assert type(engine) is AiDraftingEngine

@@ -22,6 +22,8 @@ from app.ai.contracts import (
     DraftedSequence,
     DraftingEngine,
     DraftRequest,
+    EmailAssistRequest,
+    EmailAssistResult,
     GuidanceSummary,
     LeadFacts,
     RepSignature,
@@ -100,3 +102,21 @@ class SampleDraftingEngine:
     def validate_email(self, session: Session, request: ValidationRequest) -> list[CheckOutcome]:
         """Run the nine real checks."""
         return self._real.validate_email(session, request)
+
+    def assist_email(self, session: Session, request: EmailAssistRequest) -> EmailAssistResult:
+        """Return a deterministic sample suggestion in keyless development mode."""
+        suggested: dict[str, str] = {}
+        for name in request.target_fields:
+            current = request.current_sections.get(name, "").strip()
+            if name == "subject":
+                base = current or f"Quick idea for {request.lead.company_name or 'your team'}"
+                suggested[name] = base[:MAX_SUBJECT_CHARS]
+            else:
+                note = f"({request.instruction.strip()})"
+                suggested[name] = (
+                    f"{current} {note}".strip() if current else f"Updated {name}. {SAMPLE_NOTE}"
+                )
+        return EmailAssistResult(
+            reply="Sample AI preview applied (no AI key configured in development).",
+            suggested_sections=suggested,
+        )

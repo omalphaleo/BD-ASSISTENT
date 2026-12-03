@@ -1319,6 +1319,66 @@ export type EmailAddressResponse = {
 };
 
 /**
+ * EmailAiAssistRequest
+ *
+ * Prompt and target fields for refining one email during review.
+ */
+export type EmailAiAssistRequest = {
+    /**
+     * Current Sections
+     */
+    current_sections?: {
+        [key: string]: unknown | string;
+    };
+    /**
+     * History
+     */
+    history?: Array<EmailChatTurn>;
+    /**
+     * Instruction
+     */
+    instruction: string;
+    /**
+     * Target Fields
+     */
+    target_fields: Array<string>;
+};
+
+/**
+ * EmailAiAssistResponse
+ *
+ * Assistant reply and suggested edits for the requested fields of one email.
+ */
+export type EmailAiAssistResponse = {
+    /**
+     * Reply
+     */
+    reply: string;
+    /**
+     * Suggested Sections
+     */
+    suggested_sections: {
+        [key: string]: string;
+    };
+};
+
+/**
+ * EmailChatTurn
+ *
+ * One prior turn in a single email's scoped AI chat.
+ */
+export type EmailChatTurn = {
+    /**
+     * Content
+     */
+    content: string;
+    /**
+     * Role
+     */
+    role: 'user' | 'assistant';
+};
+
+/**
  * EmailDetail
  *
  * One email of a sequence as the review screen shows it.
@@ -10396,6 +10456,64 @@ export type EditEmailSequencesSequenceIdEmailsStepPatchResponses = {
 };
 
 export type EditEmailSequencesSequenceIdEmailsStepPatchResponse = EditEmailSequencesSequenceIdEmailsStepPatchResponses[keyof EditEmailSequencesSequenceIdEmailsStepPatchResponses];
+
+export type AssistEmailSequencesSequenceIdEmailsStepAiAssistPostData = {
+    body: EmailAiAssistRequest;
+    path: {
+        /**
+         * Sequence Id
+         */
+        sequence_id: string;
+        /**
+         * Step
+         */
+        step: number;
+    };
+    query?: never;
+    url: '/sequences/{sequence_id}/emails/{step}/ai-assist';
+};
+
+export type AssistEmailSequencesSequenceIdEmailsStepAiAssistPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such sequence, or another rep's.
+     */
+    404: unknown;
+    /**
+     * The sequence is not in a state this action needs.
+     */
+    409: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+    /**
+     * The AI answered, but not in a usable format.
+     */
+    502: unknown;
+    /**
+     * AI is not configured, or did not answer.
+     */
+    503: unknown;
+};
+
+export type AssistEmailSequencesSequenceIdEmailsStepAiAssistPostError = AssistEmailSequencesSequenceIdEmailsStepAiAssistPostErrors[keyof AssistEmailSequencesSequenceIdEmailsStepAiAssistPostErrors];
+
+export type AssistEmailSequencesSequenceIdEmailsStepAiAssistPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: EmailAiAssistResponse;
+};
+
+export type AssistEmailSequencesSequenceIdEmailsStepAiAssistPostResponse = AssistEmailSequencesSequenceIdEmailsStepAiAssistPostResponses[keyof AssistEmailSequencesSequenceIdEmailsStepAiAssistPostResponses];
 
 export type RegenerateSequenceSequencesSequenceIdRegeneratePostData = {
     /**

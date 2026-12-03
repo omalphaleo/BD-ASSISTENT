@@ -3,11 +3,8 @@
 /**
  * The test-recipient allow-list of the admin (task M5-A9).
  *
- * Needed because until real sending is switched on only these exact addresses are valid
- * destinations (D-081); an admin adds an internal mailbox before a demo here. Addresses are
- * edited locally (add box, remove buttons) and saved together with one Save, which sends the
- * whole list with the loaded version. Wildcards and domains are not allowed. The server
- * validates again; error texts never repeat an address.
+ * Wrapped in a structured card with an inline address + "Add to list" bar, a subtle bordered
+ * empty-state box, and "Save list" aligned right in the card footer.
  */
 import { useState, type FormEvent } from "react";
 
@@ -99,10 +96,14 @@ function RecipientsEditor({
   }
 
   return (
-    <section aria-label="Test recipients">
-      <p>
-        Until real sending is switched on, emails are only valid for these exact addresses (D-081).
-      </p>
+    <section className="card admin-panel-card" aria-label="Test recipients">
+      <div className="admin-panel-head">
+        <h2 className="admin-panel-title">Test recipients</h2>
+        <p className="admin-panel-subtitle">
+          Until real sending is switched on, emails are only valid for these exact addresses (D-081).
+        </p>
+      </div>
+
       {notice && (
         <div
           className={`notice notice-${notice.kind}`}
@@ -126,25 +127,25 @@ function RecipientsEditor({
         </p>
       )}
 
-      <form className="settings-form" onSubmit={add} aria-label="Add a test recipient">
-        <label className="field">
+      <form className="admin-inline-add" onSubmit={add} aria-label="Add a test recipient">
+        <label className="field admin-inline-add-field">
           <span>Add an address</span>
           <input type="text" value={typed} onChange={(event) => setTyped(event.target.value)} />
         </label>
-        <div className="card-footer">
-          <button className="button button-secondary" type="submit" disabled={busy}>
-            Add to list
-          </button>
-        </div>
+        <button className="button button-secondary admin-inline-add-btn" type="submit" disabled={busy}>
+          Add to list
+        </button>
       </form>
 
       {addresses.length === 0 ? (
-        <p>No test recipients yet. Nothing can be delivered until one is added.</p>
+        <div className="admin-empty-box">
+          <p>No test recipients yet. Nothing can be delivered until one is added.</p>
+        </div>
       ) : (
-        <ul>
+        <ul className="admin-recipient-list">
           {addresses.map((address) => (
-            <li key={address}>
-              {address}{" "}
+            <li key={address} className="admin-recipient-item">
+              <span className="admin-recipient-address">{address}</span>
               <button
                 className="button button-secondary"
                 type="button"
@@ -159,7 +160,7 @@ function RecipientsEditor({
         </ul>
       )}
 
-      <div className="card-footer">
+      <div className="card-footer card-footer-end">
         <button
           className="button"
           type="button"

@@ -3,11 +3,8 @@
 /**
  * The mailbox administration of the admin (task M5-A9).
  *
- * Needed so an admin can add the mailboxes the app sends from (D-002), give each an owner,
- * rename it and switch it on or off, without touching the database. A mailbox is never deleted
- * (it may have sending history), and one used by a running or paused campaign cannot be switched
- * off: the server refuses and this screen shows its message. The owner picker offers active reps
- * only (D-013: each rep's own mailbox); an owner who is not a rep is still shown by email.
+ * Separates the existing mailboxes table and the "Add a mailbox" form into two distinct cards,
+ * styles Active/Inactive with status pills, and arranges Add fields in a compact 3-column grid.
  */
 import { useState, type FormEvent } from "react";
 
@@ -150,7 +147,7 @@ export default function MailboxesPanel() {
   }
 
   return (
-    <section aria-label="Mailboxes">
+    <section className="admin-panel-stack" aria-label="Mailboxes">
       {notice && (
         <p
           className={`notice notice-${notice.kind}`}
@@ -160,132 +157,165 @@ export default function MailboxesPanel() {
         </p>
       )}
 
-      <table className="data-table">
-        <thead>
-          <tr>
-            <th>Address</th>
-            <th>Name</th>
-            <th>Owner</th>
-            <th>Status</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {mailboxes.data.items.length === 0 && (
-            <tr>
-              <td colSpan={5}>No mailbox yet. Add the first one below.</td>
-            </tr>
-          )}
-          {mailboxes.data.items.map((mailbox) =>
-            editingId === mailbox.id ? (
-              <tr key={mailbox.id}>
-                <td>{mailbox.address}</td>
-                <td>
-                  <input
-                    aria-label="Display name"
-                    type="text"
-                    value={editName}
-                    onChange={(event) => setEditName(event.target.value)}
-                  />
-                </td>
-                <td>
-                  <select
-                    aria-label="Owner"
-                    value={editOwner}
-                    onChange={(event) => setEditOwner(event.target.value)}
-                  >
-                    <option value={NO_OWNER}>No owner</option>
-                    {ownerOptions(editOwner)}
-                  </select>
-                </td>
-                <td>{mailbox.is_active ? "Active" : "Inactive"}</td>
-                <td className="row-actions">
-                  <button
-                    className="button"
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void saveEdit(mailbox)}
-                  >
-                    Save
-                  </button>
-                  <button
-                    className="button button-secondary"
-                    type="button"
-                    disabled={busy}
-                    onClick={() => setEditingId(null)}
-                  >
-                    Cancel
-                  </button>
-                </td>
-              </tr>
-            ) : (
-              <tr key={mailbox.id}>
-                <td>{mailbox.address}</td>
-                <td>{mailbox.display_name ?? "—"}</td>
-                <td>{ownerEmail(mailbox.owner_id)}</td>
-                <td>{mailbox.is_active ? "Active" : "Inactive"}</td>
-                <td className="row-actions">
-                  <button
-                    className="button button-secondary"
-                    type="button"
-                    disabled={busy}
-                    onClick={() => startEdit(mailbox)}
-                  >
-                    Edit
-                  </button>
-                  <button
-                    className="button button-secondary"
-                    type="button"
-                    disabled={busy}
-                    onClick={() => toggleActive(mailbox)}
-                  >
-                    {mailbox.is_active ? "Deactivate" : "Activate"}
-                  </button>
-                </td>
-              </tr>
-            ),
-          )}
-        </tbody>
-      </table>
-
-      <h2>Add a mailbox</h2>
-      <form className="settings-form" onSubmit={(event) => void add(event)} aria-label="Add a mailbox">
-        <label className="field">
-          <span>Address</span>
-          <input
-            type="email"
-            value={address}
-            required
-            onChange={(event) => setAddress(event.target.value)}
-          />
-        </label>
-        <label className="field">
-          <span>Display name (optional)</span>
-          <input type="text" value={name} onChange={(event) => setName(event.target.value)} />
-        </label>
-        <label className="field">
-          <span>Owner</span>
-          <select value={owner} onChange={(event) => setOwner(event.target.value)}>
-            <option value={NO_OWNER}>No owner</option>
-            {ownerOptions(owner)}
-          </select>
-        </label>
-        <label className="field">
-          <span>
-            <input
-              type="checkbox"
-              checked={active}
-              onChange={(event) => setActive(event.target.checked)}
-            />{" "}
-            Active
+      <div className="card ui-table-card">
+        <div className="campaign-card-head">
+          <h2 className="campaign-card-title">Mailboxes</h2>
+          <span className="campaign-card-meta">
+            {mailboxes.data.items.length} configured
           </span>
-        </label>
-        <div className="card-footer">
-          <button className="button" type="submit" disabled={busy}>
-            Add mailbox
-          </button>
         </div>
-      </form>
+
+        <div className="campaign-table-scroll">
+          <table className="data-table ui-data-table">
+            <thead>
+              <tr>
+                <th scope="col">Address</th>
+                <th scope="col">Name</th>
+                <th scope="col">Owner</th>
+                <th scope="col">Status</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {mailboxes.data.items.length === 0 && (
+                <tr>
+                  <td colSpan={5}>No mailbox yet. Add the first one below.</td>
+                </tr>
+              )}
+              {mailboxes.data.items.map((mailbox) =>
+                editingId === mailbox.id ? (
+                  <tr key={mailbox.id}>
+                    <td className="campaign-cell-primary">{mailbox.address}</td>
+                    <td>
+                      <input
+                        className="admin-inline-table-input"
+                        aria-label="Display name"
+                        type="text"
+                        value={editName}
+                        onChange={(event) => setEditName(event.target.value)}
+                      />
+                    </td>
+                    <td>
+                      <select
+                        className="admin-inline-table-input"
+                        aria-label="Owner"
+                        value={editOwner}
+                        onChange={(event) => setEditOwner(event.target.value)}
+                      >
+                        <option value={NO_OWNER}>No owner</option>
+                        {ownerOptions(editOwner)}
+                      </select>
+                    </td>
+                    <td>
+                      <span className={mailbox.is_active ? "badge badge-ok" : "badge"}>
+                        {mailbox.is_active ? "Active" : "Inactive"}
+                      </span>
+                    </td>
+                    <td>
+                      <div className="row-actions">
+                        <button
+                          className="button"
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void saveEdit(mailbox)}
+                        >
+                          Save
+                        </button>
+                        <button
+                          className="button button-secondary"
+                          type="button"
+                          disabled={busy}
+                          onClick={() => setEditingId(null)}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ) : (
+                  <tr key={mailbox.id}>
+                    <td className="campaign-cell-primary">{mailbox.address}</td>
+                    <td>{mailbox.display_name ?? "—"}</td>
+                    <td>{ownerEmail(mailbox.owner_id)}</td>
+                    <td>
+                      <span className={mailbox.is_active ? "badge badge-ok" : "badge"}>
+                        {mailbox.is_active ? "Active" : "Inactive"}
+                      </span>
+                    </td>
+                    <td>
+                      <div className="row-actions">
+                        <button
+                          className="button button-secondary"
+                          type="button"
+                          disabled={busy}
+                          onClick={() => startEdit(mailbox)}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          className="button button-secondary"
+                          type="button"
+                          disabled={busy}
+                          onClick={() => toggleActive(mailbox)}
+                        >
+                          {mailbox.is_active ? "Deactivate" : "Activate"}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ),
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="card admin-panel-card">
+        <div className="admin-panel-head">
+          <h2 className="admin-panel-title">Add a mailbox</h2>
+        </div>
+        <form
+          className="admin-mailbox-form"
+          onSubmit={(event) => void add(event)}
+          aria-label="Add a mailbox"
+        >
+          <div className="admin-mailbox-grid">
+            <label className="field">
+              <span>Address</span>
+              <input
+                type="email"
+                value={address}
+                required
+                onChange={(event) => setAddress(event.target.value)}
+              />
+            </label>
+            <label className="field">
+              <span>Display name (optional)</span>
+              <input type="text" value={name} onChange={(event) => setName(event.target.value)} />
+            </label>
+            <label className="field">
+              <span>Owner</span>
+              <select value={owner} onChange={(event) => setOwner(event.target.value)}>
+                <option value={NO_OWNER}>No owner</option>
+                {ownerOptions(owner)}
+              </select>
+            </label>
+          </div>
+          <div className="card-footer admin-mailbox-footer">
+            <label className="check-field">
+              <input
+                type="checkbox"
+                checked={active}
+                onChange={(event) => setActive(event.target.checked)}
+              />
+              <span>Active</span>
+            </label>
+            <button className="button" type="submit" disabled={busy}>
+              Add mailbox
+            </button>
+          </div>
+        </form>
+      </div>
     </section>
   );
 }

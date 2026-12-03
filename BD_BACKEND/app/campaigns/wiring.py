@@ -23,8 +23,8 @@ DEVELOPMENT_ENV = "development"
 
 
 def _has_api_key(settings: Settings) -> bool:
-    """Whether a non-empty Gemini key is configured."""
-    key = settings.gemini_api_key
+    """Whether a non-empty Groq key is configured."""
+    key = settings.groq_api_key
     return key is not None and bool(key.get_secret_value())
 
 

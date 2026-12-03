@@ -44,7 +44,7 @@ PROMPT_ID = "FIELD_ASSIST"
 PROMPT_VERSION = 2
 # Setting row that holds the model name; the default is used when the row is missing or unusable.
 MODEL_SETTING_KEY = "ai.field_assist_model"
-DEFAULT_FIELD_ASSIST_MODEL = "gemini-3.8-flash"
+DEFAULT_FIELD_ASSIST_MODEL = "openai/gpt-oss-120b"
 # Some creativity is wanted here (unlike search), but not much: the admin reviews every result.
 TEMPERATURE = 0.5
 # Same limit the content API enforces on a saved guidance text, so a result can always be saved.

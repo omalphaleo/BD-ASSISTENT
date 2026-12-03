@@ -81,7 +81,7 @@ class StructuredResult[OutputT: BaseModel]:
 
 
 class AiProvider(Protocol):
-    """What a model provider must offer. Gemini and the test fake implement it."""
+    """What a model provider must offer. Groq and the test fake implement it."""
 
     def generate(
         self,
@@ -136,18 +136,18 @@ def _backoff_seconds(retry_number: int) -> float:
 
 
 def build_provider(settings: Settings) -> AiProvider:
-    """Return the configured provider (Gemini).
+    """Return the configured provider (Groq).
 
     Raises:
-        AiUnavailableError: no GEMINI_API_KEY is set, so AI features are off.
+        AiUnavailableError: no GROQ_API_KEY is set, so AI features are off.
     """
-    if settings.gemini_api_key is None or not settings.gemini_api_key.get_secret_value():
-        raise AiUnavailableError("GEMINI_API_KEY is not set")
-    # Imported here so the SDK loads only when AI is really used, and only app/ai/gemini.py
+    if settings.groq_api_key is None or not settings.groq_api_key.get_secret_value():
+        raise AiUnavailableError("GROQ_API_KEY is not set")
+    # Imported here so the SDK loads only when AI is really used, and only app/ai/groq.py
     # ever imports it.
-    from app.ai.gemini import GeminiProvider
+    from app.ai.groq import GroqProvider
 
-    return GeminiProvider(api_key=settings.gemini_api_key.get_secret_value())
+    return GroqProvider(api_key=settings.groq_api_key.get_secret_value())
 
 
 def generate_structured[OutputT: BaseModel](

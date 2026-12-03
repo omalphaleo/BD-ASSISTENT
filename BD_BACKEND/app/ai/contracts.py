@@ -176,6 +176,34 @@ class ValidationRequest:
     person_id: uuid.UUID
 
 
+@dataclass(frozen=True, slots=True)
+class EmailAssistTurn:
+    """One prior turn in a single email's AI editing chat."""
+
+    role: str
+    content: str
+
+
+@dataclass(frozen=True, slots=True)
+class EmailAssistRequest:
+    """What the engine needs to refine selected AI sections of one email."""
+
+    step: int
+    lead: LeadFacts
+    instruction: str
+    target_fields: tuple[str, ...]
+    current_sections: Mapping[str, str]
+    history: tuple[EmailAssistTurn, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class EmailAssistResult:
+    """Suggested edits for the requested target fields of one email, plus a short reply."""
+
+    reply: str
+    suggested_sections: dict[str, str]
+
+
 class DraftingEngine(Protocol):
     """What W2 calls; W1's ai/engine.py implements it. Each method takes a Session first.
 
@@ -200,4 +228,8 @@ class DraftingEngine(Protocol):
 
     def validate_email(self, session: Session, request: ValidationRequest) -> list[CheckOutcome]:
         """Run the nine checks and return one outcome per check."""
+        ...
+
+    def assist_email(self, session: Session, request: EmailAssistRequest) -> EmailAssistResult:
+        """Suggest edits to selected AI sections of one email from a rep's instruction."""
         ...

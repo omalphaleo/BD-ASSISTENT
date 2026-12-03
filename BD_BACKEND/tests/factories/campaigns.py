@@ -262,6 +262,23 @@ class FakeDraftingEngine:
         body = " ".join([f"Hi {lead.first_name},", *parts])
         return contracts.DraftedEmail(step=step, subject=subject, ai_sections=cleaned, body=body)
 
+    def assist_email(
+        self, session: Session, request: contracts.EmailAssistRequest
+    ) -> contracts.EmailAssistResult:
+        """Return deterministic edits for the requested target fields."""
+        unknown = sorted(set(request.target_fields) - FAKE_AI_SECTIONS)
+        if unknown:
+            raise ValueError(f"Sections not editable for this email: {', '.join(unknown)}")
+        return contracts.EmailAssistResult(
+            reply=f"Updated {', '.join(request.target_fields)} for step {request.step}.",
+            suggested_sections={
+                name: (
+                    f"{request.current_sections.get(name, '').strip()} ({request.instruction})"
+                ).strip()
+                for name in request.target_fields
+            },
+        )
+
     def validate_email(
         self, session: Session, request: contracts.ValidationRequest
     ) -> list[contracts.CheckOutcome]:

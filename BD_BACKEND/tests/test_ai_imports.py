@@ -25,9 +25,9 @@ CAMPAIGNS_DIR = APP_DIR / "campaigns"
 CAMPAIGNS_MAY_IMPORT = {"app.ai.contracts", "app.ai.adapter"}
 CAMPAIGNS_WIRING_FILE = CAMPAIGNS_DIR / "wiring.py"
 CAMPAIGNS_WIRING_EXTRA = {"app.ai.engine"}
-# The only file that may import the Gemini SDK.
-SDK_FILE = APP_DIR / "ai" / "gemini.py"
-SDK_PACKAGES = ("google.genai", "google")
+# The only file that may import the Groq SDK.
+SDK_FILE = APP_DIR / "ai" / "groq.py"
+SDK_PACKAGES = ("groq",)
 
 
 def _imports(path: Path) -> set[str]:
@@ -71,13 +71,13 @@ def test_only_the_seam_files_import_app_ai_from_outside() -> None:
     assert not offenders, offenders
 
 
-def test_only_gemini_py_imports_the_sdk() -> None:
-    """The google-genai SDK is imported by app/ai/gemini.py and by nothing else."""
+def test_only_groq_py_imports_the_sdk() -> None:
+    """The groq SDK is imported by app/ai/groq.py and by nothing else."""
     offenders = [
         str(path.relative_to(APP_DIR))
         for path in APP_DIR.rglob("*.py")
         if path != SDK_FILE
-        and any(m == "google" or m.startswith("google.") for m in _imports(path))
+        and any(m == "groq" or m.startswith("groq.") for m in _imports(path))
     ]
     assert not offenders, offenders
-    assert any(m.startswith("google.genai") for m in _imports(SDK_FILE))
+    assert any(m == "groq" or m.startswith("groq.") for m in _imports(SDK_FILE))
