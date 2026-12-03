@@ -10,7 +10,7 @@ that tries to send a fixed section, a final body or any other field is refused a
 import enum
 import uuid
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
@@ -138,3 +138,37 @@ class SequenceDetail(BaseModel):
     summary: SequenceSummary
     emails: list[EmailDetail]
     guidance: GuidanceResponse | None
+
+
+class EmailChatTurn(BaseModel):
+    """One prior turn in a single email's scoped AI chat."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    role: Literal["user", "assistant"]
+    content: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=600)]
+
+
+class EmailAiAssistRequest(BaseModel):
+    """Prompt and target fields for refining one email during review."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    instruction: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_FEEDBACK_CHARS)
+    ]
+    target_fields: Annotated[
+        list[SectionName], Field(min_length=1, max_length=MAX_SECTIONS_PER_EDIT)
+    ]
+    current_sections: Annotated[
+        dict[SectionName, Annotated[str, Field(max_length=MAX_SECTION_CHARS)]],
+        Field(default_factory=dict, max_length=MAX_SECTIONS_PER_EDIT),
+    ]
+    history: Annotated[list[EmailChatTurn], Field(default_factory=list, max_length=12)]
+
+
+class EmailAiAssistResponse(BaseModel):
+    """Assistant reply and suggested edits for the requested fields of one email."""
+
+    reply: str
+    suggested_sections: dict[str, str]

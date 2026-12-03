@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, Path, Query, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
+from app.ai.adapter import AiInvalidOutputError, AiUnavailableError
 from app.ai.contracts import DraftingEngine
 from app.campaigns import review
 from app.campaigns.models import SequenceStatus
@@ -32,6 +33,8 @@ from app.campaigns.review_schemas import (
     BulkApproveRequest,
     BulkApproveResponse,
     EditEmailRequest,
+    EmailAiAssistRequest,
+    EmailAiAssistResponse,
     RegenerateRequest,
     SequenceDetail,
     SequenceListResponse,
@@ -56,6 +59,10 @@ UNDO_AFTER_START = "The campaign has started sending, so the approval cannot be 
 SECTION_NOT_EDITABLE = "Only the AI-written sections of this email can be edited"
 DEFAULT_PAGE_SIZE = 50
 MAX_PAGE_SIZE = 200
+BAD_GATEWAY = 502
+SERVICE_UNAVAILABLE = 503
+AI_UNAVAILABLE_MESSAGE = "AI assistant is unavailable right now. You can still edit manually."
+AI_UNUSABLE_MESSAGE = "The AI answer could not be used. Try rephrasing your request."
 
 Db = Annotated[Session, Depends(get_session)]
 Viewer = Annotated[User, Depends(require_permission(Permission.VIEW_CAMPAIGNS))]
@@ -170,6 +177,41 @@ def edit_email(
         return _error(CONFLICT, NOT_REVIEWABLE)
     except SectionNotEditableError:
         return _error(UNPROCESSABLE, SECTION_NOT_EDITABLE)
+
+
+@router.post(
+    "/{sequence_id}/emails/{step}/ai-assist",
+    response_model=EmailAiAssistResponse,
+    responses={
+        **_ACTION_RESPONSES,
+        422: {"description": "A fixed or unknown section."},
+        502: {"description": "The AI answered, but not in a usable format."},
+        503: {"description": "AI is not configured, or did not answer."},
+    },
+)
+def assist_email(
+    sequence_id: SequenceId,
+    step: Annotated[int, Path(ge=1, le=3)],
+    body: EmailAiAssistRequest,
+    editor: Editor,
+    db: Db,
+    engine: Engine,
+) -> Any:
+    """Suggest AI edits for selected fields of one email; nothing is saved until PATCH."""
+    try:
+        return review.assist_email(db, editor, sequence_id, step, body, engine)
+    except SequenceNotFoundError:
+        return _error(NOT_FOUND, SEQUENCE_NOT_FOUND)
+    except DraftNotFoundError:
+        return _error(NOT_FOUND, EMAIL_NOT_FOUND)
+    except SequenceNotReviewableError:
+        return _error(CONFLICT, NOT_REVIEWABLE)
+    except SectionNotEditableError:
+        return _error(UNPROCESSABLE, SECTION_NOT_EDITABLE)
+    except AiUnavailableError:
+        return _error(SERVICE_UNAVAILABLE, AI_UNAVAILABLE_MESSAGE)
+    except AiInvalidOutputError:
+        return _error(BAD_GATEWAY, AI_UNUSABLE_MESSAGE)
 
 
 @router.post(

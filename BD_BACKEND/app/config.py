@@ -88,11 +88,11 @@ class Settings(BaseSettings):
     import_chunk_size: int = Field(default=DEFAULT_IMPORT_CHUNK_SIZE, gt=0)
     cooling_off_days: int = Field(default=DEFAULT_COOLING_OFF_DAYS, ge=0)
 
-    # AI provider (env: GEMINI_API_KEY, AI_TIMEOUT_SECONDS, AI_MAX_RETRIES). The key is optional on
+    # AI provider (env: GROQ_API_KEY, AI_TIMEOUT_SECONDS, AI_MAX_RETRIES). The key is optional on
     # purpose: structured search must keep working without it, so a missing key means "AI
     # unavailable" at request time, not a startup failure (approved 2026-11-28). SecretStr keeps it
     # out of reprs and logs. Development uses a free-tier key on test data only (D-062).
-    gemini_api_key: SecretStr | None = None
+    groq_api_key: SecretStr | None = None
     ai_timeout_seconds: int = Field(default=DEFAULT_AI_TIMEOUT_SECONDS, gt=0)
     ai_max_retries: int = Field(default=DEFAULT_AI_MAX_RETRIES, ge=0)
 

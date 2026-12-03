@@ -4,17 +4,15 @@
  * The completion estimate of a campaign (task M5-A8).
  *
  * Needed so the rep sees when the campaign can finish under the limits before and while it runs,
- * with the server's warnings (target date not met, the one-week target of D-029 unreachable)
- * highlighted and the assumptions always shown beside the dates (D-083). Read-only for everyone;
- * the numbers come from the server.
+ * with the server's warnings highlighted and the assumptions shown as subtle helper notes (D-083).
  */
-import { getEstimateCampaignsCampaignIdEstimateGet } from "@/lib/outbox/api";
+import { formatDate } from "@/lib/campaigns/campaigns";
 import {
   assumptionLabel,
   describeReadFailure,
   warningLabel,
 } from "@/lib/campaigns/operation/helpers";
-import { formatDate } from "@/lib/campaigns/campaigns";
+import { getEstimateCampaignsCampaignIdEstimateGet } from "@/lib/outbox/api";
 import { useLoaded } from "@/lib/outbox/use-outbox";
 
 /** Renders the estimate for the campaign; `refreshKey` changes when the campaign changed state. */
@@ -29,41 +27,68 @@ export default function EstimateCard({
         path: { campaign_id: campaignId },
       }),
   );
-  if (loading) return <p aria-live="polite">Loading the estimate…</p>;
+  if (loading) {
+    return (
+      <section className="card campaign-estimate-card" aria-label="Completion estimate">
+        <p aria-live="polite">Loading the estimate…</p>
+      </section>
+    );
+  }
   if (!data) {
     return (
-      <p className="notice notice-error" role="alert">
-        {error ?? describeReadFailure(undefined)}
-      </p>
+      <section className="card campaign-estimate-card" aria-label="Completion estimate">
+        <p className="notice notice-error" role="alert">
+          {error ?? describeReadFailure(undefined)}
+        </p>
+      </section>
     );
   }
   return (
-    <div>
-      <h3>Completion estimate</h3>
-      <dl>
-        <dt>First emails left to send</dt>
-        <dd>{data.remaining_first_emails}</dd>
-        <dt>Daily capacity</dt>
-        <dd>{data.daily_capacity} emails</dd>
-        <dt>First emails finish</dt>
-        <dd>{formatDate(data.estimated_first_email_end)}</dd>
-        <dt>Whole sequence finishes</dt>
-        <dd>{formatDate(data.estimated_end_date)}</dd>
-        <dt>Target date</dt>
-        <dd>{formatDate(data.target_completion_date)}</dd>
+    <section className="card campaign-estimate-card" aria-label="Completion estimate">
+      <div className="campaign-card-head">
+        <h3 className="campaign-card-title">Completion estimate</h3>
+      </div>
+
+      <dl className="campaign-estimate-grid">
+        <div className="campaign-stat-tile">
+          <dt>First emails left to send</dt>
+          <dd>{data.remaining_first_emails}</dd>
+        </div>
+        <div className="campaign-stat-tile">
+          <dt>Daily capacity</dt>
+          <dd>{data.daily_capacity} emails</dd>
+        </div>
+        <div className="campaign-stat-tile">
+          <dt>First emails finish</dt>
+          <dd>{formatDate(data.estimated_first_email_end)}</dd>
+        </div>
+        <div className="campaign-stat-tile">
+          <dt>Whole sequence finishes</dt>
+          <dd>{formatDate(data.estimated_end_date)}</dd>
+        </div>
+        <div className="campaign-stat-tile">
+          <dt>Target date</dt>
+          <dd>{formatDate(data.target_completion_date)}</dd>
+        </div>
       </dl>
-      {data.warnings.map((code) => (
-        <p key={code} className="notice notice-error" role="alert">
-          {warningLabel(code)}
-        </p>
-      ))}
-      <ul>
-        {data.assumptions.map((code) => (
-          <li key={code}>
-            <small>{assumptionLabel(code)}</small>
-          </li>
-        ))}
-      </ul>
-    </div>
+
+      {data.warnings.length > 0 && (
+        <div className="campaign-estimate-warnings">
+          {data.warnings.map((code) => (
+            <p key={code} className="notice notice-warning" role="alert">
+              {warningLabel(code)}
+            </p>
+          ))}
+        </div>
+      )}
+
+      {data.assumptions.length > 0 && (
+        <ul className="campaign-assumptions">
+          {data.assumptions.map((code) => (
+            <li key={code}>{assumptionLabel(code)}</li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

@@ -25,12 +25,15 @@ from app.ai.contracts import (
     DraftedEmail,
     DraftedSequence,
     DraftRequest,
+    EmailAssistRequest,
+    EmailAssistResult,
     GuidanceSummary,
     LeadFacts,
     RepSignature,
     ValidationRequest,
 )
 from app.ai.drafting import draft_ai_sections, read_draft_max_concurrency, read_draft_model
+from app.ai.email_assist import assist_single_email
 from app.ai.payloads import build_draft_payload, redact_contact_details
 from app.ai.resilience import DraftCallGuard, get_process_guard
 from app.ai.retrieval import RetrievalQuery, retrieve_knowledge
@@ -167,3 +170,9 @@ class AiDraftingEngine:
             ValidatorSetupError: the email's structure was never seeded.
         """
         return run_validators(session, request)
+
+    def assist_email(self, session: Session, request: EmailAssistRequest) -> EmailAssistResult:
+        """Suggest edits to selected AI sections of one email from a rep's instruction."""
+        settings = self._settings or get_settings()
+        provider = self._provider or build_provider(settings)
+        return assist_single_email(session, request, provider=provider, settings=settings)

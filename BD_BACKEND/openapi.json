@@ -2500,6 +2500,101 @@
         "title": "EmailAddressResponse",
         "type": "object"
       },
+      "EmailAiAssistRequest": {
+        "additionalProperties": false,
+        "description": "Prompt and target fields for refining one email during review.",
+        "properties": {
+          "current_sections": {
+            "maxProperties": 10,
+            "patternProperties": {
+              "^[a-z][a-z0-9_]{0,39}$": {
+                "maxLength": 2000,
+                "type": "string"
+              }
+            },
+            "title": "Current Sections",
+            "type": "object"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/EmailChatTurn"
+            },
+            "maxItems": 12,
+            "title": "History",
+            "type": "array"
+          },
+          "instruction": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Instruction",
+            "type": "string"
+          },
+          "target_fields": {
+            "items": {
+              "pattern": "^[a-z][a-z0-9_]{0,39}$",
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Target Fields",
+            "type": "array"
+          }
+        },
+        "required": [
+          "instruction",
+          "target_fields"
+        ],
+        "title": "EmailAiAssistRequest",
+        "type": "object"
+      },
+      "EmailAiAssistResponse": {
+        "description": "Assistant reply and suggested edits for the requested fields of one email.",
+        "properties": {
+          "reply": {
+            "title": "Reply",
+            "type": "string"
+          },
+          "suggested_sections": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Suggested Sections",
+            "type": "object"
+          }
+        },
+        "required": [
+          "reply",
+          "suggested_sections"
+        ],
+        "title": "EmailAiAssistResponse",
+        "type": "object"
+      },
+      "EmailChatTurn": {
+        "additionalProperties": false,
+        "description": "One prior turn in a single email's scoped AI chat.",
+        "properties": {
+          "content": {
+            "maxLength": 600,
+            "minLength": 1,
+            "title": "Content",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "user",
+              "assistant"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "content"
+        ],
+        "title": "EmailChatTurn",
+        "type": "object"
+      },
       "EmailDetail": {
         "description": "One email of a sequence as the review screen shows it.\n\n`ai_sections` is the only editable part; `body` is the full text with the fixed sections\nalready filled in by the composer (shown read-only).",
         "properties": {
@@ -18268,6 +18363,103 @@
           }
         },
         "summary": "Edit Email",
+        "tags": [
+          "sequences"
+        ]
+      }
+    },
+    "/sequences/{sequence_id}/emails/{step}/ai-assist": {
+      "post": {
+        "description": "Suggest AI edits for selected fields of one email; nothing is saved until PATCH.",
+        "operationId": "assist_email_sequences__sequence_id__emails__step__ai_assist_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "step",
+            "required": true,
+            "schema": {
+              "maximum": 3,
+              "minimum": 1,
+              "title": "Step",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailAiAssistRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailAiAssistResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "No such sequence, or another rep's."
+          },
+          "409": {
+            "description": "The sequence is not in a state this action needs."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "502": {
+            "description": "The AI answered, but not in a usable format."
+          },
+          "503": {
+            "description": "AI is not configured, or did not answer."
+          }
+        },
+        "summary": "Assist Email",
         "tags": [
           "sequences"
         ]

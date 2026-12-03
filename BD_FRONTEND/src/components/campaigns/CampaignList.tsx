@@ -3,17 +3,20 @@
 /**
  * The campaign list: every campaign the signed-in user may see (task M4-B2).
  *
- * Needed so a rep finds their campaigns and their progress, and managers and admins can follow
- * every campaign read-only (they also see the owner). The "New campaign" link is shown to
- * reps only, because only a rep creates campaigns (the server refuses everyone else too).
- * The screen only calls the generated client and shows the server's answer.
+ * Header aligns title + subtitle on the left with the New campaign button on the right, and
+ * wraps the table inside an elevated card container with color-coded status pills.
  */
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { useCurrentUser } from "@/lib/auth-context";
 import { listCampaignsCampaignsGet, type CampaignListResponse } from "@/lib/campaigns/api";
-import { describeCampaignFailure, formatDate, statusLabel } from "@/lib/campaigns/campaigns";
+import {
+  campaignStatusBadgeClass,
+  describeCampaignFailure,
+  formatDate,
+  statusLabel,
+} from "@/lib/campaigns/campaigns";
 
 type Loaded = Readonly<{ data: CampaignListResponse | null; error: string | null }>;
 
@@ -44,19 +47,23 @@ export default function CampaignList() {
 
   const rows = loaded?.data?.items ?? [];
   return (
-    <section className="fit-page">
-      <h1>Campaigns</h1>
-      <p>
-        A campaign sends a three-email sequence to the eligible leads of a saved segment. Drafts
-        are written for you to review before anything is sent.
-      </p>
-      {isRep && (
-        <p>
-          <Link className="button" href="/campaigns/new">
-            New campaign
-          </Link>
-        </p>
-      )}
+    <section className="ui-page">
+      <header className="card ui-page-header">
+        <div className="ui-page-header-info">
+          <h1 className="ui-page-title">Campaigns</h1>
+          <p className="ui-page-subtitle">
+            A campaign sends a three-email sequence to the eligible leads of a saved segment. Drafts
+            are written for you to review before anything is sent.
+          </p>
+        </div>
+        {isRep && (
+          <div className="ui-page-header-actions">
+            <Link className="button" href="/campaigns/new">
+              New campaign
+            </Link>
+          </div>
+        )}
+      </header>
 
       {loaded === null && <p aria-live="polite">Loading…</p>}
       {loaded?.error && (
@@ -64,44 +71,56 @@ export default function CampaignList() {
           {loaded.error}
         </p>
       )}
-      {loaded?.data && rows.length === 0 && <p>No campaigns yet.</p>}
+      {loaded?.data && rows.length === 0 && (
+        <div className="card ui-empty-card">
+          <p className="ui-empty-text">No campaigns yet.</p>
+        </div>
+      )}
 
       {rows.length > 0 && (
-        <div className="fit-scroll">
-        <table className="data-table">
-          <caption className="visually-hidden">Campaigns</caption>
-          <thead>
-            <tr>
-              <th scope="col">Name</th>
-              <th scope="col">Status</th>
-              <th scope="col">Owner</th>
-              <th scope="col">Eligible / selected</th>
-              <th scope="col">Excluded</th>
-              <th scope="col">Target date (planned)</th>
-              <th scope="col">Created</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((campaign) => (
-              <tr key={campaign.id}>
-                <td>
-                  <Link href={`/campaigns/${campaign.id}`}>{campaign.name}</Link>
-                </td>
-                <td>
-                  <span className="badge">{statusLabel(campaign.status)}</span>
-                </td>
-                <td>{campaign.owner.email}</td>
-                <td>
-                  {campaign.eligible_count} / {campaign.lead_count}
-                </td>
-                <td>{campaign.excluded_count}</td>
-                <td>{formatDate(campaign.target_completion_date)}</td>
-                <td>{formatDate(campaign.created_at)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        </div>
+        <section className="card ui-table-card" aria-label="Campaigns list">
+          <div className="campaign-table-scroll">
+            <table className="data-table ui-data-table">
+              <caption className="visually-hidden">Campaigns</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Name</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Owner</th>
+                  <th scope="col">Eligible / selected</th>
+                  <th scope="col">Excluded</th>
+                  <th scope="col">Target date (planned)</th>
+                  <th scope="col">Created</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((campaign) => (
+                  <tr key={campaign.id}>
+                    <td>
+                      <Link className="ui-table-title-link" href={`/campaigns/${campaign.id}`}>
+                        {campaign.name}
+                      </Link>
+                    </td>
+                    <td>
+                      <span className={campaignStatusBadgeClass(campaign.status)}>
+                        {statusLabel(campaign.status)}
+                      </span>
+                    </td>
+                    <td>{campaign.owner.email}</td>
+                    <td>
+                      {campaign.eligible_count} / {campaign.lead_count}
+                    </td>
+                    <td>{campaign.excluded_count}</td>
+                    <td className="ui-nowrap">
+                      {formatDate(campaign.target_completion_date)}
+                    </td>
+                    <td className="ui-nowrap">{formatDate(campaign.created_at)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
       )}
     </section>
   );

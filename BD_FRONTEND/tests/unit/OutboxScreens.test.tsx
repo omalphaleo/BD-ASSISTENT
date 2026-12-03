@@ -83,6 +83,8 @@ describe("OutboxList", () => {
     expect(
       await screen.findByText("Ada Ready", { selector: "td" }),
     ).toBeInTheDocument();
+    expect(screen.getByText("Sent", { selector: "span.badge" })).toHaveClass("badge-ok");
+    expect(screen.getByText("Deferred", { selector: "span.badge" })).toHaveClass("badge-warn");
     expect(screen.getByText("Mailbox daily limit")).toBeInTheDocument();
     expect(
       screen.getByText("Would be blocked in real mode"),

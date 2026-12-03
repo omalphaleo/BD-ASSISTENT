@@ -32,7 +32,7 @@ PROMPT_ID = "EMAIL_DRAFT_SEQUENCE"
 PROMPT_VERSION = 2
 # The model is the `ai.draft_model` Setting row; this is used when the row is missing or not a
 # non-empty string (approved M4-A4 decision 5, same default as NL search).
-DEFAULT_DRAFT_MODEL = "gemini-3.8-flash"
+DEFAULT_DRAFT_MODEL = "openai/gpt-oss-120b"
 # Writing should not read the same for every similar lead, unlike search (approved proposal;
 # tuned after the live-key golden-set run).
 DRAFT_TEMPERATURE = 0.7

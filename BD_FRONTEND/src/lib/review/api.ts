@@ -11,6 +11,7 @@ import "@/lib/api-client";
 
 export {
   approveSequenceSequencesSequenceIdApprovePost,
+  assistEmailSequencesSequenceIdEmailsStepAiAssistPost,
   bulkApproveSequencesBulkApprovePost,
   editEmailSequencesSequenceIdEmailsStepPatch,
   getSequenceSequencesSequenceIdGet,
@@ -25,6 +26,9 @@ export type {
   CheckResultResponse,
   CheckStatus,
   DraftValidationStatus,
+  EmailAiAssistRequest,
+  EmailAiAssistResponse,
+  EmailChatTurn,
   EmailDetail,
   GuidanceResponse,
   SequenceDetail,

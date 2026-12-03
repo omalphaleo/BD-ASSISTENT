@@ -236,9 +236,9 @@ describe("estimate and status", () => {
   it("shows the totals and each lead's three step cells with the reason a message waits", async () => {
     panel("running");
     expect(await screen.findByText("Ada Ready")).toBeInTheDocument();
-    expect(
-      screen.getByText(/Sent: 1 · Deferred: 1 · Planned: 1/),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Sent: 1")).toBeInTheDocument();
+    expect(screen.getByText("Deferred: 1")).toHaveClass("badge-warn");
+    expect(screen.getByText("Planned: 1")).toHaveClass("badge-info");
     expect(screen.getByText("Mailbox daily limit")).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Open in Outbox" }),

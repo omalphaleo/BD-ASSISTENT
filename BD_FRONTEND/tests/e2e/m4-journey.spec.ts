@@ -42,10 +42,12 @@ test.describe("M4 demo journey", () => {
     const campaignId = await createCampaignFromLeads(page, leads, `E2E M4 ${run}`);
     await waitForDrafts(page, campaignId);
 
-    // 2. Open the first sequence and edit one AI-written part; the checks run again.
+    // 2. Open the first sequence, expand the first email accordion, and edit one AI-written part;
+    // the checks run again.
     await page.getByRole("link", { name: "Open" }).first().click();
     await expect(page).toHaveURL(/\/review\/[0-9a-f-]{36}$/);
     const firstSequenceUrl = page.url();
+    await page.getByRole("article", { name: "First email" }).getByRole("button").first().click();
     const editForm = page.getByRole("form", { name: /^Edit / }).first();
     await expect(editForm.getByText(/greeting, call to action and signature are fixed/)).toBeVisible();
     const section = editForm.locator("textarea").last();

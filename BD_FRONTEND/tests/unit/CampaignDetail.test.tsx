@@ -183,4 +183,14 @@ describe("CampaignDetail", () => {
       }),
     );
   });
+
+  it("places Back to campaigns in the header action bar and wraps details and leads in cards", async () => {
+    render(<CampaignDetail campaignId="c1" />);
+
+    expect(await screen.findByRole("heading", { name: "Q1 push" })).toBeInTheDocument();
+    const header = screen.getByRole("banner");
+    expect(header).toContainElement(screen.getByRole("link", { name: "Back to campaigns" }));
+    expect(screen.getByRole("region", { name: "Campaign details" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Leads" })).toBeInTheDocument();
+  });
 });
