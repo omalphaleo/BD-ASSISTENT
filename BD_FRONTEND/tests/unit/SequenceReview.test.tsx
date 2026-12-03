@@ -303,25 +303,31 @@ describe("SequenceReview", () => {
     expect(screen.getByRole("button", { name: "Approve" })).toBeInTheDocument();
   });
 
-  it("rejects a sequence", async () => {
+  it("cancels a sequence: calls the reject endpoint and shows the Cancelled status", async () => {
+    // The API value is still "rejected"; the screen words it "Cancelled" (T-272).
     mocks.reject.mockResolvedValue({ data: detail({}, "rejected") });
     const user = userEvent.setup();
     render(<SequenceReview sequenceId="s1" />);
-    await user.click(await screen.findByRole("button", { name: "Reject" }));
+    await user.click(await screen.findByRole("button", { name: "Cancel" }));
 
-    expect(await screen.findByText("Rejected.")).toBeInTheDocument();
+    expect(mocks.reject).toHaveBeenCalled();
+    expect(await screen.findByText("Cancelled.")).toBeInTheDocument();
+    expect(screen.getByText("Cancelled", { selector: ".badge" })).toBeInTheDocument();
+    expect(screen.queryByText("Rejected")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
   });
 
-  it("does not render the Write them again / Regenerate section while keeping Approve, Reject, and Back link", async () => {
+  it("does not render the Write them again / Regenerate section while keeping Approve, Cancel, and the campaign link", async () => {
     render(<SequenceReview sequenceId="s1" />);
 
     expect(await screen.findByRole("button", { name: "Approve" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Reject" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Back to the review queue" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+    // The bottom link now opens the campaign page, not the review queue (T-272).
+    expect(screen.getByRole("link", { name: "Go to campaign leads" })).toHaveAttribute(
       "href",
-      "/review?campaign=c1",
+      "/campaigns/c1",
     );
+    expect(screen.queryByRole("link", { name: "Back to the review queue" })).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Write them again" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Regenerate" })).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Guidance for the rewrite/)).not.toBeInTheDocument();
@@ -337,7 +343,7 @@ describe("SequenceReview", () => {
     expect(
       screen.queryByRole("complementary", { name: "AI assistant for First email" }),
     ).not.toBeInTheDocument();
-    for (const name of ["Approve", "Reject", "Undo approval"]) {
+    for (const name of ["Approve", "Cancel", "Undo approval"]) {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
     }
   });
@@ -352,7 +358,7 @@ describe("SequenceReview", () => {
     expect(
       screen.queryByRole("complementary", { name: "AI assistant for First email" }),
     ).not.toBeInTheDocument();
-    for (const name of ["Approve", "Reject", "Undo approval"]) {
+    for (const name of ["Approve", "Cancel", "Undo approval"]) {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
     }
   });

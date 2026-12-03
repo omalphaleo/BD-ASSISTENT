@@ -15,7 +15,9 @@ from fastapi import APIRouter, Depends, Query, Request, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
-from app.campaigns import services
+from app.campaigns import review, services
+from app.campaigns.review_api import Approver, Engine
+from app.campaigns.review_schemas import ApproveReadyResponse
 from app.campaigns.schemas import (
     CampaignCreate,
     CampaignLeadListResponse,
@@ -143,6 +145,26 @@ def retry_campaign(campaign_id: uuid.UUID, author: Author, db: Db, queue: Queue)
         return _error(status.HTTP_404_NOT_FOUND, CAMPAIGN_NOT_FOUND)
     except CampaignNotGeneratingError:
         return _error(status.HTTP_409_CONFLICT, NOT_GENERATING)
+
+
+@router.post(
+    "/{campaign_id}/approve-ready",
+    response_model=ApproveReadyResponse,
+    responses={
+        403: {"description": "Not the campaign's owner (a manager or admin is read-only)."},
+        404: {"description": "No such campaign, or another rep's."},
+    },
+)
+def approve_ready(
+    campaign_id: uuid.UUID, request: Request, approver: Approver, db: Db, engine: Engine
+) -> Any:
+    """Approve all Ready sequences of the campaign; rejected and other ones are left as they are."""
+    try:
+        return review.approve_ready_in_campaign(
+            db, approver, campaign_id, engine, ip_address=_client_ip(request)
+        )
+    except CampaignNotFoundError:
+        return _error(status.HTTP_404_NOT_FOUND, CAMPAIGN_NOT_FOUND)
 
 
 @router.get("", response_model=CampaignListResponse)

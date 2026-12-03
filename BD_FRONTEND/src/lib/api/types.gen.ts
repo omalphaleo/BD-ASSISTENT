@@ -33,6 +33,26 @@ export type AddOptOutRequest = {
 };
 
 /**
+ * ApproveReadyResponse
+ *
+ * What "Approve all ready" did for one campaign: counts for the screen, reasons for detail.
+ */
+export type ApproveReadyResponse = {
+    /**
+     * Approved Count
+     */
+    approved_count: number;
+    /**
+     * Skipped
+     */
+    skipped: Array<BulkSkip>;
+    /**
+     * Skipped Count
+     */
+    skipped_count: number;
+};
+
+/**
  * AssignLeadOwnerRequest
  *
  * Body of POST /people/{id}/owner: the user who becomes the owner.
@@ -230,6 +250,18 @@ export type AssignedSearchResponse = {
  */
 export type AssignedSearchRow = {
     /**
+     * Active Campaign Id
+     */
+    active_campaign_id?: string | null;
+    /**
+     * Active Campaign Name
+     */
+    active_campaign_name?: string | null;
+    /**
+     * Active Campaign Target Date
+     */
+    active_campaign_target_date?: string | null;
+    /**
      * Badges
      */
     badges: Array<Badge>;
@@ -238,6 +270,10 @@ export type AssignedSearchRow = {
      */
     city: string | null;
     company: CompanySummary | null;
+    /**
+     * Cooling Until
+     */
+    cooling_until?: string | null;
     /**
      * Country
      */
@@ -254,6 +290,10 @@ export type AssignedSearchRow = {
      * Flags
      */
     flags: Array<LeadStatusFlagType>;
+    /**
+     * In Cooling Period
+     */
+    in_cooling_period?: boolean;
     /**
      * Last Contacted At
      */
@@ -285,9 +325,9 @@ export type AssignedSearchRow = {
 /**
  * AssistSection
  *
- * The two cards that have an AI assist bar.
+ * The cards that have an AI assist bar.
  */
-export type AssistSection = 'voice' | 'segment_profile';
+export type AssistSection = 'voice' | 'segment_profile' | 'structure_instruction';
 
 /**
  * Badge
@@ -464,6 +504,10 @@ export type CampaignLeadListResponse = {
      * Offset
      */
     offset: number;
+    /**
+     * Ready Count
+     */
+    ready_count: number;
     /**
      * Total
      */
@@ -4052,6 +4096,18 @@ export type SearchResponse = {
  */
 export type SearchRow = {
     /**
+     * Active Campaign Id
+     */
+    active_campaign_id?: string | null;
+    /**
+     * Active Campaign Name
+     */
+    active_campaign_name?: string | null;
+    /**
+     * Active Campaign Target Date
+     */
+    active_campaign_target_date?: string | null;
+    /**
      * Badges
      */
     badges: Array<Badge>;
@@ -4060,6 +4116,10 @@ export type SearchRow = {
      */
     city: string | null;
     company: CompanySummary | null;
+    /**
+     * Cooling Until
+     */
+    cooling_until?: string | null;
     /**
      * Country
      */
@@ -4072,6 +4132,10 @@ export type SearchRow = {
      * Flags
      */
     flags: Array<LeadStatusFlagType>;
+    /**
+     * In Cooling Period
+     */
+    in_cooling_period?: boolean;
     /**
      * Last Contacted At
      */
@@ -5571,6 +5635,48 @@ export type GetCampaignCampaignsCampaignIdGetResponses = {
 };
 
 export type GetCampaignCampaignsCampaignIdGetResponse = GetCampaignCampaignsCampaignIdGetResponses[keyof GetCampaignCampaignsCampaignIdGetResponses];
+
+export type ApproveReadyCampaignsCampaignIdApproveReadyPostData = {
+    body?: never;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+    };
+    query?: never;
+    url: '/campaigns/{campaign_id}/approve-ready';
+};
+
+export type ApproveReadyCampaignsCampaignIdApproveReadyPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign, or another rep's.
+     */
+    404: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type ApproveReadyCampaignsCampaignIdApproveReadyPostError = ApproveReadyCampaignsCampaignIdApproveReadyPostErrors[keyof ApproveReadyCampaignsCampaignIdApproveReadyPostErrors];
+
+export type ApproveReadyCampaignsCampaignIdApproveReadyPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: ApproveReadyResponse;
+};
+
+export type ApproveReadyCampaignsCampaignIdApproveReadyPostResponse = ApproveReadyCampaignsCampaignIdApproveReadyPostResponses[keyof ApproveReadyCampaignsCampaignIdApproveReadyPostResponses];
 
 export type GetEstimateCampaignsCampaignIdEstimateGetData = {
     body?: never;

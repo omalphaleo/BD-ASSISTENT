@@ -12,11 +12,13 @@ import EstimateCard from "@/components/campaigns/operation/EstimateCard";
 import OperationPanel from "@/components/campaigns/operation/OperationPanel";
 import { useCurrentUser } from "@/lib/auth-context";
 import {
+  approveReadyCampaignsCampaignIdApproveReadyPost,
   retryCampaignCampaignsCampaignIdRetryPost,
   submitCampaignCampaignsCampaignIdSubmitPost,
 } from "@/lib/campaigns/api";
 import {
   campaignStatusBadgeClass,
+  describeApproveReady,
   describeCampaignFailure,
   hasUnfinishedLead,
   LEAD_PAGE_SIZE,
@@ -64,6 +66,29 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
     setBusy(false);
   }
 
+  /** Approves every Ready sequence on the server; rejected and other ones stay as they are. */
+  async function approveAllReady() {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const result = await approveReadyCampaignsCampaignIdApproveReadyPost({
+        path: { campaign_id: campaignId },
+      });
+      if (result.data) {
+        setNotice({ kind: "success", text: describeApproveReady(result.data) });
+        reload();
+      } else {
+        setNotice({
+          kind: "error",
+          text: describeCampaignFailure(result.response?.status, result.error),
+        });
+      }
+    } catch {
+      setNotice({ kind: "error", text: describeCampaignFailure(undefined) });
+    }
+    setBusy(false);
+  }
+
   if (loading) return <p aria-live="polite">Loading…</p>;
   if (!campaign) {
     return (
@@ -75,6 +100,7 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
 
   const items = leads?.items ?? [];
   const total = leads?.total ?? 0;
+  const readyCount = leads?.ready_count ?? 0; // whole campaign, not just this page
   const unfinished = hasUnfinishedLead(items);
   const showPanel = PANEL_STATUSES.includes(campaign.status);
   const showEstimate = ESTIMATE_STATUSES.includes(campaign.status);
@@ -249,9 +275,21 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
       <section className="card campaign-table-card" aria-label="Leads">
         <div className="campaign-card-head">
           <h2 className="campaign-card-title">Leads</h2>
-          <span className="campaign-card-meta">
-            {total} lead{total === 1 ? "" : "s"}
-          </span>
+          <div className="campaign-card-head-actions">
+            <span className="campaign-card-meta">
+              {total} lead{total === 1 ? "" : "s"}
+            </span>
+            {isRep && (
+              <button
+                className="button"
+                type="button"
+                disabled={actionsBusy || readyCount === 0}
+                onClick={() => void approveAllReady()}
+              >
+                Approve all ready{readyCount > 0 ? ` (${readyCount})` : ""}
+              </button>
+            )}
+          </div>
         </div>
 
         {items.length === 0 && (

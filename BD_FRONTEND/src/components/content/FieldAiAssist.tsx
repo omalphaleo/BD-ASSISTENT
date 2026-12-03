@@ -23,6 +23,10 @@ type Props = Readonly<{
   context: Readonly<Record<string, string>>;
   /** Puts the generated text into this field's box. */
   onApply: (text: string) => void;
+  /** True while the card is not in Edit mode: the AI assist button is shown but disabled. */
+  locked?: boolean;
+  /** Optional label shown on the left of the button row, so the button sits at the right (T-280). */
+  headerLabel?: ReactNode;
   /** The field's label and textarea; rendered between the AI button and the prompt box. */
   children: (aiChanged: boolean) => ReactNode;
 }>;
@@ -34,6 +38,8 @@ export default function FieldAiAssist({
   values,
   context,
   onApply,
+  locked = false,
+  headerLabel,
   children,
 }: Props) {
   const ai = useAiAssist({
@@ -58,11 +64,14 @@ export default function FieldAiAssist({
 
   return (
     <div className="field-assist">
-      <div className="ai-bar-top">
+      <div className={headerLabel ? "ai-bar-top ai-bar-top-split" : "ai-bar-top"}>
+        {headerLabel}
         <button
           type="button"
           className="ai-assist-button"
-          aria-expanded={ai.open}
+          aria-expanded={ai.open && !locked}
+          disabled={locked}
+          title={locked ? "Click Edit to use AI assist" : undefined}
           aria-label={`AI assist for ${field.label}`}
           onClick={() => ai.setOpen(!ai.open)}
         >
@@ -80,7 +89,7 @@ export default function FieldAiAssist({
         )}
       </div>
       {children(ai.changed.has(field.name))}
-      {ai.open && (
+      {ai.open && !locked && (
         <div className="ai-prompt-bar">
           <div className="ai-prompt-row">
             <input

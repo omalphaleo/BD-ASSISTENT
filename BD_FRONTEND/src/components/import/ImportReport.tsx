@@ -27,7 +27,8 @@ import ImportChangesList from "@/components/import/ImportChangesList";
 import DuplicatesScreen from "@/components/quality/DuplicatesScreen";
 import QuarantineScreen from "@/components/quality/QuarantineScreen";
 
-type Props = Readonly<{ importId: string }>;
+/** `inline`: shown on the import's own page right after it finishes (T-271), so no "Back to import" link. */
+type Props = Readonly<{ importId: string; inline?: boolean }>;
 
 type CardView = "report" | "quarantined" | "updated" | "duplicates";
 
@@ -42,7 +43,7 @@ const MESSAGE_FAILED_IMPORT =
   "This import stopped before the end, so the numbers below cover only the rows handled so far.";
 
 /** Renders the report, or the server's message when it is not available (for example not finished). */
-export default function ImportReport({ importId }: Props) {
+export default function ImportReport({ importId, inline = false }: Props) {
   const [report, setReport] = useState<ImportReportResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
@@ -153,7 +154,8 @@ export default function ImportReport({ importId }: Props) {
     };
   }
 
-  const back = (
+  // Inline, this already is the import's page, so the link would only reload it.
+  const back = inline ? null : (
     <Link className="button button-secondary" href={`/leads/import/${importId}`}>
       ← Back to import
     </Link>
@@ -162,7 +164,7 @@ export default function ImportReport({ importId }: Props) {
     return error ? (
       <>
         <p role="alert">{error}</p>
-        <p>{back}</p>
+        {back && <p>{back}</p>}
       </>
     ) : (
       <p>Loading the report…</p>
@@ -290,7 +292,7 @@ export default function ImportReport({ importId }: Props) {
       {downloadError && <p role="alert">{downloadError}</p>}
 
       {/* The per-lead changes list is no longer on the report (T-254); "Leads updated" opens it. */}
-      <p>{back}</p>
+      {back && <p>{back}</p>}
     </section>
   );
 }

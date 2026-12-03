@@ -77,6 +77,14 @@ class BulkApproveResponse(BaseModel):
     skipped: list[BulkSkip]
 
 
+class ApproveReadyResponse(BaseModel):
+    """What "Approve all ready" did for one campaign: counts for the screen, reasons for detail."""
+
+    approved_count: int
+    skipped_count: int
+    skipped: list[BulkSkip]
+
+
 class CheckResultResponse(BaseModel):
     """One automatic check on one email (the nine validators, D-086)."""
 

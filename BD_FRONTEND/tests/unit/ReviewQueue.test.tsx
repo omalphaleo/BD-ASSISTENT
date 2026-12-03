@@ -66,16 +66,116 @@ describe("ReviewQueue", () => {
     expect(screen.getByText("1 failed")).toBeInTheDocument();
   });
 
-  it("uses the full-width fit page and keeps status tables in its fixed-window scroller", async () => {
-    // Review uses the available desktop width while the grouped results remain the only scroller.
+  it("uses the same page shell as /campaigns: ui-page, a card header, card campaigns (T-276)", async () => {
+    // Same container, header card and table classes as the Campaigns page, so switching feels seamless.
     const { container } = render(<ReviewQueue />);
     await screen.findByRole("heading", { name: "Ready (2)" });
 
-    const page = container.querySelector(".fit-page.review-queue-page");
+    const page = container.querySelector(".ui-page.review-queue-page");
     expect(page).toBeInTheDocument();
-    const scroller = container.querySelector(".review-queue-page > .fit-scroll");
-    expect(scroller).toBeInTheDocument();
-    expect(scroller?.querySelectorAll(".data-table")).toHaveLength(3);
+    expect(page).not.toHaveClass("fit-page"); // scrolls in the shared centred area, no own scroller
+    const header = page?.querySelector("header.card.ui-page-header");
+    expect(header?.querySelector("h1.ui-page-title")).toHaveTextContent("Review");
+    expect(header?.querySelector("p.ui-page-subtitle")).toHaveTextContent("4 sequences");
+    expect(page?.querySelector("section.card.review-campaign")).toBeInTheDocument();
+    expect(page?.querySelectorAll("table.data-table.ui-data-table")).toHaveLength(3);
+  });
+
+  it("colours the count pills like the Campaigns badges, and greys a zero count (T-276)", async () => {
+    render(<ReviewQueue />);
+    const toggle = await screen.findByRole("button", { name: /Q1 push/ });
+
+    // ROWS: 2 Ready, 1 Needs attention, 1 Approved, 0 Cancelled.
+    expect(within(toggle).getByText("2 Ready")).toHaveClass("badge-warn");
+    expect(within(toggle).getByText("1 Approved")).toHaveClass("badge-ok");
+    expect(within(toggle).getByText("1 Needs attention")).toHaveClass("badge-danger");
+    const zero = within(toggle).getByText("0 Cancelled");
+    expect(zero).toHaveClass("badge");
+    expect(zero).not.toHaveClass("badge-danger");
+  });
+
+  describe("campaign accordions (T-275)", () => {
+    const TWO_CAMPAIGNS = [
+      row("a1", "Ada Clean", { campaign_id: "c2", campaign_name: "Beta push" }),
+      row("a2", "Al Approved", { campaign_id: "c2", campaign_name: "Beta push", status: "approved" }),
+      row("a3", "Amy Cancelled", { campaign_id: "c2", campaign_name: "Beta push", status: "rejected" }),
+      row("z1", "Zed Done", { campaign_id: "c1", campaign_name: "Alpha push", status: "approved" }),
+      row("z2", "Zoe Clean", { campaign_id: "c3", campaign_name: "Gamma push" }),
+    ];
+
+    beforeEach(() => {
+      mocks.list.mockResolvedValue({ data: { items: TWO_CAMPAIGNS, total: TWO_CAMPAIGNS.length } });
+    });
+
+    it("lists one collapsible card per campaign, those with Ready sequences first and open", async () => {
+      render(<ReviewQueue />);
+      await screen.findByRole("button", { name: /Beta push/ });
+
+      const buttons = screen.getAllByRole("button", { name: /push/ }).filter((b) => b.hasAttribute("aria-expanded"));
+      // Beta and Gamma have Ready rows (sorted by name), Alpha has none so it comes last.
+      expect(buttons.map((b) => b.textContent)).toEqual([
+        expect.stringContaining("Beta push"),
+        expect.stringContaining("Gamma push"),
+        expect.stringContaining("Alpha push"),
+      ]);
+      expect(buttons[0]).toHaveAttribute("aria-expanded", "true");
+      expect(buttons[1]).toHaveAttribute("aria-expanded", "true");
+      expect(buttons[2]).toHaveAttribute("aria-expanded", "false");
+      // The pills count Ready, Approved and Cancelled, even when a count is 0.
+      expect(buttons[0]).toHaveTextContent("1 Ready");
+      expect(buttons[0]).toHaveTextContent("1 Approved");
+      expect(buttons[0]).toHaveTextContent("1 Cancelled");
+      expect(buttons[2]).toHaveTextContent("0 Ready");
+      expect(screen.queryByText("Zed Done")).not.toBeInTheDocument();
+    });
+
+    it("opens and closes a campaign when its header is pressed", async () => {
+      const user = userEvent.setup();
+      render(<ReviewQueue />);
+      const alpha = await screen.findByRole("button", { name: /Alpha push/ });
+
+      await user.click(alpha);
+      expect(await screen.findByText("Zed Done")).toBeInTheDocument();
+      await user.click(alpha);
+      expect(screen.queryByText("Zed Done")).not.toBeInTheDocument();
+    });
+
+    it("shows Ready, Approved and Cancelled sub-sections whose columns line up", async () => {
+      const { container } = render(<ReviewQueue />);
+      const beta = await screen.findByRole("region", { name: "Campaign Beta push" });
+
+      expect(within(beta).getByRole("heading", { name: "Ready (1)" })).toBeInTheDocument();
+      expect(within(beta).getByRole("heading", { name: "Approved (1)" })).toBeInTheDocument();
+      expect(within(beta).getByRole("heading", { name: "Cancelled (1)" })).toBeInTheDocument();
+      // Every table has the same fixed column set (Select, Lead, Company, Checks, Open).
+      const tables = beta.querySelectorAll("table.review-table");
+      expect(tables).toHaveLength(3);
+      const columns = [...tables].map((t) => [...t.querySelectorAll("col")].map((c) => c.className));
+      expect(columns[0]).toHaveLength(5);
+      expect(columns[1]).toEqual(columns[0]);
+      expect(columns[2]).toEqual(columns[0]);
+      expect(container.querySelectorAll("table.review-table thead th")).toHaveLength(5 * 4);
+    });
+
+    it("scopes Select all clean and Approve selected to one campaign", async () => {
+      mocks.bulk.mockResolvedValue({ data: { approved: ["a1"], skipped: [] } });
+      const user = userEvent.setup();
+      render(<ReviewQueue />);
+      const beta = await screen.findByRole("region", { name: "Campaign Beta push" });
+
+      await user.click(within(beta).getByRole("button", { name: "Select all 1 clean" }));
+      // Only Beta's row is ticked; Gamma's checkbox is untouched.
+      expect(screen.getByRole("checkbox", { name: "Select Ada Clean" })).toBeChecked();
+      expect(screen.getByRole("checkbox", { name: "Select Zoe Clean" })).not.toBeChecked();
+
+      await user.click(within(beta).getByRole("button", { name: "Approve selected (1)" }));
+      const confirm = screen.getByRole("group", { name: "Confirm bulk approval" });
+      expect(within(confirm).getByText(/Ada Clean/)).toBeInTheDocument();
+      expect(within(confirm).queryByText(/Zoe Clean/)).not.toBeInTheDocument();
+      await user.click(within(confirm).getByRole("button", { name: "Confirm approval" }));
+
+      await waitFor(() => expect(mocks.bulk).toHaveBeenCalledWith({ body: { sequence_ids: ["a1"] } }));
+    });
   });
 
   it("asks for one campaign's sequences when a campaign id is given", async () => {

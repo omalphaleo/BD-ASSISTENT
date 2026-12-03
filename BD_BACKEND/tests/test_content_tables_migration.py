@@ -104,11 +104,17 @@ def test_content_migration_upgrades_and_downgrades(roundtrip_url: str) -> None:
 
 
 def test_content_migration_seeds_nothing(roundtrip_url: str) -> None:
-    """After upgrade every content table is empty (defaults are seeded later, by M4)."""
+    """After upgrade the content tables are empty except the Retail profile and its one version.
+
+    Migration 0021 creates the Retail industry profile (needed by the Retail CHECK value) and
+    writes its default guidance as config version 1; everything else is seeded later, by M4.
+    """
     command.upgrade(alembic_config(roundtrip_url), "head")
 
+    expected_rows = {"industry_profiles": 1, "config_versions": 1}  # Retail and its version.
     for table in CONTENT_TABLES:
-        assert _scalar(roundtrip_url, f"SELECT count(*) FROM {table}") == 0, table
+        count = _scalar(roundtrip_url, f"SELECT count(*) FROM {table}")
+        assert count == expected_rows.get(table, 0), table
 
 
 def _check_values(engine: Engine, constraint: str) -> set[str]:

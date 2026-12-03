@@ -10,6 +10,7 @@ Read-only: no writes and no audit event.
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import date
 from typing import Any, Literal
 from uuid import UUID
 
@@ -28,6 +29,8 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Session
 
+# Narrow, read-only use of campaign tables for the "Active campaign" column (T-281).
+from app.campaigns.models import Campaign, CampaignLead, CampaignStatus, EligibilityResult
 from app.compliance.contracts import EligibilityContext, EligibilityReason, EligibilityWarning
 from app.compliance.eligibility import (
     build_context,
@@ -35,7 +38,9 @@ from app.compliance.eligibility import (
     reason_expression,
     warning_expression,
 )
+from app.core.clock import now as clock_now
 from app.core.models import User
+from app.leads.engagement import cooling_off_until
 from app.leads.filters import (
     SIZE_BAND_RANGES,
     FilterSet,
@@ -215,6 +220,45 @@ class PageFacts:
     flags: dict[UUID, list[LeadStatusFlagType]]
     owners: dict[UUID, OwnerSummary]
     badges: dict[UUID, list[Badge]]
+    # Live campaign per person (T-281); people without one are absent.
+    active_campaigns: dict[UUID, "ActiveCampaign"]
+    cooling_off_days: int
+
+
+@dataclass(frozen=True, slots=True)
+class ActiveCampaign:
+    """The campaign a person is currently enrolled in."""
+
+    id: UUID
+    name: str
+    target_date: date
+
+
+def _load_active_campaigns(db: Session, person_ids: Sequence[UUID]) -> dict[UUID, ActiveCampaign]:
+    """Return each person's live campaign in one query (no query per lead).
+
+    Live means enrolled as an eligible lead in a non-cancelled campaign whose target date has not
+    passed, judged on core.clock.now() so the test clock moves it. A campaign without a target
+    date is not tracked. With several, the one ending last is shown.
+    """
+    today = clock_now().date()
+    rows = db.execute(
+        select(CampaignLead.person_id, Campaign.id, Campaign.name, Campaign.target_completion_date)
+        .join(Campaign, Campaign.id == CampaignLead.campaign_id)
+        .where(
+            CampaignLead.person_id.in_(person_ids),
+            CampaignLead.eligibility_result == EligibilityResult.ELIGIBLE,
+            Campaign.status != CampaignStatus.CANCELLED,
+            Campaign.target_completion_date.is_not(None),
+            Campaign.target_completion_date >= today,
+        )
+        .order_by(Campaign.target_completion_date, Campaign.name)
+    ).all()
+    # Ascending order, so the last row written per person is the latest end date.
+    return {
+        person_id: ActiveCampaign(campaign_id, name, target_date)
+        for person_id, campaign_id, name, target_date in rows
+    }
 
 
 def _load_badges(
@@ -263,11 +307,22 @@ def load_page_facts(db: Session, people: Sequence[Person], ctx: EligibilityConte
         user_id: OwnerSummary(id=user_id, name=email)
         for user_id, email in db.execute(select(User.id, User.email).where(User.id.in_(owner_ids)))
     }
-    return PageFacts(primary_emails, flags, owners, _load_badges(db, ids, ctx))
+    return PageFacts(
+        primary_emails,
+        flags,
+        owners,
+        _load_badges(db, ids, ctx),
+        _load_active_campaigns(db, ids),
+        ctx.cooling_off_days,
+    )
 
 
 def to_row(person: Person, company: Company | None, facts: PageFacts) -> SearchRow:
     """Assemble one result row from the person, their company and the page facts."""
+    active = facts.active_campaigns.get(person.id)
+    cooling_until = cooling_off_until(person.last_contacted_at, facts.cooling_off_days)
+    # Same strict comparison as the eligibility cooling-off rule; an ended window is not shown.
+    cooling_now = cooling_until is not None and cooling_until > clock_now()
     return SearchRow(
         person_id=person.id,
         first_name=person.first_name,
@@ -293,6 +348,11 @@ def to_row(person: Person, company: Company | None, facts: PageFacts) -> SearchR
         last_contacted_at=person.last_contacted_at,
         flags=facts.flags.get(person.id, []),
         badges=facts.badges.get(person.id, []),
+        active_campaign_id=active.id if active else None,
+        active_campaign_name=active.name if active else None,
+        active_campaign_target_date=active.target_date if active else None,
+        in_cooling_period=cooling_now,
+        cooling_until=cooling_until if cooling_now else None,
     )
 
 

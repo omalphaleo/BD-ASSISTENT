@@ -360,6 +360,15 @@ def list_campaign_leads(
         .select_from(CampaignLead)
         .where(CampaignLead.campaign_id == campaign.id)
     )
+    ready_count = db.scalar(
+        select(func.count())
+        .select_from(EmailSequence)
+        .join(CampaignLead, CampaignLead.id == EmailSequence.campaign_lead_id)
+        .where(
+            CampaignLead.campaign_id == campaign.id,
+            EmailSequence.status == SequenceStatus.READY,
+        )
+    )
     rows = db.execute(
         select(CampaignLead, Person, Company, EmailSequence)
         .join(Person, Person.id == CampaignLead.person_id)
@@ -385,4 +394,6 @@ def list_campaign_leads(
         )
         for lead, person, company, sequence in rows
     ]
-    return CampaignLeadListResponse(items=items, total=total or 0, limit=limit, offset=offset)
+    return CampaignLeadListResponse(
+        items=items, total=total or 0, ready_count=ready_count or 0, limit=limit, offset=offset
+    )

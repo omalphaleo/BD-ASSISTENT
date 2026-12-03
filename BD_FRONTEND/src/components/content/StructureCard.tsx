@@ -15,6 +15,7 @@
  */
 import { useId, useState, type FormEvent } from "react";
 
+import FieldAiAssist from "@/components/content/FieldAiAssist";
 import Notice, { type NoticeMessage } from "@/components/content/Notice";
 import RestoreDefaultButton from "@/components/content/RestoreDefaultButton";
 import VersionHistory from "@/components/content/VersionHistory";
@@ -42,6 +43,132 @@ function wordLimitText(structure: StructureResponse): string {
     : `${structure.min_words}–${structure.max_words} words`;
 }
 
+/**
+ * The "Instruction to the AI" box of one AI-written section. It follows the card's Edit mode;
+ * while editing, the Voice-style "✨ AI assist" bar can draft or refine the text (T-277).
+ */
+function InstructionField({
+  structureName,
+  sectionName,
+  value,
+  editing,
+  onChange,
+}: Readonly<{
+  structureName: string;
+  sectionName: string;
+  value: string;
+  editing: boolean;
+  onChange: (value: string) => void;
+}>) {
+  const label = `Instruction to the AI for ${sectionLabel(sectionName)}`;
+  const textareaId = useId();
+  // The label sits left of the AI assist button; the textarea below is linked to it by id.
+  const box = (aiChanged: boolean) => (
+    <div className={`field section-textarea${aiChanged ? " field-ai-changed" : ""}`}>
+      <textarea
+        id={textareaId}
+        rows={3}
+        readOnly={!editing}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </div>
+  );
+  // The assist button is always visible but disabled until Edit: nothing can be generated into a locked box.
+  return (
+    <FieldAiAssist
+      locked={!editing}
+      headerLabel={
+        <label className="section-field-label" htmlFor={textareaId}>
+          {label}
+        </label>
+      }
+      section="structure_instruction"
+      field={{ name: "instruction", label }}
+      values={{ instruction: value }}
+      context={{ Email: structureName, Section: sectionLabel(sectionName) }}
+      onApply={onChange}
+    >
+      {box}
+    </FieldAiAssist>
+  );
+}
+
+/** A small chevron icon: points down when closed and turns up when open (decorative). */
+function Chevron({ open }: Readonly<{ open: boolean }>) {
+  return (
+    <svg
+      className={open ? "chevron-icon chevron-icon-open" : "chevron-icon"}
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M4 6l4 4 4-4" />
+    </svg>
+  );
+}
+
+/**
+ * The clickable summary row of one section: name, type badge, one-line preview, length pill and
+ * chevron. The toggle is this button alone; the section's inputs live outside it, so clicking
+ * them never collapses the row. The preview and pill show the draft, so unsaved edits are visible.
+ */
+function SectionHeader({
+  section,
+  draft,
+  isAdmin,
+  open,
+  bodyId,
+  onToggle,
+}: Readonly<{
+  section: StructureResponse["sections"][number];
+  draft: SectionDraft;
+  isAdmin: boolean;
+  open: boolean;
+  bodyId: string;
+  onToggle: () => void;
+}>) {
+  const text = isAdmin ? draft.content : section.content;
+  const limit = isAdmin ? draft.maxChars.trim() : String(section.max_chars ?? "");
+  const optional = isAdmin ? draft.optional : section.is_optional;
+  const edited =
+    isAdmin &&
+    (draft.content !== section.content ||
+      draft.maxChars !== String(section.max_chars ?? "") ||
+      draft.optional !== section.is_optional);
+  return (
+    <button
+      type="button"
+      className="section-header"
+      aria-expanded={open}
+      aria-controls={bodyId}
+      onClick={onToggle}
+    >
+      <span className="section-head">
+        <strong>{sectionLabel(section.name)}</strong>
+        <span className={section.kind === "ai" ? "badge badge-ok" : "badge"}>
+          {KIND_LABELS[section.kind]}
+        </span>
+        {edited && <span className="badge badge-edited">edited</span>}
+      </span>
+      <span className="section-preview">{text.replace(/\s+/g, " ").trim() || "—"}</span>
+      <span className="section-meta">
+        {optional && <span className="badge">optional</span>}
+        {section.kind === "ai" && (
+          <span className="badge">{limit === "" ? "No limit" : `${limit} chars`}</span>
+        )}
+        <span className="section-chevron" aria-hidden="true">
+          <Chevron open={open} />
+        </span>
+      </span>
+    </button>
+  );
+}
+
 /** Renders one structure; admins get the editable values, everyone else the same facts as text. */
 export default function StructureCard({
   structure,
@@ -54,8 +181,10 @@ export default function StructureCard({
   const [busy, setBusy] = useState(false);
   const [historyKey, setHistoryKey] = useState(0);
   const [open, setOpen] = useState(false);
-  // Values are locked until the admin clicks Edit (T-252).
-  const [editing, setEditing] = useState(false);
+  // An admin can always type; Save lights up only when something changed (no Edit button).
+  const editing = isAdmin;
+  // Which section rows are expanded; all start collapsed for a one-screen overview (T-279).
+  const [openSections, setOpenSections] = useState<Record<string, boolean>>({});
   const bodyId = useId();
 
   const plan = buildStructureUpdate(saved, draft);
@@ -83,16 +212,14 @@ export default function StructureCard({
     }
     setSaved(result.data);
     setDraft(toStructureDraft(result.data));
-    setEditing(false);
     setNotice({ kind: "success", text: success });
     setHistoryKey((key) => key + 1);
   }
 
-  /** Cancel: throws away unsaved edits and locks the values again. */
+  /** Discard: throws away unsaved edits and restores the last saved values. */
   function cancelEdit() {
     setDraft(toStructureDraft(saved));
     setNotice(null);
-    setEditing(false);
   }
 
   function handleSave(event?: FormEvent) {
@@ -151,7 +278,10 @@ export default function StructureCard({
           <span className="accordion-meta">
             <span className="badge">{wordLimitText(saved)}</span>
             {optionalCount > 0 && <span className="badge">{optionalCount} optional</span>}
-            <span className="accordion-toggle">{open ? "Close ▴" : isAdmin ? "Configure ▾" : "View ▾"}</span>
+            <span className="accordion-toggle">
+              {open ? "Close" : isAdmin ? "Configure" : "View"}
+              <Chevron open={open} />
+            </span>
           </span>
         </button>
       </h2>
@@ -159,29 +289,6 @@ export default function StructureCard({
       {open && (
         <div className="accordion-body" id={bodyId}>
           <form onSubmit={handleSave} aria-label={`Edit ${saved.name}`}>
-            {isAdmin && (
-              // Edit unlocks the values; Save stores every changed value of this structure at once.
-              <div className="editable-field-actions card-edit-bar">
-                <button
-                  type="button"
-                  className="button button-secondary button-small"
-                  aria-label={`${editing ? "Cancel editing" : "Edit"} ${saved.name}`}
-                  disabled={busy}
-                  onClick={() => (editing ? cancelEdit() : setEditing(true))}
-                >
-                  {editing ? "Cancel" : "Edit"}
-                </button>
-                <button
-                  type="button"
-                  className="button button-small"
-                  aria-label={`Save ${saved.name}`}
-                  disabled={busy || !hasChanges}
-                  onClick={() => handleSave()}
-                >
-                  Save
-                </button>
-              </div>
-            )}
             {isAdmin ? (
               <div className="word-limits">
                 <label className="field">
@@ -219,18 +326,35 @@ export default function StructureCard({
             <ol className="section-list">
               {saved.sections.map((section) => (
                 <li key={section.name} className="section-card">
-                  <div className="section-head">
-                    <strong>{sectionLabel(section.name)}</strong>
-                    <span className={section.kind === "ai" ? "badge badge-ok" : "badge"}>
-                      {KIND_LABELS[section.kind]}
-                    </span>
-                    {section.is_optional && <span className="badge">optional</span>}
-                  </div>
-                  {section.kind === "ai" && (
+                  <SectionHeader
+                    section={section}
+                    draft={draft.sections[section.name]}
+                    isAdmin={isAdmin}
+                    open={Boolean(openSections[section.name])}
+                    bodyId={`${bodyId}-${section.name}`}
+                    onToggle={() =>
+                      setOpenSections({
+                        ...openSections,
+                        [section.name]: !openSections[section.name],
+                      })
+                    }
+                  />
+                  {openSections[section.name] && (
+                  <div className="section-body" id={`${bodyId}-${section.name}`}>
+                  {section.kind === "ai" && !isAdmin && (
                     <p className="field-hint">
                       Instruction to the AI: {section.content || "—"}
                       {section.max_chars !== null ? ` (up to ${section.max_chars} characters)` : ""}
                     </p>
+                  )}
+                  {isAdmin && section.kind === "ai" && (
+                    <InstructionField
+                      structureName={saved.name}
+                      sectionName={section.name}
+                      value={draft.sections[section.name].content}
+                      editing={editing}
+                      onChange={(content) => setSection(section.name, { content })}
+                    />
                   )}
                   {section.kind === "fixed" && !isAdmin && (
                     <pre className="fixed-text">{section.content || "—"}</pre>
@@ -275,12 +399,14 @@ export default function StructureCard({
                       </label>
                     </div>
                   )}
+                  </div>
+                  )}
                 </li>
               ))}
             </ol>
 
             <Notice message={isAdmin ? notice : null} />
-            {/* Footer row: Restore on the left, history on the right. Edit and Save sit at the top. */}
+            {/* Footer row: Restore on the left, then Edit and Save, history on the right (T-279). */}
             <div className="card-footer">
               {isAdmin && (
                 <>
@@ -296,6 +422,29 @@ export default function StructureCard({
                       )
                     }
                   />
+                  {/* Save stores every changed value of this structure at once; it is enabled only when something changed. */}
+                  <div className="editable-field-actions">
+                    {hasChanges && (
+                      <button
+                        type="button"
+                        className="button button-secondary button-small"
+                        aria-label={`Discard changes to ${saved.name}`}
+                        disabled={busy}
+                        onClick={cancelEdit}
+                      >
+                        Discard
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="button button-small"
+                      aria-label={`Save ${saved.name}`}
+                      disabled={busy || !hasChanges}
+                      onClick={() => handleSave()}
+                    >
+                      Save
+                    </button>
+                  </div>
                 </>
               )}
               {history}

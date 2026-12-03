@@ -73,6 +73,24 @@ describe("CampaignWizard", () => {
     mocks.segments.mockResolvedValue({ data: { items: [segment()] } });
   });
 
+  it("clicking the Target date box opens the calendar; without showPicker it just works (T-274)", async () => {
+    // jsdom has no showPicker, so it is faked on the element to see whether the click calls it.
+    const user = userEvent.setup();
+    render(<CampaignWizard />);
+    const date = await screen.findByLabelText(/Target date/);
+    const showPicker = vi.fn();
+    Object.defineProperty(date, "showPicker", { value: showPicker, configurable: true });
+
+    await user.click(date);
+    expect(showPicker).toHaveBeenCalledTimes(1);
+
+    // An old browser without showPicker: the click is harmless and typing still works.
+    Object.defineProperty(date, "showPicker", { value: undefined, configurable: true });
+    await user.click(date);
+    await user.type(date, "2999-01-15");
+    expect(date).toHaveValue("2999-01-15");
+  });
+
   it("keeps Create disabled until a name and a segment are chosen", async () => {
     const user = userEvent.setup();
     render(<CampaignWizard />);
@@ -202,6 +220,17 @@ describe("CampaignWizard", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Not permitted");
     expect(mocks.push).not.toHaveBeenCalled();
+  });
+
+  it("review step: only Submit for drafting is offered, no Save draft and leave (T-272)", async () => {
+    mocks.create.mockResolvedValue({ data: draft });
+    const user = userEvent.setup();
+    render(<CampaignWizard />);
+    await fillStepOne(user);
+    await user.click(screen.getByRole("button", { name: /Create draft/ }));
+
+    expect(await screen.findByRole("button", { name: "Submit for drafting" })).toBeInTheDocument();
+    expect(screen.queryByText("Save draft and leave")).not.toBeInTheDocument();
   });
 
   it("disables Submit and explains when no lead is eligible", async () => {

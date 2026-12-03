@@ -21,6 +21,14 @@ vi.mock("@/lib/api/sdk.gen", () => ({
 vi.mock("@/components/import/UnmatchedOwnersPanel", () => ({
   default: () => <div>owners panel</div>,
 }));
+// The full report has its own tests; here it is only a marker that it replaced the progress card.
+vi.mock("@/components/import/ImportReport", () => ({
+  default: ({ importId, inline }: { importId: string; inline?: boolean }) => (
+    <div>
+      full report {importId} {inline ? "inline" : "page"}
+    </div>
+  ),
+}));
 // A short interval keeps the polling tests fast (the real value is 3 seconds).
 vi.mock("@/lib/import/progress", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/import/progress")>()),
@@ -48,9 +56,14 @@ beforeEach(() => {
 describe("ImportProgress", () => {
   it("shows the server's counters and percent while processing", async () => {
     mocks.progress.mockResolvedValue({ data: BASE, response: { status: 200 } });
-    render(<ImportProgress importId="i" canAssign canViewAssigned={false} />);
+    render(<ImportProgress importId="i" canAssign />);
 
     expect(await screen.findByText("50 of 200 rows (25%)")).toBeInTheDocument();
+    // Only the progress card is shown while running: no report, no "Assigned" block (T-271).
+    expect(screen.getByRole("heading", { name: "Import progress" })).toBeInTheDocument();
+    expect(screen.queryByText(/full report/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Assigned")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "View the full report" })).not.toBeInTheDocument();
     expect(screen.getByText("Importing")).toBeInTheDocument();
     // Counters are shown as a labelled grid (T-177): the number sits in the box of its label.
     expect(screen.getByText("New leads").closest(".stat")).toHaveTextContent("40");
@@ -58,16 +71,19 @@ describe("ImportProgress", () => {
     expect(screen.queryByText("owners panel")).not.toBeInTheDocument();
   });
 
-  it("keeps polling until finished, then stops", async () => {
+  it("keeps polling until finished, then shows the full report and stops", async () => {
     mocks.progress
       .mockResolvedValueOnce({ data: BASE, response: { status: 200 } })
       .mockResolvedValue({
         data: { ...BASE, status: "completed", received: 200, percent: 100, finished: true },
         response: { status: 200 },
       });
-    render(<ImportProgress importId="i" canAssign canViewAssigned={false} />);
+    render(<ImportProgress importId="i" canAssign />);
 
-    expect(await screen.findByText("200 of 200 rows (100%)")).toBeInTheDocument();
+    // The report replaces the progress card by itself: no button to click (T-271).
+    expect(await screen.findByText("full report i inline")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Import progress" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "View the full report" })).not.toBeInTheDocument();
     const callsWhenFinished = mocks.progress.mock.calls.length;
     await new Promise((resolve) => setTimeout(resolve, 40));
 
@@ -83,11 +99,11 @@ describe("ImportProgress", () => {
         data: { ...BASE, status: "completed", finished: true, percent: 100 },
         response: { status: 200 },
       });
-    render(<ImportProgress importId="i" canAssign={false} canViewAssigned={false} />);
+    render(<ImportProgress importId="i" canAssign={false} />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Cannot reach the server");
     await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
-    expect(screen.getByText("Completed")).toBeInTheDocument();
+    expect(screen.getByText("full report i inline")).toBeInTheDocument();
   });
 
   it("a completed import shows no owner panel while the section is hidden (T-177)", async () => {
@@ -97,24 +113,24 @@ describe("ImportProgress", () => {
       data: { ...BASE, status: "completed", finished: true, percent: 100 },
       response: { status: 200 },
     });
-    const { unmount } = render(<ImportProgress importId="i" canAssign canViewAssigned={false} />);
-    await screen.findByText("Completed");
+    const { unmount } = render(<ImportProgress importId="i" canAssign />);
+    await screen.findByText("full report i inline");
     expect(screen.queryByText("owners panel")).not.toBeInTheDocument();
     unmount();
 
-    render(<ImportProgress importId="i" canAssign={false} canViewAssigned={false} />);
-    await screen.findByText("Completed");
+    render(<ImportProgress importId="i" canAssign={false} />);
+    await screen.findByText("full report i inline");
     expect(screen.queryByText("owners panel")).not.toBeInTheDocument();
   });
 
-  it("a failed import shows a fixed message and stops polling", async () => {
+  it("a failed import also shows the report (which explains the failure) and stops polling", async () => {
     mocks.progress.mockResolvedValue({
       data: { ...BASE, status: "failed", finished: true },
       response: { status: 200 },
     });
-    render(<ImportProgress importId="i" canAssign canViewAssigned={false} />);
+    render(<ImportProgress importId="i" canAssign />);
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("The import stopped");
+    expect(await screen.findByText("full report i inline")).toBeInTheDocument();
     expect(screen.queryByText("owners panel")).not.toBeInTheDocument();
   });
 
@@ -123,7 +139,7 @@ describe("ImportProgress", () => {
       error: { detail: "Import not found" },
       response: { status: 404 },
     });
-    render(<ImportProgress importId="i" canAssign canViewAssigned={false} />);
+    render(<ImportProgress importId="i" canAssign />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Import not found");
   });

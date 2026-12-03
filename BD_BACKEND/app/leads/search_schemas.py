@@ -8,7 +8,7 @@ on the lead page (m3.md decision 13).
 
 import enum
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
@@ -127,6 +127,12 @@ class SearchRow(BaseModel):
     last_contacted_at: datetime | None
     flags: list[LeadStatusFlagType]
     badges: list[Badge]
+    # Campaign tracking (T-281): the lead's live campaign, if any, and the cooling-off window.
+    active_campaign_id: uuid.UUID | None = None
+    active_campaign_name: str | None = None
+    active_campaign_target_date: date | None = None
+    in_cooling_period: bool = False
+    cooling_until: datetime | None = None
 
 
 class SearchResponse(BaseModel):

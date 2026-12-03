@@ -141,6 +141,15 @@ describe("ImportReport", () => {
     expect(screen.getByRole("link", { name: "← Back to import" })).toBeInTheDocument();
   });
 
+  it("inline (right after the import finishes): the report loads by itself, with no back link", async () => {
+    // T-271: the progress view mounts the report inline; it is already the import's page.
+    mocks.report.mockResolvedValue({ data: REPORT, response: { status: 200 } });
+    render(<ImportReport importId="i1" inline />);
+
+    expect(await screen.findByRole("heading", { name: "Import report" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "← Back to import" })).not.toBeInTheDocument();
+  });
+
   it("warns that a failed import covers only the rows handled so far", async () => {
     mocks.report.mockResolvedValue({ data: { ...REPORT, status: "failed" }, response: { status: 200 } });
     mocks.changes.mockResolvedValue({ data: changesPage(1, 2), response: { status: 200 } });

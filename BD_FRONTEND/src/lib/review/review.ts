@@ -39,7 +39,8 @@ export const STATUS_LABELS: Record<SequenceStatus, string> = {
   needs_attention: "Needs attention",
   generating: "Generating",
   approved: "Approved",
-  rejected: "Rejected",
+  // The API value stays "rejected"; the screen calls it "Cancelled" (T-272).
+  rejected: "Cancelled",
 };
 
 /** Readable names of the nine automatic checks (D-086). */
@@ -183,6 +184,52 @@ export function groupSequences(items: readonly SequenceSummary[]): SequenceGroup
     label: STATUS_LABELS[status],
     items: items.filter((item) => item.status === status),
   })).filter((group) => group.items.length > 0);
+}
+
+/** One campaign of the queue with its sequences split by status (T-275). */
+export type CampaignGroup = Readonly<{
+  campaignId: string;
+  campaignName: string;
+  total: number;
+  /** Non-empty status groups of this campaign, in display order. */
+  groups: SequenceGroup[];
+  /** How many sequences the campaign has in a status (0 when none). */
+  count: (status: SequenceStatus) => number;
+  hasReady: boolean;
+  /** Ready sequences with no warning and no failure: what the campaign's bulk approval offers. */
+  cleanReady: SequenceSummary[];
+}>;
+
+/**
+ * Groups the queue rows by campaign, then by status inside each campaign (T-275).
+ *
+ * Campaigns with Ready sequences come first (that is where the rep has work), then the others;
+ * each half is sorted by campaign name. Only campaigns that have at least one sequence in `items`
+ * appear, because the queue endpoint returns sequences, not campaigns.
+ */
+export function groupByCampaign(items: readonly SequenceSummary[]): CampaignGroup[] {
+  const byCampaign = new Map<string, SequenceSummary[]>();
+  for (const item of items) {
+    const list = byCampaign.get(item.campaign_id);
+    if (list) list.push(item);
+    else byCampaign.set(item.campaign_id, [item]);
+  }
+  const campaigns = [...byCampaign.entries()].map(([campaignId, rows]): CampaignGroup => {
+    const groups = groupSequences(rows);
+    return {
+      campaignId,
+      campaignName: rows[0].campaign_name,
+      total: rows.length,
+      groups,
+      count: (status) => rows.filter((row) => row.status === status).length,
+      hasReady: rows.some((row) => row.status === "ready"),
+      cleanReady: rows.filter(isCleanReady),
+    };
+  });
+  return campaigns.sort(
+    (a, b) =>
+      Number(b.hasReady) - Number(a.hasReady) || a.campaignName.localeCompare(b.campaignName),
+  );
 }
 
 /** True for a Ready sequence with no warning and no failure: the only rows bulk approval offers. */

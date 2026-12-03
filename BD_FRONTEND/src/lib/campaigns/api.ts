@@ -10,6 +10,7 @@
 import "@/lib/api-client";
 
 export {
+  approveReadyCampaignsCampaignIdApproveReadyPost,
   createCampaignCampaignsPost,
   getCampaignCampaignsCampaignIdGet,
   listCampaignLeadsCampaignsCampaignIdLeadsGet,
@@ -19,6 +20,7 @@ export {
   submitCampaignCampaignsCampaignIdSubmitPost,
 } from "@/lib/api/sdk.gen";
 export type {
+  ApproveReadyResponse,
   CampaignCreate,
   CampaignLeadListResponse,
   CampaignLeadResponse,

@@ -154,7 +154,7 @@ export default function ProfileBar({
 
   const off = busy || disabled;
   return (
-    <section className="profile-bar" aria-label="Source profile">
+    <section className="profile-bar" aria-label="Source profile settings">
       {suggestions.map((suggestion) => (
         <div className="match-callout" key={suggestion.source_profile_id}>
           <div>

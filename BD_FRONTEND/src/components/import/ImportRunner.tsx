@@ -19,7 +19,6 @@ import type { ImportFileResponse } from "@/lib/api/types.gen";
 import { errorMessage } from "@/lib/import/errors";
 import {
   canAssignOwners,
-  canViewAssignedImportLeads,
   stageForImport,
   type ImportStage,
 } from "@/lib/import/progress";
@@ -57,23 +56,28 @@ export default function ImportRunner({ importId }: Props) {
   }, [importId]);
 
   if (stage === null) {
-    return error ? (
-      <>
-        <p role="alert">{error}</p>
-        <Link href={UPLOAD_PAGE}>Back to import</Link>
-      </>
-    ) : (
-      <p>Loading the import…</p>
+    return (
+      <section>
+        {error ? (
+          <>
+            <p role="alert">{error}</p>
+            <Link href={UPLOAD_PAGE}>Back to import</Link>
+          </>
+        ) : (
+          <p>Loading the import…</p>
+        )}
+      </section>
     );
   }
 
+  // Progress, then the full report once finished (T-271). `fit-page` makes the report's lists
+  // fill the window like the report route does; the page adds no wrapper of its own so the
+  // class sits directly under the app area.
   if (stage === "progress") {
     return (
-      <ImportProgress
-        importId={importId}
-        canAssign={canAssignOwners(user.role)}
-        canViewAssigned={canViewAssignedImportLeads(user.role)}
-      />
+      <section className="fit-page">
+        <ImportProgress importId={importId} canAssign={canAssignOwners(user.role)} />
+      </section>
     );
   }
 
@@ -84,7 +88,7 @@ export default function ImportRunner({ importId }: Props) {
   );
 
   return (
-    <>
+    <section>
       {stage === "worksheet" && (
         <p role="alert">
           This workbook has several worksheets and none was chosen. Upload the file again to pick
@@ -111,6 +115,6 @@ export default function ImportRunner({ importId }: Props) {
       )}
       {/* Mapping and preview place the link inside their own action row. */}
       {stage === "worksheet" && <p>{leaveLink}</p>}
-    </>
+    </section>
   );
 }

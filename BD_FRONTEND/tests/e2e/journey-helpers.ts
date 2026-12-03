@@ -80,8 +80,10 @@ export async function importLeads(page: Page, leads: JourneyLeads): Promise<void
   await expect(page.getByRole("heading", { name: "Preview and estimate" })).toBeVisible();
   await page.getByRole("button", { name: "Start import" }).click();
   await expect(page.getByRole("heading", { name: "Import progress" })).toBeVisible();
-  await page.getByRole("link", { name: "View the full report" }).click({ timeout: JOB_TIMEOUT_MS });
-  await expect(page.getByRole("heading", { name: "Import report", level: 2 })).toBeVisible();
+  // The report replaces the progress card by itself when the worker finishes (T-271).
+  await expect(page.getByRole("heading", { name: "Import report", level: 2 })).toBeVisible({
+    timeout: JOB_TIMEOUT_MS,
+  });
 }
 
 /**

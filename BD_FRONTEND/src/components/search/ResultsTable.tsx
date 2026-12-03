@@ -9,7 +9,7 @@
  * never as HTML. The table scrolls sideways inside its card on narrow screens.
  */
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 import BadgeList from "@/components/search/BadgeList";
 import styles from "@/components/search/search.module.css";
@@ -28,7 +28,48 @@ import {
 } from "@/lib/search/format";
 import { isPageSelected, isSelected, type Selection } from "@/lib/search/selection";
 
-const COLUMN_LABEL = new Map(SORTABLE_COLUMNS.map((column) => [column.field, column.label]));
+/** Columns in the header: checkbox, name, title, company, location, email, owner, last contacted, status. */
+const COLUMN_COUNT = 10;
+
+/** Row highlight: cooling period (amber) wins over an active campaign (teal) when both apply. */
+function rowClass(row: SearchRow, selected: boolean): string | undefined {
+  const classes = [
+    selected ? styles.rowSelected : "",
+    row.in_cooling_period ? styles.rowCooling : row.active_campaign_name ? styles.rowActiveCampaign : "",
+  ].filter(Boolean);
+  return classes.length > 0 ? classes.join(" ") : undefined;
+}
+
+/** The "Active Campaign" cell: campaign badge, cooling-period badge, both, or a dash. */
+function ActiveCampaignCell({ row }: Readonly<{ row: SearchRow }>) {
+  if (!row.active_campaign_name && !row.in_cooling_period) {
+    return <span className={styles.dim}>-</span>;
+  }
+  return (
+    <div className={styles.campaignCell}>
+      {row.active_campaign_name && row.active_campaign_id && (
+        <Link
+          className={`${styles.badge} ${styles.badgeCampaign}`}
+          href={`/campaigns/${row.active_campaign_id}`}
+          title={`Target date ${row.active_campaign_target_date ?? ""}`}
+        >
+          {row.active_campaign_name}
+          {row.active_campaign_target_date ? ` · Ends ${row.active_campaign_target_date}` : ""}
+        </Link>
+      )}
+      {row.in_cooling_period && (
+        <span
+          className={`${styles.badge} ${styles.badgeCooling}`}
+          title={row.cooling_until ? `Cooling until ${formatDate(row.cooling_until)}` : undefined}
+        >
+          Cooling period{row.cooling_until ? ` · until ${formatDate(row.cooling_until)}` : ""}
+        </span>
+      )}
+    </div>
+  );
+}
+
+const COLUMN_LABEL =new Map(SORTABLE_COLUMNS.map((column) => [column.field, column.label]));
 
 /** Renders the header and one row per lead, including Done/Pending in the Assigned view. */
 export default function ResultsTable({
@@ -39,7 +80,10 @@ export default function ResultsTable({
   onToggleRow,
   onTogglePage,
   onSort,
+  empty,
 }: Readonly<{
+  /** Content of the single row shown when `rows` is empty (the "no leads" message). */
+  empty?: ReactNode;
   rows: readonly (SearchRow | AssignedSearchRow)[];
   selection: Selection;
   sort: SortField;
@@ -103,13 +147,21 @@ export default function ResultsTable({
             <th scope="col">Owner</th>
             {sortableHeader("last_contacted_at")}
             <th scope="col">Status</th>
+            <th scope="col">Active Campaign</th>
           </tr>
         </thead>
         <tbody>
+          {/* No rows: keep the header above and show the message in one full-width cell, so the
+              card looks the same as when it has leads (T-270). */}
+          {rows.length === 0 && (
+            <tr className={styles.emptyRow}>
+              <td colSpan={COLUMN_COUNT}>{empty}</td>
+            </tr>
+          )}
           {rows.map((row) => {
             const name = displayName(row);
             return (
-              <tr key={row.person_id} className={isSelected(selection, row.person_id) ? styles.rowSelected : undefined}>
+              <tr key={row.person_id} className={rowClass(row, isSelected(selection, row.person_id))}>
                 <td className={styles.checkCell}>
                   <input
                     type="checkbox"
@@ -148,6 +200,9 @@ export default function ResultsTable({
                     </span>
                   )}
                   <BadgeList badges={row.badges} flags={row.flags} />
+                </td>
+                <td>
+                  <ActiveCampaignCell row={row} />
                 </td>
               </tr>
             );

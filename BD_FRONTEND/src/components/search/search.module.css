@@ -524,25 +524,10 @@ button.panelHead:hover {
 }
 
 /*
- * T-207: on wide screens the sidebar is a window-high box that scrolls on its own, so the page
- * never needs scrolling to reach the buttons. margin-top:auto puts them at the bottom when the
- * cards are short; sticky keeps them in view at the bottom when the cards are taller than the
- * window. The stage colour hides the cards that scroll under them.
+ * T-270: the sidebar (search, filters, Apply/Clear, saved segments) is one top-aligned stack that
+ * scrolls as a whole. The form no longer grows and the buttons are no longer pushed to the bottom
+ * or pinned, so there is no dead space under the last filter card (replaces the T-207 sticky bar).
  */
-@media (min-width: 1000px) {
-  .filterForm {
-    flex: 1 0 auto;
-  }
-
-  .actions {
-    position: sticky;
-    bottom: 0;
-    z-index: 2;
-    margin-top: auto;
-    padding: 12px 0 4px;
-    background: var(--stage);
-  }
-}
 
 .section {
   border-bottom: 1px solid var(--border-subtle);
@@ -977,6 +962,58 @@ button.panelHead:hover {
   background: var(--bg-selected);
 }
 
+/* Lead in a live campaign (teal) or inside the cooling-off window (amber, wins when both).
+   The accent is a box-shadow on the first cell so the table layout does not shift (T-281). */
+.table tbody tr.rowActiveCampaign {
+  background: #f0fdfa;
+}
+
+.table tbody tr.rowCooling {
+  background: #fffbeb;
+}
+
+.table tbody tr.rowActiveCampaign > td:first-child {
+  box-shadow: inset 3px 0 0 #14b8a6;
+}
+
+.table tbody tr.rowCooling > td:first-child {
+  box-shadow: inset 3px 0 0 #f59e0b;
+}
+
+.table tbody tr.rowActiveCampaign:hover {
+  background: #ccfbf1;
+}
+
+.table tbody tr.rowCooling:hover {
+  background: #fef3c7;
+}
+
+/* A ticked highlighted row keeps its accent but shows the selected tint. */
+.table tbody tr.rowActiveCampaign.rowSelected,
+.table tbody tr.rowCooling.rowSelected {
+  background: var(--bg-selected);
+}
+
+.campaignCell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.badgeCampaign {
+  color: #0f766e;
+  background: #ccfbf1;
+  border-color: #99f6e4;
+  text-decoration: none;
+}
+
+.badgeCooling {
+  color: #92400e;
+  background: #fef3c7;
+  border-color: #fde68a;
+}
+
 /* Long text stays on one line and ends in an ellipsis; the full value is in the title tooltip. */
 .clip,
 .clipEmail {
@@ -1185,5 +1222,35 @@ button.panelHead:hover {
 }
 
 .sidebar .actions {
-  padding: 8px 0 2px;
+  padding: 0;
+}
+
+/* Empty result: one full-width row under the header row, centred, with room to breathe (T-270). */
+.table tbody tr.emptyRow:hover {
+  background: transparent;
+}
+
+.emptyRow td {
+  height: 280px;
+  padding: 24px 16px;
+  text-align: center;
+  border-bottom: 0;
+}
+
+.emptyBody {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.emptyTitle {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.emptyHint {
+  margin: 0;
+  color: var(--muted);
 }

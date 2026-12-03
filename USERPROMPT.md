@@ -4219,3 +4219,137 @@ Status update: Completed - 2026-12-03
 - Status update (2026-12-03): Completed. This also supersedes T-267, which was interrupted before it finished.
 - Status: Completed
 
+## T-269: Run all backend and frontend tests, fix failures, rebuild images except the database (2026-12-04)
+
+- Prompt: "run all test both frontend and backend if some fail. fix it and build image except pg db"
+- Summary: Backend 2820 passed and ruff clean; frontend tsc, ESLint and 612 Vitest tests pass (Vitest run inside the Docker build stage). Fixed stale tests (removed the `ProfileStep` block, Retail seed from migration 0021, new default tone, duplicate matrix keys) and renamed the `ProfileBar` section label to "Source profile settings" so it no longer clashes with the dropdown label.
+- Status update (2026-12-04): Completed. api, worker and frontend rebuilt and recreated; db untouched.
+- Status: Completed
+
+## T-270: Unify /leads empty and populated states, fix sidebar layout (three gated steps) (2026-12-04)
+
+- Prompt: "Task: Unify Leads Page Empty/Populated States & Fix Sidebar Layout. Execute in three gated steps, stop after each and wait for confirmation. Step 1: inspect the /leads page, sidebar and table/empty-state components and the CSS controlling the grid, the sidebar vertical spacing (Apply filters, Clear all and Saved segments pushed to the bottom) and how the right panel renders for 0 vs more than 0 leads; summarise files and root causes and stop. Step 2: keep the right card full width with the toolbar (0 selected, Assign to, Select all), table header row, centred empty-state body and footer (0-0 of 0 leads, disabled Previous/Next) in both states; make the sidebar a top-aligned stack with no justify-between or mt-auto. Step 3: tsc and lint, and confirm layout."
+- Summary: Step 1 done (inspection only, no code changed): sidebar gap comes from `.filterForm { flex: 1 0 auto }` plus `.actions { margin-top: auto }` in `search.module.css`; the empty state is a separate card with no toolbar, header row or pager because `SearchScreen.tsx` renders them only when `rows.length > 0`.
+- Status update (2026-12-04): Needs input (waiting for approval to start Step 2).
+- Step 2 (approved): sidebar is now a top-aligned scrolling stack (removed `.filterForm` grow, `.actions` margin-top:auto and sticky); `SearchScreen` always renders toolbar, table and pager once a result exists; `ResultsTable` takes an `empty` prop and shows it in one `colSpan=9` row under the headers; two empty-state tests updated. tsc, ESLint and 612 Vitest tests pass. Images not rebuilt. Waiting for the user's review before closing.
+- Status: Needs input
+
+## T-271: Import page cleanup and auto-render the full report on completion (three gated steps) (2026-12-04)
+
+- Prompt: "Task: Clean Up Import Page Layout & Auto-Render Full Report on Completion. Three gated steps, stop after each. Step 1: inspect the Import page, import progress card, full report component/route and their CSS modules; summarise how the 'Import' heading above 'Import progress', the 'Assigned' section on completion and the 'View the full report' button work, and stop. Step 2: remove the top 'Import' heading (clarify if shared with the upload state), remove the 'Assigned' section, and show the full report automatically when status is Completed with no 'View the full report' button, fetching its data automatically. Step 3: tsc and the frontend tests, update tests that asserted the heading, 'Assigned' text or button click, and confirm both states."
+- Summary: Step 1 done (inspection only, no code changed): the "Import" h1 is in `leads/import/[importId]/page.tsx` and `.../report/page.tsx` (the upload page has none, T-194); "Assigned" is `AssignedLeadsPanel` rendered by `ImportProgress.tsx`; "View the full report" is a Link to the separate route `/leads/import/[importId]/report`.
+- Status update (2026-12-04): Needs input (waiting for approval to start Step 2).
+- Step 2 (approved, recommended defaults): removed the "Import" h1 from `[importId]/page.tsx` and `report/page.tsx`; `ImportRunner` now owns the page `<section>` (`fit-page` for the progress stage); `ImportProgress` shows `<ImportReport inline />` as soon as the import is finished (completed or failed), with the "View the full report" link and the Assigned panel removed (component file kept, unused); `ImportReport` gets an `inline` prop that hides "Back to import". Unit tests and the three Playwright specs updated; tsc, ESLint and 613 Vitest tests pass (one flaky timing failure in import-mapping seen once, passed on re-runs). Images not rebuilt. Waiting for the user's review.
+- Status: Needs input
+
+## T-272: Campaign creation spacing, remove "Save draft and leave", Reject becomes Cancel on the review page (three gated steps) (2026-12-04)
+
+- Prompt: "Task: Campaign Creation Spacing, Draft Action Cleanup & Review Page Status/Navigation Updates. Three gated steps, stop after each. Step 1: inspect Page 1 (/campaigns/new step 1 of 2: Campaign name, saved segment, Target date, Create draft and see the leads), Page 2 (New campaign: review with Campaign details, Submit for drafting and Save draft and leave) and Page 3 (lead sequence review with Approve/Reject, STATUS badge and Back to the review queue); summarise files, CSS classes and status/routing logic (does Reject call an endpoint, does the backend use cancelled or rejected) and stop. Step 2: add vertical spacing on Page 1; remove the Save draft and leave button on Page 2; rename Reject to Cancel with a Cancelled status label on Page 3 without breaking the API contract, and replace Back to the review queue with a button to the lead's campaign page. Step 3: tsc, frontend tests, and confirm the three pages."
+- Summary: Step 1 done (inspection only, no code changed): Page 1 and 2 are both in `CampaignWizard.tsx` (spacing from the global `.field` class, no gap around the handoff block); "Save draft and leave" is a plain Link to `/campaigns/{id}`; Page 3 is `SequenceReview.tsx`, where Reject calls `POST /sequences/{id}/reject`, which sets the sequence status `rejected` (no `cancelled` exists for sequences).
+- Status update (2026-12-04): Needs input (waiting for approval to start Step 2).
+- Step 2 (approved, my defaults): `CampaignWizard.tsx` form gets `campaign-form` (even `--space-4` gap) and the handoff block `campaign-handoff`, with the CSS in `globals.css`; "Save draft and leave" and the unused `Link` import removed; `SequenceReview.tsx` button "Reject" is now "Cancel" (notice "Cancelled."), the API call and the `rejected` value are unchanged, `STATUS_LABELS.rejected` is "Cancelled", and "Back to the review queue" is replaced by a "Go to campaign leads" button to `/campaigns/{campaign_id}`. Tests updated and one added; tsc, ESLint and 614 Vitest tests pass. Images not rebuilt; waiting for the user's review.
+- Status: Needs input
+
+## T-273: Fix button spacing and alignment on the campaign creation and review pages (inspect, show rule changes, wait for approval) (2026-12-04)
+
+- Prompt: "Task: Fix Button Spacing & Alignment on Campaign Creation & Review Pages. Page 1 (New campaign step 1 of 2): add 12-16px between 'X lead(s) selected on the Leads page.' and 'Use a saved segment instead', 16px between that button and 'Target date', and 16-20px between the Target date input and 'Create draft and see the leads'. Page 2 (New campaign: review): give the Submit for drafting row 16-20px top margin below the Campaign details card and right-align it with the card edge or place it in a card footer. Inspect the CSS classes for both pages first, show me the exact rule changes, and wait for my approval before editing."
+- Summary: Inspection only, no code changed. Page 1's spacing was already added in T-272 (`.campaign-form` gap 16px, `.campaign-handoff` gap 12px) but the frontend image has not been rebuilt since, so a running page shows the old look; proposed rule changes for Page 1 (larger gaps) and Page 2 (`.campaign-review-actions`) are listed in the reply.
+- Status update (2026-12-04): Needs input (waiting for approval to edit).
+- Follow-up prompt: "[screenshot: Page 2, 'New campaign: review', the Submit for drafting button sits flush under the Campaign details card at the left] look at the button and input box". Answer: the screenshot confirms the Page 2 problem (and that the T-272 build is live); still waiting for approval of the proposed rules before editing.
+- Approved ("approce"). Applied: `.campaign-review-actions` (flex-end, 20px top margin) on the Page 2 action row; Page 1 handoff gap 16px and 4px extra above the submit button (20px). CSS and one class name only, so no test changes; tsc and ESLint clean; frontend image rebuilt and container recreated (db untouched).
+- Status update (2026-12-04): Completed.
+- Status: Completed
+- Follow-up prompt: "button should be on left". Changed `.campaign-review-actions` from `justify-content: flex-end` to `flex-start` (the 20px top margin stays); frontend image rebuilt.
+
+## T-274: Open the calendar when the date input is clicked, not only its icon (2026-12-04)
+
+- Prompt: "[screenshot: New campaign step 1, Target date field with the browser calendar icon at the right] in calender field where our we click in input box it should open claneder not only tapping on icon"
+- Summary: Added `openDatePicker()` in `lib/campaigns/campaigns.ts` (calls the input's `showPicker()`, ignores a browser without it or a NotAllowedError) and called it from the Target date input's click in `CampaignWizard.tsx`; test added. tsc, ESLint and 615 Vitest tests pass; frontend image rebuilt. Other date inputs (Outbox filters, Opt-outs) not changed.
+- Status update (2026-12-04): Completed.
+- Status: Completed
+
+## T-275: Restructure /review into campaign accordions with Ready, Approved and Cancelled sections (three gated steps) (2026-12-04)
+
+- Prompt: "Task: Restructure /review Page by Campaign Accordions (with Ready, Approved & Cancelled Sub-sections). Currently /review renders three flat status tables (READY, APPROVED, CANCELLED) across all campaigns mixed together with inconsistent column alignment. Three gated steps, stop after each. Step 1: inspect the review queue page and components, data shape (campaign_id, campaign_name, status, checks), whether all campaigns appear, how bulk selection (Select all clean, Approve selected) works, and why columns shift between READY (with a Select column) and APPROVED/CANCELLED; summarise and stop. Step 2: group by campaign into collapsible accordion cards with a header (name, chevron, count pills), default open for campaigns with Ready items, per-campaign Select all clean and Approve selected, Ready/Approved/Cancelled sub-sections with counts and empty handling, shared fixed column widths so Lead, Company, Checks and Open align, and clean card styling. Step 3: tsc, frontend tests updated, and confirm visually."
+- Summary: Step 1 done (inspection only, no code changed): the queue is `ReviewQueue.tsx` fed by `useReviewQueue` (one call, first 200 sequences); items already carry `campaign_id`, `campaign_name`, `status` and check counts, so grouping by campaign needs no backend change; the columns shift because only the Ready table has the Select column, and tables use auto layout with no shared widths.
+- Status update (2026-12-04): Needs input (waiting for approval to start Step 2).
+- Status: Needs input
+- Step 2 (approved with my defaults: per-campaign selection, no Campaign column, Needs attention and Generating kept): added `groupByCampaign()` and `CampaignGroup` to `lib/review/review.ts`; new `components/review/CampaignReviewCard.tsx` (collapsible card, count pills, Ready/Needs attention/Generating/Approved/Cancelled sub-sections, per-campaign Select all clean and Approve selected, shared `<colgroup>` with a fixed table layout); `ReviewQueue.tsx` rewritten around it (confirmation names the campaign); old status-table CSS in `globals.css` replaced with the card rules. Tests added in `ReviewQueue.test.tsx` and `review-queue-helpers.test.ts`. tsc and ESLint pass. The Vitest run and the image rebuild could NOT be done: the Mac disk is full (121 MiB free), which makes Docker fail with input/output errors, and Vitest cannot run natively. Tests unverified; frontend image not rebuilt.
+- Follow-up prompt: "now docker is runninh build image and run". After the user freed disk space and restarted Docker (all four containers had exited), the frontend test image built only with `--no-cache` (a cached layer had an empty package.json from the disk-full period); 622 Vitest tests pass; db started, api, worker and frontend rebuilt and running; frontend answers 200 on :3000 and api 200 on /health. Waiting for the user's review of /review.
+- Status: Needs input
+
+## T-276: Align /review styling and layout tokens with /campaigns (three gated steps) (2026-12-04)
+
+- Prompt: "Task: Align /review Page Styling & Layout Tokens with /campaigns. Keep the campaign-grouped accordions but match /campaigns. Three gated steps, stop after each. Step 1: inspect /campaigns (page container, header block, card surface, badges, tables) and compare with /review: outer wrapper (max-width, centering, padding), header card (surface, border, radius, shadow, padding around h1 and subtitle), status badge colours (Ready, Approved, Cancelled vs Awaiting review, Approved, Draft on /campaigns), inner table headers and accordion card tokens; list the exact rules to update or reuse and stop. Step 2: centred container like /campaigns; wrap the Review title and subtitle in the same white header card; colour-coded pills (Ready amber, Approved green, Cancelled muted); accordion cards and inner tables matching /campaigns with light table headers and uppercase muted column headers. Step 3: tsc, frontend tests, and confirm switching between Campaigns and Review looks identical."
+- Summary: Step 1 done (inspection only, no code changed): /campaigns uses the shared `ui-page` / `ui-page-header` / `ui-table-card` / `ui-data-table` classes inside the default 1200px-centred `.app-main`; /review differs by the `.app-main:has(> .review-queue-page)` full-width override, `fit-page`/`fit-scroll`, a bare h1 and p, plain neutral pills, and a `.review-table th` override. Proposed rule changes listed in the reply.
+- Status update (2026-12-04): Needs input (waiting for approval to start Step 2).
+- Step 2 (approved): removed the `.app-main:has(> .review-queue-page)` full-width override and the `fit-page`/`fit-scroll` scroller, so /review scrolls in the shared 1200px-centred area like /campaigns; `ReviewQueue.tsx` now uses `ui-page` with a `card ui-page-header` (`ui-page-title`, `ui-page-subtitle`, the campaign back link as a header button); `CampaignReviewCard.tsx` uses `card review-campaign` and `data-table ui-data-table` tables (the custom `.review-table th` override is gone, so headers are the light uppercase muted ones), and count pills use `badge-warn` (Ready, Generating), `badge-ok` (Approved) and `badge-danger` (Cancelled, Needs attention), with a grey badge for a count of 0. Tests updated (page shell, pill colours) and the flaky import-mapping dropdown test now waits for both calls. tsc, ESLint and 623 Vitest tests pass (two full runs); frontend image rebuilt and running (200 on :3000). Waiting for the user's review.
+- Status: Needs input
+
+## T-271: Truncate all data except users (2026-12-04)
+
+- Prompt: "truncate all the data except users"
+- Summary: Truncated all lead, import, campaign, outreach, mail and queue tables in the local Docker database. Kept `users`, `sessions`, `alembic_version`, config/seed tables and the append-only `audit_log` (the DB trigger forbids TRUNCATE).
+- Status update (2026-12-04): Completed.
+- Status: Completed
+
+
+## T-277: Editable AI instruction + AI assist on Structures AI-written sections, compact number inputs (three gated steps) (2026-12-04)
+- Prompt: Add editable "Instruction to the AI" with Voice-and-profiles-style AI assist bar to AI-written sections on the Structures page, and compact Minimum/Maximum words and Character limit inputs. Step 1: inspect components, API, CSS modules; stop for approval.
+- Status: In progress
+
+## T-278: Scoped AI assist with input guardrails on Structures AI sections + layout alignment fixes (three gated steps) (2026-12-04)
+- Prompt: Per-field AI assist (full-stack, strict guardrails rejecting off-topic/injection input) on every AI-written Structures section; full-width instruction textarea; clean Character limit + optional row. Step 1: inspect and stop for approval.
+- Status: In progress
+
+## T-279: Move Edit/Save to Structures card footer and make each section a collapsible row (three gated steps) (2026-12-04)
+- Prompt: Move Edit/Save to the bottom of the email structure card; convert each section into a collapsed-by-default accordion row (heading, type badge, preview, length pill, chevron). Step 1: inspect and stop for approval.
+- Status: In progress
+
+## T-280: Remove "next week" from default call-to-action; polish expanded Structures section editor (two gated steps) (2026-12-04)
+- Prompt: Change default CTA copy to "Would a 15-minute call be useful?" everywhere it is defined; polish expanded section body (tinted drawer, label + AI assist header row, crisp textarea, tight controls row, cleaner chevron). Step 1: inspect and stop for approval.
+- Status: In progress
+
+## T-281: "Active Campaign" column and active-campaign / cooling-period row highlighting on All Leads and Assigned Leads (three gated steps) (2026-12-04)
+- Prompt: Add an Active Campaign column (campaign name + target_date, Cooling period badge, both stacked) and row highlighting (blue/teal for active campaign, amber for cooling period) to All Leads and Assigned Leads, with backend tracking via core.clock.now() and no N+1. Step 1: inspect backend and frontend, summarize needed changes, stop for approval.
+- Status: In progress
+- Summary: Step 2 done (awaiting review): backend search rows now carry active campaign and cooling-period fields; ResultsTable (All Leads and Assigned) has the Active Campaign column and row highlights. Tests are Step 3.
+- Status update: Needs input (2026-12-04)
+
+## T-282: Rebuild Docker images and get the stack running (2026-12-04)
+
+Prompt: "build image docker start working"
+
+Status: In progress
+
+## T-283: "Approve all ready" button on Campaign detail page (three gated steps) (2026-12-04)
+
+Prompt: "Task: Add Approve All (Except Rejected/Cancelled) button on Campaign Detail Page. Campaign detail (/campaigns/[id]) Leads table lists Ready and Generating sequences; add a bulk action approving all Ready lead sequences in the campaign, skipping manually rejected/cancelled ones. Step 1: inspect campaign detail page and approval endpoints, summarize, stop for approval. Step 2: implement backend bulk approve (approved_count, skipped_count, audit, core.clock.now()) and frontend Approve all ready button (enabled when readyLeads.length > 0). Step 3: backend tests, frontend tsc and tests."
+
+Status: Needs input
+- Summary: Step 1 done (read-only): inspected CampaignDetail.tsx, review.py bulk_approve and review_api.py; no campaign-level bulk endpoint exists, only POST /sequences/bulk-approve with explicit ids (max 200). Awaiting approval for Step 2.
+- Status update: Needs input (2026-12-04)
+
+Follow-up prompt: "APPROCED" (approval of Step 1 proposal; proceed with Step 2). Status: In progress
+- Summary (Step 2): added POST /campaigns/{id}/approve-ready (review.approve_ready_in_campaign reusing bulk_approve rules), ready_count on the campaign leads response, regenerated openapi and client, and an "Approve all ready" button in the Leads card header. Tests and docs are Step 3. tsc is clean.
+- Status update: Needs input (2026-12-04)
+
+Follow-up prompt: "[screenshot of Leads card without the Approve all ready button] fix frontend issue in this image". Status: In progress
+- Summary: Button was missing only because the api/frontend images were stale; rebuilt and restarted api, worker and frontend.
+- Status update: Completed (2026-12-04)
+
+Follow-up prompt: "i am saying issue in aligment issue 2leads and approve all ready(2) button". Status: In progress
+- Summary: Fixed vertical alignment of the lead count and Approve all ready button (new .campaign-card-head-actions class, align-items center); rebuilt frontend.
+- Status update: Completed (2026-12-04)
+
+## T-284: Unify Quarantine tab empty/populated table states and fix card height (three gated steps) (2026-12-04)
+
+Prompt: "Task: Unify Quarantine Tab Empty/Populated Table States and Fix Card Height. Import > Quarantine tab: with 0 matching rows the table card, headers and pagination disappear; with rows the white card has excess whitespace. Step 1: inspect component and CSS, summarize, stop. Step 2: always render card, headers, pagination (empty row centered in td colSpan 5, Showing 0-0 of 0, buttons disabled); remove oversized min-height. Step 3: tsc, tests, visual check."
+
+Status: Needs input
+- Summary (Step 1): read-only inspection of QuarantineScreen.tsx and globals.css; found the conditional split and the flex rule that stretches the card. Awaiting approval for Step 2.
+- Status update: Needs input (2026-12-04)
+
+Follow-up prompt: "approved" (Step 2 of T-284). Status: In progress
+- Summary (Step 2): Quarantine card, headers and pager always render once loaded; empty message is a centred colSpan=5 row; card no longer stretches (fit-scroll-snug). Tests are Step 3. tsc clean, frontend rebuilt.
+- Status update: Needs input (2026-12-04)

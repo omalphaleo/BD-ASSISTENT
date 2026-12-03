@@ -21,7 +21,7 @@ import uuid
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Final
 from zoneinfo import ZoneInfo
 
@@ -39,6 +39,9 @@ from app.outreach.models import Mailbox, OutreachMessage, OutreachMessageStatus
 from app.outreach.settings import read_default_timezone, read_sending_limits
 
 # Reasons a lead is skipped at start (machine-readable, shown by the start result and A8).
+# The first email waits this long after Start so a rep can still pause or spot a mistake; it is
+# still held by the normal sending window if that time falls outside it.
+FIRST_EMAIL_DELAY: Final = timedelta(minutes=5)
 SKIP_INELIGIBLE: Final = "ineligible"
 SKIP_NO_USABLE_EMAIL: Final = "no_usable_email"
 SKIP_INCOMPLETE_SEQUENCE: Final = "incomplete_sequence"
@@ -130,9 +133,10 @@ def idempotency_key(draft_id: uuid.UUID) -> str:
 def _provisional_planned_for(
     step: EmailStructureStep, start: datetime, zone: ZoneInfo, window_start_text: str
 ) -> datetime:
-    """Step 1 is planned for the start; follow-ups at +3 and +7 calendar days (weekend -> Mon)."""
+    """Step 1 is planned 5 minutes after the start; follow-ups at +3 and +7 calendar days
+    (weekend -> Mon)."""
     if step is EmailStructureStep.FIRST_EMAIL:
-        return start
+        return start + FIRST_EMAIL_DELAY
     return follow_up_due(
         start, FOLLOW_UP_STEP_NUMBER[step], zone, parse_window_time(window_start_text)
     )

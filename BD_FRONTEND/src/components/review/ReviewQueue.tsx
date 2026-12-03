@@ -1,18 +1,21 @@
 "use client";
 
 /**
- * The review queue (task M4-B5): drafted sequences grouped Ready, Needs attention, Generating,
- * Approved and Rejected, with bulk approval for the clean ones.
+ * The review queue (tasks M4-B5 and T-275): drafted sequences grouped by campaign in collapsible
+ * cards, each split into Ready, Needs attention, Generating, Approved and Cancelled, with bulk
+ * approval of a campaign's clean Ready sequences.
  *
- * Needed so a rep sees every sequence waiting for them at a glance and can approve the clean ones
- * together, but only after seeing the list (D-091): ticking rows and pressing "Approve selected"
- * first shows exactly which sequences will be approved and asks for confirmation. Only Ready rows
- * with no warning and no failed check get a checkbox; the server re-checks every sequence and
- * says which it left out. Managers and admins see the queue read-only. Holds no rule.
+ * Needed so a rep sees every sequence waiting for them campaign by campaign and can approve the
+ * clean ones together, but only after seeing the list (D-091): ticking rows and pressing
+ * "Approve selected" in a campaign first shows exactly which of its sequences will be approved
+ * and asks for confirmation. Only Ready rows with no warning and no failed check get a checkbox;
+ * the server re-checks every sequence and says which it left out. Managers and admins see the
+ * queue read-only. Holds no rule.
  */
 import Link from "next/link";
 import { useState } from "react";
 
+import CampaignReviewCard from "@/components/review/CampaignReviewCard";
 import { useCurrentUser } from "@/lib/auth-context";
 import {
   bulkApproveSequencesBulkApprovePost,
@@ -21,9 +24,9 @@ import {
 } from "@/lib/review/api";
 import {
   describeReviewFailure,
-  groupSequences,
-  isCleanReady,
+  groupByCampaign,
   skipLabel,
+  type CampaignGroup,
 } from "@/lib/review/review";
 import { useReviewQueue } from "@/lib/review/use-review";
 
@@ -32,21 +35,40 @@ export default function ReviewQueue({ campaignId }: Readonly<{ campaignId?: stri
   const isRep = useCurrentUser().role === "rep";
   const { items, total, error, loading, reload } = useReviewQueue(campaignId);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
-  const [confirming, setConfirming] = useState(false);
+  // The campaign whose ticked rows are waiting for confirmation (one campaign at a time).
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [result, setResult] = useState<BulkApproveResponse | null>(null);
 
   const byId = new Map(items.map((item) => [item.id, item]));
-  const clean = items.filter(isCleanReady);
-  const chosen = [...selected].map((id) => byId.get(id)).filter((i): i is SequenceSummary => !!i);
+  const campaigns = groupByCampaign(items);
+  const confirming = campaigns.find((campaign) => campaign.campaignId === confirmingId);
+  // The ticked clean Ready rows of the campaign being confirmed: exactly what will be sent.
+  const chosen: SequenceSummary[] = confirming
+    ? confirming.cleanReady.filter((item) => selected.has(item.id))
+    : [];
 
   function toggle(id: string) {
-    setConfirming(false);
+    setConfirmingId(null);
     setSelected((current) => {
       const next = new Set(current);
       if (next.has(id)) next.delete(id);
       else next.add(id);
+      return next;
+    });
+  }
+
+  /** Ticks all clean rows of one campaign, or unticks them when they are all ticked. */
+  function toggleAllClean(campaign: CampaignGroup) {
+    setConfirmingId(null);
+    setSelected((current) => {
+      const next = new Set(current);
+      const allTicked = campaign.cleanReady.every((item) => current.has(item.id));
+      for (const item of campaign.cleanReady) {
+        if (allTicked) next.delete(item.id);
+        else next.add(item.id);
+      }
       return next;
     });
   }
@@ -61,7 +83,7 @@ export default function ReviewQueue({ campaignId }: Readonly<{ campaignId?: stri
       if (answer.data) {
         setResult(answer.data);
         setSelected(new Set());
-        setConfirming(false);
+        setConfirmingId(null);
         reload();
       } else {
         setFailure(describeReviewFailure(answer.response?.status, answer.error));
@@ -74,14 +96,14 @@ export default function ReviewQueue({ campaignId }: Readonly<{ campaignId?: stri
 
   if (loading) {
     return (
-      <section className="fit-page review-queue-page">
+      <section className="ui-page review-queue-page">
         <p aria-live="polite">Loading…</p>
       </section>
     );
   }
   if (error) {
     return (
-      <section className="fit-page review-queue-page">
+      <section className="ui-page review-queue-page">
         <p className="notice notice-error" role="alert">
           {error}
         </p>
@@ -89,20 +111,26 @@ export default function ReviewQueue({ campaignId }: Readonly<{ campaignId?: stri
     );
   }
 
-  const groups = groupSequences(items);
+  // Same page shell as /campaigns (T-276): `ui-page` with a white `card ui-page-header` on top.
   return (
-    <section className="fit-page review-queue-page">
-      <h1>Review</h1>
-      <p>
-        {total === 0
-          ? "Nothing to review yet. Drafted sequences appear here once a campaign finishes writing."
-          : `${total} sequence${total === 1 ? "" : "s"}${campaignId ? " in this campaign" : ""}. Open one to read, edit and approve it.`}
-      </p>
-      {campaignId && (
-        <p>
-          <Link href={`/campaigns/${campaignId}`}>Back to the campaign</Link>
-        </p>
-      )}
+    <section className="ui-page review-queue-page">
+      <header className="card ui-page-header">
+        <div className="ui-page-header-info">
+          <h1 className="ui-page-title">Review</h1>
+          <p className="ui-page-subtitle">
+            {total === 0
+              ? "Nothing to review yet. Drafted sequences appear here once a campaign finishes writing."
+              : `${total} sequence${total === 1 ? "" : "s"}${campaignId ? " in this campaign" : ""}. Open one to read, edit and approve it.`}
+          </p>
+        </div>
+        {campaignId && (
+          <div className="ui-page-header-actions">
+            <Link className="button button-secondary" href={`/campaigns/${campaignId}`}>
+              Back to the campaign
+            </Link>
+          </div>
+        )}
+      </header>
 
       {result && (
         <div className="notice notice-info" role="status">
@@ -127,32 +155,12 @@ export default function ReviewQueue({ campaignId }: Readonly<{ campaignId?: stri
         </p>
       )}
 
-      {isRep && clean.length > 0 && (
-        <div className="row-actions">
-          <button
-            className="button button-secondary"
-            type="button"
-            onClick={() => {
-              setConfirming(false);
-              setSelected(selected.size === clean.length ? new Set() : new Set(clean.map((i) => i.id)));
-            }}
-          >
-            {selected.size === clean.length ? "Clear selection" : `Select all ${clean.length} clean`}
-          </button>
-          <button
-            className="button"
-            type="button"
-            disabled={busy || chosen.length === 0}
-            onClick={() => setConfirming(true)}
-          >
-            Approve selected ({chosen.length})
-          </button>
-        </div>
-      )}
-
       {confirming && chosen.length > 0 && (
         <div className="notice notice-info" role="group" aria-label="Confirm bulk approval">
-          <p>These {chosen.length} sequences have no warnings and no failed checks. Approve them?</p>
+          <p>
+            These {chosen.length} sequences of {confirming.campaignName} have no warnings and no
+            failed checks. Approve them?
+          </p>
           <ul>
             {chosen.map((item) => (
               <li key={item.id}>
@@ -169,7 +177,7 @@ export default function ReviewQueue({ campaignId }: Readonly<{ campaignId?: stri
               className="button button-secondary"
               type="button"
               disabled={busy}
-              onClick={() => setConfirming(false)}
+              onClick={() => setConfirmingId(null)}
             >
               Cancel
             </button>
@@ -177,57 +185,25 @@ export default function ReviewQueue({ campaignId }: Readonly<{ campaignId?: stri
         </div>
       )}
 
-      <div className="fit-scroll">
-        {groups.map((group) => (
-          <section key={group.status} aria-label={group.label}>
-            <h2>
-              {group.label} ({group.items.length})
-            </h2>
-            <table className="data-table">
-              <caption className="visually-hidden">{group.label} sequences</caption>
-              <thead>
-                <tr>
-                  {isRep && group.status === "ready" && <th scope="col">Select</th>}
-                  <th scope="col">Lead</th>
-                  <th scope="col">Company</th>
-                  <th scope="col">Campaign</th>
-                  <th scope="col">Checks</th>
-                  <th scope="col" />
-                </tr>
-              </thead>
-              <tbody>
-                {group.items.map((item) => (
-                  <tr key={item.id}>
-                    {isRep && group.status === "ready" && (
-                      <td>
-                        {isCleanReady(item) ? (
-                          <input
-                            type="checkbox"
-                            aria-label={`Select ${item.lead_name}`}
-                            checked={selected.has(item.id)}
-                            onChange={() => toggle(item.id)}
-                          />
-                        ) : null}
-                      </td>
-                    )}
-                    <td>{item.lead_name}</td>
-                    <td>{item.company_name ?? "—"}</td>
-                    <td>{item.campaign_name}</td>
-                    <td>
-                      {item.failure_count > 0
-                        ? `${item.failure_count} failed`
-                        : item.warning_count > 0
-                          ? `${item.warning_count} warning${item.warning_count === 1 ? "" : "s"}`
-                          : "Clean"}
-                    </td>
-                    <td>
-                      <Link href={`/review/${item.id}`}>Open</Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
+      <div className="review-campaign-list">
+        {campaigns.map((campaign, index) => (
+          <CampaignReviewCard
+            key={campaign.campaignId}
+            campaign={campaign}
+            isRep={isRep}
+            selected={selected}
+            // Open where there is work (Ready sequences); when none has, open the first one so
+            // the page never looks empty. A single-campaign view (?campaign=) is always open.
+            defaultOpen={
+              Boolean(campaignId) ||
+              campaign.hasReady ||
+              (index === 0 && !campaigns.some((other) => other.hasReady))
+            }
+            busy={busy}
+            onToggle={toggle}
+            onToggleAllClean={toggleAllClean}
+            onApprove={(target) => setConfirmingId(target.campaignId)}
+          />
         ))}
       </div>
     </section>

@@ -79,6 +79,8 @@ export default function SearchScreen() {
   const options = useFilterOptions();
   const [draft, setDraft] = useState<FilterSet>(EMPTY_FILTERS);
   const [applied, setApplied] = useState<FilterSet>(EMPTY_FILTERS);
+  // True when any filter is applied; picks the hint under the empty-result message.
+  const filtersActive = JSON.stringify(applied) !== JSON.stringify(EMPTY_FILTERS);
   const [sort, setSort] = useState<{ field: SortField; direction: SortDirection }>({
     field: "name",
     direction: "asc",
@@ -453,15 +455,10 @@ export default function SearchScreen() {
               Loading…
             </p>
           )}
-          {!loading && data && rows.length === 0 && (
-            <p className={styles.state}>
-              {showingAssigned
-                ? "No assigned leads match these filters."
-                : "No leads match these filters."}
-            </p>
-          )}
 
-          {rows.length > 0 && (
+          {/* Toolbar, table and pager are always shown once a result exists, so an empty result
+              has the same card, header row and footer as a full one (T-270). */}
+          {data && (
             <>
               <SelectionBar
                 selection={selection}
@@ -492,6 +489,22 @@ export default function SearchScreen() {
               )}
               <ResultsTable
                 rows={rows}
+                empty={
+                  loading ? null : ( // the "Loading…" line above already covers this moment
+                    <div className={styles.emptyBody}>
+                      <p className={styles.emptyTitle}>
+                        {showingAssigned
+                          ? "No assigned leads match these filters."
+                          : "No leads match these filters."}
+                      </p>
+                      <p className={styles.emptyHint}>
+                        {filtersActive
+                          ? "Try removing a filter or widening your search."
+                          : "There are no leads yet. Import a lead file and they will show up here."}
+                      </p>
+                    </div>
+                  )
+                }
                 selection={selection}
                 sort={sort.field}
                 direction={sort.direction}

@@ -116,7 +116,7 @@ def test_draft_sequence_reports_the_guidance_that_applied(db_session: Session) -
 
     sequence = _engine().draft_sequence(db_session, REQUEST)
 
-    assert sequence.guidance.voice_tone == "clear, practical, peer-to-peer"
+    assert sequence.guidance.voice_tone == "Clear, practical, peer-to-peer."
     assert sequence.guidance.size_profile == "Mid-market"
     assert sequence.guidance.industry_profile == "Manufacturing"
 

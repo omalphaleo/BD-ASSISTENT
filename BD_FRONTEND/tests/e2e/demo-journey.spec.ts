@@ -78,10 +78,10 @@ test.describe("M3 demo journey", () => {
     await expect(page.getByRole("heading", { name: "Preview and estimate" })).toBeVisible();
     await page.getByRole("button", { name: "Start import" }).click();
     await expect(page.getByRole("heading", { name: "Import progress" })).toBeVisible();
-    await page.getByRole("link", { name: "View the full report" }).click({
+    // The report replaces the progress card by itself when the worker finishes (T-271).
+    await expect(page.getByRole("heading", { name: "Import report", level: 2 })).toBeVisible({
       timeout: IMPORT_TIMEOUT_MS,
     });
-    await expect(page.getByRole("heading", { name: "Import report", level: 2 })).toBeVisible();
 
     // 2. Search and filter: the unique job title finds only the first lead.
     await page.goto("/leads");
