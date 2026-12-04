@@ -118,6 +118,10 @@ class CampaignLeadResponse(BaseModel):
     # None for an excluded lead and for a draft campaign (no sequence exists yet).
     sequence_id: uuid.UUID | None
     sequence_status: SequenceStatus | None
+    # Draft checks that ended in a warning or a failure; 0 when there is no sequence yet. Lets the
+    # screen mark a Ready lead that "Approve all" will skip because it needs a human look (D-091).
+    warning_count: int = 0
+    failure_count: int = 0
 
 
 class CampaignLeadListResponse(BaseModel):

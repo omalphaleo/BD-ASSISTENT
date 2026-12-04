@@ -1,4 +1,4 @@
-"""Tests for the AI section assistant and POST /content/ai-assist-section (M4, FIELD_ASSIST@4).
+"""Tests for the AI section assistant and POST /content/ai-assist-section (M4, FIELD_ASSIST@5).
 
 Needed because the endpoint decides who may use it (admins only), what the model is allowed to
 see (no contact details), that one call writes exactly the ticked fields and nothing else, what
@@ -262,7 +262,7 @@ def test_bad_requests_are_422(db_session: Session, app: FastAPI, change: dict[st
 
 @pytest.mark.parametrize(
     "instruction",
-    ["dgejoirhhej", "hello", "Hi there", "asdf qwrtp", "make it better", "aaaaaa bbbbbb"],
+    ["hello", "Hi there", "asdf qwrtp", "make it better", "aaaaaa bbbbbb"],
 )
 def test_unclear_instruction_is_declined_without_calling_the_ai(
     db_session: Session, app: FastAPI, instruction: str
@@ -281,14 +281,35 @@ def test_unclear_instruction_is_declined_without_calling_the_ai(
 
 @pytest.mark.parametrize(
     "instruction",
-    ["Focus on slow month-end close", "friendly tone for retailers", "mention ERP integration"],
+    [
+        "Focus on slow month-end close",
+        "friendly tone for retailers",
+        "mention ERP integration",
+        "make it 3 sentences",
+    ],
 )
 def test_clear_instruction_passes_the_check(instruction: str) -> None:
-    """A real wish with at least two meaningful words is accepted."""
+    """A real wish with at least one meaningful word (even a short edit) is accepted locally."""
     check_instruction(instruction)
 
 
-# --- Structure section instructions and guardrails (T-278, FIELD_ASSIST@4) ---
+def test_model_unclear_sentinel_becomes_the_unclear_message(
+    db_session: Session, app: FastAPI
+) -> None:
+    """The model answers __UNCLEAR__ for a vague wish: 400 with the unclear message, no box text."""
+    provider = FakeProvider([{"pain_points": "__UNCLEAR__"}])
+    _use_provider(app, provider)
+    client = _admin_client(db_session, app)
+
+    # A lone real-looking word passes the local check, so the model is asked and refuses.
+    response = client.post(URL, json={**BODY, "instruction": "dgejoirhhej"})
+    assert len(provider.calls) == 1
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == UNCLEAR_INSTRUCTION_MESSAGE
+
+
+# --- Structure section instructions and guardrails (T-278, FIELD_ASSIST@5) ---
 
 STRUCTURE_BODY: dict[str, Any] = {
     "section": "structure_instruction",

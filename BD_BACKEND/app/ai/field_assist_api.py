@@ -1,4 +1,4 @@
-"""POST /content/ai-assist-section: AI help for the voice and profile cards (M4, FIELD_ASSIST@4).
+"""POST /content/ai-assist-section: AI help for the voice and profile cards (M4, FIELD_ASSIST@5).
 
 Needed so an admin can ask the AI to write the ticked boxes of the voice or one profile from one
 instruction. Lives in app/ai (not in content/config_api.py) because content sits below ai and may

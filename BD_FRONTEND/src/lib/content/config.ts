@@ -37,7 +37,7 @@ export const STEP_LABELS: Record<EmailStructureStep, string> = {
 
 /** Readable names for who writes a section (D-084). */
 export const KIND_LABELS: Record<SectionResponse["kind"], string> = {
-  fixed: "Fixed (inserted by the app)",
+  fixed: "Default",
   ai: "AI-written",
 };
 

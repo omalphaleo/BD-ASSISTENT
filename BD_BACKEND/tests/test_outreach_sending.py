@@ -14,18 +14,22 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from factories.compliance import make_opt_out
-from factories.outreach import freeze_clock_at, make_counted_message, make_startable_campaign
+from factories.outreach import (
+    freeze_clock_at,
+    make_counted_message,
+    make_startable_campaign,
+    start_campaign_at,
+)
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.campaigns.models import Campaign, CampaignStatus, EmailDraft
 from app.content.models import EmailStructureStep
 from app.core import clock
-from app.core.models import Setting, User
+from app.core.models import Setting
 from app.leads.models import Person, PersonEmail, Touch, TouchDirection
 from app.mail.models import OutboxMessage
 from app.notifications.models import Notification, NotificationType
-from app.outreach import campaign_control as control
 from app.outreach import sending
 from app.outreach.contracts import SendOutcome
 from app.outreach.models import Mailbox, OutreachMessage, OutreachMessageStatus, SendAttempt
@@ -57,7 +61,7 @@ def _scheduled(db: Session) -> tuple[Campaign, dict[EmailStructureStep, Outreach
     """A running one-lead campaign whose first email the tick has scheduled, at WEDNESDAY_10."""
     freeze_clock_at(WEDNESDAY_10)
     campaign = make_startable_campaign(db)
-    control.start_campaign(db, db.get(User, campaign.owner_id), campaign.id)
+    start_campaign_at(db, campaign, WEDNESDAY_10)  # first email is planned 5 minutes after Start
     scheduler_tick(db)
     return campaign, _by_step(db, campaign)
 
@@ -317,9 +321,9 @@ def test_a_failed_send_is_retried_after_30_minutes_4_hours_and_20_hours_then_fai
     assert (first.status, first.attempts) == (Status.FAILED, 4)
     assert _copies(db_session) == 0
     attempts = db_session.scalars(
-        select(SendAttempt).where(SendAttempt.message_id == first.id).order_by(
-            SendAttempt.attempt_number
-        )
+        select(SendAttempt)
+        .where(SendAttempt.message_id == first.id)
+        .order_by(SendAttempt.attempt_number)
     ).all()
     assert [a.error_class for a in attempts] == ["RuntimeError"] * 4  # class only, no text
     assert {rows[SECOND].status, rows[THIRD].status} == {Status.CANCELLED}

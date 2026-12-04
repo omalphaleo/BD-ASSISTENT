@@ -109,15 +109,15 @@ def test_every_blocking_reason_is_listed_in_check_9(db_session: Session) -> None
     assert "opted_out" in outcome.message and "qualified_or_handed_off" in outcome.message
 
 
-def test_unverified_email_is_only_a_warning_in_check_9(db_session: Session) -> None:
-    """An eligible lead whose only address is unverified gets a Warning, not a Fail (D-042)."""
+def test_unverified_email_does_not_affect_check_9(db_session: Session) -> None:
+    """Only-unverified address: check 9 passes with no Warning and no Fail (T-296)."""
     person = make_person(db_session)
     make_person_email(db_session, person=person, verification_status="unverified")
 
     outcome = check_opt_out_and_eligibility(db_session, person.id)
 
-    assert outcome.status == CheckStatus.WARNING
-    assert "unverified_email" in outcome.message
+    assert outcome.status == CheckStatus.PASSED
+    assert outcome.message == ""
 
 
 def test_missing_person_fails_check_9(db_session: Session) -> None:

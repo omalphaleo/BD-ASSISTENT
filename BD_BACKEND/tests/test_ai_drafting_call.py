@@ -178,7 +178,7 @@ def test_the_call_uses_the_agreed_prompt_model_temperature_and_payload() -> None
     assert call.temperature == DRAFT_TEMPERATURE
     assert call.response_schema == build_response_schema(STRUCTURES)
     assert len(sections) == 3
-    assert (PROMPT_ID, PROMPT_VERSION) == ("EMAIL_DRAFT_SEQUENCE", 2)
+    assert (PROMPT_ID, PROMPT_VERSION) == ("EMAIL_DRAFT_SEQUENCE", 4)
 
 
 def test_the_system_prompt_names_the_rules_that_protect_the_fixed_text() -> None:
@@ -187,6 +187,15 @@ def test_the_system_prompt_names_the_rules_that_protect_the_fixed_text() -> None
     assert "added by the app" in SYSTEM_PROMPT
     assert "Never invent numbers" in SYSTEM_PROMPT
     assert "{" not in SYSTEM_PROMPT.replace("{name}", "")
+
+
+def test_the_system_prompt_forbids_greetings_and_sign_offs_in_every_ai_section() -> None:
+    """EMAIL_DRAFT_SEQUENCE@4 names Hey/Hi <Name>, and forbids sign-offs in every AI section."""
+    for term in ("opening", "relevance", "proof point", "body", "close"):
+        assert term in SYSTEM_PROMPT
+    for greeting in ('"Hi"', '"Hello"', '"Dear"', '"Hey"', '"Hi <Name>,"'):
+        assert greeting in SYSTEM_PROMPT
+    assert "sign-off or signature" in SYSTEM_PROMPT
 
 
 @pytest.mark.parametrize("bad_text", ["not json at all", "[]", json.dumps({"first_email": {}})])

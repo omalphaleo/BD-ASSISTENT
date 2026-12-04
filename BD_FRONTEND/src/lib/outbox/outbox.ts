@@ -49,6 +49,38 @@ export const STATUS_OPTIONS = Object.keys(
 ) as OutreachMessageStatus[];
 export const STEP_OPTIONS = Object.keys(STEP_LABELS) as EmailStructureStep[];
 
+/** Statuses that still have work ahead; auto-refresh stops when none is left. */
+const PENDING_STATUSES: readonly string[] = [
+  "planned",
+  "scheduled",
+  "sending",
+  "deferred",
+  "held",
+];
+
+/** True while a message in this status can still change. */
+export function isPendingStatus(status: string): boolean {
+  return PENDING_STATUSES.includes(status);
+}
+
+/**
+ * The status to show for one step cell.
+ *
+ * A first email that is queued (planned or scheduled) and already due is on its way out, so it
+ * reads "sending"; follow-ups and waiting (deferred, held) cells keep the server's status.
+ * Display only: the server's status is unchanged.
+ */
+export function displayStepStatus(
+  step: EmailStructureStep,
+  cell: Readonly<{ status: string; when?: string | null }>,
+  nowMs: number = Date.now(),
+): string {
+  if (step !== "first_email") return cell.status;
+  if (cell.status !== "planned" && cell.status !== "scheduled") return cell.status;
+  const due = cell.when ? Date.parse(cell.when) : Number.NaN;
+  return Number.isNaN(due) || due <= nowMs ? "sending" : cell.status;
+}
+
 /** The label of a status, or the raw value if this build does not know it. */
 export function statusLabel(status: string): string {
   return STATUS_LABELS[status as OutreachMessageStatus] ?? status;

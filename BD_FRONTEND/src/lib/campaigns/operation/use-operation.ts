@@ -71,7 +71,9 @@ export function useCampaignOperation({
           created_messages: number;
           skipped: Record<string, number>;
         };
-        return `Sending started: ${result.planned_leads} leads planned, ${result.created_messages} emails queued. ${describeSkipped(result.skipped)}`.trim();
+        // One first email per planned lead; every other queued email is a follow-up.
+        const followUps = Math.max(0, result.created_messages - result.planned_leads);
+        return `Sending started: ${result.planned_leads} leads sending, ${followUps} follow-ups planned. ${describeSkipped(result.skipped)}`.trim();
       },
     );
   }

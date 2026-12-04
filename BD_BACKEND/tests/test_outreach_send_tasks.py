@@ -17,14 +17,12 @@ from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from factories.outreach import freeze_clock_at, make_startable_campaign
+from factories.outreach import freeze_clock_at, make_startable_campaign, start_campaign_at
 from procrastinate.exceptions import AlreadyEnqueued
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core import clock
-from app.core.models import User
-from app.outreach import campaign_control as control
 from app.outreach import tasks
 from app.outreach.models import OutreachMessage, OutreachMessageStatus
 from app.outreach.scheduler import scheduler_tick
@@ -112,7 +110,7 @@ def test_only_due_scheduled_rows_are_queued_once_each(
     """A scheduled row due now is queued; planned rows and a future retry slot are not."""
     freeze_clock_at(WEDNESDAY_10)
     campaign = make_startable_campaign(db_session)
-    control.start_campaign(db_session, db_session.get(User, campaign.owner_id), campaign.id)
+    start_campaign_at(db_session, campaign, WEDNESDAY_10)  # first email planned 5 min after Start
     scheduler_tick(db_session)
     rows = list(
         db_session.scalars(
@@ -143,7 +141,7 @@ def test_a_row_that_already_has_a_waiting_job_is_skipped(
     """The queueing lock refuses a second waiting job; the wrapper counts and carries on."""
     freeze_clock_at(WEDNESDAY_10)
     campaign = make_startable_campaign(db_session)
-    control.start_campaign(db_session, db_session.get(User, campaign.owner_id), campaign.id)
+    start_campaign_at(db_session, campaign, WEDNESDAY_10)  # first email planned 5 min after Start
     scheduler_tick(db_session)
     row = db_session.scalars(
         select(OutreachMessage).where(

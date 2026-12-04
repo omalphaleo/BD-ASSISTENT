@@ -14,14 +14,14 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data # Persist database data across container restarts
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: 5s    #Runs the health check every 5 seconds.
-      timeout: 3s     # If the health check doesn't respond within 3 seconds, it is considered failed.
-      retries: 10     # After 10 consecutive failures, Docker marks the container as unhealthy.
+      test: [ "CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}" ]
+      interval: 5s #Runs the health check every 5 seconds.
+      timeout: 3s # If the health check doesn't respond within 3 seconds, it is considered failed.
+      retries: 10 # After 10 consecutive failures, Docker marks the container as unhealthy.
 
   api:
     build:
-      context: ./BD_BACKEND
+      context: ./BD_BACKEND3
       args:
         INSTALL_DEV: "true" # Install dev dependencies for local development (e.g. alembic, procrastinate)
     image: alphaleo-bd-backend
@@ -41,7 +41,6 @@ services:
     depends_on:
       db:
         condition: service_healthy # Wait for the database to be healthy before starting the API
-
 
   worker:
     image: alphaleo-bd-backend
@@ -63,8 +62,9 @@ services:
       api:
         condition: service_started # api builds the image and runs migrations first
 
-  frontend: # Dockerfile verified (B1); compose profile verified (B5)
-    profiles: ["frontend"]
+  frontend:
+    # Dockerfile verified (B1); compose profile verified (B5)
+    profiles: [ "frontend" ]
     build:
       context: ./BD_FRONTEND
       args:

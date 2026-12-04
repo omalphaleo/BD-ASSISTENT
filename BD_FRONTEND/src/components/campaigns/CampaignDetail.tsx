@@ -12,7 +12,7 @@ import EstimateCard from "@/components/campaigns/operation/EstimateCard";
 import OperationPanel from "@/components/campaigns/operation/OperationPanel";
 import { useCurrentUser } from "@/lib/auth-context";
 import {
-  approveReadyCampaignsCampaignIdApproveReadyPost,
+  bulkApproveSequencesBulkApprovePost,
   retryCampaignCampaignsCampaignIdRetryPost,
   submitCampaignCampaignsCampaignIdSubmitPost,
 } from "@/lib/campaigns/api";
@@ -21,7 +21,12 @@ import {
   describeApproveReady,
   describeCampaignFailure,
   hasUnfinishedLead,
+  filterLeadsByStatus,
   LEAD_PAGE_SIZE,
+  LEAD_STATUS_FILTERS,
+  selectableReadyIds,
+  type LeadStatusFilter,
+  leadNeedsAttention,
   leadProgressBadgeClass,
   leadProgressLabel,
   statusLabel,
@@ -41,6 +46,8 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
   const { campaign, leads, error, loading, offset, setOffset, reload } = useCampaign(campaignId);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<LeadStatusFilter>("all");
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const op = useCampaignOperation({ campaignId, onChanged: reload });
 
   async function act(
@@ -66,16 +73,24 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
     setBusy(false);
   }
 
-  /** Approves every Ready sequence on the server; rejected and other ones stay as they are. */
-  async function approveAllReady() {
+  /** Approves only the ticked Ready sequences; the server still skips any with a warning (D-091). */
+  async function approveSelected(ids: readonly string[]) {
     setBusy(true);
     setNotice(null);
     try {
-      const result = await approveReadyCampaignsCampaignIdApproveReadyPost({
-        path: { campaign_id: campaignId },
+      const result = await bulkApproveSequencesBulkApprovePost({
+        body: { sequence_ids: [...ids] },
       });
       if (result.data) {
-        setNotice({ kind: "success", text: describeApproveReady(result.data) });
+        setNotice({
+          kind: "success",
+          text: describeApproveReady({
+            approved_count: result.data.approved.length,
+            skipped_count: result.data.skipped.length,
+            skipped: result.data.skipped,
+          }),
+        });
+        setSelected(new Set());
         reload();
       } else {
         setNotice({
@@ -89,6 +104,12 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
     setBusy(false);
   }
 
+  function toggleSelected(sequenceId: string) {
+    const next = new Set(selected);
+    if (!next.delete(sequenceId)) next.add(sequenceId);
+    setSelected(next);
+  }
+
   if (loading) return <p aria-live="polite">Loading…</p>;
   if (!campaign) {
     return (
@@ -99,8 +120,12 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
   }
 
   const items = leads?.items ?? [];
+  const visibleItems = filterLeadsByStatus(items, statusFilter);
+  // Only Ready rows can be ticked; ids that stopped being Ready after a reload drop out here.
+  const readyIds = selectableReadyIds(visibleItems);
+  const chosenIds = readyIds.filter((id) => selected.has(id));
+  const allReadyChosen = readyIds.length > 0 && chosenIds.length === readyIds.length;
   const total = leads?.total ?? 0;
-  const readyCount = leads?.ready_count ?? 0; // whole campaign, not just this page
   const unfinished = hasUnfinishedLead(items);
   const showPanel = PANEL_STATUSES.includes(campaign.status);
   const showEstimate = ESTIMATE_STATUSES.includes(campaign.status);
@@ -279,14 +304,36 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
             <span className="campaign-card-meta">
               {total} lead{total === 1 ? "" : "s"}
             </span>
+            <select
+              className="campaign-status-filter"
+              aria-label="Filter leads by sequence status"
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value as LeadStatusFilter)}
+            >
+              {LEAD_STATUS_FILTERS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
             {isRep && (
               <button
-                className="button"
+                className="button button-secondary"
                 type="button"
-                disabled={actionsBusy || readyCount === 0}
-                onClick={() => void approveAllReady()}
+                disabled={actionsBusy || readyIds.length === 0}
+                onClick={() => setSelected(allReadyChosen ? new Set() : new Set(readyIds))}
               >
-                Approve all ready{readyCount > 0 ? ` (${readyCount})` : ""}
+                {allReadyChosen ? "Clear selection" : "Select all ready"}
+              </button>
+            )}
+            {isRep && (
+              <button
+                className="button campaign-approve-button"
+                type="button"
+                disabled={actionsBusy || chosenIds.length === 0}
+                onClick={() => void approveSelected(chosenIds)}
+              >
+                Approve
               </button>
             )}
           </div>
@@ -301,6 +348,11 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
               <caption className="visually-hidden">Leads of this campaign</caption>
               <thead>
                 <tr>
+                  {isRep && (
+                    <th scope="col" className="campaign-check-cell">
+                      <span className="visually-hidden">Select</span>
+                    </th>
+                  )}
                   <th scope="col">Name</th>
                   <th scope="col">Title</th>
                   <th scope="col">Company</th>
@@ -309,8 +361,35 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
                 </tr>
               </thead>
               <tbody>
-                {items.map((lead) => (
-                  <tr key={lead.person_id}>
+                {/* Keep the table and its headers when the filter matches nothing. */}
+                {visibleItems.length === 0 && (
+                  <tr>
+                    <td
+                      className="campaign-empty-note campaign-empty-cell"
+                      colSpan={isRep ? 6 : 5}
+                    >
+                      No leads with this status on this page.
+                    </td>
+                  </tr>
+                )}
+                {visibleItems.map((lead) => (
+                  <tr
+                    key={lead.person_id}
+                    className={leadNeedsAttention(lead) ? "campaign-row-attention" : undefined}
+                  >
+                    {isRep && (
+                      <td className="campaign-check-cell">
+                        {lead.sequence_status === "ready" && lead.sequence_id ? (
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${lead.name}`}
+                            checked={selected.has(lead.sequence_id)}
+                            disabled={actionsBusy}
+                            onChange={() => toggleSelected(lead.sequence_id as string)}
+                          />
+                        ) : null}
+                      </td>
+                    )}
                     <td className="campaign-cell-primary">{lead.name}</td>
                     <td>{lead.title ?? "—"}</td>
                     <td>{lead.company_name ?? "—"}</td>

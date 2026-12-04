@@ -529,6 +529,10 @@ export type CampaignLeadResponse = {
     eligibility_result: EligibilityResult;
     exclusion_reason: EligibilityReason | null;
     /**
+     * Failure Count
+     */
+    failure_count?: number;
+    /**
      * Name
      */
     name: string;
@@ -545,6 +549,10 @@ export type CampaignLeadResponse = {
      * Title
      */
     title: string | null;
+    /**
+     * Warning Count
+     */
+    warning_count?: number;
 };
 
 /**
