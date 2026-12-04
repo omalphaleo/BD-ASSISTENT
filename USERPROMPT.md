@@ -4353,3 +4353,138 @@ Status: Needs input
 Follow-up prompt: "approved" (Step 2 of T-284). Status: In progress
 - Summary (Step 2): Quarantine card, headers and pager always render once loaded; empty message is a centred colSpan=5 row; card no longer stretches (fit-scroll-snug). Tests are Step 3. tsc clean, frontend rebuilt.
 - Status update: Needs input (2026-12-04)
+
+## T-285: New leads and Unchanged cards open a row list; GET /imports/{id}/rows (2026-12-04)
+- Prompt: "On the Import page, in the Import report, make the New leads and Unchanged cards work like the Quarantined card: each card has both a download icon and a clickable card that opens that import's rows. Don't change the Quarantined card, the Quarantine tab or any other page. Keep the download icon on both cards, exactly where it is now (separate button, stopPropagation). Clicking the card body opens a list of only that import's rows for that outcome, with a 'Back to import report' link and a heading with file name and count, e.g. 'Unchanged from Apollo Downloaded.xlsx: 2,493'. Backend: add GET /imports/{import_id}/rows?type=new|unchanged (also accept updated, duplicates, rejected) returning a paged list with limit and offset; same visibility rule as other import reads (404 if not visible); add a test and a permission-matrix entry; each row shows name, title, company, email, location; regenerate openapi.json and types.gen.ts. Zero count: card body disabled (muted, cursor not-allowed, aria-disabled, no hover/focus, tooltip 'No rows'), download icon disabled too. The list uses the window-fit layout (table scrolls inside, sticky header, pager pinned at bottom) and shows an empty state. Keep sage theme and field sizes. When finished, say which cards open a list and which still only download."
+- Summary: Read-only inspection of the report, StatGrid, downloads and reports code. Writes under `BD_BACKEND` (new `imports/row_lists.py`, `reports.py`, schema, route) were blocked by the permission settings, so no code was changed.
+- Status update (2026-12-04): Needs input.
+- Status: Needs input
+
+## T-286: Mapping save should offer to create and save a source profile (2026-12-04)
+- Prompt: "& 'c:\Users\srustib\Pictures\Screenshots\Screenshot 2026-12-04 103308.png' here like when we do mapping then while saving it should ask to create dource profile and save that profile ,"
+- Summary: Read the screenshot, `MappingStep.tsx` and `ProfileBar.tsx`; proposed a save-time prompt to create a source profile when none is selected, awaiting approval. No code changed.
+- Status update (2026-12-04): Needs input.
+- Status: Needs input
+
+## T-287: Approved: save-time prompt to create a source profile (2026-12-04)
+- Prompt: "ok approve"
+- Summary: After the first successful Save mapping with no profile selected, `MappingStep` shows a once-per-import prompt (Create source profile / Not now); Create opens the existing form with the mapping box ticked via new `ProfileBar` props `onProfileChange` and `createRequest`. Two Vitest tests added; tsc, ESLint and the mapping tests pass.
+- Status update (2026-12-04): Completed.
+- Status: Completed
+
+## T-288: Screenshot: mapping page looks unchanged (2026-12-04)
+- Prompt: "& 'c:\Users\srustib\Pictures\Screenshots\Screenshot 2026-12-04 104210.png' c it is same not changed"
+- Summary: The screenshot shows the page before Save, where nothing changes by design (the prompt appears after Save mapping), and the running image predated the change. Rebuilt and restarted the frontend container with T-287.
+- Status update (2026-12-04): Completed.
+- Status: Completed
+
+## T-289: Still the same after rebuild (2026-12-04)
+- Prompt: "it is same"
+- Summary: The deployed bundle did contain the prompt, but it sat under a 70+ row table, off screen. Moved it up (later superseded by T-290).
+- Status update (2026-12-04): Completed.
+- Status: Completed
+
+## T-290: Create-source-profile form should be fully visible after mapping (2026-12-04)
+- Prompt: "& 'c:\Users\srustib\Pictures\Screenshots\Screenshot 2026-12-04 104529.png' this should be full below ,, when i click on create source profile after mapping it should appear"
+- Summary: Asked where the form should appear; answer: after mapping, when clicking Create source profile, it should come. The prompt now sits above Save mapping (next to the buttons) and clicking Create opens the form and scrolls it into view. Fixed a flaky profile-dropdown test. tsc, ESLint, tests pass; frontend image rebuilt and restarted.
+- Status update (2026-12-04): Completed.
+- Status: Completed
+
+## T-291: Move source-profile controls: Use existing profile at top, Create source profile below the mapping (2026-12-04)
+- Prompt: "In the Import mapping step, change where the source-profile controls sit. Don't rebuild what already works; check ProfileBar.tsx and MappingStep.tsx on current main first. Top: keep only a 'Use existing profile' button top-right above the column mapping, with the active profile name beside it; it opens a picker of saved profiles; disabled when none exist (muted, aria-disabled, tooltip 'No saved profiles yet'), enabled as soon as one exists including right after creation. Below the mapping, above the final Start import/Next row: a 'Create source profile' section with a Profile name field and a Create profile button; it saves the current mapping as a new profile with that name, selects it, enables Use existing profile. Name required and unique; show the server's 'name taken' message inline under the field. Disable Create profile until a name is entered and at least one column is mapped. Save unsaved mapping edits first, then create the profile. Confirmation 'Profile saved: <name>'. Remove any profile name field and Create profile button from the top. If creating profiles is admin-only, hide the section for other users with a one-line note 'Ask an admin to save this mapping as a profile'. Bottom section scrolls into view inside the window-fit layout; keep the primary action row visible and pinned at the bottom of the card. Keep sage theme and field sizes, keep existing tests passing, update tests that expected the name field at the top."
+- Summary: Answers: layout label reuses the name; Default country, match banner and Manage profiles stay. `ProfileBar` now has the top-right Use existing profile button with the active name; the new `CreateProfileSection` below the table creates a profile and stores the on-screen mapping; the T-287 prompt was removed. No admin-only note, since any role may create profiles (D-114). Tests updated and added (15 pass), tsc and ESLint clean; image rebuilt. Two unrelated suites already fail (`content-config-screens`, `search-screen`).
+- Status update (2026-12-04): Completed.
+- Status: Completed
+
+## T-292: Update import mapping and source-profile flow (2026-12-04)
+
+Prompt: & 'c:\Users\srustib\Pictures\Screenshots\Screenshot 2026-12-04 110830.png' so here remove this and
+  add manage profile button next to use existing profiles and then after when we save mapping there
+  it should after saving mapping it should ask to want to create source profile when i click on
+  that it should ask to give the source profile name
+------------------------------------------------------in the import page
+
+Status: Completed
+
+Summary: Moved admin Manage profiles beside Use existing profile and made source-profile creation an opt-in prompt after a successful mapping save.
+Added the profile-name form and regression coverage; updated file and structure descriptions.
+Status update: Completed (2026-12-04).
+
+## T-293: Remove default-country input from import mapping (2026-12-04)
+
+Prompt: remove this box
+
+Status: Completed
+
+Follow-up: Remove it entirely
+
+Summary: Removed the default-country input from the import mapping step while preserving an import's saved country when a profile is selected.
+Updated UI documentation and regression coverage; focused tests, typecheck and lint passed.
+Status update: Completed (2026-12-04).
+
+## T-294: Apply source profile from the existing-profiles dropdown (2026-12-04)
+
+Prompt: in the use existing profiles if i click on that there should be dropdown of existing profiles if i click on that it should use that
+
+Status: Completed
+
+Summary: The Use existing profile button now opens a dropdown of available profiles, and clicking an entry applies it immediately.
+Added interaction regression coverage and updated descriptions; focused tests, typecheck and lint passed.
+Status update: Completed (2026-12-04).
+
+## T-295: Remove current-mapping update control (2026-12-04)
+
+Prompt: this one remove
+
+Status: Completed
+
+Summary: Removed the Update this profile with the current mapping button and its success notice from the import mapping screen.
+Updated the component test and project file description; focused tests, typecheck and lint passed.
+Status update: Completed (2026-12-04).
+
+## T-200: Mapping step: existing profile shows only Continue; new profile asks via popup (2026-12-04)
+
+Prompt: [screenshot: import mapping screen] here like if we are usimg existing profile then save mapping should not be enable only continue should come , and then if we are creating the new profile then after mapping there should come popup want to create new profile if i click on that it should create new profile
+
+Status: Completed
+
+Summary: With a profile in use the mapping screen shows only Continue, which saves the mapping and moves on; without one, Save mapping opens a popup offering to create a profile.
+Made the create-profile section a modal, ProfileBar reports the chosen profile id, added two tests; vitest, tsc and eslint passed.
+Status update: Completed (2026-12-04).
+
+## T-201: Mapping step: show missing mandatory fields in a popup on Save mapping (2026-12-04)
+
+Prompt: [screenshot: inline "No column is mapped to First name. Map one to continue."] like here it is not allowing me to continue because i have not filled manditory feild , so instead here showing it should popup when i click save mapping as it is not filled fill to map , then if i say save mapping that source profile pop up should come
+
+Status: Completed
+
+Summary: Save mapping (or Continue with a profile) now shows blocking issues such as an unmapped mandatory field in a popup; the create-profile popup appears only after a clean save.
+Removed the inline issue list, added a test; vitest, tsc and eslint passed.
+Status update: Completed (2026-12-04).
+
+## T-202: Gate source-profile prompt on complete mapping (2026-12-04)
+
+Prompt: ?  Mandatory field missing: the popup "Mapping is not complete" lists what's missing, for example "No column is mapped to First name." Its "OK" button closes it so you can fix the mapping. The profile popup does not appear at this point only keep ok remove map it and when i say not to create source profile when i say not now , then continue should come only not save mapping
+
+Status: Completed
+
+Summary: Incomplete mappings now show only an OK button and never prompt for a source profile; users can dismiss the alert and correct the mapping.
+Not now closes the profile prompt, hides Save mapping, and leaves Continue for the saved mapping; focused tests, typecheck and lint passed.
+Status update: Completed (2026-12-04).
+
+## T-203: Add AI edit controls to segment profile fields (2026-12-04)
+
+Prompt: in the settings profile of the admin in voice and profile how like above every box like above evry box of company description , differentiator there is ai assigt edit and save structure make for save segments also for all the industries and company size
+
+Status: Completed
+Summary: Added per-field AI assist, Edit, and Save controls to every company-size and industry profile, using existing AI and save APIs.
+Verified the profile-focused tests, shared AI-assist tests, frontend typecheck, and lint.
+Status update: Completed (2026-12-04)
+## T-204: Move AI assist before Edit in Settings (2026-12-04)
+
+Prompt: for all boxes in the setting put ai assit before edit button
+
+Status: Completed
+Summary: Placed each Voice and segment-profile AI assist control before its Edit button, with Save following Edit.
+Verified Voice/profile ordering, shared AI-assist tests, frontend typecheck, and lint.
+Status update: Completed (2026-12-04)

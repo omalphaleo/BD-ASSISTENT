@@ -3,17 +3,19 @@
 /**
  * Source profile bar shown above the column-mapping table (D-114, D-040, D-078).
  *
- * Needed so every BD user (rep, manager, admin) can pick, create and update a source profile
- * right where they map columns, instead of in a separate wizard step or an admin page. It shows
- * the matched-profile suggestion, the profile dropdown, the default country and an inline
- * "create new source profile" form. Profiles only ever suggest mappings; nothing is applied until
- * the user picks one. Rules (unique names, valid defaults) are enforced by the server.
+ * Needed so every BD user (rep, manager, admin) can pick a saved source profile right where they
+ * map columns. Top-right is the "Use existing profile" button with the active profile's name
+ * beside it; it opens a picker and is disabled while no profile exists. After a successful mapping
+ * save, CreateProfileSection offers to create a source profile from that mapping and hands the new
+ * profile back through `addedProfile`. The admin-only "Manage profiles" button sits beside the
+ * picker. The import's saved default country is retained when a profile is selected, but is not
+ * editable here. Profiles only ever suggest mappings; nothing is applied until the user picks one.
+ * Rules are enforced by the server.
  */
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 
 import "@/lib/api-client";
 import {
-  createSourceProfileSourceProfilesPost,
   listProfileOptionsImportsProfilesGet,
   setImportProfileImportsImportIdProfilePut,
 } from "@/lib/api/sdk.gen";
@@ -23,51 +25,62 @@ import { errorMessage } from "@/lib/import/errors";
 
 import SourceProfilesAdmin from "@/components/import/SourceProfilesAdmin";
 
+const NO_PROFILES_TIP = "No saved profiles yet";
+
 type Props = Readonly<{
   importId: string;
   suggestions: ProfileSuggestionResponse[];
   initialProfileId: string | null;
   initialCountry: string | null;
   /** Called after the server accepted a profile choice, so the table reloads its suggestions. */
-  onApplied: () => Promise<void>;
-  /**
-   * Saves the table's current mapping, then stores it as the profile's defaults.
-   * Resolves to an error message, or null on success.
-   */
-  saveCurrentAs: (profileId: string) => Promise<string | null>;
+  onApplied: (profileId: string) => Promise<void>;
   disabled?: boolean;
+  /** A profile just created below the mapping: added to the picker and selected (T-291). */
+  addedProfile?: ProfileOptionResponse | null;
 }>;
 
-/** Renders the profile suggestion, dropdown, default country and the create-profile form. */
+/** Renders the match banner and source-profile controls. */
 export default function ProfileBar({
   importId,
   suggestions,
   initialProfileId,
   initialCountry,
   onApplied,
-  saveCurrentAs,
   disabled = false,
+  addedProfile = null,
 }: Props) {
   const user = useCurrentUser();
   const [profiles, setProfiles] = useState<ProfileOptionResponse[]>([]);
   const [profileId, setProfileId] = useState(initialProfileId ?? "");
-  const [country, setCountry] = useState(initialCountry ?? "");
-  // One panel at a time under the controls row, so create and manage never stack (T-242).
-  const [panel, setPanel] = useState<"none" | "create" | "manage">("none");
-  const [name, setName] = useState("");
-  const [layout, setLayout] = useState("");
-  const [saveMapping, setSaveMapping] = useState(true);
+  const country = initialCountry ?? "";
+  // One panel at a time under the controls row (T-242).
+  const [panel, setPanel] = useState<"none" | "pick" | "manage">("none");
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Done while rendering (React's "adjust state on prop change" pattern): a profile created
+  // below the mapping joins the picker and becomes the selected one at once.
+  const [handledAddedId, setHandledAddedId] = useState<string | null>(null);
+  if (addedProfile && addedProfile.id !== handledAddedId) {
+    setHandledAddedId(addedProfile.id);
+    setProfiles((current) =>
+      current.some((profile) => profile.id === addedProfile.id) ? current : [...current, addedProfile],
+    );
+    setProfileId(addedProfile.id);
+  }
 
   useEffect(() => {
     let cancelled = false;
     async function load() {
       const options = await listProfileOptionsImportsProfilesGet();
       if (cancelled) return;
-      if (options.data) setProfiles(options.data);
-      else setError(errorMessage(options.error, options.response));
+      if (options.data) {
+        // Keep a profile added while this request was in flight.
+        const loaded = options.data;
+        setProfiles((current) => [
+          ...loaded,
+          ...current.filter((profile) => !loaded.some((item) => item.id === profile.id)),
+        ]);
+      } else setError(errorMessage(options.error, options.response));
     }
     void load();
     return () => {
@@ -87,72 +100,41 @@ export default function ProfileBar({
     return result.data ? null : errorMessage(result.error, result.response);
   }
 
+  // Tell the server about a profile created below the mapping (its mapping is already saved, so
+  // the table is not reloaded and the user's edits stay).
+  useEffect(() => {
+    if (!addedProfile) return;
+    let cancelled = false;
+    async function select(profile: ProfileOptionResponse) {
+      const failure = await sendChoice(profile.id, country);
+      if (!cancelled && failure) setError(failure);
+    }
+    void select(addedProfile);
+    return () => {
+      cancelled = true;
+    };
+    // Only a new profile triggers this.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [addedProfile?.id]);
+
   /** Picks a profile (or none) and reloads the table so its saved columns show at once. */
   async function choose(nextProfileId: string) {
     setError(null);
-    setNotice(null);
     setBusy(true);
     const failure = await sendChoice(nextProfileId, country);
     if (failure) {
       setError(failure);
     } else {
       setProfileId(nextProfileId);
-      await onApplied();
-    }
-    setBusy(false);
-  }
-
-  /** Saves the default country with the current profile when the field loses focus. */
-  async function saveCountry() {
-    setError(null);
-    const failure = await sendChoice(profileId, country);
-    if (failure) setError(failure);
-  }
-
-  /** Creates a profile, optionally stores the current mapping in it, and selects it. */
-  async function create(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError(null);
-    setNotice(null);
-    setBusy(true);
-    const created = await createSourceProfileSourceProfilesPost({
-      body: { name: name.trim(), layout: layout.trim() },
-    });
-    if (!created.data) {
-      setError(errorMessage(created.error, created.response));
-      setBusy(false);
-      return;
-    }
-    const profile = created.data;
-    setProfiles((current) => [...current, { id: profile.id, name: profile.name, layout: profile.layout }]);
-    // Saving the mapping first keeps the user's unsaved edits; reloading would replace them.
-    const failure = saveMapping ? await saveCurrentAs(profile.id) : null;
-    const chosen = failure ?? (await sendChoice(profile.id, country));
-    if (chosen) {
-      setError(chosen);
-    } else {
-      setProfileId(profile.id);
       setPanel("none");
-      setName("");
-      setLayout("");
-      setNotice(`Created "${profile.name}" and selected it.`);
-      if (!saveMapping) await onApplied();
+      await onApplied(nextProfileId);
     }
-    setBusy(false);
-  }
-
-  /** Stores the table's current mapping as the selected profile's defaults. */
-  async function updateProfile() {
-    setError(null);
-    setNotice(null);
-    setBusy(true);
-    const failure = await saveCurrentAs(profileId);
-    if (failure) setError(failure);
-    else setNotice("Profile updated with the current mapping.");
     setBusy(false);
   }
 
   const off = busy || disabled;
+  const noProfiles = profiles.length === 0;
+  const activeName = profiles.find((profile) => profile.id === profileId)?.name;
   return (
     <section className="profile-bar" aria-label="Source profile settings">
       {suggestions.map((suggestion) => (
@@ -171,41 +153,60 @@ export default function ProfileBar({
           </button>
         </div>
       ))}
-      <div className="profile-bar-row">
-        <label className="field">
-          <span>Source profile</span>
-          <select
-            value={profileId}
-            disabled={off}
-            onChange={(event) => void choose(event.target.value)}
+      <div className="profile-bar-top">
+        {activeName && (
+          <span className="profile-active">
+            Profile: <strong>{activeName}</strong>
+          </span>
+        )}
+        <div className="profile-picker">
+          {/* aria-disabled (not disabled) so the "No saved profiles yet" tooltip still shows. */}
+          <button
+            id="existing-profile-trigger"
+            className={`button button-secondary${noProfiles ? " button-muted" : ""}`}
+            type="button"
+            aria-disabled={noProfiles ? "true" : undefined}
+            aria-expanded={noProfiles ? undefined : panel === "pick"}
+            aria-controls={noProfiles ? undefined : "existing-profile-options"}
+            title={noProfiles ? NO_PROFILES_TIP : undefined}
+            disabled={!noProfiles && off}
+            onClick={() => {
+              if (!noProfiles) setPanel(panel === "pick" ? "none" : "pick");
+            }}
           >
-            <option value="">No profile (built-in column names)</option>
-            {profiles.map((profile) => (
-              <option key={profile.id} value={profile.id}>
-                {profile.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          <span>Default country (optional)</span>
-          <input
-            value={country}
-            disabled={off}
-            onChange={(event) => setCountry(event.target.value)}
-            onBlur={() => void saveCountry()}
-          />
-        </label>
-        <button
-          className="button button-secondary"
-          type="button"
-          aria-expanded={panel === "create"}
-          disabled={off}
-          onClick={() => setPanel(panel === "create" ? "none" : "create")}
-        >
-          + Create new source profile
-        </button>
-        {/* Renaming and deactivating a shared profile is admin-only; the server enforces it. */}
+            Use existing profile
+          </button>
+          {panel === "pick" && !noProfiles && (
+            <div
+              id="existing-profile-options"
+              className="profile-picker-dropdown"
+              role="group"
+              aria-label="Existing source profiles"
+            >
+              {profiles.map((profile) => (
+                <button
+                  key={profile.id}
+                  className="button button-secondary profile-picker-option"
+                  type="button"
+                  aria-pressed={profile.id === profileId}
+                  disabled={off || profile.id === profileId}
+                  onClick={() => void choose(profile.id)}
+                >
+                  {profile.name}
+                </button>
+              ))}
+              <button
+                className="button button-secondary profile-picker-option"
+                type="button"
+                aria-pressed={!profileId}
+                disabled={off || !profileId}
+                onClick={() => void choose("")}
+              >
+                No profile (built-in column names)
+              </button>
+            </div>
+          )}
+        </div>
         {user.role === "admin" && (
           <button
             className="button button-secondary"
@@ -216,62 +217,13 @@ export default function ProfileBar({
             Manage profiles
           </button>
         )}
-        {profileId && (
-          <button
-            className="button button-secondary"
-            type="button"
-            disabled={off}
-            onClick={() => void updateProfile()}
-          >
-            Update this profile with the current mapping
-          </button>
-        )}
       </div>
-      {panel === "create" && (
-        <form className="profile-bar-panel profile-create" onSubmit={(event) => void create(event)}>
-          <label className="field">
-            <span>Name</span>
-            <input value={name} required maxLength={255} onChange={(e) => setName(e.target.value)} />
-          </label>
-          <label className="field">
-            <span>Layout label</span>
-            <input
-              value={layout}
-              required
-              maxLength={60}
-              onChange={(e) => setLayout(e.target.value)}
-            />
-          </label>
-          <label className="field-inline">
-            <input
-              type="checkbox"
-              checked={saveMapping}
-              onChange={(e) => setSaveMapping(e.target.checked)}
-            />{" "}
-            Save the current column mappings into this profile
-          </label>
-          <div className="form-actions">
-            <button className="button" type="submit" disabled={off || !name.trim() || !layout.trim()}>
-              {busy ? "Creating…" : "Create profile"}
-            </button>
-            <button
-              className="button button-secondary"
-              type="button"
-              disabled={busy}
-              onClick={() => setPanel("none")}
-            >
-              Cancel
-            </button>
-          </div>
-        </form>
-      )}
       {panel === "manage" && user.role === "admin" && (
         <div className="profile-bar-panel">
           <SourceProfilesAdmin showCreate={false} />
         </div>
       )}
       {error && <p role="alert">{error}</p>}
-      {notice && <p role="status">{notice}</p>}
     </section>
   );
 }

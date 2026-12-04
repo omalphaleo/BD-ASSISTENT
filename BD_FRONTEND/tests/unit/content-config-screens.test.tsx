@@ -1,11 +1,11 @@
 /**
  * Component tests for the Voice, Profiles and Structures screens (task M4-A5, D-085, D-112, D-113).
  *
- * Needed so the admin editors (send only what changed, restore default with a confirm step,
- * the server's 422 and 403 messages), the read-only layout for reps and managers and the
- * on-demand version history cannot regress unnoticed. The generated API client and the signed-in
- * user are faked, so no request is sent; all content is synthetic. Permissions and content rules
- * stay on the server: the role only decides which layout is drawn.
+ * Needed so the admin editors (per-field AI assist, send only what changed, restore default with a
+ * confirm step, the server's 422 and 403 messages), the read-only layout for reps and managers and
+ * the on-demand version history cannot regress unnoticed. The generated API client and the
+ * signed-in user are faked, so no request is sent; all content is synthetic. Permissions and
+ * content rules stay on the server: the role only decides which layout is drawn.
  */
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -187,8 +187,16 @@ describe("Voice screen", () => {
     render(<VoiceScreen />);
     await screen.findByRole("button", { name: "Save Tone" });
 
-    for (const label of ["Company description", "Differentiator", "Tone", "Banned words and phrases"]) {
-      expect(screen.getByRole("button", { name: `AI assist for ${label}` })).toBeInTheDocument();
+    for (const [label, editLabel] of [
+      ["Company description", "Company description"],
+      ["Differentiator", "Differentiator"],
+      ["Tone", "Tone"],
+      ["Banned words and phrases", "Banned words and phrases (one per line)"],
+    ]) {
+      const aiButton = screen.getByRole("button", { name: `AI assist for ${label}` });
+      const editButton = screen.getByRole("button", { name: `Edit ${editLabel}` });
+      expect(aiButton).toBeInTheDocument();
+      expect(aiButton.compareDocumentPosition(editButton)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     }
     expect(screen.getAllByRole("button", { name: /^AI assist for/ })).toHaveLength(4);
   });
@@ -341,6 +349,72 @@ describe("Profiles screen", () => {
 
     await waitFor(() =>
       expect(mocks.updateSize).toHaveBeenCalledWith({ path: { key: "smb" }, body: { tone: "friendly" } }),
+    );
+  });
+
+  it("shows AI assist, Edit and Save on each field for every size and industry profile", async () => {
+    const user = userEvent.setup();
+    render(<ProfilesScreen />);
+    const fields = [
+      "Typical pain points",
+      "Offerings to lead with",
+      "Tone and formality",
+      "Things to avoid",
+      "Example phrases",
+    ];
+
+    for (const [profileName, heading] of [
+      ["SMB", /SMB/],
+      ["Enterprise", /Enterprise/],
+      ["General", /General/],
+    ] as const) {
+      await user.click(await screen.findByRole("button", { name: heading }));
+      const form = await screen.findByRole("form", { name: `Edit ${profileName}` });
+      for (const field of fields) {
+        const aiButton = within(form).getByRole("button", { name: `AI assist for ${field}` });
+        const editButton = within(form).getByRole("button", { name: `Edit ${field}` });
+        expect(aiButton).toBeInTheDocument();
+        expect(aiButton.compareDocumentPosition(editButton)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+        expect(within(form).getByRole("button", { name: `Save ${field}` })).toBeInTheDocument();
+      }
+    }
+  });
+
+  it("generates one profile field at a time and saves only that field", async () => {
+    const user = userEvent.setup();
+    mocks.assist.mockResolvedValue(ok({ generated_values: { pain_points: "Clear reporting challenges" } }));
+    mocks.updateSize.mockResolvedValue(
+      ok({ ...sizeProfile, pain_points: "Clear reporting challenges" }),
+    );
+    render(<ProfilesScreen />);
+    await user.click(await screen.findByRole("button", { name: /SMB/ }));
+    const form = await screen.findByRole("form", { name: "Edit SMB" });
+
+    await user.click(within(form).getByRole("button", { name: "AI assist for Typical pain points" }));
+    await user.type(
+      within(form).getByLabelText("Keywords or instructions for Typical pain points"),
+      "make specific",
+    );
+    await user.click(within(form).getByRole("button", { name: "Generate Typical pain points" }));
+    await waitFor(() =>
+      expect(within(form).getByLabelText("Typical pain points")).toHaveValue(
+        "Clear reporting challenges",
+      ),
+    );
+    expect(mocks.assist.mock.calls[0][0].body).toMatchObject({
+      section: "segment_profile",
+      instruction: "make specific",
+      target_fields: ["pain_points"],
+      current_values: { pain_points: "Slow reporting" },
+      context: { segment: "SMB (Leads with 1 to 200 employees.)" },
+    });
+
+    await user.click(within(form).getByRole("button", { name: "Save Typical pain points" }));
+    await waitFor(() =>
+      expect(mocks.updateSize).toHaveBeenCalledWith({
+        path: { key: "smb" },
+        body: { pain_points: "Clear reporting challenges" },
+      }),
     );
   });
 
