@@ -1,0 +1,66 @@
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.toolbarGroup {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.actionsCell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.table td {
+  vertical-align: top;
+  padding: 14px 16px;
+}
+
+.textToggle {
+  display: block;
+  margin-top: 6px;
+  padding: 0;
+  color: var(--text-secondary);
+  background: transparent;
+  border: 0;
+  font: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+.expandedRow td {
+  padding: 0 16px 14px;
+}
+
+.expandedContent {
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 14px 16px;
+  white-space: pre-line;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.tag {
+  margin: 0;
+}
+
+.updated {
+  white-space: nowrap;
+}

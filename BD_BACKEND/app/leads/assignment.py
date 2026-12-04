@@ -35,6 +35,10 @@ class OwnerNotAssignableError(Exception):
     """The chosen owner does not exist or is not an active user."""
 
 
+class OwnerConflictError(Exception):
+    """One or more leads already have a different owner and reassignment was not confirmed."""
+
+
 @dataclass(frozen=True, slots=True)
 class UnassignedLead:
     """One lead without an owner, with just enough to recognise it."""
@@ -126,18 +130,21 @@ def assign_owner(
     person_ids: Sequence[uuid.UUID],
     owner_id: uuid.UUID,
     *,
+    confirm_reassign: bool = False,
     ip_address: str | None = None,
 ) -> AssignResult:
     """Make one user the owner of the given leads, all or nothing (D-075).
 
     A lead that already has this owner is left alone (counted as unchanged); a lead that has a
-    different owner is reassigned. Duplicate ids are ignored. The lead rows are locked in id
-    order so two managers assigning overlapping leads cannot deadlock.
+    different owner requires `confirm_reassign=True` and is otherwise rejected with
+    `OwnerConflictError`. Duplicate ids are ignored. The lead rows are locked in id order so two
+    managers assigning overlapping leads cannot deadlock.
 
     Raises:
         PermissionDeniedError: If the actor lacks ASSIGN_LEADS.
         OwnerNotAssignableError: If the owner is not an active user.
         PersonNotFoundError: If any lead id does not exist (nothing is changed).
+        OwnerConflictError: If any lead has a different owner and `confirm_reassign` is False.
     """
     _require(actor, Permission.ASSIGN_LEADS)
     owner = db.get(User, owner_id)
@@ -149,10 +156,17 @@ def assign_owner(
     ).all()
     if len(people) != len(ids):
         raise PersonNotFoundError
+    if not confirm_reassign and any(
+        person.owner_id is not None and person.owner_id != owner_id for person in people
+    ):
+        raise OwnerConflictError
     changed: list[uuid.UUID] = []
+    reassigned_count = 0
     for person in people:
         if person.owner_id == owner_id:
             continue
+        if person.owner_id is not None:
+            reassigned_count += 1
         db.add(
             LeadEvent(
                 person_id=person.id,
@@ -176,6 +190,8 @@ def assign_owner(
             summary={
                 "owner_id": str(owner_id),
                 "count": len(changed),
+                "reassigned_count": reassigned_count,
+                "confirm_reassign": confirm_reassign,
                 "person_ids": [str(person_id) for person_id in changed],
             },
             ip_address=ip_address,

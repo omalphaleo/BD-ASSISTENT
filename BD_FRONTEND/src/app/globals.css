@@ -1002,12 +1002,27 @@ button.tab {
 }
 
 .notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
   margin: var(--space-3) 0;
   padding: 10px var(--space-3);
   color: var(--text-primary);
   background: var(--bg-surface);
   border: 2px solid var(--border-subtle);
   border-radius: var(--radius-control);
+}
+
+.notice-close {
+  flex: none;
+  padding: 0 4px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
 }
 
 .notice-error {

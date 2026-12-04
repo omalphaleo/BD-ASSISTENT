@@ -59,6 +59,10 @@ export type ApproveReadyResponse = {
  */
 export type AssignLeadOwnerRequest = {
     /**
+     * Confirm Reassign
+     */
+    confirm_reassign?: boolean;
+    /**
      * Owner Id
      */
     owner_id: string;
@@ -370,6 +374,10 @@ export type BulkApproveResponse = {
  * Body of POST /people/owner: the leads and the one user who becomes their owner.
  */
 export type BulkAssignOwnerRequest = {
+    /**
+     * Confirm Reassign
+     */
+    confirm_reassign?: boolean;
     /**
      * Owner Id
      */
@@ -8910,6 +8918,10 @@ export type AssignOwnerInBulkPeopleOwnerPostErrors = {
      */
     404: unknown;
     /**
+     * One or more leads are already assigned to another rep.
+     */
+    409: unknown;
+    /**
      * Validation error
      */
     422: ValidationErrorResponse;
@@ -9404,6 +9416,10 @@ export type AssignOwnerPeoplePersonIdOwnerPostErrors = {
      * A lead was not found.
      */
     404: unknown;
+    /**
+     * One or more leads are already assigned to another rep.
+     */
+    409: unknown;
     /**
      * Validation error
      */

@@ -10,7 +10,9 @@
  * get the action buttons; everyone else gets a read-only list. The role only chooses the
  * layout: the server enforces the lifecycle and who may act, and a refusal appears as a message.
  */
-import { useState } from "react";
+import { Fragment, useEffect, useState } from "react";
+
+import styles from "./KnowledgeScreen.module.css";
 
 import KnowledgeItemForm, { type ItemFormValues } from "@/components/content/KnowledgeItemForm";
 import Notice, { type NoticeMessage } from "@/components/content/Notice";
@@ -37,7 +39,6 @@ import {
   SIZE_LABELS,
   STATUS_LABELS,
   STATUS_TABS,
-  tagSummary,
   TYPE_LABELS,
   type KnowledgeFilters,
 } from "@/lib/content/knowledge";
@@ -55,8 +56,15 @@ export default function KnowledgeScreen() {
   const [filters, setFilters] = useState<KnowledgeFilters>(EMPTY_KNOWLEDGE_FILTERS);
   const [editing, setEditing] = useState<Editing>(null);
   const [retiringId, setRetiringId] = useState<string | null>(null);
+  const [expandedItemId, setExpandedItemId] = useState<string | null>(null);
   const [notice, setNotice] = useState<NoticeMessage | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (notice?.kind !== "success") return;
+    const timeout = window.setTimeout(() => setNotice(null), 15000);
+    return () => window.clearTimeout(timeout);
+  }, [notice]);
 
   const { data, error, loading, reload } = useLoad(
     () =>
@@ -133,32 +141,33 @@ export default function KnowledgeScreen() {
     <section className="fit-page">
       <h1>Knowledge base</h1>
       <p>
-        These are the facts the AI may draw on when it writes emails (D-088). It uses only items
+        These are the facts the AI may draw on when it writes emails. It uses only items
         that are approved and embedded.{" "}
         {isAdmin ? "You can create, edit, approve and retire items." : "Only an admin can change them."}
       </p>
 
-      <div role="tablist" aria-label="Item status" className="toolbar">
-        {STATUS_TABS.map((option) => (
-          <button
-            key={option.value}
-            role="tab"
-            type="button"
-            aria-selected={tab === option.value}
-            className={tab === option.value ? "button" : "button button-secondary"}
-            onClick={() => setTab(option.value)}
-          >
-            {option.label}
-          </button>
-        ))}
-        <button className="button button-secondary" type="button" onClick={reload}>
-          Refresh
-        </button>
-        {isAdmin && editing === null && (
-          <button className="button" type="button" onClick={() => setEditing("new")}>
-            New item
-          </button>
-        )}
+      <div className={styles.toolbar}>
+        <div role="tablist" aria-label="Item status" className={styles.toolbarGroup}>
+          {STATUS_TABS.map((option) => (
+            <button
+              key={option.value}
+              role="tab"
+              type="button"
+              aria-selected={tab === option.value}
+              className={tab === option.value ? "button" : "button button-secondary"}
+              onClick={() => setTab(option.value)}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+        <div className={styles.toolbarGroup}>
+          {isAdmin && editing === null && (
+            <button className="button" type="button" onClick={() => setEditing("new")}>
+              New item
+            </button>
+          )}
+        </div>
       </div>
 
       <form className="toolbar" aria-label="Filter items" onSubmit={(event) => event.preventDefault()}>
@@ -216,7 +225,7 @@ export default function KnowledgeScreen() {
         </label>
       </form>
 
-      <Notice message={notice} />
+      <Notice message={notice} onClose={() => setNotice(null)} />
       {isAdmin && editing !== null && (editing === "new" || editedItem) && (
         <KnowledgeItemForm
           // A different item (or a new one) starts a fresh form.
@@ -234,11 +243,9 @@ export default function KnowledgeScreen() {
           {error}
         </p>
       )}
-      {!loading && data && items.length === 0 && <p>No knowledge items match.</p>}
-
-      {items.length > 0 && (
-        <div className="fit-scroll">
-        <table className="data-table">
+      {!loading && data && (
+        <div className="fit-scroll fit-scroll-snug">
+        <table className={`data-table ${styles.table}`}>
           <caption className="visually-hidden">Knowledge items</caption>
           <thead>
             <tr>
@@ -252,28 +259,68 @@ export default function KnowledgeScreen() {
             </tr>
           </thead>
           <tbody>
-            {items.map((item) => {
+            {items.length === 0 ? (
+              <tr>
+                <td className="table-empty" colSpan={isAdmin ? 7 : 6}>
+                  No knowledge base items match these filters.
+                </td>
+              </tr>
+            ) : items.map((item) => {
               const note = embeddingNote(item);
+              const isExpanded = expandedItemId === item.id;
+              const tags = [
+                ...item.size_tags.map((tag) => SIZE_LABELS[tag] ?? tag),
+                ...item.industry_tags.map((tag) => INDUSTRY_LABELS[tag] ?? tag),
+              ];
               return (
-                <tr key={item.id}>
-                  <td>
-                    <strong>{item.title}</strong>
-                    <details>
-                      <summary>Show text</summary>
-                      <p className="item-body">{item.body}</p>
-                    </details>
-                  </td>
+                <Fragment key={item.id}>
+                  <tr>
+                    <td>
+                      <strong>{item.title}</strong>
+                      <button
+                        className={styles.textToggle}
+                        type="button"
+                        aria-expanded={isExpanded}
+                        onClick={() => setExpandedItemId(isExpanded ? null : item.id)}
+                      >
+                        {isExpanded ? "▾ Hide text" : "▸ Show text"}
+                      </button>
+                    </td>
                   <td>{TYPE_LABELS[item.type] ?? item.type}</td>
-                  <td>{STATUS_LABELS[item.status] ?? item.status}</td>
-                  <td>{tagSummary(item)}</td>
+                  <td>
+                    <span
+                      className={`badge ${
+                        item.status === "draft"
+                          ? "badge-warn"
+                          : item.status === "approved"
+                            ? "badge-ok"
+                            : "badge-info"
+                      }`}
+                    >
+                      {STATUS_LABELS[item.status] ?? item.status}
+                    </span>
+                  </td>
+                  <td>
+                    <div className={styles.tags}>
+                      {tags.length > 0 ? (
+                        tags.map((tag) => (
+                          <span className={`${styles.tag} badge badge-info`} key={tag}>
+                            {tag}
+                          </span>
+                        ))
+                      ) : (
+                        <span>—</span>
+                      )}
+                    </div>
+                  </td>
                   <td>
                     {embeddingLabel(item)}
                     {note && <p className="field-hint">{note}</p>}
                   </td>
-                  <td>{formatDateTime(item.updated_at)}</td>
+                  <td className={styles.updated}>{formatDateTime(item.updated_at)}</td>
                   {isAdmin && (
                     <td>
-                      <div className="row-actions">
+                      <div className={styles.actionsCell}>
                         {item.status !== "retired" && (
                           <button
                             className="button button-secondary"
@@ -335,7 +382,17 @@ export default function KnowledgeScreen() {
                       </div>
                     </td>
                   )}
-                </tr>
+                  </tr>
+                  {isExpanded && (
+                    <tr className={styles.expandedRow}>
+                      <td colSpan={isAdmin ? 7 : 6}>
+                        <div className={styles.expandedContent}>
+                          {item.body.replace(/\*\*(.*?)\*\*/g, "$1")}
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
               );
             })}
           </tbody>

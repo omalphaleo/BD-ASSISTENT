@@ -9,14 +9,22 @@
 export type NoticeMessage = Readonly<{ kind: "success" | "error"; text: string }>;
 
 /** Renders the message, or nothing when there is none. */
-export default function Notice({ message }: Readonly<{ message: NoticeMessage | null }>) {
+export default function Notice({
+  message,
+  onClose,
+}: Readonly<{ message: NoticeMessage | null; onClose?: () => void }>) {
   if (!message) return null;
   return (
     <p
       className={`notice notice-${message.kind}`}
       role={message.kind === "error" ? "alert" : "status"}
     >
-      {message.text}
+      <span>{message.text}</span>
+      {message.kind === "success" && onClose && (
+        <button className="notice-close" type="button" aria-label="Dismiss notification" onClick={onClose}>
+          ×
+        </button>
+      )}
     </p>
   );
 }

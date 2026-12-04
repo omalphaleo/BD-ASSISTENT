@@ -27,6 +27,7 @@ import {
   formatDate,
 } from "@/lib/search/format";
 import { isPageSelected, isSelected, type Selection } from "@/lib/search/selection";
+import { isOwnedByAnotherRep, type UserIdentity } from "@/lib/search/ownership";
 
 /** Columns in the header: checkbox, name, title, company, location, email, owner, last contacted, status. */
 const COLUMN_COUNT = 10;
@@ -81,6 +82,8 @@ export default function ResultsTable({
   onTogglePage,
   onSort,
   empty,
+  currentUser,
+  showOtherOwnerCue = false,
 }: Readonly<{
   /** Content of the single row shown when `rows` is empty (the "no leads" message). */
   empty?: ReactNode;
@@ -91,6 +94,8 @@ export default function ResultsTable({
   onToggleRow: (personId: string) => void;
   onTogglePage: () => void;
   onSort: (field: SortField) => void;
+  currentUser?: UserIdentity;
+  showOtherOwnerCue?: boolean;
 }>) {
   // The table scrolls inside its own window (T-207); a new page, filter or sort starts at the top.
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -188,7 +193,22 @@ export default function ResultsTable({
                 <td className={styles.clipEmail} title={row.primary_email?.address ?? undefined}>
                   {row.primary_email?.address ?? EMPTY_CELL}
                 </td>
-                <td className={row.owner ? undefined : styles.dim}>{row.owner?.name ?? "Unassigned"}</td>
+                <td className={row.owner ? undefined : styles.dim}>
+                  {row.owner ? (
+                    showOtherOwnerCue && currentUser && isOwnedByAnotherRep(row.owner, currentUser) ? (
+                      <span
+                        className={styles.ownerOtherBadge}
+                        title="Assigned to another rep"
+                      >
+                        {row.owner.name}
+                      </span>
+                    ) : (
+                      row.owner.name
+                    )
+                  ) : (
+                    "Unassigned"
+                  )}
+                </td>
                 <td className={row.last_contacted_at ? undefined : styles.dim}>
                   {formatDate(row.last_contacted_at)}
                 </td>

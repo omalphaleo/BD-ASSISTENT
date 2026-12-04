@@ -21,7 +21,7 @@ services:
 
   api:
     build:
-      context: ./BD_BACKEND3
+      context: ./BD_BACKEND
       args:
         INSTALL_DEV: "true" # Install dev dependencies for local development (e.g. alembic, procrastinate)
     image: alphaleo-bd-backend

@@ -86,6 +86,7 @@ class AssignLeadOwnerRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     owner_id: uuid.UUID
+    confirm_reassign: bool = False
 
 
 class BulkAssignOwnerRequest(BaseModel):
@@ -95,6 +96,7 @@ class BulkAssignOwnerRequest(BaseModel):
 
     person_ids: list[uuid.UUID] = Field(min_length=1, max_length=MAX_BULK_ASSIGN)
     owner_id: uuid.UUID
+    confirm_reassign: bool = False
 
 
 class AssignLeadOwnerResponse(BaseModel):
