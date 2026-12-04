@@ -20,7 +20,9 @@ from app.campaigns.models import (
     Campaign,
     CampaignLead,
     CampaignStatus,
+    DraftValidationStatus,
     EligibilityResult,
+    EmailDraft,
     EmailSequence,
     SequenceStatus,
 )
@@ -343,6 +345,25 @@ def get_campaign(db: Session, actor: User, campaign_id: uuid.UUID) -> CampaignRe
     return _to_response(campaign, owner, _stored_counts(db, [campaign.id])[campaign.id])
 
 
+def _draft_check_counts(
+    db: Session, sequence_ids: Sequence[uuid.UUID]
+) -> dict[tuple[uuid.UUID, DraftValidationStatus], int]:
+    """Count warning and failed drafts per sequence, in one query for the whole page."""
+    if not sequence_ids:
+        return {}
+    rows = db.execute(
+        select(EmailDraft.sequence_id, EmailDraft.validation_status, func.count())
+        .where(
+            EmailDraft.sequence_id.in_(sequence_ids),
+            EmailDraft.validation_status.in_(
+                [DraftValidationStatus.WARNING, DraftValidationStatus.FAILED]
+            ),
+        )
+        .group_by(EmailDraft.sequence_id, EmailDraft.validation_status)
+    ).all()
+    return {(sequence_id, status): count for sequence_id, status, count in rows}
+
+
 def list_campaign_leads(
     db: Session, actor: User, campaign_id: uuid.UUID, *, limit: int, offset: int
 ) -> CampaignLeadListResponse:
@@ -379,6 +400,9 @@ def list_campaign_leads(
         .limit(limit)
         .offset(offset)
     ).all()
+    check_counts = _draft_check_counts(
+        db, [sequence.id for _, _, _, sequence in rows if sequence is not None]
+    )
     items = [
         CampaignLeadResponse(
             person_id=person.id,
@@ -391,6 +415,12 @@ def list_campaign_leads(
             ),
             sequence_id=sequence.id if sequence else None,
             sequence_status=sequence.status if sequence else None,
+            warning_count=(
+                check_counts.get((sequence.id, DraftValidationStatus.WARNING), 0) if sequence else 0
+            ),
+            failure_count=(
+                check_counts.get((sequence.id, DraftValidationStatus.FAILED), 0) if sequence else 0
+            ),
         )
         for lead, person, company, sequence in rows
     ]

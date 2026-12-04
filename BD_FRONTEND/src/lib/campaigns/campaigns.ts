@@ -118,6 +118,52 @@ export function describeApproveReady(result: ApproveReadyResponse): string {
   return `${approved} (${result.skipped_count} left for one-by-one review).`;
 }
 
+/** The lead-table filter beside the approve button; each option matches exactly one sequence status. */
+export type LeadStatusFilter =
+  | "all"
+  | "ready"
+  | "needs_attention"
+  | "generating"
+  | "approved"
+  | "rejected";
+
+export const LEAD_STATUS_FILTERS: ReadonlyArray<{ value: LeadStatusFilter; label: string }> = [
+  { value: "all", label: "All sequences" },
+  { value: "ready", label: "Ready" },
+  { value: "needs_attention", label: "Needs attention" },
+  { value: "generating", label: "Generating" },
+  { value: "approved", label: "Approved" },
+  { value: "rejected", label: "Rejected" },
+];
+
+/** Keeps the leads whose sequence is in the chosen state; "all" keeps every lead. */
+export function filterLeadsByStatus(
+  leads: readonly CampaignLeadResponse[],
+  filter: LeadStatusFilter,
+): CampaignLeadResponse[] {
+  return filter === "all" ? [...leads] : leads.filter((lead) => lead.sequence_status === filter);
+}
+
+/** The sequence ids of the leads that can be ticked: only those whose sequence is Ready. */
+export function selectableReadyIds(leads: readonly CampaignLeadResponse[]): string[] {
+  return leads.flatMap((lead) =>
+    lead.sequence_status === "ready" && lead.sequence_id ? [lead.sequence_id] : [],
+  );
+}
+
+/**
+ * True when a lead needs a human look: its sequence needs attention or was rejected, or any of its
+ * draft checks warned or failed ("Approve all" skips those, D-091). Display only; the server decides.
+ */
+export function leadNeedsAttention(lead: CampaignLeadResponse): boolean {
+  return (
+    lead.sequence_status === "needs_attention" ||
+    lead.sequence_status === "rejected" ||
+    (lead.warning_count ?? 0) > 0 ||
+    (lead.failure_count ?? 0) > 0
+  );
+}
+
 /** True while the server is still drafting, so the detail screen keeps asking for news. */
 export function isDrafting(status: CampaignStatus | undefined): boolean {
   return status === "generating";

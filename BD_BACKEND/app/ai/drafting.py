@@ -6,7 +6,7 @@ structure, schema-checked here, and anything else (a missing required section, a
 fixed section) is an AiInvalidOutputError, never text to use. One call covers all three emails
 so the follow-ups are written knowing the first (approved M4-A4 decision 3). The call goes
 through the circuit breaker and concurrency cap (resilience.py), uses the prompt
-EMAIL_DRAFT_SEQUENCE@2 from PROMPT.md, and takes its model from a Setting row. engine.py calls
+EMAIL_DRAFT_SEQUENCE@4 from PROMPT.md, and takes its model from a Setting row. engine.py calls
 draft_ai_sections(); nothing here writes to the database.
 """
 
@@ -29,7 +29,7 @@ from app.core.models import Setting
 
 TASK = "draft_sequence"
 PROMPT_ID = "EMAIL_DRAFT_SEQUENCE"
-PROMPT_VERSION = 2
+PROMPT_VERSION = 4
 # The model is the `ai.draft_model` Setting row; this is used when the row is missing or not a
 # non-empty string (approved M4-A4 decision 5, same default as NL search).
 DEFAULT_DRAFT_MODEL = "openai/gpt-oss-120b"
@@ -37,7 +37,7 @@ DEFAULT_DRAFT_MODEL = "openai/gpt-oss-120b"
 # tuned after the live-key golden-set run).
 DRAFT_TEMPERATURE = 0.7
 
-# Text of PROMPT.md EMAIL_DRAFT_SEQUENCE@2. Changing it needs a new version there (rule 2).
+# Text of PROMPT.md EMAIL_DRAFT_SEQUENCE@4. Changing it needs a new version there (rule 2).
 SYSTEM_PROMPT = """\
 You write the AI-written sections of a three-email cold outreach sequence from Alphaleo, a \
 Salesforce services company, to one lead.
@@ -52,6 +52,10 @@ anything else: the greeting, call to action, signature and footer are added by t
 - Follow each section's "instruction" and "max_chars". The email's "word_limits" "ai_min" and \
 "ai_max" are the words you may write across that email's sections combined. Leave an optional \
 section as null when nothing fits it.
+- In every AI-written section (opening, relevance, proof point, body, close), never begin with \
+a greeting or salutation ("Hi", "Hello", "Dear", "Hey", "Hi <Name>,") or the lead's name as a \
+salutation, and never end with a sign-off or signature ("Best", "Thanks", "Regards", your name); \
+the greeting, call to action, signature and footer are added by the app.
 - Write in the "voice" tone and follow the "guidance". Never use a phrase from "banned_phrases" \
 or "avoid".
 - Use only facts found in "lead", "company", "voice" and "knowledge_items". Never invent numbers, \

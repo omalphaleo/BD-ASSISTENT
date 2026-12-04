@@ -78,6 +78,11 @@
         "additionalProperties": false,
         "description": "Body of POST /people/{id}/owner: the user who becomes the owner.",
         "properties": {
+          "confirm_reassign": {
+            "default": false,
+            "title": "Confirm Reassign",
+            "type": "boolean"
+          },
           "owner_id": {
             "format": "uuid",
             "title": "Owner Id",
@@ -640,6 +645,11 @@
         "additionalProperties": false,
         "description": "Body of POST /people/owner: the leads and the one user who becomes their owner.",
         "properties": {
+          "confirm_reassign": {
+            "default": false,
+            "title": "Confirm Reassign",
+            "type": "boolean"
+          },
           "owner_id": {
             "format": "uuid",
             "title": "Owner Id",
@@ -925,6 +935,11 @@
               }
             ]
           },
+          "failure_count": {
+            "default": 0,
+            "title": "Failure Count",
+            "type": "integer"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -966,6 +981,11 @@
               }
             ],
             "title": "Title"
+          },
+          "warning_count": {
+            "default": 0,
+            "title": "Warning Count",
+            "type": "integer"
           }
         },
         "required": [
@@ -15174,6 +15194,9 @@
           "404": {
             "description": "A lead was not found."
           },
+          "409": {
+            "description": "One or more leads are already assigned to another rep."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -16035,6 +16058,9 @@
           },
           "404": {
             "description": "A lead was not found."
+          },
+          "409": {
+            "description": "One or more leads are already assigned to another rep."
           },
           "422": {
             "content": {

@@ -4,8 +4,8 @@
  * Data hooks for the Outbox list and detail screens (task M5-A8).
  *
  * Needed so the screens only say "show me this page" and get the data, an error text and a reload
- * function. There is no automatic polling: a visible Refresh button reloads (approved in the A8
- * plan). Calls the generated client through `lib/outbox/api.ts`; holds no rule.
+ * function. The campaign operation tables poll through `useAutoRefresh` (every 30 s while the tab
+ * is visible and work is pending); the Outbox list keeps its Refresh button. Calls the generated client through `lib/outbox/api.ts`; holds no rule.
  */
 import { useCallback, useEffect, useState } from "react";
 
@@ -32,6 +32,43 @@ export type OutboxView<T> = Readonly<{
   loading: boolean;
   reload: () => void;
 }>;
+
+/** Milliseconds between automatic refreshes of the campaign operation tables. */
+export const AUTO_REFRESH_MS = 30_000;
+
+/**
+ * Calls `reload` every 30 s while `active` and the browser tab is visible.
+ *
+ * Pauses while the tab is hidden and reloads once as soon as it becomes visible again; the
+ * interval and the listener are removed on unmount or when `active` turns false.
+ */
+export function useAutoRefresh(reload: () => void, active: boolean): void {
+  useEffect(() => {
+    if (!active) return;
+    let timer: ReturnType<typeof setInterval> | null = null;
+    const stop = () => {
+      if (timer !== null) clearInterval(timer);
+      timer = null;
+    };
+    const start = () => {
+      timer ??= setInterval(reload, AUTO_REFRESH_MS);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        reload();
+        start();
+      } else {
+        stop();
+      }
+    };
+    if (document.visibilityState === "visible") start();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      stop();
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [reload, active]);
+}
 
 /** Loads with `fetcher` whenever `key` or a reload changes; shared by the hooks below and the operation panel. */
 export function useLoaded<T>(

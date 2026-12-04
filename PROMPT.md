@@ -117,8 +117,32 @@ All entries below are `draft`: the schemas come from the requirements, and the p
   - 2026-11-12 v1: Placeholder entry created from requirements; text pending.
   - 2026-11-29 v1: Superseded by v2 before any text was written: its input schema lacked the four offerings, the regenerate feedback and the per-email word budget, and typed `first_email_words` as a string (M4-A4 decision 2, approved by the user).
 
+### EMAIL_DRAFT_SEQUENCE v4
+- Status: draft (same golden-set caveat as v2: needs a live key, gate G4).
+- Purpose: Same as v3, tightened to explicitly forbid "Hey" and "Hi <Name>," greetings and closing sign-offs or signatures across every AI-written section (`opening`, `relevance`, `proof_point`, `body`, `close`), because greeting, call to action, signature and footer are added by the app (T-290).
+- Used by: `app.ai.drafting.draft_ai_sections()` (unchanged).
+- Model compatibility, user prompt/template, input schema and expected output schema: identical to v2 below.
+- System prompt: the constant `SYSTEM_PROMPT` in `app/ai/drafting.py`. It is the v2 text with this rule replacing v3's greeting rule after the "Follow each section's instruction..." rule:
+  ```
+  - In every AI-written section (opening, relevance, proof point, body, close), never begin with a greeting or salutation ("Hi", "Hello", "Dear", "Hey", "Hi <Name>,") or the lead's name as a salutation, and never end with a sign-off or signature ("Best", "Thanks", "Regards", your name); the greeting, call to action, signature and footer are added by the app.
+  ```
+- Change history:
+  - 2026-12-04 v4: Greeting and sign-off rule strengthened across all AI sections (T-290). Approved by the user 2026-12-04. Golden-set evaluation: not run yet.
+
+### EMAIL_DRAFT_SEQUENCE v3
+- Status: superseded by v4 (2026-12-04; was draft: same golden-set caveat as v2: needs a live key, gate G4).
+- Purpose: Same as v2. The one change is a new system-prompt rule: the AI never writes a greeting or a "Hi <name>," salutation inside any section, because the fixed greeting section already inserts it (T-306).
+- Used by: `app.ai.drafting.draft_ai_sections()` (unchanged).
+- Model compatibility, user prompt/template, input schema and expected output schema: identical to v2 below.
+- System prompt: the constant `SYSTEM_PROMPT` in `app/ai/drafting.py`. It is the v2 text with this rule added after the "Follow each section's instruction..." rule:
+  ```
+  - Never write a greeting or salutation ("Hi <name>,", "Hello", "Dear") or the lead's name as a salutation in any section; the greeting is added by the app.
+  ```
+- Change history:
+  - 2026-12-04 v3: Greeting rule added (T-306). Approved by the user 2026-12-04. Golden-set evaluation: not run yet.
+
 ### EMAIL_DRAFT_SEQUENCE v2
-- Status: draft (the text is written and used by `app.ai.engine`, but the golden-set evaluation of rule 5 has not run: it needs a live key, gate G4. Without `GEMINI_API_KEY` the engine raises "AI unavailable", so nothing calls it by default. Becomes `active` when the evaluation passes. This follows the NL_SEARCH_FILTERS v2 arrangement of M3-A6.)
+- Status: superseded by v3 (2026-12-04; was draft: the text is written and used by `app.ai.engine`, but the golden-set evaluation of rule 5 has not run: it needs a live key, gate G4. Without `GEMINI_API_KEY` the engine raises "AI unavailable", so nothing calls it by default. Becomes `active` when the evaluation passes. This follows the NL_SEARCH_FILTERS v2 arrangement of M3-A6.)
 - Purpose: Write only the AI sections of a lead's three emails in one call. The app inserts them into the fixed email structure; greeting, call to action, signature and footer are never produced by the AI. (Q-CONTENT-07, D-084, D-086, D-090; milestone M4-A4.)
 - Used by: `app.ai.drafting.draft_ai_sections()`, called from `AiDraftingEngine.draft_sequence()` in `app/ai/engine.py`
 - Model compatibility: Gemini text model with structured JSON output. The model name is the `Setting` row `ai.draft_model`; when missing, the code default `gemini-3.8-flash` (task `draft_sequence`). Temperature 0.7 (`DRAFT_TEMPERATURE`; to be tuned after the golden-set run).
@@ -169,8 +193,15 @@ All entries below are `draft`: the schemas come from the requirements, and the p
 - Change history:
   - 2026-11-29 v2: Created for M4-A4 (one call for the whole sequence, offerings, feedback and word budget in the input, redaction of contact details, output schema built from the structures). Approved plan 2026-11-29. Golden-set evaluation: not run yet (needs a live key, G4).
 
-### FIELD_ASSIST v4
+### FIELD_ASSIST v5
 - Status: draft (golden-set evaluation needs a live key).
+- Purpose: v4 plus an AI-side usefulness check (T-288). The system prompt gains a rule: an instruction about the fields that gives nothing to act on (gibberish, greeting, "do something") makes every field the exact text `__UNCLEAR__`; a short concrete edit on a non-empty value ("make it 3 sentences", "shorter") is carried out. The server turns `__UNCLEAR__` into HTTP 400 with the "I couldn't understand what you'd like to generate..." message and never shows it. The local pre-check now needs one meaningful word instead of two, so short valid edits reach the model.
+- Used by, model, user template, input and output schema: unchanged from v4.
+- Change history:
+  - 2026-12-04 v5: Added the `__UNCLEAR__` rule. Requested by the user 2026-12-04. Golden-set evaluation: not run yet.
+
+### FIELD_ASSIST v4
+- Status: superseded by v5 (was draft: golden-set evaluation needs a live key).
 - Purpose: v3 plus input guardrails (T-278). The system prompt gains two rules: an off-topic, hostile or rule-changing instruction makes every field the exact text `__REJECTED__` (the server turns that into HTTP 400 "Please enter keywords or writing guidance relevant to this email section." and never shows it); and the `structure_instruction` value must be a concise imperative instruction with no filler or markdown. Server-side, a regex pre-check (`_OFF_TOPIC_PATTERN`: injection phrases, code/joke/translate requests, links, code fences) refuses before any AI call, and a structure instruction over 1000 characters is refused as unusable.
 - Used by, model, user template, input and output schema: unchanged from v3.
 - Change history:

@@ -376,7 +376,7 @@ describe("Structures screen", () => {
     expect(await screen.findByText("First email")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /First email/ })); // cards start closed
     expect(screen.getByText(/Instruction to the AI: Write a subject\./)).toBeInTheDocument();
-    expect(screen.getAllByText(/Fixed \(inserted by the app\)/).length).toBe(2);
+    expect(screen.getAllByText("Default").length).toBe(2);
   });
 
   it("sends only the changed word limit, fixed text and AI limit", async () => {

@@ -13,15 +13,30 @@ import {
   describeReadFailure,
   PANEL_PAGE_SIZE,
 } from "@/lib/campaigns/operation/helpers";
-import { listOutboxOutboxGet } from "@/lib/outbox/api";
+import { listOutboxOutboxGet, type EmailStructureStep } from "@/lib/outbox/api";
 import {
   deferLabel,
+  displayStepStatus,
   formatWhen,
+  isPendingStatus,
   outboxStatusBadgeClass,
   statusLabel,
   stepLabel,
 } from "@/lib/outbox/outbox";
-import { useLoaded } from "@/lib/outbox/use-outbox";
+import { useAutoRefresh, useLoaded } from "@/lib/outbox/use-outbox";
+
+/** The status shown for a queue row: a due first email reads "sending" (see displayStepStatus). */
+function shownStatus(item: {
+  step: string;
+  status: string;
+  scheduled_for?: string | null;
+  planned_for?: string | null;
+}): string {
+  return displayStepStatus(item.step as EmailStructureStep, {
+    status: item.status,
+    when: item.scheduled_for ?? item.planned_for,
+  });
+}
 
 /** Renders one page of the campaign's queue rows; `refreshKey` changes when its state changed. */
 export default function HistoryTable({
@@ -29,12 +44,17 @@ export default function HistoryTable({
   refreshKey,
 }: Readonly<{ campaignId: string; refreshKey: number }>) {
   const [offset, setOffset] = useState(0);
-  const { data, error, loading } = useLoaded(
+  const { data, error, loading, reload } = useLoaded(
     `history:${campaignId}:${refreshKey}:${offset}`,
     () =>
       listOutboxOutboxGet({
         query: { campaign_id: campaignId, limit: PANEL_PAGE_SIZE, offset },
       }),
+  );
+
+  useAutoRefresh(
+    reload,
+    (data?.items ?? []).some((item) => isPendingStatus(item.status)),
   );
 
   if (loading) {
@@ -91,8 +111,8 @@ export default function HistoryTable({
                   <td className="campaign-cell-primary">{item.recipient_name}</td>
                   <td>{stepLabel(item.step)}</td>
                   <td>
-                    <span className={outboxStatusBadgeClass(item.status)}>
-                      {statusLabel(item.status)}
+                    <span className={outboxStatusBadgeClass(shownStatus(item))}>
+                      {statusLabel(shownStatus(item))}
                     </span>
                   </td>
                   <td className="campaign-cell-time">

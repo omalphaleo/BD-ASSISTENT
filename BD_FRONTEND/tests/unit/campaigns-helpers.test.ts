@@ -10,10 +10,12 @@ import type { CampaignLeadResponse } from "@/lib/campaigns/api";
 import {
   describeCampaignFailure,
   describeSequenceTiming,
+  filterLeadsByStatus,
   formatDate,
   hasUnfinishedLead,
   isDrafting,
   isValidName,
+  leadNeedsAttention,
   leadProgressLabel,
   REASON_LABELS,
   reasonLabel,
@@ -131,5 +133,28 @@ describe("describeCampaignFailure", () => {
     expect(describeCampaignFailure(500, { detail: "stack trace" })).toBe(
       "Something went wrong. Please try again.",
     );
+  });
+});
+
+describe("lead table highlight and status filter", () => {
+  it("flags needs_attention, rejected, and any warning or failure; a clean lead is not flagged", () => {
+    expect(leadNeedsAttention({ ...lead, sequence_status: "ready" })).toBe(false);
+    expect(leadNeedsAttention({ ...lead, sequence_status: "ready", warning_count: 1 })).toBe(true);
+    expect(leadNeedsAttention({ ...lead, sequence_status: "ready", failure_count: 2 })).toBe(true);
+    expect(leadNeedsAttention({ ...lead, sequence_status: "needs_attention" })).toBe(true);
+    expect(leadNeedsAttention({ ...lead, sequence_status: "rejected" })).toBe(true);
+    expect(leadNeedsAttention({ ...lead, sequence_status: "approved" })).toBe(false);
+  });
+
+  it("filters by sequence status; All keeps every lead", () => {
+    const ready = { ...lead, person_id: "r", sequence_status: "ready" as const };
+    const generating = { ...lead, person_id: "g", sequence_status: "generating" as const };
+    const stuck = { ...lead, person_id: "s", sequence_status: "needs_attention" as const };
+    const all = [ready, generating, stuck, lead];
+    expect(filterLeadsByStatus(all, "all")).toHaveLength(4);
+    expect(filterLeadsByStatus(all, "ready")).toEqual([ready]);
+    expect(filterLeadsByStatus(all, "needs_attention")).toEqual([stuck]);
+    expect(filterLeadsByStatus(all, "generating")).toEqual([generating]);
+    expect(filterLeadsByStatus(all, "approved")).toEqual([]);
   });
 });

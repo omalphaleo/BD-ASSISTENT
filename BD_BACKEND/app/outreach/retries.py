@@ -80,7 +80,9 @@ def record_failure(
     _release_claim(message)
     if message.attempts >= MAX_ATTEMPTS:
         message.status = OutreachMessageStatus.FAILED
+        message.scheduled_for = None
         message.next_retry_at = None
+        message.defer_reason = None
         return SendOutcome.FAILED
     retry_at = now() + RETRY_DELAYS[message.attempts - 1]
     message.status = OutreachMessageStatus.SCHEDULED
@@ -100,5 +102,7 @@ def fail_immediately(
     _record_attempt(db, message, error_class, started_at)
     _release_claim(message)
     message.status = OutreachMessageStatus.FAILED
+    message.scheduled_for = None
     message.next_retry_at = None
+    message.defer_reason = None
     return SendOutcome.FAILED

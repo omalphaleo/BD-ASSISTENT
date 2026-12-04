@@ -1002,12 +1002,27 @@ button.tab {
 }
 
 .notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
   margin: var(--space-3) 0;
   padding: 10px var(--space-3);
   color: var(--text-primary);
   background: var(--bg-surface);
   border: 2px solid var(--border-subtle);
   border-radius: var(--radius-control);
+}
+
+.notice-close {
+  flex: none;
+  padding: 0 4px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
 }
 
 .notice-error {
@@ -3388,6 +3403,45 @@ button.tab {
   gap: var(--space-3);
 }
 
+/* Status filter and the approve button share one width and height so they line up as a pair. The width
+   fits the longest option ("Going to Ready (Generating)") without clipping it. */
+.campaign-card-head-actions .campaign-status-filter,
+.campaign-card-head-actions .campaign-approve-button {
+  box-sizing: border-box;
+  width: 15rem;
+  min-height: var(--control-height);
+  height: var(--control-height);
+}
+
+/* The global select has 12px of vertical padding for a 46px field; at the button's 38px height
+   that clipped the text, so drop the vertical padding and centre the text with the line height. */
+.campaign-card-head-actions .campaign-status-filter {
+  padding-top: 0;
+  padding-bottom: 0;
+  line-height: calc(var(--control-height) - 4px);
+}
+
+/* Narrow first column holding the row checkbox (Ready rows only). */
+.campaign-table-card .data-table .campaign-check-cell {
+  width: 40px;
+  padding-right: 0;
+}
+
+/* A lead whose sequence needs attention or whose draft checks warned or failed. Same pattern as the
+   /leads highlighted rows: a soft tint plus a 3px accent as a box-shadow on the first cell, so the
+   table layout does not shift. Colours come from the --danger tokens, so dark mode follows. */
+.campaign-table-card .data-table tbody tr.campaign-row-attention {
+  background: var(--danger-soft);
+}
+
+.campaign-table-card .data-table tbody tr.campaign-row-attention > td:first-child {
+  box-shadow: inset 3px 0 0 var(--danger);
+}
+
+.campaign-table-card .data-table tbody tr.campaign-row-attention:hover {
+  background: color-mix(in srgb, var(--danger) 14%, var(--bg-primary));
+}
+
 .campaign-card-meta {
   font-size: var(--text-sm);
   color: var(--text-secondary);
@@ -3593,6 +3647,16 @@ button.tab {
   margin: 0;
   font-size: var(--text-sm);
   color: var(--text-secondary);
+}
+
+/* The "no leads with this status" row inside the table: centred, no hover tint. */
+.campaign-table-card .data-table td.campaign-empty-cell {
+  padding: 28px 16px;
+  text-align: center;
+}
+
+.campaign-table-card .data-table tbody tr:hover:has(td.campaign-empty-cell) {
+  background: transparent;
 }
 
 @media (max-width: 960px) {

@@ -97,7 +97,8 @@ function leadRow(page: Page, fullName: string) {
 /** Re-reads the status table until `check` passes (the scheduler tick runs once a minute). */
 async function untilStatus(page: Page, check: () => Promise<void>): Promise<void> {
   await expect(async () => {
-    await statusPanel(page).getByRole("button", { name: "Refresh" }).click();
+    // The panel auto-refreshes only every 30 s, so reload the page to re-read it now.
+    await page.reload();
     await check();
   }).toPass({ timeout: TICK_TIMEOUT_MS, intervals: [5_000] });
 }
@@ -163,7 +164,7 @@ test.describe("M5 demo journey", () => {
       await repPage.getByRole("button", { name: "Start sending" }).click();
       await expect(repPage.getByRole("alertdialog", { name: "Confirm start" })).toBeVisible();
       await repPage.getByRole("button", { name: "Yes, start sending" }).click();
-      await expect(repPage.getByText(`Sending started: ${LEAD_COUNT} leads planned`)).toBeVisible();
+      await expect(repPage.getByText(`Sending started: ${LEAD_COUNT} leads sending`)).toBeVisible();
       await expect(repPage.getByRole("heading", { name: "Completion estimate" })).toBeVisible();
 
       // 4. The tick sends two first emails and holds the third back with its reason.

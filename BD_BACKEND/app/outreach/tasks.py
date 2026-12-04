@@ -28,6 +28,7 @@ from sqlalchemy.orm import sessionmaker
 # Must stay before `from app.worker import app`, which rebinds `app`.
 import app.models  # noqa: F401
 from app.core.clock import now
+from app.core.clock_service import refresh_offset
 from app.db import get_engine
 from app.outreach.models import OutreachMessage, OutreachMessageStatus
 from app.outreach.recovery import recover_stuck
@@ -68,6 +69,10 @@ def _run_tick() -> None:
 def _due_message_ids() -> list[uuid.UUID]:
     """Ids of `scheduled` rows whose slot has come (the tick refreshed this process's clock)."""
     with _session_factory()() as session:
+        # This helper is also exercised independently of the scheduler task (and may be called
+        # by a worker after a long-lived process has been idle).  Keep its clock in sync with the
+        # persisted admin test clock just as the service wrappers do.
+        refresh_offset(session)
         return list(
             session.scalars(
                 select(OutreachMessage.id)

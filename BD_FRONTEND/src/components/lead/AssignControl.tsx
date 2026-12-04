@@ -51,7 +51,7 @@ export default function AssignControl({ personId, ownerEmail, onAssigned }: Prop
     setNotice(null);
     const result = await assignOwnerPeoplePersonIdOwnerPost({
       path: { person_id: personId },
-      body: { owner_id: ownerId },
+      body: ownerEmail ? { owner_id: ownerId, confirm_reassign: true } : { owner_id: ownerId },
     });
     setBusy(false);
     if (!result.data) {
