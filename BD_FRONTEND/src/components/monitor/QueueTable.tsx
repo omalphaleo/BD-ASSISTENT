@@ -10,7 +10,8 @@
 import { formatWhen } from "@/lib/outbox/outbox";
 import type { QueueFilter, QueueResponse } from "@/lib/monitor/api";
 import {
-  displayStatus,
+  displayStatuses,
+  queueCountdown,
   messageBadgeClass,
   messageStatusLabel,
   QUEUE_PAGE_SIZE,
@@ -38,8 +39,7 @@ export default function QueueTable({
   serverNowMs,
 }: Props) {
   const total = queue?.total ?? 0;
-  const shown = (row: { status: string; when?: string | null }) =>
-    displayStatus(row, serverNowMs);
+  const statuses = displayStatuses(queue?.items ?? [], serverNowMs);
   return (
     <section className="card campaign-table-card" aria-label="Job queue">
       <h2 className="campaign-card-title">Job queue</h2>
@@ -79,7 +79,7 @@ export default function QueueTable({
               </tr>
             </thead>
             <tbody>
-              {queue.items.map((row) => (
+              {queue.items.map((row, index) => (
                 <tr key={row.message_id}>
                   <td>
                     <span className="campaign-cell-primary">
@@ -92,9 +92,23 @@ export default function QueueTable({
                   </td>
                   <td className="monitor-subject">{row.subject ?? "—"}</td>
                   <td>
-                    <span className={messageBadgeClass(shown(row))}>
-                      {messageStatusLabel(shown(row))}
+                    <span className={messageBadgeClass(statuses[index])}>
+                      {messageStatusLabel(statuses[index])}
                     </span>
+                    {/* Live countdown for a queued email about to go; at zero it reads Sending. */}
+                    {(() => {
+                      const seconds = queueCountdown(
+                        row,
+                        statuses[index],
+                        serverNowMs,
+                      );
+                      return seconds === null ? null : (
+                        <span className="monitor-muted">
+                          {" "}
+                          sends in {seconds}s
+                        </span>
+                      );
+                    })()}
                   </td>
                   <td className="campaign-cell-time">{formatWhen(row.when)}</td>
                   <td>

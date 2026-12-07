@@ -10,10 +10,12 @@ import {
   countdownText,
   describeMonitorFailure,
   displayStatus,
+  displayStatuses,
   hasSendingRows,
   monitorStatusClass,
   monitorStatusLabel,
   percentSent,
+  queueCountdown,
   secondsUntilNext,
 } from "@/lib/monitor/monitor";
 
@@ -99,6 +101,44 @@ describe("displayStatus and hasSendingRows", () => {
     expect(
       displayStatus({ status: "scheduled", when: "2026-12-07T10:00:20Z" }, now),
     ).toBe("scheduled");
+  });
+
+  it("only the email going out reads Sending; waiting ones stay Queued, delivered ones Sent", () => {
+    const rows = [
+      { status: "sent", when: "2026-12-07T09:59:00Z" },
+      { status: "planned", when: "2026-12-07T09:59:50Z" },
+      { status: "planned", when: "2026-12-07T09:59:55Z" },
+      { status: "planned", when: "2026-12-10T09:00:00Z" },
+    ];
+    expect(displayStatuses(rows, now)).toEqual([
+      "sent",
+      "sending",
+      "planned",
+      "planned",
+    ]);
+  });
+
+  it("a queued email counts down on the server clock and reads Sending at zero", () => {
+    const row = { status: "scheduled", when: "2026-12-07T10:00:21Z" };
+    expect(queueCountdown(row, "scheduled", now)).toBe(21);
+    expect(queueCountdown(row, "scheduled", now + 20_500)).toBe(1);
+    // Time reached: no countdown, and the row now displays as sending.
+    expect(queueCountdown(row, "scheduled", now + 21_000)).toBeNull();
+    expect(displayStatus(row, now + 21_000)).toBe("sending");
+  });
+
+  it("no countdown for far-off follow-ups or for rows that are not queued", () => {
+    const far = { status: "planned", when: "2026-12-10T09:00:00Z" };
+    expect(queueCountdown(far, "planned", now)).toBeNull();
+    expect(queueCountdown({ status: "sent", when: "2026-12-07T10:00:20Z" }, "sent", now)).toBeNull();
+  });
+
+  it("a scheduled email already sending keeps the planned ones queued", () => {
+    const rows = [
+      { status: "scheduled", when: "2026-12-07T09:59:58Z" },
+      { status: "planned", when: "2026-12-07T09:59:50Z" },
+    ];
+    expect(displayStatuses(rows, now)).toEqual(["sending", "planned"]);
   });
 
   it("other statuses are shown as the server says", () => {

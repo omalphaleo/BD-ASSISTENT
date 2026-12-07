@@ -216,8 +216,7 @@ def _pdf_texts(content: bytes) -> list[bytes]:
         except zlib.error:
             continue
     return [
-        _PDF_NAME_ESCAPE.sub(lambda match: bytes([int(match.group(1), 16)]), text)
-        for text in texts
+        _PDF_NAME_ESCAPE.sub(lambda match: bytes([int(match.group(1), 16)]), text) for text in texts
     ]
 
 

@@ -1658,6 +1658,20 @@ export type EditMessageResponse = {
 };
 
 /**
+ * EditSectionsRequest
+ *
+ * The AI sections a rep changed in one unsent email; the server rebuilds the final text.
+ */
+export type EditSectionsRequest = {
+    /**
+     * Ai Sections
+     */
+    ai_sections: {
+        [key: string]: unknown | string;
+    };
+};
+
+/**
  * EligibilityReason
  *
  * Why a person may not be contacted. The declaration order is the order reasons are listed.
@@ -2649,6 +2663,67 @@ export type IndustryProfileResponse = {
      * Updated At
      */
     updated_at: string;
+};
+
+/**
+ * InspectResponse
+ *
+ * The lead's whole sequence for the monitor's inspect editor (same shape as Draft Review).
+ */
+export type InspectResponse = {
+    /**
+     * Campaign Status
+     */
+    campaign_status: string;
+    /**
+     * Company Name
+     */
+    company_name: string | null;
+    /**
+     * Recipient Address
+     */
+    recipient_address: string;
+    /**
+     * Recipient Name
+     */
+    recipient_name: string;
+    /**
+     * Sequence Id
+     */
+    sequence_id: string;
+    /**
+     * Steps
+     */
+    steps: Array<InspectStep>;
+};
+
+/**
+ * InspectStep
+ *
+ * One email of the lead's sequence in the inspect editor, with its queue state.
+ */
+export type InspectStep = {
+    /**
+     * Editable
+     */
+    editable: boolean;
+    email: EmailDetail;
+    /**
+     * Message Id
+     */
+    message_id: string | null;
+    /**
+     * Sent At
+     */
+    sent_at: string | null;
+    /**
+     * Status
+     */
+    status: string | null;
+    /**
+     * Step
+     */
+    step: number;
 };
 
 /**
@@ -5748,6 +5823,42 @@ export type ValidationErrorResponse = {
 export type ValidatorCheck = 'required_sections' | 'length_limits' | 'no_placeholders' | 'lead_identity' | 'supported_claims' | 'offerings_and_banned_phrases' | 'no_links_or_attachments' | 'formatting' | 'opt_out_and_eligibility';
 
 /**
+ * ViewAccessRequest
+ *
+ * Body of PUT/DELETE /users/view-access: which rep may read which rep's work (T-220).
+ */
+export type ViewAccessRequest = {
+    /**
+     * Target Id
+     */
+    target_id: string;
+    /**
+     * Viewer Id
+     */
+    viewer_id: string;
+};
+
+/**
+ * ViewAccessResponse
+ *
+ * One read-only view link between two reps.
+ */
+export type ViewAccessResponse = {
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Target Id
+     */
+    target_id: string;
+    /**
+     * Viewer Id
+     */
+    viewer_id: string;
+};
+
+/**
  * VoiceResponse
  *
  * The global voice as the screens show it.
@@ -6021,6 +6132,98 @@ export type GetCampaignCampaignsCampaignIdGetResponses = {
 };
 
 export type GetCampaignCampaignsCampaignIdGetResponse = GetCampaignCampaignsCampaignIdGetResponses[keyof GetCampaignCampaignsCampaignIdGetResponses];
+
+export type GetActivityCampaignsCampaignIdActivityGetData = {
+    body?: never;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+    };
+    query?: never;
+    url: '/campaigns/{campaign_id}/activity';
+};
+
+export type GetActivityCampaignsCampaignIdActivityGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign, or another rep's.
+     */
+    404: ControlProblemResponse;
+    /**
+     * Wrong state, or nothing to plan.
+     */
+    409: ControlProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type GetActivityCampaignsCampaignIdActivityGetError = GetActivityCampaignsCampaignIdActivityGetErrors[keyof GetActivityCampaignsCampaignIdActivityGetErrors];
+
+export type GetActivityCampaignsCampaignIdActivityGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ActivityResponse;
+};
+
+export type GetActivityCampaignsCampaignIdActivityGetResponse = GetActivityCampaignsCampaignIdActivityGetResponses[keyof GetActivityCampaignsCampaignIdActivityGetResponses];
+
+export type ApproveChangesCampaignsCampaignIdApproveChangesPostData = {
+    body?: never;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+    };
+    query?: never;
+    url: '/campaigns/{campaign_id}/approve-changes';
+};
+
+export type ApproveChangesCampaignsCampaignIdApproveChangesPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign, or another rep's.
+     */
+    404: ControlProblemResponse;
+    /**
+     * Wrong state, or nothing to plan.
+     */
+    409: ControlProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type ApproveChangesCampaignsCampaignIdApproveChangesPostError = ApproveChangesCampaignsCampaignIdApproveChangesPostErrors[keyof ApproveChangesCampaignsCampaignIdApproveChangesPostErrors];
+
+export type ApproveChangesCampaignsCampaignIdApproveChangesPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: ApproveChangesResponse;
+};
+
+export type ApproveChangesCampaignsCampaignIdApproveChangesPostResponse = ApproveChangesCampaignsCampaignIdApproveChangesPostResponses[keyof ApproveChangesCampaignsCampaignIdApproveChangesPostResponses];
 
 export type ApproveDraftsCampaignsCampaignIdApproveDraftsPostData = {
     body?: never;
@@ -6504,6 +6707,164 @@ export type EditMessageCampaignsCampaignIdMessagesMessageIdPatchResponses = {
 };
 
 export type EditMessageCampaignsCampaignIdMessagesMessageIdPatchResponse = EditMessageCampaignsCampaignIdMessagesMessageIdPatchResponses[keyof EditMessageCampaignsCampaignIdMessagesMessageIdPatchResponses];
+
+export type AssistMessageCampaignsCampaignIdMessagesMessageIdAiAssistPostData = {
+    body: EmailAiAssistRequest;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+        /**
+         * Message Id
+         */
+        message_id: string;
+    };
+    query?: never;
+    url: '/campaigns/{campaign_id}/messages/{message_id}/ai-assist';
+};
+
+export type AssistMessageCampaignsCampaignIdMessagesMessageIdAiAssistPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign, or another rep's.
+     */
+    404: ControlProblemResponse;
+    /**
+     * Wrong state, or nothing to plan.
+     */
+    409: ControlProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+    /**
+     * The AI answered, but not in a usable format.
+     */
+    502: unknown;
+    /**
+     * AI is not configured, or did not answer.
+     */
+    503: unknown;
+};
+
+export type AssistMessageCampaignsCampaignIdMessagesMessageIdAiAssistPostError = AssistMessageCampaignsCampaignIdMessagesMessageIdAiAssistPostErrors[keyof AssistMessageCampaignsCampaignIdMessagesMessageIdAiAssistPostErrors];
+
+export type AssistMessageCampaignsCampaignIdMessagesMessageIdAiAssistPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: EmailAiAssistResponse;
+};
+
+export type AssistMessageCampaignsCampaignIdMessagesMessageIdAiAssistPostResponse = AssistMessageCampaignsCampaignIdMessagesMessageIdAiAssistPostResponses[keyof AssistMessageCampaignsCampaignIdMessagesMessageIdAiAssistPostResponses];
+
+export type InspectMessageCampaignsCampaignIdMessagesMessageIdInspectGetData = {
+    body?: never;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+        /**
+         * Message Id
+         */
+        message_id: string;
+    };
+    query?: never;
+    url: '/campaigns/{campaign_id}/messages/{message_id}/inspect';
+};
+
+export type InspectMessageCampaignsCampaignIdMessagesMessageIdInspectGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign, or another rep's.
+     */
+    404: ControlProblemResponse;
+    /**
+     * Wrong state, or nothing to plan.
+     */
+    409: ControlProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type InspectMessageCampaignsCampaignIdMessagesMessageIdInspectGetError = InspectMessageCampaignsCampaignIdMessagesMessageIdInspectGetErrors[keyof InspectMessageCampaignsCampaignIdMessagesMessageIdInspectGetErrors];
+
+export type InspectMessageCampaignsCampaignIdMessagesMessageIdInspectGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: InspectResponse;
+};
+
+export type InspectMessageCampaignsCampaignIdMessagesMessageIdInspectGetResponse = InspectMessageCampaignsCampaignIdMessagesMessageIdInspectGetResponses[keyof InspectMessageCampaignsCampaignIdMessagesMessageIdInspectGetResponses];
+
+export type EditMessageSectionsCampaignsCampaignIdMessagesMessageIdSectionsPatchData = {
+    body: EditSectionsRequest;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+        /**
+         * Message Id
+         */
+        message_id: string;
+    };
+    query?: never;
+    url: '/campaigns/{campaign_id}/messages/{message_id}/sections';
+};
+
+export type EditMessageSectionsCampaignsCampaignIdMessagesMessageIdSectionsPatchErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign, or another rep's.
+     */
+    404: ControlProblemResponse;
+    /**
+     * Wrong state, or nothing to plan.
+     */
+    409: ControlProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type EditMessageSectionsCampaignsCampaignIdMessagesMessageIdSectionsPatchError = EditMessageSectionsCampaignsCampaignIdMessagesMessageIdSectionsPatchErrors[keyof EditMessageSectionsCampaignsCampaignIdMessagesMessageIdSectionsPatchErrors];
+
+export type EditMessageSectionsCampaignsCampaignIdMessagesMessageIdSectionsPatchResponses = {
+    /**
+     * Successful Response
+     */
+    200: InspectResponse;
+};
+
+export type EditMessageSectionsCampaignsCampaignIdMessagesMessageIdSectionsPatchResponse = EditMessageSectionsCampaignsCampaignIdMessagesMessageIdSectionsPatchResponses[keyof EditMessageSectionsCampaignsCampaignIdMessagesMessageIdSectionsPatchResponses];
 
 export type GetMonitorCampaignsCampaignIdMonitorGetData = {
     body?: never;
@@ -12344,6 +12705,103 @@ export type MyProfileUsersMeGetResponses = {
 };
 
 export type MyProfileUsersMeGetResponse = MyProfileUsersMeGetResponses[keyof MyProfileUsersMeGetResponses];
+
+export type RevokeViewAccessUsersViewAccessDeleteData = {
+    body: ViewAccessRequest;
+    path?: never;
+    query?: never;
+    url: '/users/view-access';
+};
+
+export type RevokeViewAccessUsersViewAccessDeleteErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type RevokeViewAccessUsersViewAccessDeleteError = RevokeViewAccessUsersViewAccessDeleteErrors[keyof RevokeViewAccessUsersViewAccessDeleteErrors];
+
+export type RevokeViewAccessUsersViewAccessDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type RevokeViewAccessUsersViewAccessDeleteResponse = RevokeViewAccessUsersViewAccessDeleteResponses[keyof RevokeViewAccessUsersViewAccessDeleteResponses];
+
+export type ListViewAccessUsersViewAccessGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/users/view-access';
+};
+
+export type ListViewAccessUsersViewAccessGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+};
+
+export type ListViewAccessUsersViewAccessGetError = ListViewAccessUsersViewAccessGetErrors[keyof ListViewAccessUsersViewAccessGetErrors];
+
+export type ListViewAccessUsersViewAccessGetResponses = {
+    /**
+     * Response List View Access Users View Access Get
+     *
+     * Successful Response
+     */
+    200: Array<ViewAccessResponse>;
+};
+
+export type ListViewAccessUsersViewAccessGetResponse = ListViewAccessUsersViewAccessGetResponses[keyof ListViewAccessUsersViewAccessGetResponses];
+
+export type GrantViewAccessUsersViewAccessPutData = {
+    body: ViewAccessRequest;
+    path?: never;
+    query?: never;
+    url: '/users/view-access';
+};
+
+export type GrantViewAccessUsersViewAccessPutErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type GrantViewAccessUsersViewAccessPutError = GrantViewAccessUsersViewAccessPutErrors[keyof GrantViewAccessUsersViewAccessPutErrors];
+
+export type GrantViewAccessUsersViewAccessPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: ViewAccessResponse;
+};
+
+export type GrantViewAccessUsersViewAccessPutResponse = GrantViewAccessUsersViewAccessPutResponses[keyof GrantViewAccessUsersViewAccessPutResponses];
 
 export type ChangeUserRoleUsersUserIdPatchData = {
     body: ChangeRoleRequest;

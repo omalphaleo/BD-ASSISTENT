@@ -50,12 +50,15 @@ def next_gap_slot(
         send time plus a gap. None when that slot lies beyond `SLOT_HORIZON`: the message is
         left as it is and judged again on the next tick.
     """
+    send_time = func.coalesce(OutreachMessage.sent_at, OutreachMessage.scheduled_for)
+    # Only sends up to one horizon ahead matter. A follow-up already scheduled (or recorded)
+    # days from now must not push every new email past the horizon, or nothing would ever be
+    # scheduled again: the campaign would sit "running" while no email goes out.
     latest = db.scalar(
-        select(
-            func.max(func.coalesce(OutreachMessage.sent_at, OutreachMessage.scheduled_for))
-        ).where(
+        select(func.max(send_time)).where(
             OutreachMessage.mailbox_id == mailbox_id,
             OutreachMessage.status.in_(COUNTED_STATUSES),
+            send_time <= current + SLOT_HORIZON,
         )
     )
     if latest is None:

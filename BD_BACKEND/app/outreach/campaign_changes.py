@@ -15,13 +15,13 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.ai.contracts import DraftingEngine
 from app.audit.services import AuditAction, record
 from app.campaigns import review
 from app.campaigns.drafting import STEPS
 from app.campaigns.models import Campaign, CampaignStatus, EmailDraft
 from app.campaigns.review_schemas import EmailAiAssistRequest, EmailAiAssistResponse
 from app.campaigns.services import CampaignNotFoundError
+from app.campaigns.wiring import DraftingEngine
 from app.core.clock import now
 from app.core.models import User
 from app.core.permissions import Permission, PermissionDeniedError, has_permission

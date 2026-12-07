@@ -10,6 +10,9 @@ import "@/lib/api-client";
 
 export {
   approveChangesCampaignsCampaignIdApproveChangesPost,
+  assistMessageCampaignsCampaignIdMessagesMessageIdAiAssistPost,
+  editMessageSectionsCampaignsCampaignIdMessagesMessageIdSectionsPatch,
+  inspectMessageCampaignsCampaignIdMessagesMessageIdInspectGet,
   editMessageCampaignsCampaignIdMessagesMessageIdPatch,
   getActivityCampaignsCampaignIdActivityGet,
   getMessageCampaignsCampaignIdMessagesMessageIdGet,
@@ -21,6 +24,8 @@ export {
 export type {
   ActivityEntry,
   ActivityResponse,
+  InspectResponse,
+  InspectStep,
   MessageDetail,
   MonitorResponse,
   QueueFilter,

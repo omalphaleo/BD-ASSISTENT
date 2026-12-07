@@ -19,12 +19,15 @@ from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
-from app.ai.adapter import AiInvalidOutputError, AiUnavailableError
-from app.ai.contracts import DraftingEngine
 from app.campaigns.review import SectionNotEditableError
 from app.campaigns.review_schemas import EmailAiAssistRequest, EmailAiAssistResponse
 from app.campaigns.services import CampaignNotFoundError
-from app.campaigns.wiring import get_drafting_engine
+from app.campaigns.wiring import (
+    AiInvalidOutputError,
+    AiUnavailableError,
+    DraftingEngine,
+    get_drafting_engine,
+)
 from app.core.models import User
 from app.core.permissions import Permission, require_permission
 from app.db import get_session
@@ -33,6 +36,7 @@ from app.outreach.campaign_changes import MessageNotEditableError, MessageNotFou
 from app.outreach.campaign_control import (
     ApprovalPendingError,
     CampaignStateError,
+    DraftsNotApprovedError,
     NoPlannableLeadsError,
 )
 from app.outreach.monitor import QueueFilter

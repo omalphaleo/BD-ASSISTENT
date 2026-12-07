@@ -58,8 +58,8 @@ from app.campaigns.review_schemas import (
     SequenceListResponse,
     SequenceSummary,
 )
-from app.campaigns.signoff import clear_signoff
 from app.campaigns.services import CampaignNotFoundError, can_view_campaign
+from app.campaigns.signoff import clear_signoff
 from app.core.clock import now
 from app.core.models import User, UserRole
 from app.core.permissions import PermissionDeniedError, is_owner, require_owner
@@ -490,6 +490,62 @@ def edit_email(
     """
     ctx = _load(db, actor, sequence_id, lock=True)
     _require_reviewable(ctx, actor, admin_may_edit=True)
+    _apply_edit(db, actor, ctx, step, ai_sections, engine, sync_status=True, ip_address=ip_address)
+    db.commit()
+    return _detail(db, ctx)
+
+
+def edit_unsent_step(
+    db: Session,
+    actor: User,
+    sequence_id: uuid.UUID,
+    step: int,
+    ai_sections: dict[str, str],
+    engine: DraftingEngine,
+    *,
+    ip_address: str | None = None,
+) -> bool:
+    """Edit one email of an approved sequence that is not sent yet (campaign monitor).
+
+    Same rebuild and re-validation as `edit_email`, but the sequence status and the draft
+    sign-off are left alone and nothing is committed: outreach.campaign_changes checks that the
+    message is held, flags the campaign for admin approval and commits everything in one
+    transaction. Returns True when the text changed.
+
+    Raises:
+        SequenceNotFoundError: No such sequence, or it is another rep's.
+        PermissionDeniedError: Not the campaign's owner.
+        DraftNotFoundError: The sequence has no draft for that step.
+        SectionNotEditableError: A section is fixed or unknown for that email.
+    """
+    ctx = _load(db, actor, sequence_id, lock=True)
+    require_owner(actor, ctx.campaign.owner_id)
+    return _apply_edit(
+        db, actor, ctx, step, ai_sections, engine, sync_status=False, ip_address=ip_address
+    )
+
+
+def _apply_edit(
+    db: Session,
+    actor: User,
+    ctx: _Context,
+    step: int,
+    ai_sections: dict[str, str],
+    engine: DraftingEngine,
+    *,
+    sync_status: bool,
+    ip_address: str | None,
+) -> bool:
+    """Rebuild one email from changed AI sections, re-run its checks and audit it (no commit).
+
+    `sync_status` is False for an unsent email of an already approved sequence (edited from the
+    campaign monitor): the sequence stays approved and the campaign's admin approval is the gate.
+    Returns True when the text really changed.
+
+    Raises:
+        DraftNotFoundError: The sequence has no draft for that step.
+        SectionNotEditableError: A section is fixed or unknown for that email.
+    """
     draft = _draft_for(db, ctx.sequence, step)
     previous = {str(k): str(v) for k, v in dict(draft.ai_sections).items()}
     try:
@@ -521,8 +577,9 @@ def edit_email(
         },
     ]
     status = _store_outcomes(db, engine, ctx, draft, rendered)
-    _sync_status(ctx.sequence, _drafts(db, ctx.sequence))
-    clear_signoff(db, ctx.campaign, actor, ip_address)  # new text: the admin must re-approve
+    if sync_status:
+        _sync_status(ctx.sequence, _drafts(db, ctx.sequence))
+        clear_signoff(db, ctx.campaign, actor, ip_address)  # new text: the admin must re-approve
     record(
         db,
         action=AuditAction.SEQUENCE_EDITED,
@@ -608,10 +665,11 @@ def bulk_approve(
     *,
     ip_address: str | None = None,
 ) -> BulkApproveResponse:
-    """Approve the clean sequences among those listed; leave every other one for one-by-one review.
+    """Approve the eligible sequences among those listed; leave every other one for review.
 
-    Only a sequence the actor owns, that is Ready and whose drafts all passed with no warning
-    or failure, is approved, and only if the re-check at approval time is clean too (D-091).
+    Only a sequence the actor owns, that is Ready and whose drafts have no failed check, is
+    approved, and only if the re-check at approval time has none either. Non-blocking warnings
+    do not stop it (T-330, refines D-091 which required a warning-free draft).
     The rep chose the ids after seeing the list; the server still decides which are eligible.
     One audit event holds the counts. Commits once.
 
@@ -650,8 +708,8 @@ def approve_ready_in_campaign(
 
     The server picks the ids itself (status Ready only), so rejected, approved, generating and
     needs-attention sequences are never selected. Each one still goes through `bulk_approve`'s
-    rules: clean drafts and a clean re-check at approval time (D-091); a sequence with warnings
-    stays Ready for one-by-one review.
+    rules: no failed check in the drafts or the re-check at approval time (T-330); a sequence
+    with a failure stays Ready for one-by-one review.
 
     Returns:
         The approved and skipped counts, and each skipped id with its reason.
@@ -699,12 +757,14 @@ def _bulk_approve_one(
     if ctx.sequence.status is not SequenceStatus.READY:
         return BulkSkipReason.NOT_READY
     drafts = _drafts(db, ctx.sequence)
+    # A non-blocking warning does not stop a bulk approval (T-330, refines D-091); only a failed
+    # check does, the same rule as approving the sequence by hand.
     if len(drafts) != len(STEPS) or any(
-        d.validation_status is not DraftValidationStatus.PASSED for d in drafts
+        d.validation_status is DraftValidationStatus.FAILED for d in drafts
     ):
         return BulkSkipReason.HAS_WARNINGS_OR_FAILURES
-    if _approve(db, engine, ctx) is not DraftValidationStatus.PASSED:
-        # The re-check found a warning or failure: undo the approval, keep the fresh results.
+    if _approve(db, engine, ctx) is DraftValidationStatus.FAILED:
+        # The re-check found a failure: undo the approval, keep the fresh results.
         if ctx.sequence.status is SequenceStatus.APPROVED:
             ctx.sequence.status = SequenceStatus.READY
             ctx.campaign.status = CampaignStatus.AWAITING_REVIEW
@@ -848,7 +908,7 @@ def assist_email(
         SectionNotEditableError: Any target or current section is fixed or unknown for this email.
     """
     ctx = _load(db, actor, sequence_id)
-    _require_reviewable(ctx, actor)
+    _require_reviewable(ctx, actor, admin_may_edit=True)
     return _assist(db, ctx, step, body, engine)
 
 

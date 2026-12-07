@@ -112,6 +112,15 @@ def test_gap_slot_waits_25_to_30_seconds_after_the_last_send(
         assert SEND_GAP_MIN_SECONDS <= gap <= SEND_GAP_MAX_SECONDS
 
 
+def test_a_send_days_ahead_does_not_block_the_gap_slot(db_session: Session, app: FastAPI) -> None:
+    """A follow-up already recorded days from now is ignored: the next email still gets a slot."""
+    campaign, _ = _running(db_session, app)
+    first = _messages(db_session, campaign)[0]
+    current = now()
+    _mark_sent(db_session, first, current + timedelta(days=3))
+    assert next_gap_slot(db_session, first.mailbox_id, current) == current
+
+
 def test_gap_slot_is_none_when_it_lies_beyond_the_horizon(
     db_session: Session, app: FastAPI
 ) -> None:

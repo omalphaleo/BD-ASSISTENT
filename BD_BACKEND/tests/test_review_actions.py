@@ -280,10 +280,10 @@ def test_undo_needs_an_approved_sequence(db_session: Session, app: FastAPI) -> N
     assert _post(_client(db_session, app, rep), sequence, "undo-approval").status_code == 409
 
 
-def test_bulk_approve_takes_only_clean_sequences_and_says_why_for_the_rest(
+def test_bulk_approve_takes_ready_sequences_even_with_warnings_and_says_why_for_the_rest(
     db_session: Session, app: FastAPI
 ) -> None:
-    """Clean and Ready are approved; warnings, needs-attention, foreign and unknown are skipped."""
+    """Clean and warned (non-blocking) are approved; needs-attention, foreign, unknown skipped."""
     rep = make_user(db_session)
     campaign = make_campaign(db_session, owner=rep, status=CampaignStatus.AWAITING_REVIEW)
     clean = make_reviewable_sequence(db_session, campaign=campaign)
@@ -306,18 +306,17 @@ def test_bulk_approve_takes_only_clean_sequences_and_says_why_for_the_rest(
 
     assert response.status_code == 200
     body = response.json()
-    assert body["approved"] == [str(clean.id)]
+    assert body["approved"] == [str(clean.id), str(warned.id)]
     assert {(s["sequence_id"], s["reason"]) for s in body["skipped"]} == {
-        (str(warned.id), "has_warnings_or_failures"),
         (str(attention.id), "not_ready"),
         (str(foreign.id), "not_found"),
         (str(unknown), "not_found"),
     }
     assert _status(db_session, clean) is SequenceStatus.APPROVED
-    assert _status(db_session, warned) is SequenceStatus.READY
+    assert _status(db_session, warned) is SequenceStatus.APPROVED
     assert _status(db_session, foreign) is SequenceStatus.READY  # another rep's: untouched
     events = _audit(db_session, "sequence.bulk_approved")
-    assert [e.summary for e in events] == [{"requested": 5, "approved": 1}]
+    assert [e.summary for e in events] == [{"requested": 5, "approved": 2}]
 
 
 def test_bulk_approve_rechecks_and_skips_a_sequence_that_is_no_longer_clean(
