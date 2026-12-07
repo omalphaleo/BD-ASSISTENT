@@ -476,9 +476,7 @@ def size_profile_versions(
     """
     require_permission(actor, Permission.VIEW_CONTENT_CONFIG)
     profile = _load_profile(db, SizeProfile, key)
-    return list_versions(
-        db, actor, ConfigType.SIZE_PROFILE, profile.id, profile_snapshot(profile)
-    )
+    return list_versions(db, actor, ConfigType.SIZE_PROFILE, profile.id, profile_snapshot(profile))
 
 
 # --- Industry profiles ---

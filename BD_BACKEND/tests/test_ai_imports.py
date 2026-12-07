@@ -76,8 +76,7 @@ def test_only_groq_py_imports_the_sdk() -> None:
     offenders = [
         str(path.relative_to(APP_DIR))
         for path in APP_DIR.rglob("*.py")
-        if path != SDK_FILE
-        and any(m == "groq" or m.startswith("groq.") for m in _imports(path))
+        if path != SDK_FILE and any(m == "groq" or m.startswith("groq.") for m in _imports(path))
     ]
     assert not offenders, offenders
     assert any(m == "groq" or m.startswith("groq.") for m in _imports(SDK_FILE))

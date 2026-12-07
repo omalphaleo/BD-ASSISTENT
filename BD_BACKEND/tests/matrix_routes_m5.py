@@ -28,6 +28,16 @@ M5_EXPECTED_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/campaigns/{campaign_id}/pause"): "operate_campaign",
     ("POST", "/campaigns/{campaign_id}/resume"): "operate_campaign",
     ("GET", "/campaigns/{campaign_id}/estimate"): "view_outbox",
+    # Execution monitor: live reads for every role (rep: own), edit by the owner, approve by admin.
+    ("GET", "/campaigns/{campaign_id}/monitor"): "view_outbox",
+    ("GET", "/campaigns/{campaign_id}/queue"): "view_outbox",
+    ("GET", "/campaigns/{campaign_id}/activity"): "view_outbox",
+    ("GET", "/campaigns/{campaign_id}/messages/{message_id}"): "view_outbox",
+    ("PATCH", "/campaigns/{campaign_id}/messages/{message_id}"): "operate_campaign",
+    ("GET", "/campaigns/{campaign_id}/messages/{message_id}/inspect"): "view_outbox",
+    ("PATCH", "/campaigns/{campaign_id}/messages/{message_id}/sections"): "operate_campaign",
+    ("POST", "/campaigns/{campaign_id}/messages/{message_id}/ai-assist"): "operate_campaign",
+    ("POST", "/campaigns/{campaign_id}/approve-changes"): "approve_campaign_changes",
     # M5-A8: per-lead sending status (read-only for others) and the results CSV (D-087).
     ("GET", "/campaigns/{campaign_id}/sending-status"): "view_outbox",
     ("GET", "/campaigns/{campaign_id}/results.csv"): "export_csv",

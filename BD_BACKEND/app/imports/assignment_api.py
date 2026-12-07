@@ -105,9 +105,7 @@ def get_assigned_leads(
     actor: AssignedImportViewer,
     db: Db,
     owner_id: uuid.UUID | None = None,
-    status_filter: Annotated[
-        Literal["all", "done", "pending"], Query(alias="status")
-    ] = "all",
+    status_filter: Annotated[Literal["all", "done", "pending"], Query(alias="status")] = "all",
     limit: Annotated[
         int, Query(ge=1, le=MAX_ASSIGNED_LEAD_PAGE_SIZE)
     ] = DEFAULT_ASSIGNED_LEAD_PAGE_SIZE,

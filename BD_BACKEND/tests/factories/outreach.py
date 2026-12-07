@@ -113,7 +113,7 @@ def freeze_clock_at(moment: datetime) -> None:
 def start_campaign_at(session: Session, campaign: Campaign, moment: datetime) -> None:
     """Start the campaign so its first email is already due at `moment`, and leave the clock there.
 
-    Needed because Start plans the first email FIRST_EMAIL_DELAY (5 minutes) later, so a test
+    Needed because Start plans the first email up to FIRST_EMAIL_DELAY (30 s) later, so a test
     that starts a campaign and then ticks at the same instant would find nothing due. The campaign
     is started that delay plus one second earlier (the second absorbs the few milliseconds the
     test takes), then the clock moves to `moment`, where the test continues.

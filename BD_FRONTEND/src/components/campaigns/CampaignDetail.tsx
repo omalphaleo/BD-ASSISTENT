@@ -5,6 +5,7 @@
  * sending tables, and leads card (task M4-B2, M5-A8).
  */
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import CampaignSummary from "@/components/campaigns/CampaignSummary";
@@ -12,13 +13,11 @@ import EstimateCard from "@/components/campaigns/operation/EstimateCard";
 import OperationPanel from "@/components/campaigns/operation/OperationPanel";
 import { useCurrentUser } from "@/lib/auth-context";
 import {
-  bulkApproveSequencesBulkApprovePost,
   retryCampaignCampaignsCampaignIdRetryPost,
   submitCampaignCampaignsCampaignIdSubmitPost,
 } from "@/lib/campaigns/api";
 import {
   campaignStatusBadgeClass,
-  describeApproveReady,
   describeCampaignFailure,
   hasUnfinishedLead,
   filterLeadsByStatus,
@@ -40,6 +39,14 @@ import { useCampaign } from "@/lib/campaigns/use-campaign";
 
 type Notice = Readonly<{ kind: "success" | "error"; text: string }>;
 
+/** Campaign states that have a live execution monitor page. */
+const MONITOR_STATUSES: readonly string[] = [
+  "running",
+  "paused",
+  "pending_admin_approval",
+  "completed",
+];
+
 /** Renders the campaign for the id given, with header actions, 2-col overview and table cards. */
 export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: string }>) {
   const isRep = useCurrentUser().role === "rep";
@@ -48,6 +55,7 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
   const [busy, setBusy] = useState(false);
   const [statusFilter, setStatusFilter] = useState<LeadStatusFilter>("all");
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const router = useRouter();
   const op = useCampaignOperation({ campaignId, onChanged: reload });
 
   async function act(
@@ -73,35 +81,12 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
     setBusy(false);
   }
 
-  /** Approves only the ticked Ready sequences; the server still skips any with a warning (D-091). */
-  async function approveSelected(ids: readonly string[]) {
-    setBusy(true);
-    setNotice(null);
-    try {
-      const result = await bulkApproveSequencesBulkApprovePost({
-        body: { sequence_ids: [...ids] },
-      });
-      if (result.data) {
-        setNotice({
-          kind: "success",
-          text: describeApproveReady({
-            approved_count: result.data.approved.length,
-            skipped_count: result.data.skipped.length,
-            skipped: result.data.skipped,
-          }),
-        });
-        setSelected(new Set());
-        reload();
-      } else {
-        setNotice({
-          kind: "error",
-          text: describeCampaignFailure(result.response?.status, result.error),
-        });
-      }
-    } catch {
-      setNotice({ kind: "error", text: describeCampaignFailure(undefined) });
-    }
-    setBusy(false);
+  /**
+   * Opens the first ticked email for review. Nothing is approved here: an email becomes Approved
+   * only when the rep reads that email and clicks Approve on its own review page.
+   */
+  function reviewSelected(ids: readonly string[]) {
+    if (ids.length > 0) router.push(`/review/${ids[0]}`);
   }
 
   function toggleSelected(sequenceId: string) {
@@ -150,6 +135,11 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
           </div>
 
           <div className="row-actions campaign-header-actions">
+            {MONITOR_STATUSES.includes(campaign.status) && (
+              <Link className="button button-secondary" href={`/campaigns/${campaignId}/monitor`}>
+                Open execution monitor
+              </Link>
+            )}
             {isRep && campaign.status === "draft" && (
               <button
                 className="button"
@@ -331,9 +321,9 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
                 className="button campaign-approve-button"
                 type="button"
                 disabled={actionsBusy || chosenIds.length === 0}
-                onClick={() => void approveSelected(chosenIds)}
+                onClick={() => reviewSelected(chosenIds)}
               >
-                Approve
+                Review selected
               </button>
             )}
           </div>

@@ -28,6 +28,7 @@ def alembic_config(url: str) -> Config:
     cfg.set_main_option("sqlalchemy.url", url.replace("%", "%%"))
     return cfg
 
+
 OLD_INSTRUCTIONS: dict[tuple[str, str], str] = {
     (
         "first_email",

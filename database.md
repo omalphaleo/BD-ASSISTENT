@@ -952,7 +952,7 @@ Added by migration 0008 (task A5). Tables only: the eligibility service, opt-out
 | `mailbox_id` | UUID, optional, foreign key to `mailboxes.id` (SET NULL) | The sending mailbox (D-002, D-013); the foreign key was added by migration 0011. Indexed. |
 | `sequence_config` | JSONB, required | Snapshot of the sequence timing at creation (D-082), so later admin changes do not alter a running campaign. |
 | `target_completion_date` | Date, optional | The rep's wanted end date; the completion estimate warns when it cannot be met (D-083). |
-| `status` | Text, required, default `draft`, one of `draft`, `generating`, `awaiting_review`, `approved`, `running`, `paused`, `completed`, `cancelled` | Lifecycle (CHECK, `CampaignStatus`). The value list is an assumption; pausing needs an explicit resume (D-015). Indexed. |
+| `status` | Text, required, default `draft`, one of `draft`, `generating`, `awaiting_review`, `approved`, `running`, `paused`, `pending_admin_approval`, `completed`, `cancelled` | Lifecycle (CHECK, `CampaignStatus`; VARCHAR(22), widened by migration 0023). The value list is an assumption; pausing needs an explicit resume (D-015). `pending_admin_approval` is a paused campaign whose unsent emails were edited: resume is refused until an admin approves. Indexed. |
 | `created_at` | DateTime (timezone), required | From `TimestampMixin`. |
 | `updated_at` | DateTime (timezone), required | From `TimestampMixin`. |
 

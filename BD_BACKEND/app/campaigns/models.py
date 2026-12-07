@@ -43,6 +43,9 @@ class CampaignStatus(enum.StrEnum):
     APPROVED = "approved"  # every sequence decided; ready for M5 to plan messages
     RUNNING = "running"  # messages are being sent
     PAUSED = "paused"
+    # A paused campaign whose unsent emails were edited: resume stays blocked until an admin
+    # approves the changes (execution monitor).
+    PENDING_ADMIN_APPROVAL = "pending_admin_approval"
     COMPLETED = "completed"
     CANCELLED = "cancelled"
 

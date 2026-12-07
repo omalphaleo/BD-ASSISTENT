@@ -417,6 +417,62 @@ def edit_email(
     """
     ctx = _load(db, actor, sequence_id, lock=True)
     _require_reviewable(ctx, actor)
+    _apply_edit(db, actor, ctx, step, ai_sections, engine, sync_status=True, ip_address=ip_address)
+    db.commit()
+    return _detail(db, ctx)
+
+
+def edit_unsent_step(
+    db: Session,
+    actor: User,
+    sequence_id: uuid.UUID,
+    step: int,
+    ai_sections: dict[str, str],
+    engine: DraftingEngine,
+    *,
+    ip_address: str | None = None,
+) -> bool:
+    """Edit one email of an approved sequence that is not sent yet (campaign monitor).
+
+    Same rebuild and re-validation as `edit_email`, but the sequence status is left alone and
+    nothing is committed: outreach.campaign_changes checks that the message is held, flags the
+    campaign for admin approval and commits everything in one transaction. Returns True when the
+    text changed.
+
+    Raises:
+        SequenceNotFoundError: No such sequence, or it is another rep's.
+        PermissionDeniedError: Not the campaign's owner.
+        DraftNotFoundError: The sequence has no draft for that step.
+        SectionNotEditableError: A section is fixed or unknown for that email.
+    """
+    ctx = _load(db, actor, sequence_id, lock=True)
+    require_owner(actor, ctx.campaign.owner_id)
+    return _apply_edit(
+        db, actor, ctx, step, ai_sections, engine, sync_status=False, ip_address=ip_address
+    )
+
+
+def _apply_edit(
+    db: Session,
+    actor: User,
+    ctx: _Context,
+    step: int,
+    ai_sections: dict[str, str],
+    engine: DraftingEngine,
+    *,
+    sync_status: bool,
+    ip_address: str | None,
+) -> bool:
+    """Rebuild one email from changed AI sections, re-run its checks and audit it (no commit).
+
+    `sync_status` is False for an unsent email of an already approved sequence (edited from the
+    campaign monitor): the sequence stays approved and the campaign's admin approval is the gate.
+    Returns True when the text really changed.
+
+    Raises:
+        DraftNotFoundError: The sequence has no draft for that step.
+        SectionNotEditableError: A section is fixed or unknown for that email.
+    """
     draft = _draft_for(db, ctx.sequence, step)
     previous = {str(k): str(v) for k, v in dict(draft.ai_sections).items()}
     try:
@@ -433,7 +489,7 @@ def edit_email(
         name for name, text in rendered.ai_sections.items() if previous.get(name) != text
     )
     if not changed:  # nothing differs after trimming: no write, no history, no audit
-        return _detail(db, ctx)
+        return False
 
     draft.ai_sections = dict(rendered.ai_sections)
     draft.subject = rendered.subject or None
@@ -448,7 +504,8 @@ def edit_email(
         },
     ]
     status = _store_outcomes(db, engine, ctx, draft, rendered)
-    _sync_status(ctx.sequence, _drafts(db, ctx.sequence))
+    if sync_status:
+        _sync_status(ctx.sequence, _drafts(db, ctx.sequence))
     record(
         db,
         action=AuditAction.SEQUENCE_EDITED,
@@ -458,8 +515,7 @@ def edit_email(
         summary={"step": step, "sections_changed": len(changed), "validation_status": status.value},
         ip_address=ip_address,
     )
-    db.commit()
-    return _detail(db, ctx)
+    return True
 
 
 def _approve(db: Session, engine: DraftingEngine, ctx: _Context) -> DraftValidationStatus:
@@ -769,6 +825,34 @@ def assist_email(
     """
     ctx = _load(db, actor, sequence_id)
     _require_reviewable(ctx, actor)
+    return _assist(db, ctx, step, body, engine)
+
+
+def assist_unsent_email(
+    db: Session,
+    actor: User,
+    sequence_id: uuid.UUID,
+    step: int,
+    body: EmailAiAssistRequest,
+    engine: DraftingEngine,
+) -> EmailAiAssistResponse:
+    """`assist_email` for an unsent email of an approved sequence (campaign monitor); saves nothing.
+
+    Raises:
+        SequenceNotFoundError: No such sequence, or it belongs to another rep.
+        PermissionDeniedError: Not the campaign's owner.
+        DraftNotFoundError: The sequence has no draft for that step.
+        SectionNotEditableError: Any target or current section is fixed or unknown.
+    """
+    ctx = _load(db, actor, sequence_id)
+    require_owner(actor, ctx.campaign.owner_id)
+    return _assist(db, ctx, step, body, engine)
+
+
+def _assist(
+    db: Session, ctx: _Context, step: int, body: EmailAiAssistRequest, engine: DraftingEngine
+) -> EmailAiAssistResponse:
+    """The assistant call both entry points share; the caller already checked permission."""
     draft = _draft_for(db, ctx.sequence, step)
     saved_sections = {str(k): str(v) for k, v in dict(draft.ai_sections).items()}
     allowed = set(saved_sections)
@@ -809,8 +893,10 @@ __all__ = [
     "SequenceNotReviewableError",
     "approve_sequence",
     "assist_email",
+    "assist_unsent_email",
     "bulk_approve",
     "edit_email",
+    "edit_unsent_step",
     "get_sequence",
     "list_sequences",
     "reject_sequence",

@@ -59,6 +59,7 @@ from app.outreach.planning import (
     resolve_campaign_mailbox,
 )
 from app.outreach.settings import SendingLimits, read_default_timezone, read_sending_limits
+from app.outreach.throttle import pick_gap
 
 # Messages that pause holds: waiting for a slot or a retry. A message in `sending` finishes.
 HOLDABLE_STATUSES: Final = (
@@ -78,6 +79,7 @@ ESTIMATE_STATUSES: Final = (
     CampaignStatus.APPROVED,
     CampaignStatus.RUNNING,
     CampaignStatus.PAUSED,
+    CampaignStatus.PENDING_ADMIN_APPROVAL,
 )
 MINUTES_PER_HOUR: Final = 60
 LAST_FOLLOW_UP_STEP: Final = 3  # the step whose due date ends the sequence (D-082)
@@ -92,6 +94,10 @@ ASSUMPTION_DEFAULT_ZONE: Final = "uses_default_time_zone"
 
 class CampaignStateError(Exception):
     """The campaign is not in the state this action needs (for example start on a draft)."""
+
+
+class ApprovalPendingError(CampaignStateError):
+    """Resume refused: unsent emails were edited and no admin has approved the changes yet."""
 
 
 class NoPlannableLeadsError(Exception):
@@ -182,6 +188,10 @@ def _load_for_operation(db: Session, actor: User, campaign_id: uuid.UUID) -> Cam
     if campaign is None or not is_owner(actor, campaign.owner_id):
         raise CampaignNotFoundError
     return campaign
+
+
+# Shared with campaign_changes.py (edit while paused), which needs the same owner-only lock.
+load_owned_campaign = _load_for_operation
 
 
 def _record(
@@ -306,9 +316,14 @@ def resume_campaign(
         CampaignStateError: the campaign is not paused.
     """
     campaign = _load_for_operation(db, actor, campaign_id)
+    if campaign.status is CampaignStatus.PENDING_ADMIN_APPROVAL:
+        # Edited while paused: an admin must approve the changes first (execution monitor).
+        raise ApprovalPendingError
     if campaign.status is not CampaignStatus.PAUSED:
         raise CampaignStateError
     current = now()
+    # Warm-up: nothing goes out for 25 to 30 s after Resume, so a defect can still be caught.
+    earliest = current + pick_gap()
     window_start = parse_window_time(read_sending_limits(db).window_start)
     default_zone = load_zone(read_default_timezone(db))
     sent_at_by_sequence = _step_one_sent_at(db, campaign.id)
@@ -333,13 +348,13 @@ def resume_campaign(
         message.scheduled_for = None
         message.defer_reason = None
         if step is EmailStructureStep.FIRST_EMAIL:
-            message.planned_for = current
+            message.planned_for = earliest
             continue
         person = people[message.person_id]
         zone = resolve_zone(person.timezone, person.country, default_zone).zone
         basis = sent_at_by_sequence.get(sequence_id, current)
         due = follow_up_due(basis, FOLLOW_UP_STEP_NUMBER[step], zone, window_start)
-        message.planned_for = max(due, current)
+        message.planned_for = max(due, earliest)
     campaign.status = CampaignStatus.RUNNING
     _record(
         db,

@@ -19,12 +19,34 @@ from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
+from app.ai.adapter import AiInvalidOutputError, AiUnavailableError
+from app.ai.contracts import DraftingEngine
+from app.campaigns.review import SectionNotEditableError
+from app.campaigns.review_schemas import EmailAiAssistRequest, EmailAiAssistResponse
 from app.campaigns.services import CampaignNotFoundError
+from app.campaigns.wiring import get_drafting_engine
 from app.core.models import User
 from app.core.permissions import Permission, require_permission
 from app.db import get_session
-from app.outreach import campaign_control, progress, results
-from app.outreach.campaign_control import CampaignStateError, NoPlannableLeadsError
+from app.outreach import campaign_changes, campaign_control, monitor, progress, results
+from app.outreach.campaign_changes import MessageNotEditableError, MessageNotFoundError
+from app.outreach.campaign_control import (
+    ApprovalPendingError,
+    CampaignStateError,
+    NoPlannableLeadsError,
+)
+from app.outreach.monitor import QueueFilter
+from app.outreach.monitor_schemas import (
+    ActivityResponse,
+    ApproveChangesResponse,
+    EditMessageRequest,
+    EditMessageResponse,
+    EditSectionsRequest,
+    InspectResponse,
+    MessageDetail,
+    MonitorResponse,
+    QueueResponse,
+)
 from app.outreach.planning import AmbiguousMailboxError, NoMailboxError
 from app.outreach.schemas import (
     CampaignEstimateResponse,
@@ -41,13 +63,24 @@ router = APIRouter(prefix="/campaigns", tags=["campaign-control"])
 CONFLICT = 409
 NOT_FOUND = 404
 UNPROCESSABLE = 422
+BAD_GATEWAY = 502
+SERVICE_UNAVAILABLE = 503
 CSV_MEDIA_TYPE = "text/csv; charset=utf-8"
 MAX_PAGE_SIZE = 200
 DEFAULT_PAGE_SIZE = 50
 
+
+def get_monitor_engine() -> DraftingEngine:
+    """FastAPI dependency: the drafting engine behind the inspect editor (tests override it)."""
+    return get_drafting_engine()
+
+
 Db = Annotated[Session, Depends(get_session)]
+Engine = Annotated[DraftingEngine, Depends(get_monitor_engine)]
 Operator = Annotated[User, Depends(require_permission(Permission.OPERATE_CAMPAIGN))]
 Viewer = Annotated[User, Depends(require_permission(Permission.VIEW_OUTBOX))]
+Approver = Annotated[User, Depends(require_permission(Permission.APPROVE_CAMPAIGN_CHANGES))]
+MessageId = Annotated[uuid.UUID, Path()]
 Exporter = Annotated[User, Depends(require_permission(Permission.EXPORT_CSV))]
 CampaignId = Annotated[uuid.UUID, Path()]
 
@@ -80,6 +113,32 @@ def _map_errors(handler: Callable[..., Any]) -> Callable[..., Any]:
             return handler(*args, **kwargs)
         except CampaignNotFoundError:
             return _problem(NOT_FOUND, "campaign_not_found", "Campaign not found")
+        except MessageNotFoundError:
+            return _problem(NOT_FOUND, "message_not_found", "Email not found")
+        except MessageNotEditableError:
+            return _problem(
+                CONFLICT, "message_not_editable", "Only an unsent, held email can be edited"
+            )
+        except SectionNotEditableError:
+            return _problem(
+                UNPROCESSABLE,
+                "section_not_editable",
+                "Only the AI-written sections of this email can be edited",
+            )
+        except AiUnavailableError:
+            return _problem(
+                SERVICE_UNAVAILABLE,
+                "ai_unavailable",
+                "AI assistant is unavailable right now. You can still edit manually.",
+            )
+        except AiInvalidOutputError:
+            return _problem(
+                BAD_GATEWAY, "ai_unusable", "The AI answer could not be used. Please try again."
+            )
+        except ApprovalPendingError:
+            return _problem(
+                CONFLICT, "approval_pending", "An admin must approve the changes before resuming"
+            )
         except CampaignStateError:
             return _problem(
                 CONFLICT, "campaign_state", "The campaign is not in a state that allows this"
@@ -135,9 +194,7 @@ def resume_campaign(campaign_id: CampaignId, request: Request, operator: Operato
     return ResumeResponse(status=result.status.value, resumed_messages=result.resumed_messages)
 
 
-@router.get(
-    "/{campaign_id}/estimate", response_model=CampaignEstimateResponse, responses=RESPONSES
-)
+@router.get("/{campaign_id}/estimate", response_model=CampaignEstimateResponse, responses=RESPONSES)
 @_map_errors
 def get_estimate(campaign_id: CampaignId, viewer: Viewer, db: Db) -> Any:
     """When the campaign can finish under the limits (an approximation; read-only for managers)."""
@@ -198,3 +255,147 @@ def download_results(campaign_id: CampaignId, request: Request, exporter: Export
         media_type=CSV_MEDIA_TYPE,
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+@router.get("/{campaign_id}/monitor", response_model=MonitorResponse, responses=RESPONSES)
+@_map_errors
+def get_monitor(campaign_id: CampaignId, viewer: Viewer, db: Db) -> Any:
+    """Execution monitor header: status, counters, next send time and the allowed buttons."""
+    return monitor.get_monitor(db, viewer, campaign_id)
+
+
+@router.get("/{campaign_id}/queue", response_model=QueueResponse, responses=RESPONSES)
+@_map_errors
+def get_queue(
+    campaign_id: CampaignId,
+    viewer: Viewer,
+    db: Db,
+    status: Annotated[QueueFilter, Query()] = QueueFilter.ALL,
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> Any:
+    """The job queue: one row per email, filterable by tab (all, sent, queued, paused, failed)."""
+    return monitor.list_queue(
+        db, viewer, campaign_id, queue_filter=status, limit=limit, offset=offset
+    )
+
+
+@router.get("/{campaign_id}/activity", response_model=ActivityResponse, responses=RESPONSES)
+@_map_errors
+def get_activity(campaign_id: CampaignId, viewer: Viewer, db: Db) -> Any:
+    """Start, pause, edit, approval and resume events of the campaign, newest first."""
+    return monitor.get_activity(db, viewer, campaign_id)
+
+
+@router.get(
+    "/{campaign_id}/messages/{message_id}", response_model=MessageDetail, responses=RESPONSES
+)
+@_map_errors
+def get_message(campaign_id: CampaignId, message_id: MessageId, viewer: Viewer, db: Db) -> Any:
+    """Subject and body of one queued email (inspect)."""
+    return monitor.get_message(db, viewer, campaign_id, message_id)
+
+
+@router.patch(
+    "/{campaign_id}/messages/{message_id}",
+    response_model=EditMessageResponse,
+    responses=RESPONSES,
+)
+@_map_errors
+def edit_message(
+    campaign_id: CampaignId,
+    message_id: MessageId,
+    body: EditMessageRequest,
+    request: Request,
+    operator: Operator,
+    db: Db,
+) -> Any:
+    """Edit a held email of a paused campaign (owner only); the campaign then needs approval."""
+    result = campaign_changes.edit_unsent_message(
+        db,
+        operator,
+        campaign_id,
+        message_id,
+        subject=body.subject,
+        body=body.body,
+        ip_address=_client_ip(request),
+    )
+    return EditMessageResponse(status=result.status.value, changed_fields=result.changed_fields)
+
+
+@router.get(
+    "/{campaign_id}/messages/{message_id}/inspect",
+    response_model=InspectResponse,
+    responses=RESPONSES,
+)
+@_map_errors
+def inspect_message(campaign_id: CampaignId, message_id: MessageId, viewer: Viewer, db: Db) -> Any:
+    """The lead's whole sequence (three steps) with each step's queue state, for the editor."""
+    return monitor.get_inspect(db, viewer, campaign_id, message_id)
+
+
+@router.patch(
+    "/{campaign_id}/messages/{message_id}/sections",
+    response_model=InspectResponse,
+    responses={**RESPONSES, UNPROCESSABLE: {"description": "A fixed or unknown section."}},
+)
+@_map_errors
+def edit_message_sections(
+    campaign_id: CampaignId,
+    message_id: MessageId,
+    body: EditSectionsRequest,
+    request: Request,
+    operator: Operator,
+    db: Db,
+    engine: Engine,
+) -> Any:
+    """Edit AI sections of a held email (owner only); checks re-run and approval is required."""
+    campaign_changes.edit_unsent_sections(
+        db,
+        operator,
+        campaign_id,
+        message_id,
+        body.ai_sections,
+        engine,
+        ip_address=_client_ip(request),
+    )
+    return monitor.get_inspect(db, operator, campaign_id, message_id)
+
+
+@router.post(
+    "/{campaign_id}/messages/{message_id}/ai-assist",
+    response_model=EmailAiAssistResponse,
+    responses={
+        **RESPONSES,
+        UNPROCESSABLE: {"description": "A fixed or unknown section."},
+        BAD_GATEWAY: {"description": "The AI answered, but not in a usable format."},
+        SERVICE_UNAVAILABLE: {"description": "AI is not configured, or did not answer."},
+    },
+)
+@_map_errors
+def assist_message(
+    campaign_id: CampaignId,
+    message_id: MessageId,
+    body: EmailAiAssistRequest,
+    operator: Operator,
+    db: Db,
+    engine: Engine,
+) -> Any:
+    """Suggest AI edits for a held email's sections; nothing is saved until PATCH."""
+    return campaign_changes.assist_unsent_message(
+        db, operator, campaign_id, message_id, body, engine
+    )
+
+
+@router.post(
+    "/{campaign_id}/approve-changes",
+    response_model=ApproveChangesResponse,
+    responses=RESPONSES,
+)
+@_map_errors
+def approve_changes(campaign_id: CampaignId, request: Request, approver: Approver, db: Db) -> Any:
+    """An admin approves the edits of a paused campaign; resume is then allowed."""
+    status = campaign_changes.approve_changes(
+        db, approver, campaign_id, ip_address=_client_ip(request)
+    )
+    return ApproveChangesResponse(status=status.value)

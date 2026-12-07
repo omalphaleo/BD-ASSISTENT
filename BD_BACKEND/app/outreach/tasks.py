@@ -15,6 +15,7 @@ app.worker already lists this module in import_paths. Only one tick may wait in 
 
 import asyncio
 import logging
+import math
 import os
 import uuid
 from typing import Final
@@ -34,6 +35,7 @@ from app.outreach.models import OutreachMessage, OutreachMessageStatus
 from app.outreach.recovery import recover_stuck
 from app.outreach.scheduler import scheduler_tick
 from app.outreach.sending import send_message
+from app.outreach.throttle import SLOT_HORIZON
 from app.worker import app
 
 logger = logging.getLogger(__name__)
@@ -66,24 +68,31 @@ def _run_tick() -> None:
         scheduler_tick(session)
 
 
-def _due_message_ids() -> list[uuid.UUID]:
-    """Ids of `scheduled` rows whose slot has come (the tick refreshed this process's clock)."""
+def _due_messages() -> list[tuple[uuid.UUID, float]]:
+    """`scheduled` rows whose slot is due or within the look-ahead, with the seconds to wait.
+
+    The scheduler hands out slots up to `SLOT_HORIZON` ahead (the 25-30 s send gap), so a send job
+    is queued for each of them now and told to start at its slot, which keeps the gap exact
+    instead of sending a whole minute's batch at the next tick.
+    """
     with _session_factory()() as session:
         # This helper is also exercised independently of the scheduler task (and may be called
         # by a worker after a long-lived process has been idle).  Keep its clock in sync with the
         # persisted admin test clock just as the service wrappers do.
         refresh_offset(session)
-        return list(
-            session.scalars(
-                select(OutreachMessage.id)
-                .where(
-                    OutreachMessage.status == OutreachMessageStatus.SCHEDULED,
-                    OutreachMessage.scheduled_for <= now(),
-                )
-                .order_by(OutreachMessage.scheduled_for, OutreachMessage.id)
-                .limit(MAX_SEND_JOBS_PER_TICK)
+        current = now()
+        rows = session.execute(
+            select(OutreachMessage.id, OutreachMessage.scheduled_for)
+            .where(
+                OutreachMessage.status == OutreachMessageStatus.SCHEDULED,
+                OutreachMessage.scheduled_for <= current + SLOT_HORIZON,
             )
+            .order_by(OutreachMessage.scheduled_for, OutreachMessage.id)
+            .limit(MAX_SEND_JOBS_PER_TICK)
         )
+        return [
+            (message_id, max(0.0, (slot - current).total_seconds())) for message_id, slot in rows
+        ]
 
 
 async def defer_due_sends() -> int:
@@ -93,11 +102,14 @@ async def defer_due_sends() -> int:
         How many jobs were queued.
     """
     queued = 0
-    for message_id in await asyncio.to_thread(_due_message_ids):
+    for message_id, wait_seconds in await asyncio.to_thread(_due_messages):
+        # A future slot becomes a delayed job; the sender's claim still refuses a row that was
+        # paused (held) in the meantime, so a pause during the wait stops the send.
+        options: dict[str, object] = {"queueing_lock": send_queueing_lock(message_id)}
+        if wait_seconds > 0:
+            options["schedule_in"] = {"seconds": math.ceil(wait_seconds)}
         try:
-            await send_message_task.configure(
-                queueing_lock=send_queueing_lock(message_id)
-            ).defer_async(message_id=str(message_id))
+            await send_message_task.configure(**options).defer_async(message_id=str(message_id))
         except AlreadyEnqueued:
             continue
         queued += 1

@@ -1,0 +1,120 @@
+/**
+ * Unit tests of the execution monitor's display helpers.
+ *
+ * Needed so the countdown arithmetic (which must ignore a wrong browser clock), the status
+ * wording and the failure messages cannot regress unnoticed. Pure functions: no network, no DOM.
+ */
+import { describe, expect, it } from "vitest";
+
+import {
+  countdownText,
+  describeMonitorFailure,
+  displayStatus,
+  hasSendingRows,
+  monitorStatusClass,
+  monitorStatusLabel,
+  percentSent,
+  secondsUntilNext,
+} from "@/lib/monitor/monitor";
+
+describe("secondsUntilNext", () => {
+  const serverNow = "2026-12-07T10:00:00Z";
+
+  it("counts down from the server clock, not the browser clock", () => {
+    // Server says 10:00:00, next send 10:00:22; 5 s have passed since the answer arrived.
+    expect(
+      secondsUntilNext("2026-12-07T10:00:22Z", serverNow, 1_000, 6_000),
+    ).toBe(17);
+  });
+
+  it("never goes below zero once the send is due", () => {
+    expect(secondsUntilNext("2026-12-07T10:00:22Z", serverNow, 0, 60_000)).toBe(
+      0,
+    );
+  });
+
+  it("is null when nothing is scheduled or a date is unreadable", () => {
+    expect(secondsUntilNext(null, serverNow, 0, 0)).toBeNull();
+    expect(secondsUntilNext("not a date", serverNow, 0, 0)).toBeNull();
+  });
+});
+
+describe("countdownText", () => {
+  it("shows the live countdown only while running", () => {
+    expect(countdownText("running", 22)).toBe("Next email sending in 22s…");
+    expect(countdownText("running", 0)).toBe("Sending the next email now…");
+    expect(countdownText("running", null)).toBe(
+      "Waiting for the next scheduler pass…",
+    );
+    expect(countdownText("running", 25, true)).toBe(
+      "Starting sending window — first email sends in 25s…",
+    );
+    expect(countdownText("paused", 22)).toBe("Sending is not active.");
+  });
+});
+
+describe("status wording", () => {
+  it("names each campaign state and gives each its own style", () => {
+    expect(monitorStatusLabel("pending_admin_approval")).toBe(
+      "Pending Admin Approval",
+    );
+    const classes = [
+      "running",
+      "paused",
+      "pending_admin_approval",
+      "completed",
+    ].map(monitorStatusClass);
+    expect(new Set(classes).size).toBe(4);
+  });
+
+  it("rounds the sent percentage and handles an empty queue", () => {
+    expect(percentSent(10, 100)).toBe(10);
+    expect(percentSent(1, 3)).toBe(33);
+    expect(percentSent(0, 0)).toBe(0);
+  });
+});
+
+describe("describeMonitorFailure", () => {
+  it("maps the server's fixed codes to plain sentences", () => {
+    expect(describeMonitorFailure(409, { code: "approval_pending" })).toContain(
+      "admin must approve",
+    );
+    expect(
+      describeMonitorFailure(409, { code: "message_not_editable" }),
+    ).toContain("unsent");
+    expect(describeMonitorFailure(403, undefined)).toContain("not allowed");
+    expect(describeMonitorFailure(undefined, undefined)).toContain(
+      "Cannot reach",
+    );
+  });
+});
+
+describe("displayStatus and hasSendingRows", () => {
+  const now = Date.parse("2026-12-07T10:00:00Z");
+
+  it("a scheduled email whose time has come reads sending, a future one stays queued", () => {
+    expect(
+      displayStatus({ status: "scheduled", when: "2026-12-07T09:59:59Z" }, now),
+    ).toBe("sending");
+    expect(
+      displayStatus({ status: "scheduled", when: "2026-12-07T10:00:20Z" }, now),
+    ).toBe("scheduled");
+  });
+
+  it("other statuses are shown as the server says", () => {
+    for (const status of ["planned", "held", "sent", "failed", "sending"]) {
+      expect(displayStatus({ status, when: "2026-12-07T09:00:00Z" }, now)).toBe(
+        status,
+      );
+    }
+  });
+
+  it("asks for faster refreshes only while something is being or about to be sent", () => {
+    const soon = { status: "scheduled", when: "2026-12-07T10:00:02Z" };
+    const later = { status: "scheduled", when: "2026-12-07T10:00:25Z" };
+    expect(hasSendingRows([soon], now)).toBe(true);
+    expect(hasSendingRows([later], now)).toBe(false);
+    expect(hasSendingRows([{ status: "sending" }], now)).toBe(true);
+    expect(hasSendingRows([{ status: "sent" }], now)).toBe(false);
+  });
+});
