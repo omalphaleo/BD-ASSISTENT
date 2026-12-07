@@ -94,6 +94,10 @@ class CampaignStateError(Exception):
     """The campaign is not in the state this action needs (for example start on a draft)."""
 
 
+class DraftsNotApprovedError(Exception):
+    """The admin has not approved the drafts and attachments (or a change cleared it), T-218."""
+
+
 class NoPlannableLeadsError(Exception):
     """Start found no lead it could plan; carries the skipped counts so the rep sees why."""
 
@@ -213,12 +217,15 @@ def start_campaign(
         PermissionDeniedError: a manager or admin may not operate a campaign.
         CampaignNotFoundError: no such campaign, or it is another rep's.
         CampaignStateError: the campaign is not approved.
+        DraftsNotApprovedError: the admin sign-off is missing (T-218).
         NoMailboxError / AmbiguousMailboxError: no single usable mailbox (decision 5).
         NoPlannableLeadsError: every lead was skipped; nothing is changed.
     """
     campaign = _load_for_operation(db, actor, campaign_id)
     if campaign.status is not CampaignStatus.APPROVED:
         raise CampaignStateError
+    if campaign.drafts_approved_at is None:  # a changed attachment list needs a new sign-off
+        raise DraftsNotApprovedError
     mailbox = resolve_campaign_mailbox(db, campaign)
     plan = plan_messages(db, campaign, mailbox)
     if plan.planned_leads == 0:
@@ -304,10 +311,13 @@ def resume_campaign(
         PermissionDeniedError: a manager or admin may not operate a campaign.
         CampaignNotFoundError: no such campaign, or it is another rep's.
         CampaignStateError: the campaign is not paused.
+        DraftsNotApprovedError: the admin sign-off is missing (T-218).
     """
     campaign = _load_for_operation(db, actor, campaign_id)
     if campaign.status is not CampaignStatus.PAUSED:
         raise CampaignStateError
+    if campaign.drafts_approved_at is None:  # files changed while paused: admin must approve again
+        raise DraftsNotApprovedError
     current = now()
     window_start = parse_window_time(read_sending_limits(db).window_start)
     default_zone = load_zone(read_default_timezone(db))

@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from app.campaigns.models import Campaign, EmailDraft
 from app.content.models import EmailStructureStep
 from app.core.models import User, UserRole
+from app.core.visibility import viewable_owner_ids
 from app.leads.models import Person, PersonEmail
 from app.mail.models import OutboxMessage
 from app.mail.schemas import OutboxDetail, OutboxItem, OutboxListResponse
@@ -77,7 +78,7 @@ def _base_query(actor: User) -> Select[Any]:
         .outerjoin(OutboxMessage, OutboxMessage.outreach_message_id == OutreachMessage.id)
     )
     if actor.role not in (UserRole.MANAGER, UserRole.ADMIN):
-        query = query.where(Campaign.owner_id == actor.id)
+        query = query.where(Campaign.owner_id.in_(viewable_owner_ids(actor)))
     return query
 
 

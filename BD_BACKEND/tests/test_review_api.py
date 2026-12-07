@@ -143,23 +143,37 @@ def test_queue_lists_only_own_sequences_with_counts(db_session: Session, app: Fa
     assert client.get(SEQUENCES_URL, params={"status": "approved"}).json()["total"] == 0
 
 
-def test_manager_and_admin_read_everything_but_change_nothing(
+def test_manager_reads_everything_but_changes_nothing(db_session: Session, app: FastAPI) -> None:
+    """A manager lists and opens any sequence, but every change answers 403."""
+    sequence = make_reviewable_sequence(db_session)
+    client = _client(db_session, app, make_user(db_session, role=UserRole.MANAGER))
+
+    assert client.get(SEQUENCES_URL).json()["total"] >= 1
+    assert client.get(f"{SEQUENCES_URL}/{sequence.id}").status_code == 200
+    assert _edit(client, sequence, opening="x").status_code == 403
+    assert client.post(f"{SEQUENCES_URL}/{sequence.id}/approve").status_code == 403
+    assert client.post(f"{SEQUENCES_URL}/{sequence.id}/reject").status_code == 403
+    assert client.post(f"{SEQUENCES_URL}/{sequence.id}/regenerate", json={}).status_code == 403
+    assert (
+        client.post(SEQUENCES_URL + "/bulk-approve", json={"sequence_ids": [str(uuid.uuid4())]})
+    ).status_code == 403
+
+
+def test_admin_edits_and_regenerates_but_never_approves_or_rejects(
     db_session: Session, app: FastAPI
 ) -> None:
-    """A manager or admin lists and opens any sequence, but every change answers 403."""
+    """T-206: an admin edits and regenerates any rep's sequence; approve and reject stay 403."""
     sequence = make_reviewable_sequence(db_session)
-    for role in (UserRole.MANAGER, UserRole.ADMIN):
-        client = _client(db_session, app, make_user(db_session, role=role))
+    client = _client(db_session, app, make_user(db_session, role=UserRole.ADMIN))
 
-        assert client.get(SEQUENCES_URL).json()["total"] >= 1
-        assert client.get(f"{SEQUENCES_URL}/{sequence.id}").status_code == 200
-        assert _edit(client, sequence, opening="x").status_code == 403
-        assert client.post(f"{SEQUENCES_URL}/{sequence.id}/approve").status_code == 403
-        assert client.post(f"{SEQUENCES_URL}/{sequence.id}/reject").status_code == 403
-        assert client.post(f"{SEQUENCES_URL}/{sequence.id}/regenerate", json={}).status_code == 403
-        assert (
-            client.post(SEQUENCES_URL + "/bulk-approve", json={"sequence_ids": [str(uuid.uuid4())]})
-        ).status_code == 403
+    assert client.get(f"{SEQUENCES_URL}/{sequence.id}").status_code == 200
+    assert _edit(client, sequence, opening="x").status_code == 200
+    assert client.post(f"{SEQUENCES_URL}/{sequence.id}/approve").status_code == 403
+    assert client.post(f"{SEQUENCES_URL}/{sequence.id}/reject").status_code == 403
+    assert client.post(f"{SEQUENCES_URL}/{sequence.id}/undo-approval").status_code == 403
+    bulk = client.post(SEQUENCES_URL + "/bulk-approve", json={"sequence_ids": [str(sequence.id)]})
+    assert bulk.json()["approved"] == []  # the sequence is not the admin's to approve
+    assert client.post(f"{SEQUENCES_URL}/{sequence.id}/regenerate", json={}).status_code == 200
 
 
 def test_another_rep_cannot_see_or_change_a_sequence(db_session: Session, app: FastAPI) -> None:

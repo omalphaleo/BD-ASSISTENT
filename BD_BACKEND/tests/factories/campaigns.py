@@ -25,6 +25,7 @@ from app.campaigns.models import (
     ValidatorCheck,
 )
 from app.content.models import EmailStructureStep
+from app.core.clock import now
 from app.core.models import User
 from app.leads.models import Person
 from factories.common import next_number, persist
@@ -33,6 +34,14 @@ from factories.leads import make_company, make_person
 
 # The D-082 default timing (follow-ups on business days 3 and 7) stored on every campaign.
 DEFAULT_SEQUENCE_CONFIG = {"follow_up_1_business_day": 3, "follow_up_2_business_day": 7}
+# Campaign statuses in which a campaign has already passed admin review (T-211).
+SIGNED_OFF_BY_DEFAULT = (
+    CampaignStatus.AWAITING_REVIEW,
+    CampaignStatus.APPROVED,
+    CampaignStatus.RUNNING,
+    CampaignStatus.PAUSED,
+    CampaignStatus.COMPLETED,
+)
 
 
 def make_campaign(session: Session, *, owner: User | None = None, **overrides: object) -> Campaign:
@@ -42,7 +51,12 @@ def make_campaign(session: Session, *, owner: User | None = None, **overrides: o
         "owner_id": (owner or make_user(session)).id,
         "sequence_config": dict(DEFAULT_SEQUENCE_CONFIG),
     }
-    return persist(session, Campaign(**{**fields, **overrides}))
+    merged = {**fields, **overrides}
+    # Review-stage campaigns start admin-signed-off (T-211) so the existing review tests keep
+    # exercising the rep's own rules; a gate test passes drafts_approved_at=None to remove it.
+    if "drafts_approved_at" not in overrides and merged.get("status") in SIGNED_OFF_BY_DEFAULT:
+        merged["drafts_approved_at"] = now()
+    return persist(session, Campaign(**merged))
 
 
 def make_campaign_lead(

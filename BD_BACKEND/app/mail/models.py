@@ -124,6 +124,11 @@ class OutboxMessage(Base):
     headers: Mapped[object] = mapped_column(
         JSONB, nullable=False, server_default=text("'{}'::jsonb")
     )
+    # Name, size and SHA-256 of each file sent with the email (migration 0023, T-218); never the
+    # bytes. Empty for follow-ups and for campaigns without attachments.
+    attachments: Mapped[object] = mapped_column(
+        JSONB, nullable=False, server_default=text("'[]'::jsonb")
+    )
     # The generated Message-ID, so a simulated reply can point at it with In-Reply-To.
     internet_message_id: Mapped[str] = mapped_column(String(255), nullable=False)
     # Time comes only from core.clock.now(), so no server-side default.

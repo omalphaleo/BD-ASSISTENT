@@ -86,6 +86,7 @@ This file explains every database table ("model") that exists in the code today:
 | 55 | [BounceRecord](#55-bouncerecord) | `bounce_records` | `app/mail/models.py` |
 | 56 | [Notification](#56-notification) | `notifications` | `app/notifications/models.py` |
 | 57 | [SlaReminder](#57-slareminder) | `sla_reminders` | `app/notifications/models.py` |
+| 58 | [CampaignAttachment](#58-campaignattachment) | `campaign_attachments` | `app/campaigns/models.py` |
 
 All paths above are relative to `BD_BACKEND/`. The registry `BD_BACKEND/app/models.py` imports every module's `models.py` so Alembic and the tests see the whole schema.
 
@@ -953,6 +954,8 @@ Added by migration 0008 (task A5). Tables only: the eligibility service, opt-out
 | `sequence_config` | JSONB, required | Snapshot of the sequence timing at creation (D-082), so later admin changes do not alter a running campaign. |
 | `target_completion_date` | Date, optional | The rep's wanted end date; the completion estimate warns when it cannot be met (D-083). |
 | `status` | Text, required, default `draft`, one of `draft`, `generating`, `awaiting_review`, `approved`, `running`, `paused`, `completed`, `cancelled` | Lifecycle (CHECK, `CampaignStatus`). The value list is an assumption; pausing needs an explicit resume (D-015). Indexed. |
+| `drafts_approved_at` | DateTime (timezone), optional | When an admin signed off the drafts (migration 0022, T-211). Empty means not signed off: the rep's approve actions are refused. Cleared again by any edit or regenerate. |
+| `drafts_approved_by_id` | UUID, optional, foreign key to `users.id` (SET NULL) | The admin who signed off; empty together with `drafts_approved_at`. |
 | `created_at` | DateTime (timezone), required | From `TimestampMixin`. |
 | `updated_at` | DateTime (timezone), required | From `TimestampMixin`. |
 
@@ -1137,6 +1140,7 @@ Added by migration 0008 (task A5). Tables only: the eligibility service, opt-out
 | `body_html` | Text, required | Final HTML. |
 | `body_text` | Text, required | Final plain text. |
 | `headers` | JSONB, required, default `{}` | Headers the real send would carry (custom match header, unsubscribe mailto). |
+| `attachments` | JSONB, required, default `[]` | Name, type, size and SHA-256 of each file the email carried (migration 0023, T-218); never the bytes. |
 | `internet_message_id` | Text (255), required, unique | The generated Message-ID, so a simulated reply can point at it. |
 | `created_at` | DateTime (timezone), required | When it was created (application clock). |
 
@@ -1271,6 +1275,44 @@ These are not built yet. Most module packages exist only as header-only stubs in
 |---|---|
 | `app/compliance/` | `EligibilitySnapshot` (optional; skipped in task A5, planned for M3). The other four compliance tables are built, see section 29 onward. |
 | (none) | Every module's M1 tables are now built: `content` (33 to 41), `campaigns` (42 to 46), `outreach` (47 to 49), `mail` (50 to 55) and `notifications` (56 to 57). |
+
+## 58. CampaignAttachment
+
+**Model Overview:** A file sent with the first email of every lead in a campaign.
+
+**File Location:** `BD_BACKEND/app/campaigns/models.py` (class `CampaignAttachment`, table `campaign_attachments`; migration 0023).
+
+**Purpose:** Lets a rep or admin attach documents (PDF, DOCX, XLSX, PPTX, PNG, JPG; 5 files, 10 MB in total) that go out with the first email only. The bytes live in file storage; this table keeps metadata. Adding or removing a file clears the admin sign-off on the campaign. Example: `overview.pdf`, 2 MB, not scanned.
+
+| Field Name | Type | Description |
+|---|---|---|
+| `id` | UUID (primary key) | Unique id. |
+| `campaign_id` | UUID, required, foreign key to `campaigns.id` (CASCADE) | The campaign. Indexed. |
+| `filename` | Text (120), required | The sanitised name the recipient sees. |
+| `content_type` | Text (100), required | Validated type, for example `application/pdf`. |
+| `size_bytes` | BigInt, required, greater than 0 | File size. |
+| `sha256` | Text (64), required | Hash recorded at upload; the sender refuses a file whose bytes no longer match. |
+| `storage_key` | Text (80), required, unique | Random server-made key of the stored file (never the user's name). |
+| `scan_status` | Text, required, default `not_scanned`, one of `not_scanned` | Malware-scan state. No scanner exists yet; a scanner is required before real sending (D-081). |
+| `created_by_id` | UUID, optional, foreign key to `users.id` (SET NULL) | Who attached it. |
+| `created_at` | DateTime (timezone), required | From `TimestampMixin`. |
+| `updated_at` | DateTime (timezone), required | From `TimestampMixin`. |
+
+## 59. RepViewAccess
+
+**Model Overview:** A read-only link letting one rep see another rep's work.
+
+**File Location:** `BD_BACKEND/app/core/models.py` (class `RepViewAccess`, table `rep_view_access`; migration 0024).
+
+**Purpose:** An admin grants rep A (`viewer_id`) the right to READ rep B's (`target_id`) campaigns, review queue, sequences and outbox. Editing, approving and sending stay owner-only. The link is one-way (B does not see A unless a second row exists). Example: viewer `rep2@...`, target `rep1@...`.
+
+| Field Name | Type | Description |
+|---|---|---|
+| `viewer_id` | UUID, primary key (part 1), foreign key to `users.id` (CASCADE) | The rep who may look. |
+| `target_id` | UUID, primary key (part 2), foreign key to `users.id` (CASCADE), indexed | The rep whose work may be looked at. |
+| `created_at` | DateTime (timezone), required | When the admin granted it. |
+
+A check constraint forbids `viewer_id = target_id`. The pair as primary key stops duplicates.
 
 When any of these are added, add their sections here in the same task.
 

@@ -246,15 +246,15 @@ def test_a_rep_still_edits_approves_rejects_and_undoes_own_sequence_but_never_an
     others = make_reviewable_sequence(db_session)  # another rep's campaign
     client = _client(db_session, app, rep)
 
-    # Own sequence: edit, approve, undo the approval, reject.
-    edit = client.patch(
-        f"{SEQUENCES_URL}/{own.id}/emails/1", json={"ai_sections": {"opening": "My own wording"}}
-    )
-    assert edit.status_code == 200
+    # Own sequence: approve, undo the approval, edit (which clears the admin sign-off), reject.
     assert _post(client, own, "approve").status_code == 200
     assert _status(db_session, own) is SequenceStatus.APPROVED
     assert _post(client, own, "undo-approval").status_code == 200
     assert _status(db_session, own) is SequenceStatus.READY
+    edit = client.patch(
+        f"{SEQUENCES_URL}/{own.id}/emails/1", json={"ai_sections": {"opening": "My own wording"}}
+    )
+    assert edit.status_code == 200
     assert _post(client, rejected, "reject").status_code == 200
     assert _status(db_session, rejected) is SequenceStatus.REJECTED
 

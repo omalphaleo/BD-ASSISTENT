@@ -293,7 +293,13 @@ def _process_claimed(db: Session, message: OutreachMessage, started_at: datetime
     assert draft is not None
     assert person is not None
 
-    if campaign.status == CampaignStatus.PAUSED or not mailbox.is_active:
+    # A campaign without the admin sign-off (for example files changed while paused) never sends;
+    # the row stays held until the admin approves and the rep resumes (T-218).
+    if (
+        campaign.status == CampaignStatus.PAUSED
+        or not mailbox.is_active
+        or campaign.drafts_approved_at is None
+    ):
         _hold(message)
         return SendRunResult(claimed=True)
     if campaign.status != CampaignStatus.RUNNING:

@@ -30,6 +30,8 @@ from app.core.schemas import (
     SessionUserResponse,
     UserDetailResponse,
     UserResponse,
+    ViewAccessRequest,
+    ViewAccessResponse,
 )
 from app.db import get_session
 
@@ -47,6 +49,10 @@ USER_ERROR_RESPONSES: dict[type[user_services.UserManagementError], tuple[int, s
     user_services.SelfModificationError: (
         status.HTTP_409_CONFLICT,
         "You cannot deactivate or change the role of your own account",
+    ),
+    user_services.SelfViewAccessError: (
+        status.HTTP_409_CONFLICT,
+        "A rep cannot be given view access to their own work",
     ),
     user_services.LastAdminError: (
         status.HTTP_409_CONFLICT,
@@ -252,6 +258,61 @@ def reactivate_user(
     except user_services.UserManagementError as error:
         raise _http_error(error) from None
     return UserDetailResponse.model_validate(user)
+
+
+@users_router.get("/view-access", response_model=list[ViewAccessResponse])
+def list_view_access(
+    actor: Annotated[User, Depends(require_permission(Permission.MANAGE_USERS))],
+    db: Annotated[Session, Depends(get_session)],
+) -> list[ViewAccessResponse]:
+    """List every read-only rep-to-rep view link (admin only)."""
+    links = user_services.list_view_access(db, actor)
+    return [ViewAccessResponse.model_validate(link) for link in links]
+
+
+@users_router.put("/view-access", response_model=ViewAccessResponse)
+def grant_view_access(
+    body: ViewAccessRequest,
+    request: Request,
+    actor: Annotated[User, Depends(require_permission(Permission.MANAGE_USERS))],
+    db: Annotated[Session, Depends(get_session)],
+) -> ViewAccessResponse:
+    """Let one rep read another rep's campaigns, drafts and outbox (admin only, read-only).
+
+    Raises:
+        HTTPException: 404 if either user is missing or not a rep; 409 if both are the same.
+    """
+    try:
+        link = user_services.grant_view_access(
+            db,
+            actor,
+            viewer_id=body.viewer_id,
+            target_id=body.target_id,
+            ip_address=_client_ip(request),
+        )
+    except user_services.UserManagementError as error:
+        raise _http_error(error) from None
+    return ViewAccessResponse.model_validate(link)
+
+
+@users_router.delete(
+    "/view-access", status_code=status.HTTP_204_NO_CONTENT, response_class=Response
+)
+def revoke_view_access(
+    body: ViewAccessRequest,
+    request: Request,
+    actor: Annotated[User, Depends(require_permission(Permission.MANAGE_USERS))],
+    db: Annotated[Session, Depends(get_session)],
+) -> Response:
+    """Remove a view link (admin only); removing a missing link is not an error."""
+    user_services.revoke_view_access(
+        db,
+        actor,
+        viewer_id=body.viewer_id,
+        target_id=body.target_id,
+        ip_address=_client_ip(request),
+    )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 router.include_router(auth_router)

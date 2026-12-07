@@ -5,8 +5,8 @@
  *
  * Needed so the rep can inspect each email in a collapsible accordion, refine individual emails
  * or fields with an isolated per-email AI assistant, save edits, regenerate, approve, reject, and
- * undo an approval. Managers and admins see the same page read-only. Every action calls the
- * server and shows its answer.
+ * undo an approval. Admins edit and use the AI assistant like the rep (T-206); managers see the
+ * page read-only. Every action calls the server and shows its answer.
  */
 import Link from "next/link";
 import { useState } from "react";
@@ -39,7 +39,10 @@ type Answer = Readonly<{
 
 /** Renders one sequence for review, for the id in the address. */
 export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: string }>) {
-  const isRep = useCurrentUser().role === "rep";
+  const role = useCurrentUser().role;
+  const isRep = role === "rep";
+  // An admin edits drafts and uses the AI assistant like the rep; approve/cancel stay the rep's.
+  const canEditDrafts = isRep || role === "admin";
   const { detail, error, loading, setDetail, reload } = useSequence(sequenceId);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ kind: "info" | "error"; text: string } | null>(null);
@@ -86,7 +89,8 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
   const { summary, emails, guidance } = detail;
   const open = summary.status === "ready" || summary.status === "needs_attention";
   const anyFailed = emails.some((email) => email.validation_status === "failed");
-  const canApprove = isRep && summary.status === "ready" && !anyFailed;
+  const canApprove =
+    isRep && summary.status === "ready" && !anyFailed && summary.drafts_approved;
   const path = { sequence_id: sequenceId };
   const subtitleParts = [summary.lead_title, summary.company_name].filter(Boolean);
 
@@ -122,6 +126,11 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
       {summary.status === "needs_attention" && (
         <p className="notice notice-error" role="status">
           A check failed twice. Edit the emails so every check passes, or regenerate them.
+        </p>
+      )}
+      {isRep && open && !summary.drafts_approved && (
+        <p className="notice notice-info" role="status">
+          Waiting for the admin to review and approve the drafts. Approve unlocks afterwards.
         </p>
       )}
       {notice && (
@@ -182,7 +191,7 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
               email={email}
               leadName={summary.lead_name}
               expanded={expandedStep === email.step}
-              canEdit={isRep && open}
+              canEdit={canEditDrafts && open}
               busy={busy}
               chatState={chatsByStep[email.step] ?? createInitialEmailChatState()}
               onToggle={() =>
@@ -211,7 +220,13 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
               className="button"
               type="button"
               disabled={busy || !canApprove}
-              title={anyFailed ? "A failed check blocks approval" : undefined}
+              title={
+                summary.drafts_approved
+                  ? anyFailed
+                    ? "A failed check blocks approval"
+                    : undefined
+                  : "Waiting for the admin to approve the drafts"
+              }
               onClick={() =>
                 void act(
                   () => approveSequenceSequencesSequenceIdApprovePost({ path }),

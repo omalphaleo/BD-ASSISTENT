@@ -19,7 +19,7 @@ import uuid
 from collections.abc import Sequence
 from typing import Final
 
-from app.mail.contracts import RenderedEmail
+from app.mail.contracts import EmailAttachment, RenderedEmail
 
 UNSUBSCRIBE_SUBJECT: Final = "Unsubscribe"
 _UNRESERVED: Final = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
@@ -107,6 +107,7 @@ def build_email(  # noqa: PLR0913 - one flat call keeps the rendering free of da
     match_token: str,
     conversation_id: str,
     earlier_message_ids: Sequence[str] = (),
+    attachments: Sequence[EmailAttachment] = (),
 ) -> RenderedEmail:
     """Assemble the finished email for the Sender contract.
 
@@ -120,6 +121,7 @@ def build_email(  # noqa: PLR0913 - one flat call keeps the rendering free of da
         match_token: The thread's custom-header value.
         conversation_id: Groups the three steps of one sequence.
         earlier_message_ids: Message-IDs already in the thread, oldest first; empty for step 1.
+        attachments: Files to send with the email (step 1 only, T-218).
     """
     mailto = unsubscribe_mailto(mailbox_address, to_address)
     earlier = tuple(earlier_message_ids)
@@ -134,4 +136,5 @@ def build_email(  # noqa: PLR0913 - one flat call keeps the rendering free of da
         references=earlier,
         match_token=match_token,
         conversation_id=conversation_id,
+        attachments=tuple(attachments),
     )

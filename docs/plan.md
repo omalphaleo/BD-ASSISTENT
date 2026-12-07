@@ -791,6 +791,7 @@ General rules for every milestone: ruff, tsc and ESLint clean, pytest and fronte
 ### M8: Compliance gate and controlled real sending
 - **Tasks:** compliance gate model and admin checklist (items per D-081: Microsoft 365 sending connected, tested unsubscribe, footer wording saved, postal address saved), real-sending activation flow (audited, admin-only), test-recipient-only mode for first live sends, kill switch, final end-to-end review of "no bypass" paths, production runbook (backups, secrets, monitoring), deployment notes (Docker still deferred).
 - **Depends on:** M7.
+- **Required before real sending (T-218):** a malware scanner for campaign attachments. Files are stored as "not scanned" today (type, macro, JavaScript, embedded-file and link checks only); the compliance gate must not pass until a scanner service exists and every attached file is scanned.
 - **Output:** real sending can be turned on only after the gate passes.
 - **Acceptance:** activation refused until all gate items pass; every send path re-checks opt-out; kill switch halts the queue within one scheduler tick; activation recorded in audit.
 - **Tests:** gate matrix, bypass-attempt tests, test-recipient restrictions.

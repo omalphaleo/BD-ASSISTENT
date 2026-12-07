@@ -222,3 +222,31 @@ class JobLock(Base):
         Index("ix_job_locks_expires_at", "expires_at"),
         CheckConstraint("expires_at > locked_at", name="ck_job_locks_expires_after_locked"),
     )
+
+
+class RepViewAccess(Base):
+    """A rep who may VIEW another rep's campaigns, drafts and outbox, read-only (migration 0024).
+
+    One row means `viewer_id` can read what `target_id` owns; it never allows editing,
+    approving or sending (those stay owner-only). The pair is the primary key, so a grant
+    cannot be duplicated, and a rep cannot be granted access to themselves.
+    """
+
+    __tablename__ = "rep_view_access"
+
+    viewer_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE", name="fk_rep_view_access_viewer_id_users"),
+        primary_key=True,
+    )
+    target_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE", name="fk_rep_view_access_target_id_users"),
+        primary_key=True,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=now
+    )
+
+    __table_args__ = (
+        CheckConstraint("viewer_id <> target_id", name="ck_rep_view_access_not_self"),
+        Index("ix_rep_view_access_target_id", "target_id"),
+    )

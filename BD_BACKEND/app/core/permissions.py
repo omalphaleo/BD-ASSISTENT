@@ -67,6 +67,8 @@ class Permission(enum.StrEnum):
     VIEW_CAMPAIGNS = "view_campaigns"
     EDIT_DRAFT = "edit_draft"
     APPROVE_DRAFT = "approve_draft"
+    # Files sent with a campaign's first email (T-218): the owner or an admin, object-level.
+    MANAGE_CAMPAIGN_ATTACHMENTS = "manage_campaign_attachments"
     VIEW_ALL_DRAFTS = "view_all_drafts"
     # Sending and monitoring (M5-A0). Operating a campaign is owner-only like authoring one.
     OPERATE_CAMPAIGN = "operate_campaign"  # start, pause, resume
@@ -113,8 +115,10 @@ PERMISSION_ROLES: dict[Permission, frozenset[UserRole]] = {
     Permission.CREATE_SEGMENT: _ALL_ROLES,  # D-098
     Permission.CREATE_CAMPAIGN: _REP_ONLY,  # owner only (Q-ROLES-03); U21 may widen this
     Permission.VIEW_CAMPAIGNS: _ALL_ROLES,  # a rep sees own (object-level); others read-only
-    Permission.EDIT_DRAFT: _REP_ONLY,  # owner only; managers and admins are read-only
-    Permission.APPROVE_DRAFT: _REP_ONLY,  # owner only
+    Permission.EDIT_DRAFT: frozenset({UserRole.REP, UserRole.ADMIN}),  # owner or admin (T-206)
+    # Reps approve their own sequences; an admin signs off a campaign's drafts first (T-211).
+    Permission.APPROVE_DRAFT: frozenset({UserRole.REP, UserRole.ADMIN}),
+    Permission.MANAGE_CAMPAIGN_ATTACHMENTS: frozenset({UserRole.REP, UserRole.ADMIN}),
     Permission.VIEW_ALL_DRAFTS: _MANAGER_UP,  # read-only
     Permission.OPERATE_CAMPAIGN: _REP_ONLY,  # owner only (Q-ROLES-03, D-015); U21 may widen this
     Permission.VIEW_OUTBOX: _ALL_ROLES,  # a rep sees own (object-level); others read-only

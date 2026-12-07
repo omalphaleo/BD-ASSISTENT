@@ -423,15 +423,30 @@ def check_offerings_and_banned_phrases(
 # --- Check 7: links and attachments ---
 
 
-def check_no_links_or_attachments(email: DraftedEmail) -> CheckOutcome:
-    """Check 7: no URL, domain, mailto link or attachment wording in the AI text (Fail)."""
+def check_no_links_or_attachments(
+    email: DraftedEmail, attachment_names: tuple[str, ...] = ()
+) -> CheckOutcome:
+    """Check 7: no URL, domain or mailto link in the AI text; attachment wording only with files.
+
+    Links always fail. Attachment wording ("attached", "enclosed") fails unless the campaign has
+    approved attachments for this email (T-218); then the check passes and its message lists the
+    file names so the reviewer sees what goes out.
+    """
     failures: list[str] = []
     for text in _ai_texts(email):
         failures += [f"Contains a link: {m.group(0)}" for m in _LINK.finditer(text)]
-        failures += [
-            f"Mentions an attachment: {m.group(0)}" for m in _ATTACHMENT_WORD.finditer(text)
-        ]
-    return _outcome(ValidatorCheck.NO_LINKS_OR_ATTACHMENTS, failures)
+        if not attachment_names:
+            failures += [
+                f"Mentions an attachment: {m.group(0)}" for m in _ATTACHMENT_WORD.finditer(text)
+            ]
+    outcome = _outcome(ValidatorCheck.NO_LINKS_OR_ATTACHMENTS, failures)
+    if attachment_names and outcome.status is CheckStatus.PASSED:
+        return CheckOutcome(
+            ValidatorCheck.NO_LINKS_OR_ATTACHMENTS,
+            CheckStatus.PASSED,
+            f"Attachments sent with this email: {', '.join(attachment_names)}",
+        )
+    return outcome
 
 
 # --- Check 8: style ---
@@ -548,7 +563,7 @@ def run_validators(session: Session, request: ValidationRequest) -> list[CheckOu
         check_lead_identity(email, lead),
         check_supported_claims(email, lead, knowledge_bodies.values()),
         check_offerings_and_banned_phrases(email, _load_banned_words(session)),
-        check_no_links_or_attachments(email),
+        check_no_links_or_attachments(email, request.attachment_names),
         check_formatting(email),
         check_opt_out_and_eligibility(session, request.person_id),
     ]

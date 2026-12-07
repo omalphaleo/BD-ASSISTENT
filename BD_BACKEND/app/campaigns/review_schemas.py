@@ -61,6 +61,7 @@ class BulkSkipReason(enum.StrEnum):
     NOT_FOUND = "not_found"  # missing, or another rep's
     NOT_READY = "not_ready"  # still generating, needs attention, approved or rejected
     HAS_WARNINGS_OR_FAILURES = "has_warnings_or_failures"  # also when the re-check found one
+    AWAITING_ADMIN_APPROVAL = "awaiting_admin_approval"  # the admin has not signed off (T-211)
 
 
 class BulkSkip(BaseModel):
@@ -131,6 +132,8 @@ class SequenceSummary(BaseModel):
     warning_count: int
     failure_count: int
     updated_at: datetime
+    # True once an admin signed off the campaign's drafts; the rep's Approve needs it (T-211).
+    drafts_approved: bool
 
 
 class SequenceListResponse(BaseModel):

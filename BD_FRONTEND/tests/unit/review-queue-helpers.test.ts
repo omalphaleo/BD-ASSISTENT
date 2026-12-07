@@ -32,6 +32,7 @@ function summary(overrides: Partial<SequenceSummary> = {}): SequenceSummary {
     company_name: "Acme",
     warning_count: 0,
     failure_count: 0,
+    drafts_approved: true,
     updated_at: "2026-11-30T10:00:00Z",
     ...overrides,
   };
@@ -142,6 +143,6 @@ describe("describeReviewFailure", () => {
   it("has a fixed message for no answer, 401 and 403", () => {
     expect(describeReviewFailure(undefined)).toMatch(/Cannot reach/);
     expect(describeReviewFailure(401)).toMatch(/Sign in/);
-    expect(describeReviewFailure(403)).toMatch(/owns the campaign/);
+    expect(describeReviewFailure(403)).toMatch(/rep or an admin/);
   });
 });

@@ -133,7 +133,10 @@ export default function CampaignReviewCard({
                     <button
                       className="button"
                       type="button"
-                      disabled={busy || chosenHere === 0}
+                      disabled={busy || chosenHere === 0 || !campaign.draftsApproved}
+                      title={
+                        campaign.draftsApproved ? undefined : "Waiting for the admin to approve the drafts"
+                      }
                       onClick={() => onApprove(campaign)}
                     >
                       Approve selected ({chosenHere})

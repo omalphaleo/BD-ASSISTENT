@@ -23,6 +23,8 @@ class AuditAction(StrEnum):
     USER_ROLE_CHANGED = "user.role_changed"
     USER_DISABLED = "user.disabled"
     USER_ENABLED = "user.enabled"
+    USER_VIEW_ACCESS_GRANTED = "user.view_access_granted"  # T-220
+    USER_VIEW_ACCESS_REVOKED = "user.view_access_revoked"  # T-220
     ADMIN_SEEDED = "user.admin_seeded"
     # M2 W1: imports (m2.md section 17; added once in M2-0 so the enum is not edited again).
     IMPORT_FILE_UPLOADED = "import.file_uploaded"
@@ -73,6 +75,10 @@ class AuditAction(StrEnum):
     SEQUENCE_REJECTED = "sequence.rejected"
     SEQUENCE_APPROVAL_UNDONE = "sequence.approval_undone"
     SEQUENCE_BULK_APPROVED = "sequence.bulk_approved"  # D-091
+    CAMPAIGN_ATTACHMENT_ADDED = "campaign.attachment_added"  # T-218
+    CAMPAIGN_ATTACHMENT_REMOVED = "campaign.attachment_removed"  # T-218
+    CAMPAIGN_DRAFTS_APPROVED = "campaign.drafts_approved"  # admin sign-off (T-211)
+    CAMPAIGN_DRAFTS_SIGNOFF_CLEARED = "campaign.drafts_signoff_cleared"  # edit or regenerate
     # M5 (m5.md section 7; added once in M5-A0). Ids, counts, kinds and versions only: never
     # recipient addresses or email text. Per-message sends are not audited (send_attempts,
     # outbox_messages and touches are their record).
