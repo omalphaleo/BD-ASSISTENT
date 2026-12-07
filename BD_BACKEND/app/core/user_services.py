@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 
 from app.audit import services as audit
 from app.audit.services import AuditAction
-from app.core.models import User, UserRole
+from app.core.models import RepViewAccess, User, UserRole
 from app.core.passwords import hash_password
 from app.core.permissions import Permission, PermissionDeniedError, has_permission
 from app.core.services import normalize_email, revoke_all_user_sessions
@@ -44,6 +44,10 @@ class EmailAlreadyExistsError(UserManagementError):
 
 class SelfModificationError(UserManagementError):
     """Raised when an admin tries to deactivate or demote their own account."""
+
+
+class SelfViewAccessError(UserManagementError):
+    """Raised when a view link would point a rep at themselves."""
 
 
 class LastAdminError(UserManagementError):
@@ -263,3 +267,83 @@ def reactivate_user(
     )
     db.commit()
     return target
+
+
+def _require_rep_pair(db: Session, viewer_id: uuid.UUID, target_id: uuid.UUID) -> None:
+    """Both users must exist, be different people and both be reps (view links are rep-to-rep).
+
+    Raises:
+        SelfViewAccessError: If viewer and target are the same user.
+        UserNotFoundError: If either user does not exist or is not a rep.
+    """
+    if viewer_id == target_id:
+        raise SelfViewAccessError
+    for user_id in (viewer_id, target_id):
+        user = db.get(User, user_id)
+        if user is None or user.role is not UserRole.REP:
+            raise UserNotFoundError
+
+
+def list_view_access(db: Session, actor: User) -> list[RepViewAccess]:
+    """Every view link, newest first (admin only).
+
+    Raises:
+        PermissionDeniedError: If the actor may not manage users.
+    """
+    _require_manage_users(actor)
+    return list(db.scalars(select(RepViewAccess).order_by(RepViewAccess.created_at.desc())))
+
+
+def grant_view_access(
+    db: Session, actor: User, *, viewer_id: uuid.UUID, target_id: uuid.UUID, ip_address: str | None
+) -> RepViewAccess:
+    """Let rep `viewer_id` read rep `target_id`'s campaigns, drafts and outbox. Idempotent, audited.
+
+    Read-only by design: every edit, approval and send stays owner-only (T-220).
+
+    Raises:
+        PermissionDeniedError: If the actor may not manage users.
+        SelfViewAccessError: If viewer and target are the same user.
+        UserNotFoundError: If either user is missing or not a rep.
+    """
+    _require_manage_users(actor)
+    _require_rep_pair(db, viewer_id, target_id)
+    link = db.get(RepViewAccess, (viewer_id, target_id))
+    if link is None:
+        link = RepViewAccess(viewer_id=viewer_id, target_id=target_id)
+        db.add(link)
+        audit.record(
+            db,
+            action=AuditAction.USER_VIEW_ACCESS_GRANTED,
+            actor_user_id=actor.id,
+            object_type=OBJECT_TYPE_USER,
+            object_id=str(viewer_id),
+            summary={"target_id": str(target_id)},
+            ip_address=ip_address,
+        )
+    db.commit()
+    return link
+
+
+def revoke_view_access(
+    db: Session, actor: User, *, viewer_id: uuid.UUID, target_id: uuid.UUID, ip_address: str | None
+) -> None:
+    """Remove a view link. Idempotent, audited when a link existed.
+
+    Raises:
+        PermissionDeniedError: If the actor may not manage users.
+    """
+    _require_manage_users(actor)
+    link = db.get(RepViewAccess, (viewer_id, target_id))
+    if link is not None:
+        db.delete(link)
+        audit.record(
+            db,
+            action=AuditAction.USER_VIEW_ACCESS_REVOKED,
+            actor_user_id=actor.id,
+            object_type=OBJECT_TYPE_USER,
+            object_id=str(viewer_id),
+            summary={"target_id": str(target_id)},
+            ip_address=ip_address,
+        )
+    db.commit()

@@ -13,6 +13,16 @@ from typing import Protocol
 
 
 @dataclass(frozen=True)
+class EmailAttachment:
+    """One file sent with an email (T-218): its display name, type, bytes and SHA-256 hash."""
+
+    filename: str
+    content_type: str
+    content: bytes
+    sha256: str
+
+
+@dataclass(frozen=True)
 class RenderedEmail:
     """One finished email, ready to transmit (HTML and plain text, headers and thread ids).
 
@@ -27,6 +37,8 @@ class RenderedEmail:
         references: Message-IDs of the earlier emails of the thread, oldest first.
         match_token: Value of the custom header that links a reply to its thread (D-016).
         conversation_id: Identifier that groups the three steps of one sequence.
+        attachments: Files carried by the email: the campaign's files on step 1, none on
+            follow-ups (T-218). Defaults to none so existing callers are unchanged.
     """
 
     mailbox_id: uuid.UUID
@@ -39,6 +51,7 @@ class RenderedEmail:
     references: tuple[str, ...]
     match_token: str
     conversation_id: str
+    attachments: tuple[EmailAttachment, ...] = ()
 
 
 @dataclass(frozen=True)

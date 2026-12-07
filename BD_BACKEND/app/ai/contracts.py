@@ -168,12 +168,15 @@ class ValidationRequest:
         lead: The lead the email is for (checks 4 and 5 compare against it).
         allowed_knowledge_item_ids: Approved items the email may draw claims from (check 5).
         person_id: The lead's person ID, for the eligibility re-check (check 9).
+        attachment_names: Names of the campaign files this email will carry (the first email
+            only). When present, check 7 accepts attachment wording and lists the names (T-218).
     """
 
     draft: DraftedEmail
     lead: LeadFacts
     allowed_knowledge_item_ids: tuple[uuid.UUID, ...]
     person_id: uuid.UUID
+    attachment_names: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

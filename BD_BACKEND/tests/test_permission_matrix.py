@@ -61,8 +61,9 @@ EXPECTED_MATRIX: dict[str, set[str]] = {
     "create_segment": ALL,
     "create_campaign": {REP},  # M4-0; whether managers and admins may author is open (U21)
     "view_campaigns": ALL,  # M4-0; a rep sees own, others read-only (object-level, not here)
-    "edit_draft": {REP},
-    "approve_draft": {REP},
+    "edit_draft": {REP, ADMIN},
+    "approve_draft": {REP, ADMIN},
+    "manage_campaign_attachments": {REP, ADMIN},  # T-218; owner-or-admin is object-level
     "view_all_drafts": {MANAGER, ADMIN},
     "operate_campaign": {REP},  # M5-A0; whether managers and admins may operate is open (U21)
     "view_outbox": ALL,  # M5-A0; a rep sees own, others read-only (object-level, not here)
@@ -95,6 +96,9 @@ M1_TO_M3_REAL_ROUTES = {
     ("PATCH", "/users/{user_id}"): "manage_users",
     ("POST", "/users/{user_id}/deactivate"): "manage_users",
     ("POST", "/users/{user_id}/reactivate"): "manage_users",
+    ("GET", "/users/view-access"): "manage_users",
+    ("PUT", "/users/view-access"): "manage_users",
+    ("DELETE", "/users/view-access"): "manage_users",
     # M2-A1: import endpoints. Whose imports a user may see is an object-level rule in
     # imports.access (tests/test_import_upload.py), not part of this role matrix.
     ("POST", "/imports/upload"): "import_leads",

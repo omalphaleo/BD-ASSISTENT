@@ -7,11 +7,13 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import AttachmentsPanel from "@/components/campaigns/AttachmentsPanel";
 import CampaignSummary from "@/components/campaigns/CampaignSummary";
 import EstimateCard from "@/components/campaigns/operation/EstimateCard";
 import OperationPanel from "@/components/campaigns/operation/OperationPanel";
 import { useCurrentUser } from "@/lib/auth-context";
 import {
+  approveDraftsCampaignsCampaignIdApproveDraftsPost,
   approveReadyCampaignsCampaignIdApproveReadyPost,
   retryCampaignCampaignsCampaignIdRetryPost,
   submitCampaignCampaignsCampaignIdSubmitPost,
@@ -37,10 +39,13 @@ type Notice = Readonly<{ kind: "success" | "error"; text: string }>;
 
 /** Renders the campaign for the id given, with header actions, 2-col overview and table cards. */
 export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: string }>) {
-  const isRep = useCurrentUser().role === "rep";
+  const role = useCurrentUser().role;
+  const isRep = role === "rep";
+  const isAdmin = role === "admin";
   const { campaign, leads, error, loading, offset, setOffset, reload } = useCampaign(campaignId);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState(false);
+  const [showAttachments, setShowAttachments] = useState(false);
   const op = useCampaignOperation({ campaignId, onChanged: reload });
 
   async function act(
@@ -66,16 +71,26 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
     setBusy(false);
   }
 
-  /** Approves every Ready sequence on the server; rejected and other ones stay as they are. */
+  /**
+   * Rep: approves every Ready sequence (needs the admin sign-off first).
+   * Admin: signs off all the drafts, which unlocks the rep's approve buttons (T-211).
+   */
   async function approveAllReady() {
     setBusy(true);
     setNotice(null);
     try {
-      const result = await approveReadyCampaignsCampaignIdApproveReadyPost({
-        path: { campaign_id: campaignId },
-      });
+      const path = { campaign_id: campaignId };
+      const result = isAdmin
+        ? await approveDraftsCampaignsCampaignIdApproveDraftsPost({ path })
+        : await approveReadyCampaignsCampaignIdApproveReadyPost({ path });
       if (result.data) {
-        setNotice({ kind: "success", text: describeApproveReady(result.data) });
+        setNotice({
+          kind: "success",
+          text:
+            "approved_count" in result.data
+              ? describeApproveReady(result.data)
+              : "Drafts approved. The rep can now approve the campaign.",
+        });
         reload();
       } else {
         setNotice({
@@ -272,6 +287,14 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
         hideEstimate
       />
 
+      {showAttachments && (
+        <AttachmentsPanel
+          campaignId={campaignId}
+          canEdit={isRep || isAdmin}
+          onChanged={reload}
+        />
+      )}
+
       <section className="card campaign-table-card" aria-label="Leads">
         <div className="campaign-card-head">
           <h2 className="campaign-card-title">Leads</h2>
@@ -279,14 +302,40 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
             <span className="campaign-card-meta">
               {total} lead{total === 1 ? "" : "s"}
             </span>
+            {/* Admins and reps attach files here; managers only see the list (T-218). */}
+            <button
+              className="icon-button"
+              type="button"
+              aria-label="Attachments"
+              aria-expanded={showAttachments}
+              title="Attachments"
+              onClick={() => setShowAttachments((open) => !open)}
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M21.4 11.1 12.2 20.3a5.5 5.5 0 0 1-7.8-7.8l9.2-9.2a3.7 3.7 0 0 1 5.2 5.2l-9.2 9.2a1.8 1.8 0 0 1-2.6-2.6l8.5-8.5" />
+              </svg>
+            </button>
             {isRep && (
               <button
                 className="button"
                 type="button"
-                disabled={actionsBusy || readyCount === 0}
+                disabled={actionsBusy || readyCount === 0 || !campaign.drafts_approved}
+                title={
+                  campaign.drafts_approved ? undefined : "Waiting for the admin to approve the drafts"
+                }
                 onClick={() => void approveAllReady()}
               >
                 Approve all ready{readyCount > 0 ? ` (${readyCount})` : ""}
+              </button>
+            )}
+            {isAdmin && campaign.status === "awaiting_review" && (
+              <button
+                className="button"
+                type="button"
+                disabled={actionsBusy || campaign.drafts_approved}
+                onClick={() => void approveAllReady()}
+              >
+                {campaign.drafts_approved ? "Drafts approved" : "Approve all"}
               </button>
             )}
           </div>

@@ -12,11 +12,20 @@ W2_EXPECTED_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/campaigns/{campaign_id}/submit"): "create_campaign",
     ("POST", "/campaigns/{campaign_id}/retry"): "create_campaign",  # M4-B3
     ("POST", "/campaigns/{campaign_id}/approve-ready"): "approve_draft",
+    ("POST", "/campaigns/{campaign_id}/approve-drafts"): "approve_draft",  # admin sign-off (T-211)
+    # T-218: files sent with the first email; view for all roles, change for reps and admins.
+    ("GET", "/campaigns/{campaign_id}/attachments"): "view_campaigns",
+    ("POST", "/campaigns/{campaign_id}/attachments"): "manage_campaign_attachments",
+    ("DELETE", "/campaigns/{campaign_id}/attachments/{attachment_id}"): (
+        "manage_campaign_attachments"
+    ),
+    ("GET", "/campaigns/{campaign_id}/attachments/{attachment_id}/download"): "view_campaigns",
     ("GET", "/campaigns"): "view_campaigns",
     ("GET", "/campaigns/{campaign_id}"): "view_campaigns",
     ("GET", "/campaigns/{campaign_id}/leads"): "view_campaigns",  # M4-B3
     # M4-B4: reading is for every role (a rep sees own, others read-only); editing and
-    # regenerating need edit_draft, the approval actions approve_draft (both reps only).
+    # regenerating need edit_draft, the approval actions approve_draft (reps and admins; the
+    # service keeps approving owner-only).
     ("GET", "/sequences"): "view_campaigns",
     ("GET", "/sequences/{sequence_id}"): "view_campaigns",
     ("PATCH", "/sequences/{sequence_id}/emails/{step}"): "edit_draft",

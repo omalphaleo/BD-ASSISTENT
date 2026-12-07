@@ -43,6 +43,7 @@ from app.compliance.contracts import EligibilityReason
 from app.core.clock import now
 from app.core.models import User, UserRole
 from app.core.permissions import is_owner, require_owner
+from app.core.visibility import viewable_owner_ids
 from app.leads.filters import FilterSet
 from app.leads.models import Company, Person
 
@@ -93,8 +94,13 @@ def count_exclusions(leads: Sequence[SelectedLead]) -> Counter[EligibilityReason
 
 
 def can_view_campaign(actor: User, campaign: Campaign) -> bool:
-    """Whether the actor may know the campaign exists: its owner, a manager or an admin."""
-    return is_owner(actor, campaign.owner_id) or actor.role in (UserRole.MANAGER, UserRole.ADMIN)
+    """Whether the actor may know the campaign exists: its owner, a manager, an admin, or a rep
+    who was granted read-only view of the owner (T-220)."""
+    return (
+        is_owner(actor, campaign.owner_id)
+        or actor.role in (UserRole.MANAGER, UserRole.ADMIN)
+        or campaign.owner_id in viewable_owner_ids(actor)
+    )
 
 
 def _load_visible(db: Session, actor: User, campaign_id: uuid.UUID) -> Campaign:
@@ -148,6 +154,7 @@ def _to_response(campaign: Campaign, owner: User, stored: Counter[str | None]) -
         eligible_count=eligible,
         excluded_count=excluded,
         exclusions=exclusions,
+        drafts_approved=campaign.drafts_approved_at is not None,
         created_at=campaign.created_at,
         updated_at=campaign.updated_at,
     )
@@ -319,11 +326,12 @@ def retry_campaign(
 def list_campaigns(db: Session, actor: User) -> CampaignListResponse:
     """List the campaigns the actor may see, newest first.
 
-    A rep sees their own; managers and admins see every campaign, read-only.
+    A rep sees their own and, read-only, those of reps granted to them (T-220); managers and
+    admins see every campaign, read-only.
     """
     stmt = select(Campaign, User).join(User, User.id == Campaign.owner_id)
     if actor.role not in (UserRole.MANAGER, UserRole.ADMIN):
-        stmt = stmt.where(Campaign.owner_id == actor.id)
+        stmt = stmt.where(Campaign.owner_id.in_(viewable_owner_ids(actor)))
     rows = db.execute(stmt.order_by(Campaign.created_at.desc(), Campaign.id)).all()
     counts = _stored_counts(db, [campaign.id for campaign, _ in rows])
     return CampaignListResponse(

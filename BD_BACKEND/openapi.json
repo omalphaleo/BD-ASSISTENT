@@ -577,6 +577,91 @@
         "title": "AssistSection",
         "type": "string"
       },
+      "AttachmentListResponse": {
+        "description": "A campaign's files with the limits and whether they can still change.",
+        "properties": {
+          "editable": {
+            "title": "Editable",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AttachmentResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "max_files": {
+            "title": "Max Files",
+            "type": "integer"
+          },
+          "max_total_bytes": {
+            "title": "Max Total Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "max_files",
+          "max_total_bytes",
+          "editable"
+        ],
+        "title": "AttachmentListResponse",
+        "type": "object"
+      },
+      "AttachmentResponse": {
+        "description": "One file attached to a campaign.",
+        "properties": {
+          "content_type": {
+            "title": "Content Type",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "scan_status": {
+            "$ref": "#/components/schemas/AttachmentScanStatus"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "filename",
+          "content_type",
+          "size_bytes",
+          "sha256",
+          "scan_status",
+          "created_at"
+        ],
+        "title": "AttachmentResponse",
+        "type": "object"
+      },
+      "AttachmentScanStatus": {
+        "description": "Malware-scan state of a campaign attachment (T-218).\n\nNo scanner exists yet, so every file is `not_scanned`. A scanner is REQUIRED before real\nsending is enabled (D-081); it will add values here through a new migration.",
+        "enum": [
+          "not_scanned"
+        ],
+        "title": "AttachmentScanStatus",
+        "type": "string"
+      },
       "Badge": {
         "description": "Labels shown on a result row. The five approved ones (Q-LEADS-07, D-067, D-106).",
         "enum": [
@@ -588,6 +673,21 @@
         ],
         "title": "Badge",
         "type": "string"
+      },
+      "Body_upload_campaign_attachment_campaigns__campaign_id__attachments_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_campaign_attachment_campaigns__campaign_id__attachments_post",
+        "type": "object"
       },
       "BulkApproveRequest": {
         "additionalProperties": false,
@@ -687,7 +787,8 @@
         "enum": [
           "not_found",
           "not_ready",
-          "has_warnings_or_failures"
+          "has_warnings_or_failures",
+          "awaiting_admin_approval"
         ],
         "title": "BulkSkipReason",
         "type": "string"
@@ -1025,6 +1126,11 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "drafts_approved": {
+            "default": false,
+            "title": "Drafts Approved",
+            "type": "boolean"
           },
           "eligible_count": {
             "title": "Eligible Count",
@@ -7650,6 +7756,10 @@
             ],
             "title": "Company Name"
           },
+          "drafts_approved": {
+            "title": "Drafts Approved",
+            "type": "boolean"
+          },
           "failure_count": {
             "title": "Failure Count",
             "type": "integer"
@@ -7697,7 +7807,8 @@
           "company_name",
           "warning_count",
           "failure_count",
-          "updated_at"
+          "updated_at",
+          "drafts_approved"
         ],
         "title": "SequenceSummary",
         "type": "object"
@@ -9457,6 +9568,76 @@
         ]
       }
     },
+    "/campaigns/{campaign_id}/approve-drafts": {
+      "post": {
+        "description": "Admin sign-off of the drafts; the rep's approve actions work only after it (T-211).",
+        "operationId": "approve_drafts_campaigns__campaign_id__approve_drafts_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "No such campaign."
+          },
+          "409": {
+            "description": "The campaign is not awaiting review."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Approve Drafts",
+        "tags": [
+          "campaigns"
+        ]
+      }
+    },
     "/campaigns/{campaign_id}/approve-ready": {
       "post": {
         "description": "Approve all Ready sequences of the campaign; rejected and other ones are left as they are.",
@@ -9521,6 +9702,328 @@
         "summary": "Approve Ready",
         "tags": [
           "campaigns"
+        ]
+      }
+    },
+    "/campaigns/{campaign_id}/attachments": {
+      "get": {
+        "description": "The campaign's files, with the limits and whether they can still change.",
+        "operationId": "list_campaign_attachments_campaigns__campaign_id__attachments_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "404": {
+            "description": "No such campaign or attachment."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "List Campaign Attachments",
+        "tags": [
+          "campaigns",
+          "attachments"
+        ]
+      },
+      "post": {
+        "description": "Attach one file to the campaign's first email; clears the admin sign-off.",
+        "operationId": "upload_campaign_attachment_campaigns__campaign_id__attachments_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "content-length",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Content-Length"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_campaign_attachment_campaigns__campaign_id__attachments_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "No such campaign or attachment."
+          },
+          "409": {
+            "description": "Locked, or already 5 files."
+          },
+          "413": {
+            "description": "The files would exceed 10 MB in total."
+          },
+          "415": {
+            "description": "Not a PDF, DOCX, XLSX, PPTX, PNG or JPG file."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Upload Campaign Attachment",
+        "tags": [
+          "campaigns",
+          "attachments"
+        ]
+      }
+    },
+    "/campaigns/{campaign_id}/attachments/{attachment_id}": {
+      "delete": {
+        "description": "Remove one file; clears the admin sign-off. Emails not yet sent stop carrying it.",
+        "operationId": "remove_campaign_attachment_campaigns__campaign_id__attachments__attachment_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attachment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attachment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "No such campaign or attachment."
+          },
+          "409": {
+            "description": "Locked, or already 5 files."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Remove Campaign Attachment",
+        "tags": [
+          "campaigns",
+          "attachments"
+        ]
+      }
+    },
+    "/campaigns/{campaign_id}/attachments/{attachment_id}/download": {
+      "get": {
+        "description": "Download one file as an attachment (never rendered in the browser).",
+        "operationId": "download_campaign_attachment_campaigns__campaign_id__attachments__attachment_id__download_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attachment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attachment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Download Campaign Attachment Campaigns  Campaign Id  Attachments  Attachment Id  Download Get"
+                }
+              },
+              "application/octet-stream": {}
+            },
+            "description": "The file."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "404": {
+            "description": "No such campaign or attachment."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Download Campaign Attachment",
+        "tags": [
+          "campaigns",
+          "attachments"
         ]
       }
     },

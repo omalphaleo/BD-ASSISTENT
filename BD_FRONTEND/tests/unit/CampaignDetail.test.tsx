@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   leads: vi.fn(),
   submit: vi.fn(),
   retry: vi.fn(),
+  signOff: vi.fn(),
 }));
 
 vi.mock("@/lib/auth-context", () => ({ useCurrentUser: () => ({ role: mocks.role.current }) }));
@@ -26,6 +27,7 @@ vi.mock("@/lib/campaigns/api", () => ({
   listCampaignLeadsCampaignsCampaignIdLeadsGet: mocks.leads,
   submitCampaignCampaignsCampaignIdSubmitPost: mocks.submit,
   retryCampaignCampaignsCampaignIdRetryPost: mocks.retry,
+  approveDraftsCampaignsCampaignIdApproveDraftsPost: mocks.signOff,
 }));
 // A short refresh interval keeps the polling test fast; everything else stays real.
 vi.mock("@/lib/campaigns/campaigns", async (importOriginal) => ({
@@ -45,6 +47,7 @@ const campaign = {
   eligible_count: 2,
   excluded_count: 1,
   exclusions: [{ reason: "opted_out", count: 1 }],
+  drafts_approved: false,
   created_at: "2026-11-29T10:00:00Z",
   updated_at: "2026-11-29T10:00:00Z",
 };
@@ -85,6 +88,35 @@ describe("CampaignDetail", () => {
     mocks.role.current = "rep";
     mocks.get.mockResolvedValue({ data: campaign });
     mocks.leads.mockResolvedValue({ data: leadPage });
+  });
+
+  it("lets an admin sign off the drafts with Approve all; the rep's Approve all ready waits for it", async () => {
+    mocks.role.current = "admin";
+    const awaiting = { ...campaign, status: "awaiting_review" };
+    mocks.get.mockResolvedValue({ data: awaiting });
+    mocks.signOff.mockResolvedValue({ data: { ...awaiting, drafts_approved: true } });
+    const user = userEvent.setup();
+    const { unmount } = render(<CampaignDetail campaignId="c1" />);
+
+    await user.click(await screen.findByRole("button", { name: "Approve all" }));
+
+    expect(mocks.signOff).toHaveBeenCalledWith({ path: { campaign_id: "c1" } });
+    unmount();
+
+    mocks.role.current = "rep";
+    render(<CampaignDetail campaignId="c1" />);
+    expect(await screen.findByRole("button", { name: /Approve all ready/ })).toBeDisabled();
+  });
+
+  it("enables the rep's Approve all ready once the admin signed off", async () => {
+    mocks.get.mockResolvedValue({
+      data: { ...campaign, status: "awaiting_review", drafts_approved: true },
+    });
+    mocks.leads.mockResolvedValue({ data: { ...leadPage, ready_count: 1 } });
+    render(<CampaignDetail campaignId="c1" />);
+
+    expect(await screen.findByRole("button", { name: /Approve all ready/ })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Approve all" })).not.toBeInTheDocument();
   });
 
   it("hides Submit and Retry for an admin and a manager: only the rep submits", async () => {

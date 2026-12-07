@@ -1302,3 +1302,38 @@ Frontend navigation, theme and styling refactor (T-173). Paths are under `BD_FRO
 | T-266 (`lib/admin/sending.ts`, `AdminLimits.test.tsx`, `m5-journey.spec.ts`) | Limit labels no longer repeat "per": "Daily email limit for each sending account", "Hourly email limit for each sending account", "Daily limit of contacts emailed at one company". | Clearer wording. |
 | T-268 (`lib/admin/sending.ts`, `AdminLimits.test.tsx`, `m5-journey.spec.ts`) | Limit labels use "in one day" / "in one hour" instead of "per day" / "per hour": "Maximum emails per sending account in one day", "... in one hour", "Maximum contacts emailed per company in one day". This replaces the T-266 wording. | No repeated "per". |
 
+### T-205 to T-215 admin draft sign-off: `campaigns/{models,review,review_api,api,schemas,services}.py`, `core/permissions.py`, `audit/services.py`, migration 0022, tests and screens
+
+**Purpose:** an admin reviews and edits any rep's drafts and signs the campaign off before the rep may approve (T-205 to T-215).
+
+| File | What it does | Why |
+|---|---|---|
+| `migrations/versions/0022_campaign_draft_signoff.py` | Adds `campaigns.drafts_approved_at` and `drafts_approved_by_id` (foreign key to users, SET NULL); downgrade drops both. | Stores the sign-off. |
+| `app/campaigns/review.py` | `approve_drafts` (admin only, campaign awaiting review, audited), `_require_signed_off` (rep approve, bulk approve and approve-ready refuse with `DraftsNotSignedOffError` or the skip reason `awaiting_admin_approval`), `_clear_signoff` (edit and regenerate clear it), `_require_reviewable(admin_may_edit=True)` lets an admin edit, AI-assist and regenerate any sequence. | One tested place for the gate. |
+| `app/campaigns/api.py`, `review_api.py`, `schemas.py`, `review_schemas.py`, `services.py` | New route `POST /campaigns/{id}/approve-drafts`; 409 text "An admin must approve the drafts first"; `drafts_approved` on the campaign and sequence-summary responses; new `BulkSkipReason.AWAITING_ADMIN_APPROVAL`. | The frontend reads the flag to disable buttons. |
+| `app/core/permissions.py`, `app/audit/services.py` | `EDIT_DRAFT` and `APPROVE_DRAFT` now allow reps and admins (the service keeps approve, reject and undo owner-only); audit actions `campaign.drafts_approved` and `campaign.drafts_signoff_cleared`. | Route guard and audit trail. |
+| `tests/test_review_signoff.py` and edits to `test_permissions.py`, `test_permission_matrix.py`, `matrix_routes_w2.py`, `test_review_api.py`, `test_review_actions.py`, `test_campaign_wiring.py`, `factories/campaigns.py` | Gate, admin-only sign-off, admin edit, reset on edit and regenerate; the factory signs review-stage campaigns off by default. | One test per rule. |
+| `BD_FRONTEND/src/components/campaigns/CampaignDetail.tsx`, `components/review/{SequenceReview,CampaignReviewCard}.tsx`, `lib/review/review.ts`, `lib/campaigns/api.ts` and their tests | Admin "Approve all" at the right of the Leads card; admins edit with the AI assistant; the rep's Approve, Approve selected and Approve all ready are disabled with a waiting note until sign-off. | The UI side of the gate. |
+
+### T-218 campaign attachments: `campaigns/{attachment_rules,attachments,attachments_api,attachment_schemas,signoff}.py`, mail and outreach edits, migration 0023
+
+**Purpose:** a rep or admin attaches PDF, DOCX, XLSX, PPTX, PNG or JPG files (5 files, 10 MB in total) that go out with the first email only; every change clears the admin sign-off. No scanner exists: files are "not scanned" and a scanner is required before real sending (D-081).
+
+| File | What it does | Why |
+|---|---|---|
+| `app/campaigns/attachment_rules.py` | Pure checks: extension allowlist, `sanitise_filename`, magic bytes, Office ZIP checks (macros, embedded objects, ActiveX, external links, encryption), PDF scan (JavaScript, embedded files, encryption, links; inflates streams, decodes `#xx` names). `AttachmentRejectedError` with a kind. | One tested place for what may be attached. |
+| `app/campaigns/attachments.py` | `add_attachment`, `remove_attachment`, `list_attachments`, `get_attachment`, `read_attachment_bytes` (hash-checked), `attachments_for_step` (step 1 only), lock while running, completed or cancelled, owner or admin, audit, clears the sign-off. | The service the routes and the sender call. |
+| `app/campaigns/attachments_api.py`, `attachment_schemas.py` | `GET/POST /campaigns/{id}/attachments`, `DELETE .../{attachment_id}`, `GET .../{attachment_id}/download` (mounted by `campaigns/api.py`). | Thin routes with fixed error messages. |
+| `app/campaigns/signoff.py` | `clear_signoff`, shared by review and attachments. | Avoids an import cycle. |
+| `app/campaigns/models.py`, `migrations/versions/0023_campaign_attachments.py` | `CampaignAttachment`, `AttachmentScanStatus`; `outbox_messages.attachments`; backfills the sign-off for campaigns already approved, running, paused or completed. | Storage and rollout. |
+| `app/ai/contracts.py`, `app/ai/validators.py`, `app/campaigns/review.py` | `ValidationRequest.attachment_names`; check 7 allows attachment wording only with files and lists their names; links still fail; the review passes the names for step 1. The AI prompt is unchanged. | Decision 1 of T-218. |
+| `app/mail/{contracts,rendering,senders,mock,models}.py` | `EmailAttachment`, `RenderedEmail.attachments`, step 1 reads the files at send time (hash checked, else `EmailNotReadyError`), the mock outbox stores name, size and hash. | Sending carries the files. |
+| `app/outreach/{campaign_control,control_api,sending}.py` | Start and resume need the sign-off (`DraftsNotApprovedError`, 409); a row of an unsigned campaign stays held. | The campaign cannot send until re-approved. |
+| `app/core/permissions.py`, `app/audit/services.py` | `MANAGE_CAMPAIGN_ATTACHMENTS` (reps and admins); `campaign.attachment_added`, `campaign.attachment_removed`. | Access and audit. |
+| `BD_FRONTEND/src/components/campaigns/AttachmentsPanel.tsx`, `lib/campaigns/attachments.ts`, `CampaignDetail.tsx`, `globals.css` | Paperclip icon beside the approve buttons opening the panel (list, upload, remove, download, limits text, Not scanned badge). | The UI for both roles. |
+| `tests/test_campaign_attachments.py`, `BD_FRONTEND/tests/unit/{AttachmentsPanel.test.tsx,attachments-helpers.test.ts}` | Rules, API, locks, sign-off clearing, first-email-only, tampered file, start and resume gate; panel behaviour. | One test per rule. |
+| `app/core/visibility.py` (T-220) | `viewable_owner_ids(actor)`: the owner ids a rep may read (self plus granted reps). | One place for the read-only view rule; used by `campaigns/services.py` (`can_view_campaign`, `list_campaigns`), `campaigns/review.py` (`list_sequences`) and `mail/outbox.py`. |
+| `app/core/models.py`, `migrations/versions/0024_rep_view_access.py` (T-220) | `RepViewAccess` (table `rep_view_access`). | Read-only rep-to-rep view links. |
+| `app/core/user_services.py`, `api.py`, `schemas.py` (T-220) | `list_view_access`, `grant_view_access`, `revoke_view_access`, `SelfViewAccessError`; `GET/PUT/DELETE /users/view-access` (admin, `MANAGE_USERS`); `ViewAccessRequest/Response`. | Admin manages the links; grants and revokes are audited (`user.view_access_granted/revoked`). |
+| `tests/test_rep_view_access.py` | Viewer sees campaign and queue, no link means 404, one-way link, viewer writes are 403, admin grant/revoke with audit, rep cannot grant, self and non-rep links refused. | Proves the read-only rule. |
+

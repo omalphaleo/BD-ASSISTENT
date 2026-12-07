@@ -10,10 +10,15 @@ pipeline rechecks everything and owns the transaction.
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.campaigns.attachments import (
+    AttachmentUnreadableError,
+    attachments_for_step,
+    read_attachment_bytes,
+)
 from app.campaigns.models import EmailDraft
 from app.content.models import EmailStructureStep
 from app.leads.models import PersonEmail
-from app.mail.contracts import RenderedEmail, Sender, SendResult
+from app.mail.contracts import EmailAttachment, RenderedEmail, Sender, SendResult
 from app.mail.mock import MockSender
 from app.mail.models import OutboxMessage
 from app.mail.rendering import build_email, message_id_for, reply_subject
@@ -49,6 +54,34 @@ def _first_email_subject(db: Session, draft: EmailDraft) -> str:
     if not subject or not subject.strip():
         raise EmailNotReadyError("The first email has no subject")
     return subject
+
+
+def _load_attachments(
+    db: Session, message: OutreachMessage, draft: EmailDraft
+) -> tuple[EmailAttachment, ...]:
+    """The campaign's files for this email: read at send time so pause and edits are honoured.
+
+    Only the first email carries files. Each file is read from storage and checked against the
+    hash recorded when it was uploaded, so a swapped or deleted file is never sent.
+
+    Raises:
+        EmailNotReadyError: A file is missing or no longer matches its approved hash.
+    """
+    step = 1 if draft.step == EmailStructureStep.FIRST_EMAIL else 2
+    files = []
+    try:
+        for item in attachments_for_step(db, message.campaign_id, step):
+            files.append(
+                EmailAttachment(
+                    filename=item.filename,
+                    content_type=item.content_type,
+                    content=read_attachment_bytes(item),
+                    sha256=item.sha256,
+                )
+            )
+    except AttachmentUnreadableError as error:
+        raise EmailNotReadyError("An attached file is missing or changed") from error
+    return tuple(files)
 
 
 def prepare_email(db: Session, message: OutreachMessage) -> RenderedEmail:
@@ -87,6 +120,7 @@ def prepare_email(db: Session, message: OutreachMessage) -> RenderedEmail:
             raise EmailNotReadyError("The thread has no earlier email")
 
     return build_email(
+        attachments=_load_attachments(db, message, draft),
         mailbox_id=mailbox.id,
         mailbox_address=mailbox.address,
         to_address=address.address,

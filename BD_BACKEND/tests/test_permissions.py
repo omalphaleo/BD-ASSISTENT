@@ -54,13 +54,16 @@ def test_inactive_user_has_no_permission() -> None:
     assert has_permission(_user(UserRole.ADMIN, is_active=False), Permission.MANAGE_USERS) is False
 
 
-def test_only_reps_may_edit_or_approve_drafts_others_read_only() -> None:
-    """Q-ROLES-03: managers and admins can view all drafts but never edit or approve them."""
-    for role in (UserRole.MANAGER, UserRole.ADMIN):
-        user = _user(role)
-        assert has_permission(user, Permission.VIEW_ALL_DRAFTS)
-        assert not has_permission(user, Permission.EDIT_DRAFT)
-        assert not has_permission(user, Permission.APPROVE_DRAFT)
+def test_reps_and_admins_edit_draft_managers_read_only() -> None:
+    """T-206/T-211: reps and admins hold edit_draft and approve_draft; managers only view."""
+    manager = _user(UserRole.MANAGER)
+    assert has_permission(manager, Permission.VIEW_ALL_DRAFTS)
+    assert not has_permission(manager, Permission.EDIT_DRAFT)
+    assert not has_permission(manager, Permission.APPROVE_DRAFT)
+    admin = _user(UserRole.ADMIN)
+    assert has_permission(admin, Permission.VIEW_ALL_DRAFTS)
+    assert has_permission(admin, Permission.EDIT_DRAFT)
+    assert has_permission(admin, Permission.APPROVE_DRAFT)
     rep = _user(UserRole.REP)
     assert has_permission(rep, Permission.EDIT_DRAFT)
     assert has_permission(rep, Permission.APPROVE_DRAFT)

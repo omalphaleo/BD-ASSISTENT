@@ -4,18 +4,21 @@ Needed so M4 can store a rep's campaign, the leads picked for it with their elig
 (D-067), the three-email sequence drafted for each lead (D-090), each draft's AI-written
 sections and edit history (Q-CONTENT-11) and the outcome of the nine automatic checks
 (Q-CONTENT-09). Migration 0010 creates the same schema (0011 later adds the mailbox foreign
-key, 0018 the two JSONB columns on email_sequences). campaigns.services and campaigns.drafting
+key, 0018 the two JSONB columns on email_sequences, 0022 the admin sign-off columns on
+campaigns). campaigns.services and campaigns.drafting
 read and write these tables (M4-B1, M4-B3). Fixed-value columns are VARCHAR plus a named
 CHECK (not native enums), like the other modules.
 """
 
 import enum
 import uuid
-from datetime import date
+from datetime import date, datetime
 
 from sqlalchemy import (
+    BigInteger,
     CheckConstraint,
     Date,
+    DateTime,
     ForeignKey,
     Index,
     String,
@@ -95,6 +98,16 @@ class CheckStatus(enum.StrEnum):
     FAILED = "failed"
 
 
+class AttachmentScanStatus(enum.StrEnum):
+    """Malware-scan state of a campaign attachment (T-218).
+
+    No scanner exists yet, so every file is `not_scanned`. A scanner is REQUIRED before real
+    sending is enabled (D-081); it will add values here through a new migration.
+    """
+
+    NOT_SCANNED = "not_scanned"
+
+
 class Campaign(TimestampMixin, Base):
     """A rep's outreach campaign: its owner, mailbox, sequence timing and target date."""
 
@@ -125,6 +138,21 @@ class Campaign(TimestampMixin, Base):
         nullable=False,
         default=CampaignStatus.DRAFT,
         server_default=text("'draft'"),
+    )
+    # Admin sign-off on the drafts (migration 0022). NULL means "not signed off": the owner's
+    # approve actions are refused until an admin signs off, and any later edit or regenerate
+    # clears it again so the admin re-reviews the new text. Both columns are set and cleared
+    # together by campaigns.review.
+    drafts_approved_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    # SET NULL keeps the sign-off if the admin row is ever removed (users are normally only
+    # deactivated).
+    drafts_approved_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey(
+            "users.id", ondelete="SET NULL", name="fk_campaigns_drafts_approved_by_id_users"
+        ),
+        nullable=True,
     )
 
     __table_args__ = (
@@ -266,4 +294,47 @@ class ValidationResult(TimestampMixin, Base):
         in_check("status", CheckStatus, "ck_validation_results_status_valid"),
         # One current result per check; a re-check after an edit updates the row.
         UniqueConstraint("draft_id", "check_id", name="uq_validation_results_draft_id_check_id"),
+    )
+
+
+class CampaignAttachment(TimestampMixin, Base):
+    """A file sent with the FIRST email of every lead in a campaign (migration 0023, T-218).
+
+    The bytes live in file storage under `storage_key`; only metadata is stored here. The admin
+    sign-off covers the file list: adding or removing a file clears the sign-off (see
+    campaigns.attachments), and the sender re-checks `sha256` against the stored bytes.
+    """
+
+    __tablename__ = "campaign_attachments"
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    campaign_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("campaigns.id", ondelete="CASCADE", name="fk_campaign_attachments_campaign_id"),
+        nullable=False,
+    )
+    # The sanitised display name that the recipient sees as the attachment name.
+    filename: Mapped[str] = mapped_column(String(120), nullable=False)
+    content_type: Mapped[str] = mapped_column(String(100), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    # Server-generated random key (never derived from the file name).
+    storage_key: Mapped[str] = mapped_column(String(80), nullable=False)
+    scan_status: Mapped[AttachmentScanStatus] = mapped_column(
+        enum_column(AttachmentScanStatus),
+        nullable=False,
+        default=AttachmentScanStatus.NOT_SCANNED,
+        server_default=text("'not_scanned'"),
+    )
+    created_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey(
+            "users.id", ondelete="SET NULL", name="fk_campaign_attachments_created_by_id_users"
+        ),
+        nullable=True,
+    )
+
+    __table_args__ = (
+        in_check("scan_status", AttachmentScanStatus, "ck_campaign_attachments_scan_status_valid"),
+        CheckConstraint("size_bytes > 0", name="ck_campaign_attachments_size_positive"),
+        UniqueConstraint("storage_key", name="uq_campaign_attachments_storage_key"),
+        Index("ix_campaign_attachments_campaign_id", "campaign_id"),
     )

@@ -85,6 +85,16 @@ class MockSender:
             body_html=email.html_body,
             body_text=email.text_body,
             headers=build_headers(email, mailbox.address),
+            # Name, type, size and hash only: the stored copy never holds the file bytes.
+            attachments=[
+                {
+                    "filename": item.filename,
+                    "content_type": item.content_type,
+                    "size_bytes": len(item.content),
+                    "sha256": item.sha256,
+                }
+                for item in email.attachments
+            ],
             internet_message_id=email.message_id,
             created_at=now(),
         )

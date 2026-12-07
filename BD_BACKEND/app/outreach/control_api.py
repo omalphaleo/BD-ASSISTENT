@@ -24,7 +24,11 @@ from app.core.models import User
 from app.core.permissions import Permission, require_permission
 from app.db import get_session
 from app.outreach import campaign_control, progress, results
-from app.outreach.campaign_control import CampaignStateError, NoPlannableLeadsError
+from app.outreach.campaign_control import (
+    CampaignStateError,
+    DraftsNotApprovedError,
+    NoPlannableLeadsError,
+)
 from app.outreach.planning import AmbiguousMailboxError, NoMailboxError
 from app.outreach.schemas import (
     CampaignEstimateResponse,
@@ -83,6 +87,12 @@ def _map_errors(handler: Callable[..., Any]) -> Callable[..., Any]:
         except CampaignStateError:
             return _problem(
                 CONFLICT, "campaign_state", "The campaign is not in a state that allows this"
+            )
+        except DraftsNotApprovedError:
+            return _problem(
+                CONFLICT,
+                "drafts_not_approved",
+                "An admin must approve the drafts and attachments first",
             )
         except NoMailboxError:
             return _problem(

@@ -92,6 +92,8 @@ class CampaignResponse(BaseModel):
     excluded_count: int
     # Excluded leads grouped by their first blocking reason, in EligibilityReason order.
     exclusions: list[ExclusionCount] = Field(default_factory=list)
+    # True once an admin signed off the drafts (T-211); the rep's approve actions need it.
+    drafts_approved: bool = False
     created_at: datetime
     updated_at: datetime
 

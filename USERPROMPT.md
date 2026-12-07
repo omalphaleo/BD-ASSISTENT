@@ -4488,3 +4488,144 @@ Status: Completed
 Summary: Placed each Voice and segment-profile AI assist control before its Edit button, with Save following Edit.
 Verified Voice/profile ordering, shared AI-assist tests, frontend typecheck, and lint.
 Status update: Completed (2026-12-04)
+## T-205: Admin review and approval of rep drafts gates the rep's campaign Approve button (2026-12-07)
+
+Prompt: The Admin should have full access to all representatives' Gmail accounts and campaigns, including the ability to view and edit drafted emails. Once the representative completes the email drafting, the Admin should be able to review the emails, make any necessary changes, and approve them.
+
+Approval Workflow:
+- The Admin should have access to view and edit the emails drafted by each representative.
+- The Admin should review the drafted emails and approve them.
+- The Approve button in the representative's campaign should remain disabled until the Admin approves the email drafts.
+- Once the Admin approves the drafts, the representative's campaign-level Approve button should become enabled, allowing them to proceed with the campaign approval process.
+
+Ensure this approval workflow is enforced properly between the Admin and Representative roles.
+
+Answers: one admin sign-off per campaign; admin edits allowed and any later edit or regenerate clears the sign-off; "Gmail access" means campaigns and drafts only (no mailbox access).
+Summary: Added the campaigns.drafts_approved_at / drafts_approved_by_id columns (models.py, migration 0022). Blocked: app/core/permissions.py and app/audit/services.py are denied by the permission settings, and the gate needs a SIGN_OFF_DRAFTS permission, EDIT_DRAFT widened to {REP, ADMIN}, and two audit actions. Nothing else was built so the app is never left half-wired.
+Status update: Needs input (2026-12-07)
+Status: Needs input
+
+## T-206: Admin review page gets the same edit and AI assist controls as the rep (2026-12-07)
+
+Prompt: [screenshot of the admin page] this is admin page, so here admin can edit the draft same as rep how the email composition page is for rep make same for admin edit option, ai assist same
+
+Summary: The review page now shows the edit form and AI assistant to admins (SequenceReview.tsx); review.py lets an admin edit, AI-assist and regenerate any rep's sequence (approve, reject and undo stay owner-only). Vitest for the page passes (14); admin test updated. Still blocked: route guard EDIT_DRAFT in the fenced permissions.py is rep-only, so an admin's save answers 403 until it lists ADMIN. Backend tests, ruff and docs not yet done.
+Status update: Needs input (2026-12-07)
+Status: Needs input
+
+## T-207: Admin 403 "only the rep can change emails" and an Approve all button on the campaign page (2026-12-07)
+
+Prompt: [screenshot: "Not permitted: only the rep who owns the campaign can change its emails." on the admin review page] here it is saying only rep can edit admins aslo can edit and then [screenshot: admin campaign page with only "Review the drafts"] and here like there should button of approve all
+
+Summary: The 403 comes from the route guard EDIT_DRAFT in app/core/permissions.py (rep-only, denied to my edits again); only the on-screen wording was updated (review.ts). The admin "Approve all" button is the planned sign-off (route + SIGN_OFF_DRAFTS + audit actions), also blocked by the fenced permissions.py and audit/services.py. No new code beyond the message.
+Status update: Needs input (2026-12-07)
+Status: Needs input
+
+## T-208: Admin still gets "only the campaign's rep or an admin can change its emails" when saving (2026-12-07)
+
+Prompt: as a admin i am trying to edit the changes it is saying only campaign rep and admin only can edit but i am as admin trying to change [screenshot]
+
+Summary: Same cause as T-207: the server's EDIT_DRAFT guard in app/core/permissions.py line 116 is still rep-only and my edit to it is denied by the permission settings. No code changed.
+Status update: Needs input (2026-12-07)
+Status: Needs input
+
+## T-209: Same error for admin edit (2026-12-07)
+
+Prompt: same error
+
+Summary: Re-checked: app/core/permissions.py line 116 still has EDIT_DRAFT as _REP_ONLY, so the 403 persists; the file is still denied to my edits. No code changed.
+Status update: Needs input (2026-12-07)
+Status: Needs input
+
+## T-210: Add an Approve all button beside Review the drafts on the admin campaign page (2026-12-07)
+
+Prompt: [screenshot of the admin campaign page] add the approve all button here beside after review campaigns
+
+Follow-up prompt: give approve all button on the extreme right of lead text written
+
+Summary: Admin now sees the Approve all ready button at the far right of the Leads card header (CampaignDetail.tsx); review.py lets an admin approve-ready any rep's campaign. The route still uses APPROVE_DRAFT, rep-only in the fenced permissions.py (line 117), so an admin click answers 403 until it lists ADMIN. The rep-disabled-until-admin-sign-off gate is not built.
+Status update: Needs input (2026-12-07)
+Status: Needs input
+
+## T-211: Rep approve buttons disabled until the admin approves all (2026-12-07)
+
+Prompt: and rep approve button should be disable untill admin says approve all
+
+Summary: Backend gate written but not run: campaigns.drafts_approved flag in the campaign and sequence responses, review.approve_drafts (admin sign-off, POST /campaigns/{id}/approve-drafts), rep approve, bulk approve and approve-ready refused until signed off, any edit or regenerate clears it. Not done: frontend (needs the regenerated openapi.json and client; export command was blocked), tests, docs and migration check. Needs the user: AuditAction members in audit/services.py, ADMIN in APPROVE_DRAFT (permissions.py line 117), then regenerate openapi.
+Status update: Needs input (2026-12-07)
+Status: Needs input
+
+## T-212: Permissions.py is now editable; finish the gate (2026-12-07)
+
+Prompt: now u can edit  permissons.py
+
+Summary: Superseded by T-214: the edit was refused at the time and succeeded after the user changed the settings.
+Status update: Completed (2026-12-07)
+Status: Completed
+
+## T-213: Permissions edited by the user; continue the gate (2026-12-07)
+
+Prompt: I made the changes in permissions.py, now continue
+
+Summary: Checked the files on disk: permissions.py line 117 still has APPROVE_DRAFT as _REP_ONLY and audit/services.py has no CAMPAIGN_DRAFTS_* members, so the gate cannot be finished yet (changes probably unsaved).
+Status update: Needs input (2026-12-07)
+Status: Needs input
+
+## T-214: Files saved; continue the gate (2026-12-07)
+
+Prompt: saved, continue
+
+Summary: Permission and audit files became editable: APPROVE_DRAFT is now {REP, ADMIN} and the two audit actions exist. Backend gate finished with tests (test_review_signoff.py, updated permission, review and wiring tests, factory signs review-stage campaigns off by default) and ruff clean on changed files. Full suite in Docker: 32 failures remained before the last fixes, 30 of them outreach, scheduler and send tests that I could not tie to this change. openapi.json was exported inside the container but copying it out and regenerating the frontend client was blocked, so the frontend buttons are not built.
+Status update: Needs input (2026-12-07)
+Status: Needs input
+
+## T-215: Frontend: admin Approve all (sign-off) button and rep approve buttons disabled until then (2026-12-07)
+
+Prompt: do the changes of frontend approve all button i will run it by my own
+
+Summary: Frontend written against the regenerated client: admin "Approve all" (sign-off) beside the Leads card on an awaiting-review campaign, rep Approve all ready, per-sequence Approve and bulk Approve selected disabled until campaigns.drafts_approved, with a waiting note. Not typechecked or tested: needs the user's openapi.json export and npm run generate:api first; ESLint clean; test fixtures got drafts_approved. No new UI tests, docs not updated.
+Status update: Needs input (2026-12-07)
+Status: Needs input
+
+## T-216: Export and client generated; verify and finish the gate (2026-12-07)
+
+Prompt: I ran the export and generated the client, now continue
+
+Summary: Typecheck and ESLint clean; fixed the missing skip-reason label and two tests that asserted the old 403 wording; added UI tests for the admin Approve all and the rep's disabled buttons (CampaignDetail and SequenceReview tests pass). Docs updated (database.md, filedescription.md, FILE_STRUCTURE.md, milestone/m4.md). Full backend run: 30 failures, 29 in outreach/scheduler/send tests and one order-dependent test (test_ai_payload_privacy passes alone); not tied to this change. Frontend: 5 older failures in content-config and search screens remain.
+Status update: Completed (2026-12-07)
+Status: Completed
+
+## T-217: Attachment icon beside Approve All for admin and rep (2026-12-07)
+
+Prompt: Add an **Attachment icon beside the "Approve All" button** in both the Admin and Representative interfaces. When clicked, it should allow the user to upload and attach files in formats such as Word, Excel, PDF, and other supported document types. Ensure the attachment functionality is accessible to both Admins and Representatives.
+
+Answers: purpose = files sent to leads with the outgoing emails; check 7 allows attachment wording only for files on the approved list (links rule unchanged, names shown); per campaign, same files on every step; adding, removing or replacing clears approval and blocks sending until re-approved; PDF, DOCX, XLSX, PPTX, PNG, JPG, max 5 files and 10 MB total per email; scan if a scanner exists; audit add, remove, approve; pause and resume send the same files to unsent emails only; no footer or opt-out change; do not build before a plan listing the compliance rules touched.
+Summary: Wrote the plan (files, endpoints, compliance rules touched) in chat; nothing built. Open points: the answer list conflicts with the free-text limits, per-step choice, and a scanner service needs approval (new service).
+Status update: Needs input (2026-12-07)
+Status: Needs input
+
+## T-218: Build campaign attachments (first email only, admin sign-off, pause-editable) (2026-12-07)
+
+Prompt: Go ahead with the plan with these changes: PDF, DOCX, XLSX, PPTX, PNG, JPG only, 5 files and 10 MB total, show the size limit in the UI; attach to the first email only; allow replace/remove while paused (clears sign-off, only unsent emails get the change), lock when running or completed; reject PDFs with JavaScript or embedded files, check links inside PDFs against the no-links rule, sanitise file names; no ClamAV now, mark files "not scanned" and record that a scanner is required before real sending; leave the AI prompt unchanged; build on the sign-off work and say if migration numbers or permissions need my edit first.
+
+Summary: Backend built and tested in Docker (migration 0023, rules, service, routes, check 7, mail and outreach changes, MANAGE_CAMPAIGN_ATTACHMENTS, two audit actions; 33 new tests pass; full suite shows only the earlier outreach failures plus the openapi export tests until openapi.json is regenerated). Frontend written (AttachmentsPanel, helpers, paperclip button, tests) but not typechecked: needs the user's openapi export and npm run generate:api. Docs updated; plan.md records that a scanner is required before real sending.
+Status update: Needs input (2026-12-07)
+Status: Needs input
+
+## T-219: Frontend build error: generated attachment download export does not exist (2026-12-07)
+
+Prompt: Build Error: Export downloadCampaignAttachmentCampaignsCampaignIdAttachmentsAttachmentIdDownloadGet doesn't exist in target module (./src/components/campaigns/AttachmentsPanel.tsx imports it from @/lib/campaigns/api); i got this error on frontend
+
+Summary: The generated client in src/lib/api had no attachment functions (generated before the latest openapi.json), so I re-ran npm run generate:api. Then fixed an ESLint error in AttachmentsPanel.tsx (load now follows the reload-counter pattern of use-campaign). tsc and ESLint clean; the attachment and CampaignDetail tests pass (21). 5 older failures remain in content-config-screens and search-screen tests.
+Status update: Completed (2026-12-07)
+Status: Completed
+
+## T-220: Add another rep login, and let one rep view another rep (2026-12-07)
+
+Prompt: i want to add another one rep login should i add it in the env? and one rep login will have veiw access to another rep login
+
+Status: Completed
+
+Summary: Added a read-only rep-to-rep view link (table `rep_view_access`, migration 0024, admin endpoints `GET/PUT/DELETE /users/view-access`, audited). A rep with a link can read the other rep's campaigns, review queue and outbox; every edit, approval and send stays owner-only. The second rep account is created by the git-ignored helper (`E2E_REP2_*` in BD_FRONTEND/.env.local), which also links rep2 to rep1. App users are not configured in the env: it only feeds that helper. Verified: ruff clean on changed files, 172 targeted backend tests pass.
+
+Status update: Completed (2026-12-07). Frontend still shows owner-only buttons by role, not by owner; regenerate the API client after copying openapi.json.

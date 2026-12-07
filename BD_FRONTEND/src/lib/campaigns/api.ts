@@ -10,17 +10,24 @@
 import "@/lib/api-client";
 
 export {
+  approveDraftsCampaignsCampaignIdApproveDraftsPost,
   approveReadyCampaignsCampaignIdApproveReadyPost,
   createCampaignCampaignsPost,
+  downloadCampaignAttachmentCampaignsCampaignIdAttachmentsAttachmentIdDownloadGet,
   getCampaignCampaignsCampaignIdGet,
+  listCampaignAttachmentsCampaignsCampaignIdAttachmentsGet,
   listCampaignLeadsCampaignsCampaignIdLeadsGet,
   listCampaignsCampaignsGet,
   listSegmentsSegmentsGet,
+  removeCampaignAttachmentCampaignsCampaignIdAttachmentsAttachmentIdDelete,
   retryCampaignCampaignsCampaignIdRetryPost,
   submitCampaignCampaignsCampaignIdSubmitPost,
+  uploadCampaignAttachmentCampaignsCampaignIdAttachmentsPost,
 } from "@/lib/api/sdk.gen";
 export type {
   ApproveReadyResponse,
+  AttachmentListResponse,
+  AttachmentResponse,
   CampaignCreate,
   CampaignLeadListResponse,
   CampaignLeadResponse,
