@@ -42,6 +42,7 @@ from app.outreach.limits import enforce_limits
 from app.outreach.models import OutreachMessage, OutreachMessageStatus
 from app.outreach.planning import FOLLOW_UP_STEP_NUMBER
 from app.outreach.settings import read_default_timezone, read_sending_limits
+from app.outreach.throttle import next_gap_slot
 
 logger = logging.getLogger(__name__)
 
@@ -233,8 +234,13 @@ def scheduler_tick(db: Session) -> TickResult:
             db, message, person, limits, default_zone, _zone_of(person, default_zone), current
         )
         if verdict.allowed:
+            # The 25-30 s send gap (throttle.py): a message whose slot is too far ahead is left
+            # untouched and judged again next tick, so a pause still catches it unscheduled.
+            slot = next_gap_slot(db, message.mailbox_id, current)
+            if slot is None:
+                continue
             message.status = OutreachMessageStatus.SCHEDULED
-            message.scheduled_for = current
+            message.scheduled_for = slot
             message.defer_reason = None
             message.next_retry_at = None
             scheduled += 1

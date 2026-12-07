@@ -13,6 +13,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import CampaignDetail from "@/components/campaigns/CampaignDetail";
 
 const mocks = vi.hoisted(() => ({
+  push: vi.fn(),
   role: { current: "rep" },
   get: vi.fn(),
   leads: vi.fn(),
@@ -21,6 +22,8 @@ const mocks = vi.hoisted(() => ({
   bulk: vi.fn(),
 }));
 
+// Stands in for the Next.js router so "Review selected" can be asserted without navigating.
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock("@/lib/auth-context", () => ({ useCurrentUser: () => ({ role: mocks.role.current }) }));
 vi.mock("@/lib/campaigns/api", () => ({
   getCampaignCampaignsCampaignIdGet: mocks.get,
@@ -276,7 +279,7 @@ describe("CampaignDetail lead table: failed-check highlight and status filter", 
     const user = userEvent.setup();
     render(<CampaignDetail campaignId="c1" />);
     const filter = await screen.findByRole("combobox", { name: "Filter leads by sequence status" });
-    expect(screen.getByRole("button", { name: /^Approve$/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Review selected" })).toBeInTheDocument();
     expect(screen.getAllByRole("row")).toHaveLength(5); // header + 4 leads
 
     await user.selectOptions(filter, screen.getByRole("option", { name: "Ready" }));
@@ -309,16 +312,13 @@ describe("CampaignDetail lead table: failed-check highlight and status filter", 
     expect(message.closest("td")).toHaveAttribute("colspan", "6"); // rep: checkbox + 5 columns
   });
 
-  it("only Ready rows get a checkbox; Select all ticks them and Approve selected sends their ids", async () => {
-    mocks.bulk.mockResolvedValue({
-      data: { approved: ["q1"], skipped: [{ sequence_id: "q2", reason: "has_warnings_or_failures" }] },
-    });
+  it("Select all ready ticks Ready rows, warned ones too; Review selected opens review and never approves", async () => {
     const user = userEvent.setup();
     render(<CampaignDetail campaignId="c1" />);
     await screen.findByText("Ada Clean");
 
-    // Nothing ticked yet: Approve is disabled (T-302).
-    expect(screen.getByRole("button", { name: /^Approve$/ })).toBeDisabled();
+    // Nothing ticked yet: Review selected is disabled.
+    expect(screen.getByRole("button", { name: "Review selected" })).toBeDisabled();
 
     // Two Ready rows are tickable; the generating and needs-attention rows are not.
     expect(screen.getAllByRole("checkbox")).toHaveLength(2);
@@ -329,9 +329,10 @@ describe("CampaignDetail lead table: failed-check highlight and status filter", 
     expect(screen.getByRole("checkbox", { name: "Select Bob Warned" })).toBeChecked();
 
     await user.click(screen.getByRole("checkbox", { name: "Select Bob Warned" }));
-    const approve = screen.getByRole("button", { name: /^Approve$/ });
-    expect(approve).toBeEnabled();
-    await user.click(approve);
-    expect(mocks.bulk).toHaveBeenCalledWith({ body: { sequence_ids: ["q1"] } });
+    const review = screen.getByRole("button", { name: "Review selected" });
+    expect(review).toBeEnabled();
+    await user.click(review);
+    expect(mocks.push).toHaveBeenCalledWith("/review/q1");
+    expect(mocks.bulk).not.toHaveBeenCalled(); // nothing is approved from this page
   });
 });

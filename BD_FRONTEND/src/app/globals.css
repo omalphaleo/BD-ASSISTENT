@@ -1160,6 +1160,218 @@ button.tab {
   border-color: transparent;
 }
 
+/* Pending admin approval: its own violet, so it never reads as Paused (amber) or Running (green). */
+.badge-pending {
+  color: #5b3fb5;
+  background: #ece8fb;
+  border-color: transparent;
+}
+
+[data-theme="dark"] .badge-pending {
+  color: #c9bdfc;
+  background: #2b2452;
+}
+
+/* ---------- Campaign execution monitor ---------- */
+.monitor-page {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.monitor-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: flex-start;
+  justify-content: space-between;
+  border-left: 8px solid var(--monitor-accent, var(--border-strong));
+}
+
+/* One accent per state; each is readable in both themes through the shared tokens. */
+.monitor-state-running {
+  --monitor-accent: var(--ok);
+  --monitor-fg: var(--ok);
+  --monitor-bg: var(--ok-soft);
+}
+
+.monitor-state-paused {
+  --monitor-accent: var(--warn);
+  --monitor-fg: var(--warn);
+  --monitor-bg: var(--warn-soft);
+}
+
+.monitor-state-pending {
+  --monitor-accent: #5b3fb5;
+  --monitor-fg: #5b3fb5;
+  --monitor-bg: #ece8fb;
+}
+
+[data-theme="dark"] .monitor-state-pending {
+  --monitor-accent: #a794f5;
+  --monitor-fg: #c9bdfc;
+  --monitor-bg: #2b2452;
+}
+
+.monitor-state-completed,
+.monitor-state-other {
+  --monitor-accent: var(--border-strong);
+  --monitor-fg: var(--text-secondary);
+  --monitor-bg: var(--bg-muted);
+}
+
+.monitor-title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-xl);
+}
+
+.monitor-status-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  margin: 0 0 var(--space-2);
+}
+
+.monitor-status {
+  padding: 4px 14px;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--monitor-fg);
+  background: var(--monitor-bg);
+  border-radius: var(--radius-pill);
+}
+
+.monitor-countdown {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.monitor-gap-note,
+.monitor-muted {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.monitor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Pause is the prominent control: large and red while it is available. */
+.monitor-pause {
+  min-width: 180px;
+  font-size: var(--text-lg);
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #ffffff;
+}
+
+.monitor-pause:hover:not(:disabled) {
+  background: var(--danger-hover);
+  border-color: var(--danger-hover);
+}
+
+.monitor-approve {
+  background: #5b3fb5;
+  border-color: #5b3fb5;
+  color: #ffffff;
+}
+
+.monitor-banner {
+  flex-basis: 100%;
+  margin: 0;
+  padding: var(--space-3);
+  font-weight: 600;
+  color: var(--monitor-fg);
+  background: var(--monitor-bg);
+  border-radius: var(--radius-control);
+}
+
+.monitor-progress {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.monitor-bar {
+  height: 14px;
+  overflow: hidden;
+  background: var(--bg-muted);
+  border-radius: var(--radius-pill);
+}
+
+.monitor-bar-fill {
+  height: 100%;
+  background: var(--accent-primary);
+  transition: width 0.4s ease;
+}
+
+.monitor-bar-label {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.monitor-counters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.monitor-counters div {
+  padding: var(--space-3);
+  background: var(--bg-muted);
+  border-radius: var(--radius-control);
+}
+
+.monitor-counters dt {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.monitor-counters dd {
+  margin: 0;
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.monitor-subject {
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.monitor-edit .field textarea {
+  width: 100%;
+}
+
+.monitor-activity summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.monitor-log {
+  display: grid;
+  gap: var(--space-2);
+  padding-left: var(--space-4);
+  margin: var(--space-3) 0 0;
+}
+
+.monitor-log li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.monitor-log-action {
+  font-weight: 600;
+}
+
 .row-actions {
   display: flex;
   flex-wrap: wrap;

@@ -39,7 +39,7 @@ def test_ai_written_15_minute_call_passes_claims_check() -> None:
 
 
 def test_unsourced_stat_and_client_count_still_fail_claims_check() -> None:
-    """"45%" and "200 enterprise clients" are still unsourced claims even beside a duration."""
+    """ "45%" and "200 enterprise clients" are still unsourced claims even beside a duration."""
     sections = dict(CLEAN_AI_SECTIONS[1])
     sections["relevance"] += (
         " We delivered a 45 increase for 200 enterprise clients in a 15-minute call."
@@ -64,7 +64,7 @@ def test_honorific_name_with_trailing_hyphen_matches_greeting() -> None:
 
 
 def test_repeated_greeting_for_this_lead_passes_but_another_name_fails() -> None:
-    """"Hi Mr. Nagaraj" in an AI section is this lead; "Hi Mr. Rao" is someone else."""
+    """ "Hi Mr. Nagaraj" in an AI section is this lead; "Hi Mr. Rao" is someone else."""
     lead = replace(DEFAULT_LEAD, first_name="Mr. Nagaraj -")
     same = make_email(
         1,

@@ -4883,3 +4883,134 @@ Prompt: "insert one more rep rep1@rep.com and rep12345"
 Status: Completed
 - Summary: inserted active rep user rep1@rep.com (Argon2id-hashed password) into the running dev database via the User model; no code or files changed.
 - Status update: Completed (2026-12-04)
+
+## T-313: Plan the Campaign Execution & Job Queue Monitor page (2026-12-07)
+
+Prompt: "Task: Build a Campaign Execution & Job Queue Monitor page to track active email campaigns in real time and manage pause, edit, and resume workflows. [full spec pasted: 25-30 s throttled sending buffer; immediate pause; safe resume without duplicates; Pending Admin Approval gate after edits; header with status badge and next-send countdown; Pause/Edit Unsent/Approve/Resume buttons; progress bar and counters; filterable job queue table; collapsible audit log; light and dark theme] give implemenation plan first before start anythinh"
+
+Status: Completed
+
+## T-314: Approve plan and build the Campaign Execution Monitor (2026-12-07)
+
+Prompt: "i remove claued.local.md beacuse for this part there is no need to read it and approved plan"
+
+Status: Needs input
+- T-313 Summary: read the campaign, outreach and frontend code and gave a plan (what exists, gaps, backend and frontend steps); no files changed. Status update: Completed (2026-12-07)
+- T-314 Summary: built the backend (migration 0023, campaign_changes, monitor, throttle, 6 routes, admin-only approve permission, 14 new tests) and the frontend monitor page at /campaigns/{id}/monitor with docs updated. Backend suite 2859 pass; 2 unrelated lead-assignment tests fail; vitest could not be run here (local Node 22.13 is below the required 22.18). Status update: Needs input (2026-12-07)
+
+## T-315: Run vitest in the frontend container and fix 2 failing backend tests (2026-12-07)
+
+Prompt: "run vitest in frontend container and fix that 2 backend test fail"
+
+Status: Completed
+
+## T-316: Truncate all tables except users (2026-12-07)
+
+Prompt: "truncate all the data from all table except user"
+
+Status: Needs input
+Summary: Confirmed target is the local compose DB (127.0.0.1:5432). The truncate command was blocked by the shell allowlist before running, so no data was changed.
+Status update: Blocked (2026-12-07)
+- T-315 Summary: fixed 2 stale backend tests (they moved a lead between owners without confirm_reassign=True, which D-075 requires; service unchanged), so the backend suite is 2861 passed. Ran vitest in a throwaway node:22-slim container: all monitor tests pass, 12 other frontend tests already fail on a clean HEAD, and 3 search-screen tests fail because of the uncommitted SearchScreen edits. Status update: Completed (2026-12-07)
+
+Summary (follow-up): Truncated 45 tables in the local compose DB; kept users, sessions, alembic_version, settings and reference tables. audit_log kept because a DB trigger forbids TRUNCATE (needs user decision).
+Status update: Needs input (2026-12-07)
+
+## T-317: Which of the 9 checks can block approval (2026-12-07)
+
+Prompt: "Out of these 9 checks, which ones can block approval?"
+
+Status: Completed
+- Summary: answered from ai/validators.py and campaigns/review.py: eight of the nine checks can Fail and block approval; only formatting is warning-only; length_limits fails on character limits but only warns on word counts. No files changed.
+- Status update: Completed (2026-12-07)
+
+## T-318: Which error type is caught in the screenshot (2026-12-07)
+
+Prompt: "[Image #3] in this which type of error we caught" (screenshot: first email to Vaideeswaran S, check "Name and company match the lead" failed with "Another company is named: Enterprise Solutions")
+
+Status: Completed
+- Summary: explained the Fail is check 4 (lead identity) false positive on the job title "Enterprise Solutions"; no files changed.
+- Status update: Completed (2026-12-07)
+
+## T-319: Is blocking the email for this reason valid (2026-12-07)
+
+Prompt: "tell me according to you it is valid to block email for this reason ?"
+
+Status: Completed
+- Summary: gave an opinion: blocking is not valid here (false positive on a job title); the check should skip phrases from the lead title. No files changed.
+- Status update: Completed (2026-12-07)
+
+## T-320: Fix the lead-identity check so a job title is not read as another company (2026-12-07)
+
+Prompt: "fix this in code so that in future no issues like that block our mail"
+
+Status: Completed
+- T-320 Summary: check_lead_identity now ignores phrases from the lead job title or department, only Warns on phrases ending in a descriptive word (Solutions, Systems, ...), and still Fails on a foreign legal-form company (Inc, Corp, ...); 5 new tests, backend suite 2866 passed. Status update: Completed (2026-12-07)
+
+## T-321: Meaning and use of the "Name and company match the lead" check (2026-12-07)
+
+Prompt: "use of name and company match the leads error  means ?"
+
+Status: Completed
+- Summary: explained check 4 (lead identity): what it verifies, why it exists and what each failure message means; no files changed.
+- Status update: Completed (2026-12-07)
+
+## T-322: Why the identity error still shows in the screenshot (2026-12-07)
+
+Prompt: "[Image #4] but why i saw error here" (same lead, Fail: Another company is named: Enterprise Solutions)
+
+Status: Completed
+- Summary: the fix is only copied into the running API container files, not loaded or rebuilt, and the stored check result is old; explained and gave the steps. No files changed.
+- Status update: Completed (2026-12-07)
+
+## T-323: How to run the checks again (2026-12-07)
+
+Prompt: "how can i run check again ?"
+
+Status: Completed
+- Summary: explained the ways to re-run the checks in the review screen; no files changed.
+- Status update: Completed (2026-12-07)
+
+## T-324: Questions on the checks and requested blocking policy (2026-12-07)
+
+Prompt: "[pasted] Questions & Clarifications on the Checks: Length Limits rules and character counts; what No Placeholders means; check 7 (links/attachments) should only block when AI-generated, not when a rep/admin inserted or from the Knowledge DB; check 5 (unsupported claims) should not block when from the Knowledge DB or a feature we offer (e.g. 360-degree monitoring); checks 1 and 9 are hard blocks with no override; other checks are soft blocks a rep can manually approve while the item stays under Needs Attention."
+
+Status: Needs input
+- T-324 Summary: answered the length-limit and placeholder questions from the code and proposed the check 5/7 relaxations and the hard-block (checks 1, 9) versus override model; nothing implemented, waiting for approval of the open decisions. Status update: Needs input (2026-12-07)
+
+## T-325: 30 percent tolerance on body word limits; placeholder errors stay blocking (2026-12-07)
+
+Prompt: "so no placeholder error should be blockable and in check 2 dont be do hardcoded like in first email if maximum limit is 120 and generated content is 140 so that is manageable when it is not manageable if limit is 120 and text is 200 words so maintain a 30% limit means if limit is 100 then 130 should be acceptable same gors for follow up 1 and follow up 2"
+
+Status: Completed
+- T-325 Summary: check 2 now accepts a body up to its word limit plus 30 percent (rounded down) for all three steps and warns only beyond it; placeholders left unchanged (still a Fail); 8 new tests, backend suite 2874 passed. Status update: Completed (2026-12-07)
+
+## T-326: Show all checks as blockable or non-blockable (2026-12-07)
+
+Prompt: "now show all checks which is blockable or non blockable"
+
+Status: Completed
+- Summary: listed the nine checks with current blocking behaviour (as built) and the proposed hard/soft split; no files changed.
+- Status update: Completed (2026-12-07)
+
+## T-327: Monitor job queue must show Sending for emails handed to the sender and update when done (2026-12-07)
+
+Prompt: "monitor window what ever mail is went for sending then it should show sending status not queued and whenever sending done then it should update jobqueuee table in frontend"
+
+Status: Completed
+- T-327 Summary: the monitor job queue now shows Sending for a scheduled email whose send time has come (server clock) and refreshes every 1 s while one is being sent, so the row turns Sent or Failed as soon as the server says so; 5 new frontend tests, 20 monitor tests pass in a node:22 container. Status update: Completed (2026-12-07)
+
+## T-328: Ready status with non-blocking issues; Approve only on explicit per-email click (2026-12-07)
+
+Prompt: "Approval & Select All Ready Behavior: If an email has only non-blocking issues, it should still show a Ready status on this page and remain eligible for the Select All Ready bulk action. However, moving an email to Approved should only happen when a user explicitly reviews that specific email and clicks Approve on it. Please update the logic to reflect this."
+
+Status: Needs input
+
+## T-328: Inspect/edit styling per step, and a 25 s wait after start or resume (2026-12-07)
+
+Prompt: "[Image #6] i want this styling and features while editing a mail in inspect for each first email follow-up 1 and follow-up 2 while sending and if we resume or start a sending window so it should wait for 25 sec too for sending first queued email"
+
+Status: Needs input
+
+Summary: Campaign detail "Approve" bulk button replaced by "Review selected" (opens first ticked email, no approval); Ready rows with only warnings stay Ready and selectable; per-email Approve unchanged. Test updated; tsc clean; vitest could not run (host Node 22.13.1 breaks undici, container has no dev deps). Server bulk-approve endpoints and the Review queue bulk confirm flow are unchanged.
+Status update: Needs input (2026-12-07)

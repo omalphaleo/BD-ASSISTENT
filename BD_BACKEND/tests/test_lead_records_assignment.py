@@ -171,7 +171,10 @@ def test_reassigning_moves_the_lead_and_an_unchanged_owner_is_counted(
     moved = make_person(db_session, owner_id=old_owner.id)
     same = make_person(db_session, owner_id=new_owner.id)
 
-    result = assignment.assign_owner(db_session, manager, [moved.id, same.id], new_owner.id)
+    # Moving a lead off another owner needs the explicit confirmation flag (D-075).
+    result = assignment.assign_owner(
+        db_session, manager, [moved.id, same.id], new_owner.id, confirm_reassign=True
+    )
 
     assert (result.assigned, result.unchanged) == (1, 1)
     assert moved.owner_id == new_owner.id
@@ -212,7 +215,15 @@ def test_assign_writes_a_timeline_event_per_lead_and_one_audit_event(db_session:
     fresh = make_person(db_session)
     moved = make_person(db_session, owner_id=old_owner.id)
 
-    assignment.assign_owner(db_session, manager, [fresh.id, moved.id], rep.id, ip_address="1.2.3.4")
+    # `moved` has another owner, so the reassignment must be confirmed (D-075).
+    assignment.assign_owner(
+        db_session,
+        manager,
+        [fresh.id, moved.id],
+        rep.id,
+        confirm_reassign=True,
+        ip_address="1.2.3.4",
+    )
 
     (fresh_event,) = _events(db_session, fresh.id)
     assert fresh_event.event_type == "owner.assigned"

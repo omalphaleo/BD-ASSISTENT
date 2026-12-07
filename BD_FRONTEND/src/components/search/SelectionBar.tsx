@@ -7,8 +7,8 @@
  * filters (the filter is kept, not a list of leads, so the count is never stale) and can start a
  * campaign from the selection ("Add to campaign", enabled by M4-B2; it only calls the handler the
  * screen passes, which hands the selection to the campaign wizard). Managers and admins can also
- * assign the selected leads to an active rep. Assigned view hides select-all-matching so a
- * campaign handoff cannot widen beyond the Rep's explicitly selected rows.
+ * assign the selected leads to an active rep. Assigned view uses page-scoped selection so a
+ * campaign handoff cannot widen beyond the rep's explicitly selected rows.
  */
 import { useRef, useState } from "react";
 
@@ -30,6 +30,7 @@ export default function SelectionBar({
   assigning,
   onAssign,
   showSelectAllMatching = true,
+  selectAllTitle,
 }: Readonly<{
   selection: Selection;
   total: number;
@@ -44,8 +45,10 @@ export default function SelectionBar({
   assignableUsersStatus: "loading" | "ready" | "error";
   assigning: boolean;
   onAssign: (ownerId: string) => void;
-  /** Hides global filter-based selection when the current view has a narrower owner scope. */
+  /** Shows the selection button when the current view supports it. */
   showSelectAllMatching?: boolean;
+  /** Optional tooltip override for views where the button selects only the current page. */
+  selectAllTitle?: string;
 }>) {
   const [assignMenuOpen, setAssignMenuOpen] = useState(false);
   const assignButtonRef = useRef<HTMLButtonElement>(null);
@@ -66,7 +69,13 @@ export default function SelectionBar({
               : undefined;
   // "Select all" is always offered (T-194): it selects every lead matching the applied filters,
   // on every page, not only the rows shown. Nothing to select when there are no matches.
-  const canSelectAll = showSelectAllMatching && selection.kind === "rows" && total > 0;
+  const hasSelection = count > 0;
+  const canSelectAll = showSelectAllMatching && (hasSelection || total > 0);
+  const selectionButtonLabel = hasSelection ? "Clear selection" : "Select all";
+  const selectionButtonTitle =
+    hasSelection
+      ? "Clear the current selection"
+      : selectAllTitle ?? `Select all ${total} leads matching the current filters`;
   return (
     <div
       className={`${styles.selectionBar} ${count > 0 ? styles.selectionBarActive : ""}`}
@@ -76,11 +85,6 @@ export default function SelectionBar({
         {count} selected
         {selection.kind === "all" ? " (every lead matching the filters)" : ""}
       </span>
-      {count > 0 && (
-        <button className={styles.secondary} type="button" onClick={onClear}>
-          Clear selection
-        </button>
-      )}
       {canAddToCampaign && (
         <button
           className={styles.primary}
@@ -150,10 +154,10 @@ export default function SelectionBar({
           className={styles.secondary}
           type="button"
           disabled={!canSelectAll}
-          title={`Select all ${total} leads matching the current filters`}
-          onClick={onSelectAllMatching}
+          title={selectionButtonTitle}
+          onClick={hasSelection ? onClear : onSelectAllMatching}
         >
-          Select all
+          {selectionButtonLabel}
         </button>
       )}
     </div>

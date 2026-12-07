@@ -143,11 +143,46 @@ export const getEstimateCampaignsCampaignIdEstimateGet = <ThrowOnError extends b
 export const listCampaignLeadsCampaignsCampaignIdLeadsGet = <ThrowOnError extends boolean = false>(options: Options<ListCampaignLeadsCampaignsCampaignIdLeadsGetData, ThrowOnError>): RequestResult<ListCampaignLeadsCampaignsCampaignIdLeadsGetResponses, ListCampaignLeadsCampaignsCampaignIdLeadsGetErrors, ThrowOnError> => (options.client ?? client).get<ListCampaignLeadsCampaignsCampaignIdLeadsGetResponses, ListCampaignLeadsCampaignsCampaignIdLeadsGetErrors, ThrowOnError>({ url: '/campaigns/{campaign_id}/leads', ...options });
 
 /**
+ * Get Message
+ *
+ * Subject and body of one queued email (inspect).
+ */
+export const getMessageCampaignsCampaignIdMessagesMessageIdGet = <ThrowOnError extends boolean = false>(options: Options<GetMessageCampaignsCampaignIdMessagesMessageIdGetData, ThrowOnError>): RequestResult<GetMessageCampaignsCampaignIdMessagesMessageIdGetResponses, GetMessageCampaignsCampaignIdMessagesMessageIdGetErrors, ThrowOnError> => (options.client ?? client).get<GetMessageCampaignsCampaignIdMessagesMessageIdGetResponses, GetMessageCampaignsCampaignIdMessagesMessageIdGetErrors, ThrowOnError>({ url: '/campaigns/{campaign_id}/messages/{message_id}', ...options });
+
+/**
+ * Edit Message
+ *
+ * Edit a held email of a paused campaign (owner only); the campaign then needs approval.
+ */
+export const editMessageCampaignsCampaignIdMessagesMessageIdPatch = <ThrowOnError extends boolean = false>(options: Options<EditMessageCampaignsCampaignIdMessagesMessageIdPatchData, ThrowOnError>): RequestResult<EditMessageCampaignsCampaignIdMessagesMessageIdPatchResponses, EditMessageCampaignsCampaignIdMessagesMessageIdPatchErrors, ThrowOnError> => (options.client ?? client).patch<EditMessageCampaignsCampaignIdMessagesMessageIdPatchResponses, EditMessageCampaignsCampaignIdMessagesMessageIdPatchErrors, ThrowOnError>({
+    url: '/campaigns/{campaign_id}/messages/{message_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get Monitor
+ *
+ * Execution monitor header: status, counters, next send time and the allowed buttons.
+ */
+export const getMonitorCampaignsCampaignIdMonitorGet = <ThrowOnError extends boolean = false>(options: Options<GetMonitorCampaignsCampaignIdMonitorGetData, ThrowOnError>): RequestResult<GetMonitorCampaignsCampaignIdMonitorGetResponses, GetMonitorCampaignsCampaignIdMonitorGetErrors, ThrowOnError> => (options.client ?? client).get<GetMonitorCampaignsCampaignIdMonitorGetResponses, GetMonitorCampaignsCampaignIdMonitorGetErrors, ThrowOnError>({ url: '/campaigns/{campaign_id}/monitor', ...options });
+
+/**
  * Pause Campaign
  *
  * Pause a running campaign (owner only): waiting messages are held until an explicit resume.
  */
 export const pauseCampaignCampaignsCampaignIdPausePost = <ThrowOnError extends boolean = false>(options: Options<PauseCampaignCampaignsCampaignIdPausePostData, ThrowOnError>): RequestResult<PauseCampaignCampaignsCampaignIdPausePostResponses, PauseCampaignCampaignsCampaignIdPausePostErrors, ThrowOnError> => (options.client ?? client).post<PauseCampaignCampaignsCampaignIdPausePostResponses, PauseCampaignCampaignsCampaignIdPausePostErrors, ThrowOnError>({ url: '/campaigns/{campaign_id}/pause', ...options });
+
+/**
+ * Get Queue
+ *
+ * The job queue: one row per email, filterable by tab (all, sent, queued, paused, failed).
+ */
+export const getQueueCampaignsCampaignIdQueueGet = <ThrowOnError extends boolean = false>(options: Options<GetQueueCampaignsCampaignIdQueueGetData, ThrowOnError>): RequestResult<GetQueueCampaignsCampaignIdQueueGetResponses, GetQueueCampaignsCampaignIdQueueGetErrors, ThrowOnError> => (options.client ?? client).get<GetQueueCampaignsCampaignIdQueueGetResponses, GetQueueCampaignsCampaignIdQueueGetErrors, ThrowOnError>({ url: '/campaigns/{campaign_id}/queue', ...options });
 
 /**
  * Download Results

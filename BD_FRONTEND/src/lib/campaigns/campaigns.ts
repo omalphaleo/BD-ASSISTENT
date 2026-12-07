@@ -33,6 +33,7 @@ export const STATUS_LABELS: Record<CampaignStatus, string> = {
   approved: "Approved",
   running: "Running",
   paused: "Paused",
+  pending_admin_approval: "Pending admin approval",
   completed: "Completed",
   cancelled: "Cancelled",
 };
@@ -73,6 +74,8 @@ export function campaignStatusBadgeClass(status: string): string {
     case "generating":
     case "paused":
       return "badge badge-warn";
+    case "pending_admin_approval":
+      return "badge badge-pending";
     case "cancelled":
       return "badge badge-danger";
     default:

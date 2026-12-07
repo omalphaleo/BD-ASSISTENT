@@ -85,6 +85,10 @@ class AuditAction(StrEnum):
     CAMPAIGN_STARTED = "campaign.started"
     CAMPAIGN_PAUSED = "campaign.paused"
     CAMPAIGN_RESUMED = "campaign.resumed"  # explicit resume only (D-015)
+    # Execution monitor: an unsent email edited while paused, and the admin sign-off that
+    # unlocks resume. Ids, step and field names only, never email text.
+    CAMPAIGN_MESSAGE_EDITED = "campaign.message_edited"
+    CAMPAIGN_CHANGES_APPROVED = "campaign.changes_approved"
     SETTINGS_SENDING_LIMITS_UPDATED = "settings.sending_limits_updated"  # D-083
     MAILBOX_CREATED = "mailbox.created"
     MAILBOX_UPDATED = "mailbox.updated"  # also activate, deactivate and owner change

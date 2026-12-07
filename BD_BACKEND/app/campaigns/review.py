@@ -506,7 +506,7 @@ def edit_email(
         name for name, text in rendered.ai_sections.items() if previous.get(name) != text
     )
     if not changed:  # nothing differs after trimming: no write, no history, no audit
-        return _detail(db, ctx)
+        return False
 
     draft.ai_sections = dict(rendered.ai_sections)
     draft.subject = rendered.subject or None
@@ -532,8 +532,7 @@ def edit_email(
         summary={"step": step, "sections_changed": len(changed), "validation_status": status.value},
         ip_address=ip_address,
     )
-    db.commit()
-    return _detail(db, ctx)
+    return True
 
 
 def _approve(db: Session, engine: DraftingEngine, ctx: _Context) -> DraftValidationStatus:
@@ -849,7 +848,35 @@ def assist_email(
         SectionNotEditableError: Any target or current section is fixed or unknown for this email.
     """
     ctx = _load(db, actor, sequence_id)
-    _require_reviewable(ctx, actor, admin_may_edit=True)
+    _require_reviewable(ctx, actor)
+    return _assist(db, ctx, step, body, engine)
+
+
+def assist_unsent_email(
+    db: Session,
+    actor: User,
+    sequence_id: uuid.UUID,
+    step: int,
+    body: EmailAiAssistRequest,
+    engine: DraftingEngine,
+) -> EmailAiAssistResponse:
+    """`assist_email` for an unsent email of an approved sequence (campaign monitor); saves nothing.
+
+    Raises:
+        SequenceNotFoundError: No such sequence, or it belongs to another rep.
+        PermissionDeniedError: Not the campaign's owner.
+        DraftNotFoundError: The sequence has no draft for that step.
+        SectionNotEditableError: Any target or current section is fixed or unknown.
+    """
+    ctx = _load(db, actor, sequence_id)
+    require_owner(actor, ctx.campaign.owner_id)
+    return _assist(db, ctx, step, body, engine)
+
+
+def _assist(
+    db: Session, ctx: _Context, step: int, body: EmailAiAssistRequest, engine: DraftingEngine
+) -> EmailAiAssistResponse:
+    """The assistant call both entry points share; the caller already checked permission."""
     draft = _draft_for(db, ctx.sequence, step)
     saved_sections = {str(k): str(v) for k, v in dict(draft.ai_sections).items()}
     allowed = set(saved_sections)
@@ -893,8 +920,10 @@ __all__ = [
     "SequenceNotReviewableError",
     "approve_sequence",
     "assist_email",
+    "assist_unsent_email",
     "bulk_approve",
     "edit_email",
+    "edit_unsent_step",
     "get_sequence",
     "list_sequences",
     "reject_sequence",

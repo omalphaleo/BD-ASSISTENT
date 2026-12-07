@@ -64,6 +64,9 @@ NOT_OFFERED_TERMS: tuple[str, ...] = (
 ALWAYS_ALLOWED_NAMES: tuple[str, ...] = ("alphaleo", "salesforce")
 # Subject limit used when the structure's subject section sets none (D-084).
 DEFAULT_SUBJECT_MAX_CHARS = 60
+# A body may exceed its word limit by this share before it is flagged: with a limit of 100,
+# 130 words is accepted and 131 is not. The same share applies to every step (T-325).
+WORD_LIMIT_TOLERANCE_PERCENT = 30
 SUBJECT_SECTION_NAME = "subject"
 # All-caps words of four or more letters are shouting unless they are one of these acronyms;
 # two- and three-letter capitals (AI, IT, HR) always pass (approved detail rule 4).
@@ -71,10 +74,26 @@ ALLOWED_ACRONYMS: frozenset[str] = frozenset(
     {"CRM", "ERP", "SMB", "API", "CPQ", "SAAS", "B2B", "B2C", "GDPR", "HIPAA", "KPI", "ROI", "SLA"}
 )
 MAX_EXCLAMATION_MARKS = 1
-COMPANY_SUFFIXES = (
-    "Inc|Ltd|LLC|LLP|Corp|Corporation|Technologies|Technology|Solutions|Systems|GmbH|Limited|"
-    "Company|Co|Group|Pvt"
+# A phrase ending in a legal form is certainly a company name: naming another lead's one Fails.
+LEGAL_COMPANY_SUFFIXES = (
+    "Inc",
+    "Ltd",
+    "LLC",
+    "LLP",
+    "Corp",
+    "Corporation",
+    "GmbH",
+    "Limited",
+    "Company",
+    "Co",
+    "Pvt",
 )
+# These words end company names but are also ordinary business and job-title words ("Enterprise
+# Solutions", "Digital Systems"), so a phrase ending in one is only a Warning: the rep sees it
+# but a correct email is never blocked by a guess (T-320).
+DESCRIPTIVE_COMPANY_SUFFIXES = ("Technologies", "Technology", "Solutions", "Systems", "Group")
+COMPANY_SUFFIXES = "|".join((*LEGAL_COMPANY_SUFFIXES, *DESCRIPTIVE_COMPANY_SUFFIXES))
+_LEGAL_SUFFIX_SET = frozenset(suffix.casefold() for suffix in LEGAL_COMPANY_SUFFIXES)
 
 # --- Patterns ---
 
@@ -247,11 +266,22 @@ def check_required_sections(email: DraftedEmail, structure: StructureSpec) -> Ch
     return _outcome(ValidatorCheck.REQUIRED_SECTIONS, failures)
 
 
-# --- Check 2: length limits ---
+# --- Check 2:length limits ---
+
+
+def max_accepted_words(max_words: int) -> int:
+    """The most words a body may have before check 2 reports it: the limit plus the tolerance.
+
+    Integer arithmetic (rounded down) so the result never depends on float rounding:
+    100 gives 130, 120 gives 156, 70 gives 91 and 50 gives 65.
+    """
+    return max_words * (100 + WORD_LIMIT_TOLERANCE_PERCENT) // 100
 
 
 def check_length_limits(email: DraftedEmail, structure: StructureSpec) -> CheckOutcome:
     """Check 2: section character limits Fail (subject 60); word limits only Warn (D-084).
+
+    A body is reported only above its limit plus WORD_LIMIT_TOLERANCE_PERCENT (T-325).
 
     Words are counted over the whole rendered body, subject excluded (M4-A3 decision 7).
     """
@@ -271,8 +301,14 @@ def check_length_limits(email: DraftedEmail, structure: StructureSpec) -> CheckO
     words = len(email.body.split())
     if structure.min_words is not None and words < structure.min_words:
         warnings.append(f"Body has {words} words; the target is at least {structure.min_words}")
-    if words > structure.max_words:
-        warnings.append(f"Body has {words} words; the limit is {structure.max_words}")
+    # A few words over the limit are easy to trim and never worth flagging; only a body clearly
+    # beyond the tolerance is reported (T-325). The limit itself stays the admin's value.
+    accepted_max = max_accepted_words(structure.max_words)
+    if words > accepted_max:
+        warnings.append(
+            f"Body has {words} words; the limit is {structure.max_words} "
+            f"(up to {accepted_max} is accepted)"
+        )
     return _outcome(ValidatorCheck.LENGTH_LIMITS, failures, warnings)
 
 
@@ -305,14 +341,33 @@ def _company_matches(phrase: str, lead_company: str | None) -> bool:
     return bool(company) and (company in normalized or normalized in company)
 
 
+def _is_lead_role_text(phrase: str, lead: LeadFacts) -> bool:
+    """True when the phrase is part of the lead's own job title or department.
+
+    "Senior Director of Enterprise Solutions" holds the company-looking phrase "Enterprise
+    Solutions", which describes the person's role and is not another company (T-320).
+    """
+    words = _normalize(phrase).split()
+    roles = (_normalize(lead.job_title or ""), _normalize(lead.department or ""))
+    # A sentence start adds a capitalised word ("Your Digital Systems"), so shorter endings of
+    # the phrase are tried too, but never a lone suffix word such as "Solutions".
+    endings = (" ".join(words[start:]) for start in range(len(words) - 1))
+    return any(ending in role for ending in endings for role in roles)
+
+
 def check_lead_identity(email: DraftedEmail, lead: LeadFacts) -> CheckOutcome:
     """Check 4: this lead's first name and company, and nobody else's (Fail).
+
+    Another company only Fails when it carries a legal form (Inc, Ltd, Corp, ...). A phrase that
+    ends in a descriptive word (Solutions, Systems, ...) or appears in the lead's own job title
+    is not a certain error, so it is skipped or only Warns (T-320).
 
     Only what is knowable is checked (M4-A3 decision 2): the greeting names this lead, the first
     name appears, the AI text greets nobody else, and any company-looking phrase is this lead's
     company, Alphaleo or Salesforce. A bare foreign name outside a greeting is not caught.
     """
     failures: list[str] = []
+    warnings: list[str] = []
     first_name = lead.first_name.strip()
     # Honorifics and trailing hyphens in the stored name ("Mr. Nagaraj -") must not break matching.
     name_core = _clean_name(first_name)
@@ -327,9 +382,13 @@ def check_lead_identity(email: DraftedEmail, lead: LeadFacts) -> CheckOutcome:
             if not _same_name(match.group(1), first_name):
                 failures.append(f"The text addresses someone else: {match.group(0)}")
         for match in _COMPANY_PHRASE.finditer(text):
-            if not _company_matches(match.group(1), lead.company_name):
-                failures.append(f"Another company is named: {match.group(1)}")
-    return _outcome(ValidatorCheck.LEAD_IDENTITY, failures)
+            phrase = match.group(1)
+            if _company_matches(phrase, lead.company_name) or _is_lead_role_text(phrase, lead):
+                continue
+            finding = f"Another company is named: {phrase}"
+            is_legal_form = phrase.split()[-1].casefold() in _LEGAL_SUFFIX_SET
+            (failures if is_legal_form else warnings).append(finding)
+    return _outcome(ValidatorCheck.LEAD_IDENTITY, failures, warnings)
 
 
 # --- Check 5: sourced claims ---

@@ -14,6 +14,7 @@ export const PANEL_STATUSES: readonly string[] = [
   "approved",
   "running",
   "paused",
+  "pending_admin_approval",
   "completed",
 ];
 
@@ -22,6 +23,7 @@ export const ESTIMATE_STATUSES: readonly string[] = [
   "approved",
   "running",
   "paused",
+  "pending_admin_approval",
 ];
 
 /** Rows per page of the per-lead status table and of the history table. */

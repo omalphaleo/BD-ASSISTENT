@@ -72,6 +72,7 @@ class Permission(enum.StrEnum):
     VIEW_ALL_DRAFTS = "view_all_drafts"
     # Sending and monitoring (M5-A0). Operating a campaign is owner-only like authoring one.
     OPERATE_CAMPAIGN = "operate_campaign"  # start, pause, resume
+    APPROVE_CAMPAIGN_CHANGES = "approve_campaign_changes"  # admin signs off edits to a paused run
     VIEW_OUTBOX = "view_outbox"
     VIEW_DASHBOARD = "view_dashboard"
     # Compliance (planned: M3, M8).
@@ -121,6 +122,7 @@ PERMISSION_ROLES: dict[Permission, frozenset[UserRole]] = {
     Permission.MANAGE_CAMPAIGN_ATTACHMENTS: frozenset({UserRole.REP, UserRole.ADMIN}),
     Permission.VIEW_ALL_DRAFTS: _MANAGER_UP,  # read-only
     Permission.OPERATE_CAMPAIGN: _REP_ONLY,  # owner only (Q-ROLES-03, D-015); U21 may widen this
+    Permission.APPROVE_CAMPAIGN_CHANGES: _ADMIN_ONLY,
     Permission.VIEW_OUTBOX: _ALL_ROLES,  # a rep sees own (object-level); others read-only
     Permission.VIEW_DASHBOARD: _ALL_ROLES,  # D-102; figures are scoped by role in the service
     Permission.ADD_OPT_OUT: _ALL_ROLES,  # D-066

@@ -55,7 +55,7 @@ def _running(db: Session, *, leads: int = 1) -> Campaign:
     """A started campaign (rows planned) at WEDNESDAY_10."""
     freeze_clock_at(WEDNESDAY_10)
     campaign = make_startable_campaign(db, leads=leads)
-    start_campaign_at(db, campaign, WEDNESDAY_10)  # first email is planned 5 minutes after Start
+    start_campaign_at(db, campaign, WEDNESDAY_10)  # first email is planned 25-30 s after Start
     return campaign
 
 
@@ -135,12 +135,16 @@ def test_tick_ignores_paused_and_unstarted_campaigns(db_session: Session) -> Non
 
 
 def test_resume_makes_held_messages_schedulable_again(db_session: Session) -> None:
-    """After an explicit resume the first email is picked up by the next tick (D-015)."""
+    """After an explicit resume the first email waits out the 25-30 s warm-up, then a tick
+    picks it up (D-015)."""
     campaign = _running(db_session)
     owner = db_session.get(User, campaign.owner_id)
     control.pause_campaign(db_session, owner, campaign.id)
     assert scheduler_tick(db_session).considered == 0
     control.resume_campaign(db_session, owner, campaign.id)
+    # Right after Resume nothing is due yet: the warm-up gives a safety window to pause again.
+    assert scheduler_tick(db_session).scheduled == 0
+    freeze_clock_at(clock.now() + timedelta(seconds=31))
     assert scheduler_tick(db_session).scheduled == 1
 
 
