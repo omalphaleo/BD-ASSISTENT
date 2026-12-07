@@ -1,13 +1,13 @@
 "use client";
 
 /**
- * AI assist for ONE box: a button above the field and a prompt box below it.
+ * AI assist for ONE box: a button before Edit in the field actions, and a prompt box below it.
  *
- * Needed so an admin can ask the AI about a single Voice field ("friendly, no jargon") and save just
- * that field, instead of one shared bar for the whole card (T-248). It reuses `useAiAssist` with a
- * single-field list, so the same server call, context handling and Undo apply. The generated text
- * lands in the field's own textarea (outlined as AI-changed); the box's own Save (EditableField)
- * is what stores it.
+ * Needed so an admin can ask the AI about one Voice, segment-profile or structure field and save
+ * just that field, instead of using a shared bar for the whole card (T-248, T-203). It reuses
+ * `useAiAssist` with a single-field list, so the same server call, context handling and Undo apply.
+ * Voice and profile fields place the button before Edit; structure instructions keep their
+ * dedicated label-and-assist row. The generated text lands in its own textarea and Save stores it.
  */
 import type { KeyboardEvent, ReactNode } from "react";
 
@@ -27,11 +27,11 @@ type Props = Readonly<{
   locked?: boolean;
   /** Optional label shown on the left of the button row, so the button sits at the right (T-280). */
   headerLabel?: ReactNode;
-  /** The field's label and textarea; rendered between the AI button and the prompt box. */
-  children: (aiChanged: boolean) => ReactNode;
+  /** The field and its AI action (when it has no dedicated header label). */
+  children: (aiChanged: boolean, aiAction: ReactNode) => ReactNode;
 }>;
 
-/** One field's AI button, the field itself (children) and the prompt box below it. */
+/** One field's AI action, the field itself (children) and the prompt box below it. */
 export default function FieldAiAssist({
   section,
   field,
@@ -62,33 +62,41 @@ export default function FieldAiAssist({
     }
   }
 
-  return (
-    <div className="field-assist">
-      <div className={headerLabel ? "ai-bar-top ai-bar-top-split" : "ai-bar-top"}>
-        {headerLabel}
+  const aiAction = (
+    <>
+      <button
+        type="button"
+        className="ai-assist-button"
+        aria-expanded={ai.open && !locked}
+        disabled={locked}
+        title={locked ? "Click Edit to use AI assist" : undefined}
+        aria-label={`AI assist for ${field.label}`}
+        onClick={() => ai.setOpen(!ai.open)}
+      >
+        ✨ AI assist
+      </button>
+      {ai.canUndo && (
         <button
           type="button"
-          className="ai-assist-button"
-          aria-expanded={ai.open && !locked}
-          disabled={locked}
-          title={locked ? "Click Edit to use AI assist" : undefined}
-          aria-label={`AI assist for ${field.label}`}
-          onClick={() => ai.setOpen(!ai.open)}
+          className="link-button"
+          aria-label={`Undo AI changes for ${field.label}`}
+          onClick={ai.undo}
         >
-          ✨ AI assist
+          Undo AI changes
         </button>
-        {ai.canUndo && (
-          <button
-            type="button"
-            className="link-button"
-            aria-label={`Undo AI changes for ${field.label}`}
-            onClick={ai.undo}
-          >
-            Undo AI changes
-          </button>
-        )}
-      </div>
-      {children(ai.changed.has(field.name))}
+      )}
+    </>
+  );
+
+  return (
+    <div className="field-assist">
+      {headerLabel && (
+        <div className="ai-bar-top ai-bar-top-split">
+          {headerLabel}
+          {aiAction}
+        </div>
+      )}
+      {children(ai.changed.has(field.name), headerLabel ? null : aiAction)}
       {ai.open && !locked && (
         <div className="ai-prompt-bar">
           <div className="ai-prompt-row">

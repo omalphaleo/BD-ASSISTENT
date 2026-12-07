@@ -22,6 +22,7 @@ from app.campaigns.models import SequenceStatus
 from app.campaigns.review import (
     ApprovalBlockedError,
     DraftNotFoundError,
+    DraftsNotSignedOffError,
     NotApprovedError,
     RegenerateQueue,
     SectionNotEditableError,
@@ -55,6 +56,7 @@ EMAIL_NOT_FOUND = "Email not found"
 NOT_REVIEWABLE = "The sequence cannot be changed in its current state"
 APPROVAL_BLOCKED = "A check failed, so the sequence cannot be approved"
 NOT_APPROVED = "The sequence is not approved"
+NOT_SIGNED_OFF = "An admin must approve the drafts first"
 UNDO_AFTER_START = "The campaign has started sending, so the approval cannot be undone"
 SECTION_NOT_EDITABLE = "Only the AI-written sections of this email can be edited"
 DEFAULT_PAGE_SIZE = 50
@@ -260,6 +262,8 @@ def approve_sequence(
         return _error(NOT_FOUND, SEQUENCE_NOT_FOUND)
     except SequenceNotReviewableError:
         return _error(CONFLICT, NOT_REVIEWABLE)
+    except DraftsNotSignedOffError:
+        return _error(CONFLICT, NOT_SIGNED_OFF)
     except ApprovalBlockedError:
         return _error(CONFLICT, APPROVAL_BLOCKED)
 

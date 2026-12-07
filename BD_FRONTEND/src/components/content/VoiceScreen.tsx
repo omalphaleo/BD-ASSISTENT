@@ -214,13 +214,14 @@ function VoiceBody({
               context={contextFor(name)}
               onApply={(text) => (isBanned ? setBannedText(text) : setDraft({ ...draft, [name]: text }))}
             >
-              {(aiChanged) => (
+              {(aiChanged, aiAction) => (
                 // The two long texts get a taller box (T-208); Tone and Banned words keep the short one.
                 <EditableField
                   label={isBanned ? `${field.label} (one per line)` : field.label}
                   value={texts[name]}
                   rows={TALL_FIELDS.has(name) ? 6 : 2}
                   className={`${TALL_FIELDS.has(name) ? "field-tall" : ""} ${aiChanged ? "field-ai-changed" : ""}`}
+                  beforeEdit={aiAction}
                   dirty={name in changes}
                   busy={busy}
                   onChange={(text) => (isBanned ? setBannedText(text) : setDraft({ ...draft, [name]: text }))}

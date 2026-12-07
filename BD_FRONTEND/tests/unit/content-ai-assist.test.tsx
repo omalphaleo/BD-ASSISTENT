@@ -1,5 +1,5 @@
 /**
- * Tests for the one-per-card AI assist bar used on the voice and profile forms (M4).
+ * Tests for the reusable multi-field AI assist bar and its shared generation hook (M4).
  *
  * Needed so the bar opens, only the ticked "Fields to update" are sent and changed, AI-changed
  * boxes stay highlighted, errors show inline, Enter does not submit the Save form, and Undo restores

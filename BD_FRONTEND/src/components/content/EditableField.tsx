@@ -1,12 +1,11 @@
 "use client";
 
 /**
- * One Settings text box with its own Edit and Save buttons at the right of its label line.
+ * One Settings text box with AI assist, Edit and Save controls at the right of its label line.
  *
  * Needed so every Voice and Segment profile box is read-only until the admin clicks Edit, and is
- * saved on its own with that box's Save (T-252). Only the text box and its two buttons live here;
- * the card decides what saving means (which API call) through `onSave`, and the server still
- * enforces who may save. Nothing is saved until Save is clicked.
+ * saved on its own with that box's Save (T-252). The card supplies AI assist before Edit when
+ * available; saving still goes through `onSave`, and the server enforces who may save.
  */
 import { useId, useState, type ReactNode } from "react";
 
@@ -26,9 +25,11 @@ type Props = Readonly<{
   badge?: ReactNode;
   /** Extra classes on the wrapper, such as the tall-box sizing and the AI-changed outline. */
   className?: string;
+  /** AI assist and related actions, placed before Edit. */
+  beforeEdit?: ReactNode;
 }>;
 
-/** Label row (name left, Edit and Save right) above a text box that unlocks with Edit. */
+/** Label row (name left, AI assist/Edit/Save right) above a text box that unlocks with Edit. */
 export default function EditableField({
   label,
   value,
@@ -40,6 +41,7 @@ export default function EditableField({
   rows = 2,
   badge,
   className = "",
+  beforeEdit,
 }: Props) {
   const [editing, setEditing] = useState(false);
   const inputId = useId();
@@ -61,6 +63,7 @@ export default function EditableField({
           {badge}
         </label>
         <span className="editable-field-actions">
+          {beforeEdit}
           <button
             type="button"
             className="button button-secondary button-small"

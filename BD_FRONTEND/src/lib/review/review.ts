@@ -69,6 +69,7 @@ export const SKIP_LABELS: Record<BulkSkipReason, string> = {
   not_found: "Not found",
   not_ready: "Not ready for approval",
   has_warnings_or_failures: "Has a warning or a failed check: review it one by one",
+  awaiting_admin_approval: "Waiting for the admin to approve the drafts",
 };
 
 /** The label of a sequence status, or the raw value if this build does not know it. */
@@ -196,6 +197,8 @@ export type CampaignGroup = Readonly<{
   /** How many sequences the campaign has in a status (0 when none). */
   count: (status: SequenceStatus) => number;
   hasReady: boolean;
+  /** True once an admin signed off the drafts; the rep's approve actions need it (T-211). */
+  draftsApproved: boolean;
   /** Ready sequences with no warning and no failure: what the campaign's bulk approval offers. */
   cleanReady: SequenceSummary[];
 }>;
@@ -223,6 +226,7 @@ export function groupByCampaign(items: readonly SequenceSummary[]): CampaignGrou
       groups,
       count: (status) => rows.filter((row) => row.status === status).length,
       hasReady: rows.some((row) => row.status === "ready"),
+      draftsApproved: rows[0].drafts_approved,
       cleanReady: rows.filter(isCleanReady),
     };
   });
@@ -278,7 +282,7 @@ export function describeReviewFailure(status: number | undefined, error?: unknow
     case 401:
       return "Your session has ended. Sign in again.";
     case 403:
-      return "Not permitted: only the rep who owns the campaign can change its emails.";
+      return "Not permitted: only the campaign's rep or an admin can change its emails.";
     case 404:
       return readDetail(error) ?? "This sequence no longer exists.";
     case 409:

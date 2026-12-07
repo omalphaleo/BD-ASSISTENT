@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from app.ai.adapter import AiUnavailableError
 from app.ai.contracts import DraftRequest, LeadFacts, RepSignature
 from app.ai.engine import AiDraftingEngine
+from app.core.models import UserRole
 from app.campaigns import review, wiring
 from app.campaigns.drafting import run_draft
 from app.campaigns.models import (
@@ -150,6 +151,9 @@ def test_the_whole_flow_runs_without_a_key_from_generating_to_approved(
     assert len(drafts) == 3
     assert db_session.get(type(campaign), campaign.id).status is CampaignStatus.AWAITING_REVIEW
 
+    # The rep may approve only after an admin signed off the drafts (T-211).
+    admin = make_user(db_session, role=UserRole.ADMIN)
+    review.approve_drafts(db_session, admin, campaign.id)
     detail = review.approve_sequence(db_session, owner, sequence.id, engine)
 
     assert detail.summary.status is SequenceStatus.APPROVED

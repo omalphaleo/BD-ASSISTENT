@@ -382,11 +382,88 @@ export type AssignedSearchRow = {
 export type AssistSection = 'voice' | 'segment_profile' | 'structure_instruction';
 
 /**
+ * AttachmentListResponse
+ *
+ * A campaign's files with the limits and whether they can still change.
+ */
+export type AttachmentListResponse = {
+    /**
+     * Editable
+     */
+    editable: boolean;
+    /**
+     * Items
+     */
+    items: Array<AttachmentResponse>;
+    /**
+     * Max Files
+     */
+    max_files: number;
+    /**
+     * Max Total Bytes
+     */
+    max_total_bytes: number;
+};
+
+/**
+ * AttachmentResponse
+ *
+ * One file attached to a campaign.
+ */
+export type AttachmentResponse = {
+    /**
+     * Content Type
+     */
+    content_type: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Filename
+     */
+    filename: string;
+    /**
+     * Id
+     */
+    id: string;
+    scan_status: AttachmentScanStatus;
+    /**
+     * Sha256
+     */
+    sha256: string;
+    /**
+     * Size Bytes
+     */
+    size_bytes: number;
+};
+
+/**
+ * AttachmentScanStatus
+ *
+ * Malware-scan state of a campaign attachment (T-218).
+ *
+ * No scanner exists yet, so every file is `not_scanned`. A scanner is REQUIRED before real
+ * sending is enabled (D-081); it will add values here through a new migration.
+ */
+export type AttachmentScanStatus = 'not_scanned';
+
+/**
  * Badge
  *
  * Labels shown on a result row. The five approved ones (Q-LEADS-07, D-067, D-106).
  */
 export type Badge = 'cooling_off' | 'replied' | 'possible_duplicate' | 'unverified_email' | 'opted_out';
+
+/**
+ * Body_upload_campaign_attachment_campaigns__campaign_id__attachments_post
+ */
+export type BodyUploadCampaignAttachmentCampaignsCampaignIdAttachmentsPost = {
+    /**
+     * File
+     */
+    file: Blob | File;
+};
 
 /**
  * BulkApproveRequest
@@ -454,7 +531,7 @@ export type BulkSkip = {
  *
  * Why a sequence in a bulk approval was left for one-by-one review.
  */
-export type BulkSkipReason = 'not_found' | 'not_ready' | 'has_warnings_or_failures';
+export type BulkSkipReason = 'not_found' | 'not_ready' | 'has_warnings_or_failures' | 'awaiting_admin_approval';
 
 /**
  * CampaignCreate
@@ -649,6 +726,10 @@ export type CampaignResponse = {
      * Created At
      */
     created_at: string;
+    /**
+     * Drafts Approved
+     */
+    drafts_approved?: boolean;
     /**
      * Eligible Count
      */
@@ -4801,6 +4882,10 @@ export type SequenceSummary = {
      */
     company_name: string | null;
     /**
+     * Drafts Approved
+     */
+    drafts_approved: boolean;
+    /**
      * Failure Count
      */
     failure_count: number;
@@ -5937,7 +6022,7 @@ export type GetCampaignCampaignsCampaignIdGetResponses = {
 
 export type GetCampaignCampaignsCampaignIdGetResponse = GetCampaignCampaignsCampaignIdGetResponses[keyof GetCampaignCampaignsCampaignIdGetResponses];
 
-export type GetActivityCampaignsCampaignIdActivityGetData = {
+export type ApproveDraftsCampaignsCampaignIdApproveDraftsPostData = {
     body?: never;
     path: {
         /**
@@ -5946,56 +6031,10 @@ export type GetActivityCampaignsCampaignIdActivityGetData = {
         campaign_id: string;
     };
     query?: never;
-    url: '/campaigns/{campaign_id}/activity';
+    url: '/campaigns/{campaign_id}/approve-drafts';
 };
 
-export type GetActivityCampaignsCampaignIdActivityGetErrors = {
-    /**
-     * Not authenticated
-     */
-    401: ErrorResponse;
-    /**
-     * Not permitted
-     */
-    403: ErrorResponse;
-    /**
-     * No such campaign, or another rep's.
-     */
-    404: ControlProblemResponse;
-    /**
-     * Wrong state, or nothing to plan.
-     */
-    409: ControlProblemResponse;
-    /**
-     * Validation error
-     */
-    422: ValidationErrorResponse;
-};
-
-export type GetActivityCampaignsCampaignIdActivityGetError = GetActivityCampaignsCampaignIdActivityGetErrors[keyof GetActivityCampaignsCampaignIdActivityGetErrors];
-
-export type GetActivityCampaignsCampaignIdActivityGetResponses = {
-    /**
-     * Successful Response
-     */
-    200: ActivityResponse;
-};
-
-export type GetActivityCampaignsCampaignIdActivityGetResponse = GetActivityCampaignsCampaignIdActivityGetResponses[keyof GetActivityCampaignsCampaignIdActivityGetResponses];
-
-export type ApproveChangesCampaignsCampaignIdApproveChangesPostData = {
-    body?: never;
-    path: {
-        /**
-         * Campaign Id
-         */
-        campaign_id: string;
-    };
-    query?: never;
-    url: '/campaigns/{campaign_id}/approve-changes';
-};
-
-export type ApproveChangesCampaignsCampaignIdApproveChangesPostErrors = {
+export type ApproveDraftsCampaignsCampaignIdApproveDraftsPostErrors = {
     /**
      * Not authenticated
      */
@@ -6005,29 +6044,29 @@ export type ApproveChangesCampaignsCampaignIdApproveChangesPostErrors = {
      */
     403: ErrorResponse;
     /**
-     * No such campaign, or another rep's.
+     * No such campaign.
      */
-    404: ControlProblemResponse;
+    404: unknown;
     /**
-     * Wrong state, or nothing to plan.
+     * The campaign is not awaiting review.
      */
-    409: ControlProblemResponse;
+    409: unknown;
     /**
      * Validation error
      */
     422: ValidationErrorResponse;
 };
 
-export type ApproveChangesCampaignsCampaignIdApproveChangesPostError = ApproveChangesCampaignsCampaignIdApproveChangesPostErrors[keyof ApproveChangesCampaignsCampaignIdApproveChangesPostErrors];
+export type ApproveDraftsCampaignsCampaignIdApproveDraftsPostError = ApproveDraftsCampaignsCampaignIdApproveDraftsPostErrors[keyof ApproveDraftsCampaignsCampaignIdApproveDraftsPostErrors];
 
-export type ApproveChangesCampaignsCampaignIdApproveChangesPostResponses = {
+export type ApproveDraftsCampaignsCampaignIdApproveDraftsPostResponses = {
     /**
      * Successful Response
      */
-    200: ApproveChangesResponse;
+    200: CampaignResponse;
 };
 
-export type ApproveChangesCampaignsCampaignIdApproveChangesPostResponse = ApproveChangesCampaignsCampaignIdApproveChangesPostResponses[keyof ApproveChangesCampaignsCampaignIdApproveChangesPostResponses];
+export type ApproveDraftsCampaignsCampaignIdApproveDraftsPostResponse = ApproveDraftsCampaignsCampaignIdApproveDraftsPostResponses[keyof ApproveDraftsCampaignsCampaignIdApproveDraftsPostResponses];
 
 export type ApproveReadyCampaignsCampaignIdApproveReadyPostData = {
     body?: never;
@@ -6070,6 +6109,204 @@ export type ApproveReadyCampaignsCampaignIdApproveReadyPostResponses = {
 };
 
 export type ApproveReadyCampaignsCampaignIdApproveReadyPostResponse = ApproveReadyCampaignsCampaignIdApproveReadyPostResponses[keyof ApproveReadyCampaignsCampaignIdApproveReadyPostResponses];
+
+export type ListCampaignAttachmentsCampaignsCampaignIdAttachmentsGetData = {
+    body?: never;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+    };
+    query?: never;
+    url: '/campaigns/{campaign_id}/attachments';
+};
+
+export type ListCampaignAttachmentsCampaignsCampaignIdAttachmentsGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign or attachment.
+     */
+    404: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type ListCampaignAttachmentsCampaignsCampaignIdAttachmentsGetError = ListCampaignAttachmentsCampaignsCampaignIdAttachmentsGetErrors[keyof ListCampaignAttachmentsCampaignsCampaignIdAttachmentsGetErrors];
+
+export type ListCampaignAttachmentsCampaignsCampaignIdAttachmentsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: AttachmentListResponse;
+};
+
+export type ListCampaignAttachmentsCampaignsCampaignIdAttachmentsGetResponse = ListCampaignAttachmentsCampaignsCampaignIdAttachmentsGetResponses[keyof ListCampaignAttachmentsCampaignsCampaignIdAttachmentsGetResponses];
+
+export type UploadCampaignAttachmentCampaignsCampaignIdAttachmentsPostData = {
+    body: BodyUploadCampaignAttachmentCampaignsCampaignIdAttachmentsPost;
+    headers?: {
+        /**
+         * Content-Length
+         */
+        'content-length'?: number | null;
+    };
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+    };
+    query?: never;
+    url: '/campaigns/{campaign_id}/attachments';
+};
+
+export type UploadCampaignAttachmentCampaignsCampaignIdAttachmentsPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign or attachment.
+     */
+    404: unknown;
+    /**
+     * Locked, or already 5 files.
+     */
+    409: unknown;
+    /**
+     * The files would exceed 10 MB in total.
+     */
+    413: unknown;
+    /**
+     * Not a PDF, DOCX, XLSX, PPTX, PNG or JPG file.
+     */
+    415: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type UploadCampaignAttachmentCampaignsCampaignIdAttachmentsPostError = UploadCampaignAttachmentCampaignsCampaignIdAttachmentsPostErrors[keyof UploadCampaignAttachmentCampaignsCampaignIdAttachmentsPostErrors];
+
+export type UploadCampaignAttachmentCampaignsCampaignIdAttachmentsPostResponses = {
+    /**
+     * Successful Response
+     */
+    201: AttachmentResponse;
+};
+
+export type UploadCampaignAttachmentCampaignsCampaignIdAttachmentsPostResponse = UploadCampaignAttachmentCampaignsCampaignIdAttachmentsPostResponses[keyof UploadCampaignAttachmentCampaignsCampaignIdAttachmentsPostResponses];
+
+export type RemoveCampaignAttachmentCampaignsCampaignIdAttachmentsAttachmentIdDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+        /**
+         * Attachment Id
+         */
+        attachment_id: string;
+    };
+    query?: never;
+    url: '/campaigns/{campaign_id}/attachments/{attachment_id}';
+};
+
+export type RemoveCampaignAttachmentCampaignsCampaignIdAttachmentsAttachmentIdDeleteErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign or attachment.
+     */
+    404: unknown;
+    /**
+     * Locked, or already 5 files.
+     */
+    409: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type RemoveCampaignAttachmentCampaignsCampaignIdAttachmentsAttachmentIdDeleteError = RemoveCampaignAttachmentCampaignsCampaignIdAttachmentsAttachmentIdDeleteErrors[keyof RemoveCampaignAttachmentCampaignsCampaignIdAttachmentsAttachmentIdDeleteErrors];
+
+export type RemoveCampaignAttachmentCampaignsCampaignIdAttachmentsAttachmentIdDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type RemoveCampaignAttachmentCampaignsCampaignIdAttachmentsAttachmentIdDeleteResponse = RemoveCampaignAttachmentCampaignsCampaignIdAttachmentsAttachmentIdDeleteResponses[keyof RemoveCampaignAttachmentCampaignsCampaignIdAttachmentsAttachmentIdDeleteResponses];
+
+export type DownloadCampaignAttachmentCampaignsCampaignIdAttachmentsAttachmentIdDownloadGetData = {
+    body?: never;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+        /**
+         * Attachment Id
+         */
+        attachment_id: string;
+    };
+    query?: never;
+    url: '/campaigns/{campaign_id}/attachments/{attachment_id}/download';
+};
+
+export type DownloadCampaignAttachmentCampaignsCampaignIdAttachmentsAttachmentIdDownloadGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign or attachment.
+     */
+    404: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type DownloadCampaignAttachmentCampaignsCampaignIdAttachmentsAttachmentIdDownloadGetError = DownloadCampaignAttachmentCampaignsCampaignIdAttachmentsAttachmentIdDownloadGetErrors[keyof DownloadCampaignAttachmentCampaignsCampaignIdAttachmentsAttachmentIdDownloadGetErrors];
+
+export type DownloadCampaignAttachmentCampaignsCampaignIdAttachmentsAttachmentIdDownloadGetResponses = {
+    /**
+     * Response Download Campaign Attachment Campaigns  Campaign Id  Attachments  Attachment Id  Download Get
+     *
+     * The file.
+     */
+    200: unknown;
+};
 
 export type GetEstimateCampaignsCampaignIdEstimateGetData = {
     body?: never;

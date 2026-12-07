@@ -2,7 +2,7 @@
  * Component tests for the profile and mapping steps of the import wizard (task M2-A2 UI).
  *
  * Needed so the confirm-before-apply profile suggestion, the missing-header fix (D-049), the
- * blocking issues (D-069) and the admin-only save-as-default cannot regress. The generated API
+ * blocking issues (D-069) and post-save profile creation cannot regress. The generated API
  * functions and the current user are faked; no request is sent and the data is synthetic.
  */
 import { render, screen, waitFor } from "@testing-library/react";
@@ -142,14 +142,16 @@ describe("MappingStep", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("A field can be used by one column only.");
   });
 
-  it("any role: the suggestion is not applied until clicked, then the profile and country are sent", async () => {
+  it("any role: the suggestion is opt-in and preserves the import's saved country", async () => {
     mocks.setProfile.mockResolvedValue({ data: {}, response: { status: 200 } });
     const user = userEvent.setup();
-    render(<MappingStep importId={IMPORT_ID} onDone={vi.fn()} />); // role: rep
+    render(
+      <MappingStep importId={IMPORT_ID} onDone={vi.fn()} initialCountry="Canada" />,
+    ); // role: rep
 
     expect(await screen.findByText("90% match")).toBeInTheDocument();
-    expect(screen.getByLabelText("Source profile")).toHaveValue(""); // nothing auto-applied
-    await user.type(screen.getByLabelText(/Default country/), " Canada ");
+    expect(screen.queryByText(/^Profile:/)).toBeNull(); // nothing auto-applied
+    expect(screen.queryByLabelText(/Default country/)).toBeNull();
     await user.click(screen.getByRole("button", { name: "Use this profile" }));
 
     await waitFor(() => expect(mocks.setProfile).toHaveBeenCalled());
@@ -161,24 +163,117 @@ describe("MappingStep", () => {
     await waitFor(() => expect(mocks.readMapping.mock.calls.length).toBeGreaterThan(1));
   });
 
-  it("picking a profile from the dropdown sends it; no profile sends null", async () => {
+  it("the profile button opens choices that are applied when clicked", async () => {
     mocks.setProfile.mockResolvedValue({ data: {}, response: { status: 200 } });
     const user = userEvent.setup();
     render(<MappingStep importId={IMPORT_ID} onDone={vi.fn()} />);
-    const select = await screen.findByLabelText("Source profile");
-    await user.selectOptions(select, PROFILE.id);
-    await user.selectOptions(select, "");
+    const openPicker = await screen.findByRole("button", { name: "Use existing profile" });
+    await waitFor(() => expect(openPicker).not.toHaveAttribute("aria-disabled"));
+    await user.click(openPicker);
+    expect(await screen.findByRole("button", { name: PROFILE.name })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: PROFILE.name }));
 
-    // Each choice calls the server asynchronously, so wait for both calls instead of reading at once
-    // (this test failed now and then under a full parallel run).
+    await waitFor(() => expect(mocks.setProfile).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(openPicker).toBeEnabled());
+    await user.click(openPicker);
+    await user.click(await screen.findByRole("button", { name: "No profile (built-in column names)" }));
+
     await waitFor(() => expect(mocks.setProfile).toHaveBeenCalledTimes(2));
     expect(mocks.setProfile.mock.calls[0][0].body.source_profile_id).toBe(PROFILE.id);
     expect(mocks.setProfile.mock.calls[1][0].body.source_profile_id).toBeNull();
   });
 
-  it("create new profile: saves the mapping into it, selects it, for a rep", async () => {
+  it("no saved profiles: Use existing profile is aria-disabled with a tooltip and does nothing (T-291)", async () => {
+    mocks.profiles.mockResolvedValue({ data: [], response: { status: 200 } });
+    const user = userEvent.setup();
+    render(<MappingStep importId={IMPORT_ID} onDone={vi.fn()} />);
+    const button = await screen.findByRole("button", { name: "Use existing profile" });
+    await user.click(button);
+
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    expect(button).toHaveAttribute("title", "No saved profiles yet");
+    expect(screen.queryByLabelText("Source profile")).toBeNull();
+  });
+
+  it("offers profile creation only after saving, and asks for a name after opting in", async () => {
+    mocks.putMapping.mockResolvedValue({
+      data: { ...MAPPING, is_saved: true },
+      response: { status: 200 },
+    });
+    const user = userEvent.setup();
+    render(<MappingStep importId={IMPORT_ID} onDone={vi.fn()} />);
+    await screen.findByText("Map the columns");
+
+    expect(screen.queryByLabelText("Profile name")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Yes, create profile" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Save mapping" }));
+
+    expect(await screen.findByText("Would you like to save this mapping as a reusable source profile?")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Profile name")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Yes, create profile" }));
+    expect(await screen.findByLabelText("Profile name")).toBeInTheDocument();
+  });
+
+  it("Not now closes the offer and leaves Continue without Save mapping", async () => {
+    mocks.putMapping.mockResolvedValue({
+      data: { ...MAPPING, is_saved: true },
+      response: { status: 200 },
+    });
+    const onDone = vi.fn();
+    const user = userEvent.setup();
+    render(<MappingStep importId={IMPORT_ID} onDone={onDone} />);
+    await screen.findByText("Map the columns");
+    await user.click(screen.getByRole("button", { name: "Save mapping" }));
+    await user.click(await screen.findByRole("button", { name: "Not now" }));
+
+    expect(screen.queryByText("Would you like to save this mapping as a reusable source profile?")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save mapping" })).toBeNull();
+    const continueButton = screen.getByRole("button", { name: "Continue" });
+    expect(continueButton).toBeEnabled();
+    await user.click(continueButton);
+
+    expect(onDone).toHaveBeenCalledOnce();
+    expect(mocks.putMapping).toHaveBeenCalledTimes(1);
+  });
+
+  it("Save source profile is disabled until a name is typed and a column is mapped", async () => {
+    mocks.putMapping.mockResolvedValue({
+      data: { ...MAPPING, is_saved: true },
+      response: { status: 200 },
+    });
+    const user = userEvent.setup();
+    render(<MappingStep importId={IMPORT_ID} onDone={vi.fn()} />);
+    await user.click(await screen.findByRole("button", { name: "Save mapping" }));
+    await user.click(await screen.findByRole("button", { name: "Yes, create profile" }));
+    const create = await screen.findByRole("button", { name: "Save source profile" });
+    expect(create).toBeDisabled();
+
+    await user.type(screen.getByLabelText("Profile name"), "New src");
+    expect(create).toBeEnabled();
+  });
+
+  it("Save source profile is disabled when no column is mapped", async () => {
+    mocks.putMapping.mockResolvedValue({ data: { ...MAPPING, is_saved: true }, response: { status: 200 } });
+    mocks.readMapping.mockResolvedValue({
+      data: {
+        ...MAPPING,
+        columns: MAPPING.columns.map((column) => ({ ...column, target_field: null })),
+      },
+      response: { status: 200 },
+    });
+    const user = userEvent.setup();
+    render(<MappingStep importId={IMPORT_ID} onDone={vi.fn()} />);
+    await user.click(await screen.findByRole("button", { name: "Save mapping" }));
+    await user.click(await screen.findByRole("button", { name: "Yes, create profile" }));
+    await user.type(await screen.findByLabelText("Profile name"), "New src");
+
+    expect(screen.getByRole("button", { name: "Save source profile" })).toBeDisabled();
+  });
+
+  it("creates a profile after mapping is saved, selects it and enables Use existing profile", async () => {
+    mocks.profiles.mockResolvedValue({ data: [], response: { status: 200 } });
     mocks.createProfile.mockResolvedValue({
-      data: { id: "33333333-3333-3333-3333-333333333333", name: "New src", layout: "csv" },
+      data: { id: "33333333-3333-3333-3333-333333333333", name: "New src", layout: "New src" },
       response: { status: 201 },
     });
     mocks.putMapping.mockResolvedValue({ data: { ...MAPPING, is_saved: true }, response: { status: 200 } });
@@ -189,54 +284,58 @@ describe("MappingStep", () => {
     mocks.setProfile.mockResolvedValue({ data: {}, response: { status: 200 } });
     const user = userEvent.setup();
     render(<MappingStep importId={IMPORT_ID} onDone={vi.fn()} />);
-    await user.click(await screen.findByRole("button", { name: "+ Create new source profile" }));
-    await user.type(screen.getByLabelText("Name"), "New src");
-    await user.type(screen.getByLabelText("Layout label"), "csv");
-    await user.click(screen.getByRole("button", { name: "Create profile" }));
+    const picker = await screen.findByRole("button", { name: "Use existing profile" });
+    expect(picker).toHaveAttribute("aria-disabled", "true");
+    await user.click(screen.getByRole("button", { name: "Save mapping" }));
+    await user.click(await screen.findByRole("button", { name: "Yes, create profile" }));
+    await user.type(screen.getByLabelText("Profile name"), "New src");
+    await user.click(screen.getByRole("button", { name: "Save source profile" }));
 
-    expect(await screen.findByText(/Created "New src" and selected it/)).toBeInTheDocument();
-    expect(mocks.createProfile.mock.calls[0][0].body).toEqual({ name: "New src", layout: "csv" });
-    expect(mocks.saveDefault.mock.calls[0][0].body.source_profile_id).toBe(
-      "33333333-3333-3333-3333-333333333333",
-    );
-    expect(mocks.setProfile.mock.calls[0][0].body.source_profile_id).toBe(
-      "33333333-3333-3333-3333-333333333333",
-    );
+    expect(await screen.findByText("Profile saved: New src")).toBeInTheDocument();
+    expect(mocks.createProfile.mock.calls[0][0].body).toEqual({ name: "New src", layout: "New src" });
+    // The mapping is saved first, then stored as the profile's defaults.
+    expect(mocks.putMapping).toHaveBeenCalled();
+    expect(mocks.saveDefault.mock.calls[0][0].body.source_profile_id).toBe("33333333-3333-3333-3333-333333333333");
+    await waitFor(() => expect(mocks.setProfile.mock.calls[0][0].body.source_profile_id).toBe("33333333-3333-3333-3333-333333333333"));
+    expect(screen.getByRole("button", { name: "Use existing profile" })).not.toHaveAttribute("aria-disabled");
+    expect(screen.getByText("New src", { selector: "strong" })).toBeInTheDocument();
   });
 
-  it("create new profile: a taken name shows the server's message and selects nothing", async () => {
+  it("a taken profile name shows the server's message under the field and selects nothing", async () => {
+    mocks.putMapping.mockResolvedValue({
+      data: { ...MAPPING, is_saved: true },
+      response: { status: 200 },
+    });
     mocks.createProfile.mockResolvedValue({
       error: { detail: "A source profile with this name already exists.", code: "duplicate_name" },
       response: { status: 409 },
     });
     const user = userEvent.setup();
     render(<MappingStep importId={IMPORT_ID} onDone={vi.fn()} />);
-    await user.click(await screen.findByRole("button", { name: "+ Create new source profile" }));
-    await user.type(screen.getByLabelText("Name"), "Dup");
-    await user.type(screen.getByLabelText("Layout label"), "csv");
-    await user.click(screen.getByRole("button", { name: "Create profile" }));
+    await user.click(await screen.findByRole("button", { name: "Save mapping" }));
+    await user.click(await screen.findByRole("button", { name: "Yes, create profile" }));
+    await user.type(await screen.findByLabelText("Profile name"), "Dup");
+    await user.click(screen.getByRole("button", { name: "Save source profile" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("already exists");
     expect(mocks.setProfile).not.toHaveBeenCalled();
+    expect(mocks.putMapping).toHaveBeenCalledTimes(1);
   });
 
-  it("create and manage are mutually exclusive, and manage has no create card (admin)", async () => {
+  it("Manage profiles is next to the picker and opens its panel without a create card", async () => {
     mocks.role.value = "admin";
     mocks.listAdmin.mockResolvedValue({ data: [], response: { status: 200 } });
     const user = userEvent.setup();
     render(<MappingStep importId={IMPORT_ID} onDone={vi.fn()} />);
-    await user.click(await screen.findByRole("button", { name: "+ Create new source profile" }));
-    expect(screen.getByRole("button", { name: "Create profile" })).toBeInTheDocument();
+    const manage = await screen.findByRole("button", { name: "Manage profiles" });
+    expect(manage.parentElement).toHaveClass("profile-bar-top");
+    expect(manage.parentElement).toContainElement(
+      screen.getByRole("button", { name: "Use existing profile" }),
+    );
+    await user.click(manage);
 
-    await user.click(screen.getByRole("button", { name: "Manage profiles" }));
-
-    // Opening Manage closes Create; the old "New source profile" card is not rendered.
-    expect(screen.queryByRole("button", { name: "Create profile" })).toBeNull();
     expect(screen.queryByText("New source profile")).toBeNull();
     expect(await screen.findByText("No source profiles yet.")).toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "+ Create new source profile" }));
-    expect(screen.queryByText("No source profiles yet.")).toBeNull();
   });
 
   it("rep and manager do not see Manage profiles", async () => {
@@ -247,20 +346,63 @@ describe("MappingStep", () => {
     expect(screen.queryByRole("button", { name: "Manage profiles" })).toBeNull();
   });
 
-  it("update profile: a manager saves the mapping as the selected profile's default", async () => {
+  it("does not show an update-mapping action for an already selected profile", async () => {
     mocks.role.value = "manager";
-    mocks.putMapping.mockResolvedValue({ data: { ...MAPPING, is_saved: true }, response: { status: 200 } });
-    mocks.saveDefault.mockResolvedValue({
-      data: { source_profile_id: PROFILE.id, columns_in_defaults: 2 },
+    render(<MappingStep importId={IMPORT_ID} onDone={vi.fn()} initialProfileId={PROFILE.id} />);
+    await screen.findByText("Map the columns");
+
+    expect(
+      screen.queryByRole("button", { name: "Update this profile with the current mapping" }),
+    ).toBeNull();
+    expect(mocks.saveDefault).not.toHaveBeenCalled();
+  });
+
+  it("with a profile in use: no Save mapping button; Continue saves the mapping and moves on", async () => {
+    mocks.putMapping.mockResolvedValue({
+      data: { ...MAPPING, is_saved: true },
+      response: { status: 200 },
+    });
+    const onDone = vi.fn();
+    const user = userEvent.setup();
+    render(<MappingStep importId={IMPORT_ID} onDone={onDone} initialProfileId={PROFILE.id} />);
+    await screen.findByText("Map the columns");
+
+    expect(screen.queryByRole("button", { name: "Save mapping" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(mocks.putMapping).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("without a profile: saving opens the create-profile popup", async () => {
+    mocks.putMapping.mockResolvedValue({
+      data: { ...MAPPING, is_saved: true },
       response: { status: 200 },
     });
     const user = userEvent.setup();
-    render(<MappingStep importId={IMPORT_ID} onDone={vi.fn()} initialProfileId={PROFILE.id} />);
-    await user.click(
-      await screen.findByRole("button", { name: "Update this profile with the current mapping" }),
-    );
+    render(<MappingStep importId={IMPORT_ID} onDone={vi.fn()} />);
+    await user.click(await screen.findByRole("button", { name: "Save mapping" }));
 
-    expect(await screen.findByText(/Saved as the profile default \(2 columns\)/)).toBeInTheDocument();
-    expect(mocks.saveDefault.mock.calls[0][0].body).toEqual({ source_profile_id: PROFILE.id });
+    expect(await screen.findByRole("dialog", { name: "Create source profile" })).toBeInTheDocument();
+  });
+
+  it("missing mandatory field: Save mapping shows a popup, not the profile offer", async () => {
+    mocks.putMapping.mockResolvedValue({
+      data: { ...MAPPING, is_saved: true, blocking_issues: ["first_name_not_mapped"] },
+      response: { status: 200 },
+    });
+    const user = userEvent.setup();
+    render(<MappingStep importId={IMPORT_ID} onDone={vi.fn()} />);
+    await user.click(await screen.findByRole("button", { name: "Save mapping" }));
+
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent(/No column is mapped to First name/);
+    expect(screen.queryByRole("dialog", { name: "Create source profile" })).toBeNull();
+    expect(screen.getByRole("button", { name: "OK" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /map it/i })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "OK" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(screen.getByRole("button", { name: "Save mapping" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
   });
 });

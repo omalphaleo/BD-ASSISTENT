@@ -4,18 +4,14 @@
  * One size or industry profile: read-only text, or an editor for admins (task M4-A5, D-085).
  *
  * Needed so the Profiles page shows nine profiles with the same behaviour (five guidance texts,
- * save, restore default, history) without nine copies of the form. The calls are passed in, so
- * the same card serves both kinds. Admins see a highlight on fields changed by AI generation.
- * The server enforces who may save or restore, and a refusal appears as a message.
+ * per-field AI assist, edit and save, restore default, history) without nine copies of the form.
+ * The calls are passed in, so the same card serves size and industry profiles. The server enforces
+ * who may save or restore, and a refusal appears as a message.
  */
 import { useId, useState, type FormEvent } from "react";
 
 import EditableField from "@/components/content/EditableField";
-import AiAssistBar, {
-  aiChangedClass,
-  aiTargetClass,
-  useAiAssist,
-} from "@/components/content/AiAssistBar";
+import FieldAiAssist from "@/components/content/FieldAiAssist";
 import Notice, { type NoticeMessage } from "@/components/content/Notice";
 import RestoreDefaultButton from "@/components/content/RestoreDefaultButton";
 import VersionHistory from "@/components/content/VersionHistory";
@@ -28,6 +24,7 @@ import type { LoadResult } from "@/lib/content/useLoad";
 // taller box and the example phrases (one per line) a medium one. The heights live in globals.css.
 const TALL_FIELDS: ReadonlySet<string> = new Set(["pain_points", "offerings"]);
 const PHRASES_FIELD = "example_phrases";
+const MAX_CONTEXT_VALUE_LENGTH = 1500;
 
 function fieldSizeClass(name: string): string {
   if (TALL_FIELDS.has(name)) return "field-profile-tall";
@@ -63,6 +60,24 @@ function textsOf(profile: ProfileTexts): ProfileTexts {
   };
 }
 
+/** Adds the segment identity and other saved guidance as context for one field's assist request. */
+function assistContext(
+  profileName: string,
+  subtitle: string,
+  values: ProfileTexts,
+  targetName: keyof ProfileTexts,
+): Record<string, string> {
+  const context: Record<string, string> = {
+    segment: `${profileName} (${subtitle})`,
+  };
+  for (const field of PROFILE_FIELDS) {
+    if (field.name === targetName) continue;
+    const text = values[field.name].trim();
+    if (text !== "") context[field.label] = text.slice(0, MAX_CONTEXT_VALUE_LENGTH);
+  }
+  return context;
+}
+
 /** Renders one profile; AI-changed boxes stay highlighted until undone or a later successful run. */
 export default function ProfileCard<P extends ProfileTexts & { name: string }>({
   profile,
@@ -78,15 +93,6 @@ export default function ProfileCard<P extends ProfileTexts & { name: string }>({
   const [historyKey, setHistoryKey] = useState(0);
   const [open, setOpen] = useState(false);
   const bodyId = useId();
-
-  // One AI assist bar for the whole profile; the segment name is background for the AI.
-  const ai = useAiAssist({
-    section: "segment_profile",
-    fields: PROFILE_FIELDS,
-    values: draft,
-    apply: (values) => setDraft((current) => ({ ...current, ...values })),
-    context: { segment: `${profile.name} (${subtitle})` },
-  });
 
   const changes = changedFields(saved, draft);
 
@@ -164,25 +170,44 @@ export default function ProfileCard<P extends ProfileTexts & { name: string }>({
         <div className="profile-drawer" id={bodyId}>
           {isAdmin ? (
             <form onSubmit={(event: FormEvent) => event.preventDefault()} aria-label={`Edit ${profile.name}`}>
-              <AiAssistBar ai={ai} />
               <div className="profile-fields-grid">
                 {PROFILE_FIELDS.map((field) => (
-                  <EditableField
+                  <FieldAiAssist
                     key={field.name}
-                    label={field.label}
-                    value={draft[field.name]}
-                    className={`${fieldSizeClass(field.name)} ${aiTargetClass(ai, field.name)} ${aiChangedClass(ai, field.name)}`}
-                    badge={
-                      aiTargetClass(ai, field.name) ? (
-                        <span className="ai-target-badge">AI will update</span>
-                      ) : null
+                    section="segment_profile"
+                    field={field}
+                    values={{ [field.name]: draft[field.name] }}
+                    context={assistContext(profile.name, subtitle, draft, field.name)}
+                    onApply={(text) =>
+                      setDraft((current) => ({ ...current, [field.name]: text }))
                     }
-                    dirty={field.name in changes}
-                    busy={busy}
-                    onChange={(text) => setDraft({ ...draft, [field.name]: text })}
-                    onRevert={() => setDraft({ ...draft, [field.name]: saved[field.name] })}
-                    onSave={() => handleSaveField(field.name, field.label)}
-                  />
+                  >
+                    {(aiChanged, aiAction) => (
+                      <EditableField
+                        label={field.label}
+                        value={draft[field.name]}
+                        beforeEdit={aiAction}
+                        className={[
+                          fieldSizeClass(field.name),
+                          aiChanged ? "field-ai-changed" : "",
+                        ]
+                          .filter(Boolean)
+                          .join(" ")}
+                        dirty={field.name in changes}
+                        busy={busy}
+                        onChange={(text) =>
+                          setDraft((current) => ({ ...current, [field.name]: text }))
+                        }
+                        onRevert={() =>
+                          setDraft((current) => ({
+                            ...current,
+                            [field.name]: saved[field.name],
+                          }))
+                        }
+                        onSave={() => handleSaveField(field.name, field.label)}
+                      />
+                    )}
+                  </FieldAiAssist>
                 ))}
               </div>
               <Notice message={notice} />

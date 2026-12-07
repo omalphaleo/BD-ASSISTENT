@@ -6,7 +6,8 @@
  * Needed so the uploader can see how each file column maps to a lead field, fix a missing or
  * wrong header by choosing a field for the column, ignore columns (they stay in the raw rows),
  * and save the mapping. The source profile bar above the table (ProfileBar, D-114) lets every
- * role pick or create a profile and store this mapping in it. Field lists, aliases and the
+ * role pick a saved profile; after saving, the section below the table (CreateProfileSection,
+ * T-292) offers to store this mapping as a new profile. Field lists, aliases and the
  * mandatory-field rule come from the server; the "used twice" hint is a courtesy and the
  * server's 422 is the source of truth.
  */
@@ -20,7 +21,7 @@ import {
   readMappingImportsImportIdMappingGet,
   saveAsProfileDefaultImportsImportIdMappingSaveAsDefaultPost,
 } from "@/lib/api/sdk.gen";
-import type { MappingResponse, TargetFieldResponse } from "@/lib/api/types.gen";
+import type { MappingResponse, ProfileOptionResponse, TargetFieldResponse } from "@/lib/api/types.gen";
 import { errorMessage } from "@/lib/import/errors";
 import {
   duplicateTargets,
@@ -31,6 +32,7 @@ import {
 } from "@/lib/import/mapping-form";
 import { blockingIssueText, originText } from "@/lib/import/messages";
 
+import CreateProfileSection from "@/components/import/CreateProfileSection";
 import ProfileBar from "@/components/import/ProfileBar";
 
 // `leave` is the "Leave without importing" link, placed by the host so it sits in the action row.
@@ -38,7 +40,7 @@ type Props = Readonly<{
   importId: string;
   onDone: () => void;
   leave?: ReactNode;
-  // The import's current profile and default country, so the bar starts on the saved choice.
+  // The import's saved profile and country; retain both when applying another profile.
   initialProfileId?: string | null;
   initialCountry?: string | null;
 }>;
@@ -61,6 +63,14 @@ export default function MappingStep({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [offerProfileCreation, setOfferProfileCreation] = useState(false);
+  const [profileCreationDeclined, setProfileCreationDeclined] = useState(false);
+  // Popup listing what still blocks the import (e.g. a mandatory field is unmapped).
+  const [showIssues, setShowIssues] = useState(false);
+  // A profile created from the saved mapping; the top bar adds and selects it (T-292).
+  const [addedProfile, setAddedProfile] = useState<ProfileOptionResponse | null>(null);
+  // The profile in use (picked, suggested or just created); with one, Save mapping is hidden.
+  const [activeProfileId, setActiveProfileId] = useState<string | null>(initialProfileId);
 
   useEffect(() => {
     let cancelled = false;
@@ -94,10 +104,17 @@ export default function MappingStep({
     }));
     setSaved(null);
     setNotice(null);
+    setOfferProfileCreation(false);
+    setProfileCreationDeclined(false);
+    setShowIssues(false);
   }
 
-  /** Sends the mapping; the server answers with what still blocks the import. */
-  async function save() {
+  /**
+   * Sends the mapping; the server answers with what still blocks the import.
+   * Without a profile in use, a successful save opens the "create a profile?" popup; with one,
+   * Continue calls this with `thenContinue` and moves on when nothing blocks the import.
+   */
+  async function save(thenContinue = false) {
     setError(null);
     setNotice(null);
     setBusy(true);
@@ -106,19 +123,29 @@ export default function MappingStep({
       body: { columns: toEntries(selection) },
     });
     setBusy(false);
-    if (result.data) {
-      setSaved(result.data);
-      setMapping(result.data);
+    if (!result.data) {
+      setError(errorMessage(result.error, result.response));
       return;
     }
-    setError(errorMessage(result.error, result.response));
+    setSaved(result.data);
+    setMapping(result.data);
+    setProfileCreationDeclined(false);
+    if (result.data.blocking_issues.length > 0) {
+      // Fix the mapping first; the profile offer comes only after a clean save.
+      setShowIssues(true);
+      return;
+    }
+    if (thenContinue) onDone();
+    else setOfferProfileCreation(true);
   }
 
   /**
    * Reloads the server's suggestions after a profile choice, so its saved columns show at once.
    * A mapping already saved for the file wins over a profile (server rule), so say so.
    */
-  async function reloadMapping() {
+  async function reloadMapping(profileId: string) {
+    setActiveProfileId(profileId || null);
+    setProfileCreationDeclined(false);
     const current = await readMappingImportsImportIdMappingGet({ path: { import_id: importId } });
     if (!current.data) {
       setError(errorMessage(current.error, current.response));
@@ -169,7 +196,9 @@ export default function MappingStep({
     ),
   ];
   const issues = saved?.blocking_issues ?? [];
-  const canContinue = saved !== null && issues.length === 0;
+  const usingProfile = activeProfileId !== null;
+  // With a profile, Continue saves the mapping itself; otherwise it follows an explicit save.
+  const canContinue = usingProfile || (saved !== null && issues.length === 0);
 
   return (
     <section aria-labelledby="mapping-title">
@@ -180,8 +209,8 @@ export default function MappingStep({
         initialProfileId={initialProfileId}
         initialCountry={initialCountry}
         onApplied={reloadMapping}
-        saveCurrentAs={saveCurrentAs}
         disabled={busy}
+        addedProfile={addedProfile}
       />
       <p>
         Choose which lead field each column fills. Columns set to &quot;Ignore&quot; stay in the raw
@@ -239,22 +268,60 @@ export default function MappingStep({
         </table>
       </div>
 
-      {issues.length > 0 && (
-        <ul role="alert">
-          {issues.map((code) => (
-            <li key={code}>{blockingIssueText(code)}</li>
-          ))}
-        </ul>
+      {offerProfileCreation && (
+        <CreateProfileSection
+          mappedColumns={Object.values(selection).filter(Boolean).length}
+          saveCurrentAs={saveCurrentAs}
+          onCreated={(profile) => {
+            setAddedProfile(profile);
+            setActiveProfileId(profile.id);
+          }}
+          onDismiss={() => {
+            setOfferProfileCreation(false);
+            setProfileCreationDeclined(true);
+          }}
+          disabled={busy}
+        />
+      )}
+
+      {showIssues && issues.length > 0 && (
+        <div className="modal-backdrop">
+          <section
+            className="profile-create-section"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="mapping-issues-title"
+          >
+            <h3 id="mapping-issues-title">Mapping is not complete</h3>
+            <ul>
+              {issues.map((code) => (
+                <li key={code}>{blockingIssueText(code)}</li>
+              ))}
+            </ul>
+            <div className="form-actions">
+              <button className="button" type="button" onClick={() => setShowIssues(false)}>
+                OK
+              </button>
+            </div>
+          </section>
+        </div>
       )}
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
 
       {/* Sticky so the buttons stay in reach below a table of 70+ rows. */}
       <div className="action-bar">
-        <button className="button" type="button" disabled={busy} onClick={() => void save()}>
-          {busy ? "Saving…" : "Save mapping"}
-        </button>
-        <button className="button" type="button" disabled={busy || !canContinue} onClick={onDone}>
+        {!usingProfile && !profileCreationDeclined && (
+          <button className="button" type="button" disabled={busy} onClick={() => void save()}>
+            {busy ? "Saving…" : "Save mapping"}
+          </button>
+        )}
+        <button
+          className="button"
+          type="button"
+          disabled={busy || !canContinue}
+          onClick={() => (usingProfile ? void save(true) : onDone())}
+        >
           Continue
         </button>
         {leave}

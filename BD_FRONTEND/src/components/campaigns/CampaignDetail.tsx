@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import AttachmentsPanel from "@/components/campaigns/AttachmentsPanel";
 import CampaignSummary from "@/components/campaigns/CampaignSummary";
 import EstimateCard from "@/components/campaigns/operation/EstimateCard";
 import OperationPanel from "@/components/campaigns/operation/OperationPanel";
@@ -49,7 +50,9 @@ const MONITOR_STATUSES: readonly string[] = [
 
 /** Renders the campaign for the id given, with header actions, 2-col overview and table cards. */
 export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: string }>) {
-  const isRep = useCurrentUser().role === "rep";
+  const role = useCurrentUser().role;
+  const isRep = role === "rep";
+  const isAdmin = role === "admin";
   const { campaign, leads, error, loading, offset, setOffset, reload } = useCampaign(campaignId);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState(false);
@@ -287,6 +290,14 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
         hideEstimate
       />
 
+      {showAttachments && (
+        <AttachmentsPanel
+          campaignId={campaignId}
+          canEdit={isRep || isAdmin}
+          onChanged={reload}
+        />
+      )}
+
       <section className="card campaign-table-card" aria-label="Leads">
         <div className="campaign-card-head">
           <h2 className="campaign-card-title">Leads</h2>
@@ -324,6 +335,16 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
                 onClick={() => reviewSelected(chosenIds)}
               >
                 Review selected
+              </button>
+            )}
+            {isAdmin && campaign.status === "awaiting_review" && (
+              <button
+                className="button"
+                type="button"
+                disabled={actionsBusy || campaign.drafts_approved}
+                onClick={() => void approveAllReady()}
+              >
+                {campaign.drafts_approved ? "Drafts approved" : "Approve all"}
               </button>
             )}
           </div>

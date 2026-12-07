@@ -223,12 +223,15 @@ def start_campaign(
         PermissionDeniedError: a manager or admin may not operate a campaign.
         CampaignNotFoundError: no such campaign, or it is another rep's.
         CampaignStateError: the campaign is not approved.
+        DraftsNotApprovedError: the admin sign-off is missing (T-218).
         NoMailboxError / AmbiguousMailboxError: no single usable mailbox (decision 5).
         NoPlannableLeadsError: every lead was skipped; nothing is changed.
     """
     campaign = _load_for_operation(db, actor, campaign_id)
     if campaign.status is not CampaignStatus.APPROVED:
         raise CampaignStateError
+    if campaign.drafts_approved_at is None:  # a changed attachment list needs a new sign-off
+        raise DraftsNotApprovedError
     mailbox = resolve_campaign_mailbox(db, campaign)
     plan = plan_messages(db, campaign, mailbox)
     if plan.planned_leads == 0:
@@ -314,6 +317,7 @@ def resume_campaign(
         PermissionDeniedError: a manager or admin may not operate a campaign.
         CampaignNotFoundError: no such campaign, or it is another rep's.
         CampaignStateError: the campaign is not paused.
+        DraftsNotApprovedError: the admin sign-off is missing (T-218).
     """
     campaign = _load_for_operation(db, actor, campaign_id)
     if campaign.status is CampaignStatus.PENDING_ADMIN_APPROVAL:
@@ -321,6 +325,8 @@ def resume_campaign(
         raise ApprovalPendingError
     if campaign.status is not CampaignStatus.PAUSED:
         raise CampaignStateError
+    if campaign.drafts_approved_at is None:  # files changed while paused: admin must approve again
+        raise DraftsNotApprovedError
     current = now()
     # Warm-up: nothing goes out for 25 to 30 s after Resume, so a defect can still be caught.
     earliest = current + pick_gap()

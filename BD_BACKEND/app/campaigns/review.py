@@ -25,6 +25,7 @@ from app.ai.contracts import (
     ValidationRequest,
 )
 from app.audit.services import AuditAction, record
+from app.campaigns.attachments import attachment_names_for_step, attachments_for_step
 from app.campaigns.drafting import (
     STEPS,
     build_lead_facts,
@@ -57,10 +58,12 @@ from app.campaigns.review_schemas import (
     SequenceListResponse,
     SequenceSummary,
 )
+from app.campaigns.signoff import clear_signoff
 from app.campaigns.services import CampaignNotFoundError, can_view_campaign
 from app.core.clock import now
 from app.core.models import User, UserRole
-from app.core.permissions import is_owner, require_owner
+from app.core.permissions import PermissionDeniedError, is_owner, require_owner
+from app.core.visibility import viewable_owner_ids
 from app.leads.models import Company, Person
 
 # Queues the draft job again with the rep's feedback (campaigns.tasks.queue_draft_sequences).
@@ -101,6 +104,14 @@ class NotApprovedError(Exception):
 
 class UndoAfterStartError(Exception):
     """Undo was asked after the campaign started sending (running, paused or completed)."""
+
+
+class DraftsNotSignedOffError(Exception):
+    """A rep tried to approve before the admin signed off the campaign's drafts (T-211)."""
+
+
+class SignOffNotPossibleError(Exception):
+    """The campaign is not awaiting review, so there is nothing for the admin to sign off."""
 
 
 class SectionNotEditableError(Exception):
@@ -190,6 +201,7 @@ def _summary(ctx: _Context, drafts: Sequence[EmailDraft]) -> SequenceSummary:
         warning_count=statuses.count(DraftValidationStatus.WARNING),
         failure_count=statuses.count(DraftValidationStatus.FAILED),
         updated_at=ctx.sequence.updated_at,
+        drafts_approved=ctx.campaign.drafts_approved_at is not None,
     )
 
 
@@ -259,7 +271,7 @@ def list_sequences(
     """
     conditions = []
     if actor.role not in (UserRole.MANAGER, UserRole.ADMIN):
-        conditions.append(Campaign.owner_id == actor.id)
+        conditions.append(Campaign.owner_id.in_(viewable_owner_ids(actor)))
     if campaign_id is not None:
         conditions.append(Campaign.id == campaign_id)
     if status is not None:
@@ -324,6 +336,10 @@ def _store_outcomes(
             lead=build_lead_facts(ctx.person, ctx.company),
             allowed_knowledge_item_ids=allowed_ids,
             person_id=ctx.person.id,
+            # Only the first email carries the campaign's files (T-218).
+            attachment_names=attachment_names_for_step(
+                db, ctx.campaign.id, STEPS.index(draft.step) + 1
+            ),
         ),
     )
     db.execute(delete(ValidationResult).where(ValidationResult.draft_id == draft.id))
@@ -367,16 +383,73 @@ def _finish_campaign_if_decided(db: Session, campaign: Campaign) -> None:
         campaign.status = CampaignStatus.APPROVED
 
 
-def _require_reviewable(ctx: _Context, actor: User) -> None:
+def _require_reviewable(ctx: _Context, actor: User, *, admin_may_edit: bool = False) -> None:
     """The actor must own the campaign and the sequence must still be open for review.
 
+    Args:
+        ctx: The loaded sequence.
+        actor: The signed-in user.
+        admin_may_edit: True for edit-type actions (edit, AI assist, regenerate), which an admin
+            may also do on any rep's sequence (T-206). Approve, reject and undo stay owner-only.
+
     Raises:
-        PermissionDeniedError: A manager or admin (read-only) or another user.
+        PermissionDeniedError: A manager, an admin on an owner-only action, or another user.
         SequenceNotReviewableError: The sequence is generating, approved or rejected.
     """
-    require_owner(actor, ctx.campaign.owner_id)
+    if not (admin_may_edit and actor.role is UserRole.ADMIN):
+        require_owner(actor, ctx.campaign.owner_id)
     if ctx.sequence.status not in REVIEWABLE:
         raise SequenceNotReviewableError
+
+
+def _require_signed_off(campaign: Campaign) -> None:
+    """The admin must have signed off the drafts before a rep may approve anything (T-211).
+
+    Raises:
+        DraftsNotSignedOffError: The campaign has no admin sign-off.
+    """
+    if campaign.drafts_approved_at is None:
+        raise DraftsNotSignedOffError
+
+
+def approve_drafts(
+    db: Session, actor: User, campaign_id: uuid.UUID, *, ip_address: str | None = None
+) -> Campaign:
+    """Admin sign-off: the drafts are reviewed, so the owning rep may now approve (T-211).
+
+    Raises:
+        CampaignNotFoundError: No such campaign.
+        PermissionDeniedError: Only an admin may sign off (not the rep, not a manager).
+        SignOffNotPossibleError: The campaign is not awaiting review.
+    """
+    campaign = db.scalars(
+        select(Campaign).where(Campaign.id == campaign_id).with_for_update()
+    ).one_or_none()
+    if campaign is None or not can_view_campaign(actor, campaign):
+        raise CampaignNotFoundError
+    if actor.role is not UserRole.ADMIN:
+        raise PermissionDeniedError
+    if campaign.status is not CampaignStatus.AWAITING_REVIEW:
+        raise SignOffNotPossibleError
+    campaign.drafts_approved_at = now()
+    campaign.drafts_approved_by_id = actor.id
+    record(
+        db,
+        action=AuditAction.CAMPAIGN_DRAFTS_APPROVED,
+        actor_user_id=actor.id,
+        object_type="campaign",
+        object_id=str(campaign.id),
+        # The approved file list (name and hash), so the audit log shows exactly what was signed.
+        summary={
+            "attachments": [
+                {"filename": item.filename, "sha256": item.sha256}
+                for item in attachments_for_step(db, campaign.id, 1)
+            ]
+        },
+        ip_address=ip_address,
+    )
+    db.commit()
+    return campaign
 
 
 # --------------------------------------------------------------------------- actions
@@ -410,69 +483,13 @@ def edit_email(
 
     Raises:
         SequenceNotFoundError: No such sequence, or it is another rep's.
-        PermissionDeniedError: A manager or admin may not edit.
+        PermissionDeniedError: A manager may not edit (an admin may, T-206).
         SequenceNotReviewableError: The sequence is generating, approved or rejected.
         DraftNotFoundError: The sequence has no draft for that step.
         SectionNotEditableError: A section is fixed or unknown for that email.
     """
     ctx = _load(db, actor, sequence_id, lock=True)
-    _require_reviewable(ctx, actor)
-    _apply_edit(db, actor, ctx, step, ai_sections, engine, sync_status=True, ip_address=ip_address)
-    db.commit()
-    return _detail(db, ctx)
-
-
-def edit_unsent_step(
-    db: Session,
-    actor: User,
-    sequence_id: uuid.UUID,
-    step: int,
-    ai_sections: dict[str, str],
-    engine: DraftingEngine,
-    *,
-    ip_address: str | None = None,
-) -> bool:
-    """Edit one email of an approved sequence that is not sent yet (campaign monitor).
-
-    Same rebuild and re-validation as `edit_email`, but the sequence status is left alone and
-    nothing is committed: outreach.campaign_changes checks that the message is held, flags the
-    campaign for admin approval and commits everything in one transaction. Returns True when the
-    text changed.
-
-    Raises:
-        SequenceNotFoundError: No such sequence, or it is another rep's.
-        PermissionDeniedError: Not the campaign's owner.
-        DraftNotFoundError: The sequence has no draft for that step.
-        SectionNotEditableError: A section is fixed or unknown for that email.
-    """
-    ctx = _load(db, actor, sequence_id, lock=True)
-    require_owner(actor, ctx.campaign.owner_id)
-    return _apply_edit(
-        db, actor, ctx, step, ai_sections, engine, sync_status=False, ip_address=ip_address
-    )
-
-
-def _apply_edit(
-    db: Session,
-    actor: User,
-    ctx: _Context,
-    step: int,
-    ai_sections: dict[str, str],
-    engine: DraftingEngine,
-    *,
-    sync_status: bool,
-    ip_address: str | None,
-) -> bool:
-    """Rebuild one email from changed AI sections, re-run its checks and audit it (no commit).
-
-    `sync_status` is False for an unsent email of an already approved sequence (edited from the
-    campaign monitor): the sequence stays approved and the campaign's admin approval is the gate.
-    Returns True when the text really changed.
-
-    Raises:
-        DraftNotFoundError: The sequence has no draft for that step.
-        SectionNotEditableError: A section is fixed or unknown for that email.
-    """
+    _require_reviewable(ctx, actor, admin_may_edit=True)
     draft = _draft_for(db, ctx.sequence, step)
     previous = {str(k): str(v) for k, v in dict(draft.ai_sections).items()}
     try:
@@ -504,8 +521,8 @@ def _apply_edit(
         },
     ]
     status = _store_outcomes(db, engine, ctx, draft, rendered)
-    if sync_status:
-        _sync_status(ctx.sequence, _drafts(db, ctx.sequence))
+    _sync_status(ctx.sequence, _drafts(db, ctx.sequence))
+    clear_signoff(db, ctx.campaign, actor, ip_address)  # new text: the admin must re-approve
     record(
         db,
         action=AuditAction.SEQUENCE_EDITED,
@@ -559,11 +576,13 @@ def approve_sequence(
         SequenceNotFoundError: No such sequence, or it is another rep's.
         PermissionDeniedError: A manager or admin may not approve.
         SequenceNotReviewableError: The sequence is generating, approved or rejected.
+        DraftsNotSignedOffError: The admin has not approved the drafts yet (T-211).
         ApprovalBlockedError: It needs attention, or the re-check found a failed check (the
             new results are saved so the screen shows them).
     """
     ctx = _load(db, actor, sequence_id, lock=True)
     _require_reviewable(ctx, actor)
+    _require_signed_off(ctx.campaign)
     if ctx.sequence.status is SequenceStatus.NEEDS_ATTENTION:
         raise ApprovalBlockedError
     if _approve(db, engine, ctx) is DraftValidationStatus.FAILED:
@@ -640,11 +659,13 @@ def approve_ready_in_campaign(
     Raises:
         CampaignNotFoundError: No such campaign, or it is another rep's.
         PermissionDeniedError: A manager or admin can see it but may not approve (read-only).
+        DraftsNotSignedOffError: The admin has not approved the drafts yet (T-211).
     """
     campaign = db.get(Campaign, campaign_id)
     if campaign is None or not can_view_campaign(actor, campaign):
         raise CampaignNotFoundError
     require_owner(actor, campaign.owner_id)
+    _require_signed_off(campaign)
     ready_ids = db.scalars(
         select(EmailSequence.id)
         .join(CampaignLead, CampaignLead.id == EmailSequence.campaign_lead_id)
@@ -670,9 +691,11 @@ def _bulk_approve_one(
         ctx = _load(db, actor, sequence_id, lock=True)
     except SequenceNotFoundError:
         return BulkSkipReason.NOT_FOUND
-    # A manager can see the sequence but it is never theirs to approve.
+    # A manager or admin can see the sequence but it is never theirs to approve.
     if not is_owner(actor, ctx.campaign.owner_id):
         return BulkSkipReason.NOT_FOUND
+    if ctx.campaign.drafts_approved_at is None:
+        return BulkSkipReason.AWAITING_ADMIN_APPROVAL
     if ctx.sequence.status is not SequenceStatus.READY:
         return BulkSkipReason.NOT_READY
     drafts = _drafts(db, ctx.sequence)
@@ -770,11 +793,11 @@ def regenerate_sequence(
 
     Raises:
         SequenceNotFoundError: No such sequence, or it is another rep's.
-        PermissionDeniedError: A manager or admin may not regenerate.
+        PermissionDeniedError: A manager may not regenerate (an admin may, T-206).
         SequenceNotReviewableError: The sequence is generating, approved or rejected.
     """
     ctx = _load(db, actor, sequence_id, lock=True)
-    _require_reviewable(ctx, actor)
+    _require_reviewable(ctx, actor, admin_may_edit=True)
     stamp = now().isoformat()
     for draft in _drafts(db, ctx.sequence):
         draft.edit_history = [
@@ -792,6 +815,7 @@ def regenerate_sequence(
         ]
     ctx.sequence.status = SequenceStatus.GENERATING
     ctx.campaign.status = CampaignStatus.GENERATING
+    clear_signoff(db, ctx.campaign, actor, ip_address)
     record(
         db,
         action=AuditAction.SEQUENCE_REGENERATED,
@@ -818,7 +842,7 @@ def assist_email(
 
     Raises:
         SequenceNotFoundError: No such sequence, or it belongs to another rep.
-        PermissionDeniedError: A manager or admin may not edit.
+        PermissionDeniedError: A manager may not edit (an admin may, T-206).
         SequenceNotReviewableError: The sequence is generating, approved or rejected.
         DraftNotFoundError: The sequence has no draft for that step.
         SectionNotEditableError: Any target or current section is fixed or unknown for this email.
@@ -885,6 +909,9 @@ def _assist(
 
 __all__ = [
     "ApprovalBlockedError",
+    "DraftsNotSignedOffError",
+    "SignOffNotPossibleError",
+    "approve_drafts",
     "DraftNotFoundError",
     "NotApprovedError",
     "RegenerateQueue",

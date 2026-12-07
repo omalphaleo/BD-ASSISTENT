@@ -35,6 +35,7 @@ function row(id: string, name: string, overrides: Record<string, unknown> = {}) 
     company_name: `${name} Corp`,
     warning_count: 0,
     failure_count: 0,
+    drafts_approved: true,
     updated_at: "2026-11-30T10:00:00Z",
     ...overrides,
   };
@@ -233,7 +234,7 @@ describe("ReviewQueue", () => {
     await user.click(screen.getByRole("button", { name: "Approve selected (1)" }));
     await user.click(screen.getByRole("button", { name: "Confirm approval" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("owns the campaign");
+    expect(await screen.findByRole("alert")).toHaveTextContent("rep or an admin");
   });
 
   it("is read-only for an admin too: no checkboxes and no bulk buttons", async () => {

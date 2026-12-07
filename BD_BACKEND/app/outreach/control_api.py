@@ -143,6 +143,12 @@ def _map_errors(handler: Callable[..., Any]) -> Callable[..., Any]:
             return _problem(
                 CONFLICT, "campaign_state", "The campaign is not in a state that allows this"
             )
+        except DraftsNotApprovedError:
+            return _problem(
+                CONFLICT,
+                "drafts_not_approved",
+                "An admin must approve the drafts and attachments first",
+            )
         except NoMailboxError:
             return _problem(
                 CONFLICT, "no_mailbox", "The campaign has no active mailbox to send from"

@@ -133,3 +133,22 @@ class ErrorResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     detail: str
+
+
+class ViewAccessRequest(BaseModel):
+    """Body of PUT/DELETE /users/view-access: which rep may read which rep's work (T-220)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    viewer_id: UUID
+    target_id: UUID
+
+
+class ViewAccessResponse(BaseModel):
+    """One read-only view link between two reps."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    viewer_id: UUID
+    target_id: UUID
+    created_at: datetime

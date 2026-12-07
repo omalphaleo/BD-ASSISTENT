@@ -1,14 +1,12 @@
 "use client";
 
 /**
- * One AI assist bar per card (voice or segment profile): describe, tick the fields, generate, undo.
+ * Shared AI-assist hook and multi-field bar for admin forms.
  *
- * Needed so the admin asks for several boxes in one go ("friendly, no jargon") and gets cohesive
- * text from a single AI call, instead of a button on every box. `useAiAssist` holds the state so
- * The card marks targets before generation and keeps actually changed boxes highlighted afterward.
- * Only the ticked fields are sent and changed; everything else is untouched. Nothing is saved here:
- * the card's own Save still sends the text through the server's rules. Used in admin forms only;
- * the server refuses anyone who is not an admin.
+ * `useAiAssist` handles single-field and multi-field generation through the same API contract.
+ * Multi-field consumers can ask for cohesive text in several boxes at once; only selected fields
+ * are sent and changed. Nothing is saved here: each card's Save still sends text through the
+ * server's rules. Used in admin forms only; the server refuses anyone who is not an admin.
  */
 import { useState, type KeyboardEvent } from "react";
 

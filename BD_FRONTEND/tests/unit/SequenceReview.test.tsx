@@ -63,6 +63,7 @@ function detail(
       company_name: "Acme",
       warning_count: 0,
       failure_count: 0,
+      drafts_approved: true,
       updated_at: "2026-11-30T10:00:00Z",
     },
     emails,
@@ -252,6 +253,16 @@ describe("SequenceReview", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Only the AI-written sections");
   });
 
+  it("keeps Approve off until the admin approved the drafts, and says why", async () => {
+    const unsigned = detail();
+    unsigned.summary.drafts_approved = false;
+    mocks.get.mockResolvedValue({ data: unsigned });
+    render(<SequenceReview sequenceId="s1" />);
+
+    expect(await screen.findByText(/Waiting for the admin to review/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Approve" })).toBeDisabled();
+  });
+
   it("keeps Approve off while a check failed, and explains the Needs attention state", async () => {
     mocks.get.mockResolvedValue({
       data: detail({}, "needs_attention", [
@@ -333,16 +344,16 @@ describe("SequenceReview", () => {
     expect(screen.queryByLabelText(/Guidance for the rewrite/)).not.toBeInTheDocument();
   });
 
-  it("is read-only for an admin too: no edit form, no AI assistant and no action buttons", async () => {
+  it("lets an admin edit and use the AI assistant like a rep, but not approve, cancel or undo", async () => {
     mocks.role.current = "admin";
     const user = userEvent.setup();
     render(<SequenceReview sequenceId="s1" />);
 
     await expandEmail(user, "First email");
-    expect(screen.queryByRole("form", { name: "Edit First email" })).not.toBeInTheDocument();
+    expect(screen.getByRole("form", { name: "Edit First email" })).toBeInTheDocument();
     expect(
-      screen.queryByRole("complementary", { name: "AI assistant for First email" }),
-    ).not.toBeInTheDocument();
+      screen.getByRole("complementary", { name: "AI assistant for First email" }),
+    ).toBeInTheDocument();
     for (const name of ["Approve", "Cancel", "Undo approval"]) {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
     }
