@@ -1,6 +1,6 @@
-"""Tests for migration 0022 (updating untouched default AI section instructions, T-290).
+"""Tests for migration 0025 (updating untouched default AI section instructions, T-290).
 
-Runs on its own throwaway database so downgrading to 0021 and upgrading to 0022 never alters
+Runs on its own throwaway database so downgrading to 0024 and upgrading to 0025 never alters
 the shared test database.
 """
 
@@ -43,10 +43,10 @@ OLD_INSTRUCTIONS: dict[tuple[str, str], str] = {
 
 
 @pytest.fixture
-def migration_0022_url(test_database_url: str) -> Iterator[str]:
-    """Create a throwaway "<name>_m0022" database, yield its URL, then drop it."""
+def migration_0025_url(test_database_url: str) -> Iterator[str]:
+    """Create a throwaway "<name>_m0025" database, yield its URL, then drop it."""
     shared_url = make_url(test_database_url)
-    name = f"{shared_url.database}_m0022"
+    name = f"{shared_url.database}_m0025"
     drop_sql = text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
     admin = create_engine(shared_url, isolation_level="AUTOCOMMIT")
     try:
@@ -61,7 +61,7 @@ def migration_0022_url(test_database_url: str) -> Iterator[str]:
 
 
 def _seed_old_structures(url: str, *, customize_follow_up_1: bool = False) -> None:
-    """Insert the three structures at 0021 with the pre-0022 default instructions and v1."""
+    """Insert the three structures at 0024 with the pre-0025 default instructions and v1."""
     engine = create_engine(url)
     try:
         with engine.begin() as conn:
@@ -176,16 +176,16 @@ def _read_sections_and_versions(
         engine.dispose()
 
 
-def test_migration_0022_updates_all_three_untouched_sections_and_downgrades(
-    migration_0022_url: str,
+def test_migration_0025_updates_all_three_untouched_sections_and_downgrades(
+    migration_0025_url: str,
 ) -> None:
-    """0022 updates all three untouched defaults, writes v2 snapshots, and reverts cleanly."""
-    cfg = alembic_config(migration_0022_url)
-    command.upgrade(cfg, "0021")
-    _seed_old_structures(migration_0022_url, customize_follow_up_1=False)
+    """0025 updates all three untouched defaults, writes v2 snapshots, and reverts cleanly."""
+    cfg = alembic_config(migration_0025_url)
+    command.upgrade(cfg, "0024")
+    _seed_old_structures(migration_0025_url, customize_follow_up_1=False)
 
-    command.upgrade(cfg, "0022")
-    sections, versions = _read_sections_and_versions(migration_0022_url)
+    command.upgrade(cfg, "0025")
+    sections, versions = _read_sections_and_versions(migration_0025_url)
 
     expected_new = {
         (structure.step.value, sec.name): sec.content
@@ -203,29 +203,29 @@ def test_migration_0022_updates_all_three_untouched_sections_and_downgrades(
         assert v2_sections[sec_name] == expected
 
     # Re-running upgrade is idempotent and downgrade reverts all three untouched sections.
-    command.upgrade(cfg, "0022")
-    command.downgrade(cfg, "0021")
-    reverted, _ = _read_sections_and_versions(migration_0022_url)
+    command.upgrade(cfg, "0025")
+    command.downgrade(cfg, "0024")
+    reverted, _ = _read_sections_and_versions(migration_0025_url)
     for (step, sec_name), old_text in OLD_INSTRUCTIONS.items():
         assert reverted[(step, sec_name)] == old_text
 
 
-def test_migration_0022_leaves_admin_edited_section_untouched(
-    migration_0022_url: str,
+def test_migration_0025_leaves_admin_edited_section_untouched(
+    migration_0025_url: str,
 ) -> None:
-    """0022 skips sections whose content no longer matches the old default."""
-    cfg = alembic_config(migration_0022_url)
-    command.upgrade(cfg, "0021")
-    _seed_old_structures(migration_0022_url, customize_follow_up_1=True)
+    """0025 skips sections whose content no longer matches the old default."""
+    cfg = alembic_config(migration_0025_url)
+    command.upgrade(cfg, "0024")
+    _seed_old_structures(migration_0025_url, customize_follow_up_1=True)
 
-    command.upgrade(cfg, "0022")
-    sections, versions = _read_sections_and_versions(migration_0022_url)
+    command.upgrade(cfg, "0025")
+    sections, versions = _read_sections_and_versions(migration_0025_url)
 
     assert sections[("follow_up_1", "body")] == "Admin customized follow-up instruction."
     assert [v for v, _ in versions["follow_up_1"]] == [1]
     assert [v for v, _ in versions["first_email"]] == [1, 2]
     assert [v for v, _ in versions["follow_up_2"]] == [1, 2]
 
-    command.downgrade(cfg, "0021")
-    reverted, _ = _read_sections_and_versions(migration_0022_url)
+    command.downgrade(cfg, "0024")
+    reverted, _ = _read_sections_and_versions(migration_0025_url)
     assert reverted[("follow_up_1", "body")] == "Admin customized follow-up instruction."

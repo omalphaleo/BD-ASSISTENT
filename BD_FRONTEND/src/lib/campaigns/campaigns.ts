@@ -86,6 +86,7 @@ export function campaignStatusBadgeClass(status: string): string {
 /** Maps a lead's eligibility/sequence status onto semantic badge classes in globals.css. */
 export function leadProgressBadgeClass(lead: CampaignLeadResponse): string {
   if (lead.eligibility_result === "excluded") return "badge badge-warn";
+  if (isReadyWithIssues(lead)) return "badge badge-warn";
   switch (lead.sequence_status) {
     case "approved":
     case "ready":
@@ -110,8 +111,22 @@ export function leadProgressLabel(lead: CampaignLeadResponse): string {
   if (lead.eligibility_result === "excluded") {
     return `Excluded: ${lead.exclusion_reason ? reasonLabel(lead.exclusion_reason) : "unknown reason"}`;
   }
+  if (isReadyWithIssues(lead)) return SEQUENCE_LABELS.needs_attention;
   if (lead.sequence_status) return SEQUENCE_LABELS[lead.sequence_status] ?? lead.sequence_status;
   return "Not started";
+}
+
+/**
+ * True for a Ready sequence whose drafts carry a non-blocking warning or failure note.
+ *
+ * The badge then reads "Needs attention" (orange) so the rep looks at it, but the sequence's own
+ * status stays Ready: it is still counted and approved by "Approve all". Display only.
+ */
+function isReadyWithIssues(lead: CampaignLeadResponse): boolean {
+  return (
+    lead.sequence_status === "ready" &&
+    ((lead.warning_count ?? 0) > 0 || (lead.failure_count ?? 0) > 0)
+  );
 }
 
 /** The confirmation after "Approve all ready": how many were approved and how many were left. */

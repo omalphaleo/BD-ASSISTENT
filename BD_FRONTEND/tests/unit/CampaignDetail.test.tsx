@@ -6,7 +6,7 @@
  * faked, so no request is sent; the refresh interval is shortened so the test stays fast. Every
  * row below is synthetic.
  */
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -20,6 +20,8 @@ const mocks = vi.hoisted(() => ({
   submit: vi.fn(),
   retry: vi.fn(),
   bulk: vi.fn(),
+  signOff: vi.fn(),
+  approveReady: vi.fn(),
 }));
 
 // Stands in for the Next.js router so "Review selected" can be asserted without navigating.
@@ -32,6 +34,7 @@ vi.mock("@/lib/campaigns/api", () => ({
   bulkApproveSequencesBulkApprovePost: mocks.bulk,
   retryCampaignCampaignsCampaignIdRetryPost: mocks.retry,
   approveDraftsCampaignsCampaignIdApproveDraftsPost: mocks.signOff,
+  approveReadyCampaignsCampaignIdApproveReadyPost: mocks.approveReady,
 }));
 // A short refresh interval keeps the polling test fast; everything else stays real.
 vi.mock("@/lib/campaigns/campaigns", async (importOriginal) => ({
@@ -94,7 +97,7 @@ describe("CampaignDetail", () => {
     mocks.leads.mockResolvedValue({ data: leadPage });
   });
 
-  it("lets an admin sign off the drafts with Approve all; the rep's Approve all ready waits for it", async () => {
+  it("lets an admin sign off the drafts with Approve all; the rep's Approve all waits for it", async () => {
     mocks.role.current = "admin";
     const awaiting = { ...campaign, status: "awaiting_review" };
     mocks.get.mockResolvedValue({ data: awaiting });
@@ -109,18 +112,23 @@ describe("CampaignDetail", () => {
 
     mocks.role.current = "rep";
     render(<CampaignDetail campaignId="c1" />);
-    expect(await screen.findByRole("button", { name: /Approve all ready/ })).toBeDisabled();
+    expect(await screen.findByRole("button", { name: "Approve all" })).toBeDisabled();
   });
 
-  it("enables the rep's Approve all ready once the admin signed off", async () => {
+  it("enables the rep's Approve all once the admin signed off, and it approves the ready leads", async () => {
     mocks.get.mockResolvedValue({
       data: { ...campaign, status: "awaiting_review", drafts_approved: true },
     });
-    mocks.leads.mockResolvedValue({ data: { ...leadPage, ready_count: 1 } });
+    mocks.approveReady.mockResolvedValue({ data: { approved_count: 1, skipped_count: 0 } });
+    const user = userEvent.setup();
     render(<CampaignDetail campaignId="c1" />);
 
-    expect(await screen.findByRole("button", { name: /Approve all ready/ })).toBeEnabled();
-    expect(screen.queryByRole("button", { name: "Approve all" })).not.toBeInTheDocument();
+    const approve = await screen.findByRole("button", { name: "Approve all" });
+    expect(approve).toBeEnabled();
+    await user.click(approve);
+
+    expect(mocks.approveReady).toHaveBeenCalledWith({ path: { campaign_id: "c1" } });
+    expect(await screen.findByText("Approved 1 lead.")).toBeInTheDocument();
   });
 
   it("hides Submit and Retry for an admin and a manager: only the rep submits", async () => {
@@ -145,7 +153,7 @@ describe("CampaignDetail", () => {
     expect(await screen.findByRole("heading", { name: "Q1 push" })).toBeInTheDocument();
     expect(screen.getByText("Draft")).toBeInTheDocument();
     expect(screen.getByText("Excluded: Opted out")).toBeInTheDocument();
-    expect(screen.getByText("Ready")).toBeInTheDocument();
+    expect(within(screen.getByRole("table", { name: "Leads of this campaign" })).getByText("Ready")).toBeInTheDocument();
     const links = screen.getAllByRole("link", { name: "Open" });
     expect(links).toHaveLength(1);
     expect(links[0]).toHaveAttribute("href", "/review/q1");
@@ -279,8 +287,8 @@ describe("CampaignDetail lead table: failed-check highlight and status filter", 
     const user = userEvent.setup();
     render(<CampaignDetail campaignId="c1" />);
     const filter = await screen.findByRole("combobox", { name: "Filter leads by sequence status" });
-    expect(screen.getByRole("button", { name: "Review selected" })).toBeInTheDocument();
-    expect(screen.getAllByRole("row")).toHaveLength(5); // header + 4 leads
+    expect(screen.getByRole("button", { name: "Approve all" })).toBeInTheDocument();
+    expect(within(screen.getByRole("table", { name: "Leads of this campaign" })).getAllByRole("row")).toHaveLength(5); // header + 4 leads
 
     await user.selectOptions(filter, screen.getByRole("option", { name: "Ready" }));
     expect(screen.getByText("Ada Clean")).toBeInTheDocument();
@@ -297,7 +305,7 @@ describe("CampaignDetail lead table: failed-check highlight and status filter", 
     expect(screen.queryByText("Ada Clean")).not.toBeInTheDocument();
 
     await user.selectOptions(filter, screen.getByRole("option", { name: "All sequences" }));
-    expect(screen.getAllByRole("row")).toHaveLength(5);
+    expect(within(screen.getByRole("table", { name: "Leads of this campaign" })).getAllByRole("row")).toHaveLength(5);
   });
 
   it("a filter with no matches keeps the table headers and shows one full-width message row", async () => {
@@ -309,30 +317,17 @@ describe("CampaignDetail lead table: failed-check highlight and status filter", 
 
     expect(screen.getByRole("columnheader", { name: "Name" })).toBeInTheDocument();
     const message = screen.getByText("No leads with this status on this page.");
-    expect(message.closest("td")).toHaveAttribute("colspan", "6"); // rep: checkbox + 5 columns
+    expect(message.closest("td")).toHaveAttribute("colspan", "5");
   });
 
-  it("Select all ready ticks Ready rows, warned ones too; Review selected opens review and never approves", async () => {
-    const user = userEvent.setup();
+  it("gives the rep one Approve all button and no checkboxes or Review selected", async () => {
+    mocks.get.mockResolvedValue({ data: { ...campaign, status: "awaiting_review" } });
     render(<CampaignDetail campaignId="c1" />);
     await screen.findByText("Ada Clean");
 
-    // Nothing ticked yet: Review selected is disabled.
-    expect(screen.getByRole("button", { name: "Review selected" })).toBeDisabled();
-
-    // Two Ready rows are tickable; the generating and needs-attention rows are not.
-    expect(screen.getAllByRole("checkbox")).toHaveLength(2);
-    expect(screen.queryByRole("checkbox", { name: "Select Cy Busy" })).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "Select all ready" }));
-    expect(screen.getByRole("checkbox", { name: "Select Ada Clean" })).toBeChecked();
-    expect(screen.getByRole("checkbox", { name: "Select Bob Warned" })).toBeChecked();
-
-    await user.click(screen.getByRole("checkbox", { name: "Select Bob Warned" }));
-    const review = screen.getByRole("button", { name: "Review selected" });
-    expect(review).toBeEnabled();
-    await user.click(review);
-    expect(mocks.push).toHaveBeenCalledWith("/review/q1");
-    expect(mocks.bulk).not.toHaveBeenCalled(); // nothing is approved from this page
+    expect(screen.getByRole("button", { name: "Approve all" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Review selected" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Select all ready" })).not.toBeInTheDocument();
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
   });
 });

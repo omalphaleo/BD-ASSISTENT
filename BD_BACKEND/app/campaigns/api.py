@@ -17,9 +17,8 @@ from sqlalchemy.orm import Session
 
 from app.campaigns import review, services
 from app.campaigns.attachments_api import router as attachments_router
-from app.campaigns.review_api import Approver, Engine
 from app.campaigns.review import DraftsNotSignedOffError, SignOffNotPossibleError
-from app.campaigns.review_api import NOT_SIGNED_OFF
+from app.campaigns.review_api import NOT_SIGNED_OFF, Approver, Engine
 from app.campaigns.review_schemas import ApproveReadyResponse
 from app.campaigns.schemas import (
     CampaignCreate,

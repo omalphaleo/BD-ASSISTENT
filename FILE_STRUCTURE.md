@@ -124,7 +124,7 @@ BD_FRONTEND/
 │       ├── nav-active.ts      # T-173: hides Import sub-tab entries from the menu, active-link rule
 │       ├── theme.ts           # T-173: light/dark helpers and the no-flash init script
 │       └── import/tabs.ts     # T-173: Import sub-tab list (Upload, Quarantine, Duplicates, Unassigned)
-│   (Execution monitor, T-314: app/(app)/campaigns/[campaignId]/monitor/page.tsx, components/monitor/{MonitorScreen,MonitorHeader,ProgressSummary,QueueTable,EditMessagePanel,ActivityLog}.tsx, tests/unit/{MonitorScreen.test.tsx,monitor-helpers.test.ts})
+│   (Execution monitor, T-314: app/(app)/campaigns/[campaignId]/monitor/page.tsx, components/monitor/{MonitorScreen,MonitorHeader,ProgressSummary,QueueTable,InspectEditor,ActivityLog}.tsx, tests/unit/{MonitorScreen.test.tsx,monitor-helpers.test.ts})
 │   (also T-173: components/ThemeToggle.tsx, components/import/ImportTabs.tsx, tests/unit/nav-active.test.ts)
 │   (T-213, Admin tabs: lib/admin/tabs.ts, components/admin/AdminTabs.tsx, app/(app)/admin/layout.tsx, tests/unit/admin-tabs.test.tsx; nav-active.ts also hides the six admin entries; app/(app)/users/page.tsx shows the tabs)
 │   (T-261, Dev testing: app/(app)/dev-testing/{layout,page}.tsx, dev-testing/test-recipients/page.tsx and dev-testing/test-clock/page.tsx (moved from app/(app)/admin/), lib/admin/dev-testing-tabs.ts, components/admin/DevTestingTabs.tsx; Admin tabs now list four screens)

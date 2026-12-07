@@ -9,7 +9,11 @@
  */
 import { type KeyboardEvent, useRef } from "react";
 
-import { assistEmailSequencesSequenceIdEmailsStepAiAssistPost } from "@/lib/review/api";
+import {
+  assistEmailSequencesSequenceIdEmailsStepAiAssistPost,
+  type EmailAiAssistRequest,
+  type EmailAiAssistResponse,
+} from "@/lib/review/api";
 import { describeEmailAiFailure, sectionLabel } from "@/lib/review/review";
 
 export type EmailChatMessage = Readonly<{
@@ -30,6 +34,19 @@ export type EmailChatState = Readonly<{
   undoSnapshot: Readonly<Record<string, string>> | null;
 }>;
 
+/** What an AI-assist call answers: the suggestions, or the failure's error and HTTP status. */
+export type AssistOutcome = Readonly<{
+  data?: EmailAiAssistResponse;
+  error?: unknown;
+  response?: Readonly<{ status: number }>;
+}>;
+
+/**
+ * Sends one AI-assist request for this email. The review screen leaves it out (the sequence
+ * endpoint is the default); the campaign monitor passes its own, which goes to the held message.
+ */
+export type AssistCall = (body: EmailAiAssistRequest) => Promise<AssistOutcome>;
+
 export function createInitialEmailChatState(): EmailChatState {
   return {
     targetField: "all",
@@ -41,17 +58,29 @@ export function createInitialEmailChatState(): EmailChatState {
   };
 }
 
-const QUICK_PROMPTS: readonly Readonly<{ label: string; prompt: string; subjectOnly?: boolean }>[] =
-  [
-    { label: "Shorter", prompt: "Make this more concise while keeping the core message." },
-    { label: "Warmer tone", prompt: "Make the tone warmer and more conversational." },
-    { label: "Clearer hook", prompt: "Make the opening hook sharper and more relevant." },
-    {
-      label: "Sharper subject",
-      prompt: "Write a shorter, more compelling subject line.",
-      subjectOnly: true,
-    },
-  ];
+const QUICK_PROMPTS: readonly Readonly<{
+  label: string;
+  prompt: string;
+  subjectOnly?: boolean;
+}>[] = [
+  {
+    label: "Shorter",
+    prompt: "Make this more concise while keeping the core message.",
+  },
+  {
+    label: "Warmer tone",
+    prompt: "Make the tone warmer and more conversational.",
+  },
+  {
+    label: "Clearer hook",
+    prompt: "Make the opening hook sharper and more relevant.",
+  },
+  {
+    label: "Sharper subject",
+    prompt: "Write a shorter, more compelling subject line.",
+    subjectOnly: true,
+  },
+];
 
 export default function EmailAiChat({
   sequenceId,
@@ -64,8 +93,11 @@ export default function EmailAiChat({
   onUpdateChat,
   onApplySections,
   onUndoSections,
+  assist,
 }: Readonly<{
-  sequenceId: string;
+  /** Needed only by the default (review screen) call; the monitor passes `assist` instead. */
+  sequenceId?: string;
+  assist?: AssistCall;
   step: number;
   stepTitle: string;
   sectionNames: readonly string[];
@@ -78,16 +110,21 @@ export default function EmailAiChat({
 }>) {
   const nextId = useRef(0);
   const activeScope =
-    chatState.targetField !== "all" && sectionNames.includes(chatState.targetField)
+    chatState.targetField !== "all" &&
+    sectionNames.includes(chatState.targetField)
       ? chatState.targetField
       : "all";
-  const targetFields = activeScope === "all" ? [...sectionNames] : [activeScope];
+  const targetFields =
+    activeScope === "all" ? [...sectionNames] : [activeScope];
   const scopeSummary =
-    activeScope === "all" ? `${stepTitle} · All fields` : `${stepTitle} · ${sectionLabel(activeScope)}`;
+    activeScope === "all"
+      ? `${stepTitle} · All fields`
+      : `${stepTitle} · ${sectionLabel(activeScope)}`;
 
   async function submitPrompt(overridePrompt?: string) {
     const instruction = (overridePrompt ?? chatState.prompt).trim();
-    if (!instruction || chatState.busy || disabled || targetFields.length === 0) return;
+    if (!instruction || chatState.busy || disabled || targetFields.length === 0)
+      return;
 
     const historyPayload = chatState.messages.slice(-10).map((turn) => ({
       role: turn.role,
@@ -104,19 +141,25 @@ export default function EmailAiChat({
       prompt: overridePrompt ? prev.prompt : "",
       busy: true,
       error: null,
-      messages: [...prev.messages, { id: userMsgId, role: "user", content: instruction }],
+      messages: [
+        ...prev.messages,
+        { id: userMsgId, role: "user", content: instruction },
+      ],
     }));
 
     try {
-      const result = await assistEmailSequencesSequenceIdEmailsStepAiAssistPost({
-        path: { sequence_id: sequenceId, step },
-        body: {
-          instruction,
-          target_fields: targetFields,
-          current_sections: scopedSections,
-          history: historyPayload,
-        },
-      });
+      const request: EmailAiAssistRequest = {
+        instruction,
+        target_fields: targetFields,
+        current_sections: scopedSections,
+        history: historyPayload,
+      };
+      const result: AssistOutcome = assist
+        ? await assist(request)
+        : await assistEmailSequencesSequenceIdEmailsStepAiAssistPost({
+            path: { sequence_id: sequenceId ?? "", step },
+            body: request,
+          });
 
       if (!result.data) {
         onUpdateChat((prev) => ({
@@ -127,7 +170,7 @@ export default function EmailAiChat({
         return;
       }
 
-      const suggested = result.data.suggested_sections;
+      const { reply, suggested_sections: suggested } = result.data;
       const updatedNames = Object.keys(suggested);
       const snapshot = Object.fromEntries(
         updatedNames.map((name) => [name, currentSections[name] ?? ""]),
@@ -145,7 +188,7 @@ export default function EmailAiChat({
           {
             id: assistantMsgId,
             role: "assistant",
-            content: result.data.reply,
+            content: reply,
             updatedFields: updatedNames,
           },
         ],
@@ -197,13 +240,19 @@ export default function EmailAiChat({
         )}
       </div>
 
-      <div className="review-ai-targets" role="group" aria-label={`Target field for ${stepTitle}`}>
+      <div
+        className="review-ai-targets"
+        role="group"
+        aria-label={`Target field for ${stepTitle}`}
+      >
         <button
           type="button"
           className={`ai-pill${activeScope === "all" ? " ai-pill-on" : ""}`}
           aria-pressed={activeScope === "all"}
           disabled={chatState.busy || disabled}
-          onClick={() => onUpdateChat((prev) => ({ ...prev, targetField: "all" }))}
+          onClick={() =>
+            onUpdateChat((prev) => ({ ...prev, targetField: "all" }))
+          }
         >
           All fields
         </button>
@@ -214,7 +263,9 @@ export default function EmailAiChat({
             className={`ai-pill${activeScope === name ? " ai-pill-on" : ""}`}
             aria-pressed={activeScope === name}
             disabled={chatState.busy || disabled}
-            onClick={() => onUpdateChat((prev) => ({ ...prev, targetField: name }))}
+            onClick={() =>
+              onUpdateChat((prev) => ({ ...prev, targetField: name }))
+            }
           >
             {sectionLabel(name)}
           </button>
@@ -243,7 +294,10 @@ export default function EmailAiChat({
       {chatState.messages.length > 0 && (
         <div className="review-ai-thread" aria-live="polite">
           {chatState.messages.map((msg) => (
-            <div key={msg.id} className={`review-ai-msg review-ai-msg-${msg.role}`}>
+            <div
+              key={msg.id}
+              className={`review-ai-msg review-ai-msg-${msg.role}`}
+            >
               <span className="review-ai-msg-role">
                 {msg.role === "user" ? "You" : "Assistant"}
               </span>
@@ -281,7 +335,9 @@ export default function EmailAiChat({
         <button
           type="button"
           className="button"
-          disabled={chatState.busy || disabled || chatState.prompt.trim() === ""}
+          disabled={
+            chatState.busy || disabled || chatState.prompt.trim() === ""
+          }
           onClick={() => void submitPrompt()}
         >
           {chatState.busy ? (

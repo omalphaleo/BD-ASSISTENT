@@ -9,7 +9,7 @@
  */
 import { useState } from "react";
 
-import EmailAiChat, { type EmailChatState } from "@/components/review/EmailAiChat";
+import EmailAiChat, { type AssistCall, type EmailChatState } from "@/components/review/EmailAiChat";
 import type { EmailDetail } from "@/lib/review/api";
 import {
   changedSections,
@@ -35,6 +35,8 @@ function sectionNames(sections: Readonly<Record<string, string>>): string[] {
 /** Renders one collapsible email item with preview, checks, edit form and scoped AI chat. */
 export default function EmailCard({
   sequenceId,
+  assist,
+  note,
   email,
   leadName,
   expanded,
@@ -45,7 +47,11 @@ export default function EmailCard({
   onSave,
   onUpdateChat,
 }: Readonly<{
-  sequenceId: string;
+  /** Needed only by the review screen's AI call; the monitor passes `assist` instead. */
+  sequenceId?: string;
+  assist?: AssistCall;
+  /** A line shown above the preview (for example when an email was sent). */
+  note?: string;
   email: EmailDetail;
   leadName: string;
   expanded: boolean;
@@ -105,6 +111,7 @@ export default function EmailCard({
 
       {expanded && (
         <div className="review-accordion-body">
+          {note && <p className="monitor-muted">{note}</p>}
           <div className="review-row-top" data-testid={`email-row-top-${email.step}`}>
             <div className="review-preview-box">
               {email.subject && (
@@ -201,6 +208,7 @@ export default function EmailCard({
 
               <EmailAiChat
                 sequenceId={sequenceId}
+                assist={assist}
                 step={email.step}
                 stepTitle={stepTitle}
                 sectionNames={names}

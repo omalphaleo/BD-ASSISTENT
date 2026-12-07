@@ -12,7 +12,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import ActivityLog from "@/components/monitor/ActivityLog";
-import EditMessagePanel from "@/components/monitor/EditMessagePanel";
+import InspectEditor from "@/components/monitor/InspectEditor";
 import MonitorHeader from "@/components/monitor/MonitorHeader";
 import ProgressSummary from "@/components/monitor/ProgressSummary";
 import QueueTable from "@/components/monitor/QueueTable";
@@ -72,13 +72,12 @@ export default function MonitorScreen({
       )}
       <ProgressSummary counts={monitor.counts} />
       {openMessageId && (
-        <EditMessagePanel
+        <InspectEditor
           key={openMessageId}
           campaignId={campaignId}
           messageId={openMessageId}
           onClose={() => setOpenMessageId(null)}
           onSaved={() => {
-            setOpenMessageId(null);
             state.setNotice({
               kind: "success",
               text: "Saved. The campaign now waits for an admin to approve the changes.",

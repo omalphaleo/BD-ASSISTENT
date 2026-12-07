@@ -96,6 +96,10 @@ class CampaignStateError(Exception):
     """The campaign is not in the state this action needs (for example start on a draft)."""
 
 
+class DraftsNotApprovedError(Exception):
+    """Start or resume refused: no admin sign-off of the drafts and attachments (T-218)."""
+
+
 class ApprovalPendingError(CampaignStateError):
     """Resume refused: unsent emails were edited and no admin has approved the changes yet."""
 

@@ -37,7 +37,7 @@ def app(db_session: Session) -> Iterator[FastAPI]:
         yield db_session
 
     real_app.dependency_overrides[get_session] = session_override
-    real_app.dependency_overrides[get_monitor_engine] = FakeDraftingEngine
+    real_app.dependency_overrides[get_monitor_engine] = lambda: FakeDraftingEngine()
     yield real_app
     real_app.dependency_overrides.clear()
 
@@ -87,6 +87,7 @@ def test_inspect_returns_the_whole_sequence_with_step_states(
     # One email already went out: it must be read-only and carry its sent time.
     sent = db_session.get(OutreachMessage, _step(view, 1)["message_id"])
     sent.status = OutreachMessageStatus.SENT
+    sent.scheduled_for = now()
     sent.sent_at = now()
     db_session.flush()
     first = _step(_inspect(client, campaign, db_session), 1)
@@ -132,7 +133,9 @@ def test_a_sent_step_cannot_be_edited(db_session: Session, app: FastAPI) -> None
     """A sent email is history: the edit is refused with 409 and the campaign is unchanged."""
     campaign, client = _paused(db_session, app)
     step1 = _step(_inspect(client, campaign, db_session), 1)
-    db_session.get(OutreachMessage, step1["message_id"]).status = OutreachMessageStatus.SENT
+    pretend_sent = db_session.get(OutreachMessage, step1["message_id"])
+    pretend_sent.status = OutreachMessageStatus.SENT
+    pretend_sent.scheduled_for = pretend_sent.sent_at = now()
     db_session.flush()
     response = client.patch(
         f"/campaigns/{campaign.id}/messages/{step1['message_id']}/sections",

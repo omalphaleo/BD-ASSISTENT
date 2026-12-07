@@ -28,6 +28,9 @@ vi.mock("@/lib/monitor/api", () => ({
   resumeCampaignCampaignsCampaignIdResumePost: mocks.resume,
   approveChangesCampaignsCampaignIdApproveChangesPost: mocks.approve,
   getMessageCampaignsCampaignIdMessagesMessageIdGet: vi.fn(),
+  inspectMessageCampaignsCampaignIdMessagesMessageIdInspectGet: vi.fn(),
+  editMessageSectionsCampaignsCampaignIdMessagesMessageIdSectionsPatch: vi.fn(),
+  assistMessageCampaignsCampaignIdMessagesMessageIdAiAssistPost: vi.fn(),
   editMessageCampaignsCampaignIdMessagesMessageIdPatch: vi.fn(),
 }));
 

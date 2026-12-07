@@ -12,6 +12,7 @@ allow exactly one edge from campaigns into ai.engine.
 
 import logging
 
+from app.ai.adapter import AiInvalidOutputError, AiUnavailableError
 from app.ai.contracts import DraftingEngine
 from app.ai.engine import AiDraftingEngine
 from app.campaigns.sample_engine import SampleDraftingEngine
@@ -43,3 +44,12 @@ def get_drafting_engine() -> DraftingEngine:
         logger.warning("drafting_with_sample_engine reason=no_api_key")
         return SampleDraftingEngine(real)
     return real
+
+
+# Re-exported so outreach reaches the AI seam through campaigns, never app.ai directly.
+__all__ = [
+    "AiInvalidOutputError",
+    "AiUnavailableError",
+    "DraftingEngine",
+    "get_drafting_engine",
+]

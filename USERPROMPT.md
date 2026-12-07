@@ -5014,3 +5014,57 @@ Status: Needs input
 
 Summary: Campaign detail "Approve" bulk button replaced by "Review selected" (opens first ticked email, no approval); Ready rows with only warnings stay Ready and selectable; per-email Approve unchanged. Test updated; tsc clean; vitest could not run (host Node 22.13.1 breaks undici, container has no dev deps). Server bulk-approve endpoints and the Review queue bulk confirm flow are unchanged.
 Status update: Needs input (2026-12-07)
+
+## T-329: Rep sees Approve all (not Review selected) on the campaign detail page (2026-12-07)
+
+Prompt: "[Image #10] there should be approve all not review selected like admin why you put review selected review only for need attention not for ready and for this thing no need to give a button give button only for approve?"
+
+Status: Completed
+
+Summary: On the campaign detail page the rep now has one "Approve all" button (awaiting review; enabled once the admin signed off the drafts and a lead is Ready), calling the existing approve-ready route; Select all ready, Review selected and the checkbox column are removed. Leads needing attention are still opened one by one with Open. Tests updated; tsc, eslint clean.
+Status update: Completed (2026-12-07)
+
+## T-330: Needs attention badge for a Ready lead with a non-blocking warning (2026-12-07)
+
+Prompt: "In the Leads table, Raja A's row is highlighted in red/orange for a non-blocking warning, but the status badge still says Ready. Even though it's a non-blocking warning, the status badge should show Needs Attention instead of Ready (while still remaining eligible for Approve all)."
+
+Status: Completed
+
+Summary: A Ready lead with a non-blocking warning now shows an orange "Needs attention" badge (sequence status stays Ready). Bulk "Approve all" now approves warned sequences too and skips only failed ones (D-091 refined in Q-A.md). Also repaired merge damage: review.py (edit_unsent_step/_apply_edit), missing DraftsNotApprovedError, AI seam imports via campaigns.wiring. Backend 2946 passed; frontend campaign tests pass.
+Status update: Completed (2026-12-07)
+
+## T-331: Inspect/Edit email in the monitor matches Draft Review (2026-12-07)
+
+Prompt: "[Image #11] where is it ?" (the Inspect panel still showed the plain subject/body box; the Draft-Review-style editor with step tabs, AI assist and helpers was requested in T-328)
+
+Status: Completed
+
+Summary: The monitor Inspect panel is now the Draft Review editor: step tabs with badges, lead name/email/company, editable AI sections with live checks, AI assistant per step, sent steps read-only with sent time; saving flags the campaign for admin approval. Knowledge DB snippet/link/attachment inserts not built (Draft Review has none). Monitor frontend tests pass; tsc and eslint clean.
+Status update: Completed (2026-12-07)
+
+## T-332: Campaign running but the first email is not sent after its time (2026-12-07)
+
+Prompt: "[Image #12] now 2:00 still email is not sent"
+
+Status: Completed
+
+Summary: The first email never went out because the 25-30 s send-gap check counted follow-ups already recorded days ahead (earlier test sends) as the latest send, so every new email was pushed past the 60 s horizon and left unscheduled. throttle.next_gap_slot now ignores sends later than the horizon; regression test added. After rebuilding api and worker the worker sent the queued emails.
+Status update: Completed (2026-12-07)
+
+## T-333: Monitor shows Sending for the email going out, Queued only for waiting ones (2026-12-07)
+
+Prompt: "whichever mail is going for send it shows sending not queued only queued show for them which is waiting to execute or sent  previous mail."
+
+Status: Completed
+
+Summary: Queue rows now read Sending only for the email going out (a due scheduled email, or the single earliest due planned one when none is sending); waiting emails stay Queued and delivered ones Sent. New displayStatuses() in lib/monitor/monitor.ts used by QueueTable and the fast-refresh check; tests added, tsc and eslint clean.
+Status update: Completed (2026-12-07)
+
+## T-334: Sending status not visible; header says first email while one was already sent (2026-12-07)
+
+Prompt: "[Image #13] where it show ?"
+
+Status: Completed
+
+Summary: Queued rows within 2 minutes of sending now show a live "sends in Ns" countdown next to the Queued badge (server clock); at zero the row reads Sending, then Sent. Header text "Starting sending window" was correct in the screenshot (the campaign had been resumed, so the second email was in its own 25-30 s warm-up). New queueCountdown() with tests; tsc and eslint clean.
+Status update: Completed (2026-12-07)

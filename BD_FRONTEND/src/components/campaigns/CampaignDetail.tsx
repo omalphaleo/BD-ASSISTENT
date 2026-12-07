@@ -5,7 +5,6 @@
  * sending tables, and leads card (task M4-B2, M5-A8).
  */
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import AttachmentsPanel from "@/components/campaigns/AttachmentsPanel";
@@ -14,11 +13,14 @@ import EstimateCard from "@/components/campaigns/operation/EstimateCard";
 import OperationPanel from "@/components/campaigns/operation/OperationPanel";
 import { useCurrentUser } from "@/lib/auth-context";
 import {
+  approveDraftsCampaignsCampaignIdApproveDraftsPost,
+  approveReadyCampaignsCampaignIdApproveReadyPost,
   retryCampaignCampaignsCampaignIdRetryPost,
   submitCampaignCampaignsCampaignIdSubmitPost,
 } from "@/lib/campaigns/api";
 import {
   campaignStatusBadgeClass,
+  describeApproveReady,
   describeCampaignFailure,
   hasUnfinishedLead,
   filterLeadsByStatus,
@@ -57,9 +59,41 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState(false);
   const [statusFilter, setStatusFilter] = useState<LeadStatusFilter>("all");
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
-  const router = useRouter();
+  const [showAttachments, setShowAttachments] = useState(false);
   const op = useCampaignOperation({ campaignId, onChanged: reload });
+
+  /**
+   * "Approve all": an admin signs off the drafts, a rep approves every Ready lead. The server
+   * decides what is approved (a lead with warnings stays Ready for one-by-one review, D-091).
+   */
+  async function approveAllReady() {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const path = { campaign_id: campaignId };
+      const result = isAdmin
+        ? await approveDraftsCampaignsCampaignIdApproveDraftsPost({ path })
+        : await approveReadyCampaignsCampaignIdApproveReadyPost({ path });
+      if (result.data) {
+        setNotice({
+          kind: "success",
+          text:
+            "approved_count" in result.data
+              ? describeApproveReady(result.data)
+              : "Drafts approved. The rep can now approve the campaign.",
+        });
+        reload();
+      } else {
+        setNotice({
+          kind: "error",
+          text: describeCampaignFailure(result.response?.status, result.error),
+        });
+      }
+    } catch {
+      setNotice({ kind: "error", text: describeCampaignFailure(undefined) });
+    }
+    setBusy(false);
+  }
 
   async function act(
     call: typeof submitCampaignCampaignsCampaignIdSubmitPost,
@@ -84,20 +118,6 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
     setBusy(false);
   }
 
-  /**
-   * Opens the first ticked email for review. Nothing is approved here: an email becomes Approved
-   * only when the rep reads that email and clicks Approve on its own review page.
-   */
-  function reviewSelected(ids: readonly string[]) {
-    if (ids.length > 0) router.push(`/review/${ids[0]}`);
-  }
-
-  function toggleSelected(sequenceId: string) {
-    const next = new Set(selected);
-    if (!next.delete(sequenceId)) next.add(sequenceId);
-    setSelected(next);
-  }
-
   if (loading) return <p aria-live="polite">Loading…</p>;
   if (!campaign) {
     return (
@@ -109,10 +129,8 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
 
   const items = leads?.items ?? [];
   const visibleItems = filterLeadsByStatus(items, statusFilter);
-  // Only Ready rows can be ticked; ids that stopped being Ready after a reload drop out here.
-  const readyIds = selectableReadyIds(visibleItems);
-  const chosenIds = readyIds.filter((id) => selected.has(id));
-  const allReadyChosen = readyIds.length > 0 && chosenIds.length === readyIds.length;
+  // "Approve all" covers every Ready lead of the campaign, whatever the filter shows.
+  const readyCount = selectableReadyIds(items).length;
   const total = leads?.total ?? 0;
   const unfinished = hasUnfinishedLead(items);
   const showPanel = PANEL_STATUSES.includes(campaign.status);
@@ -305,6 +323,27 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
             <span className="campaign-card-meta">
               {total} lead{total === 1 ? "" : "s"}
             </span>
+            {/* Admins and reps attach files here; managers only see the list (T-218). */}
+            <button
+              className="icon-button"
+              type="button"
+              aria-label="Attachments"
+              aria-expanded={showAttachments}
+              title="Attachments"
+              onClick={() => setShowAttachments((open) => !open)}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M21.4 11.1 12.2 20.3a5.5 5.5 0 0 1-7.8-7.8l9.2-9.2a3.7 3.7 0 0 1 5.2 5.2l-9.2 9.2a1.8 1.8 0 0 1-2.6-2.6l8.5-8.5" />
+              </svg>
+            </button>
             <select
               className="campaign-status-filter"
               aria-label="Filter leads by sequence status"
@@ -317,24 +356,21 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
                 </option>
               ))}
             </select>
-            {isRep && (
-              <button
-                className="button button-secondary"
-                type="button"
-                disabled={actionsBusy || readyIds.length === 0}
-                onClick={() => setSelected(allReadyChosen ? new Set() : new Set(readyIds))}
-              >
-                {allReadyChosen ? "Clear selection" : "Select all ready"}
-              </button>
-            )}
-            {isRep && (
+            {/* The rep approves every Ready lead at once, after the admin signed off the drafts.
+                Leads that need attention are opened one by one with their Open link. */}
+            {isRep && campaign.status === "awaiting_review" && (
               <button
                 className="button campaign-approve-button"
                 type="button"
-                disabled={actionsBusy || chosenIds.length === 0}
-                onClick={() => reviewSelected(chosenIds)}
+                disabled={actionsBusy || readyCount === 0 || !campaign.drafts_approved}
+                title={
+                  campaign.drafts_approved
+                    ? undefined
+                    : "An admin must approve the drafts first."
+                }
+                onClick={() => void approveAllReady()}
               >
-                Review selected
+                Approve all
               </button>
             )}
             {isAdmin && campaign.status === "awaiting_review" && (
@@ -359,11 +395,6 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
               <caption className="visually-hidden">Leads of this campaign</caption>
               <thead>
                 <tr>
-                  {isRep && (
-                    <th scope="col" className="campaign-check-cell">
-                      <span className="visually-hidden">Select</span>
-                    </th>
-                  )}
                   <th scope="col">Name</th>
                   <th scope="col">Title</th>
                   <th scope="col">Company</th>
@@ -377,7 +408,7 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
                   <tr>
                     <td
                       className="campaign-empty-note campaign-empty-cell"
-                      colSpan={isRep ? 6 : 5}
+                      colSpan={5}
                     >
                       No leads with this status on this page.
                     </td>
@@ -388,19 +419,6 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
                     key={lead.person_id}
                     className={leadNeedsAttention(lead) ? "campaign-row-attention" : undefined}
                   >
-                    {isRep && (
-                      <td className="campaign-check-cell">
-                        {lead.sequence_status === "ready" && lead.sequence_id ? (
-                          <input
-                            type="checkbox"
-                            aria-label={`Select ${lead.name}`}
-                            checked={selected.has(lead.sequence_id)}
-                            disabled={actionsBusy}
-                            onChange={() => toggleSelected(lead.sequence_id as string)}
-                          />
-                        ) : null}
-                      </td>
-                    )}
                     <td className="campaign-cell-primary">{lead.name}</td>
                     <td>{lead.title ?? "—"}</td>
                     <td>{lead.company_name ?? "—"}</td>

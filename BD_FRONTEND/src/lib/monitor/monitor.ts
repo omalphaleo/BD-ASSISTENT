@@ -89,14 +89,63 @@ export function displayStatus(row: StatusRow, serverNowMs: number): string {
   return !Number.isNaN(due) && due <= serverNowMs ? "sending" : row.status;
 }
 
+/**
+ * The status to show for every row of a queue page, in the same order.
+ *
+ * "Sending" is the email going out now; "Queued" is one still waiting its turn; "Sent" is one
+ * already delivered. A scheduled email whose time has come is sending (see `displayStatus`). When
+ * none is in that state but the campaign is running, the earliest due "planned" email is the one
+ * about to be handed to the sender (the scheduler picks it up within a minute), so it reads
+ * sending too. Only one planned email is promoted: the sender takes one at a time, the rest wait.
+ */
+export function displayStatuses(
+  rows: ReadonlyArray<StatusRow>,
+  serverNowMs: number,
+): string[] {
+  const shown = rows.map((row) => displayStatus(row, serverNowMs));
+  if (shown.includes("sending")) return shown;
+  let next = -1;
+  let nextDue = Number.POSITIVE_INFINITY;
+  rows.forEach((row, index) => {
+    const due = row.when ? Date.parse(row.when) : Number.NaN;
+    if (row.status === "planned" && due <= serverNowMs && due < nextDue) {
+      next = index;
+      nextDue = due;
+    }
+  });
+  if (next >= 0) shown[next] = "sending";
+  return shown;
+}
+
+/** Only emails due within this window show a countdown; a follow-up days away shows none. */
+export const COUNTDOWN_WINDOW_SECONDS = 120;
+
+/**
+ * Whole seconds until a still-queued email goes out, or null when it shows no countdown.
+ *
+ * `shownStatus` is the row's displayed status: only "planned" and "scheduled" (Queued) rows count
+ * down; when the time comes the row reads Sending instead (see `displayStatuses`). The clock is
+ * the server's (`serverNowMs`), so a wrong browser clock cannot change it.
+ */
+export function queueCountdown(
+  row: StatusRow,
+  shownStatus: string,
+  serverNowMs: number,
+): number | null {
+  if (shownStatus !== "planned" && shownStatus !== "scheduled") return null;
+  const due = row.when ? Date.parse(row.when) : Number.NaN;
+  if (Number.isNaN(due)) return null;
+  const seconds = Math.ceil((due - serverNowMs) / 1000);
+  return seconds > 0 && seconds <= COUNTDOWN_WINDOW_SECONDS ? seconds : null;
+}
+
 /** True when some row is being sent or about to be, so the screen should refresh faster. */
 export function hasSendingRows(
   rows: ReadonlyArray<StatusRow>,
   serverNowMs: number,
 ): boolean {
-  return rows.some(
-    (row) =>
-      displayStatus(row, serverNowMs + SENDING_LOOKAHEAD_MS) === "sending",
+  return displayStatuses(rows, serverNowMs + SENDING_LOOKAHEAD_MS).includes(
+    "sending",
   );
 }
 
@@ -121,6 +170,28 @@ export function messageBadgeClass(status: string): string {
     default:
       return "badge";
   }
+}
+
+/**
+ * The badge on a step tab of the inspect editor: Sent, Paused, Ready or Needs attention.
+ *
+ * A held (paused) email whose checks warned or failed reads "Needs attention"; a queued email
+ * that is waiting its turn reads "Ready". `checkStatus` is the email's worst check result.
+ * Display only; the server decides what can be edited or sent.
+ */
+export function stepBadge(
+  status: string | null,
+  checkStatus: string,
+): Readonly<{ label: string; className: string }> {
+  if (status === "sent") return { label: "Sent", className: "badge badge-ok" };
+  if (checkStatus === "failed" || checkStatus === "warning")
+    return { label: "Needs attention", className: "badge badge-warn" };
+  if (status === "held")
+    return { label: "Paused", className: "badge badge-warn" };
+  if (status === "failed")
+    return { label: "Failed", className: "badge badge-danger" };
+  if (status === null) return { label: "Not queued", className: "badge" };
+  return { label: "Ready", className: "badge badge-info" };
 }
 
 /** Readable names of the audit actions in the activity log. */
@@ -193,6 +264,8 @@ export function describeMonitorFailure(
   switch (body.code) {
     case "approval_pending":
       return "An admin must approve the changes before the campaign can resume.";
+    case "section_not_editable":
+      return "Only the AI-written parts of an email can be edited.";
     case "message_not_editable":
       return "Only an unsent, paused email can be edited.";
     case "campaign_state":

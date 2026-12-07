@@ -60,7 +60,9 @@ class BulkSkipReason(enum.StrEnum):
 
     NOT_FOUND = "not_found"  # missing, or another rep's
     NOT_READY = "not_ready"  # still generating, needs attention, approved or rejected
-    HAS_WARNINGS_OR_FAILURES = "has_warnings_or_failures"  # also when the re-check found one
+    HAS_WARNINGS_OR_FAILURES = (
+        "has_warnings_or_failures"  # a failed check (T-330), also on the re-check
+    )
     AWAITING_ADMIN_APPROVAL = "awaiting_admin_approval"  # the admin has not signed off (T-211)
 
 
