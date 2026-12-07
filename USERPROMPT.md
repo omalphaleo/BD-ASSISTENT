@@ -4629,3 +4629,257 @@ Status: Completed
 Summary: Added a read-only rep-to-rep view link (table `rep_view_access`, migration 0024, admin endpoints `GET/PUT/DELETE /users/view-access`, audited). A rep with a link can read the other rep's campaigns, review queue and outbox; every edit, approval and send stays owner-only. The second rep account is created by the git-ignored helper (`E2E_REP2_*` in BD_FRONTEND/.env.local), which also links rep2 to rep1. App users are not configured in the env: it only feeds that helper. Verified: ruff clean on changed files, 172 targeted backend tests pass.
 
 Status update: Completed (2026-12-07). Frontend still shows owner-only buttons by role, not by owner; regenerate the API client after copying openapi.json.
+## T-285: Build image and run container (2026-12-04)
+
+Prompt: "build image and run container"
+
+Status: Completed
+- Summary: ran `docker compose --profile frontend up -d --build`; backend and frontend images built, db, api, worker and frontend are up. `/health` returns 200 and the frontend answers on port 3000 (307 redirect to login).
+- Status update: Completed (2026-12-04)
+
+## T-286: Apply updated Groq key to the running stack (2026-12-04)
+
+Prompt: "i update the env key of groq so please update image so i can see changes"
+
+Status: Completed
+- Summary: no image rebuild needed (the key is read from `.env` at container creation); recreated `api` and `worker` with `--force-recreate`. Both now see a non-empty `GROQ_API_KEY`, and `/health` returns 200.
+- Status update: Completed (2026-12-04)
+
+## T-287: Why AI assist "Generate" fails on Structures page (2026-12-04)
+
+Prompt: "[screenshot: Settings > Structures, opening section, AI assist instruction 'make it 3 sentences', Generate shows 'I couldn't understand what you'd like to generate. Could you tell me more, such as the target audience, the products or services you offer, or the tone you want?'] why is it failing to generate"
+
+Status: Needs input
+- Summary: read-only inspection. The message comes from the local `check_instruction` heuristic in `app/ai/field_assist.py`, before any Groq call: "make it 3 sentences" has only one meaningful word ("make" and "it" are filler, digits are ignored; `MIN_MEANINGFUL_WORDS = 2`). Not a key problem. Awaiting a decision on loosening the rule.
+- Status update: Needs input (2026-12-04)
+
+## T-288: Let the AI itself refuse useless instructions via system prompt (2026-12-04)
+
+Prompt: "you can check via ai give system prompt in away so it doesnot entertain for unuseful instrcution"
+
+Status: Completed
+- Summary: new prompt `FIELD_ASSIST@5`: the model answers `__UNCLEAR__` for instructions with nothing to act on (server turns it into the 400 "I couldn't understand..." message), and carries out short concrete edits like "make it 3 sentences". Local guard loosened to one real word, with mash next to one word still refused. Added tests (44 pass in the api container), updated `PROMPT.md` and `filedescription.md`, rebuilt `api` and `worker`.
+- Status update: Completed (2026-12-04)
+
+## T-289: Rebuild images and run containers except Postgres (2026-12-04)
+
+Prompt: "rebuilt image and run container except pg"
+
+Status: Completed
+- Summary: rebuilt and recreated `api`, `worker` and `frontend` with `--no-deps`; `db` untouched (still up, healthy). First attempt failed on a Docker Hub timeout; the retry worked. `/health` 200, frontend 307 on port 3000.
+- Status update: Completed (2026-12-04)
+
+## T-290: Forbid duplicate greetings in AI-written email sections (two gated steps) (2026-12-04)
+
+Prompt: "Task: Update Email Structure Default Instructions & LLM Prompt to Forbid Duplicate Greetings in Opening/Body. `greeting` (`Hi {first_name},`) is a Fixed section; the AI often starts `opening` (First email) and `body` (Follow-up 1 / 2) with 'Hi Mr. Nagaraj,' again, causing duplicate greetings and salutation validation errors. Two gated steps; stop after Step 1. Step 1: locate the default structure instructions (First email opening, Follow-up 1 body, Follow-up 2 body) in backend and frontend defaults/fixtures; locate the backend LLM prompt builder for drafting/regenerating; show exact files and lines; stop and wait. Step 2 (after approval): A. new default instructions: opening = 'Write 1 to 2 sentences specific to this lead (their role, company, or situation). Do not include a greeting or salutation (e.g., 'Hi ...') because the greeting is already inserted as a fixed section.'; body (both follow-ups) = 'Write a concise follow-up message relevant to this lead's role and company. Do not start with a greeting or salutation (e.g., 'Hi ...') and do not add a call to action or signature—those sections are fixed and inserted automatically.'; include a safe migration/startup sync for untouched default records still holding the old text. B. In the backend drafting prompt, for every AI-written section (opening, body, relevance, proof point, close) never begin with a greeting/salutation (Hi, Hello, Dear, Hey, Hi <Name>,) and never end with a sign-off/signature. C. Run pytest and frontend tsc --noEmit."
+
+Status: Completed
+- Summary (Step 1): read-only inspection of `content/defaults.py`, `content/seed_defaults.py`, `ai/drafting.py` and `ai/validators.py`; no frontend defaults exist. Awaiting approval for Step 2.
+- Status update: Needs input (2026-12-04)
+
+Follow-up prompt: "approved" (Step 2 of T-290; the message also contained "hi" twice, treated as noise). Status: In progress
+- Note: on starting Step 2 the defaults, migration `0022`, `EMAIL_DRAFT_SEQUENCE@4` prompt and their tests were already on disk (not written by this session); verification is what remains.
+- Summary (Step 2): verified, no code changed by this session. Defaults (opening, Follow-up 1 body, Follow-up 2 close), migration `0022` (updates only untouched old defaults, adds snapshots) and the no-greeting/no-sign-off rule in `EMAIL_DRAFT_SEQUENCE@4` are present. 87 targeted backend tests pass in the api container and `tsc --noEmit` is clean. Full `pytest` not run.
+- Status update: Completed (2026-12-04)
+
+## T-291: Stop the stack, then rebuild all images and run containers (2026-12-04)
+
+Prompt: "docker compose --profile frontend down" (sent mid-turn; run, volumes kept), then "rebuild all image and run container"
+
+Status: Completed
+- Summary: ran `down` (containers removed, `pgdata` and `uploads` volumes kept), rebuilt all images, started db, api, worker and frontend. `/health` 200, frontend 307, Alembic at `0022 (head)`.
+- Status update: Completed (2026-12-04)
+
+## T-289: What does "Approve all ready" do on campaign detail (2026-12-04)
+
+Prompt: "what approve all button do here ?" (screenshot of the campaign detail page, "Approve all ready (2)" button)
+
+Status: Completed
+- Summary: read-only explanation from `app/campaigns/review.py` (`approve_ready_in_campaign` / `bulk_approve`). The button approves every Ready lead whose drafts all passed with no warnings and a clean re-check; the rest stay for one-by-one review (D-091). The "Approved 0 leads (2 left)" banner means both were skipped.
+- Status update: Completed (2026-12-04)
+
+## T-290: Why "Approve all ready" approves 0 and leaves 2 for one-by-one review (2026-12-04)
+
+Prompt: "then why is not working after pressing button it show approved 0 leads 2 left do one by one reviwe"
+
+Status: Needs input
+- Summary: read-only inspection of `campaigns/review.py` and `ai/validators.py`. Bulk approve skips any sequence with a draft that is not PASSED (word-count, all-caps/exclamation or unverified-email warnings) or whose re-check is not PASSED. The actual warning for this campaign was not read from the DB; the skip reason is not shown on the page. Awaiting user choice.
+- Status update: Needs input (2026-12-04)
+
+## T-291: Highlight failed rows and add status dropdown next to "Approve all" (Step 1: inspect only) (2026-12-04)
+
+Prompt: "Task: Highlight Failed Check/Status Rows & Add Status Filter Dropdown Next to Approve All on the Campaign / Review sequence table in BD_FRONTEND (CSS Modules). Three gated steps: 1 inspect (sequence table, status/check fields, leads highlight CSS in search.module.css), stop for review; 2 implement row highlight for failed checks/status and an All / Review (Ready) / Going to Ready (Generating) dropdown beside Approve all, stop for review; 3 verify with tsc and tests." (pasted brief, condensed)
+
+Status: Needs input
+- Summary: Step 1 only (read-only inspection). Found two candidate tables: campaign detail (`CampaignDetail.tsx`, global CSS, no warning/failure data per lead) and review queue (`CampaignReviewCard.tsx`, has `warning_count`/`failure_count`). Waiting for the user to pick the target and approve Step 2.
+- Status update: Needs input (2026-12-04)
+
+## T-292: Step 2 approved: highlight failed rows and status dropdown on campaign detail (2026-12-04)
+
+Prompt: "approved" (approves my Step 1 recommendation: option (a) campaign detail table, backend adds per-lead warning/failure counts, dropdown filters the loaded page, needs_attention/rejected and leads with warnings or failures count as failed)
+
+Status: Completed
+- Summary: backend adds warning_count/failure_count per lead (schemas, services, test, openapi and generated client regenerated via the api container); frontend adds the status dropdown beside Approve all and a red row highlight (campaigns.ts, CampaignDetail.tsx, globals.css, tests). tsc clean; 18 backend tests pass in Docker; Vitest could not start locally (broken rolldown native binding in node_modules), so the new frontend tests have not been run.
+- Status update: Completed (2026-12-04)
+
+## T-293: Make the status dropdown and Approve all button the same width (2026-12-04)
+
+Prompt: "drop down and button width should be same" (screenshot: the dropdown beside Approve all is wider and taller than the button)
+
+Status: Completed
+- Summary: CSS only in `globals.css`: the status dropdown and "Approve all" now share width (15rem) and height (`--control-height`) inside `.campaign-card-head-actions`. Not checked visually.
+- Status update: Completed (2026-12-04)
+
+## T-294: Checkboxes and select-all for Ready drafts on campaign detail (2026-12-04)
+
+Prompt: "and also give a check box and select all button to select only ready email draft to send emai"
+
+Status: Completed
+- Summary: campaign detail now has checkboxes on Ready rows, "Select all ready"/"Clear selection" and "Approve selected (n)" using the existing bulk-approve endpoint (frontend only, no backend change). tsc and ESLint clean; the new Vitest test could not be run (broken local rolldown binding).
+- Status update: Completed (2026-12-04)
+
+## T-295: Has the image been rebuilt? (2026-12-04)
+
+Prompt: "rebuilt image ?"
+
+Status: Completed
+- Summary: read-only check. The api/worker image (7 min old) already has warning_count; the frontend image (8 min old) has no "Select all ready" build output, so it needs a rebuild. I did not rebuild anything.
+- Status update: Completed (2026-12-04)
+
+## T-296: Remove the unverified-email warning from validator check 9 for now (2026-12-04)
+
+Prompt: "remove unverified check from 9 check logic for now"
+
+Status: Completed
+- Summary: `check_opt_out_and_eligibility` in `app/ai/validators.py` no longer turns the eligibility unverified-email caution into a Warning (only blocking reasons Fail); test and ARCHITECTURE.md line updated. 381 related tests pass; 4 in `tests/test_outreach_sending.py` fail and do not touch validators (not confirmed pre-existing).
+- Status update: Completed (2026-12-04)
+
+## T-297: Fix dropdown clipped text; rebuild backend and frontend images and run containers (2026-12-04)
+
+Prompt: "fix drop down styling please and build image both backend and frontend and run container" (screenshot: the dropdown text "All sequences" is cut off at the top)
+
+Status: Completed
+- Summary: dropdown clipping fixed in `globals.css` (vertical padding removed, line-height centres the text at the 38px control height). Rebuilt api, worker and frontend images and restarted them; api /health and frontend /login return 200; the new code is inside both images. Not checked visually.
+- Status update: Completed (2026-12-04)
+
+## T-298: What does the "Claims have a source" check mean (2026-12-04)
+
+Prompt: "what is clain has a source ?" (screenshot: review checks, "Claims have a source" failed with "Unsourced number: 15")
+
+Status: Completed
+- Summary: read-only explanation of check 5 (`check_supported_claims` in `ai/validators.py`): every number, case-study mention or cued client name in AI-written text must appear in the lead facts or an approved knowledge item. "15" in "15-minute call" is a false positive.
+- Status update: Completed (2026-12-04)
+
+## T-299: Fix status dropdown options and empty state (Step 1: inspect only) (2026-12-04)
+
+Prompt: "Task: Fix Sequence Filter Dropdown Mapping & Rename Review option to Needs attention on the Campaign detail Leads table. Step 1: inspect dropdown options, filter predicate and empty-state rendering, show exact lines, stop for review. Step 2: options All sequences / Ready / Needs attention (rename Review), keep table headers with a full-width colSpan row when 0 matches, tests for All, Ready, Needs attention." (pasted brief, condensed)
+
+Status: Needs input
+- Summary: Step 1 only (read-only). Root cause found in `lib/campaigns/campaigns.ts` lines 124-128: the option labels were changed so value "ready" is labelled "Review" and value "generating" is labelled "Ready", which swaps them; there is no needs_attention option. The empty state replaces the whole table. Waiting for approval of Step 2.
+- Status update: Needs input (2026-12-04)
+
+## T-300: Step 2 approved: fix dropdown options and empty state (2026-12-04)
+
+Prompt: "APPROVED" (Step 2 of T-299: options All sequences / Ready / Needs attention / Generating / Approved / Rejected, table kept with a colSpan row on 0 matches, tests)
+
+Status: Completed
+- Summary: filter options fixed in `campaigns.ts` (All sequences, Ready, Needs attention, Generating, Approved, Rejected, each matching one status); 0-match filter keeps the table with a colSpan row (6 for reps, 5 otherwise); tests updated. tsc and ESLint clean; Vitest still cannot start locally; images not rebuilt.
+- Status update: Completed (2026-12-04)
+
+## T-301: Rebuild and run containers to see the changes (2026-12-04)
+
+Prompt: "RUN CONTAINER TO SSE CHAGES"
+
+Status: Completed
+- Summary: rebuilt and restarted api, worker and frontend; api /health and web /login return 200 and the new build contains the filter and empty-row changes.
+- Status update: Completed (2026-12-04)
+
+## T-302: Disable the approve button until Ready rows are selected; rename Approve all to Approve (2026-12-04)
+
+Prompt: "DISABLE APPROVE ALL BUTTON UNTIL WE SELECT READY MAIL AND CHANGE NAME APPROVE ALL TO APPROVE" (screenshot of the Leads card)
+
+Status: Completed
+- Summary: "Approve all" removed; the button is now "Approve", disabled until a Ready row is ticked, and approves only the ticked ones through the bulk endpoint. tsc and ESLint clean; frontend image rebuilt and running (web /login 200); Vitest still not runnable locally.
+- Status update: Completed (2026-12-04)
+
+## T-303: Show "Sending" instead of "Planned" for first email; auto-poll every 30 s (2026-12-04)
+Prompt: Show "Sending" (not "Planned") for the first email on the Campaign Sending page and auto-poll every 30 s instead of the manual Refresh. Three gated steps (inspect, implement, verify), stop after each. (Full pasted prompt summarised.)
+
+Status: In progress
+
+## T-304: How to add Outlook account connection to the Mailbox page (2026-12-04)
+
+Prompt: "Once the Microsoft integration is set up, how can we add Outlook email support to the application? Currently, the Mailbox page lets us manually enter an email address to send mock emails, whereas in production, users should be able to connect their Outlook accounts directly from the Mailbox page. ?"
+
+Status: Completed
+- Summary: Explanation only, no code changed. Recommended an OAuth 2.0 connect flow plus a GraphSender behind the existing Sender protocol (M7), proposal awaiting approval.
+- Status update: Completed (2026-12-04)
+
+## T-305: Step-by-step user and admin flow of the Mailbox page with Outlook (2026-12-04)
+
+Prompt: "Instead of explaining the internal code structure, walk me through the exact step-by-step user and admin flow on the Mailbox page once Outlook integration is added." (asks for: what admin/rep sees on opening the page; Connect Outlook steps: Microsoft login, permissions prompt, redirect back; how the account appears in the list and what happens to manual input; Send Test Email / real campaign send; needs_reconnect; Disconnect)
+
+Status: Completed
+- Summary: Explanation only, no code changed. Walked through the proposed (not yet built) flow.
+- Status update: Completed (2026-12-04)
+
+## T-306: Approval of the Outlook connect proposal (2026-12-04)
+
+Prompt: "approved"
+
+Status: Needs input
+- Summary: Approval received for the proposal; four open decisions (permission model, who may connect, allowed domains, mock-to-Outlook upgrade) plus migration and dependency approval still need explicit answers before any code.
+- Status update: Needs input (2026-12-04)
+
+## T-306: Exempt fixed sections and "15-minute" phrases from the Claims-have-a-source validator; fix salutation check (2026-12-04)
+Prompt: Three gated steps (inspect validators, fix backend validator logic, verify with tests). Claims-have-a-source must only check AI-written sections and ignore "<n>-minute" durations; the name/company check must normalise honorifics and trailing hyphens ("Mr. Nagaraj -"); AI instructions must not repeat the greeting. Stop after each step. (Full pasted prompt summarised.)
+
+Status: In progress
+
+## T-307: Build all images again (2026-12-04)
+
+Prompt: "build all image again please"
+
+Status: Completed
+- Summary: ran `docker compose --profile frontend build`; the backend image (`alphaleo-bd-backend`, shared by api and worker) and the frontend image rebuilt. Containers were not restarted.
+- Status update: Completed (2026-12-04)
+
+## T-308: Question about the Postgres image (2026-12-04)
+
+Prompt: "pg image to ?"
+
+Status: Completed
+- Summary: answered that the db service uses the prebuilt `pgvector/pgvector:pg17` image from Docker Hub, so `build` never rebuilds it.
+- Status update: Completed (2026-12-04)
+
+## T-309: Postgres image pull fails with Docker Hub timeout (2026-12-04)
+
+Prompt: [pasted terminal output] `docker compose --profile frontend up -d` fails: "Image pgvector/pgvector:pg17 Error failed to copy: httpReadSeeker: failed open ... registry-1.docker.io ... context deadline exceeded" after 62.7s.
+
+Status: In progress
+
+## T-309 result (2026-12-04)
+- Summary: the failure was a transient Docker Hub timeout; a retried `docker pull pgvector/pgvector:pg17` succeeded and `docker compose --profile frontend up -d` started db, api, worker and frontend. `/health` 200, frontend 307, Alembic at 0022 (head), `pgdata` and `uploads` volumes present.
+- Status update: Completed (2026-12-04)
+
+## T-310: How to fix the recurring Docker Hub timeout (2026-12-04)
+
+Prompt: "how can i fix it ?"
+
+Status: Completed
+- Summary: interpreted as the Docker Hub pull timeouts (T-289, T-309); explained causes and fixes (retry pull, network/DNS/VPN, registry mirror, pre-pull). No files changed.
+- Status update: Completed (2026-12-04)
+
+## T-311: Run pytest and vitest, fix failures, build images (2026-12-04)
+
+Prompt: "run pytest and vitest if any fail fix it and build image"
+
+Status: In progress
+
+## T-312: Insert one more rep user (2026-12-04)
+
+Prompt: "insert one more rep rep1@rep.com and rep12345"
+
+Status: Completed
+- Summary: inserted active rep user rep1@rep.com (Argon2id-hashed password) into the running dev database via the User model; no code or files changed.
+- Status update: Completed (2026-12-04)

@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => ({
   leads: vi.fn(),
   submit: vi.fn(),
   retry: vi.fn(),
-  signOff: vi.fn(),
+  bulk: vi.fn(),
 }));
 
 vi.mock("@/lib/auth-context", () => ({ useCurrentUser: () => ({ role: mocks.role.current }) }));
@@ -26,6 +26,7 @@ vi.mock("@/lib/campaigns/api", () => ({
   getCampaignCampaignsCampaignIdGet: mocks.get,
   listCampaignLeadsCampaignsCampaignIdLeadsGet: mocks.leads,
   submitCampaignCampaignsCampaignIdSubmitPost: mocks.submit,
+  bulkApproveSequencesBulkApprovePost: mocks.bulk,
   retryCampaignCampaignsCampaignIdRetryPost: mocks.retry,
   approveDraftsCampaignsCampaignIdApproveDraftsPost: mocks.signOff,
 }));
@@ -224,5 +225,113 @@ describe("CampaignDetail", () => {
     expect(header).toContainElement(screen.getByRole("link", { name: "Back to campaigns" }));
     expect(screen.getByRole("region", { name: "Campaign details" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Leads" })).toBeInTheDocument();
+  });
+});
+
+describe("CampaignDetail lead table: failed-check highlight and status filter", () => {
+  // Four sequences: clean Ready, Ready with a warning, still generating, needs attention.
+  const mixedPage = {
+    items: [
+      lead({ person_id: "p1", name: "Ada Clean", sequence_id: "q1", sequence_status: "ready" }),
+      lead({
+        person_id: "p2",
+        name: "Bob Warned",
+        sequence_id: "q2",
+        sequence_status: "ready",
+        warning_count: 1,
+      }),
+      lead({ person_id: "p3", name: "Cy Busy", sequence_id: "q3", sequence_status: "generating" }),
+      lead({
+        person_id: "p4",
+        name: "Di Stuck",
+        sequence_id: "q4",
+        sequence_status: "needs_attention",
+        failure_count: 1,
+      }),
+    ],
+    total: 4,
+    ready_count: 2,
+    limit: 50,
+    offset: 0,
+  };
+
+  beforeEach(() => {
+    Object.values(mocks).forEach((mock) => "mockReset" in mock && mock.mockReset());
+    mocks.role.current = "rep";
+    mocks.get.mockResolvedValue({ data: { ...campaign, status: "awaiting_review" } });
+    mocks.leads.mockResolvedValue({ data: mixedPage });
+  });
+
+  it("marks only rows with a warning, a failure or a needs-attention status", async () => {
+    render(<CampaignDetail campaignId="c1" />);
+    const rowOf = async (name: string) => (await screen.findByText(name)).closest("tr");
+
+    expect(await rowOf("Bob Warned")).toHaveClass("campaign-row-attention");
+    expect(await rowOf("Di Stuck")).toHaveClass("campaign-row-attention");
+    expect(await rowOf("Ada Clean")).not.toHaveClass("campaign-row-attention");
+    expect(await rowOf("Cy Busy")).not.toHaveClass("campaign-row-attention");
+  });
+
+  it("the dropdown shows All, Ready and Needs attention rows strictly by their own status", async () => {
+    const user = userEvent.setup();
+    render(<CampaignDetail campaignId="c1" />);
+    const filter = await screen.findByRole("combobox", { name: "Filter leads by sequence status" });
+    expect(screen.getByRole("button", { name: /^Approve$/ })).toBeInTheDocument();
+    expect(screen.getAllByRole("row")).toHaveLength(5); // header + 4 leads
+
+    await user.selectOptions(filter, screen.getByRole("option", { name: "Ready" }));
+    expect(screen.getByText("Ada Clean")).toBeInTheDocument();
+    expect(screen.getByText("Bob Warned")).toBeInTheDocument();
+    expect(screen.queryByText("Cy Busy")).not.toBeInTheDocument();
+    expect(screen.queryByText("Di Stuck")).not.toBeInTheDocument();
+
+    await user.selectOptions(filter, screen.getByRole("option", { name: "Needs attention" }));
+    expect(screen.getByText("Di Stuck")).toBeInTheDocument();
+    expect(screen.queryByText("Ada Clean")).not.toBeInTheDocument();
+
+    await user.selectOptions(filter, screen.getByRole("option", { name: "Generating" }));
+    expect(screen.getByText("Cy Busy")).toBeInTheDocument();
+    expect(screen.queryByText("Ada Clean")).not.toBeInTheDocument();
+
+    await user.selectOptions(filter, screen.getByRole("option", { name: "All sequences" }));
+    expect(screen.getAllByRole("row")).toHaveLength(5);
+  });
+
+  it("a filter with no matches keeps the table headers and shows one full-width message row", async () => {
+    const user = userEvent.setup();
+    render(<CampaignDetail campaignId="c1" />);
+    const filter = await screen.findByRole("combobox", { name: "Filter leads by sequence status" });
+
+    await user.selectOptions(filter, screen.getByRole("option", { name: "Approved" }));
+
+    expect(screen.getByRole("columnheader", { name: "Name" })).toBeInTheDocument();
+    const message = screen.getByText("No leads with this status on this page.");
+    expect(message.closest("td")).toHaveAttribute("colspan", "6"); // rep: checkbox + 5 columns
+  });
+
+  it("only Ready rows get a checkbox; Select all ticks them and Approve selected sends their ids", async () => {
+    mocks.bulk.mockResolvedValue({
+      data: { approved: ["q1"], skipped: [{ sequence_id: "q2", reason: "has_warnings_or_failures" }] },
+    });
+    const user = userEvent.setup();
+    render(<CampaignDetail campaignId="c1" />);
+    await screen.findByText("Ada Clean");
+
+    // Nothing ticked yet: Approve is disabled (T-302).
+    expect(screen.getByRole("button", { name: /^Approve$/ })).toBeDisabled();
+
+    // Two Ready rows are tickable; the generating and needs-attention rows are not.
+    expect(screen.getAllByRole("checkbox")).toHaveLength(2);
+    expect(screen.queryByRole("checkbox", { name: "Select Cy Busy" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Select all ready" }));
+    expect(screen.getByRole("checkbox", { name: "Select Ada Clean" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Select Bob Warned" })).toBeChecked();
+
+    await user.click(screen.getByRole("checkbox", { name: "Select Bob Warned" }));
+    const approve = screen.getByRole("button", { name: /^Approve$/ });
+    expect(approve).toBeEnabled();
+    await user.click(approve);
+    expect(mocks.bulk).toHaveBeenCalledWith({ body: { sequence_ids: ["q1"] } });
   });
 });

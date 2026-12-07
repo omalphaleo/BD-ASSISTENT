@@ -259,7 +259,9 @@ DEFAULT_STRUCTURES: tuple[StructureDefaults, ...] = (
                 3,
                 "opening",
                 SectionKind.AI,
-                "Write 1 to 2 sentences specific to this lead (their role, company or situation).",
+                "Write 1 to 2 sentences specific to this lead (their role, company, or situation). "
+                "Do not include a greeting or salutation (e.g., 'Hi ...') because the greeting "
+                "is already inserted as a fixed section.",
             ),
             SectionDefaults(
                 4,
@@ -296,8 +298,9 @@ DEFAULT_STRUCTURES: tuple[StructureDefaults, ...] = (
                 2,
                 "body",
                 SectionKind.AI,
-                "Write a short follow-up with a new angle or benefit that does not repeat "
-                "the first email.",
+                "Write a concise follow-up message relevant to this lead's role and company. Do "
+                "not start with a greeting or salutation (e.g., 'Hi ...') and do not add a call "
+                "to action or signature—those sections are fixed and inserted automatically.",
             ),
             SectionDefaults(
                 3,
@@ -316,7 +319,14 @@ DEFAULT_STRUCTURES: tuple[StructureDefaults, ...] = (
         max_words=50,
         sections=(
             SectionDefaults(1, "greeting", SectionKind.FIXED, _GREETING_TEXT),
-            SectionDefaults(2, "close", SectionKind.AI, "Write a short, friendly close."),
+            SectionDefaults(
+                2,
+                "close",
+                SectionKind.AI,
+                "Write a concise follow-up message relevant to this lead's role and company. Do "
+                "not start with a greeting or salutation (e.g., 'Hi ...') and do not add a call "
+                "to action or signature—those sections are fixed and inserted automatically.",
+            ),
             SectionDefaults(
                 3,
                 "closing_line",

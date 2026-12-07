@@ -59,6 +59,10 @@ export type ApproveReadyResponse = {
  */
 export type AssignLeadOwnerRequest = {
     /**
+     * Confirm Reassign
+     */
+    confirm_reassign?: boolean;
+    /**
      * Owner Id
      */
     owner_id: string;
@@ -448,6 +452,10 @@ export type BulkApproveResponse = {
  */
 export type BulkAssignOwnerRequest = {
     /**
+     * Confirm Reassign
+     */
+    confirm_reassign?: boolean;
+    /**
      * Owner Id
      */
     owner_id: string;
@@ -606,6 +614,10 @@ export type CampaignLeadResponse = {
     eligibility_result: EligibilityResult;
     exclusion_reason: EligibilityReason | null;
     /**
+     * Failure Count
+     */
+    failure_count?: number;
+    /**
      * Name
      */
     name: string;
@@ -622,6 +634,10 @@ export type CampaignLeadResponse = {
      * Title
      */
     title: string | null;
+    /**
+     * Warning Count
+     */
+    warning_count?: number;
 };
 
 /**
@@ -9231,6 +9247,10 @@ export type AssignOwnerInBulkPeopleOwnerPostErrors = {
      */
     404: unknown;
     /**
+     * One or more leads are already assigned to another rep.
+     */
+    409: unknown;
+    /**
      * Validation error
      */
     422: ValidationErrorResponse;
@@ -9725,6 +9745,10 @@ export type AssignOwnerPeoplePersonIdOwnerPostErrors = {
      * A lead was not found.
      */
     404: unknown;
+    /**
+     * One or more leads are already assigned to another rep.
+     */
+    409: unknown;
     /**
      * Validation error
      */

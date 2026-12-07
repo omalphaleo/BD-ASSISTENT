@@ -12,6 +12,7 @@ import "@/lib/api-client";
 export {
   approveDraftsCampaignsCampaignIdApproveDraftsPost,
   approveReadyCampaignsCampaignIdApproveReadyPost,
+  bulkApproveSequencesBulkApprovePost,
   createCampaignCampaignsPost,
   downloadCampaignAttachmentCampaignsCampaignIdAttachmentsAttachmentIdDownloadGet,
   getCampaignCampaignsCampaignIdGet,

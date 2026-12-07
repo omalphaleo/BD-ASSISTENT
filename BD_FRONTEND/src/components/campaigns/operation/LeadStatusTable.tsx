@@ -3,8 +3,9 @@
 /**
  * Per-lead sending status of a campaign (task M5-A8).
  *
- * Shows the totals as color-coded status pills alongside Refresh in the card header, and each
- * lead's three email step statuses inside a structured elevated table card.
+ * Shows the totals as status pills with an "Auto-updates every 30s" note (30 s polling while work
+ * is pending), and each lead's three email step statuses. A due first email reads "Sending";
+ * follow-ups stay "Planned" until they are due.
  */
 import { useState } from "react";
 
@@ -14,24 +15,31 @@ import {
 } from "@/lib/campaigns/operation/helpers";
 import {
   getSendingStatusCampaignsCampaignIdSendingStatusGet,
+  type EmailStructureStep,
   type StepCell,
 } from "@/lib/outbox/api";
 import {
   deferLabel,
+  displayStepStatus,
   formatWhen,
+  isPendingStatus,
   outboxStatusBadgeClass,
   statusLabel,
 } from "@/lib/outbox/outbox";
-import { useLoaded } from "@/lib/outbox/use-outbox";
+import { useAutoRefresh, useLoaded } from "@/lib/outbox/use-outbox";
 
 /** One step cell: status badge, time and the reason it waits, or a dash when not queued. */
-function Cell({ cell }: Readonly<{ cell: StepCell | null }>) {
+function Cell({
+  cell,
+  step,
+}: Readonly<{ cell: StepCell | null; step: EmailStructureStep }>) {
   if (!cell) return <td className="campaign-cell-empty">—</td>;
+  const shown = displayStepStatus(step, cell);
   return (
     <td>
       <div className="campaign-step-cell">
-        <span className={outboxStatusBadgeClass(cell.status)}>
-          {statusLabel(cell.status)}
+        <span className={outboxStatusBadgeClass(shown)}>
+          {statusLabel(shown)}
         </span>
         <span className="campaign-cell-time">{formatWhen(cell.when)}</span>
         {cell.defer_reason && (
@@ -40,6 +48,25 @@ function Cell({ cell }: Readonly<{ cell: StepCell | null }>) {
       </div>
     </td>
   );
+}
+
+/**
+ * The server totals, moved to match the rows shown: a first email displayed as "sending" is
+ * counted there instead of under planned or scheduled (this page only).
+ */
+function displayTotals(data: {
+  totals: Record<string, number>;
+  items: { first_email: StepCell | null }[];
+}): Record<string, number> {
+  const totals = { ...data.totals };
+  for (const { first_email } of data.items) {
+    if (!first_email) continue;
+    const shown = displayStepStatus("first_email", first_email);
+    if (shown === first_email.status) continue;
+    totals[first_email.status] = Math.max(0, (totals[first_email.status] ?? 0) - 1);
+    totals[shown] = (totals[shown] ?? 0) + 1;
+  }
+  return Object.fromEntries(Object.entries(totals).filter(([, count]) => count > 0));
 }
 
 /** Renders the totals and one page of leads; `refreshKey` changes when the campaign changed state. */
@@ -55,6 +82,13 @@ export default function LeadStatusTable({
         path: { campaign_id: campaignId },
         query: { limit: PANEL_PAGE_SIZE, offset },
       }),
+  );
+
+  const totals = data ? displayTotals(data) : {};
+  // Keep refreshing while any email can still change; stops once all are sent/failed/cancelled.
+  useAutoRefresh(
+    reload,
+    Object.entries(totals).some(([status, count]) => count > 0 && isPendingStatus(status)),
   );
 
   if (loading) {
@@ -74,7 +108,7 @@ export default function LeadStatusTable({
     );
   }
 
-  const totalEntries = Object.entries(data.totals);
+  const totalEntries = Object.entries(totals);
 
   return (
     <section className="card campaign-table-card" aria-label="Status per lead">
@@ -93,13 +127,7 @@ export default function LeadStatusTable({
             <span className="campaign-card-meta">No emails are queued yet.</span>
           )}
         </div>
-        <button
-          className="button button-secondary"
-          type="button"
-          onClick={reload}
-        >
-          Refresh
-        </button>
+        <span className="campaign-card-meta">Auto-updates every 30s</span>
       </div>
 
       {data.items.length > 0 && (
@@ -127,9 +155,9 @@ export default function LeadStatusTable({
                       </span>
                     </div>
                   </td>
-                  <Cell cell={row.first_email} />
-                  <Cell cell={row.follow_up_1} />
-                  <Cell cell={row.follow_up_2} />
+                  <Cell cell={row.first_email} step="first_email" />
+                  <Cell cell={row.follow_up_1} step="follow_up_1" />
+                  <Cell cell={row.follow_up_2} step="follow_up_2" />
                 </tr>
               ))}
             </tbody>

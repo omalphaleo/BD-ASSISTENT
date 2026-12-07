@@ -88,7 +88,12 @@ _CLIENT_CUE = re.compile(
     r"([A-Z][\w&.'-]*(?:\s+[A-Z][\w&.'-]*){0,3})"
 )
 _COMPANY_PHRASE = re.compile(rf"((?:[A-Z][\w&.'-]*\s+){{1,4}}(?:{COMPANY_SUFFIXES})\b)")
-_ADDRESSED_NAME = re.compile(r"\b(?:Hi|Hello|Dear|Hey)\s+([A-Z][\w'-]*)")
+# Honorifics ("Mr.", "Dr") are part of the captured name so "Hi Mr. Nagaraj" is read as one name.
+_HONORIFIC = r"(?:Mr|Mrs|Ms|Miss|Dr)\b\.?"
+_ADDRESSED_NAME = re.compile(rf"\b(?:Hi|Hello|Dear|Hey)\s+((?:{_HONORIFIC}\s+)?[A-Z][\w'-]*)")
+_LEADING_HONORIFIC = re.compile(rf"^\s*{_HONORIFIC}\s*", re.IGNORECASE)
+# A meeting length ("15-minute", "15 minutes", "15-20 min") is not a factual claim to source.
+_DURATION = re.compile(r"\b\d+(?:\s*[-\u2013]\s*\d+)?[\s-]*(?:minutes?|mins?)\b", re.IGNORECASE)
 _GREETING_LINE = re.compile(r"^\s*(?:hi|hello|dear|hey)\s+([^,\n]+?)\s*,", re.IGNORECASE)
 _LINK = re.compile(
     r"https?://\S+|\bwww\.\S+|\bmailto:\S+|"
@@ -154,6 +159,21 @@ def _ai_texts(email: DraftedEmail) -> list[str]:
 def _normalize(text: str) -> str:
     """Lower-case text with every run of punctuation and spaces reduced to one space."""
     return re.sub(r"[^a-z0-9]+", " ", text.casefold()).strip()
+
+
+def _clean_name(name: str) -> str:
+    """The name without a leading honorific and without edge punctuation or hyphens.
+
+    "Mr. Nagaraj -" becomes "Nagaraj". Falls back to the trimmed original when nothing is left,
+    so an odd value never turns into an empty pattern that matches everything.
+    """
+    stripped = _LEADING_HONORIFIC.sub("", name).strip(" \t.,;:-\u2013\u2014")
+    return stripped or name.strip()
+
+
+def _same_name(first: str, second: str) -> bool:
+    """True when two names are equal ignoring case, honorifics and edge punctuation."""
+    return _normalize(_clean_name(first)) == _normalize(_clean_name(second))
 
 
 def _word_pattern(term: str) -> re.Pattern[str]:
@@ -294,15 +314,17 @@ def check_lead_identity(email: DraftedEmail, lead: LeadFacts) -> CheckOutcome:
     """
     failures: list[str] = []
     first_name = lead.first_name.strip()
+    # Honorifics and trailing hyphens in the stored name ("Mr. Nagaraj -") must not break matching.
+    name_core = _clean_name(first_name)
     first_line = next((line for line in email.body.splitlines() if line.strip()), "")
     greeting = _GREETING_LINE.match(first_line)
-    if greeting and greeting.group(1).strip().casefold() != first_name.casefold():
+    if greeting and not _same_name(greeting.group(1), first_name):
         failures.append("The greeting does not use this lead's first name")
-    if not _word_pattern(first_name).search(email.body):
+    if not _word_pattern(name_core).search(email.body):
         failures.append("This lead's first name does not appear in the email")
     for text in _ai_texts(email):
         for match in _ADDRESSED_NAME.finditer(text):
-            if match.group(1).casefold() != first_name.casefold():
+            if not _same_name(match.group(1), first_name):
                 failures.append(f"The text addresses someone else: {match.group(0)}")
         for match in _COMPANY_PHRASE.finditer(text):
             if not _company_matches(match.group(1), lead.company_name):
@@ -341,6 +363,9 @@ def check_supported_claims(
 ) -> CheckOutcome:
     """Check 5: numbers, case-study talk and cued client names need a source (Fail).
 
+    Only AI-written text is scanned (`_ai_texts`); the fixed sections are admin wording. Meeting
+    durations such as "15-minute" are ignored.
+
     A source is the lead's own facts or an approved knowledge item supplied for this draft
     (D-086). The cue list for client names is a heuristic, so a harmless number may be flagged;
     that costs one regeneration or a rep edit, which is the safe side (M4-A3 decision 3).
@@ -350,7 +375,9 @@ def check_supported_claims(
     source_normalized = _normalize(source)
     failures: list[str] = []
     for text in _ai_texts(email):
-        for match in _NUMBER.finditer(text):
+        # Durations are removed first so "15-minute call" is not an unsourced number; stats,
+        # percentages, amounts and counts still are.
+        for match in _NUMBER.finditer(_DURATION.sub(" ", text)):
             if _number_core(match.group(0)) not in source_numbers:
                 failures.append(f"Unsourced number: {match.group(0)}")
         if _CASE_STUDY.search(text) and not _CASE_STUDY.search(source):
@@ -446,8 +473,10 @@ def check_formatting(email: DraftedEmail) -> CheckOutcome:
 def check_opt_out_and_eligibility(session: Session, person_id: uuid.UUID) -> CheckOutcome:
     """Check 9: ask the one eligibility service again (D-086, D-011).
 
-    Any blocking reason is a Fail listing every reason; an unverified-email caution is a Warning
-    (D-042); a person who no longer exists (erased, D-099) is a Fail.
+    Any blocking reason is a Fail listing every reason; a person who no longer exists (erased,
+    D-099) is a Fail. The eligibility service's unverified-email caution (D-042) is deliberately
+    NOT turned into a Warning here for now (T-296), so a lead whose only address is unverified
+    still passes check 9 and can be bulk-approved. The caution still shows in search and exports.
     """
     person = session.get(Person, person_id)
     if person is None:
@@ -456,8 +485,7 @@ def check_opt_out_and_eligibility(session: Session, person_id: uuid.UUID) -> Che
         )
     result = check_eligibility(session, person, build_context(session))
     reasons = [f"Not eligible: {reason.value}" for reason in result.reasons]
-    warnings = [f"Caution: {warning.value}" for warning in result.warnings]
-    return _outcome(ValidatorCheck.OPT_OUT_AND_ELIGIBILITY, reasons, warnings)
+    return _outcome(ValidatorCheck.OPT_OUT_AND_ELIGIBILITY, reasons)
 
 
 # --- Loading what the checks compare against ---

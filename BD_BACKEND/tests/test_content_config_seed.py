@@ -214,3 +214,25 @@ def test_config_version_type_names_are_stable() -> None:
         "industry_profile",
         "email_structure",
     }
+
+
+def test_default_ai_section_instructions_forbid_duplicate_greetings(db_session: Session) -> None:
+    """Opening, Follow-up 1 body and Follow-up 2 close forbid greetings; follow-ups forbid CTAs."""
+    seed_defaults(db_session)
+    by_step_and_name = {
+        (structure.step, section.name): section.content
+        for structure in db_session.scalars(select(EmailStructure))
+        for section in db_session.scalars(
+            select(StructureSection).where(StructureSection.structure_id == structure.id)
+        )
+    }
+
+    opening = by_step_and_name[(EmailStructureStep.FIRST_EMAIL, "opening")]
+    fu1_body = by_step_and_name[(EmailStructureStep.FOLLOW_UP_1, "body")]
+    fu2_close = by_step_and_name[(EmailStructureStep.FOLLOW_UP_2, "close")]
+
+    assert "Do not include a greeting or salutation" in opening
+    assert "fixed section" in opening
+    for text in (fu1_body, fu2_close):
+        assert "Do not start with a greeting or salutation" in text
+        assert "do not add a call to action or signature" in text

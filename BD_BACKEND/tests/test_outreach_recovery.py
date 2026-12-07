@@ -11,18 +11,16 @@ from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from factories.outreach import freeze_clock_at, make_startable_campaign
+from factories.outreach import freeze_clock_at, make_startable_campaign, start_campaign_at
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.campaigns.models import EmailDraft
 from app.content.models import EmailStructureStep
 from app.core import clock
-from app.core.models import User
 from app.leads.models import Person, Touch
 from app.mail.models import OutboxMessage
 from app.mail.senders import deliver_message
-from app.outreach import campaign_control as control
 from app.outreach.contracts import SendOutcome
 from app.outreach.models import OutreachMessage, OutreachMessageStatus
 from app.outreach.recovery import STUCK_TIMEOUT, RecoveryResult, recover_stuck
@@ -44,7 +42,7 @@ def _first_email(db: Session) -> OutreachMessage:
     """The scheduled first email of a started one-lead campaign, at WEDNESDAY_10."""
     freeze_clock_at(WEDNESDAY_10)
     campaign = make_startable_campaign(db)
-    control.start_campaign(db, db.get(User, campaign.owner_id), campaign.id)
+    start_campaign_at(db, campaign, WEDNESDAY_10)  # first email is planned 5 minutes after Start
     scheduler_tick(db)
     return db.scalars(
         select(OutreachMessage)

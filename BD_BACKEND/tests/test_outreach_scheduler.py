@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from factories.compliance import make_opt_out
 from factories.core import make_user
-from factories.outreach import freeze_clock_at, make_startable_campaign
+from factories.outreach import freeze_clock_at, make_startable_campaign, start_campaign_at
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -55,7 +55,7 @@ def _running(db: Session, *, leads: int = 1) -> Campaign:
     """A started campaign (rows planned) at WEDNESDAY_10."""
     freeze_clock_at(WEDNESDAY_10)
     campaign = make_startable_campaign(db, leads=leads)
-    control.start_campaign(db, db.get(User, campaign.owner_id), campaign.id)
+    start_campaign_at(db, campaign, WEDNESDAY_10)  # first email is planned 5 minutes after Start
     return campaign
 
 

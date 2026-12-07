@@ -900,7 +900,7 @@ Added by migration 0008 (task A5). Tables only: the eligibility service, opt-out
 
 **Model Overview:** One section of an email structure.
 
-**File Location:** `BD_BACKEND/app/content/models.py` (class `StructureSection`, table `structure_sections`; migration 0009).
+**File Location:** `BD_BACKEND/app/content/models.py` (class `StructureSection`, table `structure_sections`; migration 0009, data-only default instruction update in migration 0022 with no schema changes).
 
 **Purpose:** Fixed sections (greeting, call to action, signature, footer) are inserted by the app; AI sections are written by the model from `content` as the instruction (D-084, D-112). `(structure_id, position)` is unique but deferred, so an admin can swap two positions in one transaction. Example: position 2, kind `ai`, name "Opening", max 300 characters.
 

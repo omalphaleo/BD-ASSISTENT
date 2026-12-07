@@ -59,6 +59,7 @@ def recover_stuck(db: Session) -> RecoveryResult:
         select(OutreachMessage)
         .where(
             OutreachMessage.status == OutreachMessageStatus.SENDING,
+            OutreachMessage.claimed_at.is_not(None),
             OutreachMessage.claimed_at < cutoff,
         )
         .with_for_update(skip_locked=True)

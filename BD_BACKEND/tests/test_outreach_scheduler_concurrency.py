@@ -14,7 +14,7 @@ from datetime import UTC, datetime
 import pytest
 from alembic import command
 from conftest import alembic_config
-from factories.outreach import freeze_clock_at, make_startable_campaign
+from factories.outreach import freeze_clock_at, make_startable_campaign, start_campaign_at
 from sqlalchemy import Engine, create_engine, select, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
@@ -22,8 +22,6 @@ from sqlalchemy.orm import Session
 from app.campaigns.models import EmailDraft
 from app.content.models import EmailStructureStep
 from app.core import clock
-from app.core.models import User
-from app.outreach import campaign_control as control
 from app.outreach.models import OutreachMessage, OutreachMessageStatus
 from app.outreach.scheduler import scheduler_tick
 
@@ -79,7 +77,7 @@ def test_a_row_locked_by_another_transaction_is_skipped_not_waited_for(
     with Session(isolated_engine) as setup:
         campaign = make_startable_campaign(setup, leads=2)
         setup.commit()
-        control.start_campaign(setup, setup.get(User, campaign.owner_id), campaign.id)
+        start_campaign_at(setup, campaign, WEDNESDAY_10)  # first emails planned 5 min after Start
         locked_id, free_id = _first_email_ids(setup, campaign.id)
     with Session(isolated_engine) as locker, Session(isolated_engine) as ticker:
         # Another transaction (a pause, or the sender in A7) holds this row's lock.

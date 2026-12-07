@@ -22,7 +22,7 @@ from app.core.models import User
 from app.core.permissions import Permission, require_permission
 from app.db import get_session
 from app.leads import assignment, flags, history, notes, records
-from app.leads.assignment import OwnerNotAssignableError
+from app.leads.assignment import OwnerConflictError, OwnerNotAssignableError
 from app.leads.flags import FlagAlreadySetError, FlagNotSetError, PersonNotFoundError
 from app.leads.models import LeadStatusFlagType
 from app.leads.notes import NoteBodyError
@@ -56,6 +56,10 @@ SOME_NOT_FOUND_DETAIL = "One or more leads were not found."
 ALREADY_SET_DETAIL = "This flag is already set."
 NOT_SET_DETAIL = "This flag is not set."
 OWNER_DETAIL = "Choose an active user to assign the leads to."
+CONFLICT_DETAIL = (
+    "One or more selected leads are already assigned to another rep. "
+    "Confirm reassignment to proceed."
+)
 NOTE_DETAIL = "A note must not be empty."
 
 Db = Annotated[Session, Depends(get_session)]
@@ -111,6 +115,7 @@ def list_unassigned(
 
 _ASSIGN_ERRORS = {
     404: {"description": "A lead was not found."},
+    409: {"description": "One or more leads are already assigned to another rep."},
     422: {"description": "The owner is not an active user."},
 }
 
@@ -122,10 +127,17 @@ def assign_owner_in_bulk(
     """Make one user the owner of many leads, all or nothing."""
     try:
         result = assignment.assign_owner(
-            db, actor, body.person_ids, body.owner_id, ip_address=_client_ip(request)
+            db,
+            actor,
+            body.person_ids,
+            body.owner_id,
+            confirm_reassign=body.confirm_reassign,
+            ip_address=_client_ip(request),
         )
     except PersonNotFoundError:
         return _error(404, SOME_NOT_FOUND_DETAIL)
+    except OwnerConflictError:
+        return _error(409, CONFLICT_DETAIL)
     except OwnerNotAssignableError:
         return _error(422, OWNER_DETAIL)
     return AssignLeadOwnerResponse(assigned=result.assigned, unchanged=result.unchanged)
@@ -138,10 +150,17 @@ def assign_owner(
     """Make one user the owner of one lead."""
     try:
         result = assignment.assign_owner(
-            db, actor, [person_id], body.owner_id, ip_address=_client_ip(request)
+            db,
+            actor,
+            [person_id],
+            body.owner_id,
+            confirm_reassign=body.confirm_reassign,
+            ip_address=_client_ip(request),
         )
     except PersonNotFoundError:
         return _error(404, NOT_FOUND_DETAIL)
+    except OwnerConflictError:
+        return _error(409, CONFLICT_DETAIL)
     except OwnerNotAssignableError:
         return _error(422, OWNER_DETAIL)
     return AssignLeadOwnerResponse(assigned=result.assigned, unchanged=result.unchanged)
