@@ -42,6 +42,7 @@ from app.campaigns.selection import (
     select_leads,
     select_leads_by_ids,
 )
+from app.campaigns.signoff import approval_state
 from app.compliance.contracts import EligibilityReason
 from app.core.clock import now
 from app.core.models import User, UserRole
@@ -135,7 +136,35 @@ def _stored_counts(
     return counts
 
 
-def _to_response(campaign: Campaign, owner: User, stored: Counter[str | None]) -> CampaignResponse:
+def _approval_counts(
+    db: Session, campaign_ids: Sequence[uuid.UUID]
+) -> dict[uuid.UUID, Counter[SequenceStatus]]:
+    """Count each campaign's sequences by status, in one query (drives the approval counts)."""
+    counts: dict[uuid.UUID, Counter[SequenceStatus]] = {cid: Counter() for cid in campaign_ids}
+    if not campaign_ids:
+        return counts
+    rows = db.execute(
+        select(CampaignLead.campaign_id, EmailSequence.status, func.count())
+        .join(EmailSequence, EmailSequence.campaign_lead_id == CampaignLead.id)
+        .where(
+            CampaignLead.campaign_id.in_(campaign_ids),
+            EmailSequence.status.in_(
+                [SequenceStatus.WAITING_FOR_APPROVAL, SequenceStatus.APPROVED]
+            ),
+        )
+        .group_by(CampaignLead.campaign_id, EmailSequence.status)
+    )
+    for campaign_id, status, total in rows:
+        counts[campaign_id][status] = total
+    return counts
+
+
+def _to_response(
+    campaign: Campaign,
+    owner: User,
+    stored: Counter[str | None],
+    approvals: Counter[SequenceStatus],
+) -> CampaignResponse:
     """Build the API shape from the campaign row and its stored lead counts."""
     eligible = stored.get(None, 0)
     exclusions = [
@@ -157,7 +186,8 @@ def _to_response(campaign: Campaign, owner: User, stored: Counter[str | None]) -
         eligible_count=eligible,
         excluded_count=excluded,
         exclusions=exclusions,
-        drafts_approved=campaign.drafts_approved_at is not None,
+        waiting_for_approval_count=approvals[SequenceStatus.WAITING_FOR_APPROVAL],
+        approved_count=approvals[SequenceStatus.APPROVED],
         created_at=campaign.created_at,
         updated_at=campaign.updated_at,
     )
@@ -232,7 +262,12 @@ def create_campaign(
         ip_address=ip_address,
     )
     db.commit()
-    return _to_response(campaign, actor, _stored_counts(db, [campaign.id])[campaign.id])
+    return _to_response(
+        campaign,
+        actor,
+        _stored_counts(db, [campaign.id])[campaign.id],
+        _approval_counts(db, [campaign.id])[campaign.id],
+    )
 
 
 def _create_sequences(db: Session, campaign_id: uuid.UUID) -> list[uuid.UUID]:
@@ -300,7 +335,7 @@ def submit_campaign(
     sequence_ids = _create_sequences(db, campaign.id)
     db.commit()
     queue(sequence_ids)
-    return _to_response(campaign, actor, stored)
+    return _to_response(campaign, actor, stored, Counter())
 
 
 def retry_campaign(
@@ -323,7 +358,12 @@ def retry_campaign(
     sequence_ids = _create_sequences(db, campaign.id)
     db.commit()
     queue(sequence_ids)
-    return _to_response(campaign, actor, _stored_counts(db, [campaign.id])[campaign.id])
+    return _to_response(
+        campaign,
+        actor,
+        _stored_counts(db, [campaign.id])[campaign.id],
+        _approval_counts(db, [campaign.id])[campaign.id],
+    )
 
 
 def list_campaigns(db: Session, actor: User) -> CampaignListResponse:
@@ -336,9 +376,14 @@ def list_campaigns(db: Session, actor: User) -> CampaignListResponse:
     if actor.role not in (UserRole.MANAGER, UserRole.ADMIN):
         stmt = stmt.where(Campaign.owner_id.in_(viewable_owner_ids(actor)))
     rows = db.execute(stmt.order_by(Campaign.created_at.desc(), Campaign.id)).all()
-    counts = _stored_counts(db, [campaign.id for campaign, _ in rows])
+    ids = [campaign.id for campaign, _ in rows]
+    counts = _stored_counts(db, ids)
+    approvals = _approval_counts(db, ids)
     return CampaignListResponse(
-        items=[_to_response(campaign, owner, counts[campaign.id]) for campaign, owner in rows]
+        items=[
+            _to_response(campaign, owner, counts[campaign.id], approvals[campaign.id])
+            for campaign, owner in rows
+        ]
     )
 
 
@@ -351,7 +396,12 @@ def get_campaign(db: Session, actor: User, campaign_id: uuid.UUID) -> CampaignRe
     campaign = _load_visible(db, actor, campaign_id)
     owner = db.get(User, campaign.owner_id)
     assert owner is not None  # owner_id is RESTRICT, so the owner row always exists
-    return _to_response(campaign, owner, _stored_counts(db, [campaign.id])[campaign.id])
+    return _to_response(
+        campaign,
+        owner,
+        _stored_counts(db, [campaign.id])[campaign.id],
+        _approval_counts(db, [campaign.id])[campaign.id],
+    )
 
 
 def _draft_check_counts(
@@ -443,6 +493,8 @@ def list_campaign_leads(
             ),
             sequence_id=sequence.id if sequence else None,
             sequence_status=sequence.status if sequence else None,
+            approval_state=approval_state(sequence) if sequence else None,
+            approval_feedback=sequence.approval_feedback if sequence else None,
             warning_count=(
                 check_counts.get((sequence.id, DraftValidationStatus.WARNING), 0) if sequence else 0
             ),

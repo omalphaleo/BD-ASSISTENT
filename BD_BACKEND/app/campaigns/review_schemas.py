@@ -7,7 +7,6 @@ that tries to send a fixed section, a final body or any other field is refused a
 (Q-CONTENT-11). No response holds an email address, phone number or LinkedIn URL.
 """
 
-import enum
 import uuid
 from datetime import datetime
 from typing import Annotated, Literal
@@ -22,7 +21,7 @@ SectionName = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{0,39}$"
 # are enforced by validator 2, not here.
 MAX_SECTION_CHARS = 2000
 MAX_FEEDBACK_CHARS = 500
-MAX_BULK_APPROVE = 200
+MAX_REJECT_CHARS = 1000
 MAX_SECTIONS_PER_EDIT = 10
 
 
@@ -47,45 +46,14 @@ class RegenerateRequest(BaseModel):
     ] = None
 
 
-class BulkApproveRequest(BaseModel):
-    """The sequences the rep saw in the list and wants to approve together (D-091)."""
+class RejectDraftsRequest(BaseModel):
+    """The admin's reason for sending a campaign's drafts back to the rep (T-222)."""
 
     model_config = ConfigDict(extra="forbid")
 
-    sequence_ids: Annotated[list[uuid.UUID], Field(min_length=1, max_length=MAX_BULK_APPROVE)]
-
-
-class BulkSkipReason(enum.StrEnum):
-    """Why a sequence in a bulk approval was left for one-by-one review."""
-
-    NOT_FOUND = "not_found"  # missing, or another rep's
-    NOT_READY = "not_ready"  # still generating, needs attention, approved or rejected
-    HAS_WARNINGS_OR_FAILURES = (
-        "has_warnings_or_failures"  # a failed check (T-330), also on the re-check
-    )
-    AWAITING_ADMIN_APPROVAL = "awaiting_admin_approval"  # the admin has not signed off (T-211)
-
-
-class BulkSkip(BaseModel):
-    """One sequence a bulk approval did not approve."""
-
-    sequence_id: uuid.UUID
-    reason: BulkSkipReason
-
-
-class BulkApproveResponse(BaseModel):
-    """What a bulk approval did: who was approved and who was left out, with the reason."""
-
-    approved: list[uuid.UUID]
-    skipped: list[BulkSkip]
-
-
-class ApproveReadyResponse(BaseModel):
-    """What "Approve all ready" did for one campaign: counts for the screen, reasons for detail."""
-
-    approved_count: int
-    skipped_count: int
-    skipped: list[BulkSkip]
+    feedback: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_REJECT_CHARS)
+    ]
 
 
 class CheckSpanResponse(BaseModel):
@@ -155,6 +123,8 @@ class SequenceSummary(BaseModel):
     id: uuid.UUID
     campaign_id: uuid.UUID
     campaign_name: str
+    # The campaign owner, so the admin screen can tell an admin-owned campaign (self-approval).
+    owner_id: uuid.UUID
     status: SequenceStatus
     lead_name: str
     # Person id, so the review page can link to the lead's profile.
@@ -164,8 +134,10 @@ class SequenceSummary(BaseModel):
     warning_count: int
     failure_count: int
     updated_at: datetime
-    # True once an admin signed off the campaign's drafts; the rep's Approve needs it (T-211).
-    drafts_approved: bool
+    # Per-lead approval (T-224): not_requested, requested, approved or changes_requested, the
+    # same value the campaign's lead table shows, and the admin's reason when it was sent back.
+    approval_state: str
+    approval_feedback: str | None = None
     # The address the emails go to; filled on the detail view only (None in the queue list).
     lead_email: str | None = None
     # Checks a person chose to ignore instead of fixing; the lead stays flagged for attention

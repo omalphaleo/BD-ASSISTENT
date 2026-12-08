@@ -66,7 +66,9 @@ class Permission(enum.StrEnum):
     CREATE_CAMPAIGN = "create_campaign"
     VIEW_CAMPAIGNS = "view_campaigns"
     EDIT_DRAFT = "edit_draft"
-    APPROVE_DRAFT = "approve_draft"
+    APPROVE_DRAFT = "approve_draft"  # admin approves a campaign's drafts (T-222)
+    REQUEST_CAMPAIGN_APPROVAL = "request_campaign_approval"  # owning rep asks the admin (T-222)
+    REJECT_DRAFTS = "reject_drafts"  # admin sends the drafts back with feedback (T-222)
     # Files sent with a campaign's first email (T-218): the owner or an admin, object-level.
     MANAGE_CAMPAIGN_ATTACHMENTS = "manage_campaign_attachments"
     VIEW_ALL_DRAFTS = "view_all_drafts"
@@ -119,8 +121,10 @@ PERMISSION_ROLES: dict[Permission, frozenset[UserRole]] = {
     Permission.CREATE_CAMPAIGN: _REP_ONLY,  # owner only (Q-ROLES-03); U21 may widen this
     Permission.VIEW_CAMPAIGNS: _ALL_ROLES,  # a rep sees own (object-level); others read-only
     Permission.EDIT_DRAFT: frozenset({UserRole.REP, UserRole.ADMIN}),  # owner or admin (T-206)
-    # Reps approve their own sequences; an admin signs off a campaign's drafts first (T-211).
-    Permission.APPROVE_DRAFT: frozenset({UserRole.REP, UserRole.ADMIN}),
+    # The admin is the approver (D-090/D-091 changed, T-222); the owning rep only requests it.
+    Permission.APPROVE_DRAFT: _ADMIN_ONLY,
+    Permission.REQUEST_CAMPAIGN_APPROVAL: _REP_ONLY,
+    Permission.REJECT_DRAFTS: _ADMIN_ONLY,
     Permission.MANAGE_CAMPAIGN_ATTACHMENTS: frozenset({UserRole.REP, UserRole.ADMIN}),
     Permission.VIEW_ALL_DRAFTS: _MANAGER_UP,  # read-only
     Permission.OPERATE_CAMPAIGN: _REP_ONLY,  # owner only (Q-ROLES-03, D-015); U21 may widen this

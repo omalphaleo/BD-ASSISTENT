@@ -235,6 +235,26 @@ def _record(
     )
 
 
+def has_approved_lead(db: Session, campaign_id: uuid.UUID) -> bool:
+    """Whether at least one lead of the campaign is approved by the admin (T-224).
+
+    Approval is per lead, so start and resume need one approved lead; only approved leads are
+    planned and sent, whatever the other leads are doing.
+    """
+    return (
+        db.scalar(
+            select(EmailSequence.id)
+            .join(CampaignLead, CampaignLead.id == EmailSequence.campaign_lead_id)
+            .where(
+                CampaignLead.campaign_id == campaign_id,
+                EmailSequence.status == SequenceStatus.APPROVED,
+            )
+            .limit(1)
+        )
+        is not None
+    )
+
+
 def start_campaign(
     db: Session, actor: User, campaign_id: uuid.UUID, *, ip_address: str | None = None
 ) -> StartResult:
@@ -244,14 +264,14 @@ def start_campaign(
         PermissionDeniedError: a manager or admin may not operate a campaign.
         CampaignNotFoundError: no such campaign, or it is another rep's.
         CampaignStateError: the campaign is not approved.
-        DraftsNotApprovedError: the admin sign-off is missing (T-218).
+        DraftsNotApprovedError: no lead is approved by the admin (T-218, T-224).
         NoMailboxError / AmbiguousMailboxError: no single usable mailbox (decision 5).
         NoPlannableLeadsError: every lead was skipped; nothing is changed.
     """
     campaign = _load_for_operation(db, actor, campaign_id)
     if campaign.status is not CampaignStatus.APPROVED:
         raise CampaignStateError
-    if campaign.drafts_approved_at is None:  # a changed attachment list needs a new sign-off
+    if not has_approved_lead(db, campaign.id):  # an edit or a changed file takes approval away
         raise DraftsNotApprovedError
     mailbox = resolve_campaign_mailbox(db, campaign)
     plan = plan_messages(db, campaign, mailbox)
@@ -338,7 +358,7 @@ def resume_campaign(
         PermissionDeniedError: a manager may not resume a campaign.
         CampaignNotFoundError: no such campaign, or it is another rep's (admins see all).
         CampaignStateError: the campaign is not paused.
-        DraftsNotApprovedError: the admin sign-off is missing (T-218).
+        DraftsNotApprovedError: no lead is approved by the admin (T-218, T-224).
     """
     campaign = _load_for_run_control(db, actor, campaign_id)
     if campaign.status is CampaignStatus.PENDING_ADMIN_APPROVAL:
@@ -346,7 +366,7 @@ def resume_campaign(
         raise ApprovalPendingError
     if campaign.status is not CampaignStatus.PAUSED:
         raise CampaignStateError
-    if campaign.drafts_approved_at is None:  # files changed while paused: admin must approve again
+    if not has_approved_lead(db, campaign.id):  # files changed while paused: approve again
         raise DraftsNotApprovedError
     current = now()
     # Warm-up: nothing goes out for 25 to 30 s after Resume, so a defect can still be caught.

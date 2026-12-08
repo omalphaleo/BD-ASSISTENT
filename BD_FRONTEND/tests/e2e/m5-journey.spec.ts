@@ -27,7 +27,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { readCredentials } from "./helpers";
 import {
   advanceClockDays,
-  approveEachSequence,
+  requestCampaignApproval,
   buildJourneyLeads,
   createCampaignFromLeads,
   importLeads,
@@ -156,7 +156,7 @@ test.describe("M5 demo journey", () => {
       await importLeads(repPage, leads);
       const campaignId = await createCampaignFromLeads(repPage, leads, campaignName);
       await waitForDrafts(repPage, campaignId);
-      await approveEachSequence(repPage, campaignId);
+      await requestCampaignApproval(repPage, campaignId);
 
       // 3. Admin: make sure "today" is a weekday, then the rep starts sending (with confirmation).
       await skipWeekend(adminPage);

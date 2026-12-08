@@ -122,33 +122,6 @@
         "title": "ApproveChangesResponse",
         "type": "object"
       },
-      "ApproveReadyResponse": {
-        "description": "What \"Approve all ready\" did for one campaign: counts for the screen, reasons for detail.",
-        "properties": {
-          "approved_count": {
-            "title": "Approved Count",
-            "type": "integer"
-          },
-          "skipped": {
-            "items": {
-              "$ref": "#/components/schemas/BulkSkip"
-            },
-            "title": "Skipped",
-            "type": "array"
-          },
-          "skipped_count": {
-            "title": "Skipped Count",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "approved_count",
-          "skipped_count",
-          "skipped"
-        ],
-        "title": "ApproveReadyResponse",
-        "type": "object"
-      },
       "AssignLeadOwnerRequest": {
         "additionalProperties": false,
         "description": "Body of POST /people/{id}/owner: the user who becomes the owner.",
@@ -769,53 +742,6 @@
         "title": "Body_upload_campaign_attachment_campaigns__campaign_id__attachments_post",
         "type": "object"
       },
-      "BulkApproveRequest": {
-        "additionalProperties": false,
-        "description": "The sequences the rep saw in the list and wants to approve together (D-091).",
-        "properties": {
-          "sequence_ids": {
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "maxItems": 200,
-            "minItems": 1,
-            "title": "Sequence Ids",
-            "type": "array"
-          }
-        },
-        "required": [
-          "sequence_ids"
-        ],
-        "title": "BulkApproveRequest",
-        "type": "object"
-      },
-      "BulkApproveResponse": {
-        "description": "What a bulk approval did: who was approved and who was left out, with the reason.",
-        "properties": {
-          "approved": {
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "title": "Approved",
-            "type": "array"
-          },
-          "skipped": {
-            "items": {
-              "$ref": "#/components/schemas/BulkSkip"
-            },
-            "title": "Skipped",
-            "type": "array"
-          }
-        },
-        "required": [
-          "approved",
-          "skipped"
-        ],
-        "title": "BulkApproveResponse",
-        "type": "object"
-      },
       "BulkAssignOwnerRequest": {
         "additionalProperties": false,
         "description": "Body of POST /people/owner: the leads and the one user who becomes their owner.",
@@ -847,36 +773,6 @@
         ],
         "title": "BulkAssignOwnerRequest",
         "type": "object"
-      },
-      "BulkSkip": {
-        "description": "One sequence a bulk approval did not approve.",
-        "properties": {
-          "reason": {
-            "$ref": "#/components/schemas/BulkSkipReason"
-          },
-          "sequence_id": {
-            "format": "uuid",
-            "title": "Sequence Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "sequence_id",
-          "reason"
-        ],
-        "title": "BulkSkip",
-        "type": "object"
-      },
-      "BulkSkipReason": {
-        "description": "Why a sequence in a bulk approval was left for one-by-one review.",
-        "enum": [
-          "not_found",
-          "not_ready",
-          "has_warnings_or_failures",
-          "awaiting_admin_approval"
-        ],
-        "title": "BulkSkipReason",
-        "type": "string"
       },
       "CampaignCreate": {
         "additionalProperties": false,
@@ -1087,6 +983,28 @@
       "CampaignLeadResponse": {
         "description": "One selected lead of a campaign with its eligibility and drafting progress.\n\nDeliberately holds no email, phone or LinkedIn value.",
         "properties": {
+          "approval_feedback": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Feedback"
+          },
+          "approval_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval State"
+          },
           "company_name": {
             "anyOf": [
               {
@@ -1259,15 +1177,15 @@
       "CampaignResponse": {
         "description": "One campaign with its lead counts, as the wizard and the list show it.",
         "properties": {
+          "approved_count": {
+            "default": 0,
+            "title": "Approved Count",
+            "type": "integer"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
             "type": "string"
-          },
-          "drafts_approved": {
-            "default": false,
-            "title": "Drafts Approved",
-            "type": "boolean"
           },
           "eligible_count": {
             "title": "Eligible Count",
@@ -1338,6 +1256,11 @@
             "format": "date-time",
             "title": "Updated At",
             "type": "string"
+          },
+          "waiting_for_approval_count": {
+            "default": 0,
+            "title": "Waiting For Approval Count",
+            "type": "integer"
           }
         },
         "required": [
@@ -1363,6 +1286,7 @@
           "draft",
           "generating",
           "awaiting_review",
+          "waiting_for_approval",
           "approved",
           "running",
           "paused",
@@ -5992,7 +5916,8 @@
           "failed_send",
           "new_reply",
           "draft_needs_attention",
-          "sla_reminder"
+          "sla_reminder",
+          "approval_requested"
         ],
         "title": "NotificationType",
         "type": "string"
@@ -7512,6 +7437,23 @@
         "title": "RegenerateRequest",
         "type": "object"
       },
+      "RejectDraftsRequest": {
+        "additionalProperties": false,
+        "description": "The admin's reason for sending a campaign's drafts back to the rep (T-222).",
+        "properties": {
+          "feedback": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Feedback",
+            "type": "string"
+          }
+        },
+        "required": [
+          "feedback"
+        ],
+        "title": "RejectDraftsRequest",
+        "type": "object"
+      },
       "ReleaseQuarantineResponse": {
         "description": "The result of a release attempt.",
         "properties": {
@@ -8514,6 +8456,7 @@
           "generating",
           "ready",
           "needs_attention",
+          "waiting_for_approval",
           "approved",
           "rejected"
         ],
@@ -8523,6 +8466,21 @@
       "SequenceSummary": {
         "description": "One row of the review queue.",
         "properties": {
+          "approval_feedback": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Feedback"
+          },
+          "approval_state": {
+            "title": "Approval State",
+            "type": "string"
+          },
           "campaign_id": {
             "format": "uuid",
             "title": "Campaign Id",
@@ -8542,10 +8500,6 @@
               }
             ],
             "title": "Company Name"
-          },
-          "drafts_approved": {
-            "title": "Drafts Approved",
-            "type": "boolean"
           },
           "failure_count": {
             "title": "Failure Count",
@@ -8592,6 +8546,11 @@
             ],
             "title": "Lead Title"
           },
+          "owner_id": {
+            "format": "uuid",
+            "title": "Owner Id",
+            "type": "string"
+          },
           "status": {
             "$ref": "#/components/schemas/SequenceStatus"
           },
@@ -8609,6 +8568,7 @@
           "id",
           "campaign_id",
           "campaign_name",
+          "owner_id",
           "status",
           "lead_name",
           "lead_id",
@@ -8617,7 +8577,7 @@
           "warning_count",
           "failure_count",
           "updated_at",
-          "drafts_approved"
+          "approval_state"
         ],
         "title": "SequenceSummary",
         "type": "object"
@@ -10359,6 +10319,90 @@
         ]
       }
     },
+    "/campaigns/sequences/{sequence_id}/request-approval": {
+      "post": {
+        "description": "The owning rep asks the admin to approve one lead; the admins get a bell alert (T-224).\n\nOnly that lead's status changes. Lives here because the alert comes from `notifications`,\nwhich `campaigns` may not import. The request and the alert are saved in one transaction.",
+        "operationId": "request_approval_campaigns_sequences__sequence_id__request_approval_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SequenceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "No such campaign, or another rep's."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "Wrong state, or nothing to plan."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Request Approval",
+        "tags": [
+          "campaign-control"
+        ]
+      }
+    },
     "/campaigns/{campaign_id}": {
       "get": {
         "description": "Return one campaign with its lead counts.",
@@ -10591,143 +10635,6 @@
         "summary": "Approve Changes",
         "tags": [
           "campaign-control"
-        ]
-      }
-    },
-    "/campaigns/{campaign_id}/approve-drafts": {
-      "post": {
-        "description": "Admin sign-off of the drafts; the rep's approve actions work only after it (T-211).",
-        "operationId": "approve_drafts_campaigns__campaign_id__approve_drafts_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "campaign_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Campaign Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CampaignResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Not authenticated"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Not permitted; or CSRF check failed"
-          },
-          "404": {
-            "description": "No such campaign."
-          },
-          "409": {
-            "description": "The campaign is not awaiting review."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationErrorResponse"
-                }
-              }
-            },
-            "description": "Validation error"
-          }
-        },
-        "summary": "Approve Drafts",
-        "tags": [
-          "campaigns"
-        ]
-      }
-    },
-    "/campaigns/{campaign_id}/approve-ready": {
-      "post": {
-        "description": "Approve all Ready sequences of the campaign; rejected and other ones are left as they are.",
-        "operationId": "approve_ready_campaigns__campaign_id__approve_ready_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "campaign_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Campaign Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApproveReadyResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Not authenticated"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Not permitted; or CSRF check failed"
-          },
-          "404": {
-            "description": "No such campaign, or another rep's."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationErrorResponse"
-                }
-              }
-            },
-            "description": "Validation error"
-          }
-        },
-        "summary": "Approve Ready",
-        "tags": [
-          "campaigns"
         ]
       }
     },
@@ -20863,68 +20770,6 @@
         ]
       }
     },
-    "/sequences/bulk-approve": {
-      "post": {
-        "description": "Approve the clean sequences among those listed; the response says which were left out.",
-        "operationId": "bulk_approve_sequences_bulk_approve_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BulkApproveRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BulkApproveResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Not authenticated"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Not permitted; or CSRF check failed"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationErrorResponse"
-                }
-              }
-            },
-            "description": "Validation error"
-          }
-        },
-        "summary": "Bulk Approve",
-        "tags": [
-          "sequences"
-        ]
-      }
-    },
     "/sequences/{sequence_id}": {
       "get": {
         "description": "One sequence with its three emails, check results and applied guidance.",
@@ -20994,7 +20839,7 @@
     },
     "/sequences/{sequence_id}/approve": {
       "post": {
-        "description": "Approve one sequence after the checks run again; a failed check blocks it.",
+        "description": "Admin approval of this one lead; the rep may then send to it (T-224).",
         "operationId": "approve_sequence_sequences__sequence_id__approve_post",
         "parameters": [
           {
@@ -21043,7 +20888,7 @@
             "description": "No such sequence, or another rep's."
           },
           "409": {
-            "description": "The sequence is not in a state this action needs."
+            "description": "No open request, campaign not in approval, or a check failed."
           },
           "422": {
             "content": {
@@ -21506,10 +21351,10 @@
         ]
       }
     },
-    "/sequences/{sequence_id}/undo-approval": {
+    "/sequences/{sequence_id}/send-back": {
       "post": {
-        "description": "Take an approval back; refused (409) once the campaign has started sending.",
-        "operationId": "undo_approval_sequences__sequence_id__undo_approval_post",
+        "description": "Admin rejects this lead's request with feedback; the rep edits and requests again.",
+        "operationId": "send_back_sequence_sequences__sequence_id__send_back_post",
         "parameters": [
           {
             "in": "path",
@@ -21522,6 +21367,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectDraftsRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -21557,7 +21412,7 @@
             "description": "No such sequence, or another rep's."
           },
           "409": {
-            "description": "The sequence is not in a state this action needs."
+            "description": "No open request, or the campaign is not in approval."
           },
           "422": {
             "content": {
@@ -21570,7 +21425,7 @@
             "description": "Validation error"
           }
         },
-        "summary": "Undo Approval",
+        "summary": "Send Back Sequence",
         "tags": [
           "sequences"
         ]
@@ -21578,7 +21433,7 @@
     },
     "/sequences/{sequence_id}/undo-rejection": {
       "post": {
-        "description": "Take a cancel back; refused (409) once the campaign has started sending (T-351).",
+        "description": "Take a cancel back; the owning rep only, refused (409) once sending started (T-351).",
         "operationId": "undo_rejection_sequences__sequence_id__undo_rejection_post",
         "parameters": [
           {

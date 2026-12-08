@@ -1,13 +1,15 @@
-"""Review of drafted sequences: view, edit, regenerate, approve, reject, undo, bulk approve (M4-B4).
+"""Review of drafted sequences and the per-lead approval flow (M4-B4, T-211, T-222, T-224).
 
-Needed because the rep is the human gate between AI drafts and anything that could ever be sent
-(D-090, D-091). Every rule lives here and is re-checked on each call: the owner alone changes a
-sequence (a manager or admin only reads), an edit carries AI sections only and the final text is
-always rebuilt by the drafting engine's composer (never concatenated here), every edit is
-re-validated, and a failed check blocks approval. The engine is reached only through the
-contract (`DraftingEngine`); the routes in review_api.py are thin wrappers. In M4 "approved" is
-the end of the line for this module: nothing is queued or sent here. M5 plans and sends from
-the outreach module, and an undo is refused once the campaign has started (M5-A4).
+Needed because a human gate must stand between AI drafts and anything that could ever be sent
+(D-090, D-091). The admin is that approver, lead by lead: the owning rep reviews and edits a
+lead's emails, then requests approval for that lead; the admin approves it or sends it back with
+feedback; only an approved lead can be sent to. Other leads are never affected. Every rule lives
+here and is re-checked on each call: the owner alone changes a sequence (a manager only reads), an
+edit carries AI sections only and the final text is always rebuilt by the drafting engine's
+composer (never concatenated here), every edit is re-validated, and a failed check blocks
+approval. The engine is reached only through the contract (`DraftingEngine`); the routes in
+review_api.py are thin wrappers. Here "approved" is the end of the line: nothing is queued or sent
+here. M5 plans and sends from the outreach module, which sends only approved leads.
 """
 
 import uuid
@@ -45,10 +47,6 @@ from app.campaigns.models import (
     ValidatorCheck,
 )
 from app.campaigns.review_schemas import (
-    ApproveReadyResponse,
-    BulkApproveResponse,
-    BulkSkip,
-    BulkSkipReason,
     CheckResultResponse,
     EmailAiAssistRequest,
     EmailAiAssistResponse,
@@ -58,22 +56,25 @@ from app.campaigns.review_schemas import (
     SequenceListResponse,
     SequenceSummary,
 )
-from app.campaigns.services import CampaignNotFoundError, can_view_campaign, ignored_check_counts
-from app.campaigns.signoff import clear_signoff
+from app.campaigns.services import can_view_campaign, ignored_check_counts
+from app.campaigns.signoff import (
+    APPROVAL_FLOW_STATUSES,
+    approval_state,
+    clear_lead_approval,
+    refresh_campaign_status,
+)
 from app.compliance.contracts import EligibilityReason
 from app.core.clock import now
 from app.core.models import User, UserRole
-from app.core.permissions import PermissionDeniedError, is_owner, require_owner
+from app.core.permissions import PermissionDeniedError, require_owner
 from app.core.visibility import viewable_owner_ids
 from app.leads.models import Company, Person, PersonEmail
 
 # Queues the draft job again with the rep's feedback (campaigns.tasks.queue_draft_sequences).
 RegenerateQueue = Callable[[Sequence[uuid.UUID], str | None], int]
 
-# A sequence the rep can still work on: edit, regenerate, approve or reject.
+# A sequence the rep can still work on: edit, regenerate or reject.
 REVIEWABLE = (SequenceStatus.READY, SequenceStatus.NEEDS_ATTENTION)
-# Sequences that still need a decision; the campaign is approved when none is left (D-090).
-UNDECIDED = (SequenceStatus.GENERATING, *REVIEWABLE)
 CHECK_ORDER = {check: index for index, check in enumerate(ValidatorCheck)}
 # Checks 1 and 9 can never be ignored: a draft missing its fixed parts, or a lead who opted out or
 # is no longer eligible, must not be sent (T-347, D-066, D-091).
@@ -136,20 +137,20 @@ class NotRejectedError(Exception):
     """Undo cancel was asked for a sequence that is not cancelled."""
 
 
-class NotApprovedError(Exception):
-    """Undo was asked for a sequence that is not approved."""
-
-
 class UndoAfterStartError(Exception):
     """Undo was asked after the campaign started sending (running, paused or completed)."""
 
 
-class DraftsNotSignedOffError(Exception):
-    """A rep tried to approve before the admin signed off the campaign's drafts (T-211)."""
-
-
 class SignOffNotPossibleError(Exception):
-    """The campaign is not awaiting review, so there is nothing for the admin to sign off."""
+    """The campaign is not in the approval flow (still generating, running or finished)."""
+
+
+class ApprovalNotRequestedError(Exception):
+    """The admin acted on a rep's lead that has no open approval request."""
+
+
+class ApprovalNotRequestableError(Exception):
+    """The rep cannot request approval: the lead is already approved or its emails are not Ready."""
 
 
 class SectionNotEditableError(Exception):
@@ -254,6 +255,7 @@ def _summary(
         id=ctx.sequence.id,
         campaign_id=ctx.campaign.id,
         campaign_name=ctx.campaign.name,
+        owner_id=ctx.campaign.owner_id,
         status=ctx.sequence.status,
         lead_name=f"{ctx.person.first_name} {ctx.person.last_name or ''}".strip(),
         lead_id=ctx.person.id,
@@ -264,7 +266,8 @@ def _summary(
         warning_count=statuses.count(DraftValidationStatus.WARNING),
         failure_count=statuses.count(DraftValidationStatus.FAILED),
         updated_at=ctx.sequence.updated_at,
-        drafts_approved=ctx.campaign.drafts_approved_at is not None,
+        approval_state=approval_state(ctx.sequence),
+        approval_feedback=ctx.sequence.approval_feedback,
     )
 
 
@@ -480,48 +483,52 @@ def _store_outcomes(
 
 
 def _sync_status(sequence: EmailSequence, drafts: Sequence[EmailDraft]) -> None:
-    """Ready when no draft failed, otherwise needs attention (a failed check blocks approval)."""
-    failed = any(d.validation_status is DraftValidationStatus.FAILED for d in drafts)
-    sequence.status = SequenceStatus.NEEDS_ATTENTION if failed else SequenceStatus.READY
+    """Needs attention when a draft failed (this also closes an open request), else Ready again.
 
-
-def _finish_campaign_if_decided(db: Session, campaign: Campaign) -> None:
-    """Move the campaign to approved once every sequence is approved or rejected (D-090).
-
-    A campaign whose sequences were all rejected stays in review: nothing was approved.
+    A lead that is waiting for approval (an admin edited it while reviewing) or approved keeps
+    its status when no check failed; a failed check blocks approval.
     """
-    if campaign.status is not CampaignStatus.AWAITING_REVIEW:
-        return
-    counts = dict(
-        db.execute(
-            select(EmailSequence.status, func.count())
-            .join(CampaignLead, CampaignLead.id == EmailSequence.campaign_lead_id)
-            .where(CampaignLead.campaign_id == campaign.id)
-            .group_by(EmailSequence.status)
-        ).all()
-    )
-    if any(counts.get(status, 0) for status in UNDECIDED):
-        return
-    if counts.get(SequenceStatus.APPROVED, 0):
-        campaign.status = CampaignStatus.APPROVED
+    failed = any(d.validation_status is DraftValidationStatus.FAILED for d in drafts)
+    if failed:
+        sequence.status = SequenceStatus.NEEDS_ATTENTION
+        sequence.approval_requested_at = None
+    elif sequence.status is SequenceStatus.NEEDS_ATTENTION:
+        sequence.status = SequenceStatus.READY
 
 
-def _require_reviewable(ctx: _Context, actor: User, *, admin_may_edit: bool = False) -> None:
+def _require_reviewable(
+    ctx: _Context, actor: User, *, admin_may_edit: bool = False, allow_approved: bool = False
+) -> None:
     """The actor must own the campaign and the sequence must still be open for review.
 
     Args:
         ctx: The loaded sequence.
         actor: The signed-in user.
         admin_may_edit: True for edit-type actions (edit, AI assist, regenerate), which an admin
-            may also do on any rep's sequence (T-206). Approve, reject and undo stay owner-only.
+            may also do on any rep's sequence (T-206), including one waiting for approval, which
+            the rep can no longer change. Reject stays owner-only.
+        allow_approved: True for edit-type actions: an approved lead that has not been sent may
+            still be changed; the change takes its approval away (T-224).
 
     Raises:
         PermissionDeniedError: A manager, an admin on an owner-only action, or another user.
-        SequenceNotReviewableError: The sequence is generating, approved or rejected.
+        SequenceNotReviewableError: The sequence is generating, waiting (for the rep), approved
+            and not reopenable, or rejected.
     """
-    if not (admin_may_edit and actor.role is UserRole.ADMIN):
+    admin_editing = admin_may_edit and actor.role is UserRole.ADMIN
+    if not admin_editing:
         require_owner(actor, ctx.campaign.owner_id)
-    if ctx.sequence.status not in REVIEWABLE:
+    status = ctx.sequence.status
+    if status in REVIEWABLE:
+        return
+    if admin_editing and status is SequenceStatus.WAITING_FOR_APPROVAL:
+        return
+    reopenable = (
+        allow_approved
+        and status is SequenceStatus.APPROVED
+        and ctx.campaign.status in APPROVAL_FLOW_STATUSES
+    )
+    if not reopenable:
         raise SequenceNotReviewableError
 
 
@@ -535,54 +542,175 @@ def _require_owner_or_admin(actor: User, ctx: _Context) -> None:
         require_owner(actor, ctx.campaign.owner_id)
 
 
-def _require_signed_off(campaign: Campaign) -> None:
-    """The admin must have signed off the drafts before a rep may approve anything (T-211).
+def _require_in_approval_flow(ctx: _Context) -> None:
+    """The lead's campaign must be inside the approval flow.
 
     Raises:
-        DraftsNotSignedOffError: The campaign has no admin sign-off.
+        SignOffNotPossibleError: The campaign is still generating, running, finished or cancelled.
     """
-    if campaign.drafts_approved_at is None:
-        raise DraftsNotSignedOffError
-
-
-def approve_drafts(
-    db: Session, actor: User, campaign_id: uuid.UUID, *, ip_address: str | None = None
-) -> Campaign:
-    """Admin sign-off: the drafts are reviewed, so the owning rep may now approve (T-211).
-
-    Raises:
-        CampaignNotFoundError: No such campaign.
-        PermissionDeniedError: Only an admin may sign off (not the rep, not a manager).
-        SignOffNotPossibleError: The campaign is not awaiting review.
-    """
-    campaign = db.scalars(
-        select(Campaign).where(Campaign.id == campaign_id).with_for_update()
-    ).one_or_none()
-    if campaign is None or not can_view_campaign(actor, campaign):
-        raise CampaignNotFoundError
-    if actor.role is not UserRole.ADMIN:
-        raise PermissionDeniedError
-    if campaign.status is not CampaignStatus.AWAITING_REVIEW:
+    if ctx.campaign.status not in APPROVAL_FLOW_STATUSES:
         raise SignOffNotPossibleError
-    campaign.drafts_approved_at = now()
-    campaign.drafts_approved_by_id = actor.id
+
+
+def request_approval(
+    db: Session,
+    actor: User,
+    sequence_id: uuid.UUID,
+    *,
+    ip_address: str | None = None,
+    commit: bool = True,
+) -> Campaign:
+    """The owning rep asks the admin to approve one lead's emails (T-224). Asking twice is a no-op.
+
+    Only this lead changes: it becomes Waiting for Approval and the campaign shows the same
+    status while any lead waits. Needs a Ready lead; one that is generating, needs attention or
+    was dropped must be fixed first, and an approved lead needs an edit before a new request.
+
+    Args:
+        commit: False when the caller adds more rows (the admin alert) and commits itself.
+
+    Returns:
+        The lead's campaign (the caller alerts the admins with it).
+
+    Raises:
+        SequenceNotFoundError: No such sequence, or it is another rep's.
+        PermissionDeniedError: Only the owner may request (admins and managers may not).
+        SignOffNotPossibleError: The campaign is not in the approval flow.
+        ApprovalNotRequestableError: The lead is approved or not Ready.
+    """
+    ctx = _load(db, actor, sequence_id, lock=True)
+    require_owner(actor, ctx.campaign.owner_id)
+    _require_in_approval_flow(ctx)
+    if ctx.sequence.status is SequenceStatus.WAITING_FOR_APPROVAL:
+        return ctx.campaign
+    if ctx.sequence.status is not SequenceStatus.READY:
+        raise ApprovalNotRequestableError
+    ctx.sequence.status = SequenceStatus.WAITING_FOR_APPROVAL
+    ctx.sequence.approval_requested_at = now()
+    ctx.sequence.approval_feedback = None
+    refresh_campaign_status(db, ctx.campaign)
     record(
         db,
-        action=AuditAction.CAMPAIGN_DRAFTS_APPROVED,
+        action=AuditAction.SEQUENCE_APPROVAL_REQUESTED,
         actor_user_id=actor.id,
-        object_type="campaign",
-        object_id=str(campaign.id),
-        # The approved file list (name and hash), so the audit log shows exactly what was signed.
+        object_type="email_sequence",
+        object_id=str(ctx.sequence.id),
+        ip_address=ip_address,
+    )
+    if commit:
+        db.commit()
+    else:
+        db.flush()
+    return ctx.campaign
+
+
+def approve_sequence(
+    db: Session,
+    actor: User,
+    sequence_id: uuid.UUID,
+    engine: DraftingEngine,
+    *,
+    ip_address: str | None = None,
+) -> SequenceDetail:
+    """Admin approval of one lead: its emails are re-checked and the rep may send to it (T-224).
+
+    A rep's lead needs an open request first. A lead of a campaign owned by an admin or manager
+    has no request step, so an admin may approve a Ready one directly; the audit event records
+    `self_approved` when the admin owns the campaign. The re-check at approval time (D-091) can
+    fail a draft, for example when the lead opted out since drafting: the lead is then not
+    approved, goes to Needs attention and the request closes with a note for the rep. The audit
+    event lists the attachment names and hashes that were approved (T-218). Other leads and their
+    requests are untouched; the campaign returns to Approved when none is left waiting.
+
+    Raises:
+        SequenceNotFoundError: No such sequence.
+        PermissionDeniedError: Only an admin may approve (not the rep, not a manager).
+        SignOffNotPossibleError: The campaign is not in the approval flow.
+        ApprovalNotRequestedError: A rep's lead has no open request, or the lead is not Ready.
+        ApprovalBlockedError: The re-check failed a draft (the results are saved).
+    """
+    ctx = _load(db, actor, sequence_id, lock=True)
+    if actor.role is not UserRole.ADMIN:
+        raise PermissionDeniedError
+    _require_in_approval_flow(ctx)
+    status = ctx.sequence.status
+    rep_owned = ctx.owner.role is UserRole.REP
+    direct_ok = not rep_owned and status is SequenceStatus.READY
+    if status is not SequenceStatus.WAITING_FOR_APPROVAL and not direct_ok:
+        raise ApprovalNotRequestedError
+    drafts = _drafts(db, ctx.sequence)
+    statuses = [_validate_draft(db, engine, ctx, draft) for draft in drafts]
+    if DraftValidationStatus.FAILED in statuses:
+        ctx.sequence.status = SequenceStatus.NEEDS_ATTENTION
+        ctx.sequence.approval_requested_at = None
+        ctx.sequence.approval_feedback = "An email failed the final check and needs attention."
+        refresh_campaign_status(db, ctx.campaign)
+        db.commit()  # keep the fresh results, then refuse
+        raise ApprovalBlockedError
+    ctx.sequence.status = SequenceStatus.APPROVED
+    ctx.sequence.approval_requested_at = None
+    ctx.sequence.approval_feedback = None
+    refresh_campaign_status(db, ctx.campaign)
+    record(
+        db,
+        action=AuditAction.SEQUENCE_APPROVED,
+        actor_user_id=actor.id,
+        object_type="email_sequence",
+        object_id=str(ctx.sequence.id),
+        # The approved file list (name and hash), so the audit log shows exactly what was approved.
         summary={
+            "self_approved": actor.id == ctx.campaign.owner_id,
             "attachments": [
                 {"filename": item.filename, "sha256": item.sha256}
-                for item in attachments_for_step(db, campaign.id, 1)
-            ]
+                for item in attachments_for_step(db, ctx.campaign.id, 1)
+            ],
         },
         ip_address=ip_address,
     )
     db.commit()
-    return campaign
+    return _detail(db, ctx)
+
+
+def send_back_sequence(
+    db: Session,
+    actor: User,
+    sequence_id: uuid.UUID,
+    feedback: str,
+    *,
+    ip_address: str | None = None,
+) -> SequenceDetail:
+    """Admin rejects one lead's request: it goes back to the rep with the feedback (T-224).
+
+    The lead returns to Ready with the feedback attached; the rep edits and requests again. The
+    feedback text lives on the sequence; the audit event records only its length.
+
+    Raises:
+        SequenceNotFoundError: No such sequence.
+        PermissionDeniedError: Only an admin may send a lead back.
+        SignOffNotPossibleError: The campaign is not in the approval flow.
+        ApprovalNotRequestedError: The lead has no open request to answer.
+    """
+    ctx = _load(db, actor, sequence_id, lock=True)
+    if actor.role is not UserRole.ADMIN:
+        raise PermissionDeniedError
+    _require_in_approval_flow(ctx)
+    if ctx.sequence.status is not SequenceStatus.WAITING_FOR_APPROVAL:
+        raise ApprovalNotRequestedError
+    ctx.sequence.status = SequenceStatus.READY
+    ctx.sequence.approval_requested_at = None
+    ctx.sequence.approval_feedback = feedback
+    refresh_campaign_status(db, ctx.campaign)
+    record(
+        db,
+        action=AuditAction.SEQUENCE_CHANGES_REQUESTED,
+        actor_user_id=actor.id,
+        object_type="email_sequence",
+        object_id=str(ctx.sequence.id),
+        summary={"feedback_length": len(feedback)},
+        ip_address=ip_address,
+    )
+    db.commit()
+    return _detail(db, ctx)
 
 
 # --------------------------------------------------------------------------- actions
@@ -622,7 +750,7 @@ def edit_email(
         SectionNotEditableError: A section is fixed or unknown for that email.
     """
     ctx = _load(db, actor, sequence_id, lock=True)
-    _require_reviewable(ctx, actor, admin_may_edit=True)
+    _require_reviewable(ctx, actor, admin_may_edit=True, allow_approved=True)
     _apply_edit(db, actor, ctx, step, ai_sections, engine, sync_status=True, ip_address=ip_address)
     db.commit()
     return _detail(db, ctx)
@@ -655,6 +783,7 @@ def set_check_ignored(
     _require_reviewable(ctx, actor, admin_may_edit=True)
     _toggle_check_ignored(db, actor, ctx, step, check, ignored, ip_address)
     _sync_status(ctx.sequence, _drafts(db, ctx.sequence))
+    refresh_campaign_status(db, ctx.campaign)
     db.commit()
     return _detail(db, ctx)
 
@@ -811,8 +940,10 @@ def _apply_edit(
     ]
     status = _store_outcomes(db, engine, ctx, draft, rendered)
     if sync_status:
+        # New text: this lead's approval is gone and the rep must request it again (T-224).
+        clear_lead_approval(db, ctx.sequence, ctx.campaign, actor, ip_address)
         _sync_status(ctx.sequence, _drafts(db, ctx.sequence))
-        clear_signoff(db, ctx.campaign, actor, ip_address)  # new text: the admin must re-approve
+        refresh_campaign_status(db, ctx.campaign)  # a failed check may have closed a request
     record(
         db,
         action=AuditAction.SEQUENCE_EDITED,
@@ -823,186 +954,6 @@ def _apply_edit(
         ip_address=ip_address,
     )
     return True
-
-
-def _approve(db: Session, engine: DraftingEngine, ctx: _Context) -> DraftValidationStatus:
-    """Re-check every draft and approve the sequence when none failed.
-
-    Validation runs again at approval time (D-091), which also re-runs check 9, so a lead who
-    opted out since drafting blocks the approval. The new results are stored either way.
-
-    Returns:
-        The worst status found. FAILED means nothing was approved and the sequence now needs
-        attention; PASSED or WARNING means it is approved.
-    """
-    drafts = _drafts(db, ctx.sequence)
-    statuses = [_validate_draft(db, engine, ctx, draft, keep_ignores=True) for draft in drafts]
-    worst = (
-        DraftValidationStatus.FAILED
-        if DraftValidationStatus.FAILED in statuses
-        else DraftValidationStatus.WARNING
-        if DraftValidationStatus.WARNING in statuses
-        else DraftValidationStatus.PASSED
-    )
-    if worst is DraftValidationStatus.FAILED:
-        ctx.sequence.status = SequenceStatus.NEEDS_ATTENTION
-    else:
-        ctx.sequence.status = SequenceStatus.APPROVED
-        _finish_campaign_if_decided(db, ctx.campaign)
-    return worst
-
-
-def approve_sequence(
-    db: Session,
-    actor: User,
-    sequence_id: uuid.UUID,
-    engine: DraftingEngine,
-    *,
-    ip_address: str | None = None,
-) -> SequenceDetail:
-    """Approve one sequence after re-checking it; a failed check blocks the approval (D-091).
-
-    Raises:
-        SequenceNotFoundError: No such sequence, or it is another rep's.
-        PermissionDeniedError: A manager or admin may not approve.
-        SequenceNotReviewableError: The sequence is generating, approved or rejected.
-        DraftsNotSignedOffError: The admin has not approved the drafts yet (T-211).
-        ApprovalBlockedError: It needs attention, or the re-check found a failed check (the
-            new results are saved so the screen shows them).
-    """
-    ctx = _load(db, actor, sequence_id, lock=True)
-    _require_reviewable(ctx, actor)
-    _require_signed_off(ctx.campaign)
-    if ctx.sequence.status is SequenceStatus.NEEDS_ATTENTION:
-        raise ApprovalBlockedError
-    if _approve(db, engine, ctx) is DraftValidationStatus.FAILED:
-        db.commit()  # keep the fresh results and the new status, then refuse
-        raise ApprovalBlockedError
-    record(
-        db,
-        action=AuditAction.SEQUENCE_APPROVED,
-        actor_user_id=actor.id,
-        object_type="email_sequence",
-        object_id=str(ctx.sequence.id),
-        ip_address=ip_address,
-    )
-    db.commit()
-    return _detail(db, ctx)
-
-
-def bulk_approve(
-    db: Session,
-    actor: User,
-    sequence_ids: Sequence[uuid.UUID],
-    engine: DraftingEngine,
-    *,
-    ip_address: str | None = None,
-) -> BulkApproveResponse:
-    """Approve the eligible sequences among those listed; leave every other one for review.
-
-    Only a sequence the actor owns, that is Ready and whose drafts have no failed check, is
-    approved, and only if the re-check at approval time has none either. Non-blocking warnings
-    do not stop it (T-330, refines D-091 which required a warning-free draft).
-    The rep chose the ids after seeing the list; the server still decides which are eligible.
-    One audit event holds the counts. Commits once.
-
-    Returns:
-        The approved ids and the skipped ones with the reason.
-    """
-    approved: list[uuid.UUID] = []
-    skipped: list[BulkSkip] = []
-    for sequence_id in dict.fromkeys(sequence_ids):  # in order, without repeats
-        reason = _bulk_approve_one(db, actor, sequence_id, engine)
-        if reason is None:
-            approved.append(sequence_id)
-        else:
-            skipped.append(BulkSkip(sequence_id=sequence_id, reason=reason))
-    record(
-        db,
-        action=AuditAction.SEQUENCE_BULK_APPROVED,
-        actor_user_id=actor.id,
-        object_type="email_sequence",
-        summary={"requested": len(approved) + len(skipped), "approved": len(approved)},
-        ip_address=ip_address,
-    )
-    db.commit()
-    return BulkApproveResponse(approved=approved, skipped=skipped)
-
-
-def approve_ready_in_campaign(
-    db: Session,
-    actor: User,
-    campaign_id: uuid.UUID,
-    engine: DraftingEngine,
-    *,
-    ip_address: str | None = None,
-) -> ApproveReadyResponse:
-    """Approve every Ready sequence of one campaign; everything else is left untouched.
-
-    The server picks the ids itself (status Ready only), so rejected, approved, generating and
-    needs-attention sequences are never selected. Each one still goes through `bulk_approve`'s
-    rules: no failed check in the drafts or the re-check at approval time (T-330); a sequence
-    with a failure stays Ready for one-by-one review.
-
-    Returns:
-        The approved and skipped counts, and each skipped id with its reason.
-
-    Raises:
-        CampaignNotFoundError: No such campaign, or it is another rep's.
-        PermissionDeniedError: A manager or admin can see it but may not approve (read-only).
-        DraftsNotSignedOffError: The admin has not approved the drafts yet (T-211).
-    """
-    campaign = db.get(Campaign, campaign_id)
-    if campaign is None or not can_view_campaign(actor, campaign):
-        raise CampaignNotFoundError
-    require_owner(actor, campaign.owner_id)
-    _require_signed_off(campaign)
-    ready_ids = db.scalars(
-        select(EmailSequence.id)
-        .join(CampaignLead, CampaignLead.id == EmailSequence.campaign_lead_id)
-        .where(
-            CampaignLead.campaign_id == campaign.id,
-            EmailSequence.status == SequenceStatus.READY,
-        )
-        .order_by(EmailSequence.id)
-    ).all()
-    result = bulk_approve(db, actor, ready_ids, engine, ip_address=ip_address)
-    return ApproveReadyResponse(
-        approved_count=len(result.approved),
-        skipped_count=len(result.skipped),
-        skipped=result.skipped,
-    )
-
-
-def _bulk_approve_one(
-    db: Session, actor: User, sequence_id: uuid.UUID, engine: DraftingEngine
-) -> BulkSkipReason | None:
-    """Approve one sequence for a bulk approval; return why it was skipped, or None if approved."""
-    try:
-        ctx = _load(db, actor, sequence_id, lock=True)
-    except SequenceNotFoundError:
-        return BulkSkipReason.NOT_FOUND
-    # A manager or admin can see the sequence but it is never theirs to approve.
-    if not is_owner(actor, ctx.campaign.owner_id):
-        return BulkSkipReason.NOT_FOUND
-    if ctx.campaign.drafts_approved_at is None:
-        return BulkSkipReason.AWAITING_ADMIN_APPROVAL
-    if ctx.sequence.status is not SequenceStatus.READY:
-        return BulkSkipReason.NOT_READY
-    drafts = _drafts(db, ctx.sequence)
-    # A non-blocking warning does not stop a bulk approval (T-330, refines D-091); only a failed
-    # check does, the same rule as approving the sequence by hand.
-    if len(drafts) != len(STEPS) or any(
-        d.validation_status is DraftValidationStatus.FAILED for d in drafts
-    ):
-        return BulkSkipReason.HAS_WARNINGS_OR_FAILURES
-    if _approve(db, engine, ctx) is DraftValidationStatus.FAILED:
-        # The re-check found a failure: undo the approval, keep the fresh results.
-        if ctx.sequence.status is SequenceStatus.APPROVED:
-            ctx.sequence.status = SequenceStatus.READY
-            ctx.campaign.status = CampaignStatus.AWAITING_REVIEW
-        return BulkSkipReason.HAS_WARNINGS_OR_FAILURES
-    return None
 
 
 def reject_sequence(
@@ -1018,7 +969,6 @@ def reject_sequence(
     ctx = _load(db, actor, sequence_id, lock=True)
     _require_reviewable(ctx, actor)
     ctx.sequence.status = SequenceStatus.REJECTED
-    _finish_campaign_if_decided(db, ctx.campaign)
     record(
         db,
         action=AuditAction.SEQUENCE_REJECTED,
@@ -1037,12 +987,13 @@ def undo_rejection(
     """Take a cancel back: the sequence returns to Ready or Needs attention for review (T-351).
 
     The status is recomputed from the drafts' stored checks, so a lead cancelled with a failed
-    check comes back as Needs attention. Like undoing an approval, it is allowed only before the
-    campaign starts sending, because a started campaign has already queued its approved leads.
+    check comes back as Needs attention. Allowed only before the campaign starts sending, because
+    a started campaign has already queued its approved leads. The campaign status is refreshed
+    from its leads (a campaign that the cancel had completed reopens for review).
 
     Raises:
         SequenceNotFoundError: No such sequence, or it is another rep's.
-        PermissionDeniedError: A manager or admin may not undo.
+        PermissionDeniedError: Only the owning rep may undo (a manager or admin may not).
         NotRejectedError: The sequence is not cancelled.
         UndoAfterStartError: The campaign is running, paused or completed.
     """
@@ -1052,49 +1003,12 @@ def undo_rejection(
         raise NotRejectedError
     if ctx.campaign.status in STARTED_CAMPAIGN_STATUSES:
         raise UndoAfterStartError
-    _sync_status(ctx.sequence, _drafts(db, ctx.sequence))
-    # The cancel may have been the last undecided lead and approved the campaign: reopen it.
-    if ctx.campaign.status is CampaignStatus.APPROVED:
-        ctx.campaign.status = CampaignStatus.AWAITING_REVIEW
+    ctx.sequence.status = SequenceStatus.READY
+    _sync_status(ctx.sequence, _drafts(db, ctx.sequence))  # a failed check makes it Needs attention
+    refresh_campaign_status(db, ctx.campaign)
     record(
         db,
         action=AuditAction.SEQUENCE_REJECTION_UNDONE,
-        actor_user_id=actor.id,
-        object_type="email_sequence",
-        object_id=str(ctx.sequence.id),
-        ip_address=ip_address,
-    )
-    db.commit()
-    return _detail(db, ctx)
-
-
-def undo_approval(
-    db: Session, actor: User, sequence_id: uuid.UUID, *, ip_address: str | None = None
-) -> SequenceDetail:
-    """Take an approval back: the sequence is Ready again and the campaign is open for review.
-
-    Allowed only before the campaign starts sending (M5-A4 decision 2): once it is running,
-    paused or completed, messages exist in the outreach queue and `campaigns` may not look at
-    them, so the campaign status alone decides. Stricter than "until the first send" on purpose.
-
-    Raises:
-        SequenceNotFoundError: No such sequence, or it is another rep's.
-        PermissionDeniedError: A manager or admin may not undo.
-        NotApprovedError: The sequence is not approved.
-        UndoAfterStartError: The campaign is running, paused or completed.
-    """
-    ctx = _load(db, actor, sequence_id, lock=True)
-    require_owner(actor, ctx.campaign.owner_id)
-    if ctx.sequence.status is not SequenceStatus.APPROVED:
-        raise NotApprovedError
-    if ctx.campaign.status in STARTED_CAMPAIGN_STATUSES:
-        raise UndoAfterStartError
-    ctx.sequence.status = SequenceStatus.READY
-    if ctx.campaign.status is CampaignStatus.APPROVED:
-        ctx.campaign.status = CampaignStatus.AWAITING_REVIEW
-    record(
-        db,
-        action=AuditAction.SEQUENCE_APPROVAL_UNDONE,
         actor_user_id=actor.id,
         object_type="email_sequence",
         object_id=str(ctx.sequence.id),
@@ -1127,7 +1041,7 @@ def regenerate_sequence(
         SequenceNotReviewableError: The sequence is generating, approved or rejected.
     """
     ctx = _load(db, actor, sequence_id, lock=True)
-    _require_reviewable(ctx, actor, admin_may_edit=True)
+    _require_reviewable(ctx, actor, admin_may_edit=True, allow_approved=True)
     stamp = now().isoformat()
     for draft in _drafts(db, ctx.sequence):
         draft.edit_history = [
@@ -1143,9 +1057,9 @@ def regenerate_sequence(
                 },
             },
         ]
+    clear_lead_approval(db, ctx.sequence, ctx.campaign, actor, ip_address)
     ctx.sequence.status = SequenceStatus.GENERATING
     ctx.campaign.status = CampaignStatus.GENERATING
-    clear_signoff(db, ctx.campaign, actor, ip_address)
     record(
         db,
         action=AuditAction.SEQUENCE_REGENERATED,
@@ -1178,7 +1092,7 @@ def assist_email(
         SectionNotEditableError: Any target or current section is fixed or unknown for this email.
     """
     ctx = _load(db, actor, sequence_id)
-    _require_reviewable(ctx, actor, admin_may_edit=True)
+    _require_reviewable(ctx, actor, admin_may_edit=True, allow_approved=True)
     return _assist(db, ctx, step, body, engine)
 
 
@@ -1239,24 +1153,29 @@ def _assist(
 
 __all__ = [
     "ApprovalBlockedError",
-    "DraftsNotSignedOffError",
-    "SignOffNotPossibleError",
-    "approve_drafts",
+    "ApprovalNotRequestableError",
+    "ApprovalNotRequestedError",
+    "CheckNotIgnorableError",
     "DraftNotFoundError",
-    "NotApprovedError",
+    "NotRejectedError",
     "RegenerateQueue",
     "SectionNotEditableError",
     "SequenceNotFoundError",
     "SequenceNotReviewableError",
+    "SignOffNotPossibleError",
+    "UndoAfterStartError",
     "approve_sequence",
     "assist_email",
     "assist_unsent_email",
-    "bulk_approve",
     "edit_email",
     "edit_unsent_step",
     "get_sequence",
     "list_sequences",
     "reject_sequence",
     "regenerate_sequence",
-    "undo_approval",
+    "request_approval",
+    "send_back_sequence",
+    "set_check_ignored",
+    "set_unsent_check_ignored",
+    "undo_rejection",
 ]

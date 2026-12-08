@@ -2840,23 +2840,32 @@ button.tab {
   position: relative;
   display: inline-flex;
   align-items: center;
-  padding: 6px;
-  color: var(--text-secondary);
+  justify-content: center;
+  padding: 8px;
+  /* Bright white on the dark navbar (T-225); the SVG strokes inherit it. */
+  color: var(--navbar-fg);
   background: none;
   border: 1px solid transparent;
   border-radius: var(--radius-control);
   cursor: pointer;
 }
 
+.bell-button svg {
+  display: block;
+  width: 24px;
+  height: 24px;
+}
+
 .bell-button:hover {
-  color: var(--text-primary);
-  border-color: var(--border-subtle);
+  color: var(--navbar-fg);
+  border-color: var(--navbar-muted);
 }
 
 .bell-badge {
   position: absolute;
-  top: -4px;
-  right: -4px;
+  top: -2px;
+  right: -2px;
+  z-index: 1; /* stays on top of the icon and is not clipped by it */
   min-width: 16px;
   padding: 0 4px;
   font-size: 0.7rem;
@@ -4934,4 +4943,36 @@ button.tab {
   flex: 1 1 200px;
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+
+/* A campaign with a lead waiting for approval: the admin's Campaigns row turns green (T-224). */
+.ui-data-table tbody tr.campaign-row-awaiting-approval {
+  background: var(--ok-soft);
+}
+
+.ui-data-table tbody tr.campaign-row-awaiting-approval > td:first-child {
+  box-shadow: inset 3px 0 0 var(--ok);
+}
+
+.ui-data-table tbody tr.campaign-row-awaiting-approval:hover {
+  background: color-mix(in srgb, var(--ok) 14%, var(--bg-primary));
+}
+
+/* Feedback box under the admin's Reject button (T-222). */
+/* The admin's reason shown under a rejected lead's status in the Leads table (T-224). */
+.campaign-lead-feedback {
+  margin: 4px 0 0;
+  font-size: 0.8125rem;
+  color: var(--text-muted, inherit);
+}
+
+.campaign-cell-approval {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.approval-reject-box {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
 }

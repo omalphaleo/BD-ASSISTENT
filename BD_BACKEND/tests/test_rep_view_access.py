@@ -100,7 +100,7 @@ def test_the_link_is_one_way(db_session: Session, app: FastAPI) -> None:
 
 
 def test_viewer_cannot_edit_approve_or_regenerate(db_session: Session, app: FastAPI) -> None:
-    """Every write on B's sequence answers 403 for the viewer, even with the link."""
+    """Every write on B's campaign answers 403 for the viewer, even with the link."""
     viewer, target = make_user(db_session), make_user(db_session)
     campaign = make_campaign(db_session, owner=target)
     sequence = make_reviewable_sequence(db_session, campaign=campaign)
@@ -110,10 +110,14 @@ def test_viewer_cannot_edit_approve_or_regenerate(db_session: Session, app: Fast
     edit = client.patch(
         f"/sequences/{sequence.id}/emails/1", json={"ai_sections": {"opening": "Nope"}}
     )
-    approve = client.post(f"/sequences/{sequence.id}/approve")
+    request_approval = client.post(f"/campaigns/sequences/{sequence.id}/request-approval")
     regenerate = client.post(f"/sequences/{sequence.id}/regenerate")
 
-    assert (edit.status_code, approve.status_code, regenerate.status_code) == (403, 403, 403)
+    assert (edit.status_code, request_approval.status_code, regenerate.status_code) == (
+        403,
+        403,
+        403,
+    )
 
 
 def test_admin_grants_and_revokes_with_audit(db_session: Session, app: FastAPI) -> None:

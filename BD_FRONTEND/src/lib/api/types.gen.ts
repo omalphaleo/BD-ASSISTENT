@@ -81,26 +81,6 @@ export type ApproveChangesResponse = {
 };
 
 /**
- * ApproveReadyResponse
- *
- * What "Approve all ready" did for one campaign: counts for the screen, reasons for detail.
- */
-export type ApproveReadyResponse = {
-    /**
-     * Approved Count
-     */
-    approved_count: number;
-    /**
-     * Skipped
-     */
-    skipped: Array<BulkSkip>;
-    /**
-     * Skipped Count
-     */
-    skipped_count: number;
-};
-
-/**
  * AssignLeadOwnerRequest
  *
  * Body of POST /people/{id}/owner: the user who becomes the owner.
@@ -466,34 +446,6 @@ export type BodyUploadCampaignAttachmentCampaignsCampaignIdAttachmentsPost = {
 };
 
 /**
- * BulkApproveRequest
- *
- * The sequences the rep saw in the list and wants to approve together (D-091).
- */
-export type BulkApproveRequest = {
-    /**
-     * Sequence Ids
-     */
-    sequence_ids: Array<string>;
-};
-
-/**
- * BulkApproveResponse
- *
- * What a bulk approval did: who was approved and who was left out, with the reason.
- */
-export type BulkApproveResponse = {
-    /**
-     * Approved
-     */
-    approved: Array<string>;
-    /**
-     * Skipped
-     */
-    skipped: Array<BulkSkip>;
-};
-
-/**
  * BulkAssignOwnerRequest
  *
  * Body of POST /people/owner: the leads and the one user who becomes their owner.
@@ -512,26 +464,6 @@ export type BulkAssignOwnerRequest = {
      */
     person_ids: Array<string>;
 };
-
-/**
- * BulkSkip
- *
- * One sequence a bulk approval did not approve.
- */
-export type BulkSkip = {
-    reason: BulkSkipReason;
-    /**
-     * Sequence Id
-     */
-    sequence_id: string;
-};
-
-/**
- * BulkSkipReason
- *
- * Why a sequence in a bulk approval was left for one-by-one review.
- */
-export type BulkSkipReason = 'not_found' | 'not_ready' | 'has_warnings_or_failures' | 'awaiting_admin_approval';
 
 /**
  * CampaignCreate
@@ -656,6 +588,14 @@ export type CampaignLeadListResponse = {
  */
 export type CampaignLeadResponse = {
     /**
+     * Approval Feedback
+     */
+    approval_feedback?: string | null;
+    /**
+     * Approval State
+     */
+    approval_state?: string | null;
+    /**
      * Company Name
      */
     company_name: string | null;
@@ -755,13 +695,13 @@ export type CampaignOwner = {
  */
 export type CampaignResponse = {
     /**
+     * Approved Count
+     */
+    approved_count?: number;
+    /**
      * Created At
      */
     created_at: string;
-    /**
-     * Drafts Approved
-     */
-    drafts_approved?: boolean;
     /**
      * Eligible Count
      */
@@ -806,6 +746,10 @@ export type CampaignResponse = {
      * Updated At
      */
     updated_at: string;
+    /**
+     * Waiting For Approval Count
+     */
+    waiting_for_approval_count?: number;
 };
 
 /**
@@ -815,7 +759,7 @@ export type CampaignResponse = {
  *
  * Pausing needs an explicit resume and never resumes by itself (D-015).
  */
-export type CampaignStatus = 'draft' | 'generating' | 'awaiting_review' | 'approved' | 'running' | 'paused' | 'pending_admin_approval' | 'completed' | 'cancelled';
+export type CampaignStatus = 'draft' | 'generating' | 'awaiting_review' | 'waiting_for_approval' | 'approved' | 'running' | 'paused' | 'pending_admin_approval' | 'completed' | 'cancelled';
 
 /**
  * CellWarningResponse
@@ -3643,7 +3587,7 @@ export type NotificationProblemResponse = {
  *
  * The alert kinds named in the plan (section R); the list is an [ASSUMPTION] to confirm.
  */
-export type NotificationType = 'failed_send' | 'new_reply' | 'draft_needs_attention' | 'sla_reminder';
+export type NotificationType = 'failed_send' | 'new_reply' | 'draft_needs_attention' | 'sla_reminder' | 'approval_requested';
 
 /**
  * OptOutListResponse
@@ -4499,6 +4443,18 @@ export type RegenerateRequest = {
 };
 
 /**
+ * RejectDraftsRequest
+ *
+ * The admin's reason for sending a campaign's drafts back to the rep (T-222).
+ */
+export type RejectDraftsRequest = {
+    /**
+     * Feedback
+     */
+    feedback: string;
+};
+
+/**
  * ReleaseQuarantineResponse
  *
  * The result of a release attempt.
@@ -5079,7 +5035,7 @@ export type SequenceListResponse = {
  *
  * State of one lead's three-email sequence in the review flow (ARCHITECTURE 6.1b).
  */
-export type SequenceStatus = 'generating' | 'ready' | 'needs_attention' | 'approved' | 'rejected';
+export type SequenceStatus = 'generating' | 'ready' | 'needs_attention' | 'waiting_for_approval' | 'approved' | 'rejected';
 
 /**
  * SequenceSummary
@@ -5087,6 +5043,14 @@ export type SequenceStatus = 'generating' | 'ready' | 'needs_attention' | 'appro
  * One row of the review queue.
  */
 export type SequenceSummary = {
+    /**
+     * Approval Feedback
+     */
+    approval_feedback?: string | null;
+    /**
+     * Approval State
+     */
+    approval_state: string;
     /**
      * Campaign Id
      */
@@ -5099,10 +5063,6 @@ export type SequenceSummary = {
      * Company Name
      */
     company_name: string | null;
-    /**
-     * Drafts Approved
-     */
-    drafts_approved: boolean;
     /**
      * Failure Count
      */
@@ -5131,6 +5091,10 @@ export type SequenceSummary = {
      * Lead Title
      */
     lead_title: string | null;
+    /**
+     * Owner Id
+     */
+    owner_id: string;
     status: SequenceStatus;
     /**
      * Updated At
@@ -6246,6 +6210,52 @@ export type CreateCampaignCampaignsPostResponses = {
 
 export type CreateCampaignCampaignsPostResponse = CreateCampaignCampaignsPostResponses[keyof CreateCampaignCampaignsPostResponses];
 
+export type RequestApprovalCampaignsSequencesSequenceIdRequestApprovalPostData = {
+    body?: never;
+    path: {
+        /**
+         * Sequence Id
+         */
+        sequence_id: string;
+    };
+    query?: never;
+    url: '/campaigns/sequences/{sequence_id}/request-approval';
+};
+
+export type RequestApprovalCampaignsSequencesSequenceIdRequestApprovalPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign, or another rep's.
+     */
+    404: ControlProblemResponse;
+    /**
+     * Wrong state, or nothing to plan.
+     */
+    409: ControlProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type RequestApprovalCampaignsSequencesSequenceIdRequestApprovalPostError = RequestApprovalCampaignsSequencesSequenceIdRequestApprovalPostErrors[keyof RequestApprovalCampaignsSequencesSequenceIdRequestApprovalPostErrors];
+
+export type RequestApprovalCampaignsSequencesSequenceIdRequestApprovalPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: SequenceDetail;
+};
+
+export type RequestApprovalCampaignsSequencesSequenceIdRequestApprovalPostResponse = RequestApprovalCampaignsSequencesSequenceIdRequestApprovalPostResponses[keyof RequestApprovalCampaignsSequencesSequenceIdRequestApprovalPostResponses];
+
 export type GetCampaignCampaignsCampaignIdGetData = {
     body?: never;
     path: {
@@ -6379,94 +6389,6 @@ export type ApproveChangesCampaignsCampaignIdApproveChangesPostResponses = {
 };
 
 export type ApproveChangesCampaignsCampaignIdApproveChangesPostResponse = ApproveChangesCampaignsCampaignIdApproveChangesPostResponses[keyof ApproveChangesCampaignsCampaignIdApproveChangesPostResponses];
-
-export type ApproveDraftsCampaignsCampaignIdApproveDraftsPostData = {
-    body?: never;
-    path: {
-        /**
-         * Campaign Id
-         */
-        campaign_id: string;
-    };
-    query?: never;
-    url: '/campaigns/{campaign_id}/approve-drafts';
-};
-
-export type ApproveDraftsCampaignsCampaignIdApproveDraftsPostErrors = {
-    /**
-     * Not authenticated
-     */
-    401: ErrorResponse;
-    /**
-     * Not permitted; or CSRF check failed
-     */
-    403: ErrorResponse;
-    /**
-     * No such campaign.
-     */
-    404: unknown;
-    /**
-     * The campaign is not awaiting review.
-     */
-    409: unknown;
-    /**
-     * Validation error
-     */
-    422: ValidationErrorResponse;
-};
-
-export type ApproveDraftsCampaignsCampaignIdApproveDraftsPostError = ApproveDraftsCampaignsCampaignIdApproveDraftsPostErrors[keyof ApproveDraftsCampaignsCampaignIdApproveDraftsPostErrors];
-
-export type ApproveDraftsCampaignsCampaignIdApproveDraftsPostResponses = {
-    /**
-     * Successful Response
-     */
-    200: CampaignResponse;
-};
-
-export type ApproveDraftsCampaignsCampaignIdApproveDraftsPostResponse = ApproveDraftsCampaignsCampaignIdApproveDraftsPostResponses[keyof ApproveDraftsCampaignsCampaignIdApproveDraftsPostResponses];
-
-export type ApproveReadyCampaignsCampaignIdApproveReadyPostData = {
-    body?: never;
-    path: {
-        /**
-         * Campaign Id
-         */
-        campaign_id: string;
-    };
-    query?: never;
-    url: '/campaigns/{campaign_id}/approve-ready';
-};
-
-export type ApproveReadyCampaignsCampaignIdApproveReadyPostErrors = {
-    /**
-     * Not authenticated
-     */
-    401: ErrorResponse;
-    /**
-     * Not permitted; or CSRF check failed
-     */
-    403: ErrorResponse;
-    /**
-     * No such campaign, or another rep's.
-     */
-    404: unknown;
-    /**
-     * Validation error
-     */
-    422: ValidationErrorResponse;
-};
-
-export type ApproveReadyCampaignsCampaignIdApproveReadyPostError = ApproveReadyCampaignsCampaignIdApproveReadyPostErrors[keyof ApproveReadyCampaignsCampaignIdApproveReadyPostErrors];
-
-export type ApproveReadyCampaignsCampaignIdApproveReadyPostResponses = {
-    /**
-     * Successful Response
-     */
-    200: ApproveReadyResponse;
-};
-
-export type ApproveReadyCampaignsCampaignIdApproveReadyPostResponse = ApproveReadyCampaignsCampaignIdApproveReadyPostResponses[keyof ApproveReadyCampaignsCampaignIdApproveReadyPostResponses];
 
 export type ListCampaignAttachmentsCampaignsCampaignIdAttachmentsGetData = {
     body?: never;
@@ -12224,39 +12146,6 @@ export type ListSequencesSequencesGetResponses = {
 
 export type ListSequencesSequencesGetResponse = ListSequencesSequencesGetResponses[keyof ListSequencesSequencesGetResponses];
 
-export type BulkApproveSequencesBulkApprovePostData = {
-    body: BulkApproveRequest;
-    path?: never;
-    query?: never;
-    url: '/sequences/bulk-approve';
-};
-
-export type BulkApproveSequencesBulkApprovePostErrors = {
-    /**
-     * Not authenticated
-     */
-    401: ErrorResponse;
-    /**
-     * Not permitted; or CSRF check failed
-     */
-    403: ErrorResponse;
-    /**
-     * Validation error
-     */
-    422: ValidationErrorResponse;
-};
-
-export type BulkApproveSequencesBulkApprovePostError = BulkApproveSequencesBulkApprovePostErrors[keyof BulkApproveSequencesBulkApprovePostErrors];
-
-export type BulkApproveSequencesBulkApprovePostResponses = {
-    /**
-     * Successful Response
-     */
-    200: BulkApproveResponse;
-};
-
-export type BulkApproveSequencesBulkApprovePostResponse = BulkApproveSequencesBulkApprovePostResponses[keyof BulkApproveSequencesBulkApprovePostResponses];
-
 export type GetSequenceSequencesSequenceIdGetData = {
     body?: never;
     path: {
@@ -12325,7 +12214,7 @@ export type ApproveSequenceSequencesSequenceIdApprovePostErrors = {
      */
     404: unknown;
     /**
-     * The sequence is not in a state this action needs.
+     * No open request, campaign not in approval, or a check failed.
      */
     409: unknown;
     /**
@@ -12599,8 +12488,8 @@ export type RejectSequenceSequencesSequenceIdRejectPostResponses = {
 
 export type RejectSequenceSequencesSequenceIdRejectPostResponse = RejectSequenceSequencesSequenceIdRejectPostResponses[keyof RejectSequenceSequencesSequenceIdRejectPostResponses];
 
-export type UndoApprovalSequencesSequenceIdUndoApprovalPostData = {
-    body?: never;
+export type SendBackSequenceSequencesSequenceIdSendBackPostData = {
+    body: RejectDraftsRequest;
     path: {
         /**
          * Sequence Id
@@ -12608,10 +12497,10 @@ export type UndoApprovalSequencesSequenceIdUndoApprovalPostData = {
         sequence_id: string;
     };
     query?: never;
-    url: '/sequences/{sequence_id}/undo-approval';
+    url: '/sequences/{sequence_id}/send-back';
 };
 
-export type UndoApprovalSequencesSequenceIdUndoApprovalPostErrors = {
+export type SendBackSequenceSequencesSequenceIdSendBackPostErrors = {
     /**
      * Not authenticated
      */
@@ -12625,7 +12514,7 @@ export type UndoApprovalSequencesSequenceIdUndoApprovalPostErrors = {
      */
     404: unknown;
     /**
-     * The sequence is not in a state this action needs.
+     * No open request, or the campaign is not in approval.
      */
     409: unknown;
     /**
@@ -12634,16 +12523,16 @@ export type UndoApprovalSequencesSequenceIdUndoApprovalPostErrors = {
     422: ValidationErrorResponse;
 };
 
-export type UndoApprovalSequencesSequenceIdUndoApprovalPostError = UndoApprovalSequencesSequenceIdUndoApprovalPostErrors[keyof UndoApprovalSequencesSequenceIdUndoApprovalPostErrors];
+export type SendBackSequenceSequencesSequenceIdSendBackPostError = SendBackSequenceSequencesSequenceIdSendBackPostErrors[keyof SendBackSequenceSequencesSequenceIdSendBackPostErrors];
 
-export type UndoApprovalSequencesSequenceIdUndoApprovalPostResponses = {
+export type SendBackSequenceSequencesSequenceIdSendBackPostResponses = {
     /**
      * Successful Response
      */
     200: SequenceDetail;
 };
 
-export type UndoApprovalSequencesSequenceIdUndoApprovalPostResponse = UndoApprovalSequencesSequenceIdUndoApprovalPostResponses[keyof UndoApprovalSequencesSequenceIdUndoApprovalPostResponses];
+export type SendBackSequenceSequencesSequenceIdSendBackPostResponse = SendBackSequenceSequencesSequenceIdSendBackPostResponses[keyof SendBackSequenceSequencesSequenceIdSendBackPostResponses];
 
 export type UndoRejectionSequencesSequenceIdUndoRejectionPostData = {
     body?: never;

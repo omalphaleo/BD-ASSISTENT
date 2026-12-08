@@ -42,8 +42,10 @@ class CampaignStatus(enum.StrEnum):
 
     DRAFT = "draft"  # created, leads chosen, nothing drafted yet
     GENERATING = "generating"  # sequences are being drafted (D-090)
-    AWAITING_REVIEW = "awaiting_review"  # drafted, waiting for the rep's review
-    APPROVED = "approved"  # every sequence decided; ready for M5 to plan messages
+    AWAITING_REVIEW = "awaiting_review"  # drafted; the rep reviews (shown as "In review", T-224)
+    # At least one lead's approval request is open (T-224); the admin decides per lead.
+    WAITING_FOR_APPROVAL = "waiting_for_approval"
+    APPROVED = "approved"  # no lead waiting and at least one approved; M5 plans the approved leads
     RUNNING = "running"  # messages are being sent
     PAUSED = "paused"
     # A paused campaign whose unsent emails were edited: resume stays blocked until an admin
@@ -66,6 +68,8 @@ class SequenceStatus(enum.StrEnum):
     GENERATING = "generating"
     READY = "ready"
     NEEDS_ATTENTION = "needs_attention"  # validation failed twice (Q-CONTENT-09)
+    # The rep asked the admin to approve this lead's emails (T-224); the admin decides per lead.
+    WAITING_FOR_APPROVAL = "waiting_for_approval"
     APPROVED = "approved"
     REJECTED = "rejected"
 
@@ -142,10 +146,9 @@ class Campaign(TimestampMixin, Base):
         default=CampaignStatus.DRAFT,
         server_default=text("'draft'"),
     )
-    # Admin sign-off on the drafts (migration 0022). NULL means "not signed off": the owner's
-    # approve actions are refused until an admin signs off, and any later edit or regenerate
-    # clears it again so the admin re-reviews the new text. Both columns are set and cleared
-    # together by campaigns.review.
+    # DEPRECATED since T-224 (migration 0026): approval is per lead now (email_sequences status
+    # and approval columns). This sign-off and the two request columns below are no longer read
+    # or written; a later contract migration drops them (expand-then-contract).
     drafts_approved_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
@@ -157,6 +160,11 @@ class Campaign(TimestampMixin, Base):
         ),
         nullable=True,
     )
+    # DEPRECATED since T-224 (see above): the campaign-level request and feedback of migration 0025.
+    approval_requested_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    approval_feedback: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     __table_args__ = (
         in_check("status", CampaignStatus, "ck_campaigns_status_valid"),
@@ -230,6 +238,13 @@ class EmailSequence(TimestampMixin, Base):
     # Ids of the approved knowledge items the draft may cite (at most five); an edited draft is
     # re-checked against exactly these (check 5). Added by migration 0018; NULL = not recorded.
     knowledge_item_ids: Mapped[object | None] = mapped_column(JSONB, nullable=True)
+    # Per-lead approval (migration 0026, T-224). `approval_requested_at` is set while the rep's
+    # request is open (status waiting_for_approval); `approval_feedback` is the admin's reason
+    # when the lead was sent back, shown to the rep until the next request or approval.
+    approval_requested_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    approval_feedback: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     __table_args__ = (
         in_check("status", SequenceStatus, "ck_email_sequences_status_valid"),

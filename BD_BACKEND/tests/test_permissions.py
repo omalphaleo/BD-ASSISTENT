@@ -55,18 +55,22 @@ def test_inactive_user_has_no_permission() -> None:
 
 
 def test_reps_and_admins_edit_draft_managers_read_only() -> None:
-    """T-206/T-211: reps and admins hold edit_draft and approve_draft; managers only view."""
+    """T-206/T-222: reps and admins edit drafts; only admins approve or reject; reps request."""
     manager = _user(UserRole.MANAGER)
     assert has_permission(manager, Permission.VIEW_ALL_DRAFTS)
     assert not has_permission(manager, Permission.EDIT_DRAFT)
     assert not has_permission(manager, Permission.APPROVE_DRAFT)
+    assert not has_permission(manager, Permission.REQUEST_CAMPAIGN_APPROVAL)
     admin = _user(UserRole.ADMIN)
     assert has_permission(admin, Permission.VIEW_ALL_DRAFTS)
     assert has_permission(admin, Permission.EDIT_DRAFT)
     assert has_permission(admin, Permission.APPROVE_DRAFT)
+    assert has_permission(admin, Permission.REJECT_DRAFTS)
+    assert not has_permission(admin, Permission.REQUEST_CAMPAIGN_APPROVAL)
     rep = _user(UserRole.REP)
     assert has_permission(rep, Permission.EDIT_DRAFT)
-    assert has_permission(rep, Permission.APPROVE_DRAFT)
+    assert not has_permission(rep, Permission.APPROVE_DRAFT)
+    assert has_permission(rep, Permission.REQUEST_CAMPAIGN_APPROVAL)
     assert not has_permission(rep, Permission.VIEW_ALL_DRAFTS)
 
 

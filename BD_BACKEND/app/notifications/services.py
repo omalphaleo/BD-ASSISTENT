@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.campaigns.models import Campaign
 from app.core.clock import now
-from app.core.models import User
+from app.core.models import User, UserRole
 from app.notifications.models import Notification, NotificationType
 from app.outreach.models import OutreachMessage
 
@@ -107,6 +107,47 @@ def notify_failed_send(db: Session, message: OutreachMessage) -> Notification | 
         campaign_id=campaign.id,
         outreach_message_id=message.id,
     )
+
+
+def notify_approval_requested(db: Session, campaign: Campaign) -> int:
+    """Alert every active admin that a rep asked for approval of a campaign's drafts (T-222).
+
+    One alert per admin per request: a second call while an unread alert for the same campaign
+    exists adds nothing, so a repeated request never piles up bell entries. The title holds the
+    campaign name only, never lead or email text.
+
+    Args:
+        db: Open session; the caller owns the transaction and commits.
+        campaign: The campaign whose drafts await approval.
+
+    Returns:
+        How many new alerts were added.
+    """
+    admin_ids = db.scalars(
+        select(User.id).where(User.role == UserRole.ADMIN, User.is_active.is_(True))
+    ).all()
+    added = 0
+    for admin_id in admin_ids:
+        unread = db.scalar(
+            select(Notification.id).where(
+                Notification.user_id == admin_id,
+                Notification.type == NotificationType.APPROVAL_REQUESTED,
+                Notification.campaign_id == campaign.id,
+                Notification.read_at.is_(None),
+            )
+        )
+        if unread is not None:
+            continue
+        notify(
+            db,
+            user_id=admin_id,
+            type=NotificationType.APPROVAL_REQUESTED,
+            title=f"Approval requested for campaign {campaign.name}",
+            link=f"/campaigns/{campaign.id}",
+            campaign_id=campaign.id,
+        )
+        added += 1
+    return added
 
 
 def list_notifications(

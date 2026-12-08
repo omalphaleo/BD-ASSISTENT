@@ -10,25 +10,22 @@
 import "@/lib/api-client";
 
 export {
-  approveDraftsCampaignsCampaignIdApproveDraftsPost,
   assignCampaignMailboxCampaignsCampaignIdMailboxPut,
-  listOwnMailboxesSendingOwnMailboxesGet,
-  approveReadyCampaignsCampaignIdApproveReadyPost,
-  bulkApproveSequencesBulkApprovePost,
   createCampaignCampaignsPost,
   downloadCampaignAttachmentCampaignsCampaignIdAttachmentsAttachmentIdDownloadGet,
   getCampaignCampaignsCampaignIdGet,
   listCampaignAttachmentsCampaignsCampaignIdAttachmentsGet,
   listCampaignLeadsCampaignsCampaignIdLeadsGet,
   listCampaignsCampaignsGet,
+  listOwnMailboxesSendingOwnMailboxesGet,
   listSegmentsSegmentsGet,
   removeCampaignAttachmentCampaignsCampaignIdAttachmentsAttachmentIdDelete,
+  requestApprovalCampaignsSequencesSequenceIdRequestApprovalPost,
   retryCampaignCampaignsCampaignIdRetryPost,
   submitCampaignCampaignsCampaignIdSubmitPost,
   uploadCampaignAttachmentCampaignsCampaignIdAttachmentsPost,
 } from "@/lib/api/sdk.gen";
 export type {
-  ApproveReadyResponse,
   AttachmentListResponse,
   AttachmentResponse,
   CampaignCreate,
