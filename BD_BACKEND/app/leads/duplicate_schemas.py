@@ -21,10 +21,12 @@ class DuplicateStatusFilter(StrEnum):
 
     OPEN = "open"
     NOT_DUPLICATE = "not_duplicate"
+    # Every flagged pair whatever its state, so the list can be used to track duplicates.
+    ALL = "all"
 
-    def to_status(self) -> DuplicateStatus:
-        """Return the matching stored status."""
-        return DuplicateStatus(self.value)
+    def to_status(self) -> DuplicateStatus | None:
+        """Return the matching stored status, or None for ALL (no status filter)."""
+        return None if self is DuplicateStatusFilter.ALL else DuplicateStatus(self.value)
 
 
 class PersonCardResponse(BaseModel):

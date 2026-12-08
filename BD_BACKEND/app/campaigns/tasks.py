@@ -48,8 +48,13 @@ def draft_sequence(sequence_id: str, feedback: str | None = None) -> None:
     """Thin wrapper: open a session and draft one sequence (no lead data is logged)."""
     # expire_on_commit=False: run_draft commits once and still reads the sequence afterwards.
     factory = sessionmaker(bind=get_engine(), expire_on_commit=False)
+    logger.info("draft_job_started sequence_id=%s has_feedback=%s", sequence_id, bool(feedback))
     with factory() as session:
-        run_draft(session, uuid.UUID(sequence_id), get_drafting_engine(), feedback)
+        status = run_draft(session, uuid.UUID(sequence_id), get_drafting_engine(), feedback)
+    # None means run_draft found nothing to do (already drafted, or no longer generating).
+    logger.info(
+        "draft_job_finished sequence_id=%s status=%s", sequence_id, status.value if status else None
+    )
 
 
 async def defer_draft_sequences(
@@ -64,16 +69,22 @@ async def defer_draft_sequences(
     Returns:
         How many jobs were queued.
     """
+    ids = list(sequence_ids)
     queued = 0
     async with app.open_async():
-        for sequence_id in sequence_ids:
+        for sequence_id in ids:
             try:
                 await draft_sequence.configure(
                     queueing_lock=queueing_lock_for(sequence_id)
                 ).defer_async(sequence_id=str(sequence_id), feedback=feedback)
             except AlreadyEnqueued:
+                # A job waiting in the queue, including one sleeping between retries, holds the
+                # lock, so this request is dropped along with any new feedback. Log it so a
+                # manual retry that sent nothing can be explained.
+                logger.warning("draft_job_skipped_already_queued sequence_id=%s", sequence_id)
                 continue
             queued += 1
+    logger.info("draft_jobs_queued queued=%d skipped=%d", queued, len(ids) - queued)
     return queued
 
 

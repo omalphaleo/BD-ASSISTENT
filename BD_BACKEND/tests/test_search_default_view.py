@@ -109,7 +109,8 @@ def test_eligible_only_excludes_every_blocking_reason(db_session: Session) -> No
     for _ in range(3):
         make_touch(db_session, person=limit, occurred_at=now() - timedelta(days=2))
     blocked[EligibilityReason.CONTACT_LIMIT] = limit
-    duplicate_pair = make_duplicate_candidate(db_session)
+    # Only a pair of another rule blocks: a name-plus-company pair no longer does (T-354).
+    duplicate_pair = make_duplicate_candidate(db_session, reason="another_rule")
     blocked[EligibilityReason.POSSIBLE_DUPLICATE] = db_session.get(
         Person, duplicate_pair.person_a_id
     )

@@ -2700,7 +2700,8 @@
         "description": "Which pairs the list shows.",
         "enum": [
           "open",
-          "not_duplicate"
+          "not_duplicate",
+          "all"
         ],
         "title": "DuplicateStatusFilter",
         "type": "string"

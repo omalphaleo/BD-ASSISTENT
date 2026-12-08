@@ -1628,7 +1628,7 @@ export type DuplicateStatus = 'open' | 'merged' | 'not_duplicate';
  *
  * Which pairs the list shows.
  */
-export type DuplicateStatusFilter = 'open' | 'not_duplicate';
+export type DuplicateStatusFilter = 'open' | 'not_duplicate' | 'all';
 
 /**
  * EditEmailRequest

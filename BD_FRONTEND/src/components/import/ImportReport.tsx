@@ -64,7 +64,7 @@ export default function ImportReport({ importId, inline = false }: Props) {
 
   const refreshOpenDuplicates = useCallback(async () => {
     const result = await listDuplicatesDuplicatesGet({
-      query: { status: "open", import_id: importId, limit: 1, offset: 0 },
+      query: { status: "all", import_id: importId, limit: 1, offset: 0 },
     });
     if (result.data) setOpenDuplicates(result.data.total);
   }, [importId]);
@@ -79,7 +79,7 @@ export default function ImportReport({ importId, inline = false }: Props) {
     }
     async function loadOpenDuplicates() {
       const result = await listDuplicatesDuplicatesGet({
-        query: { status: "open", import_id: importId, limit: 1, offset: 0 },
+        query: { status: "all", import_id: importId, limit: 1, offset: 0 },
       });
       if (!cancelled && result.data) setOpenDuplicates(result.data.total);
     }

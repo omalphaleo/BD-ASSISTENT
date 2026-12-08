@@ -139,6 +139,18 @@ def test_list_and_get_show_both_people_with_all_addresses(db_session: Session) -
     assert card.emails == ["a@acme.example", "b@acme.example"]
 
 
+def test_list_without_a_status_shows_open_and_decided_pairs(db_session: Session) -> None:
+    """Status None ("all", for tracking): an open pair and a not-a-duplicate pair both appear."""
+    open_pair, _, _ = _pair(db_session)
+    decided, _, _ = _pair(db_session)
+    duplicates.mark_not_duplicate(db_session, _manager(db_session), decided.id)
+
+    views, _ = duplicates.list_candidates(db_session, status=None, limit=200, offset=0)
+
+    shown = {view.candidate.id for view in views}
+    assert {open_pair.id, decided.id} <= shown
+
+
 def test_get_unknown_pair_is_not_found(db_session: Session) -> None:
     """An id that does not exist is reported as not found."""
     with pytest.raises(DuplicateNotFoundError):

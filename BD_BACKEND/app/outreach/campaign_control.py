@@ -41,6 +41,7 @@ from app.content.models import EmailStructureStep
 from app.core.clock import now
 from app.core.models import User, UserRole
 from app.core.permissions import Permission, PermissionDeniedError, has_permission, is_owner
+from app.leads.matching import person_identity_key
 from app.leads.models import Person
 from app.outreach.calendar import (
     FOLLOW_UP_CALENDAR_DAYS,
@@ -464,18 +465,24 @@ def business_days_to_send(
     return days
 
 
-def _company_counts(company_ids: Sequence[uuid.UUID | None]) -> list[int]:
-    """Leads per company; a lead with no company counts as a company of its own."""
-    known = Counter(company_id for company_id in company_ids if company_id is not None)
-    unknown = sum(1 for company_id in company_ids if company_id is None)
+def _company_counts(leads: Sequence[tuple[uuid.UUID | None, str]]) -> list[int]:
+    """People per company; a lead with no company counts as a company of its own.
+
+    Each item is (company id, identity key). Leads that share a company and an identity key are
+    one person for the company cap (T-354), so they are counted once, as the scheduler does.
+    """
+    distinct_people = {lead for lead in leads if lead[0] is not None}
+    known = Counter(company_id for company_id, _ in distinct_people)
+    unknown = sum(1 for company_id, _ in leads if company_id is None)
     return [*known.values(), *([1] * unknown)]
 
 
-def _remaining_company_ids(db: Session, campaign: Campaign) -> list[uuid.UUID | None]:
-    """Company of each lead whose first email is still to send (decision 8 estimate input)."""
+def _remaining_company_ids(db: Session, campaign: Campaign) -> list[tuple[uuid.UUID | None, str]]:
+    """(company, identity key) of each lead whose first email is still to send (decision 8)."""
+    columns = (Person.company_id, Person.first_name, Person.last_name, Person.id)
     if campaign.status is CampaignStatus.APPROVED:
         statement = (
-            select(Person.company_id)
+            select(*columns)
             .join(CampaignLead, CampaignLead.person_id == Person.id)
             .join(EmailSequence, EmailSequence.campaign_lead_id == CampaignLead.id)
             .where(
@@ -485,7 +492,7 @@ def _remaining_company_ids(db: Session, campaign: Campaign) -> list[uuid.UUID | 
         )
     else:
         statement = (
-            select(Person.company_id)
+            select(*columns)
             .join(OutreachMessage, OutreachMessage.person_id == Person.id)
             .join(EmailDraft, EmailDraft.id == OutreachMessage.draft_id)
             .where(
@@ -494,7 +501,10 @@ def _remaining_company_ids(db: Session, campaign: Campaign) -> list[uuid.UUID | 
                 OutreachMessage.status.in_(FIRST_EMAIL_PENDING_STATUSES),
             )
         )
-    return list(db.scalars(statement))
+    return [
+        (company_id, person_identity_key(first_name, last_name, person_id))
+        for company_id, first_name, last_name, person_id in db.execute(statement)
+    ]
 
 
 def estimate_campaign(db: Session, actor: User, campaign_id: uuid.UUID) -> Estimate:
@@ -523,8 +533,9 @@ def estimate_campaign(db: Session, actor: User, campaign_id: uuid.UUID) -> Estim
     window_start = parse_window_time(limits.window_start)
     window_end = parse_window_time(limits.window_end)
     capacity = daily_send_capacity(limits)
-    remaining = _company_counts(_remaining_company_ids(db, campaign))
-    remaining_total = sum(remaining)
+    remaining_leads = _remaining_company_ids(db, campaign)
+    remaining = _company_counts(remaining_leads)
+    remaining_total = len(remaining_leads)  # emails to send: every lead, also same-name ones
     days = business_days_to_send(remaining, capacity, limits.company_daily_cap) if capacity else 0
 
     current = now()

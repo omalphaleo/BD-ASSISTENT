@@ -63,6 +63,20 @@ def test_breaker_opens_at_the_threshold_and_refuses_calls() -> None:
         breaker.before_call()
 
 
+def test_open_breaker_error_says_how_long_to_wait(caplog: pytest.LogCaptureFixture) -> None:
+    """An open breaker's error names the seconds left and the rejection is logged as a warning."""
+    clock = FakeClock()
+    breaker = _breaker(clock)
+    _fail(breaker, THRESHOLD)
+    clock.now += 20  # 40 of the 60 cooldown seconds remain
+
+    with caplog.at_level("WARNING", logger="app.ai.resilience"):
+        with pytest.raises(AiUnavailableError, match="retry after 40 seconds"):
+            breaker.before_call()
+
+    assert "ai_breaker_rejected_call retry_after_seconds=40" in caplog.text
+
+
 def test_a_success_resets_the_failure_count() -> None:
     """Failures must be consecutive: a success in between starts the count again."""
     clock = FakeClock()

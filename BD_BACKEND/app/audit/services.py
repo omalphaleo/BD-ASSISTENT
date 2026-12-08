@@ -44,6 +44,7 @@ class AuditAction(StrEnum):
     QUARANTINE_DISCARDED = "quarantine.discarded"
     DUPLICATE_MERGED = "duplicate.merged"
     DUPLICATE_MARKED_DISTINCT = "duplicate.marked_distinct"  # "not a duplicate"
+    DUPLICATE_AUTO_MERGED_ON_BOUNCE = "duplicate.auto_merged_on_bounce"  # T-354
     REFERENCE_MAPPING_CHANGED = "mapping.reference_changed"  # industry and state, D-076
     # M3 (m3.md section 17; added once in M3-0 so the enum is not edited again).
     OPT_OUT_ADDED = "opt_out.added"
