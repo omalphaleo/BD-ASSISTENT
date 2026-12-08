@@ -1,11 +1,12 @@
 """move the approval request from the campaign to each lead's sequence (waiting_for_approval)
 
 Schema change: email_sequences gets approval_requested_at (timestamptz, NULL) and
-approval_feedback (text, NULL); the status columns of email_sequences and campaigns are widened
-from VARCHAR(15) to VARCHAR(20) and both CHECK constraints also allow 'waiting_for_approval'.
+approval_feedback (text, NULL); email_sequences.status is widened from VARCHAR(15) to VARCHAR(20)
+and both status CHECK constraints also allow 'waiting_for_approval'. campaigns.status is already
+VARCHAR(22) since 0026 (pending_admin_approval), which fits the new value, so it is not altered.
 Needed for the per-lead approval flow (T-224): the rep requests approval for one lead, the admin
 approves or sends back that lead only, and the campaign shows "Waiting for Approval" while any
-lead waits. The campaign-level columns of migrations 0022 and 0025 (drafts_approved_at,
+lead waits. The campaign-level columns of migrations 0022 and 0029 (drafts_approved_at,
 drafts_approved_by_id, approval_requested_at, approval_feedback) stay in place but are no longer
 read or written (expand-then-contract); a later migration drops them.
 
@@ -18,12 +19,13 @@ Risks:
 - Locking: ALTER COLUMN TYPE to a longer VARCHAR is metadata-only in PostgreSQL; the CHECK
   replacements scan the two tables once under a short lock.
 - Reversibility: downgrade() turns waiting sequences back to Ready and waiting campaigns back to
-  awaiting_review, then drops the new columns (per-lead requests and feedback are lost) and
-  narrows the columns again.
+  awaiting_review, restores campaigns to exactly its state after 0026 (CHECK list with
+  pending_admin_approval, VARCHAR(22) untouched), narrows email_sequences.status to 15 and drops
+  the new columns (per-lead requests and feedback are lost).
 - Never edit this migration after it is applied; further changes need a new migration.
 
-Revision ID: 0026
-Revises: 0025
+Revision ID: 0030
+Revises: 0029
 Create Date: 2026-12-08
 """
 
@@ -32,8 +34,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0026"
-down_revision: str | None = "0025"
+revision: str = "0030"
+down_revision: str | None = "0029"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
@@ -46,6 +48,7 @@ CAMPAIGN_STATUSES = (
     "paused",
     "completed",
     "cancelled",
+    "pending_admin_approval",  # added by 0026 (campaign changes while paused)
 )
 SEQUENCE_STATUSES = ("generating", "ready", "needs_attention", "approved", "rejected")
 WAITING = "waiting_for_approval"
@@ -66,9 +69,11 @@ def upgrade() -> None:
     """Add the per-lead columns, allow the new status and move open requests to the leads."""
     op.add_column("email_sequences", sa.Column("approval_requested_at", sa.DateTime(timezone=True)))
     op.add_column("email_sequences", sa.Column("approval_feedback", sa.Text()))
-    # Widen first: 'waiting_for_approval' (20) does not fit the old VARCHAR(15).
-    for table in ("campaigns", "email_sequences"):
-        op.alter_column(table, "status", type_=sa.String(length=20), existing_nullable=False)
+    # Widen first: 'waiting_for_approval' (20) does not fit the old VARCHAR(15). campaigns.status
+    # is VARCHAR(22) already (0026), so only email_sequences changes.
+    op.alter_column(
+        "email_sequences", "status", type_=sa.String(length=20), existing_nullable=False
+    )
     _replace_status_check("campaigns", "ck_campaigns_status_valid", (*CAMPAIGN_STATUSES, WAITING))
     _replace_status_check(
         "email_sequences", "ck_email_sequences_status_valid", (*SEQUENCE_STATUSES, WAITING)
@@ -110,7 +115,8 @@ def downgrade() -> None:
     )
     _replace_status_check("campaigns", "ck_campaigns_status_valid", CAMPAIGN_STATUSES)
     _replace_status_check("email_sequences", "ck_email_sequences_status_valid", SEQUENCE_STATUSES)
-    for table in ("campaigns", "email_sequences"):
-        op.alter_column(table, "status", type_=sa.String(length=15), existing_nullable=False)
+    op.alter_column(
+        "email_sequences", "status", type_=sa.String(length=15), existing_nullable=False
+    )
     op.drop_column("email_sequences", "approval_feedback")
     op.drop_column("email_sequences", "approval_requested_at")

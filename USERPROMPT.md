@@ -4936,3 +4936,19 @@ Status: Completed
 Summary: Enlarged the bell icon to 24 px, set it to the navbar foreground color (white), centered it, and moved the badge to sit on the icon with z-index. Hover uses the navbar muted border; the global focus style and aria-label are unchanged. Not tested, as asked.
 
 Status update: Completed (2026-12-08).
+
+## T-226: Resolve the merge of origin/main into feature/per-lead-approval (migrations 0021-0030, app conflicts) (2026-12-08)
+
+Prompt: We are mid-merge of origin/main into feature/per-lead-approval. Do not run tests. Do not commit yet. 1. Migrations: main's chain 0021..0028 is the truth; take origin/main's version of 0021, 0022_campaign_draft_signoff, 0023_campaign_attachments, 0025_structure_greeting_instructions, 0026_campaign_pending_admin_approval, 0027, 0028; delete 0022_structure_greeting_instructions; rename 0025_campaign_approval_request to 0029 (down 0028) and 0026_per_lead_approval to 0030 (down 0029), fix docstrings; in 0030 the campaigns status CHECK must include pending_admin_approval, campaigns.status stays VARCHAR(22) and is not altered, only email_sequences.status widened 15 to 20 and shrunk on downgrade, downgrade restores campaigns to the state after main's 0026; in 0029 check OLD_TYPES and NEW_TYPES against main's notification types; single linear chain 0020 to 0030, one head. 2. App conflicts: resolve so both main's pending_admin_approval and campaign-change flow (app/outreach/campaign_changes.py) and our per-lead approval, attachments and rep view access work; campaign status list contains both pending_admin_approval and waiting_for_approval; report every overlap and decision; do not change permissions or backend eligibility rules without telling me first; do not edit *.gen.ts by hand. Stop when conflicts are resolved and report files touched.
+
+Status: In progress
+
+## T-227: Git is user-run only; prepare the merge by file edits and give the command order (2026-12-08)
+
+Prompt: Do not run any git command that writes history: no commit, no push, no merge --continue, no stash drop. Allowed: git status, git diff, git log, git show, and file edits. I (the user) will run the git commands myself. Tell me exactly what to run and in what order. Do not edit *.gen.ts by hand. Do not run tests.
+
+Status: Needs input
+
+Summary: No merge is in progress, so I only did the file edits that need none: created 0029_campaign_approval_request.py and 0030_per_lead_approval.py (0030 keeps campaigns.status at VARCHAR(22) with pending_admin_approval in its CHECK, widens only email_sequences.status) and removed the old 0025 and 0026 files. Listed the overlaps with main and the git order for the user.
+
+Status update: Needs input (2026-12-08): the user starts the merge; app conflict resolution follows.
