@@ -68,6 +68,8 @@ EXPECTED_MATRIX: dict[str, set[str]] = {
     "manage_campaign_attachments": {REP, ADMIN},  # T-218; owner-or-admin is object-level
     "view_all_drafts": {MANAGER, ADMIN},
     "operate_campaign": {REP},  # M5-A0; whether managers and admins may operate is open (U21)
+    "control_campaign_run": {REP, ADMIN},  # T-337: pause/resume/edit; owner-or-admin: object-level
+    "approve_campaign_changes": {ADMIN},  # execution monitor: admin signs off paused-run edits
     "view_outbox": ALL,  # M5-A0; a rep sees own, others read-only (object-level, not here)
     "view_dashboard": ALL,  # M5-A0; figures are scoped by role in the service
     "add_opt_out": ALL,

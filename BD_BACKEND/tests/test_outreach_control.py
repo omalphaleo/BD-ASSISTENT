@@ -131,14 +131,31 @@ def test_start_without_a_mailbox_is_refused(db_session: Session) -> None:
         control.start_campaign(db_session, _owner(db_session, campaign), campaign.id)
 
 
-@pytest.mark.parametrize("role", [UserRole.MANAGER, UserRole.ADMIN])
-def test_a_manager_or_admin_cannot_operate_a_campaign(db_session: Session, role: UserRole) -> None:
-    """Start, pause and resume are rep only (decision 3, D-021): others get PermissionDenied."""
+def test_a_manager_cannot_operate_a_campaign(db_session: Session) -> None:
+    """Start, pause and resume are closed to a manager (decision 3, D-021): PermissionDenied."""
     campaign = make_startable_campaign(db_session)
-    other = make_user(db_session, role=role)
+    manager = make_user(db_session, role=UserRole.MANAGER)
     for action in (control.start_campaign, control.pause_campaign, control.resume_campaign):
         with pytest.raises(PermissionDeniedError):
-            action(db_session, other, campaign.id)
+            action(db_session, manager, campaign.id)
+
+
+def test_an_admin_cannot_start_a_campaign(db_session: Session) -> None:
+    """Start stays owner-rep only: an admin gets PermissionDenied (T-337)."""
+    campaign = make_startable_campaign(db_session)
+    admin = make_user(db_session, role=UserRole.ADMIN)
+    with pytest.raises(PermissionDeniedError):
+        control.start_campaign(db_session, admin, campaign.id)
+
+
+def test_an_admin_can_pause_and_resume_another_reps_campaign(db_session: Session) -> None:
+    """An admin pauses and resumes a rep's campaign; both audit rows name the admin (T-337)."""
+    campaign, _ = _started(db_session)
+    admin = make_user(db_session, role=UserRole.ADMIN)
+    assert control.pause_campaign(db_session, admin, campaign.id).status is CampaignStatus.PAUSED
+    assert control.resume_campaign(db_session, admin, campaign.id).status is CampaignStatus.RUNNING
+    for action in ("campaign.paused", "campaign.resumed"):
+        assert [row.actor_user_id for row in _audit(db_session, action)] == [admin.id]
 
 
 def test_another_rep_cannot_see_or_operate_the_campaign(db_session: Session) -> None:

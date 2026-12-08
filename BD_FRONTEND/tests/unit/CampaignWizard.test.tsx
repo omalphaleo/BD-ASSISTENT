@@ -18,13 +18,21 @@ const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   submit: vi.fn(),
   push: vi.fn(),
+  ownMailboxes: vi.fn(),
+  assignMailbox: vi.fn(),
 }));
 
 vi.mock("@/lib/campaigns/api", () => ({
   listSegmentsSegmentsGet: mocks.segments,
   createCampaignCampaignsPost: mocks.create,
   submitCampaignCampaignsCampaignIdSubmitPost: mocks.submit,
+  listOwnMailboxesSendingOwnMailboxesGet: mocks.ownMailboxes,
+  assignCampaignMailboxCampaignsCampaignIdMailboxPut: mocks.assignMailbox,
 }));
+
+function mailbox(id: string, address: string, displayName: string | null = null) {
+  return { id, address, display_name: displayName };
+}
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
 
 function segment(overrides: Record<string, unknown> = {}) {
@@ -71,6 +79,68 @@ describe("CampaignWizard", () => {
     window.sessionStorage.clear();
     Object.values(mocks).forEach((mock) => mock.mockReset());
     mocks.segments.mockResolvedValue({ data: { items: [segment()] } });
+    // Default: the rep has no connected mailbox, so existing flows send no mailbox call.
+    mocks.ownMailboxes.mockResolvedValue({ data: { items: [] } });
+  });
+
+  it("with several mailboxes the rep must choose one; it is assigned to the new draft", async () => {
+    mocks.ownMailboxes.mockResolvedValue({
+      data: { items: [mailbox("m1", "a@example.com"), mailbox("m2", "b@example.com", "Sales B")] },
+    });
+    mocks.create.mockResolvedValue({ data: draft });
+    mocks.assignMailbox.mockResolvedValue({ data: { campaign_id: "c1", mailbox_id: "m2" } });
+    const user = userEvent.setup();
+    render(<CampaignWizard />);
+    await fillStepOne(user);
+    const create = screen.getByRole("button", { name: /Create draft/ });
+    await screen.findByLabelText("Send from mailbox");
+    expect(create).toBeDisabled(); // two mailboxes and none chosen yet
+
+    await user.selectOptions(screen.getByLabelText("Send from mailbox"), "m2");
+    expect(create).toBeEnabled();
+    await user.click(create);
+
+    await screen.findByRole("heading", { name: "New campaign: review" });
+    expect(mocks.assignMailbox).toHaveBeenCalledWith({
+      path: { campaign_id: "c1" },
+      body: { mailbox_id: "m2" },
+    });
+    expect(screen.getByText("b@example.com")).toBeInTheDocument();
+  });
+
+  it("a single mailbox is preselected and assigned without asking", async () => {
+    mocks.ownMailboxes.mockResolvedValue({ data: { items: [mailbox("m1", "a@example.com")] } });
+    mocks.create.mockResolvedValue({ data: draft });
+    mocks.assignMailbox.mockResolvedValue({ data: { campaign_id: "c1", mailbox_id: "m1" } });
+    const user = userEvent.setup();
+    render(<CampaignWizard />);
+    await fillStepOne(user);
+    expect(await screen.findByLabelText("Send from mailbox")).toHaveValue("m1");
+    await user.click(screen.getByRole("button", { name: /Create draft/ }));
+    await screen.findByRole("heading", { name: "New campaign: review" });
+    expect(mocks.assignMailbox).toHaveBeenCalledTimes(1);
+  });
+
+  it("a refused mailbox keeps the saved draft and says the mailbox was not set", async () => {
+    mocks.ownMailboxes.mockResolvedValue({ data: { items: [mailbox("m1", "a@example.com")] } });
+    mocks.create.mockResolvedValue({ data: draft });
+    mocks.assignMailbox.mockResolvedValue({
+      error: { detail: "Choose one of your own active mailboxes" },
+      response: { status: 422 },
+    });
+    const user = userEvent.setup();
+    render(<CampaignWizard />);
+    await fillStepOne(user);
+    await screen.findByLabelText("Send from mailbox");
+    await user.click(screen.getByRole("button", { name: /Create draft/ }));
+    await screen.findByRole("heading", { name: "New campaign: review" });
+    expect(screen.getByRole("alert")).toHaveTextContent(/mailbox was not set/);
+  });
+
+  it("a rep with no connected mailbox sees a note and can still save a draft", async () => {
+    render(<CampaignWizard />);
+    expect(await screen.findByText(/no connected mailbox yet/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Send from mailbox")).not.toBeInTheDocument();
   });
 
   it("clicking the Target date box opens the calendar; without showPicker it just works (T-274)", async () => {

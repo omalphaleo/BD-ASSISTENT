@@ -50,7 +50,10 @@ export default function ReviewQueue({ campaignId }: Readonly<{ campaignId?: stri
         </div>
         {campaignId && (
           <div className="ui-page-header-actions">
-            <Link className="button button-secondary" href={`/campaigns/${campaignId}`}>
+            <Link
+              className="button button-secondary"
+              href={`/campaigns/${campaignId}`}
+            >
               Back to the campaign
             </Link>
           </div>

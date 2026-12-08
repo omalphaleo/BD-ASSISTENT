@@ -26,6 +26,8 @@ import {
   editEmailSequencesSequenceIdEmailsStepPatch,
   rejectSequenceSequencesSequenceIdRejectPost,
   sendBackSequenceSequencesSequenceIdSendBackPost,
+  setCheckIgnoredSequencesSequenceIdEmailsStepChecksCheckIgnorePut,
+  undoRejectionSequencesSequenceIdUndoRejectionPost,
   type SequenceDetail,
 } from "@/lib/review/api";
 import {
@@ -53,14 +55,20 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
   const canEditDrafts = isRep || role === "admin";
   const { detail, error, loading, setDetail, reload } = useSequence(sequenceId);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<{ kind: "info" | "error"; text: string } | null>(null);
+  const [notice, setNotice] = useState<{
+    kind: "info" | "error";
+    text: string;
+  } | null>(null);
   const [expandedStep, setExpandedStep] = useState<number | null>(null);
   // The admin's reject box (T-224): open flag and the feedback text.
   const [rejecting, setRejecting] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [chatsByStep, setChatsByStep] = useState<Record<number, EmailChatState>>({});
 
-  function updateStepChat(step: number, updater: (prev: EmailChatState) => EmailChatState) {
+  function updateStepChat(
+    step: number,
+    updater: (prev: EmailChatState) => EmailChatState,
+  ) {
     setChatsByStep((current) => {
       const prev = current[step] ?? createInitialEmailChatState();
       return { ...current, [step]: updater(prev) };
@@ -68,7 +76,10 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
   }
 
   /** Runs one action, shows the server's refusal or the new state of the sequence. */
-  async function act(call: () => Promise<Answer>, doneText: string): Promise<boolean> {
+  async function act(
+    call: () => Promise<Answer>,
+    doneText: string,
+  ): Promise<boolean> {
     setBusy(true);
     setNotice(null);
     try {
@@ -79,7 +90,10 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
         setBusy(false);
         return true;
       }
-      setNotice({ kind: "error", text: describeReviewFailure(result.response?.status, result.error) });
+      setNotice({
+        kind: "error",
+        text: describeReviewFailure(result.response?.status, result.error),
+      });
       reload(); // a refused approval still stored fresh check results: show them
     } catch {
       setNotice({ kind: "error", text: describeReviewFailure(undefined) });
@@ -107,20 +121,40 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
     (role === "admin" && summary.status === "waiting_for_approval");
   const adminDecides = role === "admin" && adminCanDecideLead(summary, user.id);
   const path = { sequence_id: sequenceId };
-  const subtitleParts = [summary.lead_title, summary.company_name].filter(Boolean);
+  const subtitleParts = [summary.lead_title, summary.company_name].filter(
+    Boolean,
+  );
 
   return (
     <section className="review-page">
       <header className="card review-header-card">
         <div className="review-header-top">
           <div className="review-lead-identity">
-            <h1 className="review-lead-name">{summary.lead_name}</h1>
+            <h1 className="review-lead-name">
+              {/* Opens the lead's profile in a new tab so the draft being reviewed stays open. */}
+              <Link
+                href={`/leads/${summary.lead_id}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {summary.lead_name}
+              </Link>
+            </h1>
+            {summary.lead_email && (
+              <p className="review-lead-meta">
+                <span>{summary.lead_email}</span>
+              </p>
+            )}
             <p className="review-lead-meta">
-              {subtitleParts.length > 0 && <span>{subtitleParts.join(" · ")}</span>}
+              {subtitleParts.length > 0 && (
+                <span>{subtitleParts.join(" · ")}</span>
+              )}
               {subtitleParts.length > 0 && <span aria-hidden="true"> · </span>}
               <span>
                 Campaign:{" "}
-                <Link href={`/campaigns/${summary.campaign_id}`}>{summary.campaign_name}</Link>
+                <Link href={`/campaigns/${summary.campaign_id}`}>
+                  {summary.campaign_name}
+                </Link>
               </span>
             </p>
           </div>
@@ -140,7 +174,8 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
       )}
       {summary.status === "needs_attention" && (
         <p className="notice notice-error" role="status">
-          A check failed twice. Edit the emails so every check passes, or regenerate them.
+          A check failed twice. Edit the emails so every check passes, or
+          regenerate them.
         </p>
       )}
       {isRep && summary.approval_state === "approved" && (
@@ -170,7 +205,10 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
         </p>
       )}
 
-      <section className="card review-guidance-card" aria-label="Writing guidance">
+      <section
+        className="card review-guidance-card"
+        aria-label="Writing guidance"
+      >
         <h2 className="review-section-title">Writing guidance applied</h2>
         {guidance ? (
           <ul className="review-guidance-grid">
@@ -197,20 +235,26 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
             </li>
           </ul>
         ) : (
-          <p className="review-guidance-empty">No guidance is recorded for this sequence.</p>
+          <p className="review-guidance-empty">
+            No guidance is recorded for this sequence.
+          </p>
         )}
       </section>
 
       <section className="review-emails-section" aria-label="Sequence emails">
         <div className="review-emails-heading">
-          <h2 className="review-section-title">Sequence emails ({emails.length})</h2>
+          <h2 className="review-section-title">
+            Sequence emails ({emails.length})
+          </h2>
           <p className="review-emails-hint">
-            Select an email to inspect validation checks, edit fields, or open its scoped AI
-            assistant.
+            Select an email to inspect validation checks, edit fields, or open
+            its scoped AI assistant.
           </p>
         </div>
 
-        {emails.length === 0 && <p>No emails were written for this lead yet.</p>}
+        {emails.length === 0 && (
+          <p>No emails were written for this lead yet.</p>
+        )}
         <div className="review-accordion-stack">
           {emails.map((email) => (
             <EmailCard
@@ -221,9 +265,13 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
               expanded={expandedStep === email.step}
               canEdit={canEditDrafts && editable}
               busy={busy}
-              chatState={chatsByStep[email.step] ?? createInitialEmailChatState()}
+              chatState={
+                chatsByStep[email.step] ?? createInitialEmailChatState()
+              }
               onToggle={() =>
-                setExpandedStep((current) => (current === email.step ? null : email.step))
+                setExpandedStep((current) =>
+                  current === email.step ? null : email.step,
+                )
               }
               onSave={(step, sections) =>
                 act(
@@ -233,6 +281,20 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
                       body: { ai_sections: sections },
                     }),
                   "Saved. The checks ran again.",
+                )
+              }
+              onIgnoreCheck={(step, check, ignored) =>
+                act(
+                  () =>
+                    setCheckIgnoredSequencesSequenceIdEmailsStepChecksCheckIgnorePut(
+                      {
+                        path: { ...path, step, check },
+                        body: { ignored },
+                      },
+                    ),
+                  ignored
+                    ? "Check ignored. The lead stays flagged for attention."
+                    : "Check restored.",
                 )
               }
               onUpdateChat={(updater) => updateStepChat(email.step, updater)}
@@ -308,27 +370,54 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
         </div>
       )}
 
-      {isRep && open && (
-        <div className="row-actions review-sequence-actions">
-          <button
-            className="button button-secondary"
-            type="button"
-            disabled={busy}
-            onClick={() =>
-              void act(() => rejectSequenceSequencesSequenceIdRejectPost({ path }), "Cancelled.")
-            }
-          >
-            Cancel
-          </button>
-        </div>
-      )}
+      {/* One bar: the rep's cancel and undo on the left, the way back to the campaign on the right. */}
+      <div className="review-action-bar">
+        {isRep && (
+          <div className="row-actions review-sequence-actions">
+            {open && (
+              <button
+                className="button button-secondary"
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  void act(
+                    () => rejectSequenceSequencesSequenceIdRejectPost({ path }),
+                    "Cancelled.",
+                  )
+                }
+              >
+                Cancel
+              </button>
+            )}
+            {summary.status === "rejected" && (
+              <button
+                className="button button-secondary"
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  void act(
+                    () =>
+                      undoRejectionSequencesSequenceIdUndoRejectionPost({
+                        path,
+                      }),
+                    "Cancel undone. The lead is back in review.",
+                  )
+                }
+              >
+                Undo cancel
+              </button>
+            )}
+          </div>
+        )}
 
-      {/* Goes to the campaign page, where every lead of the campaign can be opened (T-272). */}
-      <p className="review-back-link">
-        <Link className="button button-secondary" href={`/campaigns/${summary.campaign_id}`}>
+        {/* Goes to the campaign page, where every lead of the campaign can be opened (T-272). */}
+        <Link
+          className="button button-secondary review-back-link"
+          href={`/campaigns/${summary.campaign_id}`}
+        >
           Go to campaign leads
         </Link>
-      </p>
+      </div>
     </section>
   );
 }

@@ -28,11 +28,14 @@ W2_EXPECTED_ROUTES: dict[tuple[str, str], str] = {
     ("GET", "/campaigns/{campaign_id}/leads"): "view_campaigns",  # M4-B3
     # M4-B4: reading is for every role (a rep sees own, others read-only); editing and
     # regenerating and rejecting a sequence need edit_draft (the service keeps rejecting
-    # owner-only); approving moved to the campaign (T-222), so no sequence approve route is left.
+    # owner-only); approving and sending back one lead are admin-only (T-224, see above).
     ("GET", "/sequences"): "view_campaigns",
     ("GET", "/sequences/{sequence_id}"): "view_campaigns",
     ("PATCH", "/sequences/{sequence_id}/emails/{step}"): "edit_draft",
     ("POST", "/sequences/{sequence_id}/emails/{step}/ai-assist"): "edit_draft",
+    ("PUT", "/sequences/{sequence_id}/emails/{step}/checks/{check}/ignore"): "edit_draft",
     ("POST", "/sequences/{sequence_id}/regenerate"): "edit_draft",
     ("POST", "/sequences/{sequence_id}/reject"): "edit_draft",
+    # T-351: the owning rep takes a cancel back (the service keeps it owner-only).
+    ("POST", "/sequences/{sequence_id}/undo-rejection"): "edit_draft",
 }

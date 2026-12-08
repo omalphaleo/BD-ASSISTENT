@@ -20,12 +20,15 @@ from sqlalchemy.orm import Session
 
 from app.ai.contracts import (
     CheckOutcome,
+    CheckSpan,
     CheckStatus,
     DraftedEmail,
     LeadFacts,
+    SpanField,
     ValidationRequest,
     ValidatorCheck,
 )
+from app.compliance.contracts import EligibilityReason
 from app.compliance.eligibility import build_context, check_eligibility
 from app.content.defaults import ALLOWED_FIXED_TOKENS
 from app.content.models import (
@@ -64,6 +67,9 @@ NOT_OFFERED_TERMS: tuple[str, ...] = (
 ALWAYS_ALLOWED_NAMES: tuple[str, ...] = ("alphaleo", "salesforce")
 # Subject limit used when the structure's subject section sets none (D-084).
 DEFAULT_SUBJECT_MAX_CHARS = 60
+# A body may exceed its word limit by this share before it is flagged: with a limit of 100,
+# 130 words is accepted and 131 is not. The same share applies to every step (T-325).
+WORD_LIMIT_TOLERANCE_PERCENT = 30
 SUBJECT_SECTION_NAME = "subject"
 # All-caps words of four or more letters are shouting unless they are one of these acronyms;
 # two- and three-letter capitals (AI, IT, HR) always pass (approved detail rule 4).
@@ -71,10 +77,26 @@ ALLOWED_ACRONYMS: frozenset[str] = frozenset(
     {"CRM", "ERP", "SMB", "API", "CPQ", "SAAS", "B2B", "B2C", "GDPR", "HIPAA", "KPI", "ROI", "SLA"}
 )
 MAX_EXCLAMATION_MARKS = 1
-COMPANY_SUFFIXES = (
-    "Inc|Ltd|LLC|LLP|Corp|Corporation|Technologies|Technology|Solutions|Systems|GmbH|Limited|"
-    "Company|Co|Group|Pvt"
+# A phrase ending in a legal form is certainly a company name: naming another lead's one Fails.
+LEGAL_COMPANY_SUFFIXES = (
+    "Inc",
+    "Ltd",
+    "LLC",
+    "LLP",
+    "Corp",
+    "Corporation",
+    "GmbH",
+    "Limited",
+    "Company",
+    "Co",
+    "Pvt",
 )
+# These words end company names but are also ordinary business and job-title words ("Enterprise
+# Solutions", "Digital Systems"), so a phrase ending in one is only a Warning: the rep sees it
+# but a correct email is never blocked by a guess (T-320).
+DESCRIPTIVE_COMPANY_SUFFIXES = ("Technologies", "Technology", "Solutions", "Systems", "Group")
+COMPANY_SUFFIXES = "|".join((*LEGAL_COMPANY_SUFFIXES, *DESCRIPTIVE_COMPANY_SUFFIXES))
+_LEGAL_SUFFIX_SET = frozenset(suffix.casefold() for suffix in LEGAL_COMPANY_SUFFIXES)
 
 # --- Patterns ---
 
@@ -136,24 +158,81 @@ class StructureSpec:
 
 
 def _outcome(
-    check: ValidatorCheck, failures: Iterable[str] = (), warnings: Iterable[str] = ()
+    check: ValidatorCheck,
+    failures: Iterable[str] = (),
+    warnings: Iterable[str] = (),
+    spans: Iterable[CheckSpan] = (),
 ) -> CheckOutcome:
-    """Build one outcome: Fail beats Warning beats Pass; findings become the message."""
+    """Build one outcome: Fail beats Warning beats Pass; findings become the message.
+
+    `spans` are the flagged substrings behind the findings (T-343); duplicates are dropped.
+    """
     failed = list(dict.fromkeys(failures))
     warned = list(dict.fromkeys(warnings))
+    found = tuple(dict.fromkeys(spans))
     if failed:
-        return CheckOutcome(check, CheckStatus.FAILED, "; ".join(failed + warned))
+        return CheckOutcome(check, CheckStatus.FAILED, "; ".join(failed + warned), found)
     if warned:
-        return CheckOutcome(check, CheckStatus.WARNING, "; ".join(warned))
+        return CheckOutcome(check, CheckStatus.WARNING, "; ".join(warned), found)
     return CheckOutcome(check, CheckStatus.PASSED, "")
 
 
-def _ai_texts(email: DraftedEmail) -> list[str]:
+@dataclass(frozen=True, slots=True)
+class _Region:
+    """One piece of AI-written text and where it sits in the email, for pinning findings.
+
+    `offset` is the position of `text` inside the field's text (0 for the subject, the index of
+    the section inside the rendered body for a body section). It is None when the section could
+    not be found in the body (the composer reformatted it), so findings are still reported but
+    carry no span rather than a wrong one.
+    """
+
+    field: SpanField
+    offset: int | None
+    text: str
+
+
+def _ai_regions(email: DraftedEmail) -> list[_Region]:
     """The text the AI wrote (subject and AI sections), which checks 3 and 5 to 8 inspect.
 
     Fixed sections are the admin's own wording, verified by check 1, so they are not scanned.
+    The subject is a region of its own; a "subject" entry in `ai_sections` that equals it is
+    not scanned a second time.
     """
-    return [email.subject, *email.ai_sections.values()]
+    regions = [_Region(SpanField.SUBJECT, 0, email.subject)]
+    for value in email.ai_sections.values():
+        if value == email.subject:
+            continue
+        index = email.body.find(value) if value.strip() else -1
+        regions.append(_Region(SpanField.BODY, index if index >= 0 else None, value))
+    return regions
+
+
+def _ai_texts(email: DraftedEmail) -> list[str]:
+    """The AI-written texts alone (see `_ai_regions`)."""
+    return [region.text for region in _ai_regions(email)]
+
+
+def _span_at(region: _Region, start: int, matched_text: str, *, blocking: bool) -> list[CheckSpan]:
+    """A one-item list with the span of `matched_text` found at `start` inside the region.
+
+    Empty when the region's position in the email is unknown, so callers can `+=` it.
+    """
+    if region.offset is None or not matched_text:
+        return []
+    begin = region.offset + start
+    return [CheckSpan(region.field, begin, begin + len(matched_text), matched_text, blocking)]
+
+
+def _body_spans(
+    email: DraftedEmail, pattern: re.Pattern[str], *, blocking: bool
+) -> list[CheckSpan]:
+    """Every match of `pattern` in the whole rendered body, as spans."""
+    return [
+        CheckSpan(SpanField.BODY, m.start(), m.end(), m.group(0), blocking)
+        for m in pattern.finditer(email.body)
+        if m.group(0)
+    ]
 
 
 def _normalize(text: str) -> str:
@@ -247,16 +326,28 @@ def check_required_sections(email: DraftedEmail, structure: StructureSpec) -> Ch
     return _outcome(ValidatorCheck.REQUIRED_SECTIONS, failures)
 
 
-# --- Check 2: length limits ---
+# --- Check 2:length limits ---
+
+
+def max_accepted_words(max_words: int) -> int:
+    """The most words a body may have before check 2 reports it: the limit plus the tolerance.
+
+    Integer arithmetic (rounded down) so the result never depends on float rounding:
+    100 gives 130, 120 gives 156, 70 gives 91 and 50 gives 65.
+    """
+    return max_words * (100 + WORD_LIMIT_TOLERANCE_PERCENT) // 100
 
 
 def check_length_limits(email: DraftedEmail, structure: StructureSpec) -> CheckOutcome:
     """Check 2: section character limits Fail (subject 60); word limits only Warn (D-084).
 
+    A body is reported only above its limit plus WORD_LIMIT_TOLERANCE_PERCENT (T-325).
+
     Words are counted over the whole rendered body, subject excluded (M4-A3 decision 7).
     """
     failures: list[str] = []
     warnings: list[str] = []
+    spans: list[CheckSpan] = []
     for section in structure.sections:
         if section.kind != SectionKind.AI:
             continue
@@ -264,16 +355,27 @@ def check_length_limits(email: DraftedEmail, structure: StructureSpec) -> CheckO
         if section.name == SUBJECT_SECTION_NAME:
             limit = limit or DEFAULT_SUBJECT_MAX_CHARS
             value = email.subject
+            region = _Region(SpanField.SUBJECT, 0, value)
         else:
             value = email.ai_sections.get(section.name, "")
+            index = email.body.find(value) if value.strip() else -1
+            region = _Region(SpanField.BODY, index if index >= 0 else None, value)
         if limit is not None and len(value) > limit:
             failures.append(f"{section.name} is {len(value)} characters; the limit is {limit}")
+            # Highlight only the characters beyond the limit: that is what the rep must cut.
+            spans += _span_at(region, limit, value[limit:], blocking=True)
     words = len(email.body.split())
     if structure.min_words is not None and words < structure.min_words:
         warnings.append(f"Body has {words} words; the target is at least {structure.min_words}")
-    if words > structure.max_words:
-        warnings.append(f"Body has {words} words; the limit is {structure.max_words}")
-    return _outcome(ValidatorCheck.LENGTH_LIMITS, failures, warnings)
+    # A few words over the limit are easy to trim and never worth flagging; only a body clearly
+    # beyond the tolerance is reported (T-325). The limit itself stays the admin's value.
+    accepted_max = max_accepted_words(structure.max_words)
+    if words > accepted_max:
+        warnings.append(
+            f"Body has {words} words; the limit is {structure.max_words} "
+            f"(up to {accepted_max} is accepted)"
+        )
+    return _outcome(ValidatorCheck.LENGTH_LIMITS, failures, warnings, spans)
 
 
 # --- Check 3: leftover placeholders ---
@@ -281,16 +383,18 @@ def check_length_limits(email: DraftedEmail, structure: StructureSpec) -> CheckO
 
 def check_no_placeholders(email: DraftedEmail) -> CheckOutcome:
     """Check 3: no {...} or [...] text in AI text, and no unsubstituted token in the body."""
-    failures = [
-        f"Leftover placeholder: {match.group(0)}"
-        for text in _ai_texts(email)
-        for match in _PLACEHOLDER.finditer(text)
-    ]
+    failures: list[str] = []
+    spans: list[CheckSpan] = []
+    for region in _ai_regions(email):
+        for match in _PLACEHOLDER.finditer(region.text):
+            failures.append(f"Leftover placeholder: {match.group(0)}")
+            spans += _span_at(region, match.start(), match.group(0), blocking=True)
     # A fixed-section token the composer failed to fill would reach the prospect as-is.
-    failures += [
-        f"Unfilled token in body: {token}" for token in ALLOWED_FIXED_TOKENS if token in email.body
-    ]
-    return _outcome(ValidatorCheck.NO_PLACEHOLDERS, failures)
+    for token in ALLOWED_FIXED_TOKENS:
+        if token in email.body:
+            failures.append(f"Unfilled token in body: {token}")
+            spans += _body_spans(email, re.compile(re.escape(token)), blocking=True)
+    return _outcome(ValidatorCheck.NO_PLACEHOLDERS, failures, spans=spans)
 
 
 # --- Check 4: name and company ---
@@ -305,14 +409,34 @@ def _company_matches(phrase: str, lead_company: str | None) -> bool:
     return bool(company) and (company in normalized or normalized in company)
 
 
+def _is_lead_role_text(phrase: str, lead: LeadFacts) -> bool:
+    """True when the phrase is part of the lead's own job title or department.
+
+    "Senior Director of Enterprise Solutions" holds the company-looking phrase "Enterprise
+    Solutions", which describes the person's role and is not another company (T-320).
+    """
+    words = _normalize(phrase).split()
+    roles = (_normalize(lead.job_title or ""), _normalize(lead.department or ""))
+    # A sentence start adds a capitalised word ("Your Digital Systems"), so shorter endings of
+    # the phrase are tried too, but never a lone suffix word such as "Solutions".
+    endings = (" ".join(words[start:]) for start in range(len(words) - 1))
+    return any(ending in role for ending in endings for role in roles)
+
+
 def check_lead_identity(email: DraftedEmail, lead: LeadFacts) -> CheckOutcome:
     """Check 4: this lead's first name and company, and nobody else's (Fail).
+
+    Another company only Fails when it carries a legal form (Inc, Ltd, Corp, ...). A phrase that
+    ends in a descriptive word (Solutions, Systems, ...) or appears in the lead's own job title
+    is not a certain error, so it is skipped or only Warns (T-320).
 
     Only what is knowable is checked (M4-A3 decision 2): the greeting names this lead, the first
     name appears, the AI text greets nobody else, and any company-looking phrase is this lead's
     company, Alphaleo or Salesforce. A bare foreign name outside a greeting is not caught.
     """
     failures: list[str] = []
+    warnings: list[str] = []
+    spans: list[CheckSpan] = []
     first_name = lead.first_name.strip()
     # Honorifics and trailing hyphens in the stored name ("Mr. Nagaraj -") must not break matching.
     name_core = _clean_name(first_name)
@@ -320,16 +444,35 @@ def check_lead_identity(email: DraftedEmail, lead: LeadFacts) -> CheckOutcome:
     greeting = _GREETING_LINE.match(first_line)
     if greeting and not _same_name(greeting.group(1), first_name):
         failures.append("The greeting does not use this lead's first name")
+        # The greeting is a fixed section, so its position is taken from the first line itself.
+        line_start = email.body.find(first_line)
+        if line_start >= 0:
+            begin = line_start + greeting.start(1)
+            spans.append(
+                CheckSpan(
+                    SpanField.BODY,
+                    begin,
+                    begin + len(greeting.group(1)),
+                    greeting.group(1),
+                    blocking=True,
+                )
+            )
     if not _word_pattern(name_core).search(email.body):
         failures.append("This lead's first name does not appear in the email")
-    for text in _ai_texts(email):
-        for match in _ADDRESSED_NAME.finditer(text):
+    for region in _ai_regions(email):
+        for match in _ADDRESSED_NAME.finditer(region.text):
             if not _same_name(match.group(1), first_name):
                 failures.append(f"The text addresses someone else: {match.group(0)}")
-        for match in _COMPANY_PHRASE.finditer(text):
-            if not _company_matches(match.group(1), lead.company_name):
-                failures.append(f"Another company is named: {match.group(1)}")
-    return _outcome(ValidatorCheck.LEAD_IDENTITY, failures)
+                spans += _span_at(region, match.start(1), match.group(1), blocking=True)
+        for match in _COMPANY_PHRASE.finditer(region.text):
+            phrase = match.group(1)
+            if _company_matches(phrase, lead.company_name) or _is_lead_role_text(phrase, lead):
+                continue
+            finding = f"Another company is named: {phrase}"
+            is_legal_form = phrase.split()[-1].casefold() in _LEGAL_SUFFIX_SET
+            (failures if is_legal_form else warnings).append(finding)
+            spans += _span_at(region, match.start(1), phrase, blocking=is_legal_form)
+    return _outcome(ValidatorCheck.LEAD_IDENTITY, failures, warnings, spans)
 
 
 # --- Check 5: sourced claims ---
@@ -374,19 +517,27 @@ def check_supported_claims(
     source_numbers = {_number_core(m.group(0)) for m in _NUMBER.finditer(source)}
     source_normalized = _normalize(source)
     failures: list[str] = []
-    for text in _ai_texts(email):
-        # Durations are removed first so "15-minute call" is not an unsourced number; stats,
-        # percentages, amounts and counts still are.
-        for match in _NUMBER.finditer(_DURATION.sub(" ", text)):
+    spans: list[CheckSpan] = []
+    for region in _ai_regions(email):
+        text = region.text
+        # Durations are blanked first so "15-minute call" is not an unsourced number; stats,
+        # percentages, amounts and counts still are. Blanked with equal-length spaces so the
+        # match offsets still point into the original text.
+        blanked = _DURATION.sub(lambda m: " " * len(m.group(0)), text)
+        for match in _NUMBER.finditer(blanked):
             if _number_core(match.group(0)) not in source_numbers:
                 failures.append(f"Unsourced number: {match.group(0)}")
+                spans += _span_at(region, match.start(), match.group(0), blocking=True)
         if _CASE_STUDY.search(text) and not _CASE_STUDY.search(source):
             failures.append("Mentions a case study that no approved source contains")
+            for match in _CASE_STUDY.finditer(text):
+                spans += _span_at(region, match.start(), match.group(0), blocking=True)
         for match in _CLIENT_CUE.finditer(text):
             name = _normalize(match.group(1))
             if name not in source_normalized and not any(n in name for n in ALWAYS_ALLOWED_NAMES):
                 failures.append(f"Unsourced client name: {match.group(1)}")
-    return _outcome(ValidatorCheck.SUPPORTED_CLAIMS, failures)
+                spans += _span_at(region, match.start(1), match.group(1), blocking=True)
+    return _outcome(ValidatorCheck.SUPPORTED_CLAIMS, failures, spans=spans)
 
 
 # --- Check 6: offerings and banned phrases ---
@@ -401,23 +552,31 @@ def check_offerings_and_banned_phrases(
     caught but "guaranteed" inside another word is judged by the admin's list. An empty banned
     list passes that half.
     """
-    texts = _ai_texts(email)
+    regions = _ai_regions(email)
+    spans: list[CheckSpan] = []
+
+    def find_term(term: str) -> bool:
+        """True when the term occurs in the AI text; every occurrence is added to `spans`."""
+        pattern = _word_pattern(term)
+        found = False
+        for region in regions:
+            for match in pattern.finditer(region.text):
+                found = True
+                spans.extend(_span_at(region, match.start(), match.group(0), blocking=True))
+        return found
+
     failures = [
         f"Banned phrase: {term}"
         for term in banned_words
-        if term.strip() and any(_word_pattern(term.strip()).search(text) for text in texts)
+        if term.strip() and find_term(term.strip())
     ]
-    not_offered = [
-        term
-        for term in NOT_OFFERED_TERMS
-        if any(_word_pattern(term).search(text) for text in texts)
-    ]
+    not_offered = [term for term in NOT_OFFERED_TERMS if find_term(term)]
     if not_offered:
         failures.append(
             f"Mentions a service Alphaleo does not offer ({', '.join(not_offered)}); "
             f"offerings: {'; '.join(ALPHALEO_OFFERINGS)}"
         )
-    return _outcome(ValidatorCheck.OFFERINGS_AND_BANNED_PHRASES, failures)
+    return _outcome(ValidatorCheck.OFFERINGS_AND_BANNED_PHRASES, failures, spans=spans)
 
 
 # --- Check 7: links and attachments ---
@@ -433,13 +592,16 @@ def check_no_links_or_attachments(
     file names so the reviewer sees what goes out.
     """
     failures: list[str] = []
-    for text in _ai_texts(email):
-        failures += [f"Contains a link: {m.group(0)}" for m in _LINK.finditer(text)]
+    spans: list[CheckSpan] = []
+    for region in _ai_regions(email):
+        for match in _LINK.finditer(region.text):
+            failures.append(f"Contains a link: {match.group(0)}")
+            spans += _span_at(region, match.start(), match.group(0), blocking=True)
         if not attachment_names:
-            failures += [
-                f"Mentions an attachment: {m.group(0)}" for m in _ATTACHMENT_WORD.finditer(text)
-            ]
-    outcome = _outcome(ValidatorCheck.NO_LINKS_OR_ATTACHMENTS, failures)
+            for match in _ATTACHMENT_WORD.finditer(region.text):
+                failures.append(f"Mentions an attachment: {match.group(0)}")
+                spans += _span_at(region, match.start(), match.group(0), blocking=True)
+    outcome = _outcome(ValidatorCheck.NO_LINKS_OR_ATTACHMENTS, failures, spans=spans)
     if attachment_names and outcome.status is CheckStatus.PASSED:
         return CheckOutcome(
             ValidatorCheck.NO_LINKS_OR_ATTACHMENTS,
@@ -454,36 +616,49 @@ def check_no_links_or_attachments(
 
 def check_formatting(email: DraftedEmail) -> CheckOutcome:
     """Check 8: no ALL-CAPS shouting and at most one exclamation mark (Warning)."""
-    texts = _ai_texts(email)
-    warnings = [
-        f"All-caps word: {match.group(0)}"
-        for text in texts
-        for match in _ALL_CAPS_WORD.finditer(text)
-        if match.group(0) not in ALLOWED_ACRONYMS
-    ]
-    exclamations = sum(text.count("!") for text in texts)
+    regions = _ai_regions(email)
+    warnings: list[str] = []
+    spans: list[CheckSpan] = []
+    for region in regions:
+        for match in _ALL_CAPS_WORD.finditer(region.text):
+            if match.group(0) not in ALLOWED_ACRONYMS:
+                warnings.append(f"All-caps word: {match.group(0)}")
+                spans += _span_at(region, match.start(), match.group(0), blocking=False)
+    exclamations = sum(region.text.count("!") for region in regions)
     if exclamations > MAX_EXCLAMATION_MARKS:
         warnings.append(f"{exclamations} exclamation marks; at most {MAX_EXCLAMATION_MARKS}")
-    return _outcome(ValidatorCheck.FORMATTING, warnings=warnings)
+        for region in regions:
+            for index, char in enumerate(region.text):
+                if char == "!":
+                    spans += _span_at(region, index, char, blocking=False)
+    return _outcome(ValidatorCheck.FORMATTING, warnings=warnings, spans=spans)
 
 
 # --- Check 9: eligibility ---
 
 
-def check_opt_out_and_eligibility(session: Session, person_id: uuid.UUID) -> CheckOutcome:
+def check_opt_out_and_eligibility(
+    session: Session,
+    person_id: uuid.UUID,
+    ignored_reasons: frozenset[EligibilityReason] = frozenset(),
+) -> CheckOutcome:
     """Check 9: ask the one eligibility service again (D-086, D-011).
 
     Any blocking reason is a Fail listing every reason; a person who no longer exists (erased,
     D-099) is a Fail. The eligibility service's unverified-email caution (D-042) is deliberately
     NOT turned into a Warning here for now (T-296), so a lead whose only address is unverified
     still passes check 9 and can be bulk-approved. The caution still shows in search and exports.
+    `ignored_reasons` leaves reasons out (cooling-off for an edit inside the lead's own campaign,
+    T-336).
     """
     person = session.get(Person, person_id)
     if person is None:
         return _outcome(
             ValidatorCheck.OPT_OUT_AND_ELIGIBILITY, ["The lead no longer exists in the database"]
         )
-    result = check_eligibility(session, person, build_context(session))
+    result = check_eligibility(
+        session, person, build_context(session), ignore_reasons=ignored_reasons
+    )
     reasons = [f"Not eligible: {reason.value}" for reason in result.reasons]
     return _outcome(ValidatorCheck.OPT_OUT_AND_ELIGIBILITY, reasons)
 
@@ -565,5 +740,7 @@ def run_validators(session: Session, request: ValidationRequest) -> list[CheckOu
         check_offerings_and_banned_phrases(email, _load_banned_words(session)),
         check_no_links_or_attachments(email, request.attachment_names),
         check_formatting(email),
-        check_opt_out_and_eligibility(session, request.person_id),
+        check_opt_out_and_eligibility(
+            session, request.person_id, request.ignored_eligibility_reasons
+        ),
     ]

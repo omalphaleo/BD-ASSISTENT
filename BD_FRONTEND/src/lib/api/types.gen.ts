@@ -5,6 +5,42 @@ export type ClientOptions = {
 };
 
 /**
+ * ActivityEntry
+ *
+ * One line of the audit and activity log.
+ */
+export type ActivityEntry = {
+    /**
+     * Action
+     */
+    action: string;
+    /**
+     * Actor Email
+     */
+    actor_email: string | null;
+    /**
+     * At
+     */
+    at: string;
+    /**
+     * Detail
+     */
+    detail: string | null;
+};
+
+/**
+ * ActivityResponse
+ *
+ * The campaign's activity log, newest first.
+ */
+export type ActivityResponse = {
+    /**
+     * Items
+     */
+    items: Array<ActivityEntry>;
+};
+
+/**
  * AddNoteRequest
  *
  * Body of POST /people/{id}/notes.
@@ -30,6 +66,18 @@ export type AddOptOutRequest = {
      * Reason
      */
     reason?: string | null;
+};
+
+/**
+ * ApproveChangesResponse
+ *
+ * Campaign status after the admin approved the changes.
+ */
+export type ApproveChangesResponse = {
+    /**
+     * Status
+     */
+    status: string;
 };
 
 /**
@@ -558,6 +606,10 @@ export type CampaignLeadResponse = {
      */
     failure_count?: number;
     /**
+     * Ignored Count
+     */
+    ignored_count?: number;
+    /**
      * Name
      */
     name: string;
@@ -590,6 +642,34 @@ export type CampaignListResponse = {
      * Items
      */
     items: Array<CampaignResponse>;
+};
+
+/**
+ * CampaignMailboxResponse
+ *
+ * The campaign and the mailbox now assigned to it.
+ */
+export type CampaignMailboxResponse = {
+    /**
+     * Campaign Id
+     */
+    campaign_id: string;
+    /**
+     * Mailbox Id
+     */
+    mailbox_id: string;
+};
+
+/**
+ * CampaignMailboxUpdate
+ *
+ * The mailbox a campaign sends from (must be one of the rep's own, active).
+ */
+export type CampaignMailboxUpdate = {
+    /**
+     * Mailbox Id
+     */
+    mailbox_id: string;
 };
 
 /**
@@ -679,7 +759,7 @@ export type CampaignResponse = {
  *
  * Pausing needs an explicit resume and never resumes by itself (D-015).
  */
-export type CampaignStatus = 'draft' | 'generating' | 'awaiting_review' | 'waiting_for_approval' | 'approved' | 'running' | 'paused' | 'completed' | 'cancelled';
+export type CampaignStatus = 'draft' | 'generating' | 'awaiting_review' | 'waiting_for_approval' | 'approved' | 'running' | 'paused' | 'pending_admin_approval' | 'completed' | 'cancelled';
 
 /**
  * CellWarningResponse
@@ -736,12 +816,55 @@ export type ChangesPageResponse = {
  * One automatic check on one email (the nine validators, D-086).
  */
 export type CheckResultResponse = {
+    /**
+     * Can Ignore
+     */
+    can_ignore?: boolean;
     check: ValidatorCheck;
+    /**
+     * Ignored
+     */
+    ignored?: boolean;
     /**
      * Message
      */
     message: string;
+    /**
+     * Spans
+     */
+    spans?: Array<CheckSpanResponse>;
     status: CheckStatus;
+};
+
+/**
+ * CheckSpanResponse
+ *
+ * The exact text one check flagged, so the screen can highlight it (T-343).
+ *
+ * `start` and `end` are character offsets into the email's `subject` or rendered `body`
+ * (`field`); `severity` is `hard_block` for a failing finding and `warning` otherwise.
+ */
+export type CheckSpanResponse = {
+    /**
+     * End
+     */
+    end: number;
+    /**
+     * Field
+     */
+    field: 'subject' | 'body';
+    /**
+     * Matched Text
+     */
+    matched_text: string;
+    /**
+     * Severity
+     */
+    severity: 'hard_block' | 'warning';
+    /**
+     * Start
+     */
+    start: number;
 };
 
 /**
@@ -1522,6 +1645,52 @@ export type EditEmailRequest = {
 };
 
 /**
+ * EditMessageRequest
+ *
+ * New subject and body for a held email.
+ */
+export type EditMessageRequest = {
+    /**
+     * Body
+     */
+    body: string;
+    /**
+     * Subject
+     */
+    subject: string;
+};
+
+/**
+ * EditMessageResponse
+ *
+ * Campaign status after an edit and the fields that really changed.
+ */
+export type EditMessageResponse = {
+    /**
+     * Changed Fields
+     */
+    changed_fields: Array<string>;
+    /**
+     * Status
+     */
+    status: string;
+};
+
+/**
+ * EditSectionsRequest
+ *
+ * The AI sections a rep changed in one unsent email; the server rebuilds the final text.
+ */
+export type EditSectionsRequest = {
+    /**
+     * Ai Sections
+     */
+    ai_sections: {
+        [key: string]: unknown | string;
+    };
+};
+
+/**
  * EligibilityReason
  *
  * Why a person may not be contacted. The declaration order is the order reasons are listed.
@@ -2143,6 +2312,18 @@ export type GuidanceResponse = {
 };
 
 /**
+ * IgnoreCheckRequest
+ *
+ * Ignore (true) or restore (false) one failed check of one email (T-347).
+ */
+export type IgnoreCheckRequest = {
+    /**
+     * Ignored
+     */
+    ignored: boolean;
+};
+
+/**
  * ImportAssignedLeadsResponse
  *
  * Rep counts plus an optional page of one rep's assigned leads.
@@ -2513,6 +2694,75 @@ export type IndustryProfileResponse = {
      * Updated At
      */
     updated_at: string;
+};
+
+/**
+ * InspectResponse
+ *
+ * The lead's whole sequence for the monitor's inspect editor (same shape as Draft Review).
+ */
+export type InspectResponse = {
+    /**
+     * Campaign Status
+     */
+    campaign_status: string;
+    /**
+     * Can Remove
+     */
+    can_remove?: boolean;
+    /**
+     * Company Name
+     */
+    company_name: string | null;
+    /**
+     * Recipient Address
+     */
+    recipient_address: string;
+    /**
+     * Recipient Name
+     */
+    recipient_name: string;
+    /**
+     * Remove Block Reason
+     */
+    remove_block_reason?: string | null;
+    /**
+     * Sequence Id
+     */
+    sequence_id: string;
+    /**
+     * Steps
+     */
+    steps: Array<InspectStep>;
+};
+
+/**
+ * InspectStep
+ *
+ * One email of the lead's sequence in the inspect editor, with its queue state.
+ */
+export type InspectStep = {
+    /**
+     * Editable
+     */
+    editable: boolean;
+    email: EmailDetail;
+    /**
+     * Message Id
+     */
+    message_id: string | null;
+    /**
+     * Sent At
+     */
+    sent_at: string | null;
+    /**
+     * Status
+     */
+    status: string | null;
+    /**
+     * Step
+     */
+    step: number;
 };
 
 /**
@@ -3048,6 +3298,144 @@ export type MergeDuplicateResponse = {
 };
 
 /**
+ * MessageDetail
+ *
+ * The full subject and body of one queue email, for inspect and edit.
+ */
+export type MessageDetail = {
+    /**
+     * Body
+     */
+    body: string | null;
+    /**
+     * Editable
+     */
+    editable: boolean;
+    /**
+     * Message Id
+     */
+    message_id: string;
+    /**
+     * Recipient Address
+     */
+    recipient_address: string;
+    /**
+     * Recipient Name
+     */
+    recipient_name: string;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Step
+     */
+    step: string;
+    /**
+     * Subject
+     */
+    subject: string | null;
+};
+
+/**
+ * MonitorActions
+ *
+ * Which control buttons the viewer may use right now (decided on the server).
+ */
+export type MonitorActions = {
+    /**
+     * Can Approve
+     */
+    can_approve: boolean;
+    /**
+     * Can Edit
+     */
+    can_edit: boolean;
+    /**
+     * Can Pause
+     */
+    can_pause: boolean;
+    /**
+     * Can Resume
+     */
+    can_resume: boolean;
+};
+
+/**
+ * MonitorCounts
+ *
+ * Queue totals. `queued` = planned, scheduled, sending or deferred; `held` = paused.
+ */
+export type MonitorCounts = {
+    /**
+     * Cancelled
+     */
+    cancelled: number;
+    /**
+     * Failed
+     */
+    failed: number;
+    /**
+     * Held
+     */
+    held: number;
+    /**
+     * Queued
+     */
+    queued: number;
+    /**
+     * Sent
+     */
+    sent: number;
+    /**
+     * Total
+     */
+    total: number;
+};
+
+/**
+ * MonitorResponse
+ *
+ * Header and progress of one campaign for the execution monitor.
+ */
+export type MonitorResponse = {
+    actions: MonitorActions;
+    /**
+     * Campaign Id
+     */
+    campaign_id: string;
+    counts: MonitorCounts;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Next Send At
+     */
+    next_send_at: string | null;
+    /**
+     * Send Gap Max Seconds
+     */
+    send_gap_max_seconds: number;
+    /**
+     * Send Gap Min Seconds
+     */
+    send_gap_min_seconds: number;
+    /**
+     * Server Now
+     */
+    server_now: string;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Warming Up
+     */
+    warming_up: boolean;
+};
+
+/**
  * NlInterpretRequest
  *
  * A sentence to turn into filters, for example "CFOs at pharma companies in Karnataka".
@@ -3521,6 +3909,38 @@ export type OutboxProblemResponse = {
 export type OutreachMessageStatus = 'planned' | 'scheduled' | 'held' | 'sending' | 'sent' | 'deferred' | 'failed' | 'cancelled';
 
 /**
+ * OwnMailboxListResponse
+ *
+ * The rep's active mailboxes, oldest first.
+ */
+export type OwnMailboxListResponse = {
+    /**
+     * Items
+     */
+    items: Array<OwnMailboxResponse>;
+};
+
+/**
+ * OwnMailboxResponse
+ *
+ * One of the rep's own mailboxes, as the campaign wizard's picker shows it.
+ */
+export type OwnMailboxResponse = {
+    /**
+     * Address
+     */
+    address: string;
+    /**
+     * Display Name
+     */
+    display_name: string | null;
+    /**
+     * Id
+     */
+    id: string;
+};
+
+/**
  * OwnerSummary
  *
  * The rep who owns the lead; the user's sign-in email is the only display name stored.
@@ -3944,6 +4364,73 @@ export type QuarantineStatus = 'open' | 'released' | 'discarded';
 export type QuarantineStatusFilter = 'open' | 'released' | 'discarded' | 'all';
 
 /**
+ * QueueFilter
+ *
+ * The tabs of the job queue table.
+ */
+export type QueueFilter = 'all' | 'sent' | 'queued' | 'paused' | 'failed';
+
+/**
+ * QueueResponse
+ *
+ * One page of the job queue, with the total for the chosen filter.
+ */
+export type QueueResponse = {
+    /**
+     * Items
+     */
+    items: Array<QueueRow>;
+    /**
+     * Total
+     */
+    total: number;
+};
+
+/**
+ * QueueRow
+ *
+ * One email in the job queue table.
+ */
+export type QueueRow = {
+    /**
+     * Defer Reason
+     */
+    defer_reason: string | null;
+    /**
+     * Editable
+     */
+    editable: boolean;
+    /**
+     * Message Id
+     */
+    message_id: string;
+    /**
+     * Recipient Address
+     */
+    recipient_address: string;
+    /**
+     * Recipient Name
+     */
+    recipient_name: string;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Step
+     */
+    step: string;
+    /**
+     * Subject
+     */
+    subject: string | null;
+    /**
+     * When
+     */
+    when: string | null;
+};
+
+/**
  * RegenerateRequest
  *
  * Optional guidance for writing the sequence again.
@@ -3982,6 +4469,22 @@ export type ReleaseQuarantineResponse = {
      * Released
      */
     released: boolean;
+};
+
+/**
+ * RemoveLeadResponse
+ *
+ * Outcome of removing a lead from a campaign.
+ */
+export type RemoveLeadResponse = {
+    /**
+     * Removed Messages
+     */
+    removed_messages: number;
+    /**
+     * Status
+     */
+    status: string;
 };
 
 /**
@@ -4568,6 +5071,18 @@ export type SequenceSummary = {
      * Id
      */
     id: string;
+    /**
+     * Ignored Count
+     */
+    ignored_count?: number;
+    /**
+     * Lead Email
+     */
+    lead_email?: string | null;
+    /**
+     * Lead Id
+     */
+    lead_id: string;
     /**
      * Lead Name
      */
@@ -5783,6 +6298,98 @@ export type GetCampaignCampaignsCampaignIdGetResponses = {
 
 export type GetCampaignCampaignsCampaignIdGetResponse = GetCampaignCampaignsCampaignIdGetResponses[keyof GetCampaignCampaignsCampaignIdGetResponses];
 
+export type GetActivityCampaignsCampaignIdActivityGetData = {
+    body?: never;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+    };
+    query?: never;
+    url: '/campaigns/{campaign_id}/activity';
+};
+
+export type GetActivityCampaignsCampaignIdActivityGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign, or another rep's.
+     */
+    404: ControlProblemResponse;
+    /**
+     * Wrong state, or nothing to plan.
+     */
+    409: ControlProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type GetActivityCampaignsCampaignIdActivityGetError = GetActivityCampaignsCampaignIdActivityGetErrors[keyof GetActivityCampaignsCampaignIdActivityGetErrors];
+
+export type GetActivityCampaignsCampaignIdActivityGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ActivityResponse;
+};
+
+export type GetActivityCampaignsCampaignIdActivityGetResponse = GetActivityCampaignsCampaignIdActivityGetResponses[keyof GetActivityCampaignsCampaignIdActivityGetResponses];
+
+export type ApproveChangesCampaignsCampaignIdApproveChangesPostData = {
+    body?: never;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+    };
+    query?: never;
+    url: '/campaigns/{campaign_id}/approve-changes';
+};
+
+export type ApproveChangesCampaignsCampaignIdApproveChangesPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign, or another rep's.
+     */
+    404: ControlProblemResponse;
+    /**
+     * Wrong state, or nothing to plan.
+     */
+    409: ControlProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type ApproveChangesCampaignsCampaignIdApproveChangesPostError = ApproveChangesCampaignsCampaignIdApproveChangesPostErrors[keyof ApproveChangesCampaignsCampaignIdApproveChangesPostErrors];
+
+export type ApproveChangesCampaignsCampaignIdApproveChangesPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: ApproveChangesResponse;
+};
+
+export type ApproveChangesCampaignsCampaignIdApproveChangesPostResponse = ApproveChangesCampaignsCampaignIdApproveChangesPostResponses[keyof ApproveChangesCampaignsCampaignIdApproveChangesPostResponses];
+
 export type ListCampaignAttachmentsCampaignsCampaignIdAttachmentsGetData = {
     body?: never;
     path: {
@@ -6078,6 +6685,457 @@ export type ListCampaignLeadsCampaignsCampaignIdLeadsGetResponses = {
 
 export type ListCampaignLeadsCampaignsCampaignIdLeadsGetResponse = ListCampaignLeadsCampaignsCampaignIdLeadsGetResponses[keyof ListCampaignLeadsCampaignsCampaignIdLeadsGetResponses];
 
+export type AssignCampaignMailboxCampaignsCampaignIdMailboxPutData = {
+    body: CampaignMailboxUpdate;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+    };
+    query?: never;
+    url: '/campaigns/{campaign_id}/mailbox';
+};
+
+export type AssignCampaignMailboxCampaignsCampaignIdMailboxPutErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign, or another rep's.
+     */
+    404: ControlProblemResponse;
+    /**
+     * Wrong state, or nothing to plan.
+     */
+    409: ControlProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type AssignCampaignMailboxCampaignsCampaignIdMailboxPutError = AssignCampaignMailboxCampaignsCampaignIdMailboxPutErrors[keyof AssignCampaignMailboxCampaignsCampaignIdMailboxPutErrors];
+
+export type AssignCampaignMailboxCampaignsCampaignIdMailboxPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: CampaignMailboxResponse;
+};
+
+export type AssignCampaignMailboxCampaignsCampaignIdMailboxPutResponse = AssignCampaignMailboxCampaignsCampaignIdMailboxPutResponses[keyof AssignCampaignMailboxCampaignsCampaignIdMailboxPutResponses];
+
+export type GetMessageCampaignsCampaignIdMessagesMessageIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+        /**
+         * Message Id
+         */
+        message_id: string;
+    };
+    query?: never;
+    url: '/campaigns/{campaign_id}/messages/{message_id}';
+};
+
+export type GetMessageCampaignsCampaignIdMessagesMessageIdGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign, or another rep's.
+     */
+    404: ControlProblemResponse;
+    /**
+     * Wrong state, or nothing to plan.
+     */
+    409: ControlProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type GetMessageCampaignsCampaignIdMessagesMessageIdGetError = GetMessageCampaignsCampaignIdMessagesMessageIdGetErrors[keyof GetMessageCampaignsCampaignIdMessagesMessageIdGetErrors];
+
+export type GetMessageCampaignsCampaignIdMessagesMessageIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: MessageDetail;
+};
+
+export type GetMessageCampaignsCampaignIdMessagesMessageIdGetResponse = GetMessageCampaignsCampaignIdMessagesMessageIdGetResponses[keyof GetMessageCampaignsCampaignIdMessagesMessageIdGetResponses];
+
+export type EditMessageCampaignsCampaignIdMessagesMessageIdPatchData = {
+    body: EditMessageRequest;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+        /**
+         * Message Id
+         */
+        message_id: string;
+    };
+    query?: never;
+    url: '/campaigns/{campaign_id}/messages/{message_id}';
+};
+
+export type EditMessageCampaignsCampaignIdMessagesMessageIdPatchErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign, or another rep's.
+     */
+    404: ControlProblemResponse;
+    /**
+     * Wrong state, or nothing to plan.
+     */
+    409: ControlProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type EditMessageCampaignsCampaignIdMessagesMessageIdPatchError = EditMessageCampaignsCampaignIdMessagesMessageIdPatchErrors[keyof EditMessageCampaignsCampaignIdMessagesMessageIdPatchErrors];
+
+export type EditMessageCampaignsCampaignIdMessagesMessageIdPatchResponses = {
+    /**
+     * Successful Response
+     */
+    200: EditMessageResponse;
+};
+
+export type EditMessageCampaignsCampaignIdMessagesMessageIdPatchResponse = EditMessageCampaignsCampaignIdMessagesMessageIdPatchResponses[keyof EditMessageCampaignsCampaignIdMessagesMessageIdPatchResponses];
+
+export type AssistMessageCampaignsCampaignIdMessagesMessageIdAiAssistPostData = {
+    body: EmailAiAssistRequest;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+        /**
+         * Message Id
+         */
+        message_id: string;
+    };
+    query?: never;
+    url: '/campaigns/{campaign_id}/messages/{message_id}/ai-assist';
+};
+
+export type AssistMessageCampaignsCampaignIdMessagesMessageIdAiAssistPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign, or another rep's.
+     */
+    404: ControlProblemResponse;
+    /**
+     * Wrong state, or nothing to plan.
+     */
+    409: ControlProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+    /**
+     * The AI answered, but not in a usable format.
+     */
+    502: unknown;
+    /**
+     * AI is not configured, or did not answer.
+     */
+    503: unknown;
+};
+
+export type AssistMessageCampaignsCampaignIdMessagesMessageIdAiAssistPostError = AssistMessageCampaignsCampaignIdMessagesMessageIdAiAssistPostErrors[keyof AssistMessageCampaignsCampaignIdMessagesMessageIdAiAssistPostErrors];
+
+export type AssistMessageCampaignsCampaignIdMessagesMessageIdAiAssistPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: EmailAiAssistResponse;
+};
+
+export type AssistMessageCampaignsCampaignIdMessagesMessageIdAiAssistPostResponse = AssistMessageCampaignsCampaignIdMessagesMessageIdAiAssistPostResponses[keyof AssistMessageCampaignsCampaignIdMessagesMessageIdAiAssistPostResponses];
+
+export type SetMessageCheckIgnoredCampaignsCampaignIdMessagesMessageIdChecksCheckIgnorePutData = {
+    body: IgnoreCheckRequest;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+        /**
+         * Message Id
+         */
+        message_id: string;
+        check: ValidatorCheck;
+    };
+    query?: never;
+    url: '/campaigns/{campaign_id}/messages/{message_id}/checks/{check}/ignore';
+};
+
+export type SetMessageCheckIgnoredCampaignsCampaignIdMessagesMessageIdChecksCheckIgnorePutErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign, or another rep's.
+     */
+    404: ControlProblemResponse;
+    /**
+     * Wrong state, or nothing to plan.
+     */
+    409: ControlProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type SetMessageCheckIgnoredCampaignsCampaignIdMessagesMessageIdChecksCheckIgnorePutError = SetMessageCheckIgnoredCampaignsCampaignIdMessagesMessageIdChecksCheckIgnorePutErrors[keyof SetMessageCheckIgnoredCampaignsCampaignIdMessagesMessageIdChecksCheckIgnorePutErrors];
+
+export type SetMessageCheckIgnoredCampaignsCampaignIdMessagesMessageIdChecksCheckIgnorePutResponses = {
+    /**
+     * Successful Response
+     */
+    200: InspectResponse;
+};
+
+export type SetMessageCheckIgnoredCampaignsCampaignIdMessagesMessageIdChecksCheckIgnorePutResponse = SetMessageCheckIgnoredCampaignsCampaignIdMessagesMessageIdChecksCheckIgnorePutResponses[keyof SetMessageCheckIgnoredCampaignsCampaignIdMessagesMessageIdChecksCheckIgnorePutResponses];
+
+export type InspectMessageCampaignsCampaignIdMessagesMessageIdInspectGetData = {
+    body?: never;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+        /**
+         * Message Id
+         */
+        message_id: string;
+    };
+    query?: never;
+    url: '/campaigns/{campaign_id}/messages/{message_id}/inspect';
+};
+
+export type InspectMessageCampaignsCampaignIdMessagesMessageIdInspectGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign, or another rep's.
+     */
+    404: ControlProblemResponse;
+    /**
+     * Wrong state, or nothing to plan.
+     */
+    409: ControlProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type InspectMessageCampaignsCampaignIdMessagesMessageIdInspectGetError = InspectMessageCampaignsCampaignIdMessagesMessageIdInspectGetErrors[keyof InspectMessageCampaignsCampaignIdMessagesMessageIdInspectGetErrors];
+
+export type InspectMessageCampaignsCampaignIdMessagesMessageIdInspectGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: InspectResponse;
+};
+
+export type InspectMessageCampaignsCampaignIdMessagesMessageIdInspectGetResponse = InspectMessageCampaignsCampaignIdMessagesMessageIdInspectGetResponses[keyof InspectMessageCampaignsCampaignIdMessagesMessageIdInspectGetResponses];
+
+export type RemoveLeadCampaignsCampaignIdMessagesMessageIdRemoveLeadPostData = {
+    body?: never;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+        /**
+         * Message Id
+         */
+        message_id: string;
+    };
+    query?: never;
+    url: '/campaigns/{campaign_id}/messages/{message_id}/remove-lead';
+};
+
+export type RemoveLeadCampaignsCampaignIdMessagesMessageIdRemoveLeadPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign, or another rep's.
+     */
+    404: ControlProblemResponse;
+    /**
+     * Wrong state, or nothing to plan.
+     */
+    409: ControlProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type RemoveLeadCampaignsCampaignIdMessagesMessageIdRemoveLeadPostError = RemoveLeadCampaignsCampaignIdMessagesMessageIdRemoveLeadPostErrors[keyof RemoveLeadCampaignsCampaignIdMessagesMessageIdRemoveLeadPostErrors];
+
+export type RemoveLeadCampaignsCampaignIdMessagesMessageIdRemoveLeadPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: RemoveLeadResponse;
+};
+
+export type RemoveLeadCampaignsCampaignIdMessagesMessageIdRemoveLeadPostResponse = RemoveLeadCampaignsCampaignIdMessagesMessageIdRemoveLeadPostResponses[keyof RemoveLeadCampaignsCampaignIdMessagesMessageIdRemoveLeadPostResponses];
+
+export type EditMessageSectionsCampaignsCampaignIdMessagesMessageIdSectionsPatchData = {
+    body: EditSectionsRequest;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+        /**
+         * Message Id
+         */
+        message_id: string;
+    };
+    query?: never;
+    url: '/campaigns/{campaign_id}/messages/{message_id}/sections';
+};
+
+export type EditMessageSectionsCampaignsCampaignIdMessagesMessageIdSectionsPatchErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign, or another rep's.
+     */
+    404: ControlProblemResponse;
+    /**
+     * Wrong state, or nothing to plan.
+     */
+    409: ControlProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type EditMessageSectionsCampaignsCampaignIdMessagesMessageIdSectionsPatchError = EditMessageSectionsCampaignsCampaignIdMessagesMessageIdSectionsPatchErrors[keyof EditMessageSectionsCampaignsCampaignIdMessagesMessageIdSectionsPatchErrors];
+
+export type EditMessageSectionsCampaignsCampaignIdMessagesMessageIdSectionsPatchResponses = {
+    /**
+     * Successful Response
+     */
+    200: InspectResponse;
+};
+
+export type EditMessageSectionsCampaignsCampaignIdMessagesMessageIdSectionsPatchResponse = EditMessageSectionsCampaignsCampaignIdMessagesMessageIdSectionsPatchResponses[keyof EditMessageSectionsCampaignsCampaignIdMessagesMessageIdSectionsPatchResponses];
+
+export type GetMonitorCampaignsCampaignIdMonitorGetData = {
+    body?: never;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+    };
+    query?: never;
+    url: '/campaigns/{campaign_id}/monitor';
+};
+
+export type GetMonitorCampaignsCampaignIdMonitorGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign, or another rep's.
+     */
+    404: ControlProblemResponse;
+    /**
+     * Wrong state, or nothing to plan.
+     */
+    409: ControlProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type GetMonitorCampaignsCampaignIdMonitorGetError = GetMonitorCampaignsCampaignIdMonitorGetErrors[keyof GetMonitorCampaignsCampaignIdMonitorGetErrors];
+
+export type GetMonitorCampaignsCampaignIdMonitorGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: MonitorResponse;
+};
+
+export type GetMonitorCampaignsCampaignIdMonitorGetResponse = GetMonitorCampaignsCampaignIdMonitorGetResponses[keyof GetMonitorCampaignsCampaignIdMonitorGetResponses];
+
 export type PauseCampaignCampaignsCampaignIdPausePostData = {
     body?: never;
     path: {
@@ -6123,6 +7181,62 @@ export type PauseCampaignCampaignsCampaignIdPausePostResponses = {
 };
 
 export type PauseCampaignCampaignsCampaignIdPausePostResponse = PauseCampaignCampaignsCampaignIdPausePostResponses[keyof PauseCampaignCampaignsCampaignIdPausePostResponses];
+
+export type GetQueueCampaignsCampaignIdQueueGetData = {
+    body?: never;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+    };
+    query?: {
+        status?: QueueFilter;
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+    };
+    url: '/campaigns/{campaign_id}/queue';
+};
+
+export type GetQueueCampaignsCampaignIdQueueGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign, or another rep's.
+     */
+    404: ControlProblemResponse;
+    /**
+     * Wrong state, or nothing to plan.
+     */
+    409: ControlProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type GetQueueCampaignsCampaignIdQueueGetError = GetQueueCampaignsCampaignIdQueueGetErrors[keyof GetQueueCampaignsCampaignIdQueueGetErrors];
+
+export type GetQueueCampaignsCampaignIdQueueGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: QueueResponse;
+};
+
+export type GetQueueCampaignsCampaignIdQueueGetResponse = GetQueueCampaignsCampaignIdQueueGetResponses[keyof GetQueueCampaignsCampaignIdQueueGetResponses];
 
 export type DownloadResultsCampaignsCampaignIdResultsCsvGetData = {
     body?: never;
@@ -10887,6 +12001,35 @@ export type UpdateMailboxSendingMailboxesMailboxIdPatchResponses = {
 
 export type UpdateMailboxSendingMailboxesMailboxIdPatchResponse = UpdateMailboxSendingMailboxesMailboxIdPatchResponses[keyof UpdateMailboxSendingMailboxesMailboxIdPatchResponses];
 
+export type ListOwnMailboxesSendingOwnMailboxesGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/sending/own-mailboxes';
+};
+
+export type ListOwnMailboxesSendingOwnMailboxesGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+};
+
+export type ListOwnMailboxesSendingOwnMailboxesGetError = ListOwnMailboxesSendingOwnMailboxesGetErrors[keyof ListOwnMailboxesSendingOwnMailboxesGetErrors];
+
+export type ListOwnMailboxesSendingOwnMailboxesGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: OwnMailboxListResponse;
+};
+
+export type ListOwnMailboxesSendingOwnMailboxesGetResponse = ListOwnMailboxesSendingOwnMailboxesGetResponses[keyof ListOwnMailboxesSendingOwnMailboxesGetResponses];
+
 export type GetTestRecipientsSendingTestRecipientsGetData = {
     body?: never;
     path?: never;
@@ -11199,6 +12342,57 @@ export type AssistEmailSequencesSequenceIdEmailsStepAiAssistPostResponses = {
 
 export type AssistEmailSequencesSequenceIdEmailsStepAiAssistPostResponse = AssistEmailSequencesSequenceIdEmailsStepAiAssistPostResponses[keyof AssistEmailSequencesSequenceIdEmailsStepAiAssistPostResponses];
 
+export type SetCheckIgnoredSequencesSequenceIdEmailsStepChecksCheckIgnorePutData = {
+    body: IgnoreCheckRequest;
+    path: {
+        /**
+         * Sequence Id
+         */
+        sequence_id: string;
+        /**
+         * Step
+         */
+        step: number;
+        check: ValidatorCheck;
+    };
+    query?: never;
+    url: '/sequences/{sequence_id}/emails/{step}/checks/{check}/ignore';
+};
+
+export type SetCheckIgnoredSequencesSequenceIdEmailsStepChecksCheckIgnorePutErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such sequence, or another rep's.
+     */
+    404: unknown;
+    /**
+     * The sequence is not in a state this action needs.
+     */
+    409: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type SetCheckIgnoredSequencesSequenceIdEmailsStepChecksCheckIgnorePutError = SetCheckIgnoredSequencesSequenceIdEmailsStepChecksCheckIgnorePutErrors[keyof SetCheckIgnoredSequencesSequenceIdEmailsStepChecksCheckIgnorePutErrors];
+
+export type SetCheckIgnoredSequencesSequenceIdEmailsStepChecksCheckIgnorePutResponses = {
+    /**
+     * Successful Response
+     */
+    200: SequenceDetail;
+};
+
+export type SetCheckIgnoredSequencesSequenceIdEmailsStepChecksCheckIgnorePutResponse = SetCheckIgnoredSequencesSequenceIdEmailsStepChecksCheckIgnorePutResponses[keyof SetCheckIgnoredSequencesSequenceIdEmailsStepChecksCheckIgnorePutResponses];
+
 export type RegenerateSequenceSequencesSequenceIdRegeneratePostData = {
     /**
      * Body
@@ -11339,6 +12533,52 @@ export type SendBackSequenceSequencesSequenceIdSendBackPostResponses = {
 };
 
 export type SendBackSequenceSequencesSequenceIdSendBackPostResponse = SendBackSequenceSequencesSequenceIdSendBackPostResponses[keyof SendBackSequenceSequencesSequenceIdSendBackPostResponses];
+
+export type UndoRejectionSequencesSequenceIdUndoRejectionPostData = {
+    body?: never;
+    path: {
+        /**
+         * Sequence Id
+         */
+        sequence_id: string;
+    };
+    query?: never;
+    url: '/sequences/{sequence_id}/undo-rejection';
+};
+
+export type UndoRejectionSequencesSequenceIdUndoRejectionPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such sequence, or another rep's.
+     */
+    404: unknown;
+    /**
+     * The sequence is not in a state this action needs.
+     */
+    409: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type UndoRejectionSequencesSequenceIdUndoRejectionPostError = UndoRejectionSequencesSequenceIdUndoRejectionPostErrors[keyof UndoRejectionSequencesSequenceIdUndoRejectionPostErrors];
+
+export type UndoRejectionSequencesSequenceIdUndoRejectionPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: SequenceDetail;
+};
+
+export type UndoRejectionSequencesSequenceIdUndoRejectionPostResponse = UndoRejectionSequencesSequenceIdUndoRejectionPostResponses[keyof UndoRejectionSequencesSequenceIdUndoRejectionPostResponses];
 
 export type ListSourceProfilesSourceProfilesGetData = {
     body?: never;

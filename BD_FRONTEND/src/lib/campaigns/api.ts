@@ -10,12 +10,14 @@
 import "@/lib/api-client";
 
 export {
+  assignCampaignMailboxCampaignsCampaignIdMailboxPut,
   createCampaignCampaignsPost,
   downloadCampaignAttachmentCampaignsCampaignIdAttachmentsAttachmentIdDownloadGet,
   getCampaignCampaignsCampaignIdGet,
   listCampaignAttachmentsCampaignsCampaignIdAttachmentsGet,
   listCampaignLeadsCampaignsCampaignIdLeadsGet,
   listCampaignsCampaignsGet,
+  listOwnMailboxesSendingOwnMailboxesGet,
   listSegmentsSegmentsGet,
   removeCampaignAttachmentCampaignsCampaignIdAttachmentsAttachmentIdDelete,
   requestApprovalCampaignsSequencesSequenceIdRequestApprovalPost,
@@ -35,6 +37,7 @@ export type {
   EligibilityReason,
   EligibilityResult,
   ExclusionCount,
+  OwnMailboxResponse,
   SegmentResponse,
   SequenceStatus,
 } from "@/lib/api/types.gen";

@@ -118,6 +118,20 @@ def worst_status(outcomes: Sequence[CheckOutcome]) -> DraftValidationStatus:
     return DraftValidationStatus.PASSED
 
 
+def spans_as_json(outcome: CheckOutcome) -> list[dict[str, object]]:
+    """The outcome's flagged spans in the stored/API shape (`CheckSpanResponse`), T-343."""
+    return [
+        {
+            "field": span.field.value,
+            "start": span.start,
+            "end": span.end,
+            "matched_text": span.matched_text,
+            "severity": "hard_block" if span.blocking else "warning",
+        }
+        for span in outcome.spans
+    ]
+
+
 def _attempt(
     session: Session,
     engine: DraftingEngine,
@@ -196,6 +210,7 @@ def _store(session: Session, sequence: EmailSequence, attempt: _Attempt) -> None
                 check_id=ValidatorCheck(outcome.check.value),
                 status=CheckStatus(outcome.status.value),
                 message=outcome.message,
+                spans=spans_as_json(outcome),
             )
             for outcome in outcomes
         )

@@ -27,6 +27,7 @@ function row(id: string, name: string, overrides: Record<string, unknown> = {}) 
     campaign_name: "Q1 push",
     status: "ready",
     lead_name: name,
+    lead_id: "person-1",
     lead_title: "CTO",
     company_name: `${name} Corp`,
     warning_count: 0,

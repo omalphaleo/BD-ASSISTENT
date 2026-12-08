@@ -48,6 +48,14 @@ import { useCampaign } from "@/lib/campaigns/use-campaign";
 
 type Notice = Readonly<{ kind: "success" | "error"; text: string }>;
 
+/** Campaign states that have a live execution monitor page. */
+const MONITOR_STATUSES: readonly string[] = [
+  "running",
+  "paused",
+  "pending_admin_approval",
+  "completed",
+];
+
 /** Renders the campaign for the id given, with header actions, 2-col overview and table cards. */
 export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: string }>) {
   const user = useCurrentUser();
@@ -58,7 +66,7 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState(false);
   const [statusFilter, setStatusFilter] = useState<LeadStatusFilter>("all");
-  // Whether the attachments panel is open; the paperclip button beside the approve buttons toggles it.
+  // Whether the attachments panel is open; the paperclip button in the Leads card header toggles it.
   const [showAttachments, setShowAttachments] = useState(false);
   const op = useCampaignOperation({ campaignId, onChanged: reload });
 
@@ -165,6 +173,11 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
           </div>
 
           <div className="row-actions campaign-header-actions">
+            {MONITOR_STATUSES.includes(campaign.status) && (
+              <Link className="button button-secondary" href={`/campaigns/${campaignId}/monitor`}>
+                Open execution monitor
+              </Link>
+            )}
             {isRep && campaign.status === "draft" && (
               <button
                 className="button"
@@ -329,6 +342,27 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
             <span className="campaign-card-meta">
               {total} lead{total === 1 ? "" : "s"}
             </span>
+            {/* Admins and reps attach files here; managers only see the list (T-218). */}
+            <button
+              className="icon-button"
+              type="button"
+              aria-label="Attachments"
+              aria-expanded={showAttachments}
+              title="Attachments"
+              onClick={() => setShowAttachments((open) => !open)}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M21.4 11.1 12.2 20.3a5.5 5.5 0 0 1-7.8-7.8l9.2-9.2a3.7 3.7 0 0 1 5.2 5.2l-9.2 9.2a1.8 1.8 0 0 1-2.6-2.6l8.5-8.5" />
+              </svg>
+            </button>
             <select
               className="campaign-status-filter"
               aria-label="Filter leads by sequence status"
@@ -341,30 +375,6 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
                 </option>
               ))}
             </select>
-            {(isRep || isAdmin) && (
-              <button
-                className="icon-button"
-                type="button"
-                aria-label="Attachments"
-                title="Attachments"
-                aria-expanded={showAttachments}
-                onClick={() => setShowAttachments((open) => !open)}
-              >
-                <svg
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
-                </svg>
-              </button>
-            )}
           </div>
         </div>
 

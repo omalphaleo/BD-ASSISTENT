@@ -62,7 +62,9 @@ function detail(
       campaign_name: "Q1 push",
       status,
       lead_name: "Ada Doe",
+      lead_id: "person-1",
       lead_title: "CTO",
+      lead_email: "ada@example.com",
       company_name: "Acme",
       warning_count: 0,
       failure_count: 0,
@@ -96,6 +98,11 @@ describe("SequenceReview", () => {
     render(<SequenceReview sequenceId="s1" />);
 
     expect(await screen.findByRole("heading", { name: "Ada Doe" })).toBeInTheDocument();
+    // The lead's email is shown and the name opens the profile in a new tab (T-345).
+    expect(screen.getByText("ada@example.com")).toBeInTheDocument();
+    const profileLink = screen.getByRole("link", { name: "Ada Doe" });
+    expect(profileLink).toHaveAttribute("href", "/leads/person-1");
+    expect(profileLink).toHaveAttribute("target", "_blank");
     const guidance = screen.getByRole("region", { name: "Writing guidance" });
     expect(guidance).toHaveTextContent("Voice");
     expect(guidance).toHaveTextContent("warm");

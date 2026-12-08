@@ -6,7 +6,8 @@ every approved sequence, for the campaign's mailbox and the person's exact work 
 idempotent (a draft that already has a row is left alone) and it never sends or schedules.
 
 Rules (M5-A4 plan, decisions 4 to 6):
-- Step 1 is planned for the start time. Steps 2 and 3 get a provisional `planned_for` counted from
+- Step 1 is planned 25 to 30 seconds after the start time (the warm-up). Steps 2 and 3 get a
+  provisional `planned_for` counted from
   the start date (+3 and +7 calendar days, rolling weekends forward to Monday, D-082) because
   step 1's real send time is unknown; A5 and A7 replace it from step 1's actual send, and A5
   considers steps 2 and 3 only after step 1 sent.
@@ -37,11 +38,13 @@ from app.leads.models import EmailType, Person, PersonEmail
 from app.outreach.calendar import follow_up_due, load_zone, parse_window_time, resolve_zone
 from app.outreach.models import Mailbox, OutreachMessage, OutreachMessageStatus
 from app.outreach.settings import read_default_timezone, read_sending_limits
+from app.outreach.throttle import SEND_GAP_MAX_SECONDS, pick_gap
 
 # Reasons a lead is skipped at start (machine-readable, shown by the start result and A8).
-# The first email waits this long after Start so a rep can still pause or spot a mistake; it is
+# The first email waits 25 to 30 seconds after Start (the warm-up, at most this long) so a rep can
+# still pause or spot a mistake right away (same bounds as the send gap, throttle.py); it is
 # still held by the normal sending window if that time falls outside it.
-FIRST_EMAIL_DELAY: Final = timedelta(minutes=5)
+FIRST_EMAIL_DELAY: Final = timedelta(seconds=SEND_GAP_MAX_SECONDS)
 SKIP_INELIGIBLE: Final = "ineligible"
 SKIP_NO_USABLE_EMAIL: Final = "no_usable_email"
 SKIP_INCOMPLETE_SEQUENCE: Final = "incomplete_sequence"
@@ -133,10 +136,10 @@ def idempotency_key(draft_id: uuid.UUID) -> str:
 def _provisional_planned_for(
     step: EmailStructureStep, start: datetime, zone: ZoneInfo, window_start_text: str
 ) -> datetime:
-    """Step 1 is planned 5 minutes after the start; follow-ups at +3 and +7 calendar days
+    """Step 1 is planned 25 to 30 seconds after the start; follow-ups at +3 and +7 calendar days
     (weekend -> Mon)."""
     if step is EmailStructureStep.FIRST_EMAIL:
-        return start + FIRST_EMAIL_DELAY
+        return start + pick_gap()
     return follow_up_due(
         start, FOLLOW_UP_STEP_NUMBER[step], zone, parse_window_time(window_start_text)
     )

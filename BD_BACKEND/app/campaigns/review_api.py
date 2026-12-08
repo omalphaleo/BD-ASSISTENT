@@ -20,21 +20,25 @@ from sqlalchemy.orm import Session
 from app.ai.adapter import AiInvalidOutputError, AiUnavailableError
 from app.ai.contracts import DraftingEngine
 from app.campaigns import review
-from app.campaigns.models import SequenceStatus
+from app.campaigns.models import SequenceStatus, ValidatorCheck
 from app.campaigns.review import (
     ApprovalBlockedError,
     ApprovalNotRequestedError,
+    CheckNotIgnorableError,
     DraftNotFoundError,
+    NotRejectedError,
     RegenerateQueue,
     SectionNotEditableError,
     SequenceNotFoundError,
     SequenceNotReviewableError,
     SignOffNotPossibleError,
+    UndoAfterStartError,
 )
 from app.campaigns.review_schemas import (
     EditEmailRequest,
     EmailAiAssistRequest,
     EmailAiAssistResponse,
+    IgnoreCheckRequest,
     RegenerateRequest,
     RejectDraftsRequest,
     SequenceDetail,
@@ -57,7 +61,10 @@ NOT_REVIEWABLE = "The sequence cannot be changed in its current state"
 APPROVAL_BLOCKED = "A check failed, so this lead cannot be approved until its emails are fixed"
 NOT_IN_APPROVAL_FLOW = "The campaign is not waiting for approval"
 NO_OPEN_REQUEST = "The rep has not requested approval for this lead"
+NOT_REJECTED = "The sequence is not cancelled"
+UNDO_AFTER_START = "The campaign has started sending, so the cancel cannot be undone"
 SECTION_NOT_EDITABLE = "Only the AI-written sections of this email can be edited"
+CHECK_NOT_IGNORABLE = "This check cannot be ignored"
 DEFAULT_PAGE_SIZE = 50
 MAX_PAGE_SIZE = 200
 BAD_GATEWAY = 502
@@ -166,6 +173,41 @@ def edit_email(
         return _error(CONFLICT, NOT_REVIEWABLE)
     except SectionNotEditableError:
         return _error(UNPROCESSABLE, SECTION_NOT_EDITABLE)
+
+
+@router.put(
+    "/{sequence_id}/emails/{step}/checks/{check}/ignore",
+    response_model=SequenceDetail,
+    responses={**_ACTION_RESPONSES, 422: {"description": "A hard-blocking or passing check."}},
+)
+def set_check_ignored(
+    sequence_id: SequenceId,
+    step: Annotated[int, Path(ge=1, le=3)],
+    check: ValidatorCheck,
+    body: IgnoreCheckRequest,
+    request: Request,
+    editor: Editor,
+    db: Db,
+) -> Any:
+    """Ignore or restore one failed check; checks 1 and 9 can never be ignored (T-347)."""
+    try:
+        return review.set_check_ignored(
+            db,
+            editor,
+            sequence_id,
+            step,
+            check,
+            body.ignored,
+            ip_address=_client_ip(request),
+        )
+    except SequenceNotFoundError:
+        return _error(NOT_FOUND, SEQUENCE_NOT_FOUND)
+    except DraftNotFoundError:
+        return _error(NOT_FOUND, EMAIL_NOT_FOUND)
+    except SequenceNotReviewableError:
+        return _error(CONFLICT, NOT_REVIEWABLE)
+    except CheckNotIgnorableError:
+        return _error(UNPROCESSABLE, CHECK_NOT_IGNORABLE)
 
 
 @router.post(
@@ -301,3 +343,20 @@ def send_back_sequence(
         return _error(CONFLICT, NOT_IN_APPROVAL_FLOW)
     except ApprovalNotRequestedError:
         return _error(CONFLICT, NO_OPEN_REQUEST)
+
+
+@router.post(
+    "/{sequence_id}/undo-rejection",
+    response_model=SequenceDetail,
+    responses=_ACTION_RESPONSES,
+)
+def undo_rejection(sequence_id: SequenceId, request: Request, editor: Editor, db: Db) -> Any:
+    """Take a cancel back; the owning rep only, refused (409) once sending started (T-351)."""
+    try:
+        return review.undo_rejection(db, editor, sequence_id, ip_address=_client_ip(request))
+    except SequenceNotFoundError:
+        return _error(NOT_FOUND, SEQUENCE_NOT_FOUND)
+    except NotRejectedError:
+        return _error(CONFLICT, NOT_REJECTED)
+    except UndoAfterStartError:
+        return _error(CONFLICT, UNDO_AFTER_START)

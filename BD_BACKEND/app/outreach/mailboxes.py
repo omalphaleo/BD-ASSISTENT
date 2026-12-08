@@ -1,4 +1,8 @@
-"""Mailbox administration: list, create, edit, set owner, activate and deactivate (M5-A1).
+"""Mailbox administration (M5-A1) and a rep's choice of mailbox per campaign.
+
+Admin side: list, create, edit, set owner, activate and deactivate. Rep side: one rep may own
+several mailboxes under one Rep ID, list them and assign one to each of their own campaigns
+before it starts (D-002, D-013; requirement update 2026-12-07).
 
 Needed because every queued email is sent from a mailbox (D-002, D-013) and only the admin may
 add or change one (`MANAGE_MAILBOXES`). A mailbox is never deleted, only deactivated, so its send
@@ -16,13 +20,23 @@ from sqlalchemy.orm import Session
 
 from app.audit.services import AuditAction, record
 from app.campaigns.models import Campaign, CampaignStatus
+from app.campaigns.services import CampaignNotFoundError
 from app.core.models import User
-from app.core.permissions import Permission, PermissionDeniedError, has_permission
+from app.core.permissions import Permission, PermissionDeniedError, has_permission, is_owner
 from app.outreach.models import Mailbox
 from app.outreach.settings import EMAIL_FORMAT, MAX_EMAIL_LENGTH
 
 # Campaigns in these states still send or will resume sending, so their mailbox must stay active.
 LIVE_CAMPAIGN_STATUSES = (CampaignStatus.RUNNING, CampaignStatus.PAUSED)
+
+# Before the campaign starts nothing is queued, so its mailbox can still change; once it runs,
+# its planned emails already belong to one mailbox (and the admin guards deactivation).
+MAILBOX_EDITABLE_CAMPAIGN_STATUSES = (
+    CampaignStatus.DRAFT,
+    CampaignStatus.GENERATING,
+    CampaignStatus.AWAITING_REVIEW,
+    CampaignStatus.APPROVED,
+)
 
 
 class MailboxNotFoundError(Exception):
@@ -43,6 +57,14 @@ class MailboxOwnerError(Exception):
 
 class MailboxInUseError(Exception):
     """A running or paused campaign still sends from this mailbox, so it cannot be deactivated."""
+
+
+class MailboxNotUsableError(Exception):
+    """The mailbox is missing, inactive or not one of the rep's own, so it cannot send."""
+
+
+class CampaignMailboxLockedError(Exception):
+    """The campaign already started (or finished), so its mailbox can no longer change."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -189,3 +211,66 @@ def update_mailbox(
     )
     db.commit()
     return mailbox
+
+
+def list_own_mailboxes(db: Session, actor: User) -> list[Mailbox]:
+    """The rep's own active mailboxes, oldest first: the choices offered when creating a campaign.
+
+    Raises:
+        PermissionDeniedError: the actor may not create campaigns (only a rep may).
+    """
+    if not has_permission(actor, Permission.CREATE_CAMPAIGN):
+        raise PermissionDeniedError
+    statement = (
+        select(Mailbox)
+        .where(Mailbox.owner_id == actor.id, Mailbox.is_active.is_(True))
+        .order_by(Mailbox.created_at, Mailbox.id)
+    )
+    return list(db.scalars(statement))
+
+
+def assign_campaign_mailbox(
+    db: Session,
+    actor: User,
+    campaign_id: uuid.UUID,
+    mailbox_id: uuid.UUID,
+    *,
+    ip_address: str | None = None,
+) -> Campaign:
+    """Set which of the rep's own mailboxes sends the campaign (before it starts).
+
+    The actor must be a rep who owns the campaign, and the mailbox must be active and owned by
+    that same rep, so a campaign can never send from an address the rep does not hold. Assigning
+    the mailbox already set changes and audits nothing.
+
+    Raises:
+        PermissionDeniedError: the actor may not create campaigns.
+        CampaignNotFoundError: no such campaign, or it is another rep's.
+        CampaignMailboxLockedError: the campaign is running, paused or finished.
+        MailboxNotUsableError: the mailbox is missing, inactive or not the rep's own.
+    """
+    if not has_permission(actor, Permission.CREATE_CAMPAIGN):
+        raise PermissionDeniedError
+    campaign = db.get(Campaign, campaign_id, with_for_update=True)
+    if campaign is None or not is_owner(actor, campaign.owner_id):
+        raise CampaignNotFoundError
+    if campaign.status not in MAILBOX_EDITABLE_CAMPAIGN_STATUSES:
+        raise CampaignMailboxLockedError
+    mailbox = db.get(Mailbox, mailbox_id)
+    if mailbox is None or not mailbox.is_active or mailbox.owner_id != actor.id:
+        raise MailboxNotUsableError
+    if campaign.mailbox_id == mailbox.id:
+        return campaign
+    campaign.mailbox_id = mailbox.id
+    db.flush()
+    record(
+        db,
+        action=AuditAction.CAMPAIGN_MAILBOX_ASSIGNED,
+        actor_user_id=actor.id,
+        object_type="campaign",
+        object_id=str(campaign.id),
+        summary={"mailbox_id": str(mailbox.id)},
+        ip_address=ip_address,
+    )
+    db.commit()
+    return campaign

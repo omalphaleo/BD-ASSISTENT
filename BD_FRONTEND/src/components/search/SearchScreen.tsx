@@ -638,7 +638,11 @@ export default function SearchScreen() {
               <SelectionBar
                 selection={selection}
                 total={total}
-                onSelectAllMatching={() => setSelection(selectAllMatching(applied))}
+                onSelectAllMatching={() =>
+                  setSelection(
+                    showingAssigned ? togglePage(selection, pageIds) : selectAllMatching(applied),
+                  )
+                }
                 onClear={clearSelection}
                 onAddToCampaign={() => void addToCampaign()}
                 canAddToCampaign={canAddToCampaign}
@@ -647,7 +651,12 @@ export default function SearchScreen() {
                 assignableUsersStatus={assignableUsersStatus}
                 assigning={assigning}
                 onAssign={(ownerId) => void assignSelectedLeads(ownerId)}
-                showSelectAllMatching={!showingAssigned}
+                showSelectAllMatching
+                selectAllTitle={
+                  showingAssigned
+                    ? `Select all ${pageIds.length} assigned leads on this page`
+                    : undefined
+                }
               />
               {assignmentNotice && (
                 <p

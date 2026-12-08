@@ -1,6 +1,67 @@
 {
   "components": {
     "schemas": {
+      "ActivityEntry": {
+        "description": "One line of the audit and activity log.",
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "actor_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Email"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          }
+        },
+        "required": [
+          "at",
+          "action",
+          "actor_email",
+          "detail"
+        ],
+        "title": "ActivityEntry",
+        "type": "object"
+      },
+      "ActivityResponse": {
+        "description": "The campaign's activity log, newest first.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ActivityEntry"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ActivityResponse",
+        "type": "object"
+      },
       "AddNoteRequest": {
         "additionalProperties": false,
         "description": "Body of POST /people/{id}/notes.",
@@ -45,6 +106,20 @@
           "email"
         ],
         "title": "AddOptOutRequest",
+        "type": "object"
+      },
+      "ApproveChangesResponse": {
+        "description": "Campaign status after the admin approved the changes.",
+        "properties": {
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "ApproveChangesResponse",
         "type": "object"
       },
       "AssignLeadOwnerRequest": {
@@ -959,6 +1034,11 @@
             "title": "Failure Count",
             "type": "integer"
           },
+          "ignored_count": {
+            "default": 0,
+            "title": "Ignored Count",
+            "type": "integer"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -1035,6 +1115,43 @@
           "items"
         ],
         "title": "CampaignListResponse",
+        "type": "object"
+      },
+      "CampaignMailboxResponse": {
+        "description": "The campaign and the mailbox now assigned to it.",
+        "properties": {
+          "campaign_id": {
+            "format": "uuid",
+            "title": "Campaign Id",
+            "type": "string"
+          },
+          "mailbox_id": {
+            "format": "uuid",
+            "title": "Mailbox Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "campaign_id",
+          "mailbox_id"
+        ],
+        "title": "CampaignMailboxResponse",
+        "type": "object"
+      },
+      "CampaignMailboxUpdate": {
+        "additionalProperties": false,
+        "description": "The mailbox a campaign sends from (must be one of the rep's own, active).",
+        "properties": {
+          "mailbox_id": {
+            "format": "uuid",
+            "title": "Mailbox Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mailbox_id"
+        ],
+        "title": "CampaignMailboxUpdate",
         "type": "object"
       },
       "CampaignOwner": {
@@ -1173,6 +1290,7 @@
           "approved",
           "running",
           "paused",
+          "pending_admin_approval",
           "completed",
           "cancelled"
         ],
@@ -1247,12 +1365,30 @@
       "CheckResultResponse": {
         "description": "One automatic check on one email (the nine validators, D-086).",
         "properties": {
+          "can_ignore": {
+            "default": false,
+            "title": "Can Ignore",
+            "type": "boolean"
+          },
           "check": {
             "$ref": "#/components/schemas/ValidatorCheck"
+          },
+          "ignored": {
+            "default": false,
+            "title": "Ignored",
+            "type": "boolean"
           },
           "message": {
             "title": "Message",
             "type": "string"
+          },
+          "spans": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CheckSpanResponse"
+            },
+            "title": "Spans",
+            "type": "array"
           },
           "status": {
             "$ref": "#/components/schemas/CheckStatus"
@@ -1264,6 +1400,48 @@
           "message"
         ],
         "title": "CheckResultResponse",
+        "type": "object"
+      },
+      "CheckSpanResponse": {
+        "description": "The exact text one check flagged, so the screen can highlight it (T-343).\n\n`start` and `end` are character offsets into the email's `subject` or rendered `body`\n(`field`); `severity` is `hard_block` for a failing finding and `warning` otherwise.",
+        "properties": {
+          "end": {
+            "title": "End",
+            "type": "integer"
+          },
+          "field": {
+            "enum": [
+              "subject",
+              "body"
+            ],
+            "title": "Field",
+            "type": "string"
+          },
+          "matched_text": {
+            "title": "Matched Text",
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "hard_block",
+              "warning"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "start": {
+            "title": "Start",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "field",
+          "start",
+          "end",
+          "matched_text",
+          "severity"
+        ],
+        "title": "CheckSpanResponse",
         "type": "object"
       },
       "CheckStatus": {
@@ -2550,6 +2728,74 @@
         "title": "EditEmailRequest",
         "type": "object"
       },
+      "EditMessageRequest": {
+        "description": "New subject and body for a held email.",
+        "properties": {
+          "body": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Body",
+            "type": "string"
+          },
+          "subject": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject",
+          "body"
+        ],
+        "title": "EditMessageRequest",
+        "type": "object"
+      },
+      "EditMessageResponse": {
+        "description": "Campaign status after an edit and the fields that really changed.",
+        "properties": {
+          "changed_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Fields",
+            "type": "array"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "changed_fields"
+        ],
+        "title": "EditMessageResponse",
+        "type": "object"
+      },
+      "EditSectionsRequest": {
+        "additionalProperties": false,
+        "description": "The AI sections a rep changed in one unsent email; the server rebuilds the final text.",
+        "properties": {
+          "ai_sections": {
+            "maxProperties": 10,
+            "minProperties": 1,
+            "patternProperties": {
+              "^[a-z][a-z0-9_]{0,39}$": {
+                "maxLength": 2000,
+                "type": "string"
+              }
+            },
+            "title": "Ai Sections",
+            "type": "object"
+          }
+        },
+        "required": [
+          "ai_sections"
+        ],
+        "title": "EditSectionsRequest",
+        "type": "object"
+      },
       "EligibilityReason": {
         "description": "Why a person may not be contacted. The declaration order is the order reasons are listed.",
         "enum": [
@@ -3619,6 +3865,21 @@
         "title": "GuidanceResponse",
         "type": "object"
       },
+      "IgnoreCheckRequest": {
+        "additionalProperties": false,
+        "description": "Ignore (true) or restore (false) one failed check of one email (T-347).",
+        "properties": {
+          "ignored": {
+            "title": "Ignored",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ignored"
+        ],
+        "title": "IgnoreCheckRequest",
+        "type": "object"
+      },
       "ImportAssignedLeadsResponse": {
         "description": "Rep counts plus an optional page of one rep's assigned leads.",
         "properties": {
@@ -4195,6 +4456,133 @@
           "key"
         ],
         "title": "IndustryProfileResponse",
+        "type": "object"
+      },
+      "InspectResponse": {
+        "description": "The lead's whole sequence for the monitor's inspect editor (same shape as Draft Review).",
+        "properties": {
+          "campaign_status": {
+            "title": "Campaign Status",
+            "type": "string"
+          },
+          "can_remove": {
+            "default": false,
+            "title": "Can Remove",
+            "type": "boolean"
+          },
+          "company_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          },
+          "recipient_address": {
+            "title": "Recipient Address",
+            "type": "string"
+          },
+          "recipient_name": {
+            "title": "Recipient Name",
+            "type": "string"
+          },
+          "remove_block_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remove Block Reason"
+          },
+          "sequence_id": {
+            "format": "uuid",
+            "title": "Sequence Id",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/InspectStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sequence_id",
+          "recipient_name",
+          "recipient_address",
+          "company_name",
+          "campaign_status",
+          "steps"
+        ],
+        "title": "InspectResponse",
+        "type": "object"
+      },
+      "InspectStep": {
+        "description": "One email of the lead's sequence in the inspect editor, with its queue state.",
+        "properties": {
+          "editable": {
+            "title": "Editable",
+            "type": "boolean"
+          },
+          "email": {
+            "$ref": "#/components/schemas/EmailDetail"
+          },
+          "message_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message Id"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "step": {
+            "title": "Step",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "step",
+          "message_id",
+          "status",
+          "sent_at",
+          "editable",
+          "email"
+        ],
+        "title": "InspectStep",
         "type": "object"
       },
       "KnowledgeItemCreate": {
@@ -5111,6 +5499,205 @@
         "title": "MergeDuplicateResponse",
         "type": "object"
       },
+      "MessageDetail": {
+        "description": "The full subject and body of one queue email, for inspect and edit.",
+        "properties": {
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "editable": {
+            "title": "Editable",
+            "type": "boolean"
+          },
+          "message_id": {
+            "format": "uuid",
+            "title": "Message Id",
+            "type": "string"
+          },
+          "recipient_address": {
+            "title": "Recipient Address",
+            "type": "string"
+          },
+          "recipient_name": {
+            "title": "Recipient Name",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "step": {
+            "title": "Step",
+            "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          }
+        },
+        "required": [
+          "message_id",
+          "step",
+          "recipient_name",
+          "recipient_address",
+          "status",
+          "subject",
+          "body",
+          "editable"
+        ],
+        "title": "MessageDetail",
+        "type": "object"
+      },
+      "MonitorActions": {
+        "description": "Which control buttons the viewer may use right now (decided on the server).",
+        "properties": {
+          "can_approve": {
+            "title": "Can Approve",
+            "type": "boolean"
+          },
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "can_pause": {
+            "title": "Can Pause",
+            "type": "boolean"
+          },
+          "can_resume": {
+            "title": "Can Resume",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "can_pause",
+          "can_edit",
+          "can_approve",
+          "can_resume"
+        ],
+        "title": "MonitorActions",
+        "type": "object"
+      },
+      "MonitorCounts": {
+        "description": "Queue totals. `queued` = planned, scheduled, sending or deferred; `held` = paused.",
+        "properties": {
+          "cancelled": {
+            "title": "Cancelled",
+            "type": "integer"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "held": {
+            "title": "Held",
+            "type": "integer"
+          },
+          "queued": {
+            "title": "Queued",
+            "type": "integer"
+          },
+          "sent": {
+            "title": "Sent",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "sent",
+          "queued",
+          "held",
+          "failed",
+          "cancelled"
+        ],
+        "title": "MonitorCounts",
+        "type": "object"
+      },
+      "MonitorResponse": {
+        "description": "Header and progress of one campaign for the execution monitor.",
+        "properties": {
+          "actions": {
+            "$ref": "#/components/schemas/MonitorActions"
+          },
+          "campaign_id": {
+            "format": "uuid",
+            "title": "Campaign Id",
+            "type": "string"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/MonitorCounts"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "next_send_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Send At"
+          },
+          "send_gap_max_seconds": {
+            "title": "Send Gap Max Seconds",
+            "type": "integer"
+          },
+          "send_gap_min_seconds": {
+            "title": "Send Gap Min Seconds",
+            "type": "integer"
+          },
+          "server_now": {
+            "format": "date-time",
+            "title": "Server Now",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "warming_up": {
+            "title": "Warming Up",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "campaign_id",
+          "name",
+          "status",
+          "counts",
+          "next_send_at",
+          "warming_up",
+          "server_now",
+          "send_gap_min_seconds",
+          "send_gap_max_seconds",
+          "actions"
+        ],
+        "title": "MonitorResponse",
+        "type": "object"
+      },
       "NlInterpretRequest": {
         "additionalProperties": false,
         "description": "A sentence to turn into filters, for example \"CFOs at pharma companies in Karnataka\".",
@@ -5845,6 +6432,55 @@
         ],
         "title": "OutreachMessageStatus",
         "type": "string"
+      },
+      "OwnMailboxListResponse": {
+        "description": "The rep's active mailboxes, oldest first.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OwnMailboxResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "OwnMailboxListResponse",
+        "type": "object"
+      },
+      "OwnMailboxResponse": {
+        "description": "One of the rep's own mailboxes, as the campaign wizard's picker shows it.",
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "address",
+          "display_name"
+        ],
+        "title": "OwnMailboxResponse",
+        "type": "object"
       },
       "OwnerSummary": {
         "description": "The rep who owns the lead; the user's sign-in email is the only display name stored.",
@@ -6669,6 +7305,117 @@
         "title": "QuarantineStatusFilter",
         "type": "string"
       },
+      "QueueFilter": {
+        "description": "The tabs of the job queue table.",
+        "enum": [
+          "all",
+          "sent",
+          "queued",
+          "paused",
+          "failed"
+        ],
+        "title": "QueueFilter",
+        "type": "string"
+      },
+      "QueueResponse": {
+        "description": "One page of the job queue, with the total for the chosen filter.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/QueueRow"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "QueueResponse",
+        "type": "object"
+      },
+      "QueueRow": {
+        "description": "One email in the job queue table.",
+        "properties": {
+          "defer_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Defer Reason"
+          },
+          "editable": {
+            "title": "Editable",
+            "type": "boolean"
+          },
+          "message_id": {
+            "format": "uuid",
+            "title": "Message Id",
+            "type": "string"
+          },
+          "recipient_address": {
+            "title": "Recipient Address",
+            "type": "string"
+          },
+          "recipient_name": {
+            "title": "Recipient Name",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "step": {
+            "title": "Step",
+            "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "when": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "When"
+          }
+        },
+        "required": [
+          "message_id",
+          "step",
+          "recipient_name",
+          "recipient_address",
+          "subject",
+          "status",
+          "defer_reason",
+          "when",
+          "editable"
+        ],
+        "title": "QueueRow",
+        "type": "object"
+      },
       "RegenerateRequest": {
         "additionalProperties": false,
         "description": "Optional guidance for writing the sequence again.",
@@ -6734,6 +7481,25 @@
           "record"
         ],
         "title": "ReleaseQuarantineResponse",
+        "type": "object"
+      },
+      "RemoveLeadResponse": {
+        "description": "Outcome of removing a lead from a campaign.",
+        "properties": {
+          "removed_messages": {
+            "title": "Removed Messages",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "removed_messages"
+        ],
+        "title": "RemoveLeadResponse",
         "type": "object"
       },
       "RemoveOptOutRequest": {
@@ -7743,6 +8509,27 @@
             "title": "Id",
             "type": "string"
           },
+          "ignored_count": {
+            "default": 0,
+            "title": "Ignored Count",
+            "type": "integer"
+          },
+          "lead_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead Email"
+          },
+          "lead_id": {
+            "format": "uuid",
+            "title": "Lead Id",
+            "type": "string"
+          },
           "lead_name": {
             "title": "Lead Name",
             "type": "string"
@@ -7783,6 +8570,7 @@
           "owner_id",
           "status",
           "lead_name",
+          "lead_id",
           "lead_title",
           "company_name",
           "warning_count",
@@ -9681,6 +10469,174 @@
         ]
       }
     },
+    "/campaigns/{campaign_id}/activity": {
+      "get": {
+        "description": "Start, pause, edit, approval and resume events of the campaign, newest first.",
+        "operationId": "get_activity_campaigns__campaign_id__activity_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "No such campaign, or another rep's."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "Wrong state, or nothing to plan."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Get Activity",
+        "tags": [
+          "campaign-control"
+        ]
+      }
+    },
+    "/campaigns/{campaign_id}/approve-changes": {
+      "post": {
+        "description": "An admin approves the edits of a paused campaign; resume is then allowed.",
+        "operationId": "approve_changes_campaigns__campaign_id__approve_changes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApproveChangesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "No such campaign, or another rep's."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "Wrong state, or nothing to plan."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Approve Changes",
+        "tags": [
+          "campaign-control"
+        ]
+      }
+    },
     "/campaigns/{campaign_id}/attachments": {
       "get": {
         "description": "The campaign's files, with the limits and whether they can still change.",
@@ -10177,9 +11133,897 @@
         ]
       }
     },
+    "/campaigns/{campaign_id}/mailbox": {
+      "put": {
+        "description": "Choose which of the rep's own mailboxes sends this campaign (owner only, before start).",
+        "operationId": "assign_campaign_mailbox_campaigns__campaign_id__mailbox_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignMailboxUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignMailboxResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "No such campaign, or another rep's."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "Wrong state, or nothing to plan."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Assign Campaign Mailbox",
+        "tags": [
+          "campaign-control"
+        ]
+      }
+    },
+    "/campaigns/{campaign_id}/messages/{message_id}": {
+      "get": {
+        "description": "Subject and body of one queued email (inspect).",
+        "operationId": "get_message_campaigns__campaign_id__messages__message_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "message_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Message Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "No such campaign, or another rep's."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "Wrong state, or nothing to plan."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Get Message",
+        "tags": [
+          "campaign-control"
+        ]
+      },
+      "patch": {
+        "description": "Edit a held email of a paused campaign (owner or admin); the campaign then needs approval.",
+        "operationId": "edit_message_campaigns__campaign_id__messages__message_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "message_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Message Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditMessageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditMessageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "No such campaign, or another rep's."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "Wrong state, or nothing to plan."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Edit Message",
+        "tags": [
+          "campaign-control"
+        ]
+      }
+    },
+    "/campaigns/{campaign_id}/messages/{message_id}/ai-assist": {
+      "post": {
+        "description": "Suggest AI edits for a held email's sections; nothing is saved until PATCH.",
+        "operationId": "assist_message_campaigns__campaign_id__messages__message_id__ai_assist_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "message_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Message Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailAiAssistRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailAiAssistResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "No such campaign, or another rep's."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "Wrong state, or nothing to plan."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "502": {
+            "description": "The AI answered, but not in a usable format."
+          },
+          "503": {
+            "description": "AI is not configured, or did not answer."
+          }
+        },
+        "summary": "Assist Message",
+        "tags": [
+          "campaign-control"
+        ]
+      }
+    },
+    "/campaigns/{campaign_id}/messages/{message_id}/checks/{check}/ignore": {
+      "put": {
+        "description": "Ignore or restore one check of a held email from Inspect (T-352); checks 1 and 9 never.",
+        "operationId": "set_message_check_ignored_campaigns__campaign_id__messages__message_id__checks__check__ignore_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "message_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Message Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "check",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ValidatorCheck"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IgnoreCheckRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InspectResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "No such campaign, or another rep's."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "Wrong state, or nothing to plan."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Set Message Check Ignored",
+        "tags": [
+          "campaign-control"
+        ]
+      }
+    },
+    "/campaigns/{campaign_id}/messages/{message_id}/inspect": {
+      "get": {
+        "description": "The lead's whole sequence (three steps) with each step's queue state, for the editor.",
+        "operationId": "inspect_message_campaigns__campaign_id__messages__message_id__inspect_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "message_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Message Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InspectResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "No such campaign, or another rep's."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "Wrong state, or nothing to plan."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Inspect Message",
+        "tags": [
+          "campaign-control"
+        ]
+      }
+    },
+    "/campaigns/{campaign_id}/messages/{message_id}/remove-lead": {
+      "post": {
+        "description": "Remove the email's lead and all its unsent emails (owner or admin); 409 once one was sent.",
+        "operationId": "remove_lead_campaigns__campaign_id__messages__message_id__remove_lead_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "message_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Message Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemoveLeadResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "No such campaign, or another rep's."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "Wrong state, or nothing to plan."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Remove Lead",
+        "tags": [
+          "campaign-control"
+        ]
+      }
+    },
+    "/campaigns/{campaign_id}/messages/{message_id}/sections": {
+      "patch": {
+        "description": "Edit AI sections of a held email (owner only); checks re-run and approval is required.",
+        "operationId": "edit_message_sections_campaigns__campaign_id__messages__message_id__sections_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "message_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Message Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditSectionsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InspectResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "No such campaign, or another rep's."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "Wrong state, or nothing to plan."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Edit Message Sections",
+        "tags": [
+          "campaign-control"
+        ]
+      }
+    },
+    "/campaigns/{campaign_id}/monitor": {
+      "get": {
+        "description": "Execution monitor header: status, counters, next send time and the allowed buttons.",
+        "operationId": "get_monitor_campaigns__campaign_id__monitor_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonitorResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "No such campaign, or another rep's."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "Wrong state, or nothing to plan."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Get Monitor",
+        "tags": [
+          "campaign-control"
+        ]
+      }
+    },
     "/campaigns/{campaign_id}/pause": {
       "post": {
-        "description": "Pause a running campaign (owner only): waiting messages are held until an explicit resume.",
+        "description": "Pause a running campaign (owner or admin): waiting messages are held until resumed.",
         "operationId": "pause_campaign_campaigns__campaign_id__pause_post",
         "parameters": [
           {
@@ -10261,6 +12105,122 @@
         ]
       }
     },
+    "/campaigns/{campaign_id}/queue": {
+      "get": {
+        "description": "The job queue: one row per email, filterable by tab (all, sent, queued, paused, failed).",
+        "operationId": "get_queue_campaigns__campaign_id__queue_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/QueueFilter",
+              "default": "all"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "No such campaign, or another rep's."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "Wrong state, or nothing to plan."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Get Queue",
+        "tags": [
+          "campaign-control"
+        ]
+      }
+    },
     "/campaigns/{campaign_id}/results.csv": {
       "get": {
         "description": "Download the campaign results as CSV (audited, D-087).",
@@ -10333,7 +12293,7 @@
     },
     "/campaigns/{campaign_id}/resume": {
       "post": {
-        "description": "Resume a paused campaign (owner only); held messages are planned again from now (D-015).",
+        "description": "Resume a paused campaign (owner or admin); held messages are re-planned (D-015).",
         "operationId": "resume_campaign_campaigns__campaign_id__resume_post",
         "parameters": [
           {
@@ -18545,6 +20505,48 @@
         ]
       }
     },
+    "/sending/own-mailboxes": {
+      "get": {
+        "description": "The calling rep's own active mailboxes: the choices when creating a campaign (rep only).",
+        "operationId": "list_own_mailboxes_sending_own_mailboxes_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnMailboxListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          }
+        },
+        "summary": "List Own Mailboxes",
+        "tags": [
+          "sending-settings"
+        ]
+      }
+    },
     "/sending/test-recipients": {
       "get": {
         "description": "The test-recipient allow-list and its version (admin only).",
@@ -19092,6 +21094,105 @@
         ]
       }
     },
+    "/sequences/{sequence_id}/emails/{step}/checks/{check}/ignore": {
+      "put": {
+        "description": "Ignore or restore one failed check; checks 1 and 9 can never be ignored (T-347).",
+        "operationId": "set_check_ignored_sequences__sequence_id__emails__step__checks__check__ignore_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "step",
+            "required": true,
+            "schema": {
+              "maximum": 3,
+              "minimum": 1,
+              "title": "Step",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "check",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ValidatorCheck"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IgnoreCheckRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SequenceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "No such sequence, or another rep's."
+          },
+          "409": {
+            "description": "The sequence is not in a state this action needs."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Set Check Ignored",
+        "tags": [
+          "sequences"
+        ]
+      }
+    },
     "/sequences/{sequence_id}/regenerate": {
       "post": {
         "description": "Write the sequence again (optionally with guidance); today's text stays in the history.",
@@ -19324,6 +21425,76 @@
           }
         },
         "summary": "Send Back Sequence",
+        "tags": [
+          "sequences"
+        ]
+      }
+    },
+    "/sequences/{sequence_id}/undo-rejection": {
+      "post": {
+        "description": "Take a cancel back; the owning rep only, refused (409) once sending started (T-351).",
+        "operationId": "undo_rejection_sequences__sequence_id__undo_rejection_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SequenceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "No such sequence, or another rep's."
+          },
+          "409": {
+            "description": "The sequence is not in a state this action needs."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Undo Rejection",
         "tags": [
           "sequences"
         ]

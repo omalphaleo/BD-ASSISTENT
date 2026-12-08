@@ -18,6 +18,8 @@ export {
   regenerateSequenceSequencesSequenceIdRegeneratePost,
   rejectSequenceSequencesSequenceIdRejectPost,
   sendBackSequenceSequencesSequenceIdSendBackPost,
+  setCheckIgnoredSequencesSequenceIdEmailsStepChecksCheckIgnorePut,
+  undoRejectionSequencesSequenceIdUndoRejectionPost,
 } from "@/lib/api/sdk.gen";
 export type {
   CheckResultResponse,

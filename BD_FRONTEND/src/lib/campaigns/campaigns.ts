@@ -45,6 +45,7 @@ export const STATUS_LABELS: Record<CampaignStatus, string> = {
   approved: "Approved",
   running: "Running",
   paused: "Paused",
+  pending_admin_approval: "Pending admin approval",
   completed: "Completed",
   cancelled: "Cancelled",
 };
@@ -88,6 +89,8 @@ export function campaignStatusBadgeClass(status: string): string {
     case "generating":
     case "paused":
       return "badge badge-warn";
+    case "pending_admin_approval":
+      return "badge badge-pending";
     case "cancelled":
       return "badge badge-danger";
     default:
@@ -99,6 +102,7 @@ export function campaignStatusBadgeClass(status: string): string {
 export function leadProgressBadgeClass(lead: CampaignLeadResponse): string {
   if (lead.eligibility_result === "excluded") return "badge badge-warn";
   if (lead.approval_state === "changes_requested") return "badge badge-danger";
+  if (isReadyWithIssues(lead)) return "badge badge-warn";
   switch (lead.sequence_status) {
     case "approved":
     case "ready":
@@ -129,8 +133,27 @@ export function leadProgressLabel(lead: CampaignLeadResponse): string {
   if (lead.approval_state === "changes_requested" && lead.sequence_status !== "generating") {
     return "Rejected";
   }
-  if (lead.sequence_status) return SEQUENCE_LABELS[lead.sequence_status] ?? lead.sequence_status;
+  const ignored = (lead.ignored_count ?? 0) > 0 ? ` · ${lead.ignored_count} ignored` : "";
+  if (isReadyWithIssues(lead)) return `${SEQUENCE_LABELS.needs_attention}${ignored}`;
+  if (lead.sequence_status) {
+    return `${SEQUENCE_LABELS[lead.sequence_status] ?? lead.sequence_status}${ignored}`;
+  }
   return "Not started";
+}
+
+/**
+ * True for a Ready sequence whose drafts carry a non-blocking warning or failure note.
+ *
+ * The badge then reads "Needs attention" (orange) so the rep looks at it, but the sequence's own
+ * status stays Ready: the rep can still request approval for it. Display only.
+ */
+function isReadyWithIssues(lead: CampaignLeadResponse): boolean {
+  return (
+    lead.sequence_status === "ready" &&
+    ((lead.warning_count ?? 0) > 0 ||
+      (lead.failure_count ?? 0) > 0 ||
+      (lead.ignored_count ?? 0) > 0)
+  );
 }
 
 /** The lead-table filter; each option matches exactly one sequence status. */
@@ -163,14 +186,16 @@ export function filterLeadsByStatus(
 
 /**
  * True when a lead needs a human look: its sequence needs attention or was rejected, or any of its
- * draft checks warned or failed ("Approve all" skips those, D-091). Display only; the server decides.
+ * draft checks warned or failed or were ignored (D-091). Display only; the server decides.
  */
 export function leadNeedsAttention(lead: CampaignLeadResponse): boolean {
   return (
     lead.sequence_status === "needs_attention" ||
     lead.sequence_status === "rejected" ||
     (lead.warning_count ?? 0) > 0 ||
-    (lead.failure_count ?? 0) > 0
+    (lead.failure_count ?? 0) > 0 ||
+    // A check that was ignored instead of fixed keeps the lead flagged for reviewers (T-347).
+    (lead.ignored_count ?? 0) > 0
   );
 }
 

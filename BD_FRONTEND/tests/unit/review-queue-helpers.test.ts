@@ -26,6 +26,7 @@ function summary(overrides: Partial<SequenceSummary> = {}): SequenceSummary {
     campaign_name: "Q1 push",
     status: "ready",
     lead_name: "Ada Doe",
+    lead_id: "person-1",
     lead_title: "CTO",
     company_name: "Acme",
     warning_count: 0,

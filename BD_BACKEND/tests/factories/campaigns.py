@@ -227,6 +227,8 @@ class FakeDraftingEngine:
         self.knowledge_item_id = uuid.uuid4()
         # Review tests (M4-B4): people the eligibility re-check (check 9) reports as ineligible.
         self.ineligible_person_ids: set[uuid.UUID] = set()
+        # Ignore tests (T-347): checks that always come back failed, besides check 1 and 9.
+        self.failing_checks: set[contracts.ValidatorCheck] = set()
 
     def draft_sequence(
         self, session: Session, request: contracts.DraftRequest
@@ -314,6 +316,12 @@ class FakeDraftingEngine:
             worst,
             "" if worst is contracts.CheckStatus.PASSED else "synthetic check message",
         )
+        outcomes = [
+            contracts.CheckOutcome(o.check, contracts.CheckStatus.FAILED, "synthetic failure")
+            if o.check in self.failing_checks
+            else o
+            for o in outcomes
+        ]
         if request.person_id in self.ineligible_person_ids:
             outcomes[-1] = contracts.CheckOutcome(
                 contracts.ValidatorCheck.OPT_OUT_AND_ELIGIBILITY,

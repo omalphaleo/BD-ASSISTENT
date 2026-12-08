@@ -81,16 +81,24 @@ def test_signed_out_callers_get_401(db_session: Session, app: FastAPI) -> None:
         assert client.post(f"/campaigns/{campaign.id}/{action}").status_code in (401, 403)
 
 
-def test_manager_and_admin_cannot_change_but_can_read_the_estimate(
-    db_session: Session, app: FastAPI
-) -> None:
-    """Start, pause and resume answer 403 to a manager or admin; the estimate answers 200."""
+def test_manager_cannot_change_but_can_read_the_estimate(db_session: Session, app: FastAPI) -> None:
+    """Start, pause and resume answer 403 to a manager; the estimate answers 200."""
     campaign = make_startable_campaign(db_session)
-    for role in (UserRole.MANAGER, UserRole.ADMIN):
-        client = _client(db_session, app, make_user(db_session, role=role))
-        for action in ("start", "pause", "resume"):
-            assert client.post(f"/campaigns/{campaign.id}/{action}").status_code == 403
-        assert client.get(f"/campaigns/{campaign.id}/estimate").status_code == 200
+    client = _client(db_session, app, make_user(db_session, role=UserRole.MANAGER))
+    for action in ("start", "pause", "resume"):
+        assert client.post(f"/campaigns/{campaign.id}/{action}").status_code == 403
+    assert client.get(f"/campaigns/{campaign.id}/estimate").status_code == 200
+
+
+def test_admin_cannot_start_but_may_pause_and_resume(db_session: Session, app: FastAPI) -> None:
+    """Admin: start answers 403; pause and resume pass the permission (409 state, not 403)."""
+    campaign = make_startable_campaign(db_session)
+    client = _client(db_session, app, make_user(db_session, role=UserRole.ADMIN))
+    assert client.post(f"/campaigns/{campaign.id}/start").status_code == 403
+    for action in ("pause", "resume"):
+        response = client.post(f"/campaigns/{campaign.id}/{action}")
+        assert (response.status_code, response.json()["code"]) == (409, "campaign_state")
+    assert client.get(f"/campaigns/{campaign.id}/estimate").status_code == 200
 
 
 def test_another_rep_gets_a_fixed_404(db_session: Session, app: FastAPI) -> None:

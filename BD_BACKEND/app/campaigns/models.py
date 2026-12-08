@@ -48,6 +48,9 @@ class CampaignStatus(enum.StrEnum):
     APPROVED = "approved"  # no lead waiting and at least one approved; M5 plans the approved leads
     RUNNING = "running"  # messages are being sent
     PAUSED = "paused"
+    # A paused campaign whose unsent emails were edited: resume stays blocked until an admin
+    # approves the changes (execution monitor).
+    PENDING_ADMIN_APPROVAL = "pending_admin_approval"
     COMPLETED = "completed"
     CANCELLED = "cancelled"
 
@@ -303,6 +306,18 @@ class ValidationResult(TimestampMixin, Base):
     status: Mapped[CheckStatus] = mapped_column(enum_column(CheckStatus), nullable=False)
     # Human-readable explanation of a warning or failure; empty for a pass.
     message: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
+    # The flagged substrings behind the message, as a JSON list of
+    # {field, start, end, matched_text, blocking}; the review screen highlights them (T-343).
+    spans: Mapped[object] = mapped_column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
+    # Set when a rep or admin dismissed this failed, non-critical check (T-347). An ignored check
+    # no longer blocks approval, but the lead stays flagged in the campaign list.
+    ignored_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    ignored_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey(
+            "users.id", ondelete="SET NULL", name="fk_validation_results_ignored_by_user_id"
+        ),
+        nullable=True,
+    )
 
     __table_args__ = (
         in_check("check_id", ValidatorCheck, "ck_validation_results_check_id_valid"),

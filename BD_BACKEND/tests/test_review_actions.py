@@ -30,6 +30,7 @@ from app.campaigns.models import (
     Campaign,
     CampaignLead,
     CampaignStatus,
+    DraftValidationStatus,
     EmailDraft,
     EmailSequence,
     SequenceStatus,
@@ -147,6 +148,50 @@ def test_an_approved_sequence_cannot_be_cancelled(db_session: Session, app: Fast
     )
 
     assert _post(_client(db_session, app, rep), sequence, "reject").status_code == 409
+
+
+def test_undo_rejection_brings_a_cancelled_lead_back_to_review(
+    db_session: Session, app: FastAPI
+) -> None:
+    """Cancel then undo: the sequence is Ready again and the undo is audited (T-351)."""
+    rep = make_user(db_session)
+    sequence = make_reviewable_sequence(db_session, owner=rep)
+    client = _client(db_session, app, rep)
+    _post(client, sequence, "reject")
+    assert _status(db_session, sequence) is SequenceStatus.REJECTED
+
+    response = _post(client, sequence, "undo-rejection")
+
+    assert response.status_code == 200
+    assert _status(db_session, sequence) is SequenceStatus.READY
+    assert len(_audit(db_session, "sequence.rejection_undone")) == 1
+
+
+def test_undo_rejection_needs_a_cancelled_sequence(db_session: Session, app: FastAPI) -> None:
+    """A sequence that was not cancelled answers 409 and nothing changes."""
+    rep = make_user(db_session)
+    sequence = make_reviewable_sequence(db_session, owner=rep)
+
+    assert _post(_client(db_session, app, rep), sequence, "undo-rejection").status_code == 409
+    assert _status(db_session, sequence) is SequenceStatus.READY
+
+
+def test_undo_rejection_keeps_a_failed_check_as_needs_attention(
+    db_session: Session, app: FastAPI
+) -> None:
+    """A lead cancelled while a check failed comes back as Needs attention, not Ready."""
+    rep = make_user(db_session)
+    sequence = make_reviewable_sequence(
+        db_session,
+        owner=rep,
+        status=SequenceStatus.NEEDS_ATTENTION,
+        draft_status=DraftValidationStatus.FAILED,
+    )
+    client = _client(db_session, app, rep)
+    _post(client, sequence, "reject")
+
+    assert _post(client, sequence, "undo-rejection").status_code == 200
+    assert _status(db_session, sequence) is SequenceStatus.NEEDS_ATTENTION
 
 
 def test_a_rep_edits_and_rejects_own_sequence_but_never_anothers(

@@ -21,6 +21,7 @@ import {
   isDrafting,
   isValidName,
   leadNeedsAttention,
+  leadProgressBadgeClass,
   leadProgressLabel,
   REASON_LABELS,
   reasonLabel,
@@ -67,6 +68,15 @@ describe("leadProgressLabel", () => {
       "Needs attention",
     );
     expect(leadProgressLabel(lead)).toBe("Not started");
+  });
+
+  it("shows Needs attention (orange) for a Ready sequence with a warning, a clean one stays Ready", () => {
+    const warned = { ...lead, sequence_status: "ready" as const, warning_count: 1 };
+    expect(leadProgressLabel(warned)).toBe("Needs attention");
+    expect(leadProgressBadgeClass(warned)).toBe("badge badge-warn");
+    const clean = { ...lead, sequence_status: "ready" as const, warning_count: 0 };
+    expect(leadProgressLabel(clean)).toBe("Ready");
+    expect(leadProgressBadgeClass(clean)).toBe("badge badge-ok");
   });
 });
 

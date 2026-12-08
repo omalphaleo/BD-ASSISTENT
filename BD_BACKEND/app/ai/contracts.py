@@ -16,6 +16,8 @@ from typing import Protocol
 
 from sqlalchemy.orm import Session
 
+from app.compliance.contracts import EligibilityReason
+
 # A knowledge item is retrievable for at most five picks per draft (m4.md section 3.1).
 MAX_KNOWLEDGE_ITEMS = 5
 # Every lead gets the first email plus two follow-ups, drafted together (D-082, D-090).
@@ -150,13 +152,45 @@ class DraftedSequence:
     guidance: GuidanceSummary
 
 
+class SpanField(StrEnum):
+    """Which text of the email a CheckSpan points into."""
+
+    SUBJECT = "subject"
+    BODY = "body"
+
+
+@dataclass(frozen=True, slots=True)
+class CheckSpan:
+    """The exact text one check flagged, so the review screen can highlight it (T-343).
+
+    Attributes:
+        field: The text the offsets refer to: the email subject or the full rendered body.
+        start: Character offset of the first flagged character in that text.
+        end: Character offset just after the last flagged character (start + len(matched_text)).
+        matched_text: The flagged substring, for example "{fjkanda}". The editor, whose text is
+            split into sections, finds the span again by this text, so it is the verbatim text.
+        blocking: True for a hard block (the finding fails the check), False for a warning.
+    """
+
+    field: SpanField
+    start: int
+    end: int
+    matched_text: str
+    blocking: bool
+
+
 @dataclass(frozen=True, slots=True)
 class CheckOutcome:
-    """The result of one automatic check on one email, stored by W2 as a ValidationResult."""
+    """The result of one automatic check on one email, stored by W2 as a ValidationResult.
+
+    `spans` locates each finding in the text when it can be pinned to a substring; findings
+    about the email as a whole (word count, missing fixed text, eligibility) have no span.
+    """
 
     check: ValidatorCheck
     status: CheckStatus
     message: str
+    spans: tuple[CheckSpan, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -170,6 +204,9 @@ class ValidationRequest:
         person_id: The lead's person ID, for the eligibility re-check (check 9).
         attachment_names: Names of the campaign files this email will carry (the first email
             only). When present, check 7 accepts attachment wording and lists the names (T-218).
+        ignored_eligibility_reasons: Eligibility reasons check 9 leaves out. Used when an email
+            already inside a campaign is re-checked after an edit: the campaign's own contact
+            must not trip cooling-off (D-082, T-336).
     """
 
     draft: DraftedEmail
@@ -177,6 +214,7 @@ class ValidationRequest:
     allowed_knowledge_item_ids: tuple[uuid.UUID, ...]
     person_id: uuid.UUID
     attachment_names: tuple[str, ...] = ()
+    ignored_eligibility_reasons: frozenset[EligibilityReason] = frozenset()
 
 
 @dataclass(frozen=True, slots=True)

@@ -14,6 +14,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import CampaignDetail from "@/components/campaigns/CampaignDetail";
 
 const mocks = vi.hoisted(() => ({
+  push: vi.fn(),
   role: { current: "rep" },
   get: vi.fn(),
   leads: vi.fn(),
