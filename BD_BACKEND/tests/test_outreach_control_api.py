@@ -168,17 +168,3 @@ def test_estimate_body_has_the_dates_warnings_and_assumptions(
     assert body["sequence_calendar_days"] == 7
     assert "ignores_other_campaigns_load" in body["assumptions"]
     assert "target_not_met" in body["warnings"]
-
-
-def test_undo_after_start_is_409(db_session: Session, app: FastAPI) -> None:
-    """The undo route answers 409 once the campaign has started (decision 2)."""
-    from sqlalchemy import select
-
-    from app.campaigns.models import EmailSequence
-
-    campaign = make_startable_campaign(db_session)
-    client = _client(db_session, app, _owner(db_session, campaign))
-    client.post(f"/campaigns/{campaign.id}/start")
-    sequence = db_session.scalars(select(EmailSequence)).first()
-    response = client.post(f"/sequences/{sequence.id}/undo-approval")
-    assert response.status_code == 409

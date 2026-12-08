@@ -22,12 +22,20 @@ from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
+from app.campaigns import review
 from app.campaigns.models import ValidatorCheck
-from app.campaigns.review import CheckNotIgnorableError, SectionNotEditableError
+from app.campaigns.review import (
+    ApprovalNotRequestableError,
+    CheckNotIgnorableError,
+    SectionNotEditableError,
+    SequenceNotFoundError,
+    SignOffNotPossibleError,
+)
 from app.campaigns.review_schemas import (
     EmailAiAssistRequest,
     EmailAiAssistResponse,
     IgnoreCheckRequest,
+    SequenceDetail,
 )
 from app.campaigns.services import CampaignNotFoundError
 from app.campaigns.wiring import (
@@ -39,6 +47,7 @@ from app.campaigns.wiring import (
 from app.core.models import User
 from app.core.permissions import Permission, require_permission
 from app.db import get_session
+from app.notifications.services import notify_approval_requested
 from app.outreach import campaign_changes, campaign_control, mailboxes, monitor, progress, results
 from app.outreach.campaign_changes import (
     LeadAlreadyContactedError,
@@ -95,6 +104,7 @@ def get_monitor_engine() -> DraftingEngine:
 
 
 Db = Annotated[Session, Depends(get_session)]
+Requester = Annotated[User, Depends(require_permission(Permission.REQUEST_CAMPAIGN_APPROVAL))]
 Engine = Annotated[DraftingEngine, Depends(get_monitor_engine)]
 Operator = Annotated[User, Depends(require_permission(Permission.OPERATE_CAMPAIGN))]
 # Pause, resume and edit of a run: the owner rep or any admin (object-level check in the service).
@@ -106,6 +116,7 @@ Approver = Annotated[User, Depends(require_permission(Permission.APPROVE_CAMPAIG
 MessageId = Annotated[uuid.UUID, Path()]
 Exporter = Annotated[User, Depends(require_permission(Permission.EXPORT_CSV))]
 CampaignId = Annotated[uuid.UUID, Path()]
+SequenceId = Annotated[uuid.UUID, Path()]
 
 RESPONSES: dict[int | str, dict[str, Any]] = {
     403: {"description": "Not the campaign's owner (a manager or admin is read-only)."},
@@ -136,6 +147,19 @@ def _map_errors(handler: Callable[..., Any]) -> Callable[..., Any]:
             return handler(*args, **kwargs)
         except CampaignNotFoundError:
             return _problem(NOT_FOUND, "campaign_not_found", "Campaign not found")
+        except SequenceNotFoundError:
+            return _problem(NOT_FOUND, "sequence_not_found", "Sequence not found")
+        except SignOffNotPossibleError:
+            return _problem(
+                CONFLICT, "not_in_approval_flow", "The campaign is not waiting for approval"
+            )
+        except ApprovalNotRequestableError:
+            return _problem(
+                CONFLICT,
+                "approval_not_requestable",
+                "This lead's emails must be Ready (not generating, needing attention or already "
+                "approved) before approval can be requested",
+            )
         except MessageNotFoundError:
             return _problem(NOT_FOUND, "message_not_found", "Email not found")
         except LeadAlreadyContactedError:
@@ -206,6 +230,28 @@ def _map_errors(handler: Callable[..., Any]) -> Callable[..., Any]:
             )
 
     return wrapper
+
+
+@router.post(
+    "/sequences/{sequence_id}/request-approval",
+    response_model=SequenceDetail,
+    responses=RESPONSES,
+)
+@_map_errors
+def request_approval(
+    sequence_id: SequenceId, request: Request, requester: Requester, db: Db
+) -> Any:
+    """The owning rep asks the admin to approve one lead; the admins get a bell alert (T-224).
+
+    Only that lead's status changes. Lives here because the alert comes from `notifications`,
+    which `campaigns` may not import. The request and the alert are saved in one transaction.
+    """
+    campaign = review.request_approval(
+        db, requester, sequence_id, ip_address=_client_ip(request), commit=False
+    )
+    notify_approval_requested(db, campaign)
+    db.commit()
+    return review.get_sequence(db, requester, sequence_id)
 
 
 @router.put("/{campaign_id}/mailbox", response_model=CampaignMailboxResponse, responses=RESPONSES)

@@ -2849,3 +2849,10 @@ Setup and deployment guide, architecture and data model, configuration reference
 3. I revise this plan, including dates in 21.3.
 4. You approve the plan (gate G0).
 5. Implementation starts at M1. No code is written before step 4.
+
+## T-222 note: the admin is the approver (supersedes the per-sequence approve and undo above)
+
+The owning rep reviews and edits drafts, then requests approval for the whole campaign. The admin approves it (or sends it back with feedback), which approves every Ready sequence and lets the rep start sending. The endpoints `approve`, `undo-approval`, `bulk-approve` and `approve-ready` were removed; start, resume and every send still need `campaigns.drafts_approved_at`, and any edit or file change clears it. D-090 and D-091 changed with the owner's approval on 2026-12-07; `docs/requirements/Q-A.md` still needs the owner's edit.
+
+**T-224 update:** approval is per lead, not per campaign. The rep presses "Request Approval" on a lead row (that lead becomes "Waiting for Approval" and the campaign shows the same status while any lead waits); the admin approves it or rejects it with feedback on the lead's review page; other leads are not affected. An approved lead's edit, or any change to the attachments, clears approval and the rep must request again. Only approved leads are planned and sent.
+

@@ -8,7 +8,6 @@
  * server validates the target date again.
  */
 import type {
-  ApproveReadyResponse,
   CampaignLeadResponse,
   CampaignResponse,
   CampaignStatus,
@@ -18,6 +17,17 @@ import type {
 
 /** How often the detail screen asks again while a campaign is drafting, in milliseconds. */
 export const POLL_INTERVAL_MS = 5000;
+
+/**
+ * How often a campaign in review or waiting for approval (detail page) and the admin's campaign
+ * list ask again, so a request or an approval shows up on the other login without a reload
+ * (T-222, T-224).
+ */
+export const APPROVAL_POLL_INTERVAL_MS = 10_000;
+export const ADMIN_LIST_REFRESH_MS = 20_000;
+
+/** Tooltip on the rep's disabled "Request Approval" button until the admin decides (T-224). */
+export const WAITING_FOR_ADMIN_TEXT = "Waiting for the admin to approve or reject this lead";
 
 /** Leads shown per page on the detail screen. */
 export const LEAD_PAGE_SIZE = 50;
@@ -29,7 +39,9 @@ export const PLANNED_NOTE = "planned: the completion estimate arrives with sendi
 export const STATUS_LABELS: Record<CampaignStatus, string> = {
   draft: "Draft",
   generating: "Generating",
-  awaiting_review: "Awaiting review",
+  // Drafted and with the rep; "Waiting for Approval" is the state with an open request (T-224).
+  awaiting_review: "In review",
+  waiting_for_approval: "Waiting for Approval",
   approved: "Approved",
   running: "Running",
   paused: "Paused",
@@ -43,8 +55,10 @@ export const SEQUENCE_LABELS: Record<SequenceStatus, string> = {
   generating: "Generating",
   ready: "Ready",
   needs_attention: "Needs attention",
+  waiting_for_approval: "Waiting for Approval",
   approved: "Approved",
-  rejected: "Rejected",
+  // The API value stays "rejected"; the rep cancelling a lead shows as "Cancelled" (T-272).
+  rejected: "Cancelled",
 };
 
 /** Readable names of every reason the eligibility service can exclude a lead for. */
@@ -71,6 +85,7 @@ export function campaignStatusBadgeClass(status: string): string {
     case "completed":
       return "badge badge-ok";
     case "awaiting_review":
+    case "waiting_for_approval":
     case "generating":
     case "paused":
       return "badge badge-warn";
@@ -86,6 +101,7 @@ export function campaignStatusBadgeClass(status: string): string {
 /** Maps a lead's eligibility/sequence status onto semantic badge classes in globals.css. */
 export function leadProgressBadgeClass(lead: CampaignLeadResponse): string {
   if (lead.eligibility_result === "excluded") return "badge badge-warn";
+  if (lead.approval_state === "changes_requested") return "badge badge-danger";
   if (isReadyWithIssues(lead)) return "badge badge-warn";
   switch (lead.sequence_status) {
     case "approved":
@@ -93,6 +109,8 @@ export function leadProgressBadgeClass(lead: CampaignLeadResponse): string {
       return "badge badge-ok";
     case "generating":
       return "badge badge-info";
+    case "waiting_for_approval":
+      return "badge badge-warn";
     case "needs_attention":
     case "rejected":
       return "badge badge-danger";
@@ -111,6 +129,10 @@ export function leadProgressLabel(lead: CampaignLeadResponse): string {
   if (lead.eligibility_result === "excluded") {
     return `Excluded: ${lead.exclusion_reason ? reasonLabel(lead.exclusion_reason) : "unknown reason"}`;
   }
+  // The admin sent this lead back (T-224): the rep sees "Rejected" with the feedback beside it.
+  if (lead.approval_state === "changes_requested" && lead.sequence_status !== "generating") {
+    return "Rejected";
+  }
   const ignored = (lead.ignored_count ?? 0) > 0 ? ` · ${lead.ignored_count} ignored` : "";
   if (isReadyWithIssues(lead)) return `${SEQUENCE_LABELS.needs_attention}${ignored}`;
   if (lead.sequence_status) {
@@ -123,7 +145,7 @@ export function leadProgressLabel(lead: CampaignLeadResponse): string {
  * True for a Ready sequence whose drafts carry a non-blocking warning or failure note.
  *
  * The badge then reads "Needs attention" (orange) so the rep looks at it, but the sequence's own
- * status stays Ready: it is still counted and approved by "Approve all". Display only.
+ * status stays Ready: the rep can still request approval for it. Display only.
  */
 function isReadyWithIssues(lead: CampaignLeadResponse): boolean {
   return (
@@ -134,18 +156,12 @@ function isReadyWithIssues(lead: CampaignLeadResponse): boolean {
   );
 }
 
-/** The confirmation after "Approve all ready": how many were approved and how many were left. */
-export function describeApproveReady(result: ApproveReadyResponse): string {
-  const approved = `Approved ${result.approved_count} lead${result.approved_count === 1 ? "" : "s"}`;
-  if (result.skipped_count === 0) return `${approved}.`;
-  return `${approved} (${result.skipped_count} left for one-by-one review).`;
-}
-
-/** The lead-table filter beside the approve button; each option matches exactly one sequence status. */
+/** The lead-table filter; each option matches exactly one sequence status. */
 export type LeadStatusFilter =
   | "all"
   | "ready"
   | "needs_attention"
+  | "waiting_for_approval"
   | "generating"
   | "approved"
   | "rejected";
@@ -154,9 +170,10 @@ export const LEAD_STATUS_FILTERS: ReadonlyArray<{ value: LeadStatusFilter; label
   { value: "all", label: "All sequences" },
   { value: "ready", label: "Ready" },
   { value: "needs_attention", label: "Needs attention" },
+  { value: "waiting_for_approval", label: "Waiting for Approval" },
   { value: "generating", label: "Generating" },
   { value: "approved", label: "Approved" },
-  { value: "rejected", label: "Rejected" },
+  { value: "rejected", label: "Cancelled" },
 ];
 
 /** Keeps the leads whose sequence is in the chosen state; "all" keeps every lead. */
@@ -167,16 +184,9 @@ export function filterLeadsByStatus(
   return filter === "all" ? [...leads] : leads.filter((lead) => lead.sequence_status === filter);
 }
 
-/** The sequence ids of the leads that can be ticked: only those whose sequence is Ready. */
-export function selectableReadyIds(leads: readonly CampaignLeadResponse[]): string[] {
-  return leads.flatMap((lead) =>
-    lead.sequence_status === "ready" && lead.sequence_id ? [lead.sequence_id] : [],
-  );
-}
-
 /**
  * True when a lead needs a human look: its sequence needs attention or was rejected, or any of its
- * draft checks warned or failed ("Approve all" skips those, D-091). Display only; the server decides.
+ * draft checks warned or failed or were ignored (D-091). Display only; the server decides.
  */
 export function leadNeedsAttention(lead: CampaignLeadResponse): boolean {
   return (
@@ -285,6 +295,71 @@ export function describeCampaignFailure(status: number | undefined, error?: unkn
       return readDetail(error) ?? "The campaign is not in the right state for this action.";
     case 422:
       return readDetail(error) ?? "Some values are not acceptable. Check the form and try again.";
+    default:
+      return "Something went wrong. Please try again.";
+  }
+}
+
+/** What the far-right cell of a lead row shows (T-224). */
+export type LeadApprovalCell = "request" | "waiting" | "asking" | "none";
+
+/** Campaign statuses in which leads can be asked about and approved. */
+const APPROVAL_FLOW_STATUSES: readonly CampaignStatus[] = [
+  "awaiting_review",
+  "waiting_for_approval",
+  "approved",
+];
+
+/**
+ * What the far-right cell of a lead row shows. The server's per-lead `approval_state` decides, so
+ * both logins agree: the owning rep gets "Request Approval" for a Ready lead (also one the admin
+ * sent back) and the same button disabled while the admin decides; the admin sees "Asking for
+ * Approval" on a lead whose request is open. Every other case shows nothing; the server enforces
+ * every rule again.
+ */
+export function leadApprovalCell(
+  lead: CampaignLeadResponse,
+  campaignStatus: CampaignStatus,
+  role: string,
+): LeadApprovalCell {
+  if (lead.eligibility_result === "excluded" || !lead.sequence_id) return "none";
+  if (!APPROVAL_FLOW_STATUSES.includes(campaignStatus)) return "none";
+  if (lead.approval_state === "requested") {
+    if (role === "rep") return "waiting";
+    return role === "admin" ? "asking" : "none";
+  }
+  if (role === "rep" && lead.sequence_status === "ready") return "request";
+  return "none";
+}
+
+/**
+ * True when the admin should see Approve and Reject on a lead's review page: the rep's request is
+ * open, or the admin owns the campaign and the lead is Ready (no request step for an admin's own
+ * campaign, T-222). The server re-checks both.
+ */
+export function adminCanDecideLead(
+  summary: Readonly<{ approval_state: string; status: string; owner_id: string }>,
+  adminId: string,
+): boolean {
+  if (summary.approval_state === "requested") return true;
+  return summary.owner_id === adminId && summary.status === "ready";
+}
+
+/** Plain-language text for a failed request-approval, approve or reject call. */
+export function describeApprovalFailure(status: number | undefined, error?: unknown): string {
+  switch (status) {
+    case undefined:
+      return "Cannot reach the server. Please try again later.";
+    case 401:
+      return "Your session has ended. Sign in again.";
+    case 403:
+      return "Not permitted: reps request approval for their own leads, only an admin approves.";
+    case 404:
+      return readDetail(error) ?? "This lead or campaign no longer exists.";
+    case 409:
+      return readDetail(error) ?? "The campaign is not in the right state for this action.";
+    case 422:
+      return readDetail(error) ?? "Some values are not acceptable. Check the text and try again.";
     default:
       return "Something went wrong. Please try again.";
   }

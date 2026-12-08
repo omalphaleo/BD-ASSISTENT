@@ -1,7 +1,7 @@
 /**
  * Shared steps for the M4 and M5 browser journeys (task M5-A11).
  *
- * Needed so both journeys import leads, build a campaign, wait for the drafts, approve them and
+ * Needed so both journeys import leads, build a campaign, wait for the drafts, request approval per lead and
  * move the admin test clock the same way, instead of copying those screens' steps into each spec.
  * They only drive the screens a person would use; no rule lives here (the server decides).
  * Every function needs the full stack: database, API and the WORKER (it runs the import and the
@@ -125,29 +125,23 @@ export async function waitForDrafts(page: Page, campaignId: string): Promise<voi
 }
 
 /**
- * Approves every sequence of the campaign one by one on its own page.
+ * Requests approval for every lead of the campaign from its Leads table, as the rep (T-224).
  *
- * One at a time on purpose: the sample engine's drafts may carry warnings, and a sequence with
- * a warning cannot be bulk-approved (D-091). A sequence stuck in "Needs attention" fails the step
+ * Approval is per lead: the rep opens the campaign page and presses "Request Approval" on each
+ * Ready lead row (the button then stays disabled until the admin decides). The admin approves each
+ * lead on its review page (not driven here). A sequence stuck in "Needs attention" fails the step
  * with a clear message instead of hanging.
  */
-export async function approveEachSequence(page: Page, campaignId: string): Promise<void> {
+export async function requestCampaignApproval(page: Page, campaignId: string): Promise<void> {
   await page.goto(`/review?campaign=${campaignId}`);
   await expect(page.getByRole("region", { name: "Needs attention" })).toHaveCount(0);
-  const hrefs = await page.getByRole("link", { name: "Open" }).evaluateAll((links) =>
-    links.map((link) => (link as HTMLAnchorElement).getAttribute("href") ?? ""),
-  );
-  expect(hrefs).toHaveLength(LEAD_COUNT);
-  for (const href of hrefs) {
-    await page.goto(href);
-    // A sequence a journey already approved has no Approve button; leave it as it is.
-    const approve = page.getByRole("button", { name: "Approve", exact: true });
-    if (await approve.isVisible()) {
-      await approve.click();
-      await expect(page.getByText("Approved.", { exact: true })).toBeVisible();
-    } else {
-      await expect(page.getByRole("button", { name: "Undo approval" })).toBeVisible();
-    }
+  await page.goto(`/campaigns/${campaignId}`);
+  const buttons = page.getByRole("button", { name: "Request Approval" });
+  await expect(buttons).toHaveCount(LEAD_COUNT);
+  // Each click disables that row's button and reloads, so the next enabled one is always first.
+  for (let sent = 0; sent < LEAD_COUNT; sent += 1) {
+    await page.getByRole("button", { name: "Request Approval", disabled: false }).first().click();
+    await expect(page.getByText("Approval requested.")).toBeVisible();
   }
 }
 

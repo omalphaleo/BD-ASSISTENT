@@ -3,7 +3,8 @@
  *
  * Needed so collapsed-by-default accordion behavior, single-email expansion, scoped per-email /
  * per-field AI editing (with isolated per-email chat state and undo), aligned checks, applied
- * guidance, save/approve/reject/regenerate/undo actions and read-only role guards cannot regress.
+ * guidance, save and cancel actions, the approved-lead note, the admin's Approve and Reject with feedback (T-224) and read-only role guards
+ * cannot regress.
  */
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -15,9 +16,9 @@ const mocks = vi.hoisted(() => ({
   get: vi.fn(),
   edit: vi.fn(),
   assist: vi.fn(),
-  approve: vi.fn(),
   reject: vi.fn(),
-  undo: vi.fn(),
+  approve: vi.fn(),
+  sendBack: vi.fn(),
   role: { current: "rep" },
 }));
 
@@ -25,11 +26,13 @@ vi.mock("@/lib/review/api", () => ({
   getSequenceSequencesSequenceIdGet: mocks.get,
   editEmailSequencesSequenceIdEmailsStepPatch: mocks.edit,
   assistEmailSequencesSequenceIdEmailsStepAiAssistPost: mocks.assist,
-  approveSequenceSequencesSequenceIdApprovePost: mocks.approve,
   rejectSequenceSequencesSequenceIdRejectPost: mocks.reject,
-  undoApprovalSequencesSequenceIdUndoApprovalPost: mocks.undo,
+  approveSequenceSequencesSequenceIdApprovePost: mocks.approve,
+  sendBackSequenceSequencesSequenceIdSendBackPost: mocks.sendBack,
 }));
-vi.mock("@/lib/auth-context", () => ({ useCurrentUser: () => ({ role: mocks.role.current }) }));
+vi.mock("@/lib/auth-context", () => ({
+  useCurrentUser: () => ({ id: "admin1", role: mocks.role.current }),
+}));
 
 function email(step: number, overrides: Record<string, unknown> = {}) {
   return {
@@ -65,7 +68,9 @@ function detail(
       company_name: "Acme",
       warning_count: 0,
       failure_count: 0,
-      drafts_approved: true,
+      approval_state: status === "approved" ? "approved" : "not_requested",
+      approval_feedback: null,
+      owner_id: "rep1",
       updated_at: "2026-11-30T10:00:00Z",
     },
     emails,
@@ -260,17 +265,91 @@ describe("SequenceReview", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Only the AI-written sections");
   });
 
-  it("keeps Approve off until the admin approved the drafts, and says why", async () => {
-    const unsigned = detail();
-    unsigned.summary.drafts_approved = false;
-    mocks.get.mockResolvedValue({ data: unsigned });
+  it("has no Approve or Undo approval button for the rep: only the admin decides", async () => {
     render(<SequenceReview sequenceId="s1" />);
 
-    expect(await screen.findByText(/Waiting for the admin to review/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Approve" })).toBeDisabled();
+    await screen.findByRole("heading", { name: "Ada Doe" });
+    expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Undo approval" })).not.toBeInTheDocument();
   });
 
-  it("keeps Approve off while a check failed, and explains the Needs attention state", async () => {
+  it("admin: a waiting lead offers Approve, which calls the approve route for this lead", async () => {
+    mocks.role.current = "admin";
+    const waiting = detail({}, "waiting_for_approval");
+    waiting.summary.approval_state = "requested";
+    mocks.get.mockResolvedValue({ data: waiting });
+    mocks.approve.mockResolvedValue({ data: detail({}, "approved") });
+    const user = userEvent.setup();
+    render(<SequenceReview sequenceId="s1" />);
+
+    await user.click(await screen.findByRole("button", { name: "Approve" }));
+
+    expect(mocks.approve).toHaveBeenCalledWith({ path: { sequence_id: "s1" } });
+    expect(await screen.findByText(/Approved\. The rep can now send/)).toBeInTheDocument();
+  });
+
+  it("admin: Reject needs feedback, sends it for this lead and closes the box", async () => {
+    mocks.role.current = "admin";
+    const waiting = detail({}, "waiting_for_approval");
+    waiting.summary.approval_state = "requested";
+    mocks.get.mockResolvedValue({ data: waiting });
+    mocks.sendBack.mockResolvedValue({ data: detail({}, "ready") });
+    const user = userEvent.setup();
+    render(<SequenceReview sequenceId="s1" />);
+
+    await user.click(await screen.findByRole("button", { name: "Reject" }));
+    const send = screen.getByRole("button", { name: "Send back" });
+    expect(send).toBeDisabled();
+    await user.type(screen.getByLabelText("What should the rep change?"), "Shorten the opening");
+    await user.click(send);
+
+    expect(mocks.sendBack).toHaveBeenCalledWith({
+      path: { sequence_id: "s1" },
+      body: { feedback: "Shorten the opening" },
+    });
+    expect(screen.queryByLabelText("What should the rep change?")).not.toBeInTheDocument();
+  });
+
+  it("admin: no Approve before the rep asked a rep-owned lead", async () => {
+    mocks.role.current = "admin";
+    render(<SequenceReview sequenceId="s1" />);
+
+    await screen.findByRole("heading", { name: "Ada Doe" });
+    expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
+  });
+
+  it("admin: a Ready lead of the admin's own campaign can be approved directly", async () => {
+    mocks.role.current = "admin";
+    const own = detail();
+    own.summary.owner_id = "admin1";
+    mocks.get.mockResolvedValue({ data: own });
+    render(<SequenceReview sequenceId="s1" />);
+
+    expect(await screen.findByRole("button", { name: "Approve" })).toBeEnabled();
+  });
+
+  it("rep: shows the admin's feedback on a rejected lead", async () => {
+    const sentBack = detail();
+    sentBack.summary.approval_state = "changes_requested";
+    (sentBack.summary as { approval_feedback: string | null }).approval_feedback = "Shorten the opening";
+    mocks.get.mockResolvedValue({ data: sentBack });
+    render(<SequenceReview sequenceId="s1" />);
+
+    expect(await screen.findByText(/The admin rejected this lead: Shorten the opening/)).toBeInTheDocument();
+  });
+
+  it("rep: cannot edit a lead that is waiting for approval", async () => {
+    const waiting = detail({}, "waiting_for_approval");
+    waiting.summary.approval_state = "requested";
+    mocks.get.mockResolvedValue({ data: waiting });
+    const user = userEvent.setup();
+    render(<SequenceReview sequenceId="s1" />);
+
+    await expandEmail(user, "First email");
+    expect(screen.queryByRole("form", { name: "Edit First email" })).not.toBeInTheDocument();
+  });
+
+  it("explains the Needs attention state", async () => {
     mocks.get.mockResolvedValue({
       data: detail({}, "needs_attention", [
         email(1, { validation_status: "failed" }),
@@ -281,44 +360,29 @@ describe("SequenceReview", () => {
     render(<SequenceReview sequenceId="s1" />);
 
     expect(await screen.findByText(/A check failed twice/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Approve" })).toBeDisabled();
   });
 
-  it("approves a clean sequence and shows the new state", async () => {
-    mocks.approve.mockResolvedValue({ data: detail({}, "approved") });
-    const user = userEvent.setup();
-    render(<SequenceReview sequenceId="s1" />);
-    await user.click(await screen.findByRole("button", { name: "Approve" }));
-
-    await waitFor(() => expect(mocks.approve).toHaveBeenCalledWith({ path: { sequence_id: "s1" } }));
-    expect(await screen.findByText("Approved.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Undo approval" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
-  });
-
-  it("shows a refused approval (409) and loads the fresh results", async () => {
-    mocks.approve.mockResolvedValue({
-      data: undefined,
-      response: { status: 409 },
-      error: { detail: "A check failed, so the sequence cannot be approved" },
-    });
-    const user = userEvent.setup();
-    render(<SequenceReview sequenceId="s1" />);
-    await user.click(await screen.findByRole("button", { name: "Approve" }));
-
-    expect(await screen.findByRole("alert")).toHaveTextContent("cannot be approved");
-    await waitFor(() => expect(mocks.get).toHaveBeenCalledTimes(2));
-  });
-
-  it("undoes an approval", async () => {
+  it("tells the rep that an approved lead loses its approval when an email changes", async () => {
     mocks.get.mockResolvedValue({ data: detail({}, "approved") });
-    mocks.undo.mockResolvedValue({ data: detail({}, "ready") });
+    render(<SequenceReview sequenceId="s1" />);
+
+    expect(await screen.findByText(/This lead is approved\. Changing an email takes the approval away/)).toBeInTheDocument();
+  });
+
+  it("hides the approved-lead note when the lead is not approved", async () => {
+    render(<SequenceReview sequenceId="s1" />);
+
+    await screen.findByRole("heading", { name: "Ada Doe" });
+    expect(screen.queryByText(/This lead is approved/)).not.toBeInTheDocument();
+  });
+
+  it("still lets the rep edit an approved sequence", async () => {
+    mocks.get.mockResolvedValue({ data: detail({}, "approved") });
     const user = userEvent.setup();
     render(<SequenceReview sequenceId="s1" />);
-    await user.click(await screen.findByRole("button", { name: "Undo approval" }));
 
-    expect(await screen.findByText("Approval undone.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Approve" })).toBeInTheDocument();
+    await expandEmail(user, "First email");
+    expect(screen.getByRole("form", { name: "Edit First email" })).toBeInTheDocument();
   });
 
   it("cancels a sequence: calls the reject endpoint and shows the Cancelled status", async () => {
@@ -332,13 +396,12 @@ describe("SequenceReview", () => {
     expect(await screen.findByText("Cancelled.")).toBeInTheDocument();
     expect(screen.getByText("Cancelled", { selector: ".badge" })).toBeInTheDocument();
     expect(screen.queryByText("Rejected")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
   });
 
-  it("does not render the Write them again / Regenerate section while keeping Approve, Cancel, and the campaign link", async () => {
+  it("does not render the Write them again / Regenerate section while keeping Cancel and the campaign link", async () => {
     render(<SequenceReview sequenceId="s1" />);
 
-    expect(await screen.findByRole("button", { name: "Approve" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Cancel" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
     // The bottom link now opens the campaign page, not the review queue (T-272).
     expect(screen.getByRole("link", { name: "Go to campaign leads" })).toHaveAttribute(
@@ -351,7 +414,7 @@ describe("SequenceReview", () => {
     expect(screen.queryByLabelText(/Guidance for the rewrite/)).not.toBeInTheDocument();
   });
 
-  it("lets an admin edit and use the AI assistant like a rep, but not approve, cancel or undo", async () => {
+  it("lets an admin edit and use the AI assistant like a rep, but not cancel", async () => {
     mocks.role.current = "admin";
     const user = userEvent.setup();
     render(<SequenceReview sequenceId="s1" />);
@@ -361,7 +424,7 @@ describe("SequenceReview", () => {
     expect(
       screen.getByRole("complementary", { name: "AI assistant for First email" }),
     ).toBeInTheDocument();
-    for (const name of ["Approve", "Cancel", "Undo approval"]) {
+    for (const name of ["Approve", "Cancel"]) {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
     }
   });
@@ -376,7 +439,7 @@ describe("SequenceReview", () => {
     expect(
       screen.queryByRole("complementary", { name: "AI assistant for First email" }),
     ).not.toBeInTheDocument();
-    for (const name of ["Approve", "Cancel", "Undo approval"]) {
+    for (const name of ["Approve", "Cancel"]) {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
     }
   });

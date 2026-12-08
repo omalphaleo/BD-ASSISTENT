@@ -35,6 +35,7 @@ class NotificationType(enum.StrEnum):
     NEW_REPLY = "new_reply"  # to the sending rep and the lead owner (D-095)
     DRAFT_NEEDS_ATTENTION = "draft_needs_attention"  # validation failed twice (Q-CONTENT-09)
     SLA_REMINDER = "sla_reminder"  # reply not followed up the same business day (D-032)
+    APPROVAL_REQUESTED = "approval_requested"  # a rep asked the admin to approve drafts (T-222)
 
 
 class Notification(Base):

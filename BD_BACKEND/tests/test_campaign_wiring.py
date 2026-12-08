@@ -151,11 +151,10 @@ def test_the_whole_flow_runs_without_a_key_from_generating_to_approved(
     assert len(drafts) == 3
     assert db_session.get(type(campaign), campaign.id).status is CampaignStatus.AWAITING_REVIEW
 
-    # The rep may approve only after an admin signed off the drafts (T-211).
+    # The rep requests approval for the lead and the admin approves that lead (T-224).
     admin = make_user(db_session, role=UserRole.ADMIN)
-    review.approve_drafts(db_session, admin, campaign.id)
-    detail = review.approve_sequence(db_session, owner, sequence.id, engine)
+    review.request_approval(db_session, owner, sequence.id)
+    review.approve_sequence(db_session, admin, sequence.id, engine)
 
-    assert detail.summary.status is SequenceStatus.APPROVED
     assert db_session.get(EmailSequence, sequence.id).status is SequenceStatus.APPROVED
     assert db_session.get(type(campaign), campaign.id).status is CampaignStatus.APPROVED

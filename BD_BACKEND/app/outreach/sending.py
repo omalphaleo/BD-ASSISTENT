@@ -35,7 +35,13 @@ from typing import Final
 from sqlalchemy import and_, exists, select
 from sqlalchemy.orm import Session
 
-from app.campaigns.models import Campaign, CampaignStatus, EmailDraft
+from app.campaigns.models import (
+    Campaign,
+    CampaignStatus,
+    EmailDraft,
+    EmailSequence,
+    SequenceStatus,
+)
 from app.compliance.contracts import EligibilityContext, EligibilityReason
 from app.compliance.eligibility import check_eligibility
 from app.content.models import EmailStructureStep
@@ -293,12 +299,15 @@ def _process_claimed(db: Session, message: OutreachMessage, started_at: datetime
     assert draft is not None
     assert person is not None
 
-    # A campaign without the admin sign-off (for example files changed while paused) never sends;
-    # the row stays held until the admin approves and the rep resumes (T-218).
+    # A lead that is not approved (for example its approval was cleared by a changed file while
+    # the campaign was paused) never sends; the row stays held until the admin approves it again
+    # and the rep resumes (T-218, T-224). Waiting or rejected leads are never planned at all.
+    sequence = db.get(EmailSequence, draft.sequence_id)
     if (
         campaign.status == CampaignStatus.PAUSED
         or not mailbox.is_active
-        or campaign.drafts_approved_at is None
+        or sequence is None
+        or sequence.status != SequenceStatus.APPROVED
     ):
         _hold(message)
         return SendRunResult(claimed=True)

@@ -5,8 +5,9 @@
  * Needed as the one end-to-end proof that campaign creation, AI drafting and the review screens
  * work together against the real API, worker and database. A rep imports three synthetic leads,
  * adds them to a campaign, waits for the drafts, edits an AI-written section, sees that the fixed
- * parts cannot be edited, regenerates one sequence, approves, bulk-approves the clean ones, undoes
- * one approval and approves it again.
+ * parts cannot be edited, regenerates one sequence and requests approval for each lead
+ * (T-224: approval is per lead). The admin approval and Start sending steps are
+ * covered by a later journey.
  *
  * Left out on purpose: the knowledge-base approval and embedding job (admin content screens, no
  * campaign step depends on them here), the simulated AI outage (the browser cannot switch the AI
@@ -17,18 +18,18 @@
 import { expect, test } from "@playwright/test";
 
 import {
-  approveEachSequence,
   buildJourneyLeads,
   createCampaignFromLeads,
   importLeads,
   JOB_TIMEOUT_MS,
   loginAs,
+  requestCampaignApproval,
   waitForDrafts,
 } from "./journey-helpers";
 import { readCredentials } from "./helpers";
 
 test.describe("M4 demo journey", () => {
-  test("rep: import, campaign, drafts, edit, regenerate, approve, bulk approve, undo", async ({
+  test("rep: import, campaign, drafts, edit, regenerate, request approval", async ({
     page,
   }) => {
     test.setTimeout(JOB_TIMEOUT_MS * 6);
@@ -46,7 +47,6 @@ test.describe("M4 demo journey", () => {
     // the checks run again.
     await page.getByRole("link", { name: "Open" }).first().click();
     await expect(page).toHaveURL(/\/review\/[0-9a-f-]{36}$/);
-    const firstSequenceUrl = page.url();
     await page.getByRole("article", { name: "First email" }).getByRole("button").first().click();
     const editForm = page.getByRole("form", { name: /^Edit / }).first();
     await expect(editForm.getByText(/greeting, call to action and signature are fixed/)).toBeVisible();
@@ -62,35 +62,8 @@ test.describe("M4 demo journey", () => {
     await expect(page.getByText(/Writing the emails again/)).toBeVisible();
     await waitForDrafts(page, campaignId);
 
-    // 4. Approve the first sequence, then bulk-approve the clean ones when there are any. The
-    // sample engine's drafts may carry warnings, and only clean ones can be bulk-approved (D-091).
-    await page.goto(firstSequenceUrl);
-    await page.getByRole("button", { name: "Approve", exact: true }).click();
-    await expect(page.getByText("Approved.", { exact: true })).toBeVisible();
-
-    await page.goto(`/review?campaign=${campaignId}`);
-    const selectClean = page.getByRole("button", { name: /^Select all \d+ clean$/ });
-    if (await selectClean.isVisible()) {
-      await selectClean.click();
-      await page.getByRole("button", { name: /^Approve selected/ }).click();
-      await expect(page.getByRole("group", { name: "Confirm bulk approval" })).toBeVisible();
-      await page.getByRole("button", { name: "Confirm approval" }).click();
-      await expect(page.getByText(/^Approved \d+ sequences?\./)).toBeVisible();
-    } else {
-      test.info().annotations.push({
-        type: "bulk-approve",
-        description: "No clean sequence to bulk-approve (every draft had a warning).",
-      });
-    }
-
-    // 5. Approve whatever is left one by one (sequences with warnings need a person's look).
-    await approveEachSequence(page, campaignId);
-
-    // 6. Undo one approval, then approve it again so the campaign ends fully approved.
-    await page.goto(firstSequenceUrl);
-    await page.getByRole("button", { name: "Undo approval" }).click();
-    await expect(page.getByText("Approval undone.")).toBeVisible();
-    await page.getByRole("button", { name: "Approve", exact: true }).click();
-    await expect(page.getByText("Approved.", { exact: true })).toBeVisible();
+    // 4. Request approval for each lead from the campaign page (rep). The admin's approval and
+    // Start sending are covered by a later journey.
+    await requestCampaignApproval(page, campaignId);
   });
 });

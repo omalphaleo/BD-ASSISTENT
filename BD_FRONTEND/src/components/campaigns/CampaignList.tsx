@@ -4,7 +4,10 @@
  * The campaign list: every campaign the signed-in user may see (task M4-B2).
  *
  * Header aligns title + subtitle on the left with the New campaign button on the right, and
- * wraps the table inside an elevated card container with color-coded status pills.
+ * wraps the table inside an elevated card container with color-coded status pills. For an admin
+ * the list reloads every 20 seconds and when the tab gets focus, and a campaign with a lead waiting
+ * for approval shows the "Waiting for Approval" status on a green row (T-224). Presentation only:
+ * the server's campaign status decides.
  */
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -12,6 +15,7 @@ import { useEffect, useState } from "react";
 import { useCurrentUser } from "@/lib/auth-context";
 import { listCampaignsCampaignsGet, type CampaignListResponse } from "@/lib/campaigns/api";
 import {
+  ADMIN_LIST_REFRESH_MS,
   campaignStatusBadgeClass,
   describeCampaignFailure,
   formatDate,
@@ -22,8 +26,11 @@ type Loaded = Readonly<{ data: CampaignListResponse | null; error: string | null
 
 /** Renders the campaigns table with a link to each campaign and to the creation wizard. */
 export default function CampaignList() {
-  const isRep = useCurrentUser().role === "rep";
+  const role = useCurrentUser().role;
+  const isRep = role === "rep";
+  const isAdmin = role === "admin";
   const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [reloadCount, setReloadCount] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -43,7 +50,19 @@ export default function CampaignList() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reloadCount]);
+
+  // The admin sees a rep's request without reloading: every 20 seconds and on tab focus.
+  useEffect(() => {
+    if (!isAdmin) return;
+    const bump = () => setReloadCount((count) => count + 1);
+    const timer = setInterval(bump, ADMIN_LIST_REFRESH_MS);
+    window.addEventListener("focus", bump);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", bump);
+    };
+  }, [isAdmin]);
 
   const rows = loaded?.data?.items ?? [];
   return (
@@ -95,7 +114,14 @@ export default function CampaignList() {
               </thead>
               <tbody>
                 {rows.map((campaign) => (
-                  <tr key={campaign.id}>
+                  <tr
+                    key={campaign.id}
+                    className={
+                      isAdmin && campaign.status === "waiting_for_approval"
+                        ? "campaign-row-awaiting-approval"
+                        : undefined
+                    }
+                  >
                     <td>
                       <Link className="ui-table-title-link" href={`/campaigns/${campaign.id}`}>
                         {campaign.name}

@@ -6,37 +6,24 @@
  * Needed so a rep sees the queue campaign by campaign instead of one mixed list: the header shows
  * the campaign name and a count per status, and the open card lists that campaign's sequences in
  * Ready, Needs attention, Generating, Approved and Cancelled sub-sections. Every table uses the
- * same fixed column widths, so Lead, Company, Checks and Open line up down the whole card. The
- * campaign's "Select all clean" and "Approve selected" act on its own Ready rows only. Holds no
- * rule: the server re-checks every sequence on bulk approval.
+ * same fixed column widths, so Lead, Company, Checks and Open line up down the whole card. The card
+ * is read and navigate only: "Open" goes to a sequence and "Open campaign" to the campaign page,
+ * where the rep requests approval for each lead (T-224). Holds no rule.
  */
 import Link from "next/link";
 import { useId, useState } from "react";
 
 import type { SequenceStatus, SequenceSummary } from "@/lib/review/api";
-import {
-  isCleanReady,
-  STATUS_LABELS,
-  type CampaignGroup,
-} from "@/lib/review/review";
+import { STATUS_LABELS, type CampaignGroup } from "@/lib/review/review";
 
 type Props = Readonly<{
   campaign: CampaignGroup;
-  /** Only a rep may tick rows and bulk-approve (managers and admins read the queue). */
-  isRep: boolean;
-  selected: ReadonlySet<string>;
   defaultOpen: boolean;
-  onToggle: (id: string) => void;
-  /** Ticks every clean Ready row of this campaign, or clears them when all are ticked. */
-  onToggleAllClean: (campaign: CampaignGroup) => void;
-  /** Asks to approve this campaign's ticked rows (the screen shows the confirmation). */
-  onApprove: (campaign: CampaignGroup) => void;
-  busy: boolean;
 }>;
 
 /**
  * The badge class of a count pill in a campaign header, using the same colours as /campaigns:
- * Ready and Generating amber (like Awaiting review), Approved green, Cancelled and Needs
+ * Ready and Generating amber (like Waiting for Approval), Approved green, Cancelled and Needs
  * attention red (like a cancelled campaign). A count of 0 stays a plain grey badge so an empty
  * "0 Cancelled" does not look like a warning.
  */
@@ -47,6 +34,7 @@ function countPillClass(status: SequenceStatus, count: number): string {
       return "badge badge-ok";
     case "ready":
     case "generating":
+    case "waiting_for_approval":
       return "badge badge-warn";
     default:
       return "badge badge-danger";
@@ -63,21 +51,9 @@ function checksText(item: SequenceSummary): string {
 }
 
 /** Renders the collapsible card of one campaign. */
-export default function CampaignReviewCard({
-  campaign,
-  isRep,
-  selected,
-  defaultOpen,
-  onToggle,
-  onToggleAllClean,
-  onApprove,
-  busy,
-}: Props) {
+export default function CampaignReviewCard({ campaign, defaultOpen }: Props) {
   const [open, setOpen] = useState(defaultOpen);
   const bodyId = useId();
-  const clean = campaign.cleanReady;
-  const chosenHere = clean.filter((item) => selected.has(item.id)).length;
-  const allChosen = clean.length > 0 && chosenHere === clean.length;
   // The same pills for every campaign: Ready, Approved and Cancelled always (even at 0), the two
   // other states only when the campaign has some.
   const pills: { status: SequenceStatus; count: number }[] = [
@@ -140,34 +116,6 @@ export default function CampaignReviewCard({
                 <h3>
                   {group.label} ({group.items.length})
                 </h3>
-                {isRep && group.status === "ready" && clean.length > 0 && (
-                  <div className="row-actions">
-                    <button
-                      className="button button-secondary"
-                      type="button"
-                      onClick={() => onToggleAllClean(campaign)}
-                    >
-                      {allChosen
-                        ? "Clear selection"
-                        : `Select all ${clean.length} clean`}
-                    </button>
-                    <button
-                      className="button"
-                      type="button"
-                      disabled={
-                        busy || chosenHere === 0 || !campaign.draftsApproved
-                      }
-                      title={
-                        campaign.draftsApproved
-                          ? undefined
-                          : "Waiting for the admin to approve the drafts"
-                      }
-                      onClick={() => onApprove(campaign)}
-                    >
-                      Approve selected ({chosenHere})
-                    </button>
-                  </div>
-                )}
               </div>
               <table className="data-table ui-data-table review-table">
                 <caption className="visually-hidden">
@@ -175,7 +123,6 @@ export default function CampaignReviewCard({
                 </caption>
                 {/* The same widths in every table of the card keep the columns aligned. */}
                 <colgroup>
-                  {isRep && <col className="review-col-select" />}
                   <col className="review-col-lead" />
                   <col className="review-col-company" />
                   <col className="review-col-checks" />
@@ -183,7 +130,6 @@ export default function CampaignReviewCard({
                 </colgroup>
                 <thead>
                   <tr>
-                    {isRep && <th scope="col">Select</th>}
                     <th scope="col">Lead</th>
                     <th scope="col">Company</th>
                     <th scope="col">Checks</th>
@@ -195,18 +141,6 @@ export default function CampaignReviewCard({
                 <tbody>
                   {group.items.map((item) => (
                     <tr key={item.id}>
-                      {isRep && (
-                        <td>
-                          {group.status === "ready" && isCleanReady(item) ? (
-                            <input
-                              type="checkbox"
-                              aria-label={`Select ${item.lead_name}`}
-                              checked={selected.has(item.id)}
-                              onChange={() => onToggle(item.id)}
-                            />
-                          ) : null}
-                        </td>
-                      )}
                       <td className="review-clip" title={item.lead_name}>
                         {item.lead_name}
                       </td>
@@ -226,6 +160,11 @@ export default function CampaignReviewCard({
               </table>
             </section>
           ))}
+          <p className="review-campaign-link">
+            <Link className="button button-secondary" href={`/campaigns/${campaign.campaignId}`}>
+              Open campaign
+            </Link>
+          </p>
         </div>
       )}
     </section>

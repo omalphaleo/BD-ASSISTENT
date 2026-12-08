@@ -92,8 +92,10 @@ class CampaignResponse(BaseModel):
     excluded_count: int
     # Excluded leads grouped by their first blocking reason, in EligibilityReason order.
     exclusions: list[ExclusionCount] = Field(default_factory=list)
-    # True once an admin signed off the drafts (T-211); the rep's approve actions need it.
-    drafts_approved: bool = False
+    # Per-lead approval counts (T-224): how many leads wait for the admin and how many are approved.
+    # The campaign status is "waiting_for_approval" while the first is above zero.
+    waiting_for_approval_count: int = 0
+    approved_count: int = 0
     created_at: datetime
     updated_at: datetime
 
@@ -120,6 +122,10 @@ class CampaignLeadResponse(BaseModel):
     # None for an excluded lead and for a draft campaign (no sequence exists yet).
     sequence_id: uuid.UUID | None
     sequence_status: SequenceStatus | None
+    # Per-lead approval (T-224): not_requested, requested, approved or changes_requested; the
+    # feedback is the admin's reason when the lead was sent back. None without a sequence.
+    approval_state: str | None = None
+    approval_feedback: str | None = None
     # Draft checks that ended in a warning or a failure; 0 when there is no sequence yet. Lets the
     # screen mark a Ready lead that "Approve all" will skip because it needs a human look (D-091).
     warning_count: int = 0

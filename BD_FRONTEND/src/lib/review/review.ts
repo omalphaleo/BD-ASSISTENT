@@ -4,12 +4,11 @@
  * Needed so the wording of statuses, checks and refusals, the grouping of the queue and the
  * "which sections did the rep change" comparison live in one tested place instead of inside the
  * components. Presentation only: the server decides who may act, which checks failed, whether a
- * sequence may be approved and what the final email text is (D-086, D-090, D-091, Q-CONTENT-11);
- * nothing here enforces a rule. The "clean" test below only decides which rows get a bulk-approve
- * checkbox; the server re-checks every one.
+ * lead may be approved and what the final email text is (D-086, D-090, D-091, Q-CONTENT-11,
+ * T-224: the rep requests approval per lead and the admin approves each lead); nothing here
+ * enforces a rule.
  */
 import type {
-  BulkSkipReason,
   CheckResultResponse,
   CheckStatus,
   DraftValidationStatus,
@@ -28,6 +27,7 @@ export const QUEUE_LIMIT = 200;
 export const GROUP_ORDER: readonly SequenceStatus[] = [
   "ready",
   "needs_attention",
+  "waiting_for_approval",
   "generating",
   "approved",
   "rejected",
@@ -37,6 +37,7 @@ export const GROUP_ORDER: readonly SequenceStatus[] = [
 export const STATUS_LABELS: Record<SequenceStatus, string> = {
   ready: "Ready",
   needs_attention: "Needs attention",
+  waiting_for_approval: "Waiting for Approval",
   generating: "Generating",
   approved: "Approved",
   // The API value stays "rejected"; the screen calls it "Cancelled" (T-272).
@@ -62,14 +63,6 @@ export const RESULT_LABELS: Record<CheckStatus | DraftValidationStatus, string> 
   warning: "Warning",
   failed: "Fail",
   pending: "Not checked yet",
-};
-
-/** Why a bulk approval left a sequence out, in plain words. */
-export const SKIP_LABELS: Record<BulkSkipReason, string> = {
-  not_found: "Not found",
-  not_ready: "Not ready for approval",
-  has_warnings_or_failures: "Has a warning or a failed check: review it one by one",
-  awaiting_admin_approval: "Waiting for the admin to approve the drafts",
 };
 
 /** The label of a sequence status, or the raw value if this build does not know it. */
@@ -108,6 +101,7 @@ export function sequenceStatusBadgeClass(status: string): string {
     case "ready":
       return "badge badge-ok";
     case "generating":
+    case "waiting_for_approval":
       return "badge badge-warn";
     case "needs_attention":
     case "rejected":
@@ -165,11 +159,6 @@ export function describeEmailAiFailure(status: number | undefined, error?: unkno
   }
 }
 
-/** The label of a bulk-skip reason, or the raw value if this build does not know it. */
-export function skipLabel(reason: string): string {
-  return SKIP_LABELS[reason as BulkSkipReason] ?? reason;
-}
-
 /** "opening" becomes "Opening"; "key_points" becomes "Key points". */
 export function sectionLabel(name: string): string {
   const spaced = name.replaceAll("_", " ").trim();
@@ -202,10 +191,6 @@ export type CampaignGroup = Readonly<{
   /** How many sequences the campaign has in a status (0 when none). */
   count: (status: SequenceStatus) => number;
   hasReady: boolean;
-  /** True once an admin signed off the drafts; the rep's approve actions need it (T-211). */
-  draftsApproved: boolean;
-  /** Ready sequences with no warning and no failure: what the campaign's bulk approval offers. */
-  cleanReady: SequenceSummary[];
 }>;
 
 /**
@@ -231,23 +216,11 @@ export function groupByCampaign(items: readonly SequenceSummary[]): CampaignGrou
       groups,
       count: (status) => rows.filter((row) => row.status === status).length,
       hasReady: rows.some((row) => row.status === "ready"),
-      draftsApproved: rows[0].drafts_approved,
-      cleanReady: rows.filter(isCleanReady),
     };
   });
   return campaigns.sort(
     (a, b) =>
       Number(b.hasReady) - Number(a.hasReady) || a.campaignName.localeCompare(b.campaignName),
-  );
-}
-
-/** True for a Ready sequence with no warning and no failure: the only rows bulk approval offers. */
-export function isCleanReady(item: SequenceSummary): boolean {
-  return (
-    item.status === "ready" &&
-    item.warning_count === 0 &&
-    item.failure_count === 0 &&
-    (item.ignored_count ?? 0) === 0
   );
 }
 

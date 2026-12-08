@@ -7,7 +7,6 @@ nothing, and every edit re-runs the checks and keeps the earlier text on record.
 engine stands in for W1's engine (never Gemini); users and leads are synthetic.
 """
 
-import uuid
 from collections.abc import Iterator
 
 import pytest
@@ -151,39 +150,31 @@ def test_manager_reads_everything_but_changes_nothing(db_session: Session, app: 
     assert client.get(SEQUENCES_URL).json()["total"] >= 1
     assert client.get(f"{SEQUENCES_URL}/{sequence.id}").status_code == 200
     assert _edit(client, sequence, opening="x").status_code == 403
-    assert client.post(f"{SEQUENCES_URL}/{sequence.id}/approve").status_code == 403
     assert client.post(f"{SEQUENCES_URL}/{sequence.id}/reject").status_code == 403
     assert client.post(f"{SEQUENCES_URL}/{sequence.id}/regenerate", json={}).status_code == 403
-    assert (
-        client.post(SEQUENCES_URL + "/bulk-approve", json={"sequence_ids": [str(uuid.uuid4())]})
-    ).status_code == 403
 
 
-def test_admin_edits_and_regenerates_but_never_approves_or_rejects(
+def test_admin_edits_and_regenerates_but_never_rejects_a_sequence(
     db_session: Session, app: FastAPI
 ) -> None:
-    """T-206: an admin edits and regenerates any rep's sequence; approve and reject stay 403."""
+    """T-206: an admin edits and regenerates any rep's sequence; rejecting stays owner-only (403)."""
     sequence = make_reviewable_sequence(db_session)
     client = _client(db_session, app, make_user(db_session, role=UserRole.ADMIN))
 
     assert client.get(f"{SEQUENCES_URL}/{sequence.id}").status_code == 200
     assert _edit(client, sequence, opening="x").status_code == 200
-    assert client.post(f"{SEQUENCES_URL}/{sequence.id}/approve").status_code == 403
     assert client.post(f"{SEQUENCES_URL}/{sequence.id}/reject").status_code == 403
-    assert client.post(f"{SEQUENCES_URL}/{sequence.id}/undo-approval").status_code == 403
-    bulk = client.post(SEQUENCES_URL + "/bulk-approve", json={"sequence_ids": [str(sequence.id)]})
-    assert bulk.json()["approved"] == []  # the sequence is not the admin's to approve
     assert client.post(f"{SEQUENCES_URL}/{sequence.id}/regenerate", json={}).status_code == 200
 
 
 def test_another_rep_cannot_see_or_change_a_sequence(db_session: Session, app: FastAPI) -> None:
-    """Another rep's sequence looks missing: 404 for reading, editing and approving."""
+    """Another rep's sequence looks missing: 404 for reading, editing and rejecting."""
     sequence = make_reviewable_sequence(db_session)
     client = _client(db_session, app, make_user(db_session))
 
     assert client.get(f"{SEQUENCES_URL}/{sequence.id}").status_code == 404
     assert _edit(client, sequence, opening="x").status_code == 404
-    assert client.post(f"{SEQUENCES_URL}/{sequence.id}/approve").status_code == 404
+    assert client.post(f"{SEQUENCES_URL}/{sequence.id}/reject").status_code == 404
 
 
 def test_edit_rebuilds_the_text_and_keeps_the_earlier_one(
@@ -317,12 +308,12 @@ def test_edit_writes_one_audit_event_without_email_text(db_session: Session, app
 
 @pytest.mark.parametrize(
     "status",
-    [SequenceStatus.GENERATING, SequenceStatus.APPROVED, SequenceStatus.REJECTED],
+    [SequenceStatus.GENERATING, SequenceStatus.WAITING_FOR_APPROVAL, SequenceStatus.REJECTED],
 )
 def test_edit_is_refused_unless_the_sequence_is_open_for_review(
     db_session: Session, app: FastAPI, status: SequenceStatus
 ) -> None:
-    """A generating, approved or rejected sequence cannot be edited (409)."""
+    """A generating, waiting (T-224) or rejected sequence cannot be edited by the rep (409)."""
     rep = make_user(db_session)
     sequence = make_reviewable_sequence(db_session, owner=rep, status=status)
 
