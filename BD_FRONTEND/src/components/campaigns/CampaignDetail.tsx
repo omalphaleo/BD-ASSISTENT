@@ -3,6 +3,12 @@
 /**
  * The campaign detail screen: header action bar, two-column overview + estimate cards,
  * sending tables, and leads card (task M4-B2, M5-A8).
+ *
+ * Approval flow (T-224): approval is per lead. The far-right cell of each lead row holds the owning
+ * rep's "Request Approval" button (disabled while the admin decides) or the admin's "Asking for
+ * Approval" label; the admin approves or rejects a lead on its review page. Start sending shows
+ * once the campaign is Approved. What each cell shows comes from the server's per-lead
+ * approval_state only, so both logins agree; the server enforces every rule again.
  */
 import Link from "next/link";
 import { useState } from "react";
@@ -13,19 +19,20 @@ import EstimateCard from "@/components/campaigns/operation/EstimateCard";
 import OperationPanel from "@/components/campaigns/operation/OperationPanel";
 import { useCurrentUser } from "@/lib/auth-context";
 import {
-  bulkApproveSequencesBulkApprovePost,
+  requestApprovalCampaignsSequencesSequenceIdRequestApprovalPost,
   retryCampaignCampaignsCampaignIdRetryPost,
   submitCampaignCampaignsCampaignIdSubmitPost,
 } from "@/lib/campaigns/api";
 import {
   campaignStatusBadgeClass,
-  describeApproveReady,
+  describeApprovalFailure,
   describeCampaignFailure,
   hasUnfinishedLead,
   filterLeadsByStatus,
   LEAD_PAGE_SIZE,
   LEAD_STATUS_FILTERS,
-  selectableReadyIds,
+  leadApprovalCell,
+  WAITING_FOR_ADMIN_TEXT,
   type LeadStatusFilter,
   leadNeedsAttention,
   leadProgressBadgeClass,
@@ -43,14 +50,16 @@ type Notice = Readonly<{ kind: "success" | "error"; text: string }>;
 
 /** Renders the campaign for the id given, with header actions, 2-col overview and table cards. */
 export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: string }>) {
-  const role = useCurrentUser().role;
+  const user = useCurrentUser();
+  const role = user.role;
   const isRep = role === "rep";
   const isAdmin = role === "admin";
   const { campaign, leads, error, loading, offset, setOffset, reload } = useCampaign(campaignId);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState(false);
   const [statusFilter, setStatusFilter] = useState<LeadStatusFilter>("all");
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  // Whether the attachments panel is open; the paperclip button beside the approve buttons toggles it.
+  const [showAttachments, setShowAttachments] = useState(false);
   const op = useCampaignOperation({ campaignId, onChanged: reload });
 
   async function act(
@@ -76,41 +85,27 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
     setBusy(false);
   }
 
-  /** Approves only the ticked Ready sequences; the server still skips any with a warning (D-091). */
-  async function approveSelected(ids: readonly string[]) {
+  /** Rep: asks the admin to approve one lead; only that lead changes and the admins get a bell alert. */
+  async function requestApproval(sequenceId: string) {
     setBusy(true);
     setNotice(null);
     try {
-      const result = await bulkApproveSequencesBulkApprovePost({
-        body: { sequence_ids: [...ids] },
+      const result = await requestApprovalCampaignsSequencesSequenceIdRequestApprovalPost({
+        path: { sequence_id: sequenceId },
       });
       if (result.data) {
-        setNotice({
-          kind: "success",
-          text: describeApproveReady({
-            approved_count: result.data.approved.length,
-            skipped_count: result.data.skipped.length,
-            skipped: result.data.skipped,
-          }),
-        });
-        setSelected(new Set());
+        setNotice({ kind: "success", text: "Approval requested. The admin has been notified." });
         reload();
       } else {
         setNotice({
           kind: "error",
-          text: describeCampaignFailure(result.response?.status, result.error),
+          text: describeApprovalFailure(result.response?.status, result.error),
         });
       }
     } catch {
-      setNotice({ kind: "error", text: describeCampaignFailure(undefined) });
+      setNotice({ kind: "error", text: describeApprovalFailure(undefined) });
     }
     setBusy(false);
-  }
-
-  function toggleSelected(sequenceId: string) {
-    const next = new Set(selected);
-    if (!next.delete(sequenceId)) next.add(sequenceId);
-    setSelected(next);
   }
 
   if (loading) return <p aria-live="polite">Loading…</p>;
@@ -124,15 +119,32 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
 
   const items = leads?.items ?? [];
   const visibleItems = filterLeadsByStatus(items, statusFilter);
-  // Only Ready rows can be ticked; ids that stopped being Ready after a reload drop out here.
-  const readyIds = selectableReadyIds(visibleItems);
-  const chosenIds = readyIds.filter((id) => selected.has(id));
-  const allReadyChosen = readyIds.length > 0 && chosenIds.length === readyIds.length;
+  const hasApprovalColumn = isRep || isAdmin;
   const total = leads?.total ?? 0;
   const unfinished = hasUnfinishedLead(items);
   const showPanel = PANEL_STATUSES.includes(campaign.status);
   const showEstimate = ESTIMATE_STATUSES.includes(campaign.status);
   const actionsBusy = busy || op.busy;
+
+  /** The far-right cell of a lead row: the rep's button, the admin's label, or a dash. */
+  function renderApprovalCell(lead: (typeof items)[number]) {
+    const cell = leadApprovalCell(lead, campaign!.status, role);
+    if (cell === "request" || cell === "waiting") {
+      return (
+        <button
+          className="button button-secondary"
+          type="button"
+          disabled={cell === "waiting" || actionsBusy}
+          title={cell === "waiting" ? WAITING_FOR_ADMIN_TEXT : undefined}
+          onClick={() => lead.sequence_id && void requestApproval(lead.sequence_id)}
+        >
+          Request Approval
+        </button>
+      );
+    }
+    if (cell === "asking") return <span className="badge badge-warn">Asking for Approval</span>;
+    return "—";
+  }
 
   return (
     <section className="campaign-detail-page">
@@ -175,7 +187,9 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
                 Retry drafting
               </button>
             )}
-            {(campaign.status === "awaiting_review" || campaign.status === "approved") && (
+            {(campaign.status === "awaiting_review" ||
+              campaign.status === "waiting_for_approval" ||
+              campaign.status === "approved") && (
               <Link className="button" href={`/review?campaign=${campaign.id}`}>
                 Review the drafts
               </Link>
@@ -327,34 +341,28 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
                 </option>
               ))}
             </select>
-            {isRep && (
+            {(isRep || isAdmin) && (
               <button
-                className="button button-secondary"
+                className="icon-button"
                 type="button"
-                disabled={actionsBusy || readyIds.length === 0}
-                onClick={() => setSelected(allReadyChosen ? new Set() : new Set(readyIds))}
+                aria-label="Attachments"
+                title="Attachments"
+                aria-expanded={showAttachments}
+                onClick={() => setShowAttachments((open) => !open)}
               >
-                {allReadyChosen ? "Clear selection" : "Select all ready"}
-              </button>
-            )}
-            {isRep && (
-              <button
-                className="button campaign-approve-button"
-                type="button"
-                disabled={actionsBusy || chosenIds.length === 0}
-                onClick={() => void approveSelected(chosenIds)}
-              >
-                Approve
-              </button>
-            )}
-            {isAdmin && campaign.status === "awaiting_review" && (
-              <button
-                className="button"
-                type="button"
-                disabled={actionsBusy || campaign.drafts_approved}
-                onClick={() => void approveAllReady()}
-              >
-                {campaign.drafts_approved ? "Drafts approved" : "Approve all"}
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+                </svg>
               </button>
             )}
           </div>
@@ -369,16 +377,12 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
               <caption className="visually-hidden">Leads of this campaign</caption>
               <thead>
                 <tr>
-                  {isRep && (
-                    <th scope="col" className="campaign-check-cell">
-                      <span className="visually-hidden">Select</span>
-                    </th>
-                  )}
                   <th scope="col">Name</th>
                   <th scope="col">Title</th>
                   <th scope="col">Company</th>
                   <th scope="col">Status</th>
                   <th scope="col">Sequence</th>
+                  {hasApprovalColumn && <th scope="col">Approval</th>}
                 </tr>
               </thead>
               <tbody>
@@ -387,7 +391,7 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
                   <tr>
                     <td
                       className="campaign-empty-note campaign-empty-cell"
-                      colSpan={isRep ? 6 : 5}
+                      colSpan={hasApprovalColumn ? 6 : 5}
                     >
                       No leads with this status on this page.
                     </td>
@@ -398,19 +402,6 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
                     key={lead.person_id}
                     className={leadNeedsAttention(lead) ? "campaign-row-attention" : undefined}
                   >
-                    {isRep && (
-                      <td className="campaign-check-cell">
-                        {lead.sequence_status === "ready" && lead.sequence_id ? (
-                          <input
-                            type="checkbox"
-                            aria-label={`Select ${lead.name}`}
-                            checked={selected.has(lead.sequence_id)}
-                            disabled={actionsBusy}
-                            onChange={() => toggleSelected(lead.sequence_id as string)}
-                          />
-                        ) : null}
-                      </td>
-                    )}
                     <td className="campaign-cell-primary">{lead.name}</td>
                     <td>{lead.title ?? "—"}</td>
                     <td>{lead.company_name ?? "—"}</td>
@@ -418,6 +409,10 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
                       <span className={leadProgressBadgeClass(lead)}>
                         {leadProgressLabel(lead)}
                       </span>
+                      {/* The admin's reason, shown to the rep until the next request (T-224). */}
+                      {lead.approval_state === "changes_requested" && lead.approval_feedback && (
+                        <p className="campaign-lead-feedback">{lead.approval_feedback}</p>
+                      )}
                     </td>
                     <td>
                       {lead.sequence_id && lead.sequence_status !== "generating" ? (
@@ -431,6 +426,11 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
                         "—"
                       )}
                     </td>
+                    {hasApprovalColumn && (
+                      <td className="campaign-cell-approval">
+                        {renderApprovalCell(lead)}
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

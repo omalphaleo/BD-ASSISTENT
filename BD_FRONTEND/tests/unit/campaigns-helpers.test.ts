@@ -6,8 +6,13 @@
  */
 import { describe, expect, it } from "vitest";
 
-import type { CampaignLeadResponse } from "@/lib/campaigns/api";
+import type {
+  CampaignLeadResponse,
+  CampaignStatus,
+} from "@/lib/campaigns/api";
 import {
+  adminCanDecideLead,
+  describeApprovalFailure,
   describeCampaignFailure,
   describeSequenceTiming,
   filterLeadsByStatus,
@@ -19,6 +24,7 @@ import {
   leadProgressLabel,
   REASON_LABELS,
   reasonLabel,
+  leadApprovalCell,
   statusLabel,
   targetDateError,
   todayIso,
@@ -42,7 +48,8 @@ describe("labels", () => {
   });
 
   it("falls back to the raw value for an unknown status or reason", () => {
-    expect(statusLabel("awaiting_review")).toBe("Awaiting review");
+    expect(statusLabel("awaiting_review")).toBe("In review");
+    expect(statusLabel("waiting_for_approval")).toBe("Waiting for Approval");
     expect(statusLabel("brand_new")).toBe("brand_new");
     expect(reasonLabel("brand_new")).toBe("brand_new");
   });
@@ -156,5 +163,64 @@ describe("lead table highlight and status filter", () => {
     expect(filterLeadsByStatus(all, "needs_attention")).toEqual([stuck]);
     expect(filterLeadsByStatus(all, "generating")).toEqual([generating]);
     expect(filterLeadsByStatus(all, "approved")).toEqual([]);
+  });
+});
+
+/** A lead with only the fields the approval helpers read (synthetic). */
+function approvalLead(overrides: Partial<CampaignLeadResponse>): CampaignLeadResponse {
+  return {
+    eligibility_result: "eligible",
+    sequence_id: "q1",
+    sequence_status: "ready",
+    approval_state: "not_requested",
+    ...overrides,
+  } as CampaignLeadResponse;
+}
+
+describe("approval helpers (T-224)", () => {
+  it("leadApprovalCell (rep): request for a Ready lead, waiting while open, nothing otherwise", () => {
+    const cell = (lead: Partial<CampaignLeadResponse>, status: CampaignStatus = "awaiting_review") =>
+      leadApprovalCell(approvalLead(lead), status, "rep");
+    expect(cell({})).toBe("request");
+    expect(cell({ approval_state: "changes_requested" })).toBe("request");
+    expect(cell({ sequence_status: "waiting_for_approval", approval_state: "requested" })).toBe(
+      "waiting",
+    );
+    expect(cell({ sequence_status: "approved", approval_state: "approved" })).toBe("none");
+    expect(cell({ sequence_status: "needs_attention" })).toBe("none");
+    expect(cell({ eligibility_result: "excluded", sequence_id: null })).toBe("none");
+    expect(cell({}, "running")).toBe("none");
+    expect(cell({}, "generating")).toBe("none");
+  });
+
+  it("leadApprovalCell (admin and manager): Asking for Approval only for an open request", () => {
+    const waiting = approvalLead({ sequence_status: "waiting_for_approval", approval_state: "requested" });
+    expect(leadApprovalCell(waiting, "waiting_for_approval", "admin")).toBe("asking");
+    expect(leadApprovalCell(approvalLead({}), "awaiting_review", "admin")).toBe("none");
+    expect(leadApprovalCell(waiting, "waiting_for_approval", "manager")).toBe("none");
+  });
+
+  it("adminCanDecideLead: an open request, or a Ready lead of the admin's own campaign", () => {
+    const summary = (overrides: Record<string, string>) => ({
+      approval_state: "not_requested",
+      status: "ready",
+      owner_id: "rep1",
+      ...overrides,
+    });
+    expect(adminCanDecideLead(summary({ approval_state: "requested" }), "admin1")).toBe(true);
+    expect(adminCanDecideLead(summary({}), "admin1")).toBe(false);
+    expect(adminCanDecideLead(summary({ owner_id: "admin1" }), "admin1")).toBe(true);
+    expect(adminCanDecideLead(summary({ owner_id: "admin1", status: "approved" }), "admin1")).toBe(
+      false,
+    );
+  });
+
+  it("describeApprovalFailure: fixed text per status, the server detail for 409", () => {
+    expect(describeApprovalFailure(undefined)).toMatch(/Cannot reach the server/);
+    expect(describeApprovalFailure(403)).toMatch(/only an admin approves/);
+    expect(describeApprovalFailure(409, { detail: "The rep has not requested approval" })).toBe(
+      "The rep has not requested approval",
+    );
+    expect(describeApprovalFailure(500)).toMatch(/Something went wrong/);
   });
 });

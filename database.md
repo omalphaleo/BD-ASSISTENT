@@ -953,9 +953,11 @@ Added by migration 0008 (task A5). Tables only: the eligibility service, opt-out
 | `mailbox_id` | UUID, optional, foreign key to `mailboxes.id` (SET NULL) | The sending mailbox (D-002, D-013); the foreign key was added by migration 0011. Indexed. |
 | `sequence_config` | JSONB, required | Snapshot of the sequence timing at creation (D-082), so later admin changes do not alter a running campaign. |
 | `target_completion_date` | Date, optional | The rep's wanted end date; the completion estimate warns when it cannot be met (D-083). |
-| `status` | Text, required, default `draft`, one of `draft`, `generating`, `awaiting_review`, `approved`, `running`, `paused`, `completed`, `cancelled` | Lifecycle (CHECK, `CampaignStatus`). The value list is an assumption; pausing needs an explicit resume (D-015). Indexed. |
-| `drafts_approved_at` | DateTime (timezone), optional | When an admin signed off the drafts (migration 0022, T-211). Empty means not signed off: the rep's approve actions are refused. Cleared again by any edit or regenerate. |
-| `drafts_approved_by_id` | UUID, optional, foreign key to `users.id` (SET NULL) | The admin who signed off; empty together with `drafts_approved_at`. |
+| `status` | Text(20), required, default `draft`, one of `draft`, `generating`, `awaiting_review` (shown as "In review"), `waiting_for_approval` (migration 0026, T-224: at least one lead's request is open; shown as "Waiting for Approval"), `approved` (no lead waiting, at least one approved), `running`, `paused`, `completed`, `cancelled` | Lifecycle (CHECK, `CampaignStatus`). The value list is an assumption; pausing needs an explicit resume (D-015). Indexed. |
+| `drafts_approved_at` | DateTime (timezone), optional | DEPRECATED since migration 0026 (T-224): approval is per lead now (`email_sequences.status`). No longer read or written; a later contract migration drops it. Was the admin sign-off of migration 0022. |
+| `drafts_approved_by_id` | UUID, optional, foreign key to `users.id` (SET NULL) | DEPRECATED with `drafts_approved_at` (T-224); unused. |
+| `approval_requested_at` | DateTime (timezone), optional | DEPRECATED since migration 0026 (T-224): the request lives on each lead (`email_sequences.approval_requested_at`). Unused. |
+| `approval_feedback` | Text, optional | DEPRECATED since migration 0026 (T-224): feedback lives on each lead (`email_sequences.approval_feedback`). Unused. |
 | `created_at` | DateTime (timezone), required | From `TimestampMixin`. |
 | `updated_at` | DateTime (timezone), required | From `TimestampMixin`. |
 
@@ -981,7 +983,7 @@ Added by migration 0008 (task A5). Tables only: the eligibility service, opt-out
 
 **Model Overview:** The three-email sequence drafted for one campaign lead.
 
-**File Location:** `BD_BACKEND/app/campaigns/models.py` (class `EmailSequence`, table `email_sequences`; migration 0010, `guidance` and `knowledge_item_ids` added by migration 0018).
+**File Location:** `BD_BACKEND/app/campaigns/models.py` (class `EmailSequence`, table `email_sequences`; migration 0010, `guidance` and `knowledge_item_ids` added by migration 0018, per-lead approval added by migration 0026).
 
 **Purpose:** All three emails of a lead are drafted at campaign start and reviewed together (D-090); this row is the unit the rep approves or rejects. Example: status `needs_attention` after validation failed twice (Q-CONTENT-09).
 
@@ -989,7 +991,9 @@ Added by migration 0008 (task A5). Tables only: the eligibility service, opt-out
 |---|---|---|
 | `id` | UUID (primary key) | Unique id. |
 | `campaign_lead_id` | UUID, required, unique, foreign key to `campaign_leads.id` (CASCADE) | The lead; at most one sequence each. |
-| `status` | Text, required, default `generating`, one of `generating`, `ready`, `needs_attention`, `approved`, `rejected` | Review state (CHECK, `SequenceStatus`). Indexed. |
+| `status` | Text(20), required, default `generating`, one of `generating`, `ready`, `needs_attention`, `waiting_for_approval`, `approved`, `rejected` | Review state (CHECK, `SequenceStatus`). `waiting_for_approval` (migration 0026, T-224) means the rep asked the admin to approve this lead; `approved` is set only by the admin and is what the scheduler and sender require; `rejected` means the rep cancelled the lead. Indexed. |
+| `approval_requested_at` | DateTime (timezone), optional (migration 0026) | When the rep asked the admin to approve this lead; set while the status is `waiting_for_approval`, cleared on approval, rejection or an edit. |
+| `approval_feedback` | Text, optional (migration 0026) | The admin's reason when this lead was sent back (shown to the rep as "Rejected"); cleared by the next request or approval. With the status it gives the API's per-lead `approval_state`: `approved`, `requested`, `changes_requested` or `not_requested`. |
 | `guidance` | JSONB, optional (migration 0018) | Which writing guidance the engine applied, as `{"voice_tone": ..., "size_profile": ..., "industry_profile": ...}`; shown on the review screen (D-113). Null until the draft job has run, and for sequences created before 0017. |
 | `knowledge_item_ids` | JSONB, optional (migration 0018) | List of the ids of the approved knowledge items the draft may cite (at most five); an edited draft is re-checked against exactly these (check 5). Null until drafted. |
 | `created_at` | DateTime (timezone), required | From `TimestampMixin`. |
@@ -1235,7 +1239,7 @@ Added by migration 0008 (task A5). Tables only: the eligibility service, opt-out
 |---|---|---|
 | `id` | UUID (primary key) | Unique id. |
 | `user_id` | UUID, required, foreign key to `users.id` (CASCADE) | Who the alert is for. |
-| `type` | Text, required, one of `failed_send`, `new_reply`, `draft_needs_attention`, `sla_reminder` | Alert kind (CHECK, `NotificationType`). The list is an assumption. |
+| `type` | Text, required, one of `failed_send`, `new_reply`, `draft_needs_attention`, `sla_reminder`, `approval_requested` | Alert kind (CHECK, `NotificationType`; `approval_requested` added by migration 0025, T-222). The list is an assumption. |
 | `title` | Text (255), required | What the bell shows. |
 | `link` | Text (512), optional | Where the bell takes the user. |
 | `campaign_id` | UUID, optional, foreign key to `campaigns.id` (SET NULL) | What the alert is about. Indexed. |

@@ -4,9 +4,12 @@
  * The review screen of one lead's three-email sequence (task M4-B5, refactored for accordion + AI).
  *
  * Needed so the rep can inspect each email in a collapsible accordion, refine individual emails
- * or fields with an isolated per-email AI assistant, save edits, regenerate, approve, reject, and
- * undo an approval. Admins edit and use the AI assistant like the rep (T-206); managers see the
- * page read-only. Every action calls the server and shows its answer.
+ * or fields with an isolated per-email AI assistant, save edits and cancel the sequence. Approval is
+ * per lead (T-224): the rep requests it from the campaign's Leads table; here the admin approves
+ * the lead or rejects it with feedback, and the rep sees that feedback. Editing an approved lead
+ * that has not been sent is allowed and takes its approval away on the server. Admins edit and use
+ * the AI assistant like the rep (T-206); managers see the page read-only. Every action calls the
+ * server and shows its answer.
  */
 import Link from "next/link";
 import { useState } from "react";
@@ -17,11 +20,12 @@ import {
 } from "@/components/review/EmailAiChat";
 import EmailCard from "@/components/review/EmailCard";
 import { useCurrentUser } from "@/lib/auth-context";
+import { adminCanDecideLead } from "@/lib/campaigns/campaigns";
 import {
   approveSequenceSequencesSequenceIdApprovePost,
   editEmailSequencesSequenceIdEmailsStepPatch,
   rejectSequenceSequencesSequenceIdRejectPost,
-  undoApprovalSequencesSequenceIdUndoApprovalPost,
+  sendBackSequenceSequencesSequenceIdSendBackPost,
   type SequenceDetail,
 } from "@/lib/review/api";
 import {
@@ -31,6 +35,9 @@ import {
 } from "@/lib/review/review";
 import { useSequence } from "@/lib/review/use-review";
 
+/** The longest feedback the server accepts when an admin rejects a lead. */
+const MAX_FEEDBACK_CHARS = 1000;
+
 type Answer = Readonly<{
   data?: SequenceDetail;
   error?: unknown;
@@ -39,14 +46,18 @@ type Answer = Readonly<{
 
 /** Renders one sequence for review, for the id in the address. */
 export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: string }>) {
-  const role = useCurrentUser().role;
+  const user = useCurrentUser();
+  const role = user.role;
   const isRep = role === "rep";
-  // An admin edits drafts and uses the AI assistant like the rep; approve/cancel stay the rep's.
+  // An admin edits drafts and uses the AI assistant like the rep; cancel stays the rep's.
   const canEditDrafts = isRep || role === "admin";
   const { detail, error, loading, setDetail, reload } = useSequence(sequenceId);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ kind: "info" | "error"; text: string } | null>(null);
   const [expandedStep, setExpandedStep] = useState<number | null>(null);
+  // The admin's reject box (T-224): open flag and the feedback text.
+  const [rejecting, setRejecting] = useState(false);
+  const [feedback, setFeedback] = useState("");
   const [chatsByStep, setChatsByStep] = useState<Record<number, EmailChatState>>({});
 
   function updateStepChat(step: number, updater: (prev: EmailChatState) => EmailChatState) {
@@ -88,9 +99,13 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
 
   const { summary, emails, guidance } = detail;
   const open = summary.status === "ready" || summary.status === "needs_attention";
-  const anyFailed = emails.some((email) => email.validation_status === "failed");
-  const canApprove =
-    isRep && summary.status === "ready" && !anyFailed && summary.drafts_approved;
+  // An approved sequence stays editable until the campaign starts; the server refuses otherwise.
+  // A lead waiting for approval is frozen for the rep; the reviewing admin may still edit it.
+  const editable =
+    open ||
+    summary.status === "approved" ||
+    (role === "admin" && summary.status === "waiting_for_approval");
+  const adminDecides = role === "admin" && adminCanDecideLead(summary, user.id);
   const path = { sequence_id: sequenceId };
   const subtitleParts = [summary.lead_title, summary.company_name].filter(Boolean);
 
@@ -128,9 +143,22 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
           A check failed twice. Edit the emails so every check passes, or regenerate them.
         </p>
       )}
-      {isRep && open && !summary.drafts_approved && (
+      {isRep && summary.approval_state === "approved" && (
         <p className="notice notice-info" role="status">
-          Waiting for the admin to review and approve the drafts. Approve unlocks afterwards.
+          This lead is approved. Changing an email takes the approval away and you must request it
+          again.
+        </p>
+      )}
+      {isRep && summary.approval_state === "changes_requested" && (
+        <p className="notice notice-info" role="status">
+          The admin rejected this lead
+          {summary.approval_feedback ? `: ${summary.approval_feedback}` : "."} Edit the emails, then
+          use Request Approval again on the campaign page.
+        </p>
+      )}
+      {adminDecides && summary.approval_state === "requested" && (
+        <p className="notice notice-info" role="status">
+          The rep asked for approval. Review the emails, then approve or reject this lead.
         </p>
       )}
       {notice && (
@@ -191,7 +219,7 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
               email={email}
               leadName={summary.lead_name}
               expanded={expandedStep === email.step}
-              canEdit={canEditDrafts && open}
+              canEdit={canEditDrafts && editable}
               busy={busy}
               chatState={chatsByStep[email.step] ?? createInitialEmailChatState()}
               onToggle={() =>
@@ -213,60 +241,85 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
         </div>
       </section>
 
-      {isRep && (
+      {adminDecides && (
         <div className="row-actions review-sequence-actions">
-          {open && (
+          <button
+            className="button"
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              void act(
+                () => approveSequenceSequencesSequenceIdApprovePost({ path }),
+                "Approved. The rep can now send to this lead.",
+              )
+            }
+          >
+            Approve
+          </button>
+          {summary.approval_state === "requested" && (
+            <button
+              className="button button-secondary"
+              type="button"
+              disabled={busy}
+              aria-expanded={rejecting}
+              onClick={() => setRejecting((value) => !value)}
+            >
+              Reject
+            </button>
+          )}
+        </div>
+      )}
+      {adminDecides && rejecting && (
+        <div className="card approval-reject-box">
+          <label htmlFor="reject-feedback">What should the rep change?</label>
+          <textarea
+            id="reject-feedback"
+            maxLength={MAX_FEEDBACK_CHARS}
+            rows={3}
+            value={feedback}
+            onChange={(event) => setFeedback(event.target.value)}
+          />
+          <div className="row-actions">
             <button
               className="button"
               type="button"
-              disabled={busy || !canApprove}
-              title={
-                summary.drafts_approved
-                  ? anyFailed
-                    ? "A failed check blocks approval"
-                    : undefined
-                  : "Waiting for the admin to approve the drafts"
-              }
-              onClick={() =>
-                void act(
-                  () => approveSequenceSequencesSequenceIdApprovePost({ path }),
-                  "Approved.",
-                )
-              }
+              disabled={busy || feedback.trim().length === 0}
+              onClick={async () => {
+                const sent = await act(
+                  () => sendBackSequenceSequencesSequenceIdSendBackPost({ path, body: { feedback } }),
+                  "Sent back to the rep with your feedback.",
+                );
+                if (sent) {
+                  setRejecting(false);
+                  setFeedback("");
+                }
+              }}
             >
-              Approve
+              Send back
             </button>
-          )}
-          {open && (
             <button
               className="button button-secondary"
               type="button"
-              disabled={busy}
-              onClick={() =>
-                void act(
-                  () => rejectSequenceSequencesSequenceIdRejectPost({ path }),
-                  "Cancelled.",
-                )
-              }
+              onClick={() => setRejecting(false)}
             >
               Cancel
             </button>
-          )}
-          {summary.status === "approved" && (
-            <button
-              className="button button-secondary"
-              type="button"
-              disabled={busy}
-              onClick={() =>
-                void act(
-                  () => undoApprovalSequencesSequenceIdUndoApprovalPost({ path }),
-                  "Approval undone.",
-                )
-              }
-            >
-              Undo approval
-            </button>
-          )}
+          </div>
+        </div>
+      )}
+
+      {isRep && open && (
+        <div className="row-actions review-sequence-actions">
+          <button
+            className="button button-secondary"
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              void act(() => rejectSequenceSequencesSequenceIdRejectPost({ path }), "Cancelled.")
+            }
+          >
+            Cancel
+          </button>
         </div>
       )}
 

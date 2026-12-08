@@ -4883,3 +4883,56 @@ Prompt: "insert one more rep rep1@rep.com and rep12345"
 Status: Completed
 - Summary: inserted active rep user rep1@rep.com (Argon2id-hashed password) into the running dev database via the User model; no code or files changed.
 - Status update: Completed (2026-12-04)
+
+## T-221: Add the rep "Approve all ready" button, confirm CampaignDetail test failures on a clean HEAD, check what the merge lost (2026-12-07)
+
+Prompt: Fix the UI, not the tests, for failures 1 and 2: add the rep "Approve all ready" button to CampaignDetail.tsx. It is disabled, with a tooltip ("Waiting for the admin to review and approve the drafts"), until the admin has signed off, and enabled when sign-off exists and sequences are ready. Keep admin "Approve all" -> "Drafts approved". Do not change the tests for 1 and 2. Failures 3 and 4: confirm they fail on a clean HEAD (git stash, run the test file, git stash pop) and report. Do not change them in this task. Then, because the committed CampaignDetail.tsx was missing pieces, diff it against the previous commit with git diff HEAD~1 -- BD_FRONTEND/src/components/campaigns/CampaignDetail.tsx and list anything else that looks lost. Run tsc, lint and the CampaignDetail and AttachmentsPanel tests and report the numbers.
+
+Status: Needs input
+
+Summary: Added the rep "Approve all ready (n)" button (disabled with the tooltip until the admin signs off, uses the whole-campaign `/approve-ready`), restored the admin sign-off handler and the paperclip toggle; tests 1 and 2 now pass unchanged. The clean-HEAD stash check was blocked by permissions, so failures 3 and 4 are not yet confirmed. tsc and lint clean; 19 of 21 tests pass.
+
+Status update: Needs input (2026-12-07): allow `git stash` or a temporary worktree to confirm failures 3 and 4.
+
+## T-222: Update campaign approval workflow (Request Approval, Waiting for Approval, Start Sending) (2026-12-07)
+
+Prompt: Task Name: Update Campaign Approval Workflow. Representative login: remove the existing Approve All button; keep Review Drafts; add a Request Approval button beside Review Drafts; once clicked it changes to Waiting for Approval and stays disabled until Admin approval; after Admin approval it changes to Start Sending so the rep can send emails to prospects. Admin login: remove the existing Approve All button; once a rep requests approval, show an Asking for Approval action for that campaign in the Admin Campaigns table; highlight the campaign row in green as awaiting approval; when the Admin opens the campaign show an Approve button beside Review Drafts; the Admin should review the drafts before approving. Approval synchronization: after the rep clicks Request Approval the Admin sees the campaign as awaiting approval; after the Admin approves, the rep's Waiting for Approval button changes to Start Sending; status is synchronized across both logins; prevent reps from sending before Admin approval. Expected workflow: Review Drafts -> Request Approval -> Admin sees Asking for Approval -> Admin reviews and approves -> Representative sees Start Sending -> Emails can be sent. Ensure existing campaign functionality remains intact.
+
+Status: Needs input
+
+Follow-up answer: Option 1, admin approval first (user approves changing D-090/D-091: the admin is the approver, per-sequence rep approvals no longer needed). Added: admin can reject with feedback and the rep edits and requests again; any edit to an approved email or attachment clears approval; the server enforces approval at start, resume and every send (reuse the sign-off gate); only the owner requests approval, admins approve or reject but cannot request; after pause, corrected emails need admin approval again before resuming; reuse the sign-off flag and add a "requested" state, no second mechanism; remove rep and admin "Approve all" and the "Approve all ready" flow and update their tests; admin Campaigns table shows "Asking for Approval" with a green row; both logins read the same status. Before building, send a short plan (files, endpoints, status values, tests).
+
+Summary: Explored review, sign-off, start/resume/send gates and the campaigns list; wrote the plan and sent it for approval. No code changed.
+
+Status update: Needs input (2026-12-07): waiting for approval of the plan.
+
+## T-223: Build the request-approval workflow (go-ahead for the T-222 plan, with changes) (2026-12-07)
+
+Prompt: Go, with these changes: 1. Campaigns owned by an admin or manager: an admin may approve their own campaign directly, no request step; log it in the audit event as self-approved. Managers can't approve. 2. The admin Campaigns list refreshes every 20 seconds and on tab focus, not only while a request is pending. Add a notification to the admin when a request arrives, if the notifications module makes that easy. 3. The 29 outreach tests (scheduler, sending, recovery, send tasks) already fail on clean code and cover the start/resume/send gates. Don't run them. Read those tests and the scheduler code and tell me the likely cause. Make sure the new gate code doesn't depend on behavior those tests would break. 4. Approve must still write the attachment names and hashes into the audit event, and the send-time hash check stays. 5. Before removing the per-sequence approve/undo endpoints, list everything that calls them (scheduler, sending, e2e, docs, frontend) and update all of it. Use a new branch from the current committed fix. Do not run tests, lint or type checks. I will run them myself. Write the test files as planned, but don't run them. At the end, list the files changed and the commands I should run.
+
+Status: Needs input
+
+Summary: Built the request-approval flow: migration 0025, `request-approval` / `approve-drafts` / `reject-drafts`, derived `approval_state`, admin bell alert, admin approve with `self_approved` and attachment names and hashes in the audit event, removal of the per-sequence approve, undo, bulk and approve-ready endpoints with all callers, rep and admin UI, list highlight and refresh. Tests written, not run (as asked). Branch creation and `git stash`-style git writes were blocked by permissions, so work is on the current branch.
+
+Status update: Needs input (2026-12-07): the user runs ruff, pytest, tsc, lint and vitest, regenerates the API client and creates the branch; Q-A.md still needs the owner's edit.
+
+
+## T-224: Per-lead approval request (Request Approval per lead, Waiting for Approval) (2026-12-08)
+
+Prompt: Task: Per-lead approval request. Rep login: every lead row in the Leads table has a "Request Approval" button at the far right of the row; clicking it sets that lead's status to "Waiting for Approval" and disables the button until the admin decides; the campaign status also becomes "Waiting for Approval" while any lead is waiting. Admin login: the same lead row shows "Asking for Approval" at the far right; the campaign row in the Campaigns table shows "Waiting for Approval" highlighted in green; the admin opens the draft, reviews it, then approves or rejects with feedback. After the decision: Approved sets the lead to "Approved", the campaign goes back to "Approved" when no lead is waiting, and the rep can send that lead; Rejected returns the lead to the rep with feedback, who edits and uses "Request Approval" again. Rules: "Awaiting review" is replaced everywhere by "Waiting for Approval"; request, status and admin action belong to that one lead and other leads are not affected; both logins read the same status; the rep cannot send to a lead that is waiting or rejected; editing an approved lead's email or attachment clears its approval and the rep must request it again.
+
+Status: Needs input
+
+Summary: Moved approval from the campaign to each lead: migration 0026, per-lead request, approve and send-back routes, campaign status "Waiting for Approval" while any lead waits, approved leads only are planned and sent, edits and attachment changes clear approval. Frontend: "Request Approval" and "Asking for Approval" in the Leads table, admin Approve and Reject on the lead page, green "Waiting for Approval" campaign row. Backend tests green except two unrelated lead-assignment tests and the OpenAPI export test.
+
+Status update: Needs input (2026-12-08): `BD_BACKEND/openapi.json` is edit-protected by your settings, so it and the generated API client in `BD_FRONTEND/src/lib/api/` still need regenerating; `tsc` fails until then.
+
+## T-225: Make the notification button visible in the navbar (2026-12-08)
+
+Prompt: Task: Make the notification button visible in the navbar. Make the icon larger (about 22 to 24 px), aligned with the other nav items, bright white against the dark navbar; keep the unread badge visible on top and not cut off; keep hover and keyboard focus styles and the aria-label. UI styling only, do not change how notifications work; use existing CSS classes or variables, no clashing hard-coded colors; do not touch unrelated pages or *.gen.ts files; do not run tests; list the files changed.
+
+Status: Completed
+
+Summary: Enlarged the bell icon to 24 px, set it to the navbar foreground color (white), centered it, and moved the badge to sit on the icon with z-index. Hover uses the navbar muted border; the global focus style and aria-label are unchanged. Not tested, as asked.
+
+Status update: Completed (2026-12-08).

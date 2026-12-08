@@ -62,7 +62,9 @@ EXPECTED_MATRIX: dict[str, set[str]] = {
     "create_campaign": {REP},  # M4-0; whether managers and admins may author is open (U21)
     "view_campaigns": ALL,  # M4-0; a rep sees own, others read-only (object-level, not here)
     "edit_draft": {REP, ADMIN},
-    "approve_draft": {REP, ADMIN},
+    "approve_draft": {ADMIN},  # T-222: the admin is the approver
+    "request_campaign_approval": {REP},  # T-222; owner-only is object-level
+    "reject_drafts": {ADMIN},  # T-222
     "manage_campaign_attachments": {REP, ADMIN},  # T-218; owner-or-admin is object-level
     "view_all_drafts": {MANAGER, ADMIN},
     "operate_campaign": {REP},  # M5-A0; whether managers and admins may operate is open (U21)

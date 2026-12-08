@@ -19,10 +19,18 @@ from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
+from app.campaigns import review
+from app.campaigns.review import (
+    ApprovalNotRequestableError,
+    SequenceNotFoundError,
+    SignOffNotPossibleError,
+)
+from app.campaigns.review_schemas import SequenceDetail
 from app.campaigns.services import CampaignNotFoundError
 from app.core.models import User
 from app.core.permissions import Permission, require_permission
 from app.db import get_session
+from app.notifications.services import notify_approval_requested
 from app.outreach import campaign_control, progress, results
 from app.outreach.campaign_control import (
     CampaignStateError,
@@ -50,10 +58,12 @@ MAX_PAGE_SIZE = 200
 DEFAULT_PAGE_SIZE = 50
 
 Db = Annotated[Session, Depends(get_session)]
+Requester = Annotated[User, Depends(require_permission(Permission.REQUEST_CAMPAIGN_APPROVAL))]
 Operator = Annotated[User, Depends(require_permission(Permission.OPERATE_CAMPAIGN))]
 Viewer = Annotated[User, Depends(require_permission(Permission.VIEW_OUTBOX))]
 Exporter = Annotated[User, Depends(require_permission(Permission.EXPORT_CSV))]
 CampaignId = Annotated[uuid.UUID, Path()]
+SequenceId = Annotated[uuid.UUID, Path()]
 
 RESPONSES: dict[int | str, dict[str, Any]] = {
     403: {"description": "Not the campaign's owner (a manager or admin is read-only)."},
@@ -84,6 +94,19 @@ def _map_errors(handler: Callable[..., Any]) -> Callable[..., Any]:
             return handler(*args, **kwargs)
         except CampaignNotFoundError:
             return _problem(NOT_FOUND, "campaign_not_found", "Campaign not found")
+        except SequenceNotFoundError:
+            return _problem(NOT_FOUND, "sequence_not_found", "Sequence not found")
+        except SignOffNotPossibleError:
+            return _problem(
+                CONFLICT, "not_in_approval_flow", "The campaign is not waiting for approval"
+            )
+        except ApprovalNotRequestableError:
+            return _problem(
+                CONFLICT,
+                "approval_not_requestable",
+                "This lead's emails must be Ready (not generating, needing attention or already "
+                "approved) before approval can be requested",
+            )
         except CampaignStateError:
             return _problem(
                 CONFLICT, "campaign_state", "The campaign is not in a state that allows this"
@@ -108,6 +131,28 @@ def _map_errors(handler: Callable[..., Any]) -> Callable[..., Any]:
             )
 
     return wrapper
+
+
+@router.post(
+    "/sequences/{sequence_id}/request-approval",
+    response_model=SequenceDetail,
+    responses=RESPONSES,
+)
+@_map_errors
+def request_approval(
+    sequence_id: SequenceId, request: Request, requester: Requester, db: Db
+) -> Any:
+    """The owning rep asks the admin to approve one lead; the admins get a bell alert (T-224).
+
+    Only that lead's status changes. Lives here because the alert comes from `notifications`,
+    which `campaigns` may not import. The request and the alert are saved in one transaction.
+    """
+    campaign = review.request_approval(
+        db, requester, sequence_id, ip_address=_client_ip(request), commit=False
+    )
+    notify_approval_requested(db, campaign)
+    db.commit()
+    return review.get_sequence(db, requester, sequence_id)
 
 
 @router.post("/{campaign_id}/start", response_model=StartResponse, responses=RESPONSES)
@@ -145,9 +190,7 @@ def resume_campaign(campaign_id: CampaignId, request: Request, operator: Operato
     return ResumeResponse(status=result.status.value, resumed_messages=result.resumed_messages)
 
 
-@router.get(
-    "/{campaign_id}/estimate", response_model=CampaignEstimateResponse, responses=RESPONSES
-)
+@router.get("/{campaign_id}/estimate", response_model=CampaignEstimateResponse, responses=RESPONSES)
 @_map_errors
 def get_estimate(campaign_id: CampaignId, viewer: Viewer, db: Db) -> Any:
     """When the campaign can finish under the limits (an approximation; read-only for managers)."""

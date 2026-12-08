@@ -1,10 +1,12 @@
-"""Sequence review routes under /sequences: view, edit, regenerate, approve, reject, undo (M4-B4).
+"""Sequence review routes under /sequences: view, edit, regenerate, reject, approve (M4-B4, T-224).
 
 Needed so the rep can work through drafted sequences and a manager or admin can follow them
 read-only. Thin handlers: every rule lives in campaigns.review. Reading needs VIEW_CAMPAIGNS (a
-rep sees own sequences, a manager or admin all), editing and regenerating need EDIT_DRAFT and
-approving, rejecting, undoing and bulk approving need APPROVE_DRAFT (both reps only); ownership
-is checked again in the service. Errors use fixed messages and never echo input.
+rep sees own sequences, a manager or admin all), editing, regenerating and rejecting need
+EDIT_DRAFT; ownership is checked again in the service. Approving a lead and sending it back with
+feedback are admin-only (APPROVE_DRAFT, REJECT_DRAFTS) and act on that one lead (T-224); the rep's
+"Request Approval" lives in outreach/control_api.py because it alerts the admins. Errors use
+fixed messages and never echo input.
 Owned by workstream W2.
 """
 
@@ -21,22 +23,20 @@ from app.campaigns import review
 from app.campaigns.models import SequenceStatus
 from app.campaigns.review import (
     ApprovalBlockedError,
+    ApprovalNotRequestedError,
     DraftNotFoundError,
-    DraftsNotSignedOffError,
-    NotApprovedError,
     RegenerateQueue,
     SectionNotEditableError,
     SequenceNotFoundError,
     SequenceNotReviewableError,
-    UndoAfterStartError,
+    SignOffNotPossibleError,
 )
 from app.campaigns.review_schemas import (
-    BulkApproveRequest,
-    BulkApproveResponse,
     EditEmailRequest,
     EmailAiAssistRequest,
     EmailAiAssistResponse,
     RegenerateRequest,
+    RejectDraftsRequest,
     SequenceDetail,
     SequenceListResponse,
 )
@@ -54,10 +54,9 @@ NOT_FOUND = 404
 SEQUENCE_NOT_FOUND = "Sequence not found"
 EMAIL_NOT_FOUND = "Email not found"
 NOT_REVIEWABLE = "The sequence cannot be changed in its current state"
-APPROVAL_BLOCKED = "A check failed, so the sequence cannot be approved"
-NOT_APPROVED = "The sequence is not approved"
-NOT_SIGNED_OFF = "An admin must approve the drafts first"
-UNDO_AFTER_START = "The campaign has started sending, so the approval cannot be undone"
+APPROVAL_BLOCKED = "A check failed, so this lead cannot be approved until its emails are fixed"
+NOT_IN_APPROVAL_FLOW = "The campaign is not waiting for approval"
+NO_OPEN_REQUEST = "The rep has not requested approval for this lead"
 SECTION_NOT_EDITABLE = "Only the AI-written sections of this email can be edited"
 DEFAULT_PAGE_SIZE = 50
 MAX_PAGE_SIZE = 200
@@ -69,7 +68,9 @@ AI_UNUSABLE_MESSAGE = "The AI answer could not be used. Try rephrasing your requ
 Db = Annotated[Session, Depends(get_session)]
 Viewer = Annotated[User, Depends(require_permission(Permission.VIEW_CAMPAIGNS))]
 Editor = Annotated[User, Depends(require_permission(Permission.EDIT_DRAFT))]
+# Admin only (T-222, T-224): the admin approves or sends back one lead; the rep only requests.
 Approver = Annotated[User, Depends(require_permission(Permission.APPROVE_DRAFT))]
+Rejecter = Annotated[User, Depends(require_permission(Permission.REJECT_DRAFTS))]
 SequenceId = Annotated[uuid.UUID, Path()]
 
 
@@ -116,20 +117,6 @@ def list_sequences(
     """The review queue: own sequences for a rep, all of them (read-only) for a manager or admin."""
     return review.list_sequences(
         db, viewer, campaign_id=campaign_id, status=status, limit=limit, offset=offset
-    )
-
-
-@router.post(
-    "/bulk-approve",
-    response_model=BulkApproveResponse,
-    responses={403: _ACTION_RESPONSES[403]},
-)
-def bulk_approve(
-    body: BulkApproveRequest, request: Request, approver: Approver, db: Db, engine: Engine
-) -> BulkApproveResponse:
-    """Approve the clean sequences among those listed; the response says which were left out."""
-    return review.bulk_approve(
-        db, approver, body.sequence_ids, engine, ip_address=_client_ip(request)
     )
 
 
@@ -246,55 +233,71 @@ def regenerate_sequence(
 
 
 @router.post(
-    "/{sequence_id}/approve",
+    "/{sequence_id}/reject",
     response_model=SequenceDetail,
     responses=_ACTION_RESPONSES,
+)
+def reject_sequence(sequence_id: SequenceId, request: Request, editor: Editor, db: Db) -> Any:
+    """Reject a sequence; nothing is drafted or sent for that lead from it."""
+    try:
+        return review.reject_sequence(db, editor, sequence_id, ip_address=_client_ip(request))
+    except SequenceNotFoundError:
+        return _error(NOT_FOUND, SEQUENCE_NOT_FOUND)
+    except SequenceNotReviewableError:
+        return _error(CONFLICT, NOT_REVIEWABLE)
+
+
+@router.post(
+    "/{sequence_id}/approve",
+    response_model=SequenceDetail,
+    responses={
+        **_ACTION_RESPONSES,
+        403: {"description": "Only an admin may approve a lead."},
+        409: {"description": "No open request, campaign not in approval, or a check failed."},
+    },
 )
 def approve_sequence(
     sequence_id: SequenceId, request: Request, approver: Approver, db: Db, engine: Engine
 ) -> Any:
-    """Approve one sequence after the checks run again; a failed check blocks it."""
+    """Admin approval of this one lead; the rep may then send to it (T-224)."""
     try:
         return review.approve_sequence(
             db, approver, sequence_id, engine, ip_address=_client_ip(request)
         )
     except SequenceNotFoundError:
         return _error(NOT_FOUND, SEQUENCE_NOT_FOUND)
-    except SequenceNotReviewableError:
-        return _error(CONFLICT, NOT_REVIEWABLE)
-    except DraftsNotSignedOffError:
-        return _error(CONFLICT, NOT_SIGNED_OFF)
+    except SignOffNotPossibleError:
+        return _error(CONFLICT, NOT_IN_APPROVAL_FLOW)
+    except ApprovalNotRequestedError:
+        return _error(CONFLICT, NO_OPEN_REQUEST)
     except ApprovalBlockedError:
         return _error(CONFLICT, APPROVAL_BLOCKED)
 
 
 @router.post(
-    "/{sequence_id}/reject",
+    "/{sequence_id}/send-back",
     response_model=SequenceDetail,
-    responses=_ACTION_RESPONSES,
+    responses={
+        **_ACTION_RESPONSES,
+        403: {"description": "Only an admin may send a lead back."},
+        409: {"description": "No open request, or the campaign is not in approval."},
+    },
 )
-def reject_sequence(sequence_id: SequenceId, request: Request, approver: Approver, db: Db) -> Any:
-    """Reject a sequence; nothing is drafted or sent for that lead from it."""
+def send_back_sequence(
+    sequence_id: SequenceId,
+    body: RejectDraftsRequest,
+    request: Request,
+    approver: Rejecter,
+    db: Db,
+) -> Any:
+    """Admin rejects this lead's request with feedback; the rep edits and requests again."""
     try:
-        return review.reject_sequence(db, approver, sequence_id, ip_address=_client_ip(request))
+        return review.send_back_sequence(
+            db, approver, sequence_id, body.feedback, ip_address=_client_ip(request)
+        )
     except SequenceNotFoundError:
         return _error(NOT_FOUND, SEQUENCE_NOT_FOUND)
-    except SequenceNotReviewableError:
-        return _error(CONFLICT, NOT_REVIEWABLE)
-
-
-@router.post(
-    "/{sequence_id}/undo-approval",
-    response_model=SequenceDetail,
-    responses=_ACTION_RESPONSES,
-)
-def undo_approval(sequence_id: SequenceId, request: Request, approver: Approver, db: Db) -> Any:
-    """Take an approval back; refused (409) once the campaign has started sending."""
-    try:
-        return review.undo_approval(db, approver, sequence_id, ip_address=_client_ip(request))
-    except SequenceNotFoundError:
-        return _error(NOT_FOUND, SEQUENCE_NOT_FOUND)
-    except NotApprovedError:
-        return _error(CONFLICT, NOT_APPROVED)
-    except UndoAfterStartError:
-        return _error(CONFLICT, UNDO_AFTER_START)
+    except SignOffNotPossibleError:
+        return _error(CONFLICT, NOT_IN_APPROVAL_FLOW)
+    except ApprovalNotRequestedError:
+        return _error(CONFLICT, NO_OPEN_REQUEST)

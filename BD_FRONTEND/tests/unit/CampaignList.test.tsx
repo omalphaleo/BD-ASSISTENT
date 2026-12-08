@@ -4,7 +4,7 @@
  * Needed so the table, the empty state and the failure message cannot regress unnoticed. The
  * generated API client is faked, so no request is sent, and every row below is synthetic.
  */
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import CampaignList from "@/components/campaigns/CampaignList";
@@ -42,7 +42,7 @@ describe("CampaignList", () => {
 
     const link = await screen.findByRole("link", { name: "Q1 push" });
     expect(link).toHaveAttribute("href", "/campaigns/c1");
-    expect(screen.getByText("Awaiting review")).toHaveClass("badge-warn");
+    expect(screen.getByText("In review")).toHaveClass("badge-warn");
     expect(screen.getByText("rep1@example.com")).toBeInTheDocument();
     expect(screen.getByText("31 / 40")).toBeInTheDocument();
     expect(screen.getByText("2026-12-15")).toBeInTheDocument();
@@ -76,5 +76,53 @@ describe("CampaignList", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong");
     expect(screen.queryByText(/boom/)).not.toBeInTheDocument();
+  });
+
+  it("admin: a campaign with a waiting lead shows Waiting for Approval on a green row; others do not", async () => {
+    mocks.role.current = "admin";
+    const waiting = { ...campaign, id: "c2", name: "Asking push", status: "waiting_for_approval" };
+    mocks.list.mockResolvedValue({ data: { items: [campaign, waiting] } });
+    render(<CampaignList />);
+
+    const badge = await screen.findByText("Waiting for Approval");
+    expect(badge).toHaveClass("badge-warn");
+    expect(badge.closest("tr")).toHaveClass("campaign-row-awaiting-approval");
+    expect(screen.getByRole("link", { name: "Q1 push" }).closest("tr")).not.toHaveClass(
+      "campaign-row-awaiting-approval",
+    );
+    expect(screen.queryByRole("columnheader", { name: "Approval" })).not.toBeInTheDocument();
+  });
+
+  it("a rep sees the Waiting for Approval status but no green row", async () => {
+    mocks.list.mockResolvedValue({
+      data: { items: [{ ...campaign, status: "waiting_for_approval" }] },
+    });
+    render(<CampaignList />);
+
+    const badge = await screen.findByText("Waiting for Approval");
+    expect(badge.closest("tr")).not.toHaveClass("campaign-row-awaiting-approval");
+  });
+
+  it("admin: the list reloads every 20 seconds and when the tab gets focus", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      mocks.role.current = "admin";
+      mocks.list.mockResolvedValue({ data: { items: [campaign] } });
+      render(<CampaignList />);
+      await screen.findByRole("link", { name: "Q1 push" });
+      expect(mocks.list).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(20_000);
+      });
+      expect(mocks.list).toHaveBeenCalledTimes(2);
+
+      await act(async () => {
+        window.dispatchEvent(new Event("focus"));
+      });
+      expect(mocks.list).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -16,12 +16,12 @@ from pathlib import Path
 
 import pytest
 from csrf_client import CsrfTestClient
-from factories.campaigns import make_campaign
+from factories.campaigns import make_campaign, make_reviewable_sequence
 from factories.core import make_user
 from factories.mail import make_planned_messages
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.ai.contracts import CheckStatus, DraftedEmail
@@ -37,9 +37,15 @@ from app.campaigns.attachment_rules import (
     sanitise_filename,
     validate_content,
 )
-from app.campaigns.models import Campaign, CampaignAttachment, CampaignStatus
+from app.campaigns.models import (
+    Campaign,
+    CampaignAttachment,
+    CampaignLead,
+    CampaignStatus,
+    EmailSequence,
+    SequenceStatus,
+)
 from app.config import get_settings
-from app.core.clock import now
 from app.core import services
 from app.core.models import User, UserRole
 from app.db import get_session
@@ -212,9 +218,19 @@ def _upload(client: TestClient, campaign: Campaign, name: str = "a.png", content
 
 
 def _signed_off(session: Session, campaign: Campaign) -> bool:
-    """Whether the stored campaign still has the admin sign-off."""
+    """Whether any lead of the stored campaign is still approved by the admin (T-224)."""
     session.expire_all()
-    return session.get(Campaign, campaign.id).drafts_approved_at is not None
+    return (
+        session.scalar(
+            select(EmailSequence.id)
+            .join(CampaignLead, CampaignLead.id == EmailSequence.campaign_lead_id)
+            .where(
+                CampaignLead.campaign_id == campaign.id,
+                EmailSequence.status == SequenceStatus.APPROVED,
+            )
+        )
+        is not None
+    )
 
 
 def _audit(session: Session, action: str) -> list[AuditLog]:
@@ -280,20 +296,22 @@ def test_at_most_five_files_and_ten_megabytes(db_session: Session, app: FastAPI)
     assert _upload(client, other, "big.png", big).status_code == 413
 
 
-def test_adding_or_removing_a_file_clears_the_admin_sign_off(
-    db_session: Session, app: FastAPI
-) -> None:
-    """From a signed-off campaign, an upload and a removal each take the sign-off away."""
+def test_adding_or_removing_a_file_clears_every_approval(db_session: Session, app: FastAPI) -> None:
+    """From a campaign with an approved lead, an upload and a removal each clear the approval."""
     rep = make_user(db_session)
-    campaign = make_campaign(db_session, owner=rep, status=CampaignStatus.AWAITING_REVIEW)
+    campaign = make_campaign(db_session, owner=rep, status=CampaignStatus.APPROVED)
+    sequence = make_reviewable_sequence(
+        db_session, campaign=campaign, status=SequenceStatus.APPROVED
+    )
     client = _client(db_session, app, rep)
     assert _signed_off(db_session, campaign)
 
     attachment_id = _upload(client, campaign).json()["id"]
     assert not _signed_off(db_session, campaign)
+    assert db_session.get(Campaign, campaign.id).status is CampaignStatus.AWAITING_REVIEW
 
     db_session.expire_all()
-    db_session.get(Campaign, campaign.id).drafts_approved_at = now()
+    db_session.get(EmailSequence, sequence.id).status = SequenceStatus.APPROVED
     db_session.commit()
     assert client.delete(f"/campaigns/{campaign.id}/attachments/{attachment_id}").status_code == 204
     assert not _signed_off(db_session, campaign)
@@ -364,12 +382,21 @@ def prepare_email_for_follow_up_has_no_files(db_session: Session, follow_up) -> 
         return True  # no first email was sent in this fixture, so there is no thread yet
 
 
-def test_start_and_resume_need_the_admin_sign_off(db_session: Session, app: FastAPI) -> None:
-    """After a file change a campaign cannot start or resume until the sign-off is back."""
+def test_start_and_resume_need_an_approved_lead(db_session: Session, app: FastAPI) -> None:
+    """After a file change no lead is approved, so start and resume are refused (T-224)."""
     owner = make_user(db_session)
     campaign, _mailbox, _rows = make_planned_messages(db_session, owner=owner)
     campaign.status = CampaignStatus.APPROVED
-    campaign.drafts_approved_at = None
+    # The file change took every approval away: the leads are Ready again.
+    db_session.execute(
+        update(EmailSequence)
+        .where(
+            EmailSequence.campaign_lead_id.in_(
+                select(CampaignLead.id).where(CampaignLead.campaign_id == campaign.id)
+            )
+        )
+        .values(status=SequenceStatus.READY)
+    )
     db_session.commit()
 
     with pytest.raises(control.DraftsNotApprovedError):

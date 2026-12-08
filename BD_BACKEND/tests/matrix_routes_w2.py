@@ -11,8 +11,11 @@ W2_EXPECTED_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/campaigns"): "create_campaign",
     ("POST", "/campaigns/{campaign_id}/submit"): "create_campaign",
     ("POST", "/campaigns/{campaign_id}/retry"): "create_campaign",  # M4-B3
-    ("POST", "/campaigns/{campaign_id}/approve-ready"): "approve_draft",
-    ("POST", "/campaigns/{campaign_id}/approve-drafts"): "approve_draft",  # admin sign-off (T-211)
+    # T-222: the owning rep requests, the admin approves or sends back; approve-ready is gone.
+    # Per-lead approval (T-224): the rep requests, the admin approves or sends back one lead.
+    ("POST", "/campaigns/sequences/{sequence_id}/request-approval"): "request_campaign_approval",
+    ("POST", "/sequences/{sequence_id}/approve"): "approve_draft",
+    ("POST", "/sequences/{sequence_id}/send-back"): "reject_drafts",
     # T-218: files sent with the first email; view for all roles, change for reps and admins.
     ("GET", "/campaigns/{campaign_id}/attachments"): "view_campaigns",
     ("POST", "/campaigns/{campaign_id}/attachments"): "manage_campaign_attachments",
@@ -24,15 +27,12 @@ W2_EXPECTED_ROUTES: dict[tuple[str, str], str] = {
     ("GET", "/campaigns/{campaign_id}"): "view_campaigns",
     ("GET", "/campaigns/{campaign_id}/leads"): "view_campaigns",  # M4-B3
     # M4-B4: reading is for every role (a rep sees own, others read-only); editing and
-    # regenerating need edit_draft, the approval actions approve_draft (reps and admins; the
-    # service keeps approving owner-only).
+    # regenerating and rejecting a sequence need edit_draft (the service keeps rejecting
+    # owner-only); approving moved to the campaign (T-222), so no sequence approve route is left.
     ("GET", "/sequences"): "view_campaigns",
     ("GET", "/sequences/{sequence_id}"): "view_campaigns",
     ("PATCH", "/sequences/{sequence_id}/emails/{step}"): "edit_draft",
     ("POST", "/sequences/{sequence_id}/emails/{step}/ai-assist"): "edit_draft",
     ("POST", "/sequences/{sequence_id}/regenerate"): "edit_draft",
-    ("POST", "/sequences/{sequence_id}/approve"): "approve_draft",
-    ("POST", "/sequences/{sequence_id}/reject"): "approve_draft",
-    ("POST", "/sequences/{sequence_id}/undo-approval"): "approve_draft",
-    ("POST", "/sequences/bulk-approve"): "approve_draft",
+    ("POST", "/sequences/{sequence_id}/reject"): "edit_draft",
 }

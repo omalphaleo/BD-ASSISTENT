@@ -15,12 +15,8 @@ from fastapi import APIRouter, Depends, Query, Request, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
-from app.campaigns import review, services
+from app.campaigns import services
 from app.campaigns.attachments_api import router as attachments_router
-from app.campaigns.review_api import Approver, Engine
-from app.campaigns.review import DraftsNotSignedOffError, SignOffNotPossibleError
-from app.campaigns.review_api import NOT_SIGNED_OFF
-from app.campaigns.review_schemas import ApproveReadyResponse
 from app.campaigns.schemas import (
     CampaignCreate,
     CampaignLeadListResponse,
@@ -58,7 +54,6 @@ NO_SELECTED_LEADS = "None of the selected leads were found"
 INVALID_TARGET_DATE = "The target date cannot be in the past"
 NOT_A_DRAFT = "The campaign was already submitted"
 NO_ELIGIBLE_LEADS = "The campaign has no eligible leads"
-NOT_AWAITING_REVIEW = "The campaign is not awaiting review"
 NOT_GENERATING = "The campaign is not generating, so there is nothing to retry"
 DEFAULT_PAGE_SIZE = 50
 MAX_PAGE_SIZE = 200
@@ -150,48 +145,6 @@ def retry_campaign(campaign_id: uuid.UUID, author: Author, db: Db, queue: Queue)
         return _error(status.HTTP_404_NOT_FOUND, CAMPAIGN_NOT_FOUND)
     except CampaignNotGeneratingError:
         return _error(status.HTTP_409_CONFLICT, NOT_GENERATING)
-
-
-@router.post(
-    "/{campaign_id}/approve-ready",
-    response_model=ApproveReadyResponse,
-    responses={
-        403: {"description": "Not the campaign's owner (a manager or admin is read-only)."},
-        404: {"description": "No such campaign, or another rep's."},
-    },
-)
-def approve_ready(
-    campaign_id: uuid.UUID, request: Request, approver: Approver, db: Db, engine: Engine
-) -> Any:
-    """Approve all Ready sequences of the campaign; rejected and other ones are left as they are."""
-    try:
-        return review.approve_ready_in_campaign(
-            db, approver, campaign_id, engine, ip_address=_client_ip(request)
-        )
-    except CampaignNotFoundError:
-        return _error(status.HTTP_404_NOT_FOUND, CAMPAIGN_NOT_FOUND)
-    except DraftsNotSignedOffError:
-        return _error(status.HTTP_409_CONFLICT, NOT_SIGNED_OFF)
-
-
-@router.post(
-    "/{campaign_id}/approve-drafts",
-    response_model=CampaignResponse,
-    responses={
-        403: {"description": "Only an admin may sign off the drafts."},
-        404: {"description": "No such campaign."},
-        409: {"description": "The campaign is not awaiting review."},
-    },
-)
-def approve_drafts(campaign_id: uuid.UUID, request: Request, approver: Approver, db: Db) -> Any:
-    """Admin sign-off of the drafts; the rep's approve actions work only after it (T-211)."""
-    try:
-        review.approve_drafts(db, approver, campaign_id, ip_address=_client_ip(request))
-        return services.get_campaign(db, approver, campaign_id)
-    except CampaignNotFoundError:
-        return _error(status.HTTP_404_NOT_FOUND, CAMPAIGN_NOT_FOUND)
-    except SignOffNotPossibleError:
-        return _error(status.HTTP_409_CONFLICT, NOT_AWAITING_REVIEW)
 
 
 @router.get("", response_model=CampaignListResponse)

@@ -97,7 +97,7 @@ export default function NotificationBell() {
         aria-haspopup="true"
         onClick={toggle}
       >
-        <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true">
+        <svg viewBox="0 0 16 16" width="24" height="24" aria-hidden="true">
           <path
             d="M8 2a4 4 0 0 0-4 4v2.5L2.5 11h11L12 8.5V6a4 4 0 0 0-4-4zM6.5 13a1.5 1.5 0 0 0 3 0"
             fill="none"

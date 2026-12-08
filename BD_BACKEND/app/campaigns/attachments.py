@@ -34,7 +34,7 @@ from app.campaigns.models import (
     CampaignStatus,
 )
 from app.campaigns.services import CampaignNotFoundError, can_view_campaign
-from app.campaigns.signoff import clear_signoff
+from app.campaigns.signoff import clear_campaign_approvals
 from app.config import get_settings
 from app.core.models import User, UserRole
 from app.core.permissions import PermissionDeniedError, is_owner
@@ -232,7 +232,7 @@ def add_attachment(
     _write_file(storage_key, content)
     try:
         db.add(attachment)
-        clear_signoff(db, campaign, actor, ip_address)
+        clear_campaign_approvals(db, campaign, actor, ip_address)
         db.flush()
         record(
             db,
@@ -288,7 +288,7 @@ def remove_attachment(
         "sha256": attachment.sha256,
     }
     db.delete(attachment)
-    clear_signoff(db, campaign, actor, ip_address)
+    clear_campaign_approvals(db, campaign, actor, ip_address)
     record(
         db,
         action=AuditAction.CAMPAIGN_ATTACHMENT_REMOVED,

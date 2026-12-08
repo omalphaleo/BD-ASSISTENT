@@ -12,17 +12,14 @@ import "@/lib/api-client";
 export {
   approveSequenceSequencesSequenceIdApprovePost,
   assistEmailSequencesSequenceIdEmailsStepAiAssistPost,
-  bulkApproveSequencesBulkApprovePost,
   editEmailSequencesSequenceIdEmailsStepPatch,
   getSequenceSequencesSequenceIdGet,
   listSequencesSequencesGet,
   regenerateSequenceSequencesSequenceIdRegeneratePost,
   rejectSequenceSequencesSequenceIdRejectPost,
-  undoApprovalSequencesSequenceIdUndoApprovalPost,
+  sendBackSequenceSequencesSequenceIdSendBackPost,
 } from "@/lib/api/sdk.gen";
 export type {
-  BulkApproveResponse,
-  BulkSkipReason,
   CheckResultResponse,
   CheckStatus,
   DraftValidationStatus,

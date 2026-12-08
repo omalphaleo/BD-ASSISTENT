@@ -56,7 +56,7 @@ export function buildTiles(data: DashboardResponse): Tile[] {
     },
     {
       key: "leads_awaiting_review",
-      label: "Leads awaiting review",
+      label: "Leads to review",
       value: data.leads_awaiting_review,
       hint: `${data.leads_needing_attention} of them need attention and must be opened one by one.`,
       href: "/review",

@@ -79,6 +79,10 @@ class AuditAction(StrEnum):
     CAMPAIGN_ATTACHMENT_REMOVED = "campaign.attachment_removed"  # T-218
     CAMPAIGN_DRAFTS_APPROVED = "campaign.drafts_approved"  # admin sign-off (T-211)
     CAMPAIGN_DRAFTS_SIGNOFF_CLEARED = "campaign.drafts_signoff_cleared"  # edit or regenerate
+    # Per-lead approval (T-224): one event per lead, object_type "email_sequence".
+    SEQUENCE_APPROVAL_REQUESTED = "sequence.approval_requested"  # rep asks the admin
+    SEQUENCE_CHANGES_REQUESTED = "sequence.changes_requested"  # admin sends the lead back
+    SEQUENCE_APPROVAL_CLEARED = "sequence.approval_cleared"  # an edit took the approval away
     # M5 (m5.md section 7; added once in M5-A0). Ids, counts, kinds and versions only: never
     # recipient addresses or email text. Per-message sends are not audited (send_attempts,
     # outbox_messages and touches are their record).

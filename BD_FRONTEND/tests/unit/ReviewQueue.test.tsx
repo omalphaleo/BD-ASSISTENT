@@ -1,12 +1,12 @@
 /**
  * Component tests for the review queue (task M4-B5).
  *
- * Needed so the grouping, the rule that only clean Ready rows can be ticked, the "see the list
- * first" confirmation before a bulk approval, the display of what the server left out and the
- * read-only view for managers cannot regress unnoticed. The generated client and the signed-in
+ * Needed so the grouping by campaign, the status pills, the links to each sequence and to the
+ * campaign page (where approval is requested per lead, T-224) and the absence of any bulk approval cannot
+ * regress unnoticed. The generated client and the signed-in
  * user are faked, so no request is sent; every row is synthetic.
  */
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -14,15 +14,11 @@ import ReviewQueue from "@/components/review/ReviewQueue";
 
 const mocks = vi.hoisted(() => ({
   list: vi.fn(),
-  bulk: vi.fn(),
-  role: { current: "rep" },
 }));
 
 vi.mock("@/lib/review/api", () => ({
   listSequencesSequencesGet: mocks.list,
-  bulkApproveSequencesBulkApprovePost: mocks.bulk,
 }));
-vi.mock("@/lib/auth-context", () => ({ useCurrentUser: () => ({ role: mocks.role.current }) }));
 
 function row(id: string, name: string, overrides: Record<string, unknown> = {}) {
   return {
@@ -35,7 +31,9 @@ function row(id: string, name: string, overrides: Record<string, unknown> = {}) 
     company_name: `${name} Corp`,
     warning_count: 0,
     failure_count: 0,
-    drafts_approved: true,
+    approval_state: "not_requested",
+    approval_feedback: null,
+    owner_id: "u1",
     updated_at: "2026-11-30T10:00:00Z",
     ...overrides,
   };
@@ -51,7 +49,6 @@ const ROWS = [
 describe("ReviewQueue", () => {
   beforeEach(() => {
     Object.values(mocks).forEach((mock) => "mockReset" in mock && mock.mockReset());
-    mocks.role.current = "rep";
     mocks.list.mockResolvedValue({ data: { items: ROWS, total: ROWS.length } });
   });
 
@@ -148,34 +145,21 @@ describe("ReviewQueue", () => {
       expect(within(beta).getByRole("heading", { name: "Ready (1)" })).toBeInTheDocument();
       expect(within(beta).getByRole("heading", { name: "Approved (1)" })).toBeInTheDocument();
       expect(within(beta).getByRole("heading", { name: "Cancelled (1)" })).toBeInTheDocument();
-      // Every table has the same fixed column set (Select, Lead, Company, Checks, Open).
+      // Every table has the same fixed column set (Lead, Company, Checks, Open).
       const tables = beta.querySelectorAll("table.review-table");
       expect(tables).toHaveLength(3);
       const columns = [...tables].map((t) => [...t.querySelectorAll("col")].map((c) => c.className));
-      expect(columns[0]).toHaveLength(5);
+      expect(columns[0]).toHaveLength(4);
       expect(columns[1]).toEqual(columns[0]);
       expect(columns[2]).toEqual(columns[0]);
-      expect(container.querySelectorAll("table.review-table thead th")).toHaveLength(5 * 4);
+      expect(container.querySelectorAll("table.review-table thead th")).toHaveLength(4 * 4);
     });
 
-    it("scopes Select all clean and Approve selected to one campaign", async () => {
-      mocks.bulk.mockResolvedValue({ data: { approved: ["a1"], skipped: [] } });
-      const user = userEvent.setup();
+    it("links every campaign card to its campaign page", async () => {
       render(<ReviewQueue />);
       const beta = await screen.findByRole("region", { name: "Campaign Beta push" });
 
-      await user.click(within(beta).getByRole("button", { name: "Select all 1 clean" }));
-      // Only Beta's row is ticked; Gamma's checkbox is untouched.
-      expect(screen.getByRole("checkbox", { name: "Select Ada Clean" })).toBeChecked();
-      expect(screen.getByRole("checkbox", { name: "Select Zoe Clean" })).not.toBeChecked();
-
-      await user.click(within(beta).getByRole("button", { name: "Approve selected (1)" }));
-      const confirm = screen.getByRole("group", { name: "Confirm bulk approval" });
-      expect(within(confirm).getByText(/Ada Clean/)).toBeInTheDocument();
-      expect(within(confirm).queryByText(/Zoe Clean/)).not.toBeInTheDocument();
-      await user.click(within(confirm).getByRole("button", { name: "Confirm approval" }));
-
-      await waitFor(() => expect(mocks.bulk).toHaveBeenCalledWith({ body: { sequence_ids: ["a1"] } }));
+      expect(within(beta).getByRole("link", { name: "Open campaign" })).toHaveAttribute("href", "/campaigns/c2");
     });
   });
 
@@ -186,73 +170,12 @@ describe("ReviewQueue", () => {
     expect(mocks.list).toHaveBeenCalledWith({ query: { campaign_id: "c1", limit: 200, offset: 0 } });
   });
 
-  it("offers a checkbox only on clean Ready rows", async () => {
-    render(<ReviewQueue />);
-    await screen.findByRole("heading", { name: "Ready (2)" });
-
-    expect(screen.getByRole("checkbox", { name: "Select Ada Clean" })).toBeInTheDocument();
-    expect(screen.queryByRole("checkbox", { name: "Select Bob Warned" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("checkbox", { name: "Select Cy Failed" })).not.toBeInTheDocument();
-  });
-
-  it("shows the list and asks for confirmation before approving, then reports what was left out", async () => {
-    mocks.bulk.mockResolvedValue({
-      data: { approved: ["s1"], skipped: [{ sequence_id: "s2", reason: "has_warnings_or_failures" }] },
-    });
-    const user = userEvent.setup();
-    render(<ReviewQueue />);
-    await user.click(await screen.findByRole("checkbox", { name: "Select Ada Clean" }));
-    await user.click(screen.getByRole("button", { name: "Approve selected (1)" }));
-
-    const confirm = screen.getByRole("group", { name: "Confirm bulk approval" });
-    expect(within(confirm).getByText(/Ada Clean/)).toBeInTheDocument();
-    expect(mocks.bulk).not.toHaveBeenCalled();
-
-    await user.click(within(confirm).getByRole("button", { name: "Confirm approval" }));
-
-    await waitFor(() => expect(mocks.bulk).toHaveBeenCalledWith({ body: { sequence_ids: ["s1"] } }));
-    expect(await screen.findByText(/Approved 1 sequence\./)).toBeInTheDocument();
-    expect(screen.getByText(/Bob Warned: Has a warning/)).toBeInTheDocument();
-  });
-
-  it("lets the rep cancel the confirmation without sending anything", async () => {
-    const user = userEvent.setup();
-    render(<ReviewQueue />);
-    await user.click(await screen.findByRole("button", { name: "Select all 1 clean" }));
-    await user.click(screen.getByRole("button", { name: "Approve selected (1)" }));
-    await user.click(screen.getByRole("button", { name: "Cancel" }));
-
-    expect(screen.queryByRole("group", { name: "Confirm bulk approval" })).not.toBeInTheDocument();
-    expect(mocks.bulk).not.toHaveBeenCalled();
-  });
-
-  it("shows the server's refusal when the bulk approval fails", async () => {
-    mocks.bulk.mockResolvedValue({ data: undefined, response: { status: 403 }, error: {} });
-    const user = userEvent.setup();
-    render(<ReviewQueue />);
-    await user.click(await screen.findByRole("checkbox", { name: "Select Ada Clean" }));
-    await user.click(screen.getByRole("button", { name: "Approve selected (1)" }));
-    await user.click(screen.getByRole("button", { name: "Confirm approval" }));
-
-    expect(await screen.findByRole("alert")).toHaveTextContent("rep or an admin");
-  });
-
-  it("is read-only for an admin too: no checkboxes and no bulk buttons", async () => {
-    mocks.role.current = "admin";
+  it("has no checkboxes and no approval buttons: the queue only lists and links", async () => {
     render(<ReviewQueue />);
     await screen.findByRole("heading", { name: "Ready (2)" });
 
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Approve selected/ })).not.toBeInTheDocument();
-  });
-
-  it("is read-only for a manager: no checkboxes and no bulk buttons", async () => {
-    mocks.role.current = "manager";
-    render(<ReviewQueue />);
-    await screen.findByRole("heading", { name: "Ready (2)" });
-
-    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Approve selected/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Approve|Select all/ })).not.toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: "Open" }).length).toBe(4);
   });
 

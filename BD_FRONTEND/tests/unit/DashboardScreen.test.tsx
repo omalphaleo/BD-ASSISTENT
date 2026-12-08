@@ -73,7 +73,7 @@ describe("Dashboard", () => {
       "href",
       "/outbox?status=failed",
     );
-    expect(screen.getByRole("link", { name: "Leads awaiting review" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Leads to review" })).toHaveAttribute(
       "href",
       "/review",
     );

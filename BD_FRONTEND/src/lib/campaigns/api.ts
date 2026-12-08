@@ -10,9 +10,6 @@
 import "@/lib/api-client";
 
 export {
-  approveDraftsCampaignsCampaignIdApproveDraftsPost,
-  approveReadyCampaignsCampaignIdApproveReadyPost,
-  bulkApproveSequencesBulkApprovePost,
   createCampaignCampaignsPost,
   downloadCampaignAttachmentCampaignsCampaignIdAttachmentsAttachmentIdDownloadGet,
   getCampaignCampaignsCampaignIdGet,
@@ -21,12 +18,12 @@ export {
   listCampaignsCampaignsGet,
   listSegmentsSegmentsGet,
   removeCampaignAttachmentCampaignsCampaignIdAttachmentsAttachmentIdDelete,
+  requestApprovalCampaignsSequencesSequenceIdRequestApprovalPost,
   retryCampaignCampaignsCampaignIdRetryPost,
   submitCampaignCampaignsCampaignIdSubmitPost,
   uploadCampaignAttachmentCampaignsCampaignIdAttachmentsPost,
 } from "@/lib/api/sdk.gen";
 export type {
-  ApproveReadyResponse,
   AttachmentListResponse,
   AttachmentResponse,
   CampaignCreate,

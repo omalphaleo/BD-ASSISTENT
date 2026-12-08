@@ -39,6 +39,7 @@ from app.campaigns.models import (
     ValidationResult,
     ValidatorCheck,
 )
+from app.campaigns.signoff import refresh_campaign_status
 from app.content.models import EmailStructureStep
 from app.core.models import User
 from app.leads.models import Company, Person
@@ -226,6 +227,8 @@ def finalize_campaign(session: Session, campaign_id: uuid.UUID) -> bool:
     if remaining:
         return False
     campaign.status = CampaignStatus.AWAITING_REVIEW
+    # A regenerated lead may sit beside approved or waiting ones (T-224): use their status.
+    refresh_campaign_status(session, campaign)
     return True
 
 
@@ -290,6 +293,7 @@ def run_draft(
 
     _store(session, sequence, attempt)
     sequence.status = SequenceStatus.NEEDS_ATTENTION if attempt.failed else SequenceStatus.READY
+    sequence.approval_requested_at = None  # new text: any earlier request no longer applies
     session.flush()
     finalize_campaign(session, campaign.id)
     session.commit()

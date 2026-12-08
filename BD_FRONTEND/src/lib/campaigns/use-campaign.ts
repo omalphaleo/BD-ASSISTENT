@@ -5,8 +5,8 @@
  *
  * Needed so the screen only says "show me this campaign" and gets the campaign, one page of its
  * leads, an error text and a reload function. While the server is still drafting (status
- * "generating") it asks again every few seconds, and stops as soon as the status changes or the
- * screen goes away. Calls the generated client through `lib/campaigns/api.ts`; holds no rule.
+ * "generating", or in review or waiting for approval so approval changes show up) it asks again every few seconds,
+ * and stops as soon as the status changes or the screen goes away. Calls the generated client through `lib/campaigns/api.ts`; holds no rule.
  */
 import { useCallback, useEffect, useState } from "react";
 
@@ -17,6 +17,7 @@ import {
   type CampaignResponse,
 } from "@/lib/campaigns/api";
 import {
+  APPROVAL_POLL_INTERVAL_MS,
   describeCampaignFailure,
   isDrafting,
   LEAD_PAGE_SIZE,
@@ -87,12 +88,22 @@ export function useCampaign(campaignId: string): CampaignView {
     };
   }, [campaignId, offset, reloadCount]);
 
-  const drafting = isDrafting(loaded?.campaign?.status);
+  const status = loaded?.campaign?.status;
+  const drafting = isDrafting(status);
+  // While a campaign is in review or waiting for approval the rep's and the admin's pages must
+  // show the same per-lead approval state (T-222, T-224): ask again every few seconds and when
+  // the tab gets focus back.
+  const awaitingReview = status === "awaiting_review" || status === "waiting_for_approval";
   useEffect(() => {
-    if (!drafting) return;
-    const timer = setInterval(() => setReloadCount((count) => count + 1), POLL_INTERVAL_MS);
-    return () => clearInterval(timer);
-  }, [drafting]);
+    if (!drafting && !awaitingReview) return;
+    const bump = () => setReloadCount((count) => count + 1);
+    const timer = setInterval(bump, drafting ? POLL_INTERVAL_MS : APPROVAL_POLL_INTERVAL_MS);
+    if (awaitingReview) window.addEventListener("focus", bump);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", bump);
+    };
+  }, [drafting, awaitingReview]);
 
   const reload = useCallback(() => setReloadCount((count) => count + 1), []);
   return {
