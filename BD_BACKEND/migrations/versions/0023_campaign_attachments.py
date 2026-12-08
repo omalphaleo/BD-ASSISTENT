@@ -68,9 +68,7 @@ def upgrade() -> None:
         sa.CheckConstraint("size_bytes > 0", name="ck_campaign_attachments_size_positive"),
         sa.UniqueConstraint("storage_key", name="uq_campaign_attachments_storage_key"),
     )
-    op.create_index(
-        "ix_campaign_attachments_campaign_id", "campaign_attachments", ["campaign_id"]
-    )
+    op.create_index("ix_campaign_attachments_campaign_id", "campaign_attachments", ["campaign_id"])
     op.add_column(
         "outbox_messages",
         sa.Column(

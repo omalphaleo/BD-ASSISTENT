@@ -12,6 +12,7 @@ export {
   approveChangesCampaignsCampaignIdApproveChangesPost,
   assistMessageCampaignsCampaignIdMessagesMessageIdAiAssistPost,
   editMessageSectionsCampaignsCampaignIdMessagesMessageIdSectionsPatch,
+  setMessageCheckIgnoredCampaignsCampaignIdMessagesMessageIdChecksCheckIgnorePut,
   inspectMessageCampaignsCampaignIdMessagesMessageIdInspectGet,
   editMessageCampaignsCampaignIdMessagesMessageIdPatch,
   getActivityCampaignsCampaignIdActivityGet,
@@ -19,6 +20,7 @@ export {
   getMonitorCampaignsCampaignIdMonitorGet,
   getQueueCampaignsCampaignIdQueueGet,
   pauseCampaignCampaignsCampaignIdPausePost,
+  removeLeadCampaignsCampaignIdMessagesMessageIdRemoveLeadPost,
   resumeCampaignCampaignsCampaignIdResumePost,
 } from "@/lib/api/sdk.gen";
 export type {
@@ -31,4 +33,5 @@ export type {
   QueueFilter,
   QueueResponse,
   QueueRow,
+  ValidatorCheck,
 } from "@/lib/api/types.gen";

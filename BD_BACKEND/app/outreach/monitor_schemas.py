@@ -132,6 +132,18 @@ class InspectResponse(BaseModel):
     company_name: str | None
     campaign_status: str
     steps: list[InspectStep]
+    # "Remove lead from campaign": shown to whoever may control the campaign. `can_remove` is
+    # true while every email is unsent; otherwise `remove_block_reason` says why it is disabled.
+    # Both are false/None for a viewer who may not control the campaign (the button is hidden).
+    can_remove: bool = False
+    remove_block_reason: str | None = None
+
+
+class RemoveLeadResponse(BaseModel):
+    """Outcome of removing a lead from a campaign."""
+
+    status: str
+    removed_messages: int
 
 
 class EditSectionsRequest(BaseModel):

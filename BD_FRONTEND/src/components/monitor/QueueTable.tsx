@@ -11,6 +11,7 @@ import { formatWhen } from "@/lib/outbox/outbox";
 import type { QueueFilter, QueueResponse } from "@/lib/monitor/api";
 import {
   displayStatuses,
+  nextCountdownIndex,
   queueCountdown,
   messageBadgeClass,
   messageStatusLabel,
@@ -40,6 +41,7 @@ export default function QueueTable({
 }: Props) {
   const total = queue?.total ?? 0;
   const statuses = displayStatuses(queue?.items ?? [], serverNowMs);
+  const countdownRow = nextCountdownIndex(queue?.items ?? [], statuses, serverNowMs);
   return (
     <section className="card campaign-table-card" aria-label="Job queue">
       <h2 className="campaign-card-title">Job queue</h2>
@@ -95,13 +97,12 @@ export default function QueueTable({
                     <span className={messageBadgeClass(statuses[index])}>
                       {messageStatusLabel(statuses[index])}
                     </span>
-                    {/* Live countdown for a queued email about to go; at zero it reads Sending. */}
+                    {/* Live countdown for the next email only; at zero it reads Sending. */}
                     {(() => {
-                      const seconds = queueCountdown(
-                        row,
-                        statuses[index],
-                        serverNowMs,
-                      );
+                      const seconds =
+                        index === countdownRow
+                          ? queueCountdown(row, statuses[index], serverNowMs)
+                          : null;
                       return seconds === null ? null : (
                         <span className="monitor-muted">
                           {" "}

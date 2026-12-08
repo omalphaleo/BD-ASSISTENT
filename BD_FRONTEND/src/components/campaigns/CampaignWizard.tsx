@@ -12,6 +12,8 @@
  * came from "Add to campaign" on the Leads page, step 1 shows that selection (lib/campaigns/
  * handoff) instead of the segment list. The request names exactly one lead source: the ticked
  * ids when rows were ticked, the filters for "select all matching", or the saved segment.
+ * A rep may hold several connected mailboxes: step 1 lists their own and, once the draft exists,
+ * assigns the chosen one to it (required when there are two or more).
  */
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
@@ -19,9 +21,12 @@ import { useEffect, useState, type FormEvent } from "react";
 import CampaignSummary from "@/components/campaigns/CampaignSummary";
 import SegmentPicker from "@/components/campaigns/SegmentPicker";
 import {
+  assignCampaignMailboxCampaignsCampaignIdMailboxPut,
   createCampaignCampaignsPost,
+  listOwnMailboxesSendingOwnMailboxesGet,
   submitCampaignCampaignsCampaignIdSubmitPost,
   type CampaignResponse,
+  type OwnMailboxResponse,
 } from "@/lib/campaigns/api";
 import {
   describeCampaignFailure,
@@ -51,8 +56,36 @@ export default function CampaignWizard() {
     setHandoff(readHandoff());
   }, []);
 
+  // The rep's own connected mailboxes (one rep may hold several) and the one chosen to send.
+  const [ownMailboxes, setOwnMailboxes] = useState<OwnMailboxResponse[] | null>(null);
+  const [mailboxId, setMailboxId] = useState("");
+  useEffect(() => {
+    let cancelled = false;
+    listOwnMailboxesSendingOwnMailboxesGet()
+      .then((result) => {
+        if (cancelled) return;
+        const items = result.data?.items ?? [];
+        setOwnMailboxes(items);
+        // A single mailbox is the obvious sender; with several the rep must choose explicitly.
+        if (items.length === 1) setMailboxId(items[0].id);
+      })
+      .catch(() => {
+        if (!cancelled) setOwnMailboxes([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  // With two or more mailboxes the server cannot guess the sender, so a choice is required.
+  const needsMailboxChoice = (ownMailboxes?.length ?? 0) > 1 && mailboxId === "";
+
   const dateError = targetDateError(targetDate);
-  const canCreate = isValidName(name) && (handoff !== null || segmentId !== "") && dateError === null && !busy;
+  const canCreate =
+    isValidName(name) &&
+    (handoff !== null || segmentId !== "") &&
+    dateError === null &&
+    !needsMailboxChoice &&
+    !busy;
 
   /** The one lead source of the request (the server refuses a request that names two). */
   function leadSource() {
@@ -60,6 +93,28 @@ export default function CampaignWizard() {
     return handoff.personIds === null
       ? { filters: handoff.filters }
       : { person_ids: handoff.personIds };
+  }
+
+  /**
+   * Assigns the chosen mailbox to the new draft. The draft already exists, so a refusal keeps
+   * it (it appears in the list) and tells the rep the mailbox was not set; the server decides
+   * whether the mailbox is theirs and active.
+   */
+  async function withChosenMailbox(created: CampaignResponse): Promise<CampaignResponse> {
+    if (mailboxId === "") return created;
+    try {
+      const result = await assignCampaignMailboxCampaignsCampaignIdMailboxPut({
+        path: { campaign_id: created.id },
+        body: { mailbox_id: mailboxId },
+      });
+      if (result.data) return { ...created, mailbox_id: result.data.mailbox_id };
+      setError(
+        `The draft is saved, but the mailbox was not set. ${describeCampaignFailure(result.response?.status, result.error)}`,
+      );
+    } catch {
+      setError(`The draft is saved, but the mailbox was not set. ${describeCampaignFailure(undefined)}`);
+    }
+    return created;
   }
 
   async function createDraft(event: FormEvent) {
@@ -76,7 +131,7 @@ export default function CampaignWizard() {
       });
       if (result.data) {
         clearHandoff(); // the draft now holds the leads; a reload must not reuse the selection
-        setDraft(result.data);
+        setDraft(await withChosenMailbox(result.data));
       } else setError(describeCampaignFailure(result.response?.status, result.error));
     } catch {
       setError(describeCampaignFailure(undefined));
@@ -111,7 +166,10 @@ export default function CampaignWizard() {
           to start writing the emails. Nothing is sent until you have reviewed and approved the
           drafts.
         </p>
-        <CampaignSummary campaign={draft} />
+        <CampaignSummary
+          campaign={draft}
+          mailboxLabel={ownMailboxes?.find((m) => m.id === draft.mailbox_id)?.address}
+        />
         {error && (
           <p className="notice notice-error" role="alert">
             {error}
@@ -173,6 +231,25 @@ export default function CampaignWizard() {
           </div>
         ) : (
           <SegmentPicker value={segmentId} onChange={setSegmentId} />
+        )}
+        {ownMailboxes !== null && ownMailboxes.length === 0 && (
+          <p className="notice notice-info" role="status">
+            You have no connected mailbox yet. You can still save a draft, but ask an admin to
+            connect one before the campaign can send.
+          </p>
+        )}
+        {ownMailboxes !== null && ownMailboxes.length > 0 && (
+          <label className="field">
+            <span>Send from mailbox</span>
+            <select value={mailboxId} onChange={(e) => setMailboxId(e.target.value)}>
+              {ownMailboxes.length > 1 && <option value="">Choose a mailbox</option>}
+              {ownMailboxes.map((mailbox) => (
+                <option key={mailbox.id} value={mailbox.id}>
+                  {mailbox.display_name ? `${mailbox.display_name} (${mailbox.address})` : mailbox.address}
+                </option>
+              ))}
+            </select>
+          </label>
         )}
         <label className="field">
           <span>Target date (optional, {PLANNED_NOTE})</span>

@@ -12,27 +12,45 @@ locks the campaign row, and audits ids and field names only, never email text.
 import uuid
 from dataclasses import dataclass
 
-from sqlalchemy import select
+from sqlalchemy import delete, exists, select
 from sqlalchemy.orm import Session
 
 from app.audit.services import AuditAction, record
 from app.campaigns import review
 from app.campaigns.drafting import STEPS
-from app.campaigns.models import Campaign, CampaignStatus, EmailDraft
+from app.campaigns.models import (
+    Campaign,
+    CampaignLead,
+    CampaignStatus,
+    EmailDraft,
+    EmailSequence,
+    ValidatorCheck,
+)
 from app.campaigns.review_schemas import EmailAiAssistRequest, EmailAiAssistResponse
 from app.campaigns.services import CampaignNotFoundError
 from app.campaigns.wiring import DraftingEngine
 from app.core.clock import now
 from app.core.models import User
 from app.core.permissions import Permission, PermissionDeniedError, has_permission
-from app.outreach.campaign_control import CampaignStateError, load_owned_campaign
+from app.outreach.campaign_control import CampaignStateError, load_controllable_campaign
 from app.outreach.models import OutreachMessage, OutreachMessageStatus
+from app.outreach.sending import OPEN_STATUSES
 
 EDITABLE_CAMPAIGN_STATUSES = (CampaignStatus.PAUSED, CampaignStatus.PENDING_ADMIN_APPROVAL)
+# A lead can only be removed while the campaign is paused (T-342): nothing is being sent then,
+# so no email can be claimed between the check and the delete.
+LEAD_REMOVABLE_CAMPAIGN_STATUSES = (CampaignStatus.PAUSED,)
+# An email in one of these states has reached, or is reaching, the recipient: the lead can no
+# longer be taken out because the contact (and its cooling-off) already happened.
+DISPATCHED_STATUSES = (OutreachMessageStatus.SENDING, OutreachMessageStatus.SENT)
 
 
 class MessageNotFoundError(Exception):
     """No such queue message in this campaign."""
+
+
+class LeadAlreadyContactedError(Exception):
+    """An email of this lead was already sent (or is being sent), so it cannot be removed."""
 
 
 class MessageNotEditableError(Exception):
@@ -50,16 +68,16 @@ class EditResult:
 def _load_editable_message(
     db: Session, actor: User, campaign_id: uuid.UUID, message_id: uuid.UUID
 ) -> tuple[Campaign, OutreachMessage, EmailDraft]:
-    """The owner's paused campaign, one of its held messages and that message's draft (locked).
+    """The paused campaign (owner or admin), one of its held messages and its draft (locked).
 
     Raises:
-        PermissionDeniedError: not a rep (managers and admins are read-only).
-        CampaignNotFoundError: no such campaign, or it is another rep's.
+        PermissionDeniedError: a manager (read-only).
+        CampaignNotFoundError: no such campaign, or it is another rep's and the actor is no admin.
         CampaignStateError: the campaign is not paused (or already waiting for approval).
         MessageNotFoundError: the message is not in this campaign.
         MessageNotEditableError: the message is not held (sent, sending, failed or cancelled).
     """
-    campaign = load_owned_campaign(db, actor, campaign_id)
+    campaign = load_controllable_campaign(db, actor, campaign_id)
     if campaign.status not in EDITABLE_CAMPAIGN_STATUSES:
         raise CampaignStateError
     message = db.get(OutreachMessage, message_id, with_for_update=True)
@@ -89,8 +107,8 @@ def edit_unsent_sections(
     side effects.
 
     Raises:
-        PermissionDeniedError: not a rep (managers and admins are read-only).
-        CampaignNotFoundError: no such campaign, or it is another rep's.
+        PermissionDeniedError: a manager (read-only).
+        CampaignNotFoundError: no such campaign, or it is another rep's and the actor is no admin.
         CampaignStateError: the campaign is not paused (or already waiting for approval).
         MessageNotFoundError: the message is not in this campaign.
         MessageNotEditableError: the message is not held.
@@ -124,6 +142,45 @@ def edit_unsent_sections(
     return campaign.status
 
 
+def set_unsent_check_ignored(
+    db: Session,
+    actor: User,
+    campaign_id: uuid.UUID,
+    message_id: uuid.UUID,
+    check: ValidatorCheck,
+    ignored: bool,
+    *,
+    ip_address: str | None = None,
+) -> None:
+    """Ignore or restore one check of a held email from the monitor's Inspect window (T-352).
+
+    Same rule as Draft Review (review.set_unsent_check_ignored): checks 1 and 9 and passing checks
+    cannot be ignored. The text does not change, so the campaign needs no new admin approval.
+
+    Raises:
+        PermissionDeniedError: a manager (read-only).
+        CampaignNotFoundError: no such campaign, or it is another rep's and the actor is no admin.
+        CampaignStateError: the campaign is not paused (or already waiting for approval).
+        MessageNotFoundError: the message is not in this campaign.
+        MessageNotEditableError: the message is not held.
+        review.CheckNotIgnorableError: a hard-blocking or passing check.
+    """
+    _, _, draft = _load_editable_message(db, actor, campaign_id, message_id)
+    try:
+        review.set_unsent_check_ignored(
+            db,
+            actor,
+            draft.sequence_id,
+            STEPS.index(draft.step) + 1,
+            check,
+            ignored,
+            ip_address=ip_address,
+        )
+    except review.SequenceNotFoundError as error:
+        raise MessageNotFoundError from error
+    db.commit()
+
+
 def assist_unsent_message(
     db: Session,
     actor: User,
@@ -135,7 +192,7 @@ def assist_unsent_message(
     """AI suggestions for a held email's sections; nothing is saved and the campaign is unchanged.
 
     Raises:
-        PermissionDeniedError: not a rep.
+        PermissionDeniedError: a manager (read-only).
         CampaignNotFoundError: no such campaign, or it is another rep's.
         CampaignStateError: the campaign is not paused (or already waiting for approval).
         MessageNotFoundError: the message is not in this campaign.
@@ -166,8 +223,8 @@ def edit_unsent_message(
     An edit that changes nothing is accepted without side effects (no status change, no audit).
 
     Raises:
-        PermissionDeniedError: not a rep (managers and admins are read-only).
-        CampaignNotFoundError: no such campaign, or it is another rep's.
+        PermissionDeniedError: a manager (read-only).
+        CampaignNotFoundError: no such campaign, or it is another rep's and the actor is no admin.
         CampaignStateError: the campaign is not paused (or already waiting for approval).
         MessageNotFoundError: the message is not in this campaign.
         MessageNotEditableError: the message is not held.
@@ -205,6 +262,101 @@ def edit_unsent_message(
     )
     db.commit()
     return EditResult(status=campaign.status, changed_fields=changed)
+
+
+@dataclass(frozen=True, slots=True)
+class RemoveLeadResult:
+    """Outcome of removing a lead: the campaign's status and how many queued emails went."""
+
+    status: CampaignStatus
+    removed_messages: int
+
+
+def remove_lead(
+    db: Session,
+    actor: User,
+    campaign_id: uuid.UUID,
+    message_id: uuid.UUID,
+    *,
+    ip_address: str | None = None,
+) -> RemoveLeadResult:
+    """Take the lead of one queued email out of the campaign, with all its unsent emails.
+
+    One transaction: the campaign row and every queue row of the lead are locked first, so the
+    scheduler cannot claim an email between the check and the delete. Deleting the
+    `campaign_leads` row cascades (database foreign keys) to the lead's sequence, drafts,
+    validation results, all queue rows (First email, Follow-up 1, Follow-up 2), send attempts and
+    outbox copies, so no pending job is left behind. The Selected, Eligible and Queued counts are
+    computed from those tables, so they drop by themselves.
+
+    Cooling-off needs no reset: `people.last_contacted_at` and the outbound touch are written
+    only when an email is really sent (`sending.finalize_sent`), and removal is refused once any
+    email was sent, so this campaign never changed the lead's cooling-off. Earlier campaigns'
+    touches are untouched, which is exactly "restore the previous state".
+
+    Removal needs no admin approval (unlike an edit): it can only reduce what is sent. If it
+    leaves a paused campaign with nothing to send, the campaign completes. Only a paused campaign
+    allows it (T-342).
+
+    Raises:
+        PermissionDeniedError: a manager (read-only).
+        CampaignNotFoundError: no such campaign, or it is another rep's and the actor is no admin.
+        CampaignStateError: the campaign is not paused.
+        MessageNotFoundError: the message is not in this campaign.
+        LeadAlreadyContactedError: an email of the lead was sent or is being sent.
+    """
+    campaign = load_controllable_campaign(db, actor, campaign_id)
+    if campaign.status not in LEAD_REMOVABLE_CAMPAIGN_STATUSES:
+        raise CampaignStateError
+    opened = db.execute(
+        select(EmailSequence.id, EmailSequence.campaign_lead_id, CampaignLead.person_id)
+        .join(EmailDraft, EmailDraft.sequence_id == EmailSequence.id)
+        .join(OutreachMessage, OutreachMessage.draft_id == EmailDraft.id)
+        .join(CampaignLead, CampaignLead.id == EmailSequence.campaign_lead_id)
+        .where(OutreachMessage.id == message_id, OutreachMessage.campaign_id == campaign.id)
+    ).first()
+    if opened is None:
+        raise MessageNotFoundError
+    sequence_id, campaign_lead_id, person_id = opened
+    # Lock every queue row of the lead; a row the scheduler claimed first shows as `sending`.
+    messages = list(
+        db.scalars(
+            select(OutreachMessage)
+            .join(EmailDraft, EmailDraft.id == OutreachMessage.draft_id)
+            .where(
+                EmailDraft.sequence_id == sequence_id, OutreachMessage.campaign_id == campaign.id
+            )
+            .with_for_update()
+        )
+    )
+    if any(message.status in DISPATCHED_STATUSES for message in messages):
+        raise LeadAlreadyContactedError
+    db.execute(delete(CampaignLead).where(CampaignLead.id == campaign_lead_id))
+    db.expire_all()  # the cascade removed rows the session still holds
+    record(
+        db,
+        action=AuditAction.CAMPAIGN_LEAD_REMOVED,
+        actor_user_id=actor.id,
+        object_type="campaign",
+        object_id=str(campaign.id),
+        summary={"person_id": str(person_id), "removed_messages": len(messages)},
+        ip_address=ip_address,
+    )
+    db.flush()
+    # Nothing left to send or resume: finish the campaign instead of leaving an empty pause that
+    # a resume would turn into a "running" campaign with no work.
+    still_open = db.scalar(
+        select(
+            exists().where(
+                OutreachMessage.campaign_id == campaign.id,
+                OutreachMessage.status.in_(OPEN_STATUSES),
+            )
+        )
+    )
+    if not still_open:
+        campaign.status = CampaignStatus.COMPLETED
+    db.commit()
+    return RemoveLeadResult(status=campaign.status, removed_messages=len(messages))
 
 
 def approve_changes(

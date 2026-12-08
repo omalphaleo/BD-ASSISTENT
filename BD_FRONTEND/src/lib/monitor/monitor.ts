@@ -139,6 +139,31 @@ export function queueCountdown(
   return seconds > 0 && seconds <= COUNTDOWN_WINDOW_SECONDS ? seconds : null;
 }
 
+/**
+ * The index of the one row that shows a countdown: the next email to go out, or -1 for none.
+ *
+ * The header already counts down to the next send; showing "sends in Ns" on every queued row
+ * within the window made later emails look as if they were starting too (T-343). Only the
+ * earliest row with a countdown shows it; the others show it once they become the next one.
+ */
+export function nextCountdownIndex(
+  rows: ReadonlyArray<StatusRow>,
+  shownStatuses: ReadonlyArray<string>,
+  serverNowMs: number,
+): number {
+  let next = -1;
+  let nextDue = Number.POSITIVE_INFINITY;
+  rows.forEach((row, index) => {
+    if (queueCountdown(row, shownStatuses[index], serverNowMs) === null) return;
+    const due = Date.parse(row.when as string); // a non-null countdown means `when` parsed
+    if (due < nextDue) {
+      next = index;
+      nextDue = due;
+    }
+  });
+  return next;
+}
+
 /** True when some row is being sent or about to be, so the screen should refresh faster. */
 export function hasSendingRows(
   rows: ReadonlyArray<StatusRow>,
@@ -200,6 +225,7 @@ const ACTIVITY_LABELS: Record<string, string> = {
   "campaign.paused": "Campaign paused",
   "campaign.resumed": "Campaign resumed",
   "campaign.message_edited": "Unsent email edited",
+  "campaign.lead_removed": "Lead removed from campaign",
   "campaign.changes_approved": "Changes approved by admin",
 };
 
@@ -268,6 +294,8 @@ export function describeMonitorFailure(
       return "Only the AI-written parts of an email can be edited.";
     case "message_not_editable":
       return "Only an unsent, paused email can be edited.";
+    case "lead_already_contacted":
+      return "An email to this lead was already sent, so the lead cannot be removed.";
     case "campaign_state":
       return "The campaign is not in a state that allows this. The page has been refreshed.";
     default:

@@ -30,9 +30,11 @@ W2_EXPECTED_ROUTES: dict[tuple[str, str], str] = {
     ("GET", "/sequences/{sequence_id}"): "view_campaigns",
     ("PATCH", "/sequences/{sequence_id}/emails/{step}"): "edit_draft",
     ("POST", "/sequences/{sequence_id}/emails/{step}/ai-assist"): "edit_draft",
+    ("PUT", "/sequences/{sequence_id}/emails/{step}/checks/{check}/ignore"): "edit_draft",
     ("POST", "/sequences/{sequence_id}/regenerate"): "edit_draft",
     ("POST", "/sequences/{sequence_id}/approve"): "approve_draft",
     ("POST", "/sequences/{sequence_id}/reject"): "approve_draft",
     ("POST", "/sequences/{sequence_id}/undo-approval"): "approve_draft",
+    ("POST", "/sequences/{sequence_id}/undo-rejection"): "approve_draft",
     ("POST", "/sequences/bulk-approve"): "approve_draft",
 }

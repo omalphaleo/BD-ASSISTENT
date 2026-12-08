@@ -16,7 +16,14 @@ import {
 } from "@/lib/campaigns/campaigns";
 
 /** Renders the counts, the exclusion breakdown and the read-only settings of a campaign. */
-export default function CampaignSummary({ campaign }: Readonly<{ campaign: CampaignResponse }>) {
+export default function CampaignSummary({
+  campaign,
+  mailboxLabel,
+}: Readonly<{
+  campaign: CampaignResponse;
+  /** Address of the chosen mailbox, when the caller knows it (the wizard does). */
+  mailboxLabel?: string;
+}>) {
   return (
     <section className="card campaign-detail-card" aria-label="Campaign details">
       <div className="campaign-card-head">
@@ -51,8 +58,8 @@ export default function CampaignSummary({ campaign }: Readonly<{ campaign: Campa
           <dt>Mailbox</dt>
           <dd>
             {campaign.mailbox_id
-              ? "Set by an admin for this campaign"
-              : "Your own mailbox (an admin may choose another one for a campaign)"}
+              ? (mailboxLabel ?? "A specific mailbox is set for this campaign")
+              : "Your own mailbox (used automatically when you have only one connected)"}
           </dd>
         </div>
         <div className="campaign-meta-item campaign-meta-item-wide">

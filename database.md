@@ -1020,7 +1020,7 @@ Added by migration 0008 (task A5). Tables only: the eligibility service, opt-out
 
 **Model Overview:** The outcome of one automatic check on one draft.
 
-**File Location:** `BD_BACKEND/app/campaigns/models.py` (class `ValidationResult`, table `validation_results`; migration 0010).
+**File Location:** `BD_BACKEND/app/campaigns/models.py` (class `ValidationResult`, table `validation_results`; migration 0010, `spans` added by 0027, `ignored_at` and `ignored_by_user_id` by 0028).
 
 **Purpose:** Shows the rep which of the nine checks passed, warned or failed (Q-CONTENT-09). One current row per check; a re-check after an edit updates it. Example: `length_limits`, `warning`, "Subject is 64 characters".
 
@@ -1031,6 +1031,9 @@ Added by migration 0008 (task A5). Tables only: the eligibility service, opt-out
 | `check_id` | Text, required, one of `required_sections`, `length_limits`, `no_placeholders`, `lead_identity`, `supported_claims`, `offerings_and_banned_phrases`, `no_links_or_attachments`, `formatting`, `opt_out_and_eligibility` | Which of the nine checks (CHECK, `ValidatorCheck`). |
 | `status` | Text, required, one of `passed`, `warning`, `failed` | Result (CHECK, `CheckStatus`). |
 | `message` | Text, required, default empty | Explanation of a warning or failure. |
+| `spans` | JSONB, required, default `[]` (migration 0027, T-343) | The exact text each finding flagged: a list of `{field, start, end, matched_text, severity}`. `field` is `subject` or `body`, `start`/`end` are character offsets into that text, `severity` is `hard_block` or `warning`. The review screen highlights these. Empty for a pass and for findings about the whole email (word count, eligibility). Example: `[{"field":"body","start":16,"end":25,"matched_text":"{fjkanda}","severity":"hard_block"}]`. |
+| `ignored_at` | DateTime (timezone), optional (migration 0028, T-347) | Set when a rep or admin chose to ignore this failed or warning check in Draft Review; empty otherwise. An ignored check no longer blocks approval. Only a failed or warning check other than `required_sections` and `opt_out_and_eligibility` can be ignored. Cleared when the draft is edited or regenerated. |
+| `ignored_by_user_id` | UUID, optional, foreign key to `users.id` (SET NULL) (migration 0028) | Who ignored it. |
 | `created_at` | DateTime (timezone), required | From `TimestampMixin`. |
 | `updated_at` | DateTime (timezone), required | From `TimestampMixin`. |
 

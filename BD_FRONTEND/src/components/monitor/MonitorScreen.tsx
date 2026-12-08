@@ -77,6 +77,14 @@ export default function MonitorScreen({
           campaignId={campaignId}
           messageId={openMessageId}
           onClose={() => setOpenMessageId(null)}
+          onRemoved={() => {
+            setOpenMessageId(null);
+            state.setNotice({
+              kind: "success",
+              text: "Lead removed from the campaign. Its unsent emails were deleted.",
+            });
+            void state.reload();
+          }}
           onSaved={() => {
             state.setNotice({
               kind: "success",

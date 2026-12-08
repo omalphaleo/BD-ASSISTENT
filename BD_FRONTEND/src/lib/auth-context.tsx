@@ -34,6 +34,11 @@ export function AuthProvider({
   return <AuthContext.Provider value={user}>{children}</AuthContext.Provider>;
 }
 
+/** The signed-in user, or null outside an AuthProvider (for display-only choices such as hiding a control). */
+export function useOptionalCurrentUser(): UserResponse | null {
+  return useContext(AuthContext);
+}
+
 /**
  * Returns the signed-in user.
  *

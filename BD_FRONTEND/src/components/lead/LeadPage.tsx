@@ -19,6 +19,7 @@ import {
   type ErasureResponse,
   type PersonRecordResponse,
 } from "@/lib/api-client";
+import { useOptionalCurrentUser } from "@/lib/auth-context";
 import { describeErasure, fullName, placeOf } from "@/lib/lead/record";
 import { formatDate } from "@/lib/optouts/optouts";
 import { describeReviewFailure } from "@/lib/quality/review";
@@ -36,6 +37,8 @@ type Loaded = Readonly<{ key: string; data: PersonRecordResponse | null; error: 
 
 /** Renders the lead, or a message when it does not exist or was just erased. */
 export default function LeadPage({ personId }: Props) {
+  // A rep sees who owns the lead but cannot assign it; the server refuses it too (T-353).
+  const role = useOptionalCurrentUser()?.role;
   const [reloadCount, setReloadCount] = useState(0);
   // Bumped when a flag changes: flags can block contact, so the eligibility panel must ask again.
   const [eligibilityReloads, setEligibilityReloads] = useState(0);
@@ -92,18 +95,20 @@ export default function LeadPage({ personId }: Props) {
   const place = placeOf(lead);
 
   return (
-    <div>
-      <h1>{fullName(lead)}</h1>
-      <p>
-        {[lead.title, lead.seniority, lead.department].filter(Boolean).join(" · ") || "No job details"}
-        {lead.company && (
-          <>
-            {" at "}
-            <Link href={`/companies/${lead.company.id}`}>{lead.company.name}</Link>
-          </>
-        )}
-      </p>
-
+    <div className="lead-page">
+      <header className="lead-page-header">
+        <h1>{fullName(lead)}</h1>
+        <p>
+          {[lead.title, lead.seniority, lead.department].filter(Boolean).join(" · ") ||
+            "No job details"}
+          {lead.company && (
+            <>
+              {" at "}
+              <Link href={`/companies/${lead.company.id}`}>{lead.company.name}</Link>
+            </>
+          )}
+        </p>
+      </header>
       {lead.opted_out_addresses.length > 0 && (
         <p className="notice notice-error" role="status">
           Opted out: {lead.opted_out_addresses.join(", ")} must never be contacted.
@@ -127,7 +132,8 @@ export default function LeadPage({ personId }: Props) {
           <dd>{lead.timezone ?? "—"}</dd>
           <dt>Source status</dt>
           <dd>{[lead.source_status, lead.source_stage].filter(Boolean).join(" / ") || "—"}</dd>
-          <dt>Lists</dt>
+          {/* "Lists" in the import file: the source lists (tags) the lead came from, D-074. */}
+          <dt title="The lists this lead was on in the file it was imported from">Source lists</dt>
           <dd>{lead.lists.length > 0 ? lead.lists.join(", ") : "—"}</dd>
           <dt>Added</dt>
           <dd>{formatDate(lead.created_at)}</dd>
@@ -160,6 +166,7 @@ export default function LeadPage({ personId }: Props) {
       </section>
 
       <AssignControl
+        readOnly={role === "rep"}
         personId={personId}
         ownerEmail={lead.owner_email}
         onAssigned={() => setReloadCount((count) => count + 1)}

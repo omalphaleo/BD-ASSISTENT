@@ -124,6 +124,9 @@ class CampaignLeadResponse(BaseModel):
     # screen mark a Ready lead that "Approve all" will skip because it needs a human look (D-091).
     warning_count: int = 0
     failure_count: int = 0
+    # Checks a reviewer ignored instead of fixing; the screen keeps such a lead flagged as needing
+    # attention even though it can be approved (T-347).
+    ignored_count: int = 0
 
 
 class CampaignLeadListResponse(BaseModel):

@@ -2273,6 +2273,10 @@ Refines D-085 and D-112.
 
 **D-114** (2026-12-03, T-241) — Any BD user (rep, manager, admin) can create, select, and save column mappings into source profiles from the import "Map the columns" step. Renaming, relabelling and deactivating a shared profile, and the industry and state manual mappings, stay admin-only. Supersedes the source-profile part of D-104.
 
+**D-115** (2026-12-07, T-338) — A rep may connect and use several mailboxes under one Rep ID. When creating a campaign the rep selects which of their own active mailboxes sends it (required when they have two or more; a single one is preselected). The admin still manages mailboxes and may deactivate one (D-002); a campaign's mailbox is fixed once it starts. Refines D-002 and D-013: the own-mailbox default now applies only when the rep has exactly one active mailbox.
+
+**D-116** (2026-12-07, T-341) — From the Inspect view, the owning rep or an admin may remove a lead, with a confirmation, only while the campaign is paused (T-342: the button is hidden otherwise) and only while no email to that lead has been sent or is being sent. Removal deletes the lead's campaign record and all its unsent emails (First email, Follow-up 1, Follow-up 2) in one transaction, so Selected, Eligible and Queued counts drop, and writes an audit event (who, which campaign, when). The lead's cooling-off is unchanged because only a real send sets it. No admin approval is needed.
+
 ---
 
 ## Open Questions & Assumptions

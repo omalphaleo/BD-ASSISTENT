@@ -30,7 +30,7 @@ from app.campaigns.drafting import (
     STEPS,
     build_lead_facts,
     build_rep_signature,
-    worst_status,
+    spans_as_json,
 )
 from app.campaigns.models import (
     Campaign,
@@ -58,13 +58,14 @@ from app.campaigns.review_schemas import (
     SequenceListResponse,
     SequenceSummary,
 )
-from app.campaigns.services import CampaignNotFoundError, can_view_campaign
+from app.campaigns.services import CampaignNotFoundError, can_view_campaign, ignored_check_counts
 from app.campaigns.signoff import clear_signoff
+from app.compliance.contracts import EligibilityReason
 from app.core.clock import now
 from app.core.models import User, UserRole
 from app.core.permissions import PermissionDeniedError, is_owner, require_owner
 from app.core.visibility import viewable_owner_ids
-from app.leads.models import Company, Person
+from app.leads.models import Company, Person, PersonEmail
 
 # Queues the draft job again with the rep's feedback (campaigns.tasks.queue_draft_sequences).
 RegenerateQueue = Callable[[Sequence[uuid.UUID], str | None], int]
@@ -74,6 +75,35 @@ REVIEWABLE = (SequenceStatus.READY, SequenceStatus.NEEDS_ATTENTION)
 # Sequences that still need a decision; the campaign is approved when none is left (D-090).
 UNDECIDED = (SequenceStatus.GENERATING, *REVIEWABLE)
 CHECK_ORDER = {check: index for index, check in enumerate(ValidatorCheck)}
+# Checks 1 and 9 can never be ignored: a draft missing its fixed parts, or a lead who opted out or
+# is no longer eligible, must not be sent (T-347, D-066, D-091).
+HARD_BLOCK_CHECKS = frozenset(
+    {ValidatorCheck.REQUIRED_SECTIONS, ValidatorCheck.OPT_OUT_AND_ELIGIBILITY}
+)
+
+
+def _can_ignore(check_id: ValidatorCheck, status: CheckStatus) -> bool:
+    """A failed or warning check other than the two hard-blocking ones may be ignored.
+
+    A warning never blocks approval, but ignoring it dismisses its highlight and keeps the lead
+    flagged, so reviewers see what was waved through.
+    """
+    return status is not CheckStatus.PASSED and check_id not in HARD_BLOCK_CHECKS
+
+
+def _draft_status_of(results: Sequence[ValidationResult]) -> DraftValidationStatus:
+    """The draft's status from its stored results; an ignored failure counts as a warning.
+
+    That keeps every existing gate (approve, bulk approve, status sync) correct without each one
+    knowing about ignores: only a failure nobody dismissed still reads as FAILED (T-347).
+    """
+    if any(r.status is CheckStatus.FAILED and r.ignored_at is None for r in results):
+        return DraftValidationStatus.FAILED
+    if any(r.status is not CheckStatus.PASSED for r in results):
+        return DraftValidationStatus.WARNING
+    return DraftValidationStatus.PASSED
+
+
 # Campaign states in which messages may exist in the send queue, so an approval cannot be undone.
 STARTED_CAMPAIGN_STATUSES = (
     CampaignStatus.RUNNING,
@@ -96,6 +126,14 @@ class SequenceNotReviewableError(Exception):
 
 class ApprovalBlockedError(Exception):
     """A check failed, so the sequence cannot be approved until it is fixed or regenerated."""
+
+
+class CheckNotIgnorableError(Exception):
+    """Ignore was asked for a hard-blocking check (1 or 9) or for a check that passed."""
+
+
+class NotRejectedError(Exception):
+    """Undo cancel was asked for a sequence that is not cancelled."""
 
 
 class NotApprovedError(Exception):
@@ -187,8 +225,30 @@ def _draft_for(db: Session, sequence: EmailSequence, step: int) -> EmailDraft:
 # --------------------------------------------------------------------------- views
 
 
-def _summary(ctx: _Context, drafts: Sequence[EmailDraft]) -> SequenceSummary:
-    """The queue row of a sequence, with its warning and failure counts."""
+def _recipient_email(db: Session, person_id: uuid.UUID) -> str | None:
+    """The lead's address shown on the review page: primary first, bounced ones last."""
+    return db.scalars(
+        select(PersonEmail.address)
+        .where(PersonEmail.person_id == person_id)
+        .order_by(PersonEmail.is_invalid, PersonEmail.is_primary.desc(), PersonEmail.created_at)
+        .limit(1)
+    ).first()
+
+
+def _summary(
+    ctx: _Context,
+    drafts: Sequence[EmailDraft],
+    lead_email: str | None = None,
+    ignored_count: int = 0,
+) -> SequenceSummary:
+    """The queue row of a sequence, with its warning and failure counts.
+
+    Args:
+        ctx: The sequence with its campaign, lead and owner.
+        drafts: The sequence's drafts, for the counts.
+        lead_email: The lead's address; only the detail view looks it up.
+        ignored_count: How many checks a reviewer ignored instead of fixing (T-347).
+    """
     statuses = [draft.validation_status for draft in drafts]
     return SequenceSummary(
         id=ctx.sequence.id,
@@ -196,7 +256,10 @@ def _summary(ctx: _Context, drafts: Sequence[EmailDraft]) -> SequenceSummary:
         campaign_name=ctx.campaign.name,
         status=ctx.sequence.status,
         lead_name=f"{ctx.person.first_name} {ctx.person.last_name or ''}".strip(),
+        lead_id=ctx.person.id,
         lead_title=ctx.person.title,
+        lead_email=lead_email,
+        ignored_count=ignored_count,
         company_name=ctx.company.name if ctx.company else None,
         warning_count=statuses.count(DraftValidationStatus.WARNING),
         failure_count=statuses.count(DraftValidationStatus.FAILED),
@@ -219,7 +282,16 @@ def _detail(db: Session, ctx: _Context) -> SequenceDetail:
             ai_sections={str(k): str(v) for k, v in dict(draft.ai_sections).items()},
             validation_status=draft.validation_status,
             checks=[
-                CheckResultResponse(check=r.check_id, status=r.status, message=r.message)
+                CheckResultResponse.model_validate(
+                    {
+                        "check": r.check_id,
+                        "status": r.status,
+                        "message": r.message,
+                        "spans": r.spans,
+                        "ignored": r.ignored_at is not None,
+                        "can_ignore": _can_ignore(r.check_id, r.status),
+                    }
+                )
                 for r in sorted(results, key=lambda r: CHECK_ORDER[r.check_id])
                 if r.draft_id == draft.id
             ],
@@ -229,7 +301,12 @@ def _detail(db: Session, ctx: _Context) -> SequenceDetail:
     ]
     guidance = ctx.sequence.guidance
     return SequenceDetail(
-        summary=_summary(ctx, drafts),
+        summary=_summary(
+            ctx,
+            drafts,
+            _recipient_email(db, ctx.person.id),
+            sum(1 for r in results if r.ignored_at is not None),
+        ),
         emails=emails,
         guidance=GuidanceResponse(
             voice_tone=guidance.get("voice_tone"),
@@ -295,10 +372,12 @@ def list_sequences(
         page_ids = [sequence.id for sequence, *_ in rows]
         for draft in db.scalars(select(EmailDraft).where(EmailDraft.sequence_id.in_(page_ids))):
             drafts_by_sequence.setdefault(draft.sequence_id, []).append(draft)
+    ignored_counts = ignored_check_counts(db, [sequence.id for sequence, *_ in rows])
     items = [
         _summary(
             _Context(sequence, campaign, person, company, actor),
             drafts_by_sequence.get(sequence.id, []),
+            ignored_count=ignored_counts.get(sequence.id, 0),
         )
         for sequence, campaign, person, company in rows
     ]
@@ -309,11 +388,18 @@ def list_sequences(
 
 
 def _validate_draft(
-    db: Session, engine: DraftingEngine, ctx: _Context, draft: EmailDraft
+    db: Session,
+    engine: DraftingEngine,
+    ctx: _Context,
+    draft: EmailDraft,
+    *,
+    keep_ignores: bool = False,
 ) -> DraftValidationStatus:
     """Run the nine checks on a stored draft and store the new results; return its status.
 
     The old results of the draft are replaced, so the screen never shows a stale check.
+    `keep_ignores` carries earlier Ignore decisions over to checks that still fail (the
+    approval re-check, T-347); after an edit it stays False because the text changed.
     """
     email = DraftedEmail(
         step=STEPS.index(draft.step) + 1,
@@ -321,13 +407,23 @@ def _validate_draft(
         ai_sections={str(k): str(v) for k, v in dict(draft.ai_sections).items()},
         body=draft.body or "",
     )
-    return _store_outcomes(db, engine, ctx, draft, email)
+    return _store_outcomes(db, engine, ctx, draft, email, keep_ignores=keep_ignores)
 
 
 def _store_outcomes(
-    db: Session, engine: DraftingEngine, ctx: _Context, draft: EmailDraft, email: DraftedEmail
+    db: Session,
+    engine: DraftingEngine,
+    ctx: _Context,
+    draft: EmailDraft,
+    email: DraftedEmail,
+    *,
+    keep_ignores: bool = False,
 ) -> DraftValidationStatus:
-    """Validate the email through the engine and replace the draft's stored results."""
+    """Validate the email through the engine and replace the draft's stored results.
+
+    With `keep_ignores`, a check that was ignored before and still fails stays ignored; a check
+    that now passes, or a hard-blocking one, never keeps the flag (T-347).
+    """
     allowed_ids = tuple(uuid.UUID(item) for item in (ctx.sequence.knowledge_item_ids or []))
     outcomes = engine.validate_email(
         db,
@@ -336,23 +432,50 @@ def _store_outcomes(
             lead=build_lead_facts(ctx.person, ctx.company),
             allowed_knowledge_item_ids=allowed_ids,
             person_id=ctx.person.id,
+            # The draft is already in this campaign, so its own contact must not trip
+            # cooling-off (D-082, same rule as follow-up sends; T-336).
+            ignored_eligibility_reasons=frozenset({EligibilityReason.COOLING_OFF}),
             # Only the first email carries the campaign's files (T-218).
             attachment_names=attachment_names_for_step(
                 db, ctx.campaign.id, STEPS.index(draft.step) + 1
             ),
         ),
     )
-    db.execute(delete(ValidationResult).where(ValidationResult.draft_id == draft.id))
-    db.add_all(
-        ValidationResult(
-            draft_id=draft.id,
-            check_id=ValidatorCheck(outcome.check.value),
-            status=CheckStatus(outcome.status.value),
-            message=outcome.message,
-        )
-        for outcome in outcomes
+    earlier_ignores = (
+        {
+            r.check_id: (r.ignored_at, r.ignored_by_user_id)
+            for r in db.scalars(
+                select(ValidationResult).where(
+                    ValidationResult.draft_id == draft.id, ValidationResult.ignored_at.is_not(None)
+                )
+            )
+        }
+        if keep_ignores
+        else {}
     )
-    draft.validation_status = worst_status(outcomes)
+    db.execute(delete(ValidationResult).where(ValidationResult.draft_id == draft.id))
+    stored = []
+    for outcome in outcomes:
+        check_id = ValidatorCheck(outcome.check.value)
+        status = CheckStatus(outcome.status.value)
+        ignored_at, ignored_by = (
+            earlier_ignores.get(check_id, (None, None))
+            if _can_ignore(check_id, status)
+            else (None, None)
+        )
+        stored.append(
+            ValidationResult(
+                draft_id=draft.id,
+                check_id=check_id,
+                status=status,
+                message=outcome.message,
+                spans=spans_as_json(outcome),
+                ignored_at=ignored_at,
+                ignored_by_user_id=ignored_by,
+            )
+        )
+    db.add_all(stored)
+    draft.validation_status = _draft_status_of(stored)
     return draft.validation_status
 
 
@@ -400,6 +523,16 @@ def _require_reviewable(ctx: _Context, actor: User, *, admin_may_edit: bool = Fa
         require_owner(actor, ctx.campaign.owner_id)
     if ctx.sequence.status not in REVIEWABLE:
         raise SequenceNotReviewableError
+
+
+def _require_owner_or_admin(actor: User, ctx: _Context) -> None:
+    """Monitor edits of a held email: the owner rep or any admin (T-337).
+
+    Raises:
+        PermissionDeniedError: a manager, or a rep who does not own the campaign.
+    """
+    if actor.role is not UserRole.ADMIN:
+        require_owner(actor, ctx.campaign.owner_id)
 
 
 def _require_signed_off(campaign: Campaign) -> None:
@@ -495,6 +628,106 @@ def edit_email(
     return _detail(db, ctx)
 
 
+def set_check_ignored(
+    db: Session,
+    actor: User,
+    sequence_id: uuid.UUID,
+    step: int,
+    check: ValidatorCheck,
+    ignored: bool,
+    *,
+    ip_address: str | None = None,
+) -> SequenceDetail:
+    """Ignore or restore one failed check of one email, then re-evaluate the sequence (T-347).
+
+    An ignored check stops blocking approval, so a sequence whose only failures were ignored goes
+    back to Ready. It keeps an `ignored_count` so the campaign list still flags it. Restoring
+    puts the failure back. The owner rep or an admin may do it, like an edit. Commits.
+
+    Raises:
+        SequenceNotFoundError: No such sequence, or it is another rep's.
+        PermissionDeniedError: A manager, or a rep who does not own the campaign.
+        SequenceNotReviewableError: The sequence is generating, approved or rejected.
+        DraftNotFoundError: The sequence has no draft for that step.
+        CheckNotIgnorableError: Ignoring a hard-blocking check (1 or 9) or one that passed.
+    """
+    ctx = _load(db, actor, sequence_id, lock=True)
+    _require_reviewable(ctx, actor, admin_may_edit=True)
+    _toggle_check_ignored(db, actor, ctx, step, check, ignored, ip_address)
+    _sync_status(ctx.sequence, _drafts(db, ctx.sequence))
+    db.commit()
+    return _detail(db, ctx)
+
+
+def set_unsent_check_ignored(
+    db: Session,
+    actor: User,
+    sequence_id: uuid.UUID,
+    step: int,
+    check: ValidatorCheck,
+    ignored: bool,
+    *,
+    ip_address: str | None = None,
+) -> None:
+    """Ignore or restore one check of an unsent email of an approved sequence (campaign monitor).
+
+    Same rule as `set_check_ignored`, but the sequence stays approved and nothing is committed:
+    outreach.campaign_changes checks that the message is held and commits. Ignoring does not
+    change the text, so the campaign needs no new admin approval (T-352).
+
+    Raises:
+        SequenceNotFoundError: No such sequence, or it is another rep's.
+        PermissionDeniedError: Neither the campaign's owner nor an admin.
+        DraftNotFoundError: The sequence has no draft for that step.
+        CheckNotIgnorableError: Ignoring a hard-blocking check (1 or 9) or one that passed.
+    """
+    ctx = _load(db, actor, sequence_id, lock=True)
+    _require_owner_or_admin(actor, ctx)
+    _toggle_check_ignored(db, actor, ctx, step, check, ignored, ip_address)
+
+
+def _toggle_check_ignored(
+    db: Session,
+    actor: User,
+    ctx: _Context,
+    step: int,
+    check: ValidatorCheck,
+    ignored: bool,
+    ip_address: str | None,
+) -> None:
+    """Mark or unmark one stored check result as ignored, refresh the draft status and audit it.
+
+    Raises:
+        DraftNotFoundError: The sequence has no draft for that step.
+        CheckNotIgnorableError: Ignoring a hard-blocking check (1 or 9) or one that passed.
+    """
+    draft = _draft_for(db, ctx.sequence, step)
+    results = list(
+        db.scalars(select(ValidationResult).where(ValidationResult.draft_id == draft.id))
+    )
+    target = next((r for r in results if r.check_id is check), None)
+    if target is None:
+        raise CheckNotIgnorableError
+    if ignored:
+        if not _can_ignore(target.check_id, target.status):
+            raise CheckNotIgnorableError
+        target.ignored_at = now()
+        target.ignored_by_user_id = actor.id
+    else:
+        target.ignored_at = None
+        target.ignored_by_user_id = None
+    draft.validation_status = _draft_status_of(results)
+    record(
+        db,
+        action=AuditAction.CHECK_IGNORED if ignored else AuditAction.CHECK_RESTORED,
+        actor_user_id=actor.id,
+        object_type="email_sequence",
+        object_id=str(ctx.sequence.id),
+        summary={"step": step, "check": check.value},
+        ip_address=ip_address,
+    )
+
+
 def edit_unsent_step(
     db: Session,
     actor: User,
@@ -514,12 +747,12 @@ def edit_unsent_step(
 
     Raises:
         SequenceNotFoundError: No such sequence, or it is another rep's.
-        PermissionDeniedError: Not the campaign's owner.
+        PermissionDeniedError: Neither the campaign's owner nor an admin.
         DraftNotFoundError: The sequence has no draft for that step.
         SectionNotEditableError: A section is fixed or unknown for that email.
     """
     ctx = _load(db, actor, sequence_id, lock=True)
-    require_owner(actor, ctx.campaign.owner_id)
+    _require_owner_or_admin(actor, ctx)
     return _apply_edit(
         db, actor, ctx, step, ai_sections, engine, sync_status=False, ip_address=ip_address
     )
@@ -603,7 +836,7 @@ def _approve(db: Session, engine: DraftingEngine, ctx: _Context) -> DraftValidat
         attention; PASSED or WARNING means it is approved.
     """
     drafts = _drafts(db, ctx.sequence)
-    statuses = [_validate_draft(db, engine, ctx, draft) for draft in drafts]
+    statuses = [_validate_draft(db, engine, ctx, draft, keep_ignores=True) for draft in drafts]
     worst = (
         DraftValidationStatus.FAILED
         if DraftValidationStatus.FAILED in statuses
@@ -798,6 +1031,43 @@ def reject_sequence(
     return _detail(db, ctx)
 
 
+def undo_rejection(
+    db: Session, actor: User, sequence_id: uuid.UUID, *, ip_address: str | None = None
+) -> SequenceDetail:
+    """Take a cancel back: the sequence returns to Ready or Needs attention for review (T-351).
+
+    The status is recomputed from the drafts' stored checks, so a lead cancelled with a failed
+    check comes back as Needs attention. Like undoing an approval, it is allowed only before the
+    campaign starts sending, because a started campaign has already queued its approved leads.
+
+    Raises:
+        SequenceNotFoundError: No such sequence, or it is another rep's.
+        PermissionDeniedError: A manager or admin may not undo.
+        NotRejectedError: The sequence is not cancelled.
+        UndoAfterStartError: The campaign is running, paused or completed.
+    """
+    ctx = _load(db, actor, sequence_id, lock=True)
+    require_owner(actor, ctx.campaign.owner_id)
+    if ctx.sequence.status is not SequenceStatus.REJECTED:
+        raise NotRejectedError
+    if ctx.campaign.status in STARTED_CAMPAIGN_STATUSES:
+        raise UndoAfterStartError
+    _sync_status(ctx.sequence, _drafts(db, ctx.sequence))
+    # The cancel may have been the last undecided lead and approved the campaign: reopen it.
+    if ctx.campaign.status is CampaignStatus.APPROVED:
+        ctx.campaign.status = CampaignStatus.AWAITING_REVIEW
+    record(
+        db,
+        action=AuditAction.SEQUENCE_REJECTION_UNDONE,
+        actor_user_id=actor.id,
+        object_type="email_sequence",
+        object_id=str(ctx.sequence.id),
+        ip_address=ip_address,
+    )
+    db.commit()
+    return _detail(db, ctx)
+
+
 def undo_approval(
     db: Session, actor: User, sequence_id: uuid.UUID, *, ip_address: str | None = None
 ) -> SequenceDetail:
@@ -924,12 +1194,12 @@ def assist_unsent_email(
 
     Raises:
         SequenceNotFoundError: No such sequence, or it belongs to another rep.
-        PermissionDeniedError: Not the campaign's owner.
+        PermissionDeniedError: Neither the campaign's owner nor an admin.
         DraftNotFoundError: The sequence has no draft for that step.
         SectionNotEditableError: Any target or current section is fixed or unknown.
     """
     ctx = _load(db, actor, sequence_id)
-    require_owner(actor, ctx.campaign.owner_id)
+    _require_owner_or_admin(actor, ctx)
     return _assist(db, ctx, step, body, engine)
 
 

@@ -29,8 +29,11 @@ M4_AUDIT_ACTIONS = {
     "CAMPAIGN_CREATED": "campaign.created",
     "SEQUENCE_EDITED": "sequence.edited",
     "SEQUENCE_REGENERATED": "sequence.regenerated",
+    "CHECK_IGNORED": "sequence.check_ignored",
+    "CHECK_RESTORED": "sequence.check_restored",
     "SEQUENCE_APPROVED": "sequence.approved",
     "SEQUENCE_REJECTED": "sequence.rejected",
+    "SEQUENCE_REJECTION_UNDONE": "sequence.rejection_undone",
     "SEQUENCE_APPROVAL_UNDONE": "sequence.approval_undone",
     "SEQUENCE_BULK_APPROVED": "sequence.bulk_approved",
 }

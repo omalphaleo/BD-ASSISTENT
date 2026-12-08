@@ -11,6 +11,8 @@ import "@/lib/api-client";
 
 export {
   approveDraftsCampaignsCampaignIdApproveDraftsPost,
+  assignCampaignMailboxCampaignsCampaignIdMailboxPut,
+  listOwnMailboxesSendingOwnMailboxesGet,
   approveReadyCampaignsCampaignIdApproveReadyPost,
   bulkApproveSequencesBulkApprovePost,
   createCampaignCampaignsPost,
@@ -38,6 +40,7 @@ export type {
   EligibilityReason,
   EligibilityResult,
   ExclusionCount,
+  OwnMailboxResponse,
   SegmentResponse,
   SequenceStatus,
 } from "@/lib/api/types.gen";

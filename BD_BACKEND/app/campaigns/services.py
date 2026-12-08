@@ -25,6 +25,7 @@ from app.campaigns.models import (
     EmailDraft,
     EmailSequence,
     SequenceStatus,
+    ValidationResult,
 )
 from app.campaigns.schemas import (
     CampaignCreate,
@@ -372,6 +373,22 @@ def _draft_check_counts(
     return {(sequence_id, status): count for sequence_id, status, count in rows}
 
 
+def ignored_check_counts(db: Session, sequence_ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, int]:
+    """Count the checks a person chose to ignore per sequence, in one query (T-347).
+
+    Sequences with no ignored check are absent from the result.
+    """
+    if not sequence_ids:
+        return {}
+    rows = db.execute(
+        select(EmailDraft.sequence_id, func.count())
+        .join(ValidationResult, ValidationResult.draft_id == EmailDraft.id)
+        .where(EmailDraft.sequence_id.in_(sequence_ids), ValidationResult.ignored_at.is_not(None))
+        .group_by(EmailDraft.sequence_id)
+    ).all()
+    return {sequence_id: count for sequence_id, count in rows}
+
+
 def list_campaign_leads(
     db: Session, actor: User, campaign_id: uuid.UUID, *, limit: int, offset: int
 ) -> CampaignLeadListResponse:
@@ -411,6 +428,9 @@ def list_campaign_leads(
     check_counts = _draft_check_counts(
         db, [sequence.id for _, _, _, sequence in rows if sequence is not None]
     )
+    ignored_counts = ignored_check_counts(
+        db, [sequence.id for _, _, _, sequence in rows if sequence is not None]
+    )
     items = [
         CampaignLeadResponse(
             person_id=person.id,
@@ -429,6 +449,7 @@ def list_campaign_leads(
             failure_count=(
                 check_counts.get((sequence.id, DraftValidationStatus.FAILED), 0) if sequence else 0
             ),
+            ignored_count=ignored_counts.get(sequence.id, 0) if sequence else 0,
         )
         for lead, person, company, sequence in rows
     ]

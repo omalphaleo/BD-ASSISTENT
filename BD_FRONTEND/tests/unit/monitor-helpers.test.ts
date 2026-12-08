@@ -15,6 +15,7 @@ import {
   monitorStatusClass,
   monitorStatusLabel,
   percentSent,
+  nextCountdownIndex,
   queueCountdown,
   secondsUntilNext,
 } from "@/lib/monitor/monitor";
@@ -131,6 +132,18 @@ describe("displayStatus and hasSendingRows", () => {
     const far = { status: "planned", when: "2026-12-10T09:00:00Z" };
     expect(queueCountdown(far, "planned", now)).toBeNull();
     expect(queueCountdown({ status: "sent", when: "2026-12-07T10:00:20Z" }, "sent", now)).toBeNull();
+  });
+
+  it("only the next email shows a countdown, not every queued row inside the window (T-343)", () => {
+    const rows = [
+      { status: "planned", when: "2026-12-07T10:00:34Z" }, // second in line
+      { status: "planned", when: "2026-12-07T10:00:09Z" }, // next to go
+      { status: "planned", when: "2026-12-10T09:00:00Z" }, // days away
+      { status: "sent", when: "2026-12-07T09:50:00Z" },
+    ];
+    const shown = displayStatuses(rows, now);
+    expect(nextCountdownIndex(rows, shown, now)).toBe(1);
+    expect(nextCountdownIndex([rows[2], rows[3]], ["planned", "sent"], now)).toBe(-1);
   });
 
   it("a scheduled email already sending keeps the planned ones queued", () => {

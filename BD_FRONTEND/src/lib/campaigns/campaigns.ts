@@ -111,8 +111,11 @@ export function leadProgressLabel(lead: CampaignLeadResponse): string {
   if (lead.eligibility_result === "excluded") {
     return `Excluded: ${lead.exclusion_reason ? reasonLabel(lead.exclusion_reason) : "unknown reason"}`;
   }
-  if (isReadyWithIssues(lead)) return SEQUENCE_LABELS.needs_attention;
-  if (lead.sequence_status) return SEQUENCE_LABELS[lead.sequence_status] ?? lead.sequence_status;
+  const ignored = (lead.ignored_count ?? 0) > 0 ? ` · ${lead.ignored_count} ignored` : "";
+  if (isReadyWithIssues(lead)) return `${SEQUENCE_LABELS.needs_attention}${ignored}`;
+  if (lead.sequence_status) {
+    return `${SEQUENCE_LABELS[lead.sequence_status] ?? lead.sequence_status}${ignored}`;
+  }
   return "Not started";
 }
 
@@ -125,7 +128,9 @@ export function leadProgressLabel(lead: CampaignLeadResponse): string {
 function isReadyWithIssues(lead: CampaignLeadResponse): boolean {
   return (
     lead.sequence_status === "ready" &&
-    ((lead.warning_count ?? 0) > 0 || (lead.failure_count ?? 0) > 0)
+    ((lead.warning_count ?? 0) > 0 ||
+      (lead.failure_count ?? 0) > 0 ||
+      (lead.ignored_count ?? 0) > 0)
   );
 }
 
@@ -178,7 +183,9 @@ export function leadNeedsAttention(lead: CampaignLeadResponse): boolean {
     lead.sequence_status === "needs_attention" ||
     lead.sequence_status === "rejected" ||
     (lead.warning_count ?? 0) > 0 ||
-    (lead.failure_count ?? 0) > 0
+    (lead.failure_count ?? 0) > 0 ||
+    // A check that was ignored instead of fixed keeps the lead flagged for reviewers (T-347).
+    (lead.ignored_count ?? 0) > 0
   );
 }
 

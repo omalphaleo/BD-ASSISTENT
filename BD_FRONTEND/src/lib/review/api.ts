@@ -18,7 +18,9 @@ export {
   listSequencesSequencesGet,
   regenerateSequenceSequencesSequenceIdRegeneratePost,
   rejectSequenceSequencesSequenceIdRejectPost,
+  setCheckIgnoredSequencesSequenceIdEmailsStepChecksCheckIgnorePut,
   undoApprovalSequencesSequenceIdUndoApprovalPost,
+  undoRejectionSequencesSequenceIdUndoRejectionPost,
 } from "@/lib/api/sdk.gen";
 export type {
   BulkApproveResponse,

@@ -74,14 +74,16 @@ export default function NotesPanel({ personId }: Props) {
   return (
     <section aria-label="Notes">
       <h2>Notes</h2>
-      <form onSubmit={(e) => void handleAdd(e)} aria-label="Add note">
+      <form className="lead-note-form" onSubmit={(e) => void handleAdd(e)} aria-label="Add note">
         <label className="field">
           <span>New note</span>
           <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={3} />
         </label>
-        <button className="button" type="submit" disabled={busy}>
-          Add note
-        </button>
+        <div className="lead-note-actions">
+          <button className="button" type="submit" disabled={busy}>
+            Add note
+          </button>
+        </div>
       </form>
       {notice && (
         <p className="notice notice-error" role="alert">

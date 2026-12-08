@@ -39,7 +39,7 @@ from app.campaigns.models import (
 from app.campaigns.services import CampaignNotFoundError, can_view_campaign
 from app.content.models import EmailStructureStep
 from app.core.clock import now
-from app.core.models import User
+from app.core.models import User, UserRole
 from app.core.permissions import Permission, PermissionDeniedError, has_permission, is_owner
 from app.leads.models import Person
 from app.outreach.calendar import (
@@ -194,8 +194,24 @@ def _load_for_operation(db: Session, actor: User, campaign_id: uuid.UUID) -> Cam
     return campaign
 
 
-# Shared with campaign_changes.py (edit while paused), which needs the same owner-only lock.
-load_owned_campaign = _load_for_operation
+def _load_for_run_control(db: Session, actor: User, campaign_id: uuid.UUID) -> Campaign:
+    """Lock and return a campaign the actor may pause, resume or edit: its owner rep or an admin.
+
+    An admin may control any rep's campaign (T-337); the action is audited under the admin.
+
+    Raises:
+        PermissionDeniedError: a manager (read-only) or a role without the capability.
+        CampaignNotFoundError: no such campaign, or it is another rep's and the actor is no admin.
+    """
+    _require(actor, Permission.CONTROL_CAMPAIGN_RUN)
+    campaign = db.get(Campaign, campaign_id, with_for_update=True)
+    if campaign is None or not (actor.role is UserRole.ADMIN or is_owner(actor, campaign.owner_id)):
+        raise CampaignNotFoundError
+    return campaign
+
+
+# Shared with campaign_changes.py (edit while paused), which needs the same owner-or-admin lock.
+load_controllable_campaign = _load_for_run_control
 
 
 def _record(
@@ -273,11 +289,11 @@ def pause_campaign(
     """Pause a running campaign: waiting messages become held and lose slot and defer reason.
 
     Raises:
-        PermissionDeniedError: a manager or admin may not operate a campaign.
-        CampaignNotFoundError: no such campaign, or it is another rep's.
+        PermissionDeniedError: a manager may not pause a campaign.
+        CampaignNotFoundError: no such campaign, or it is another rep's (admins see all).
         CampaignStateError: the campaign is not running.
     """
-    campaign = _load_for_operation(db, actor, campaign_id)
+    campaign = _load_for_run_control(db, actor, campaign_id)
     if campaign.status is not CampaignStatus.RUNNING:
         raise CampaignStateError
     held = db.execute(
@@ -318,12 +334,12 @@ def resume_campaign(
     now, so a long pause cannot release a burst of overdue emails.
 
     Raises:
-        PermissionDeniedError: a manager or admin may not operate a campaign.
-        CampaignNotFoundError: no such campaign, or it is another rep's.
+        PermissionDeniedError: a manager may not resume a campaign.
+        CampaignNotFoundError: no such campaign, or it is another rep's (admins see all).
         CampaignStateError: the campaign is not paused.
         DraftsNotApprovedError: the admin sign-off is missing (T-218).
     """
-    campaign = _load_for_operation(db, actor, campaign_id)
+    campaign = _load_for_run_control(db, actor, campaign_id)
     if campaign.status is CampaignStatus.PENDING_ADMIN_APPROVAL:
         # Edited while paused: an admin must approve the changes first (execution monitor).
         raise ApprovalPendingError
@@ -353,12 +369,19 @@ def resume_campaign(
             select(Person).where(Person.id.in_({m.person_id for m, _, _ in held}))
         )
     }
+    # First emails are spaced one send gap apart (the same gap the sender enforces), so the
+    # monitor countdown shows a distinct time per email instead of the same "sends in Ns" on all.
+    first_email_slot = earliest
+    first_email_seen = False
     for message, step, sequence_id in held:
         message.status = OutreachMessageStatus.PLANNED
         message.scheduled_for = None
         message.defer_reason = None
         if step is EmailStructureStep.FIRST_EMAIL:
-            message.planned_for = earliest
+            if first_email_seen:
+                first_email_slot += pick_gap()
+            first_email_seen = True
+            message.planned_for = first_email_slot
             continue
         person = people[message.person_id]
         zone = resolve_zone(person.timezone, person.country, default_zone).zone

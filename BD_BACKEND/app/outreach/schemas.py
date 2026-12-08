@@ -112,6 +112,37 @@ class MailboxListResponse(BaseModel):
     items: list[MailboxResponse]
 
 
+class OwnMailboxResponse(BaseModel):
+    """One of the rep's own mailboxes, as the campaign wizard's picker shows it."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    address: str
+    display_name: str | None
+
+
+class OwnMailboxListResponse(BaseModel):
+    """The rep's active mailboxes, oldest first."""
+
+    items: list[OwnMailboxResponse]
+
+
+class CampaignMailboxUpdate(BaseModel):
+    """The mailbox a campaign sends from (must be one of the rep's own, active)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    mailbox_id: uuid.UUID
+
+
+class CampaignMailboxResponse(BaseModel):
+    """The campaign and the mailbox now assigned to it."""
+
+    campaign_id: uuid.UUID
+    mailbox_id: uuid.UUID
+
+
 class MailboxCreate(BaseModel):
     """A new mailbox. The address is stored lowercase and is unique."""
 

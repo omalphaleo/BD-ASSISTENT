@@ -228,18 +228,37 @@ def test_approve_needs_pending_changes_and_an_admin(db_session: Session, app: Fa
     assert (response.status_code, response.json()["code"]) == (409, "campaign_state")
 
 
-def test_admin_and_manager_cannot_edit_unsent_emails(db_session: Session, app: FastAPI) -> None:
-    """Editing is owner-rep only: a manager and an admin get 403."""
+def test_manager_cannot_edit_unsent_emails(db_session: Session, app: FastAPI) -> None:
+    """A manager is read-only in the monitor: editing answers 403."""
     campaign, client = _running(db_session, app)
     client.post(f"/campaigns/{campaign.id}/pause")
     target = _messages(db_session, campaign)[0]
-    for role in (UserRole.MANAGER, UserRole.ADMIN):
-        other = _client(db_session, app, make_user(db_session, role=role))
-        response = other.patch(
-            f"/campaigns/{campaign.id}/messages/{target.id}",
-            json={"subject": SUBJECT, "body": BODY},
-        )
-        assert response.status_code == 403
+    other = _client(db_session, app, make_user(db_session, role=UserRole.MANAGER))
+    response = other.patch(
+        f"/campaigns/{campaign.id}/messages/{target.id}",
+        json={"subject": SUBJECT, "body": BODY},
+    )
+    assert response.status_code == 403
+
+
+def test_admin_can_pause_edit_and_resume_another_reps_campaign(
+    db_session: Session, app: FastAPI
+) -> None:
+    """An admin pauses and edits a rep's campaign (T-337); the edit still needs approval."""
+    campaign, _ = _running(db_session, app)
+    admin = _client(db_session, app, make_user(db_session, role=UserRole.ADMIN))
+    assert admin.post(f"/campaigns/{campaign.id}/pause").status_code == 200
+    target = _messages(db_session, campaign)[0]
+    response = admin.patch(
+        f"/campaigns/{campaign.id}/messages/{target.id}",
+        json={"subject": SUBJECT, "body": BODY},
+    )
+    assert response.status_code == 200
+    assert admin.get(f"/campaigns/{campaign.id}/monitor").json()["status"] == (
+        "pending_admin_approval"
+    )
+    # Resume stays refused until the changes are approved, admin or not (decision kept).
+    assert admin.post(f"/campaigns/{campaign.id}/resume").status_code == 409
 
 
 # --- read routes ------------------------------------------------------------------------------
@@ -285,9 +304,10 @@ def test_admin_sees_the_approve_button_only_while_changes_are_pending(
     )
     admin = _client(db_session, app, make_user(db_session, role=UserRole.ADMIN))
     admin_view = admin.get(f"/campaigns/{campaign.id}/monitor").json()
+    # An admin may also keep editing while changes await approval (T-337).
     assert admin_view["actions"] == {
         "can_pause": False,
-        "can_edit": False,
+        "can_edit": True,
         "can_approve": True,
         "can_resume": False,
     }

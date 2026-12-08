@@ -70,9 +70,12 @@ export default function MonitorHeader({
           </span>
         </p>
         <p className="monitor-gap-note">
-          Emails go out {monitor.send_gap_min_seconds}–
-          {monitor.send_gap_max_seconds} seconds apart, so a defect can be
-          caught before the rest of the batch is sent.
+          Emails go out{" "}
+          {monitor.send_gap_min_seconds === monitor.send_gap_max_seconds
+            ? monitor.send_gap_min_seconds
+            : `${monitor.send_gap_min_seconds}–${monitor.send_gap_max_seconds}`}{" "}
+          seconds apart, so a defect can be caught before the rest of the batch
+          is sent.
         </p>
       </div>
 

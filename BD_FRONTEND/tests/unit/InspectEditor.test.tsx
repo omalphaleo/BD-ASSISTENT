@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   inspect: vi.fn(),
   save: vi.fn(),
   assist: vi.fn(),
+  remove: vi.fn(),
 }));
 
 // Stands in for the generated client so no network is used.
@@ -22,6 +23,7 @@ vi.mock("@/lib/monitor/api", () => ({
   inspectMessageCampaignsCampaignIdMessagesMessageIdInspectGet: mocks.inspect,
   editMessageSectionsCampaignsCampaignIdMessagesMessageIdSectionsPatch: mocks.save,
   assistMessageCampaignsCampaignIdMessagesMessageIdAiAssistPost: mocks.assist,
+  removeLeadCampaignsCampaignIdMessagesMessageIdRemoveLeadPost: mocks.remove,
 }));
 // The review screen's own API door is only imported for its default AI call; keep it inert.
 vi.mock("@/lib/review/api", () => ({
@@ -136,5 +138,87 @@ describe("InspectEditor", () => {
       "Only an unsent, paused email can be edited.",
     );
     expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  it("Remove lead asks for confirmation, then calls the server and tells the monitor", async () => {
+    mocks.inspect.mockResolvedValue({ data: view({ can_remove: true, remove_block_reason: null }) });
+    mocks.remove.mockResolvedValue({ data: { status: "paused", removed_messages: 3 } });
+    const onRemoved = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <InspectEditor
+        campaignId="c1"
+        messageId="m2"
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+        onRemoved={onRemoved}
+      />,
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Remove lead" }));
+    expect(mocks.remove).not.toHaveBeenCalled(); // nothing happens before the confirmation
+    await user.click(screen.getByRole("button", { name: "Yes, remove lead" }));
+
+    await waitFor(() =>
+      expect(mocks.remove).toHaveBeenCalledWith({ path: { campaign_id: "c1", message_id: "m2" } }),
+    );
+    expect(onRemoved).toHaveBeenCalledTimes(1);
+  });
+
+  it("Keep lead cancels the confirmation without calling the server", async () => {
+    mocks.inspect.mockResolvedValue({ data: view({ can_remove: true, remove_block_reason: null }) });
+    const user = userEvent.setup();
+    render(<InspectEditor campaignId="c1" messageId="m2" onClose={vi.fn()} onSaved={vi.fn()} />);
+
+    await user.click(await screen.findByRole("button", { name: "Remove lead" }));
+    await user.click(screen.getByRole("button", { name: "Keep lead" }));
+
+    expect(mocks.remove).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Remove lead" })).toBeEnabled();
+  });
+
+  it("once an email was sent the button is disabled and says why", async () => {
+    mocks.inspect.mockResolvedValue({
+      data: view({
+        can_remove: false,
+        remove_block_reason: "An email to this lead was already sent, so the lead cannot be removed.",
+      }),
+    });
+    render(<InspectEditor campaignId="c1" messageId="m2" onClose={vi.fn()} onSaved={vi.fn()} />);
+
+    expect(await screen.findByRole("button", { name: "Remove lead" })).toBeDisabled();
+    expect(screen.getByText(/already sent, so the lead cannot be removed/)).toBeInTheDocument();
+  });
+
+  it("a viewer who may not control the campaign sees no Remove button", async () => {
+    render(<InspectEditor campaignId="c1" messageId="m2" onClose={vi.fn()} onSaved={vi.fn()} />);
+    await screen.findByText(/To Riyas A/);
+    expect(
+      screen.queryByRole("button", { name: "Remove lead" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("a refused removal shows the server's reason and keeps the editor open", async () => {
+    mocks.inspect.mockResolvedValue({ data: view({ can_remove: true, remove_block_reason: null }) });
+    mocks.remove.mockResolvedValue({
+      error: { code: "lead_already_contacted" },
+      response: { status: 409 },
+    });
+    const onRemoved = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <InspectEditor
+        campaignId="c1"
+        messageId="m2"
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+        onRemoved={onRemoved}
+      />,
+    );
+    await user.click(await screen.findByRole("button", { name: "Remove lead" }));
+    await user.click(screen.getByRole("button", { name: "Yes, remove lead" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/already sent/);
+    expect(onRemoved).not.toHaveBeenCalled();
   });
 });
