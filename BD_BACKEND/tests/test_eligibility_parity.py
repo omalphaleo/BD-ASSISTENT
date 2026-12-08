@@ -93,9 +93,12 @@ def _build_people(db: Session, rng: random.Random) -> list[Person]:
             )
         people.append(person)
     # Pair up some people as open duplicates (A < B is a table constraint).
-    for first, second in zip(people[0:30:2], people[1:30:2], strict=True):
+    # Alternate the reason: name-plus-company pairs do not block, other pairs do (T-354), so the
+    # SQL and record versions are compared on both kinds.
+    for index, (first, second) in enumerate(zip(people[0:30:2], people[1:30:2], strict=True)):
         low, high = sorted((first, second), key=lambda p: p.id)
-        make_duplicate_candidate(db, person_a_id=low.id, person_b_id=high.id)
+        reason = "name_and_company_domain" if index % 2 == 0 else "another_rule"
+        make_duplicate_candidate(db, person_a_id=low.id, person_b_id=high.id, reason=reason)
     return people
 
 

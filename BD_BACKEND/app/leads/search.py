@@ -48,7 +48,16 @@ from app.leads.filters import (
     SortDirection,
     SortField,
 )
-from app.leads.models import Company, LeadStatusFlag, LeadStatusFlagType, Person, PersonEmail, Touch
+from app.leads.models import (
+    Company,
+    DuplicateCandidate,
+    DuplicateStatus,
+    LeadStatusFlag,
+    LeadStatusFlagType,
+    Person,
+    PersonEmail,
+    Touch,
+)
 from app.leads.search_schemas import (
     AssignedSearchResponse,
     AssignedSearchRow,
@@ -70,7 +79,6 @@ LIKE_ESCAPE = "\\"
 _BADGE_REASONS: dict[Badge, EligibilityReason] = {
     Badge.COOLING_OFF: EligibilityReason.COOLING_OFF,
     Badge.REPLIED: EligibilityReason.REPLIED,
-    Badge.POSSIBLE_DUPLICATE: EligibilityReason.POSSIBLE_DUPLICATE,
     Badge.OPTED_OUT: EligibilityReason.OPTED_OUT,
 }
 
@@ -272,8 +280,23 @@ def _load_badges(
     warning_column = warning_expression(EligibilityWarning.UNVERIFIED_EMAIL, ctx).label(
         Badge.UNVERIFIED_EMAIL.value
     )
+    # Shown for every open pair, also a name-plus-company one that no longer blocks contact
+    # (T-354): the lead is contactable but a manager may still want to merge it.
+    duplicate_column = (
+        exists()
+        .where(
+            DuplicateCandidate.status == DuplicateStatus.OPEN,
+            or_(
+                DuplicateCandidate.person_a_id == Person.id,
+                DuplicateCandidate.person_b_id == Person.id,
+            ),
+        )
+        .label(Badge.POSSIBLE_DUPLICATE.value)
+    )
     rows = db.execute(
-        select(Person.id, *reason_columns, warning_column).where(Person.id.in_(person_ids))
+        select(Person.id, *reason_columns, warning_column, duplicate_column).where(
+            Person.id.in_(person_ids)
+        )
     ).all()
     badges: dict[UUID, list[Badge]] = {}
     for row in rows:

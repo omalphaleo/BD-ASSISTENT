@@ -28,11 +28,12 @@ from app.core.models import User
 from app.db import Base
 from app.imports.models import RawRow
 from app.leads.contracts import RowOutcomeKind
-from app.leads.matching import find_duplicate_decision
+from app.leads.matching import NAME_AND_COMPANY_DOMAIN_REASON, find_duplicate_decision
 from app.leads.models import (
     Company,
     DuplicateCandidate,
     DuplicateStatus,
+    EmailType,
     LeadEvent,
     MergeRecord,
     Person,
@@ -144,17 +145,19 @@ def _view(db: Session, candidate: DuplicateCandidate) -> CandidateView:
 def list_candidates(
     db: Session,
     *,
-    status: DuplicateStatus,
+    status: DuplicateStatus | None,
     limit: int,
     offset: int,
     import_id: uuid.UUID | None = None,
 ) -> tuple[list[CandidateView], int]:
-    """List pairs with the given status, oldest first so the longest-waiting come first.
+    """List pairs with the given status (None = every pair), oldest first.
 
     With `import_id`, only pairs where one of the two people is the person of a row of that
     import that was flagged as a possible duplicate (the report's "Possible duplicates" card).
     """
-    base = select(DuplicateCandidate).where(DuplicateCandidate.status == status)
+    base = select(DuplicateCandidate)
+    if status is not None:
+        base = base.where(DuplicateCandidate.status == status)
     if import_id is not None:
         flagged_people = select(RawRow.person_id).where(
             RawRow.import_file_id == import_id,
@@ -361,6 +364,64 @@ def _repoint_other_pairs(
         db.flush()
 
 
+def _merge_open_pair(
+    db: Session,
+    candidate: DuplicateCandidate,
+    *,
+    survivor_id: uuid.UUID,
+    values: Mapping[str, str | None],
+    actor_id: uuid.UUID | None,
+) -> tuple[MergeRecord, list[str]]:
+    """Merge a locked open pair into the survivor without auditing or committing.
+
+    Shared by the reviewer's merge and the automatic merge after a bounce, so both move the
+    same history. actor_id is None for the automatic merge. Returns the MergeRecord and the
+    names of the fields that changed on the survivor.
+
+    Raises:
+        DuplicateSurvivorError: If survivor_id is not one of the two people.
+    """
+    pair_ids = {candidate.person_a_id, candidate.person_b_id}
+    if survivor_id not in pair_ids:
+        raise DuplicateSurvivorError
+    absorbed_id = next(iter(pair_ids - {survivor_id}))
+    survivor = db.get(Person, survivor_id, with_for_update=True)
+    absorbed = db.get(Person, absorbed_id, with_for_update=True)
+    assert survivor is not None and absorbed is not None  # both ids are foreign keys
+
+    snapshot = _snapshot(db, absorbed)
+    changed_fields = _apply_choices(survivor, absorbed, values)
+    _combine_aggregates(survivor, absorbed)
+    db.flush()
+
+    # The pair row is deleted with the absorbed person (CASCADE); the MergeRecord and the
+    # audit event are what remain of the decision.
+    _repoint_other_pairs(db, candidate, absorbed_id, survivor_id)
+    _move_children(db, absorbed_id, survivor_id)
+    merge_record = MergeRecord(
+        survivor_id=survivor_id,
+        absorbed_person_id=absorbed_id,
+        snapshot=snapshot,
+        merged_by=actor_id,
+    )
+    db.add(merge_record)
+    db.add(
+        LeadEvent(
+            person_id=survivor_id,
+            event_type=PERSON_MERGED_EVENT,
+            detail={"absorbed_person_id": str(absorbed_id), "fields": changed_fields},
+            actor_id=actor_id,
+        )
+    )
+    # Remove the pair row ourselves (the absorbed person would cascade it anyway), so the
+    # caller's copy of it stays readable after the commit.
+    db.delete(candidate)
+    db.flush()
+    db.expire_all()
+    db.delete(db.get(Person, absorbed_id))
+    return merge_record, changed_fields
+
+
 def merge_candidate(
     db: Session,
     actor: User,
@@ -390,44 +451,9 @@ def merge_candidate(
     if unknown:
         raise DuplicateFieldError(", ".join(unknown))
     candidate = _lock_open(db, candidate_id)
-    pair_ids = {candidate.person_a_id, candidate.person_b_id}
-    if survivor_id not in pair_ids:
-        raise DuplicateSurvivorError
-    absorbed_id = next(iter(pair_ids - {survivor_id}))
-    survivor = db.get(Person, survivor_id, with_for_update=True)
-    absorbed = db.get(Person, absorbed_id, with_for_update=True)
-    assert survivor is not None and absorbed is not None  # both ids are foreign keys
-
-    snapshot = _snapshot(db, absorbed)
-    changed_fields = _apply_choices(survivor, absorbed, values)
-    _combine_aggregates(survivor, absorbed)
-    db.flush()
-
-    # The pair row is deleted with the absorbed person (CASCADE); the MergeRecord and the
-    # audit event are what remain of the decision.
-    _repoint_other_pairs(db, candidate, absorbed_id, survivor_id)
-    _move_children(db, absorbed_id, survivor_id)
-    merge_record = MergeRecord(
-        survivor_id=survivor_id,
-        absorbed_person_id=absorbed_id,
-        snapshot=snapshot,
-        merged_by=actor.id,
+    merge_record, changed_fields = _merge_open_pair(
+        db, candidate, survivor_id=survivor_id, values=values, actor_id=actor.id
     )
-    db.add(merge_record)
-    db.add(
-        LeadEvent(
-            person_id=survivor_id,
-            event_type=PERSON_MERGED_EVENT,
-            detail={"absorbed_person_id": str(absorbed_id), "fields": changed_fields},
-            actor_id=actor.id,
-        )
-    )
-    # Remove the pair row ourselves (the absorbed person would cascade it anyway), so the
-    # caller's copy of it stays readable after the commit.
-    db.delete(candidate)
-    db.flush()
-    db.expire_all()
-    db.delete(db.get(Person, absorbed_id))
     record(
         db,
         action=AuditAction.DUPLICATE_MERGED,
@@ -436,10 +462,90 @@ def merge_candidate(
         object_id=str(candidate_id),
         summary={
             "survivor_id": str(survivor_id),
-            "absorbed_person_id": str(absorbed_id),
+            "absorbed_person_id": str(merge_record.absorbed_person_id),
             "fields_changed": changed_fields,
         },
         ip_address=ip_address,
     )
     db.commit()
     return merge_record
+
+
+# --- automatic resolution after a bounce ---------------------------------------------------
+
+
+def _usable_counterpart(
+    db: Session, candidate: DuplicateCandidate, person_id: uuid.UUID, bounced_address: str
+) -> uuid.UUID | None:
+    """The other person of a same-name pair if it still has a valid work address, else None."""
+    other_id = (
+        candidate.person_b_id if candidate.person_a_id == person_id else candidate.person_a_id
+    )
+    has_valid_work_email = db.scalar(
+        select(
+            exists().where(
+                PersonEmail.person_id == other_id,
+                PersonEmail.type == EmailType.WORK,
+                PersonEmail.is_invalid.is_(False),
+                PersonEmail.normalized_address != bounced_address,
+            )
+        )
+    )
+    return other_id if has_valid_work_email else None
+
+
+def resolve_bounced_duplicate(
+    db: Session, person_id: uuid.UUID, bounced_email_id: uuid.UUID, *, actor: User | None = None
+) -> MergeRecord | None:
+    """Merge a bounced person into its same-name, same-company twin (T-354).
+
+    Called after a permanent bounce. Same-name pairs may both be contacted, so when one
+    address dies the pair has served its purpose: the bounced person is absorbed into the
+    counterpart that still has a valid work address. The bounced PersonEmail row is kept,
+    flagged invalid, so the history of what was sent to it survives; RawRow, touches,
+    campaign history and opt-outs move to the survivor like in any merge. Writes the audit
+    event duplicate.auto_merged_on_bounce; the caller owns the commit.
+
+    Returns:
+        The MergeRecord, or None when the person has no open same-name pair, or the
+        counterpart has no valid work address (nothing to continue with).
+    """
+    bounced = db.get(PersonEmail, bounced_email_id)
+    if bounced is None or bounced.person_id != person_id:
+        return None
+    pairs = db.scalars(
+        select(DuplicateCandidate)
+        .where(
+            DuplicateCandidate.status == DuplicateStatus.OPEN,
+            DuplicateCandidate.reason == NAME_AND_COMPANY_DOMAIN_REASON,
+            or_(
+                DuplicateCandidate.person_a_id == person_id,
+                DuplicateCandidate.person_b_id == person_id,
+            ),
+        )
+        .with_for_update()
+    ).all()
+    for pair in pairs:
+        survivor_id = _usable_counterpart(db, pair, person_id, bounced.normalized_address)
+        if survivor_id is None:
+            continue
+        candidate_id = pair.id
+        actor_id = actor.id if actor else None
+        merge_record, changed_fields = _merge_open_pair(
+            db, pair, survivor_id=survivor_id, values={}, actor_id=actor_id
+        )
+        record(
+            db,
+            action=AuditAction.DUPLICATE_AUTO_MERGED_ON_BOUNCE,
+            actor_user_id=actor_id,
+            object_type=AUDIT_OBJECT_TYPE,
+            object_id=str(candidate_id),
+            summary={
+                "survivor_id": str(survivor_id),
+                "absorbed_person_id": str(person_id),
+                "bounced_email_id": str(bounced_email_id),
+                "fields_changed": changed_fields,
+            },
+        )
+        return merge_record
+    return None

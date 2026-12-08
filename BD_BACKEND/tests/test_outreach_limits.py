@@ -226,6 +226,54 @@ def test_company_cap_allows_the_second_person(db_session: Session) -> None:
     assert _judge(db_session, _company_message(db_session, mailbox, company.id, None)) == ALLOWED
 
 
+def _named_message(
+    db: Session, mailbox: Mailbox, company_id, first: str, last: str, when: datetime | None
+) -> OutreachMessage:
+    """Like `_company_message`, but for a person with the given name (two records can share it)."""
+    person = make_person(db, company_id=company_id, first_name=first, last_name=last)
+    if when is None:
+        return make_counted_message(
+            db,
+            mailbox=mailbox,
+            when=TUESDAY_10,
+            person=person,
+            status=OutreachMessageStatus.PLANNED,
+            scheduled_for=None,
+        )
+    return make_counted_message(db, mailbox=mailbox, when=when, person=person)
+
+
+def test_company_cap_counts_two_records_of_one_name_as_one_person(db_session: Session) -> None:
+    """Alice Wong (two records) and Bob Lee are 2 people; Carol Kim is the 3rd and waits (T-354)."""
+    company = make_company(db_session)
+    mailbox = make_mailbox(db_session)
+    _named_message(
+        db_session, mailbox, company.id, "Alice", "Wong", TUESDAY_10 - timedelta(hours=3)
+    )
+    second_alice = _named_message(db_session, mailbox, company.id, "alice", "WONG", None)
+    # One Alice is already counted: her twin record still passes the cap of 2.
+    assert _judge(db_session, second_alice) == ALLOWED
+
+    _named_message(db_session, mailbox, company.id, "Bob", "Lee", TUESDAY_10 - timedelta(hours=2))
+    assert _judge(db_session, second_alice) == ALLOWED  # same person as an already counted one
+    carol = _named_message(db_session, mailbox, company.id, "Carol", "Kim", None)
+    assert _judge(db_session, carol) == LimitVerdict(DeferReason.COMPANY_CAP, WEDNESDAY_9)
+
+
+def test_company_cap_lets_a_second_distinct_person_in_after_a_same_name_pair(
+    db_session: Session,
+) -> None:
+    """Two records of Alice Wong sent today use one slot, so Bob Lee still fits under the cap."""
+    company = make_company(db_session)
+    mailbox = make_mailbox(db_session)
+    for hours in (3, 2):
+        _named_message(
+            db_session, mailbox, company.id, "Alice", "Wong", TUESDAY_10 - timedelta(hours=hours)
+        )
+    bob = _named_message(db_session, mailbox, company.id, "Bob", "Lee", None)
+    assert _judge(db_session, bob) == ALLOWED
+
+
 def test_company_cap_lets_an_already_counted_person_through(db_session: Session) -> None:
     """A person contacted today adds nobody: their follow-up passes even at two people."""
     company = make_company(db_session)

@@ -222,6 +222,17 @@ def _ordered_pair(first: uuid.UUID, second: uuid.UUID) -> tuple[uuid.UUID, uuid.
     return (first, second) if first < second else (second, first)
 
 
+def person_identity_key(first_name: str, last_name: str | None, person_id: uuid.UUID) -> str:
+    """The key that says two records at one company are the same person (T-354).
+
+    Two people with the same first and last name (case and spacing ignored) at the same company
+    are one logical person for the company's daily contact cap, even with different work emails.
+    A record with no usable name falls back to its own id, so it is never merged with another.
+    """
+    words = f"{first_name} {last_name or ''}".split()
+    return " ".join(words).casefold() or str(person_id)
+
+
 def find_duplicate_decision(
     db: Session, person_id: uuid.UUID, other_person_id: uuid.UUID
 ) -> DuplicateCandidate | None:
