@@ -71,9 +71,12 @@ class AuditAction(StrEnum):
     CAMPAIGN_CREATED = "campaign.created"
     SEQUENCE_EDITED = "sequence.edited"
     SEQUENCE_REGENERATED = "sequence.regenerated"
+    CHECK_IGNORED = "sequence.check_ignored"  # T-347
+    CHECK_RESTORED = "sequence.check_restored"  # T-347
     SEQUENCE_APPROVED = "sequence.approved"  # D-091
     SEQUENCE_REJECTED = "sequence.rejected"
     SEQUENCE_APPROVAL_UNDONE = "sequence.approval_undone"
+    SEQUENCE_REJECTION_UNDONE = "sequence.rejection_undone"  # T-351
     SEQUENCE_BULK_APPROVED = "sequence.bulk_approved"  # D-091
     CAMPAIGN_ATTACHMENT_ADDED = "campaign.attachment_added"  # T-218
     CAMPAIGN_ATTACHMENT_REMOVED = "campaign.attachment_removed"  # T-218
@@ -89,9 +92,15 @@ class AuditAction(StrEnum):
     # unlocks resume. Ids, step and field names only, never email text.
     CAMPAIGN_MESSAGE_EDITED = "campaign.message_edited"
     CAMPAIGN_CHANGES_APPROVED = "campaign.changes_approved"
+    # A lead whose emails were all still unsent was removed from a running or paused campaign.
+    # Ids and counts only: the campaign id is the object, the person id and email count go in
+    # the summary, never a name or address.
+    CAMPAIGN_LEAD_REMOVED = "campaign.lead_removed"
     SETTINGS_SENDING_LIMITS_UPDATED = "settings.sending_limits_updated"  # D-083
     MAILBOX_CREATED = "mailbox.created"
     MAILBOX_UPDATED = "mailbox.updated"  # also activate, deactivate and owner change
+    # A rep picked which of their own mailboxes sends a campaign. Ids only, never addresses.
+    CAMPAIGN_MAILBOX_ASSIGNED = "campaign.mailbox_assigned"
     TEST_RECIPIENTS_UPDATED = "test_recipients.updated"  # D-081
     CLOCK_OFFSET_CHANGED = "clock.offset_changed"
     EXPORT_CAMPAIGN_RESULTS_DOWNLOADED = "export.campaign_results_downloaded"  # D-087

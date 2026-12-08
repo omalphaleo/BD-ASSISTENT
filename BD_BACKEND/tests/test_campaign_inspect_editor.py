@@ -18,7 +18,13 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.campaigns.models import Campaign, CampaignStatus
+from app.campaigns.models import (
+    Campaign,
+    CampaignStatus,
+    CheckStatus,
+    ValidationResult,
+    ValidatorCheck,
+)
 from app.config import get_settings
 from app.core import services
 from app.core.clock import now
@@ -186,16 +192,33 @@ def test_a_running_campaign_cannot_be_edited(db_session: Session, app: FastAPI) 
     assert response.status_code == 409
 
 
-def test_an_admin_may_inspect_but_not_edit(db_session: Session, app: FastAPI) -> None:
-    """Admins are read-only here: inspect works, saving and AI assist give 403."""
+def test_a_manager_may_inspect_but_not_edit(db_session: Session, app: FastAPI) -> None:
+    """Managers are read-only here: inspect works, saving and AI assist give 403."""
+    campaign, owner_client = _paused(db_session, app)
+    view = _inspect(owner_client, campaign, db_session)
+    message_id = _step(view, 1)["message_id"]
+    manager_client = _client(db_session, app, make_user(db_session, role=UserRole.MANAGER))
+    assert (
+        manager_client.get(f"/campaigns/{campaign.id}/messages/{message_id}/inspect").status_code
+        == 200
+    )
+    patch = manager_client.patch(
+        f"/campaigns/{campaign.id}/messages/{message_id}/sections",
+        json={"ai_sections": {"opening": "x"}},
+    )
+    assist = manager_client.post(
+        f"/campaigns/{campaign.id}/messages/{message_id}/ai-assist",
+        json={"instruction": "x", "target_fields": ["opening"]},
+    )
+    assert (patch.status_code, assist.status_code) == (403, 403)
+
+
+def test_an_admin_may_inspect_edit_and_use_ai_assist(db_session: Session, app: FastAPI) -> None:
+    """An admin edits and uses AI assist on a rep's paused campaign (T-337): both answer 200."""
     campaign, owner_client = _paused(db_session, app)
     view = _inspect(owner_client, campaign, db_session)
     message_id = _step(view, 1)["message_id"]
     admin_client = _client(db_session, app, make_user(db_session, role=UserRole.ADMIN))
-    assert (
-        admin_client.get(f"/campaigns/{campaign.id}/messages/{message_id}/inspect").status_code
-        == 200
-    )
     patch = admin_client.patch(
         f"/campaigns/{campaign.id}/messages/{message_id}/sections",
         json={"ai_sections": {"opening": "x"}},
@@ -204,4 +227,59 @@ def test_an_admin_may_inspect_but_not_edit(db_session: Session, app: FastAPI) ->
         f"/campaigns/{campaign.id}/messages/{message_id}/ai-assist",
         json={"instruction": "x", "target_fields": ["opening"]},
     )
-    assert (patch.status_code, assist.status_code) == (403, 403)
+    assert (patch.status_code, assist.status_code) == (200, 200)
+
+
+def _ignore_url(campaign: Campaign, step: dict, check: str) -> str:
+    """The monitor's ignore-check URL for one step and check (T-352)."""
+    return f"/campaigns/{campaign.id}/messages/{step['message_id']}/checks/{check}/ignore"
+
+
+def test_a_failed_check_can_be_ignored_and_restored_from_inspect(
+    db_session: Session, app: FastAPI
+) -> None:
+    """Ignore check 8 on a held email: shown as ignored, campaign stays paused; undo clears it."""
+    campaign, client = _paused(db_session, app)
+    step1 = _step(_inspect(client, campaign, db_session), 1)
+    draft_id = db_session.get(OutreachMessage, step1["message_id"]).draft_id
+    result = db_session.scalars(
+        select(ValidationResult).where(ValidationResult.draft_id == draft_id)
+    ).first()
+    result.check_id = ValidatorCheck.FORMATTING
+    result.status = CheckStatus.FAILED
+    db_session.flush()
+
+    ignored = client.put(_ignore_url(campaign, step1, "formatting"), json={"ignored": True})
+
+    assert ignored.status_code == 200
+    checks = _step(ignored.json(), 1)["email"]["checks"]
+    assert next(c for c in checks if c["check"] == "formatting")["ignored"] is True
+    assert db_session.get(Campaign, campaign.id).status is CampaignStatus.PAUSED
+    restored = client.put(_ignore_url(campaign, step1, "formatting"), json={"ignored": False})
+    checks = _step(restored.json(), 1)["email"]["checks"]
+    assert next(c for c in checks if c["check"] == "formatting")["ignored"] is False
+
+
+@pytest.mark.parametrize("check", ["required_sections", "opt_out_and_eligibility", "length_limits"])
+def test_hard_blocking_and_passing_checks_cannot_be_ignored_from_inspect(
+    db_session: Session, app: FastAPI, check: str
+) -> None:
+    """Checks 1 and 9 (and a check that passed) answer 422 and nothing is stored."""
+    campaign, client = _paused(db_session, app)
+    step1 = _step(_inspect(client, campaign, db_session), 1)
+
+    response = client.put(_ignore_url(campaign, step1, check), json={"ignored": True})
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "check_not_ignorable"
+
+
+def test_a_manager_cannot_ignore_a_check_from_inspect(db_session: Session, app: FastAPI) -> None:
+    """The monitor is read-only for a manager: ignoring answers 403."""
+    campaign, client = _paused(db_session, app)
+    step1 = _step(_inspect(client, campaign, db_session), 1)
+    manager = _client(db_session, app, make_user(db_session, role=UserRole.MANAGER))
+
+    response = manager.put(_ignore_url(campaign, step1, "formatting"), json={"ignored": True})
+
+    assert response.status_code == 403

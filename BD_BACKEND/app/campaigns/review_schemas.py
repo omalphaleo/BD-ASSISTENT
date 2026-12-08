@@ -88,12 +88,40 @@ class ApproveReadyResponse(BaseModel):
     skipped: list[BulkSkip]
 
 
+class CheckSpanResponse(BaseModel):
+    """The exact text one check flagged, so the screen can highlight it (T-343).
+
+    `start` and `end` are character offsets into the email's `subject` or rendered `body`
+    (`field`); `severity` is `hard_block` for a failing finding and `warning` otherwise.
+    """
+
+    field: Literal["subject", "body"]
+    start: int
+    end: int
+    matched_text: str
+    severity: Literal["hard_block", "warning"]
+
+
 class CheckResultResponse(BaseModel):
     """One automatic check on one email (the nine validators, D-086)."""
 
     check: ValidatorCheck
     status: CheckStatus
     message: str
+    # Empty for a pass and for findings about the whole email (word count, eligibility).
+    spans: list[CheckSpanResponse] = []
+    # True when a rep or admin dismissed this failed check (T-347); it then no longer blocks.
+    ignored: bool = False
+    # False for the two hard-blocking checks (1 and 9) and for a check that passed.
+    can_ignore: bool = False
+
+
+class IgnoreCheckRequest(BaseModel):
+    """Ignore (true) or restore (false) one failed check of one email (T-347)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ignored: bool
 
 
 class EmailDetail(BaseModel):
@@ -129,6 +157,8 @@ class SequenceSummary(BaseModel):
     campaign_name: str
     status: SequenceStatus
     lead_name: str
+    # Person id, so the review page can link to the lead's profile.
+    lead_id: uuid.UUID
     lead_title: str | None
     company_name: str | None
     warning_count: int
@@ -136,6 +166,11 @@ class SequenceSummary(BaseModel):
     updated_at: datetime
     # True once an admin signed off the campaign's drafts; the rep's Approve needs it (T-211).
     drafts_approved: bool
+    # The address the emails go to; filled on the detail view only (None in the queue list).
+    lead_email: str | None = None
+    # Checks a person chose to ignore instead of fixing; the lead stays flagged for attention
+    # while this is above 0 (T-347).
+    ignored_count: int = 0
 
 
 class SequenceListResponse(BaseModel):

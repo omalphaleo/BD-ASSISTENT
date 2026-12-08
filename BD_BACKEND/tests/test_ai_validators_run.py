@@ -26,6 +26,7 @@ from app.ai.validators import (
     run_validators,
 )
 from app.campaigns.models import ValidationResult
+from app.compliance.contracts import EligibilityReason
 from app.content.models import (
     EmailStructure,
     EmailStructureStep,
@@ -94,6 +95,20 @@ def test_opted_out_lead_fails_check_9(db_session: Session) -> None:
 
     assert outcome.status == CheckStatus.FAILED
     assert "opted_out" in outcome.message
+
+
+def test_cooling_off_is_left_out_of_check_9_when_ignored(db_session: Session) -> None:
+    """Recently contacted lead: check 9 fails on cooling_off, passes when it is ignored (T-336)."""
+    person = make_person(db_session, last_contacted_at=now())
+    make_person_email(db_session, person=person, verification_status="verified")
+
+    blocked = check_opt_out_and_eligibility(db_session, person.id)
+    ignored = check_opt_out_and_eligibility(
+        db_session, person.id, frozenset({EligibilityReason.COOLING_OFF})
+    )
+
+    assert blocked.status == CheckStatus.FAILED and "cooling_off" in blocked.message
+    assert ignored.status == CheckStatus.PASSED
 
 
 def test_every_blocking_reason_is_listed_in_check_9(db_session: Session) -> None:

@@ -39,8 +39,8 @@ from app.campaigns.attachment_rules import (
 )
 from app.campaigns.models import Campaign, CampaignAttachment, CampaignStatus
 from app.config import get_settings
-from app.core.clock import now
 from app.core import services
+from app.core.clock import now
 from app.core.models import User, UserRole
 from app.db import get_session
 from app.mail.senders import EmailNotReadyError, prepare_email

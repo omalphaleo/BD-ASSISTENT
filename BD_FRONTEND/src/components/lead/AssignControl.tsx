@@ -24,17 +24,25 @@ type Props = Readonly<{
   ownerEmail: string | null;
   /** Called after a successful assignment so the page can reload the lead. */
   onAssigned: () => void;
+  /** True for a rep: only the owner is shown, with no picker (reps do not assign leads). */
+  readOnly?: boolean;
 }>;
 type Notice = Readonly<{ kind: "success" | "error"; text: string }>;
 
 /** Renders the current owner, an owner picker and the Assign button. */
-export default function AssignControl({ personId, ownerEmail, onAssigned }: Props) {
+export default function AssignControl({
+  personId,
+  ownerEmail,
+  onAssigned,
+  readOnly = false,
+}: Props) {
   const [owners, setOwners] = useState<AssignableUserResponse[]>([]);
   const [ownerId, setOwnerId] = useState("");
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    if (readOnly) return; // a rep never picks an owner, so the list is not needed
     let cancelled = false;
     async function load() {
       const result = await getAssignableUsersImportsAssignableUsersGet();
@@ -44,22 +52,39 @@ export default function AssignControl({ personId, ownerEmail, onAssigned }: Prop
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [readOnly]);
 
   async function assign() {
     setBusy(true);
     setNotice(null);
     const result = await assignOwnerPeoplePersonIdOwnerPost({
       path: { person_id: personId },
-      body: ownerEmail ? { owner_id: ownerId, confirm_reassign: true } : { owner_id: ownerId },
+      body: ownerEmail
+        ? { owner_id: ownerId, confirm_reassign: true }
+        : { owner_id: ownerId },
     });
     setBusy(false);
     if (!result.data) {
-      setNotice({ kind: "error", text: describeReviewFailure(result.response?.status, result.error) });
+      setNotice({
+        kind: "error",
+        text: describeReviewFailure(result.response?.status, result.error),
+      });
       return;
     }
-    setNotice({ kind: "success", text: assignedNotice(result.data.assigned, result.data.unchanged) });
+    setNotice({
+      kind: "success",
+      text: assignedNotice(result.data.assigned, result.data.unchanged),
+    });
     onAssigned();
+  }
+
+  if (readOnly) {
+    return (
+      <section aria-label="Owner">
+        <h2>Owner</h2>
+        <p>{ownerEmail ?? "Unassigned"}</p>
+      </section>
+    );
   }
 
   return (
@@ -78,12 +103,20 @@ export default function AssignControl({ personId, ownerEmail, onAssigned }: Prop
             ))}
           </select>
         </label>
-        <button className="button" type="button" disabled={busy || ownerId === ""} onClick={() => void assign()}>
+        <button
+          className="button"
+          type="button"
+          disabled={busy || ownerId === ""}
+          onClick={() => void assign()}
+        >
           Assign
         </button>
       </div>
       {notice && (
-        <p className={`notice notice-${notice.kind}`} role={notice.kind === "error" ? "alert" : "status"}>
+        <p
+          className={`notice notice-${notice.kind}`}
+          role={notice.kind === "error" ? "alert" : "status"}
+        >
           {notice.text}
         </p>
       )}

@@ -1,4 +1,7 @@
-"""Campaign operation routes under /campaigns: start, pause, resume, estimate, status, results.
+"""Campaign operation routes under /campaigns: mailbox, start, pause, resume, estimate, results.
+
+PUT /campaigns/{id}/mailbox lets the owning rep choose which of their own mailboxes sends the
+campaign before it starts (a rep may hold several mailboxes).
 
 Needed so the owning rep can start, pause and resume a campaign and see when it can finish
 (D-015, D-083), and a manager or admin can read the estimate. M5-A8 adds the per-lead
@@ -19,8 +22,13 @@ from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
-from app.campaigns.review import SectionNotEditableError
-from app.campaigns.review_schemas import EmailAiAssistRequest, EmailAiAssistResponse
+from app.campaigns.models import ValidatorCheck
+from app.campaigns.review import CheckNotIgnorableError, SectionNotEditableError
+from app.campaigns.review_schemas import (
+    EmailAiAssistRequest,
+    EmailAiAssistResponse,
+    IgnoreCheckRequest,
+)
 from app.campaigns.services import CampaignNotFoundError
 from app.campaigns.wiring import (
     AiInvalidOutputError,
@@ -31,8 +39,12 @@ from app.campaigns.wiring import (
 from app.core.models import User
 from app.core.permissions import Permission, require_permission
 from app.db import get_session
-from app.outreach import campaign_changes, campaign_control, monitor, progress, results
-from app.outreach.campaign_changes import MessageNotEditableError, MessageNotFoundError
+from app.outreach import campaign_changes, campaign_control, mailboxes, monitor, progress, results
+from app.outreach.campaign_changes import (
+    LeadAlreadyContactedError,
+    MessageNotEditableError,
+    MessageNotFoundError,
+)
 from app.outreach.campaign_control import (
     ApprovalPendingError,
     CampaignStateError,
@@ -50,10 +62,13 @@ from app.outreach.monitor_schemas import (
     MessageDetail,
     MonitorResponse,
     QueueResponse,
+    RemoveLeadResponse,
 )
 from app.outreach.planning import AmbiguousMailboxError, NoMailboxError
 from app.outreach.schemas import (
     CampaignEstimateResponse,
+    CampaignMailboxResponse,
+    CampaignMailboxUpdate,
     ControlProblemResponse,
     PauseResponse,
     ResumeResponse,
@@ -82,6 +97,10 @@ def get_monitor_engine() -> DraftingEngine:
 Db = Annotated[Session, Depends(get_session)]
 Engine = Annotated[DraftingEngine, Depends(get_monitor_engine)]
 Operator = Annotated[User, Depends(require_permission(Permission.OPERATE_CAMPAIGN))]
+# Pause, resume and edit of a run: the owner rep or any admin (object-level check in the service).
+RunController = Annotated[User, Depends(require_permission(Permission.CONTROL_CAMPAIGN_RUN))]
+# Choosing a campaign's sender is part of authoring it, so it needs the creation permission.
+CampaignAuthor = Annotated[User, Depends(require_permission(Permission.CREATE_CAMPAIGN))]
 Viewer = Annotated[User, Depends(require_permission(Permission.VIEW_OUTBOX))]
 Approver = Annotated[User, Depends(require_permission(Permission.APPROVE_CAMPAIGN_CHANGES))]
 MessageId = Annotated[uuid.UUID, Path()]
@@ -119,6 +138,12 @@ def _map_errors(handler: Callable[..., Any]) -> Callable[..., Any]:
             return _problem(NOT_FOUND, "campaign_not_found", "Campaign not found")
         except MessageNotFoundError:
             return _problem(NOT_FOUND, "message_not_found", "Email not found")
+        except LeadAlreadyContactedError:
+            return _problem(
+                CONFLICT,
+                "lead_already_contacted",
+                "An email to this lead was already sent, so it cannot be removed",
+            )
         except MessageNotEditableError:
             return _problem(
                 CONFLICT, "message_not_editable", "Only an unsent, held email can be edited"
@@ -129,6 +154,8 @@ def _map_errors(handler: Callable[..., Any]) -> Callable[..., Any]:
                 "section_not_editable",
                 "Only the AI-written sections of this email can be edited",
             )
+        except CheckNotIgnorableError:
+            return _problem(UNPROCESSABLE, "check_not_ignorable", "This check cannot be ignored")
         except AiUnavailableError:
             return _problem(
                 SERVICE_UNAVAILABLE,
@@ -153,6 +180,18 @@ def _map_errors(handler: Callable[..., Any]) -> Callable[..., Any]:
                 "drafts_not_approved",
                 "An admin must approve the drafts and attachments first",
             )
+        except mailboxes.MailboxNotUsableError:
+            return _problem(
+                UNPROCESSABLE,
+                "mailbox_not_usable",
+                "Choose one of your own active mailboxes",
+            )
+        except mailboxes.CampaignMailboxLockedError:
+            return _problem(
+                CONFLICT,
+                "mailbox_locked",
+                "The mailbox cannot change once the campaign has started",
+            )
         except NoMailboxError:
             return _problem(
                 CONFLICT, "no_mailbox", "The campaign has no active mailbox to send from"
@@ -167,6 +206,22 @@ def _map_errors(handler: Callable[..., Any]) -> Callable[..., Any]:
             )
 
     return wrapper
+
+
+@router.put("/{campaign_id}/mailbox", response_model=CampaignMailboxResponse, responses=RESPONSES)
+@_map_errors
+def assign_campaign_mailbox(
+    campaign_id: CampaignId,
+    body: CampaignMailboxUpdate,
+    request: Request,
+    author: CampaignAuthor,
+    db: Db,
+) -> Any:
+    """Choose which of the rep's own mailboxes sends this campaign (owner only, before start)."""
+    campaign = mailboxes.assign_campaign_mailbox(
+        db, author, campaign_id, body.mailbox_id, ip_address=_client_ip(request)
+    )
+    return CampaignMailboxResponse(campaign_id=campaign.id, mailbox_id=body.mailbox_id)
 
 
 @router.post("/{campaign_id}/start", response_model=StartResponse, responses=RESPONSES)
@@ -186,8 +241,10 @@ def start_campaign(campaign_id: CampaignId, request: Request, operator: Operator
 
 @router.post("/{campaign_id}/pause", response_model=PauseResponse, responses=RESPONSES)
 @_map_errors
-def pause_campaign(campaign_id: CampaignId, request: Request, operator: Operator, db: Db) -> Any:
-    """Pause a running campaign (owner only): waiting messages are held until an explicit resume."""
+def pause_campaign(
+    campaign_id: CampaignId, request: Request, operator: RunController, db: Db
+) -> Any:
+    """Pause a running campaign (owner or admin): waiting messages are held until resumed."""
     result = campaign_control.pause_campaign(
         db, operator, campaign_id, ip_address=_client_ip(request)
     )
@@ -196,8 +253,10 @@ def pause_campaign(campaign_id: CampaignId, request: Request, operator: Operator
 
 @router.post("/{campaign_id}/resume", response_model=ResumeResponse, responses=RESPONSES)
 @_map_errors
-def resume_campaign(campaign_id: CampaignId, request: Request, operator: Operator, db: Db) -> Any:
-    """Resume a paused campaign (owner only); held messages are planned again from now (D-015)."""
+def resume_campaign(
+    campaign_id: CampaignId, request: Request, operator: RunController, db: Db
+) -> Any:
+    """Resume a paused campaign (owner or admin); held messages are re-planned (D-015)."""
     result = campaign_control.resume_campaign(
         db, operator, campaign_id, ip_address=_client_ip(request)
     )
@@ -317,10 +376,10 @@ def edit_message(
     message_id: MessageId,
     body: EditMessageRequest,
     request: Request,
-    operator: Operator,
+    operator: RunController,
     db: Db,
 ) -> Any:
-    """Edit a held email of a paused campaign (owner only); the campaign then needs approval."""
+    """Edit a held email of a paused campaign (owner or admin); the campaign then needs approval."""
     result = campaign_changes.edit_unsent_message(
         db,
         operator,
@@ -355,7 +414,7 @@ def edit_message_sections(
     message_id: MessageId,
     body: EditSectionsRequest,
     request: Request,
-    operator: Operator,
+    operator: RunController,
     db: Db,
     engine: Engine,
 ) -> Any:
@@ -370,6 +429,54 @@ def edit_message_sections(
         ip_address=_client_ip(request),
     )
     return monitor.get_inspect(db, operator, campaign_id, message_id)
+
+
+@router.put(
+    "/{campaign_id}/messages/{message_id}/checks/{check}/ignore",
+    response_model=InspectResponse,
+    responses={**RESPONSES, UNPROCESSABLE: {"description": "A hard-blocking or passing check."}},
+)
+@_map_errors
+def set_message_check_ignored(
+    campaign_id: CampaignId,
+    message_id: MessageId,
+    check: ValidatorCheck,
+    body: IgnoreCheckRequest,
+    request: Request,
+    operator: RunController,
+    db: Db,
+) -> Any:
+    """Ignore or restore one check of a held email from Inspect (T-352); checks 1 and 9 never."""
+    campaign_changes.set_unsent_check_ignored(
+        db,
+        operator,
+        campaign_id,
+        message_id,
+        check,
+        body.ignored,
+        ip_address=_client_ip(request),
+    )
+    return monitor.get_inspect(db, operator, campaign_id, message_id)
+
+
+@router.post(
+    "/{campaign_id}/messages/{message_id}/remove-lead",
+    response_model=RemoveLeadResponse,
+    responses=RESPONSES,
+)
+@_map_errors
+def remove_lead(
+    campaign_id: CampaignId,
+    message_id: MessageId,
+    request: Request,
+    operator: RunController,
+    db: Db,
+) -> Any:
+    """Remove the email's lead and all its unsent emails (owner or admin); 409 once one was sent."""
+    result = campaign_changes.remove_lead(
+        db, operator, campaign_id, message_id, ip_address=_client_ip(request)
+    )
+    return RemoveLeadResponse(status=result.status.value, removed_messages=result.removed_messages)
 
 
 @router.post(
@@ -387,7 +494,7 @@ def assist_message(
     campaign_id: CampaignId,
     message_id: MessageId,
     body: EmailAiAssistRequest,
-    operator: Operator,
+    operator: RunController,
     db: Db,
     engine: Engine,
 ) -> Any:

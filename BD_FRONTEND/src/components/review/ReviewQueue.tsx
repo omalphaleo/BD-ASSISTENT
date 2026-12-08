@@ -31,7 +31,9 @@ import {
 import { useReviewQueue } from "@/lib/review/use-review";
 
 /** Renders the queue, for one campaign when `campaignId` is given. */
-export default function ReviewQueue({ campaignId }: Readonly<{ campaignId?: string }>) {
+export default function ReviewQueue({
+  campaignId,
+}: Readonly<{ campaignId?: string }>) {
   const isRep = useCurrentUser().role === "rep";
   const { items, total, error, loading, reload } = useReviewQueue(campaignId);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
@@ -43,7 +45,9 @@ export default function ReviewQueue({ campaignId }: Readonly<{ campaignId?: stri
 
   const byId = new Map(items.map((item) => [item.id, item]));
   const campaigns = groupByCampaign(items);
-  const confirming = campaigns.find((campaign) => campaign.campaignId === confirmingId);
+  const confirming = campaigns.find(
+    (campaign) => campaign.campaignId === confirmingId,
+  );
   // The ticked clean Ready rows of the campaign being confirmed: exactly what will be sent.
   const chosen: SequenceSummary[] = confirming
     ? confirming.cleanReady.filter((item) => selected.has(item.id))
@@ -64,7 +68,9 @@ export default function ReviewQueue({ campaignId }: Readonly<{ campaignId?: stri
     setConfirmingId(null);
     setSelected((current) => {
       const next = new Set(current);
-      const allTicked = campaign.cleanReady.every((item) => current.has(item.id));
+      const allTicked = campaign.cleanReady.every((item) =>
+        current.has(item.id),
+      );
       for (const item of campaign.cleanReady) {
         if (allTicked) next.delete(item.id);
         else next.add(item.id);
@@ -86,7 +92,9 @@ export default function ReviewQueue({ campaignId }: Readonly<{ campaignId?: stri
         setConfirmingId(null);
         reload();
       } else {
-        setFailure(describeReviewFailure(answer.response?.status, answer.error));
+        setFailure(
+          describeReviewFailure(answer.response?.status, answer.error),
+        );
       }
     } catch {
       setFailure(describeReviewFailure(undefined));
@@ -125,7 +133,10 @@ export default function ReviewQueue({ campaignId }: Readonly<{ campaignId?: stri
         </div>
         {campaignId && (
           <div className="ui-page-header-actions">
-            <Link className="button button-secondary" href={`/campaigns/${campaignId}`}>
+            <Link
+              className="button button-secondary"
+              href={`/campaigns/${campaignId}`}
+            >
               Back to the campaign
             </Link>
           </div>
@@ -135,14 +146,17 @@ export default function ReviewQueue({ campaignId }: Readonly<{ campaignId?: stri
       {result && (
         <div className="notice notice-info" role="status">
           <p>
-            Approved {result.approved.length} sequence{result.approved.length === 1 ? "" : "s"}.
-            {result.skipped.length > 0 && ` ${result.skipped.length} left for one-by-one review:`}
+            Approved {result.approved.length} sequence
+            {result.approved.length === 1 ? "" : "s"}.
+            {result.skipped.length > 0 &&
+              ` ${result.skipped.length} left for one-by-one review:`}
           </p>
           {result.skipped.length > 0 && (
             <ul>
               {result.skipped.map((skip) => (
                 <li key={skip.sequence_id}>
-                  {byId.get(skip.sequence_id)?.lead_name ?? "A sequence"}: {skipLabel(skip.reason)}
+                  {byId.get(skip.sequence_id)?.lead_name ?? "A sequence"}:{" "}
+                  {skipLabel(skip.reason)}
                 </li>
               ))}
             </ul>
@@ -156,10 +170,14 @@ export default function ReviewQueue({ campaignId }: Readonly<{ campaignId?: stri
       )}
 
       {confirming && chosen.length > 0 && (
-        <div className="notice notice-info" role="group" aria-label="Confirm bulk approval">
+        <div
+          className="notice notice-info"
+          role="group"
+          aria-label="Confirm bulk approval"
+        >
           <p>
-            These {chosen.length} sequences of {confirming.campaignName} have no warnings and no
-            failed checks. Approve them?
+            These {chosen.length} sequences of {confirming.campaignName} have no
+            warnings and no failed checks. Approve them?
           </p>
           <ul>
             {chosen.map((item) => (
@@ -170,7 +188,12 @@ export default function ReviewQueue({ campaignId }: Readonly<{ campaignId?: stri
             ))}
           </ul>
           <div className="row-actions">
-            <button className="button" type="button" disabled={busy} onClick={() => void approveSelected()}>
+            <button
+              className="button"
+              type="button"
+              disabled={busy}
+              onClick={() => void approveSelected()}
+            >
               Confirm approval
             </button>
             <button

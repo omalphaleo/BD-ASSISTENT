@@ -16,15 +16,18 @@ from sqlalchemy.orm import Session
 
 from app.audit.models import AuditLog
 from app.campaigns.models import CampaignStatus
+from app.campaigns.services import CampaignNotFoundError
 from app.core.models import UserRole
 from app.core.permissions import PermissionDeniedError
 from app.outreach import mailboxes
 from app.outreach.mailboxes import (
+    CampaignMailboxLockedError,
     MailboxAddressError,
     MailboxAddressTakenError,
     MailboxChanges,
     MailboxInUseError,
     MailboxNotFoundError,
+    MailboxNotUsableError,
     MailboxOwnerError,
 )
 
@@ -195,3 +198,96 @@ def test_only_an_admin_manages_mailboxes(db_session: Session, role: UserRole) ->
         mailboxes.create_mailbox(db_session, user, "x@example.com")
     with pytest.raises(PermissionDeniedError):
         mailboxes.update_mailbox(db_session, user, mailbox.id, MailboxChanges())
+
+
+# --- Multiple mailboxes per rep: choosing the sender of a campaign -----------------------------
+
+
+def test_a_rep_lists_only_their_own_active_mailboxes(db_session: Session) -> None:
+    """Two own mailboxes are listed oldest first; inactive, shared and other reps' are not."""
+    rep = make_user(db_session)
+    first = make_mailbox(db_session, owner=rep)
+    second = make_mailbox(db_session, owner=rep)
+    make_mailbox(db_session, owner=rep, is_active=False)
+    make_mailbox(db_session)  # shared
+    make_mailbox(db_session, owner=make_user(db_session))  # another rep's
+    listed = mailboxes.list_own_mailboxes(db_session, rep)
+    assert [m.id for m in listed] == [first.id, second.id]
+
+
+def test_only_a_rep_lists_own_mailboxes(db_session: Session) -> None:
+    """Admin and manager are refused (the picker belongs to campaign authors)."""
+    for role in (UserRole.ADMIN, UserRole.MANAGER):
+        with pytest.raises(PermissionDeniedError):
+            mailboxes.list_own_mailboxes(db_session, make_user(db_session, role=role))
+
+
+def test_rep_assigns_one_of_several_mailboxes_and_it_is_audited(db_session: Session) -> None:
+    """The chosen mailbox is stored on the campaign; the audit row has ids, not the address."""
+    rep = make_user(db_session)
+    make_mailbox(db_session, owner=rep)
+    chosen = make_mailbox(db_session, owner=rep)
+    campaign = make_campaign(db_session, owner=rep)
+    result = mailboxes.assign_campaign_mailbox(db_session, rep, campaign.id, chosen.id)
+    assert result.mailbox_id == chosen.id
+    row = _audit(db_session, "campaign.mailbox_assigned")[0]
+    assert row.object_id == str(campaign.id)
+    assert "example.com" not in str(row.summary)
+
+
+def test_assigning_the_same_mailbox_again_audits_nothing_more(db_session: Session) -> None:
+    """A repeated identical choice is a no-op (idempotent)."""
+    rep = make_user(db_session)
+    mailbox = make_mailbox(db_session, owner=rep)
+    campaign = make_campaign(db_session, owner=rep)
+    mailboxes.assign_campaign_mailbox(db_session, rep, campaign.id, mailbox.id)
+    mailboxes.assign_campaign_mailbox(db_session, rep, campaign.id, mailbox.id)
+    assert len(_audit(db_session, "campaign.mailbox_assigned")) == 1
+
+
+@pytest.mark.parametrize("kind", ["shared", "other_rep", "inactive", "unknown"])
+def test_a_mailbox_the_rep_cannot_use_is_refused(db_session: Session, kind: str) -> None:
+    """Shared, another rep's, inactive or unknown mailboxes raise MailboxNotUsableError."""
+    rep = make_user(db_session)
+    campaign = make_campaign(db_session, owner=rep)
+    if kind == "shared":
+        mailbox_id = make_mailbox(db_session).id
+    elif kind == "other_rep":
+        mailbox_id = make_mailbox(db_session, owner=make_user(db_session)).id
+    elif kind == "inactive":
+        mailbox_id = make_mailbox(db_session, owner=rep, is_active=False).id
+    else:
+        mailbox_id = uuid.uuid4()
+    with pytest.raises(MailboxNotUsableError):
+        mailboxes.assign_campaign_mailbox(db_session, rep, campaign.id, mailbox_id)
+    assert campaign.mailbox_id is None
+
+
+def test_another_rep_cannot_assign_a_mailbox_to_the_campaign(db_session: Session) -> None:
+    """A campaign owned by someone else looks like it does not exist."""
+    campaign = make_campaign(db_session, owner=make_user(db_session))
+    other = make_user(db_session)
+    mailbox = make_mailbox(db_session, owner=other)
+    with pytest.raises(CampaignNotFoundError):
+        mailboxes.assign_campaign_mailbox(db_session, other, campaign.id, mailbox.id)
+
+
+@pytest.mark.parametrize("role", [UserRole.ADMIN, UserRole.MANAGER])
+def test_admin_and_manager_cannot_assign_a_campaign_mailbox(
+    db_session: Session, role: UserRole
+) -> None:
+    """Only the authoring rep chooses the sender; the service refuses other roles."""
+    campaign = make_campaign(db_session)
+    with pytest.raises(PermissionDeniedError):
+        mailboxes.assign_campaign_mailbox(
+            db_session, make_user(db_session, role=role), campaign.id, uuid.uuid4()
+        )
+
+
+def test_the_mailbox_is_locked_once_the_campaign_runs(db_session: Session) -> None:
+    """A running campaign's planned emails stay on their mailbox: the change is refused."""
+    rep = make_user(db_session)
+    mailbox = make_mailbox(db_session, owner=rep)
+    campaign = make_campaign(db_session, owner=rep, status=CampaignStatus.RUNNING)
+    with pytest.raises(CampaignMailboxLockedError):
+        mailboxes.assign_campaign_mailbox(db_session, rep, campaign.id, mailbox.id)

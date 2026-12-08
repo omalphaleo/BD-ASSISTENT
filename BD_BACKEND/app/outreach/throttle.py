@@ -1,4 +1,4 @@
-"""The send gap: a mandatory 25-30 second pause between two sends of one mailbox.
+"""The send gap: a mandatory 25 second pause between two sends of one mailbox.
 
 Needed so a rep watching the execution monitor has a live safety window: the batch trickles out
 one email at a time, and a defect (wrong text, wrong recipient) can be caught and the campaign
@@ -18,14 +18,14 @@ from app.outreach.limits import COUNTED_STATUSES
 from app.outreach.models import OutreachMessage
 
 SEND_GAP_MIN_SECONDS: Final = 25
-SEND_GAP_MAX_SECONDS: Final = 30
+SEND_GAP_MAX_SECONDS: Final = 25
 # The scheduler ticks once a minute, so it may hand out slots up to this far ahead. A message
 # whose slot would fall later waits for the next tick instead of reserving a distant slot.
 SLOT_HORIZON: Final = timedelta(seconds=60)
 
 
 def pick_gap(rng: random.Random | None = None) -> timedelta:
-    """A random gap between the minimum and maximum (inclusive), in whole seconds."""
+    """A gap between the minimum and maximum (inclusive) in whole seconds; both are 25 now."""
     chooser = rng or random
     return timedelta(seconds=chooser.randint(SEND_GAP_MIN_SECONDS, SEND_GAP_MAX_SECONDS))
 

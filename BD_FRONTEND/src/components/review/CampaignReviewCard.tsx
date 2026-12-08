@@ -14,7 +14,11 @@ import Link from "next/link";
 import { useId, useState } from "react";
 
 import type { SequenceStatus, SequenceSummary } from "@/lib/review/api";
-import { isCleanReady, STATUS_LABELS, type CampaignGroup } from "@/lib/review/review";
+import {
+  isCleanReady,
+  STATUS_LABELS,
+  type CampaignGroup,
+} from "@/lib/review/review";
 
 type Props = Readonly<{
   campaign: CampaignGroup;
@@ -81,7 +85,12 @@ export default function CampaignReviewCard({
     { status: "approved", count: campaign.count("approved") },
     { status: "rejected", count: campaign.count("rejected") },
     ...(campaign.count("needs_attention") > 0
-      ? [{ status: "needs_attention" as const, count: campaign.count("needs_attention") }]
+      ? [
+          {
+            status: "needs_attention" as const,
+            count: campaign.count("needs_attention"),
+          },
+        ]
       : []),
     ...(campaign.count("generating") > 0
       ? [{ status: "generating" as const, count: campaign.count("generating") }]
@@ -89,7 +98,10 @@ export default function CampaignReviewCard({
   ];
 
   return (
-    <section className="card review-campaign" aria-label={`Campaign ${campaign.campaignName}`}>
+    <section
+      className="card review-campaign"
+      aria-label={`Campaign ${campaign.campaignName}`}
+    >
       <h2 className="review-campaign-heading">
         <button
           type="button"
@@ -101,7 +113,10 @@ export default function CampaignReviewCard({
           <span className="review-campaign-name">{campaign.campaignName}</span>
           <span className="review-campaign-pills">
             {pills.map((pill) => (
-              <span className={countPillClass(pill.status, pill.count)} key={pill.status}>
+              <span
+                className={countPillClass(pill.status, pill.count)}
+                key={pill.status}
+              >
                 {pill.count} {STATUS_LABELS[pill.status]}
               </span>
             ))}
@@ -116,7 +131,11 @@ export default function CampaignReviewCard({
       {open && (
         <div id={bodyId} className="review-campaign-body">
           {campaign.groups.map((group) => (
-            <section key={group.status} className="review-status-group" aria-label={group.label}>
+            <section
+              key={group.status}
+              className="review-status-group"
+              aria-label={group.label}
+            >
               <div className="review-status-head">
                 <h3>
                   {group.label} ({group.items.length})
@@ -128,14 +147,20 @@ export default function CampaignReviewCard({
                       type="button"
                       onClick={() => onToggleAllClean(campaign)}
                     >
-                      {allChosen ? "Clear selection" : `Select all ${clean.length} clean`}
+                      {allChosen
+                        ? "Clear selection"
+                        : `Select all ${clean.length} clean`}
                     </button>
                     <button
                       className="button"
                       type="button"
-                      disabled={busy || chosenHere === 0 || !campaign.draftsApproved}
+                      disabled={
+                        busy || chosenHere === 0 || !campaign.draftsApproved
+                      }
                       title={
-                        campaign.draftsApproved ? undefined : "Waiting for the admin to approve the drafts"
+                        campaign.draftsApproved
+                          ? undefined
+                          : "Waiting for the admin to approve the drafts"
                       }
                       onClick={() => onApprove(campaign)}
                     >
@@ -185,7 +210,10 @@ export default function CampaignReviewCard({
                       <td className="review-clip" title={item.lead_name}>
                         {item.lead_name}
                       </td>
-                      <td className="review-clip" title={item.company_name ?? undefined}>
+                      <td
+                        className="review-clip"
+                        title={item.company_name ?? undefined}
+                      >
                         {item.company_name ?? "—"}
                       </td>
                       <td>{checksText(item)}</td>

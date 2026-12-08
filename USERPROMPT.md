@@ -5068,3 +5068,213 @@ Status: Completed
 
 Summary: Queued rows within 2 minutes of sending now show a live "sends in Ns" countdown next to the Queued badge (server clock); at zero the row reads Sending, then Sent. Header text "Starting sending window" was correct in the screenshot (the campaign had been resumed, so the second email was in its own 25-30 s warm-up). New queueCountdown() with tests; tsc and eslint clean.
 Status update: Completed (2026-12-07)
+
+## T-335: Send gap exactly 25 seconds (2026-12-07)
+
+Prompt: "[Image #14] give time only 25 seconds"
+
+Status: Needs input
+
+Summary: Send gap is now exactly 25 seconds (SEND_GAP_MIN and MAX both 25 in throttle.py); the monitor note reads "Emails go out 25 seconds apart". tsc and eslint clean. Docker Desktop stopped during the task, so the backend suite, vitest and the image rebuild were not run.
+Status update: Needs input (2026-12-07)
+
+## T-336: Inspect edit shows cooling_off failure for campaign-only edit (2026-12-07)
+
+Prompt: "[Image #1] it should not show cooling off flag for this because this edit done on only that particular campaign"
+
+Status: Completed
+
+Summary: Inspect/review edits re-ran check 9 as if the lead were entering a new campaign, so a lead this campaign had already emailed failed with cooling_off. ValidationRequest gains ignored_eligibility_reasons; campaigns/review.py ignores COOLING_OFF (D-082, as follow-up sends do); new-campaign drafting is unchanged. New test; 68 review/validator tests pass, ruff clean, API image rebuilt.
+Status update: Completed (2026-12-07)
+
+## T-337: Admin inspect, pause/resume and edit (2026-12-07)
+
+Prompt: "admin has also inspect pause and resume facility he can pause and resume task and also do edit"
+
+Status: Completed
+
+Summary: After asking, admins may now pause, resume and edit (sections, subject/body, AI assist) any rep's campaign from Monitor/Inspect; Start stays owner-rep only and managers stay read-only. New permission `CONTROL_CAMPAIGN_RUN` (rep + admin) with object-level owner-or-admin checks; an admin's edit still needs approval before resume; audit names the admin. Tests updated and added; full backend suite 2969 passed (worker stopped), ruff clean on touched files.
+Status update: Completed (2026-12-07)
+
+## T-338: Multiple mailboxes per rep, chosen per campaign (2026-12-07)
+
+Prompt: "Requirement Update — Multiple Mailboxes per Rep: A single rep can now connect and use multiple email addresses (mailboxes) under one Rep ID. When creating a campaign, the rep should be able to select and assign which connected mailbox will be used to send that campaign. and fix these changes in code"
+
+Status: Needs input
+
+Summary: A rep can now pick which of their own active mailboxes sends a campaign. New `GET /sending/own-mailboxes` and `PUT /campaigns/{id}/mailbox` (owner rep only, own active mailbox only, before start, audited); the wizard has a "Send from mailbox" select (required with 2+ mailboxes) and assigns it after creating the draft. No migration (owner_id was never unique). Recorded as D-115; ARCHITECTURE.md and filedescription.md updated; OpenAPI and client regenerated. 8 new backend tests, 239 targeted backend tests, tsc and eslint pass; the full suite had varying unrelated failures that pass in isolation.
+Status update: Needs input (2026-12-07). Vitest could not run (local Node 22.13.1, the repo needs 22.18 or newer), so the 4 new wizard tests are unrun.
+
+## T-339: Why "Offerings and banned phrases" fails on an edited first email (2026-12-07)
+
+Prompt: "[Image #2] why this error comes?" (screenshot: first email to a recruiting-team lead marked Edited, check "Offerings and banned phrases" failed with "Mentions a service Alphaleo does not offer (recruiting); offerings: Salesforce implementation; migration from other CRM platforms; optimization of existing Salesforce setups; custom development, integrations and managed support")
+
+Status: Completed
+
+Summary: Explained that check 6 (`check_offerings_and_banned_phrases` in `ai/validators.py`) fails because the subject contains the word "recruiting", which is in `NOT_OFFERED_TERMS` (approved list, decision 4). The check matches whole words anywhere in the AI-written text and cannot tell that the word describes the prospect's team. No code changed; fix options offered.
+Status update: Completed (2026-12-07)
+
+## T-340: Delete feature in inspect or edit? (2026-12-07)
+
+Prompt: "should we built delete feature or not in inspect or edit ?"
+
+Status: Completed
+
+Summary: Recommended not building a hard delete of a queued email; a "cancel this email" action (status change, kept in history, audited, admin-approved like edits) is the safe alternative if the need is real. Asked for the exact use case before building anything.
+Status update: Completed (2026-12-07)
+
+## T-341: Remove Lead from Campaign in the Inspect view (2026-12-07)
+
+Prompt: "Add a "Remove Lead from Campaign" action inside the Inspect modal/view alongside the existing Edit functionality, ensuring complete data cleanup across all related tables. 1. UI / UX Behavior: Add a "Remove" button (with a confirmation prompt) inside the Inspect view for any lead whose emails are still unsent/queued. Disable or block removal if an email in the sequence has already been dispatched to that lead (or clearly restrict removal to unsent steps only). 2. Cascading Backend & State Cleanup (Atomic Transaction): When a lead is removed from a campaign, execute the following updates atomically: Campaign & Queue Removal: Delete or detach the lead's campaign-lead mapping record and cancel/remove all pending sequence jobs (First Email, Follow-up 1, Follow-up 2) from the execution queue. Cooling-Off Period Reset: Reset or revert the lead's cooling-off period timestamp/lock associated with this campaign so they are not falsely blocked from future campaigns (if a prior campaign set a cooling-off date, restore that previous state rather than wiping unrelated history). Campaign Metrics & Counts: Recalculate and update Selected Leads, Eligible, and Total Queued counters on the Campaign Details page and Queue Monitor. Audit Log: Record an audit entry noting who removed the lead, from which campaign, and when."
+
+Status: Needs input
+
+Summary: Added "Remove lead from campaign" to the Inspect view: `POST /campaigns/{id}/messages/{message_id}/remove-lead` (owner rep or admin; running, paused or pending approval) deletes the lead's campaign record and all unsent emails in one locked transaction, refuses with 409 once any step is sent or sending, audits `campaign.lead_removed`, and completes a running campaign left with nothing to send. Counters follow because they are computed from the deleted rows; cooling-off needs no reset because only a real send sets it. UI has a confirmation and a disabled state with the reason. Recorded as D-116; docs, OpenAPI and client updated. 10 new backend tests, full backend suite green (2980 passed), tsc and eslint clean.
+Status update: Needs input (2026-12-07). Vitest cannot run locally (Node 22.13.1, repo needs 22.18 or newer), so the 5 new InspectEditor tests are unrun; the frontend image was not rebuilt.
+
+## T-342: Remove-lead button: shorter name, paused only, layout fix (2026-12-07)
+
+Prompt: "[Image #4] [Image #5] fix frontend and give button name only remove leads and show remove leads only button when campaign is paused"
+
+Status: Needs input
+
+Summary: The button is now just "Remove lead", placed beside Close in the Inspect header, and shown only while the campaign is paused (server rule too: remove-lead returns 409 `campaign_state` otherwise; `can_remove` is false and the button hidden when running). The confirmation panel now stacks the text above one row of buttons. A paused campaign left with nothing to send completes. Tests updated (full backend suite 2981 passed), tsc and eslint clean, API, worker and frontend images rebuilt and restarted. D-116, ARCHITECTURE.md and filedescription.md updated.
+Status update: Needs input (2026-12-07). Vitest cannot run locally (Node 22.13.1, repo needs 22.18 or newer), so the InspectEditor tests are unrun.
+
+## T-343: Queue countdown shown on the wrong rows (2026-12-07)
+
+Prompt: "[Image #6] time only show when starting window start for particular not previously" (screenshot: monitor with the header "first email sends in 9s" and two queue rows both showing "sends in Ns", 9s and 34s)
+
+Status: Needs input
+
+Summary: The queue showed "sends in Ns" on every queued row within 120 s of its time. Now only the single next email shows it (new `nextCountdownIndex()` in `lib/monitor/monitor.ts`, used by `QueueTable`), matching the header; the others show it when they become next. New helper test; tsc and eslint clean; frontend image rebuilt. Interpreted the request this way; no backend change.
+Status update: Needs input (2026-12-07). Vitest cannot run locally (Node 22.13.1, repo needs 22.18 or newer), so the new test is unrun; the request wording was ambiguous, so the interpretation needs confirming.
+
+## T-342: Monitor shows "sends in 7s" on two queued jobs (2026-12-07)
+
+Prompt: "[Image #1] here you can see only one email going to send but it show time for these 2 job"
+
+Status: Completed
+
+Summary: Resume gave every held first email the same planned_for, so the monitor counted down the same time for all. resume_campaign now spaces first emails one send gap (25 s) apart.
+Status update: Completed (2026-12-07); ruff clean, pytest not run (no Python/Postgres on this shell).
+
+## T-343: Inline highlighting of validation errors in Draft Review (2026-12-07)
+
+Prompt: "Task: Add inline text highlighting in the Draft Review preview and editor to pinpoint exact validation errors flagged by the 9 automated checks. (1) Structured error span payload: matched_text, field subject|body, offsets, check ID, severity. (2) Inline highlights: soft red + underline for hard_block, amber for warnings. (3) Hover/click tooltip naming the check; clicking a check in the Checks panel scrolls to and pulses its highlight. (4) Real-time re-evaluation: clear/update highlight as the user edits."
+
+Status: Completed
+
+Summary: Checks 2 to 8 now return the exact flagged text (field, offsets, matched_text, hard_block or warning), stored in the new validation_results.spans column (migration 0027) and sent in the review API. EmailCard highlights it in the subject, body and editor, with a tooltip naming the check, click-to-jump between highlights and the Checks panel, and highlights that clear as the flagged text is edited.
+Status update: Completed (2026-12-07); ruff, tsc and eslint clean and 92 validator tests pass; Vitest and the DB-backed tests were not run (Node 22.13 is below the required 22.18; no PostgreSQL here).
+
+## T-344: Script that truncates every table except users (2026-12-07)
+
+Prompt: "right a file in our folder when we run that command then this file truncate all table except users table"
+
+Status: In progress
+
+## T-345: Show lead email and profile link on Review sequence page (2026-12-08)
+
+Prompt: "[Image #7] in this page it should show leads email also and by clicking the name in next tab we can see leads profile"
+
+Status: Completed
+
+Summary: The review sequence page now shows the lead's email under the name, and the name links to the lead profile (/leads/<id>) in a new tab. SequenceSummary gained lead_id and lead_email (detail view only); openapi.json and the client were regenerated.
+Status update: Completed (2026-12-08); ruff and tsc clean; Vitest and pytest not run (Node 22.13 is below the required version; no PostgreSQL here).
+
+## T-346: Fix the lead profile page layout (2026-12-08)
+
+Prompt: "[Image #8] fix this page too please"
+
+Status: Completed
+
+Summary: Lead profile page now uses the review-page card layout: a header card, then one card per section (eligibility, facts, contacts, owner, flags, notes, history, timeline), with unstyled bullet lists turned into clean rows and a flag grid. CSS plus a wrapper class in LeadPage.tsx; no behaviour change.
+Status update: Completed (2026-12-08); tsc clean; not viewed in a browser, Vitest not run (Node version).
+
+## T-347: Per-check Ignore action in Draft Review (2026-12-08)
+
+Prompt: "Add a per-check Ignore action in the Draft Review validation panel so reps/admins can dismiss false-positive or non-critical check failures and approve the lead for sending. (1) Per-check Ignore button next to each failed check except hard-blocking #1 and #9; Ignored state is a muted badge with Undo/Restore and removes the inline highlight. (2) Approval unblocking: once every failed check is fixed or Ignored (and #1 and #9 have not failed), the lead can be Approved. (3) Keep the lead flagged Needs Attention in the campaign list view if any check was ignored rather than fixed."
+
+Status: Completed
+
+Summary: Failed checks other than #1 and #9 now have an Ignore button (Undo to restore) in Draft Review. Ignoring removes the check's highlight, and once every failure is fixed or ignored the lead can be approved; the campaign lead list keeps the lead flagged Needs attention with an ignored count. New PUT /sequences/{id}/emails/{step}/checks/{check}/ignore, migration 0028 (ignored_at, ignored_by_user_id), audit events.
+Status update: Completed (2026-12-08); ruff, tsc, eslint, scaffold, permission-matrix and openapi tests pass; DB-backed tests (test_review_ignore.py) and Vitest not run here (no PostgreSQL access, Node version).
+
+## T-348: Fix test case (2026-12-08)
+
+Prompt: "fix test case"
+
+Status: Needs input
+
+Summary: Asked which test fails; I cannot run Vitest (Node 22.13) or the DB tests (no PostgreSQL access) here, so I cannot find it myself.
+Status update: Needs input (2026-12-08)
+
+## T-349: Explain opt-out and eligibility check (2026-12-08)
+Status: Completed
+
+Prompt: IN 9 CHECKS THERE IS ONE CHECK OPT-OUT AND ELIGIBILTY tell me the checks present inside it
+
+Summary: Explained check 9 (opt_out_and_eligibility): it re-runs the eligibility service and fails on any of 7 blocking reasons, or if the person no longer exists.
+Status update: Completed (2026-12-08)
+
+## T-349: Fix test_reset_data audit_log TRUNCATE failure (2026-12-08)
+
+Prompt: "Test Failure to Fix: tests/test_reset_data.py::test_reset_empties_other_tables_but_keeps_users. reset_tables() in app/reset_data.py TRUNCATEs every public table except users and alembic_version, but audit_log has an append-only trigger (audit_log_forbid_change) that blocks TRUNCATE (psycopg.errors.RaiseException). Fix app/reset_data.py (and the test if needed): either exclude audit_log or temporarily disable/re-enable the trigger, then re-run the test."
+
+Status: Completed
+
+Summary: reset_tables() tried to TRUNCATE audit_log, which its append-only trigger forbids. audit_log is now in KEPT_TABLES (not emptied, trigger untouched), the confirmation text and docstrings say so, and the test asserts users, alembic_version and audit_log are never emptied.
+Status update: Completed (2026-12-08); ruff clean and the two non-DB tests pass; the DB-backed test could not run here (no PostgreSQL reachable), please re-run pytest tests/test_reset_data.py.
+
+## T-350: Ignore button missing on a warning check (2026-12-08)
+
+Prompt: "[Image #11] where is ignore button ?"
+
+Status: Completed
+
+Summary: The Ignore button only showed for failed checks, but the Style check in the screenshot is a warning. Warning checks (other than #1 and #9) can now be ignored too; ignoring one removes its highlight and keeps the lead flagged. If it still does not show after this, restart the backend/frontend so they load the new code.
+Status update: Completed (2026-12-08); ruff, tsc clean; DB-backed tests not run here.
+
+## T-351: Undo for a cancelled lead and fix the review action buttons (2026-12-08)
+
+Prompt: "[Image #13] like if we cancelled the lead from the campaign then there should be undo button too and also fix frontend of button"
+
+Status: Completed
+
+Summary: A cancelled lead now has an Undo cancel button (new POST /sequences/{id}/undo-rejection, owner rep only, refused once the campaign started sending; status is recomputed so a failed check comes back as Needs attention; audited). The review page actions and the Go to campaign leads link now sit in one aligned action bar with equal-width buttons. Tests added in test_review_actions.py.
+Status update: Completed (2026-12-08); ruff, tsc, eslint clean; DB-backed tests and Vitest not run here. Rebuild the containers to see it.
+
+## T-352: Ignore check button in the monitor Inspect/edit window (2026-12-08)
+
+Prompt: "ignore check button also show in inspect/edit in monitor window"
+
+Status: Completed
+
+Summary: The monitor Inspect/edit window now shows the same Ignore / Undo button on failed or warning checks (not #1 or #9). New PUT /campaigns/{id}/messages/{message_id}/checks/{check}/ignore (owner rep or admin, paused campaign, held email); it does not change the text so the campaign needs no new admin approval. The toggle logic is shared with Draft Review. Three backend tests added.
+Status update: Completed (2026-12-08); ruff, tsc, eslint, permission-matrix and openapi tests pass; DB-backed tests and Vitest not run here. Rebuild the containers to see it.
+
+## T-350: Examples for each of the 7 eligibility reasons (2026-12-08)
+Status: Completed
+
+Prompt: give exmaple for each 7 checks
+
+Summary: Gave one worked example per eligibility reason behind check 9. No code changes.
+Status update: Completed (2026-12-08)
+
+## T-353: Lead page: hide Assign for reps, fix Notes button layout, explain Lists (2026-12-08)
+
+Prompt: "[Image #14] remove assign to from rep window and fix button structing of notes button and in facts there is list column what we are writing here?"
+
+Status: Completed
+
+Summary: Reps now see only the owner on the lead page (no Assign picker; the server already refuses reps). Notes form: textarea on top, Add note button right-aligned. The Facts row "Lists" was renamed "Source lists" with a tooltip: it holds the list tags from the Lists column of the imported file (D-074), empty when the file had none.
+Status update: Completed (2026-12-08); tsc and eslint clean; Vitest not run here. Rebuild the frontend to see it.
+
+## T-351: Why check 9 exists if opted-out leads are already excluded (2026-12-08)
+Status: Completed
+
+Prompt: for 1. if she opt-out then it automatically excluded from our next email generatioon or next campaign then why this check present here ?
+
+Summary: Explained that check 9 is a re-check at review/approval time, because drafts already exist and the lead state can change after generation. No code changes.
+Status update: Completed (2026-12-08)

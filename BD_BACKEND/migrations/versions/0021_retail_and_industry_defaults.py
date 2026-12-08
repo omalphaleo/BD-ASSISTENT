@@ -47,81 +47,91 @@ CONSTRAINT = "ck_industry_profiles_key_valid"
 
 # Must equal app.content.defaults.DEFAULT_INDUSTRY_PROFILES (a migration must not import app code
 # that may change later).
-DEFAULTS: dict[str, dict[str, str]] = {'manufacturing': {'name': 'Manufacturing',
-                   'pain_points': 'Leads, RFQs, and enquiries scattered across teams; no '
-                                  'pipeline visibility or reliable forecasting; manual '
-                                  'follow-ups and approvals; disconnected ERP systems.',
-                   'offerings': 'Salesforce CRM for leads, RFQs, and opportunities; pipeline '
-                                'visibility and forecasting; workflow automation; real-time '
-                                'dashboards; ERP integration.',
-                   'tone': 'Professional, polite, and consultative. Semi-formal, concise, with '
-                           'a soft call to action.',
-                   'avoid': 'Pushy language, Salesforce jargon, guaranteed results or ROI '
-                            'claims, implying ERP replacement, mentioning competitors.',
-                   'example_phrases': 'Are you getting full visibility into your manufacturing '
-                                      'sales pipeline?\n'
-                                      'Salesforce can help bring these processes into one '
-                                      'platform.\n'
-                                      'Would you be open to a brief 15-minute discovery '
-                                      'discussion next week?'},
- 'real_estate': {'name': 'Real Estate',
-                 'pain_points': 'Property inquiries and leads scattered across channels; poor '
-                                'tracking of buyer journeys, brokers, and inventory; slow '
-                                'follow-ups; limited visibility into bookings and team '
-                                'performance.',
-                 'offerings': 'Salesforce CRM for inquiries, leads, and buyer journeys; '
-                              'centralized customer, broker, and project management; pipeline '
-                              'and bookings visibility; automated reminders and lead '
-                              'assignment; reporting and insights.',
-                 'tone': 'Professional, friendly, and consultative. Semi-formal, concise, with '
-                         'a soft call to action.',
-                 'avoid': 'Pushy language, Salesforce jargon, guaranteed results or ROI '
-                          'claims, long feature lists, mentioning competitors.',
-                 'example_phrases': 'Exploring Salesforce CRM for your real estate business.\n'
-                                    'Streamline sales and customer management using Salesforce '
-                                    'CRM.\n'
-                                    'Respond faster and close deals more efficiently.\n'
-                                    'Happy to schedule a quick 15-minute discussion to '
-                                    'understand your current process.'},
- 'retail': {'name': 'Retail',
-            'pain_points': 'Fragmented customer data; manual order tracking; limited inventory '
-                           'visibility; delayed follow-ups; poor coordination across sales, '
-                           'operations, and supply chain.',
-            'offerings': 'Salesforce for end-to-end visibility (lead, order, inventory, '
-                         'delivery); centralized customer, vendor, and partner data; inventory '
-                         'and order management; automated follow-ups and approvals; real-time '
-                         'sales and store dashboards; scalability across locations and '
-                         'channels.',
-            'tone': 'Professional, friendly, and consultative. Semi-formal, concise, with a '
-                    'soft call to action.',
-            'avoid': 'Pushy language, Salesforce jargon, guaranteed results or ROI claims, '
-                     'long feature lists, mentioning competitors.',
-            'example_phrases': 'Still exploring ways to improve sales visibility?\n'
-                               'Streamline sales operations, improve inventory visibility, and '
-                               'enhance customer experience.\n'
-                               'Bring everything into one centralized platform.\n'
-                               "I'd love to understand how you're currently managing your "
-                               'sales and operations.\n'
-                               'Would you be open to a quick 15-20 minute conversation next '
-                               'week?'},
- 'general': {'name': 'General',
-             'pain_points': 'Scattered data; manual tracking; limited visibility into sales '
-                            'activities; missed follow-ups.',
-             'offerings': 'Salesforce for end-to-end sales cycle visibility; unified customer, '
-                          'partner, and internal data; automated follow-ups and processes; '
-                          'real-time pipeline and performance tracking; scalable setup for '
-                          'growth.',
-             'tone': 'Professional, polite, and consultative. Semi-formal, concise, with a '
-                     'soft call to action.',
-             'avoid': 'Pushy language, Salesforce jargon, guaranteed results or ROI claims, '
-                      'long feature lists, mentioning competitors.',
-             'example_phrases': 'Improving sales visibility and 360° customer experience with '
-                                'Salesforce.\n'
-                                'Improve sales visibility, process efficiency, and team '
-                                'coordination.\n'
-                                "I'd be glad to understand how you're currently managing your "
-                                'sales and operations.\n'
-                                'Would you be open to a quick 15-20 minute conversation?'}}
+DEFAULTS: dict[str, dict[str, str]] = {
+    "manufacturing": {
+        "name": "Manufacturing",
+        "pain_points": "Leads, RFQs, and enquiries scattered across teams; no "
+        "pipeline visibility or reliable forecasting; manual "
+        "follow-ups and approvals; disconnected ERP systems.",
+        "offerings": "Salesforce CRM for leads, RFQs, and opportunities; pipeline "
+        "visibility and forecasting; workflow automation; real-time "
+        "dashboards; ERP integration.",
+        "tone": "Professional, polite, and consultative. Semi-formal, concise, with "
+        "a soft call to action.",
+        "avoid": "Pushy language, Salesforce jargon, guaranteed results or ROI "
+        "claims, implying ERP replacement, mentioning competitors.",
+        "example_phrases": "Are you getting full visibility into your manufacturing "
+        "sales pipeline?\n"
+        "Salesforce can help bring these processes into one "
+        "platform.\n"
+        "Would you be open to a brief 15-minute discovery "
+        "discussion next week?",
+    },
+    "real_estate": {
+        "name": "Real Estate",
+        "pain_points": "Property inquiries and leads scattered across channels; poor "
+        "tracking of buyer journeys, brokers, and inventory; slow "
+        "follow-ups; limited visibility into bookings and team "
+        "performance.",
+        "offerings": "Salesforce CRM for inquiries, leads, and buyer journeys; "
+        "centralized customer, broker, and project management; pipeline "
+        "and bookings visibility; automated reminders and lead "
+        "assignment; reporting and insights.",
+        "tone": "Professional, friendly, and consultative. Semi-formal, concise, with "
+        "a soft call to action.",
+        "avoid": "Pushy language, Salesforce jargon, guaranteed results or ROI "
+        "claims, long feature lists, mentioning competitors.",
+        "example_phrases": "Exploring Salesforce CRM for your real estate business.\n"
+        "Streamline sales and customer management using Salesforce "
+        "CRM.\n"
+        "Respond faster and close deals more efficiently.\n"
+        "Happy to schedule a quick 15-minute discussion to "
+        "understand your current process.",
+    },
+    "retail": {
+        "name": "Retail",
+        "pain_points": "Fragmented customer data; manual order tracking; limited inventory "
+        "visibility; delayed follow-ups; poor coordination across sales, "
+        "operations, and supply chain.",
+        "offerings": "Salesforce for end-to-end visibility (lead, order, inventory, "
+        "delivery); centralized customer, vendor, and partner data; inventory "
+        "and order management; automated follow-ups and approvals; real-time "
+        "sales and store dashboards; scalability across locations and "
+        "channels.",
+        "tone": "Professional, friendly, and consultative. Semi-formal, concise, with a "
+        "soft call to action.",
+        "avoid": "Pushy language, Salesforce jargon, guaranteed results or ROI claims, "
+        "long feature lists, mentioning competitors.",
+        "example_phrases": "Still exploring ways to improve sales visibility?\n"
+        "Streamline sales operations, improve inventory visibility, and "
+        "enhance customer experience.\n"
+        "Bring everything into one centralized platform.\n"
+        "I'd love to understand how you're currently managing your "
+        "sales and operations.\n"
+        "Would you be open to a quick 15-20 minute conversation next "
+        "week?",
+    },
+    "general": {
+        "name": "General",
+        "pain_points": "Scattered data; manual tracking; limited visibility into sales "
+        "activities; missed follow-ups.",
+        "offerings": "Salesforce for end-to-end sales cycle visibility; unified customer, "
+        "partner, and internal data; automated follow-ups and processes; "
+        "real-time pipeline and performance tracking; scalable setup for "
+        "growth.",
+        "tone": "Professional, polite, and consultative. Semi-formal, concise, with a "
+        "soft call to action.",
+        "avoid": "Pushy language, Salesforce jargon, guaranteed results or ROI claims, "
+        "long feature lists, mentioning competitors.",
+        "example_phrases": "Improving sales visibility and 360° customer experience with "
+        "Salesforce.\n"
+        "Improve sales visibility, process efficiency, and team "
+        "coordination.\n"
+        "I'd be glad to understand how you're currently managing your "
+        "sales and operations.\n"
+        "Would you be open to a quick 15-20 minute conversation?",
+    },
+}
 
 
 def _in_list(keys: Sequence[str]) -> str:

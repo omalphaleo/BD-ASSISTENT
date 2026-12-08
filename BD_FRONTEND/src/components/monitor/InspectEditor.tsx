@@ -9,6 +9,8 @@
  * assistant. It reuses `EmailCard` and `EmailAiChat` so both screens look and behave alike.
  * Whether a step is editable is decided by the server (`editable`): a sent step is read-only and
  * shows when it was sent. Saving a step flags the campaign for admin approval on the server.
+ * "Remove lead" (T-341, paused campaigns only) asks for confirmation and is disabled, with the server's
+ * reason, once any email to the lead was sent; the server decides (`can_remove`) and re-checks.
  */
 import { useEffect, useState } from "react";
 
@@ -21,9 +23,12 @@ import {
 import {
   assistMessageCampaignsCampaignIdMessagesMessageIdAiAssistPost,
   editMessageSectionsCampaignsCampaignIdMessagesMessageIdSectionsPatch,
+  setMessageCheckIgnoredCampaignsCampaignIdMessagesMessageIdChecksCheckIgnorePut,
   inspectMessageCampaignsCampaignIdMessagesMessageIdInspectGet,
+  removeLeadCampaignsCampaignIdMessagesMessageIdRemoveLeadPost,
   type InspectResponse,
   type InspectStep,
+  type ValidatorCheck,
 } from "@/lib/monitor/api";
 import { describeMonitorFailure, stepBadge } from "@/lib/monitor/monitor";
 import { formatWhen } from "@/lib/outbox/outbox";
@@ -41,6 +46,8 @@ type Props = Readonly<{
   onClose: () => void;
   /** Called after a save, so the monitor refreshes and shows the approval notice. */
   onSaved: () => void;
+  /** Called after the lead was removed, so the monitor refreshes its counters and closes this. */
+  onRemoved?: () => void;
 }>;
 
 export default function InspectEditor({
@@ -48,12 +55,16 @@ export default function InspectEditor({
   messageId,
   onClose,
   onSaved,
+  onRemoved,
 }: Props) {
   const [view, setView] = useState<InspectResponse | null>(null);
   const [activeStep, setActiveStep] = useState<number | null>(null);
   const [chats, setChats] = useState<Record<number, EmailChatState>>({});
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // "Remove lead" asks for confirmation first; `removing` blocks a double click while it runs.
+  const [confirmingRemove, setConfirmingRemove] = useState(false);
+  const [removing, setRemoving] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -120,6 +131,66 @@ export default function InspectEditor({
     return false;
   }
 
+  /**
+   * Ignores or restores one check of a step (T-352). Unlike a save, it does not change the text,
+   * so the campaign needs no new admin approval and `onSaved` is not called.
+   */
+  async function ignoreCheck(
+    step: number,
+    check: ValidatorCheck,
+    ignored: boolean,
+  ): Promise<boolean> {
+    const target = view?.steps.find((s) => s.step === step);
+    if (!target?.message_id) return false;
+    setSaving(true);
+    setError(null);
+    try {
+      const result =
+        await setMessageCheckIgnoredCampaignsCampaignIdMessagesMessageIdChecksCheckIgnorePut(
+          {
+            path: {
+              campaign_id: campaignId,
+              message_id: target.message_id,
+              check,
+            },
+            body: { ignored },
+          },
+        );
+      if (result.data) {
+        setView(result.data);
+        setSaving(false);
+        return true;
+      }
+      setError(describeMonitorFailure(result.response?.status, result.error));
+    } catch {
+      setError(describeMonitorFailure(undefined, undefined));
+    }
+    setSaving(false);
+    return false;
+  }
+
+  /** Removes the lead and its unsent emails; the server refuses once an email was sent. */
+  async function removeLead() {
+    setRemoving(true);
+    setError(null);
+    try {
+      const result =
+        await removeLeadCampaignsCampaignIdMessagesMessageIdRemoveLeadPost({
+          path: { campaign_id: campaignId, message_id: messageId },
+        });
+      if (result.data) {
+        onRemoved?.();
+        return;
+      }
+      setConfirmingRemove(false);
+      setError(describeMonitorFailure(result.response?.status, result.error));
+    } catch {
+      setConfirmingRemove(false);
+      setError(describeMonitorFailure(undefined, undefined));
+    }
+    setRemoving(false);
+  }
+
   /** The AI call of one step: it goes to the step's own queue message, never to another email. */
   function assistFor(step: InspectStep): AssistCall | undefined {
     const stepMessageId = step.message_id;
@@ -157,13 +228,28 @@ export default function InspectEditor({
             </p>
           )}
         </div>
-        <button
-          className="button button-secondary"
-          type="button"
-          onClick={onClose}
-        >
-          Close
-        </button>
+        <div className="row-actions monitor-inspect-actions">
+          {view &&
+            (view.can_remove || view.remove_block_reason) &&
+            !confirmingRemove && (
+              <button
+                className="button button-danger"
+                type="button"
+                disabled={!view.can_remove}
+                title={view.remove_block_reason ?? undefined}
+                onClick={() => setConfirmingRemove(true)}
+              >
+                Remove lead
+              </button>
+            )}
+          <button
+            className="button button-secondary"
+            type="button"
+            onClick={onClose}
+          >
+            Close
+          </button>
+        </div>
       </div>
       {error && (
         <p className="notice notice-error" role="alert">
@@ -171,6 +257,42 @@ export default function InspectEditor({
         </p>
       )}
       {!view && !error && <p aria-live="polite">Loading the email…</p>}
+      {view && view.remove_block_reason && (
+        <p className="monitor-muted monitor-remove-reason">
+          {view.remove_block_reason}
+        </p>
+      )}
+      {view && confirmingRemove && (
+        <div
+          className="notice notice-error monitor-remove-confirm"
+          role="alertdialog"
+          aria-label="Confirm removal"
+        >
+          <p>
+            Remove <strong>{view.recipient_name}</strong> from this campaign?
+            Their unsent emails are deleted and cannot be restored. This is
+            recorded in the activity log.
+          </p>
+          <div className="row-actions">
+            <button
+              className="button button-danger"
+              type="button"
+              disabled={removing}
+              onClick={() => void removeLead()}
+            >
+              Yes, remove lead
+            </button>
+            <button
+              className="button button-secondary"
+              type="button"
+              disabled={removing}
+              onClick={() => setConfirmingRemove(false)}
+            >
+              Keep lead
+            </button>
+          </div>
+        </div>
+      )}
       {view && (
         <>
           <div className="tabs" role="tablist" aria-label="Email steps">
@@ -214,6 +336,7 @@ export default function InspectEditor({
               chatState={chats[current.step] ?? createInitialEmailChatState()}
               onToggle={() => undefined}
               onSave={save}
+              onIgnoreCheck={ignoreCheck}
               onUpdateChat={(updater) => updateChat(current.step, updater)}
             />
           )}

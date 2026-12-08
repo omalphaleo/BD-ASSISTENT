@@ -131,9 +131,7 @@ def test_only_an_admin_can_sign_off(db_session: Session, app: FastAPI) -> None:
 def test_sign_off_needs_a_campaign_awaiting_review(db_session: Session, app: FastAPI) -> None:
     """A campaign that is still generating cannot be signed off (409)."""
     admin = make_user(db_session, role=UserRole.ADMIN)
-    campaign = make_campaign(
-        db_session, status=CampaignStatus.GENERATING, drafts_approved_at=None
-    )
+    campaign = make_campaign(db_session, status=CampaignStatus.GENERATING, drafts_approved_at=None)
 
     answer = _client(db_session, app, admin).post(f"{CAMPAIGNS_URL}/{campaign.id}/approve-drafts")
 

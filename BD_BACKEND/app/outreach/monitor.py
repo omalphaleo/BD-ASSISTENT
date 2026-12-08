@@ -23,10 +23,14 @@ from app.campaigns.drafting import STEPS
 from app.campaigns.models import Campaign, CampaignStatus, EmailDraft
 from app.campaigns.services import CampaignNotFoundError
 from app.core.clock import now
-from app.core.models import User
+from app.core.models import User, UserRole
 from app.core.permissions import Permission, has_permission, is_owner
 from app.leads.models import Person, PersonEmail
-from app.outreach.campaign_changes import EDITABLE_CAMPAIGN_STATUSES
+from app.outreach.campaign_changes import (
+    DISPATCHED_STATUSES,
+    EDITABLE_CAMPAIGN_STATUSES,
+    LEAD_REMOVABLE_CAMPAIGN_STATUSES,
+)
 from app.outreach.models import OutreachMessage, OutreachMessageStatus
 from app.outreach.monitor_schemas import (
     ActivityEntry,
@@ -53,6 +57,7 @@ ACTIVITY_ACTIONS: Final = (
     AuditAction.CAMPAIGN_PAUSED,
     AuditAction.CAMPAIGN_RESUMED,
     AuditAction.CAMPAIGN_MESSAGE_EDITED,
+    AuditAction.CAMPAIGN_LEAD_REMOVED,
     AuditAction.CAMPAIGN_CHANGES_APPROVED,
 )
 
@@ -80,11 +85,16 @@ def _full_name(person: Person) -> str:
     return " ".join(part for part in (person.first_name, person.last_name) if part)
 
 
+def _may_control(actor: User, campaign: Campaign) -> bool:
+    """Pause, resume, edit and remove-lead: the owner rep or any admin (T-337)."""
+    return has_permission(actor, Permission.CONTROL_CAMPAIGN_RUN) and (
+        actor.role is UserRole.ADMIN or is_owner(actor, campaign.owner_id)
+    )
+
+
 def _actions(actor: User, campaign: Campaign) -> MonitorActions:
     """The control buttons the actor may use for the campaign's current status."""
-    owner_operates = has_permission(actor, Permission.OPERATE_CAMPAIGN) and is_owner(
-        actor, campaign.owner_id
-    )
+    owner_operates = _may_control(actor, campaign)
     return MonitorActions(
         can_pause=owner_operates and campaign.status is CampaignStatus.RUNNING,
         can_edit=owner_operates and campaign.status in EDITABLE_CAMPAIGN_STATUSES,
@@ -247,6 +257,8 @@ def _detail(action: str, summary: dict[str, object] | None) -> str | None:
     if action == AuditAction.CAMPAIGN_MESSAGE_EDITED:
         fields = data.get("fields")
         return "edited " + ", ".join(fields) if isinstance(fields, list) else "edited an email"
+    if action == AuditAction.CAMPAIGN_LEAD_REMOVED:
+        return f"removed a lead and {data.get('removed_messages', 0)} unsent emails"
     return None
 
 
@@ -335,6 +347,7 @@ def get_inspect(
                 email=email,
             )
         )
+    can_remove, remove_block_reason = _removal_state(viewer, campaign, list(queued.values()))
     return InspectResponse(
         sequence_id=sequence_id,
         recipient_name=detail.summary.lead_name,
@@ -342,4 +355,25 @@ def get_inspect(
         company_name=detail.summary.company_name,
         campaign_status=campaign.status.value,
         steps=steps,
+        can_remove=can_remove,
+        remove_block_reason=remove_block_reason,
     )
+
+
+def _removal_state(
+    viewer: User, campaign: Campaign, messages: list[OutreachMessage]
+) -> tuple[bool, str | None]:
+    """Whether "Remove lead" is usable, and why not (None reason with False = hide the button).
+
+    The server repeats these checks when removing (`campaign_changes.remove_lead`); this only
+    decides what the screen shows.
+    """
+    # Hidden unless the viewer controls the campaign and it is paused (T-342).
+    if (
+        not _may_control(viewer, campaign)
+        or campaign.status not in LEAD_REMOVABLE_CAMPAIGN_STATUSES
+    ):
+        return False, None
+    if any(message.status in DISPATCHED_STATUSES for message in messages):
+        return False, "An email to this lead was already sent, so the lead cannot be removed."
+    return True, None

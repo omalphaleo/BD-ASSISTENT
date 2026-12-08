@@ -18,6 +18,9 @@ M5_EXPECTED_ROUTES: dict[tuple[str, str], str] = {
     ("GET", "/sending/mailboxes"): "manage_mailboxes",
     ("POST", "/sending/mailboxes"): "manage_mailboxes",
     ("PATCH", "/sending/mailboxes/{mailbox_id}"): "manage_mailboxes",
+    # Multiple mailboxes per rep: a rep lists their own and picks one per campaign.
+    ("GET", "/sending/own-mailboxes"): "create_campaign",
+    ("PUT", "/campaigns/{campaign_id}/mailbox"): "create_campaign",
     # M5-A2: persistent test clock. Admin only, reads included.
     ("GET", "/test-clock"): "manage_test_clock",
     ("PUT", "/test-clock"): "manage_test_clock",
@@ -25,18 +28,23 @@ M5_EXPECTED_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/test-clock/reset"): "manage_test_clock",
     # M5-A4: campaign operation. Owner rep only to change; the estimate is read-only for others.
     ("POST", "/campaigns/{campaign_id}/start"): "operate_campaign",
-    ("POST", "/campaigns/{campaign_id}/pause"): "operate_campaign",
-    ("POST", "/campaigns/{campaign_id}/resume"): "operate_campaign",
+    ("POST", "/campaigns/{campaign_id}/pause"): "control_campaign_run",
+    ("POST", "/campaigns/{campaign_id}/resume"): "control_campaign_run",
     ("GET", "/campaigns/{campaign_id}/estimate"): "view_outbox",
     # Execution monitor: live reads for every role (rep: own), edit by the owner, approve by admin.
     ("GET", "/campaigns/{campaign_id}/monitor"): "view_outbox",
     ("GET", "/campaigns/{campaign_id}/queue"): "view_outbox",
     ("GET", "/campaigns/{campaign_id}/activity"): "view_outbox",
     ("GET", "/campaigns/{campaign_id}/messages/{message_id}"): "view_outbox",
-    ("PATCH", "/campaigns/{campaign_id}/messages/{message_id}"): "operate_campaign",
+    ("PATCH", "/campaigns/{campaign_id}/messages/{message_id}"): "control_campaign_run",
     ("GET", "/campaigns/{campaign_id}/messages/{message_id}/inspect"): "view_outbox",
-    ("PATCH", "/campaigns/{campaign_id}/messages/{message_id}/sections"): "operate_campaign",
-    ("POST", "/campaigns/{campaign_id}/messages/{message_id}/ai-assist"): "operate_campaign",
+    ("PATCH", "/campaigns/{campaign_id}/messages/{message_id}/sections"): "control_campaign_run",
+    (
+        "PUT",
+        "/campaigns/{campaign_id}/messages/{message_id}/checks/{check}/ignore",
+    ): "control_campaign_run",
+    ("POST", "/campaigns/{campaign_id}/messages/{message_id}/ai-assist"): "control_campaign_run",
+    ("POST", "/campaigns/{campaign_id}/messages/{message_id}/remove-lead"): "control_campaign_run",
     ("POST", "/campaigns/{campaign_id}/approve-changes"): "approve_campaign_changes",
     # M5-A8: per-lead sending status (read-only for others) and the results CSV (D-087).
     ("GET", "/campaigns/{campaign_id}/sending-status"): "view_outbox",

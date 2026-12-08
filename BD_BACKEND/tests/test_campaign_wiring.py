@@ -18,7 +18,6 @@ from sqlalchemy.orm import Session
 from app.ai.adapter import AiUnavailableError
 from app.ai.contracts import DraftRequest, LeadFacts, RepSignature
 from app.ai.engine import AiDraftingEngine
-from app.core.models import UserRole
 from app.campaigns import review, wiring
 from app.campaigns.drafting import run_draft
 from app.campaigns.models import (
@@ -32,6 +31,7 @@ from app.campaigns.models import (
 from app.campaigns.sample_engine import SAMPLE_NOTE, SampleDraftingEngine
 from app.config import Settings
 from app.content.seed_defaults import seed_defaults
+from app.core.models import UserRole
 
 DATABASE_URL = "postgresql+psycopg://x:y@localhost/z"
 LEAD = LeadFacts(

@@ -123,14 +123,19 @@ export function summarizeChecks(checks: readonly CheckResultResponse[]): string 
   let passed = 0;
   let warnings = 0;
   let failed = 0;
+  let ignored = 0;
   for (const check of checks) {
-    if (check.status === "passed") passed += 1;
+    if (check.ignored) ignored += 1; // an ignored failure no longer counts as failed (T-347)
+    else if (check.status === "passed") passed += 1;
     else if (check.status === "warning") warnings += 1;
     else if (check.status === "failed") failed += 1;
   }
-  if (failed === 0 && warnings === 0) return `${passed}/${checks.length} passed`;
+  if (failed === 0 && warnings === 0 && ignored === 0) {
+    return `${passed}/${checks.length} passed`;
+  }
   const parts: string[] = [];
   if (failed > 0) parts.push(`${failed} failed`);
+  if (ignored > 0) parts.push(`${ignored} ignored`);
   if (warnings > 0) parts.push(`${warnings} warning${warnings === 1 ? "" : "s"}`);
   if (passed > 0) parts.push(`${passed} passed`);
   return parts.join(" · ");
@@ -238,7 +243,12 @@ export function groupByCampaign(items: readonly SequenceSummary[]): CampaignGrou
 
 /** True for a Ready sequence with no warning and no failure: the only rows bulk approval offers. */
 export function isCleanReady(item: SequenceSummary): boolean {
-  return item.status === "ready" && item.warning_count === 0 && item.failure_count === 0;
+  return (
+    item.status === "ready" &&
+    item.warning_count === 0 &&
+    item.failure_count === 0 &&
+    (item.ignored_count ?? 0) === 0
+  );
 }
 
 /**

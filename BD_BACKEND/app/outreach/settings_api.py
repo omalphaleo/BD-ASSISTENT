@@ -4,7 +4,9 @@ Needed so an admin can read and change the sending limits (D-083), the test-reci
 (D-081), the mailboxes the app sends from (D-002) and the default time zone for leads with
 none (M5-A3, D-014), and nobody else can. Thin handlers: the
 rules live in settings.py and mailboxes.py. Every route needs MANAGE_SENDING_LIMITS or
-MANAGE_MAILBOXES (admin only, reads too) and each service re-checks it. Errors use fixed
+MANAGE_MAILBOXES (admin only, reads too) and each service re-checks it, except
+GET /sending/own-mailboxes, which a rep (CREATE_CAMPAIGN) uses to see only their own mailboxes
+when choosing a campaign's sender. Errors use fixed
 messages that never echo what was sent: 404 unknown mailbox, 409 `version_conflict` (stale
 screen), `limit_conflict` (confirm needed), `address_taken` or `mailbox_in_use`, and 422 for
 broken rules.
@@ -34,6 +36,8 @@ from app.outreach.schemas import (
     MailboxListResponse,
     MailboxResponse,
     MailboxUpdate,
+    OwnMailboxListResponse,
+    OwnMailboxResponse,
     SendingProblemResponse,
     TestRecipientsResponse,
     TestRecipientsUpdate,
@@ -49,6 +53,8 @@ NOT_FOUND = 404
 Db = Annotated[Session, Depends(get_session)]
 LimitsAdmin = Annotated[User, Depends(require_permission(Permission.MANAGE_SENDING_LIMITS))]
 MailboxAdmin = Annotated[User, Depends(require_permission(Permission.MANAGE_MAILBOXES))]
+# The one non-admin route here: a rep lists their own mailboxes to pick a campaign's sender.
+CampaignAuthor = Annotated[User, Depends(require_permission(Permission.CREATE_CAMPAIGN))]
 
 PROBLEM_RESPONSES: dict[int | str, dict[str, Any]] = {
     CONFLICT: {"model": SendingProblemResponse, "description": "Stale version, or confirm needed."},
@@ -182,6 +188,13 @@ def put_default_timezone(
 
 
 # --- Mailboxes ---
+
+
+@router.get("/own-mailboxes", response_model=OwnMailboxListResponse)
+def list_own_mailboxes(rep: CampaignAuthor, db: Db) -> OwnMailboxListResponse:
+    """The calling rep's own active mailboxes: the choices when creating a campaign (rep only)."""
+    items = [OwnMailboxResponse.model_validate(m) for m in mailboxes.list_own_mailboxes(db, rep)]
+    return OwnMailboxListResponse(items=items)
 
 
 @router.get("/mailboxes", response_model=MailboxListResponse)
