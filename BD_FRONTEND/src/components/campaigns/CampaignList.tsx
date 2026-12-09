@@ -6,7 +6,7 @@
  * Header aligns title + subtitle on the left with the New campaign button on the right, and
  * wraps the table inside an elevated card container with color-coded status pills. For an admin
  * the list reloads every 20 seconds and when the tab gets focus, and a campaign with a lead waiting
- * for approval shows the "Waiting for Approval" status on a green row (T-224). Presentation only:
+ * for approval shows the "Approval Requested" status on a green row (T-224). Presentation only:
  * the server's campaign status decides.
  */
 import Link from "next/link";
@@ -129,7 +129,10 @@ export default function CampaignList() {
                     </td>
                     <td>
                       <span className={campaignStatusBadgeClass(campaign.status)}>
-                        {statusLabel(campaign.status)}
+                        {/* The admin sees an open request as "Approval Requested"; the rep keeps "Waiting for Approval". */}
+                        {isAdmin && campaign.status === "waiting_for_approval"
+                          ? "Approval Requested"
+                          : statusLabel(campaign.status)}
                       </span>
                     </td>
                     <td>{campaign.owner.email}</td>

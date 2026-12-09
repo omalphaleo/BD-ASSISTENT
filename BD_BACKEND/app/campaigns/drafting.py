@@ -309,6 +309,7 @@ def run_draft(
     _store(session, sequence, attempt)
     sequence.status = SequenceStatus.NEEDS_ATTENTION if attempt.failed else SequenceStatus.READY
     sequence.approval_requested_at = None  # new text: any earlier request no longer applies
+    sequence.approval_request_scope = None
     session.flush()
     finalize_campaign(session, campaign.id)
     session.commit()

@@ -69,6 +69,23 @@ export type AddOptOutRequest = {
 };
 
 /**
+ * ApprovalBatchResponse
+ *
+ * Answer of the whole-campaign request and approve-all actions (T-235).
+ */
+export type ApprovalBatchResponse = {
+    campaign: CampaignResponse;
+    /**
+     * Changed Count
+     */
+    changed_count: number;
+    /**
+     * Skipped Count
+     */
+    skipped_count: number;
+};
+
+/**
  * ApproveChangesResponse
  *
  * Campaign status after the admin approved the changes.
@@ -747,9 +764,17 @@ export type CampaignResponse = {
      */
     updated_at: string;
     /**
+     * Waiting Campaign Count
+     */
+    waiting_campaign_count?: number;
+    /**
      * Waiting For Approval Count
      */
     waiting_for_approval_count?: number;
+    /**
+     * Waiting Lead Count
+     */
+    waiting_lead_count?: number;
 };
 
 /**
@@ -6344,6 +6369,52 @@ export type GetActivityCampaignsCampaignIdActivityGetResponses = {
 
 export type GetActivityCampaignsCampaignIdActivityGetResponse = GetActivityCampaignsCampaignIdActivityGetResponses[keyof GetActivityCampaignsCampaignIdActivityGetResponses];
 
+export type ApproveAllLeadsCampaignsCampaignIdApproveAllPostData = {
+    body?: never;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+    };
+    query?: never;
+    url: '/campaigns/{campaign_id}/approve-all';
+};
+
+export type ApproveAllLeadsCampaignsCampaignIdApproveAllPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign, or another rep's.
+     */
+    404: ControlProblemResponse;
+    /**
+     * Wrong state, or nothing to plan.
+     */
+    409: ControlProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type ApproveAllLeadsCampaignsCampaignIdApproveAllPostError = ApproveAllLeadsCampaignsCampaignIdApproveAllPostErrors[keyof ApproveAllLeadsCampaignsCampaignIdApproveAllPostErrors];
+
+export type ApproveAllLeadsCampaignsCampaignIdApproveAllPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: ApprovalBatchResponse;
+};
+
+export type ApproveAllLeadsCampaignsCampaignIdApproveAllPostResponse = ApproveAllLeadsCampaignsCampaignIdApproveAllPostResponses[keyof ApproveAllLeadsCampaignsCampaignIdApproveAllPostResponses];
+
 export type ApproveChangesCampaignsCampaignIdApproveChangesPostData = {
     body?: never;
     path: {
@@ -7237,6 +7308,52 @@ export type GetQueueCampaignsCampaignIdQueueGetResponses = {
 };
 
 export type GetQueueCampaignsCampaignIdQueueGetResponse = GetQueueCampaignsCampaignIdQueueGetResponses[keyof GetQueueCampaignsCampaignIdQueueGetResponses];
+
+export type RequestCampaignApprovalCampaignsCampaignIdRequestApprovalPostData = {
+    body?: never;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+    };
+    query?: never;
+    url: '/campaigns/{campaign_id}/request-approval';
+};
+
+export type RequestCampaignApprovalCampaignsCampaignIdRequestApprovalPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign, or another rep's.
+     */
+    404: ControlProblemResponse;
+    /**
+     * Wrong state, or nothing to plan.
+     */
+    409: ControlProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type RequestCampaignApprovalCampaignsCampaignIdRequestApprovalPostError = RequestCampaignApprovalCampaignsCampaignIdRequestApprovalPostErrors[keyof RequestCampaignApprovalCampaignsCampaignIdRequestApprovalPostErrors];
+
+export type RequestCampaignApprovalCampaignsCampaignIdRequestApprovalPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: ApprovalBatchResponse;
+};
+
+export type RequestCampaignApprovalCampaignsCampaignIdRequestApprovalPostResponse = RequestCampaignApprovalCampaignsCampaignIdRequestApprovalPostResponses[keyof RequestCampaignApprovalCampaignsCampaignIdRequestApprovalPostResponses];
 
 export type DownloadResultsCampaignsCampaignIdResultsCsvGetData = {
     body?: never;

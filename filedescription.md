@@ -1393,6 +1393,17 @@ Frontend navigation, theme and styling refactor (T-173). Paths are under `BD_FRO
 | `tests/test_campaign_approval_flow.py` and the updated review, attachment, wiring, rep-view and matrix tests | Per-lead request, approve and send-back, other leads unaffected, campaign status follows, edit and attachment changes clear approval, start gates. |
 | `BD_FRONTEND/src/components/campaigns/CampaignDetail.tsx`, `CampaignList.tsx`, `src/components/review/SequenceReview.tsx`, `src/lib/campaigns/*`, `src/lib/review/*` | "Request Approval" button (rep) and "Asking for Approval" label (admin) at the far right of each lead row; admin Approve and Reject (with feedback) on the lead's review page; the campaign list shows "Waiting for Approval" on a green row for the admin. "Awaiting review" is now "In review" (drafted, no request) or "Waiting for Approval" (an open request). |
 
+## Approval request scope and whole-campaign approval (T-235, 2026-12-09)
+
+| File | What changed | Why |
+|---|---|---|
+| `migrations/versions/0031_approval_request_scope.py` | Adds nullable `email_sequences.approval_request_scope` with CHECK (`campaign`, `lead`); backfills waiting leads to `lead`; `downgrade()` drops both. | Tells a whole-campaign request from single-lead requests. |
+| `app/campaigns/models.py` | New `ApprovalRequestScope` enum and `EmailSequence.approval_request_scope`. | Mirrors the migration. |
+| `app/campaigns/review.py` | New `ApprovalBatch`, `_mark_requested`, `_lock_campaign`, `_campaign_sequence_ids`, `request_approval_all`, `_approve_loaded`, `approve_all`; `request_approval` and `approve_sequence` now share the helpers; every place that cleared `approval_requested_at` (approve, send back, cancel, edit, redraft) also clears the scope (also in `signoff.py`, `drafting.py`). | One rule for per-lead and whole-campaign actions. |
+| `app/campaigns/services.py`, `schemas.py` | `_approval_counts` also counts waiting leads by scope; `CampaignResponse` gains `waiting_campaign_count` and `waiting_lead_count`; new `ApprovalBatchResponse`. | List and detail show the pills. |
+| `app/outreach/control_api.py` | `POST /campaigns/{id}/request-approval` (`REQUEST_CAMPAIGN_APPROVAL`, rep owner) and `POST /campaigns/{id}/approve-all` (`APPROVE_DRAFT`, admin); `no_open_request` 409 mapping. | The alert comes from `notifications`, which campaigns may not import. |
+| `tests/matrix_routes_w2.py`, `tests/test_campaign_approval_scope.py`, `tests/test_approval_scope_migration.py` | Both routes in the permission matrix; tests for scope set and cleared, the batch rules, counts, permissions and the migration (written, not yet run). | Prove the rules. |
+
 ## Merge of origin/main into feature/per-lead-approval (T-229, 2026-12-08)
 
 Files edited while resolving the merge; no file was added, moved or deleted by this task (`FILE_STRUCTURE.md` is unchanged), no model or field changed (`database.md` is unchanged).
