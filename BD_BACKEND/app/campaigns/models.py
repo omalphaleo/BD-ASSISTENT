@@ -85,6 +85,13 @@ class SequenceStatus(enum.StrEnum):
     REJECTED = "rejected"
 
 
+class ApprovalRequestScope(enum.StrEnum):
+    """How a waiting lead was asked about: by itself, or as part of the whole campaign (T-235)."""
+
+    CAMPAIGN = "campaign"  # the rep requested every eligible lead at once
+    LEAD = "lead"  # the rep requested this one lead
+
+
 class DraftValidationStatus(enum.StrEnum):
     """Overall check outcome of one draft; pending until the validators have run."""
 
@@ -297,9 +304,17 @@ class EmailSequence(TimestampMixin, Base):
         DateTime(timezone=True), nullable=True
     )
     approval_feedback: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # How the open request was made (migration 0031, T-235): 'campaign' for a whole-campaign
+    # request, 'lead' for a single lead. NULL whenever no request is open.
+    approval_request_scope: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     __table_args__ = (
         in_check("status", SequenceStatus, "ck_email_sequences_status_valid"),
+        in_check(
+            "approval_request_scope",
+            ApprovalRequestScope,
+            "ck_email_sequences_approval_request_scope_valid",
+        ),
         UniqueConstraint("campaign_lead_id", name="uq_email_sequences_campaign_lead_id"),
         Index("ix_email_sequences_status", "status"),
     )

@@ -106,6 +106,10 @@ class CampaignResponse(BaseModel):
     # Per-lead approval counts (T-224): how many leads wait for the admin and how many are approved.
     # The campaign status is "waiting_for_approval" while the first is above zero.
     waiting_for_approval_count: int = 0
+    # Of the waiting leads, how many were requested with the whole campaign and how many one by
+    # one (T-235). The two add up to waiting_for_approval_count.
+    waiting_campaign_count: int = 0
+    waiting_lead_count: int = 0
     approved_count: int = 0
     # Per-campaign sending-settings override (T-358): None status = global settings.
     setting_override_status: SettingOverrideStatus | None = None
@@ -114,6 +118,17 @@ class CampaignResponse(BaseModel):
     setting_review_note: str | None = None
     created_at: datetime
     updated_at: datetime
+
+
+class ApprovalBatchResponse(BaseModel):
+    """Answer of the whole-campaign request and approve-all actions (T-235)."""
+
+    # The campaign after the action, with its new status and waiting counts.
+    campaign: CampaignResponse
+    # Leads that were requested (request-approval) or approved (approve-all).
+    changed_count: int
+    # Leads left as they were; for approve-all these went to Needs attention after the final check.
+    skipped_count: int
 
 
 class CampaignListResponse(BaseModel):

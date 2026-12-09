@@ -27,6 +27,7 @@ from app.campaigns import review
 from app.campaigns.models import Campaign, ValidatorCheck
 from app.campaigns.review import (
     ApprovalNotRequestableError,
+    ApprovalNotRequestedError,
     CheckNotIgnorableError,
     SectionNotEditableError,
     SequenceNotFoundError,
@@ -38,7 +39,8 @@ from app.campaigns.review_schemas import (
     IgnoreCheckRequest,
     SequenceDetail,
 )
-from app.campaigns.services import CampaignNotFoundError
+from app.campaigns.schemas import ApprovalBatchResponse
+from app.campaigns.services import CampaignNotFoundError, get_campaign
 from app.campaigns.wiring import (
     AiInvalidOutputError,
     AiUnavailableError,
@@ -146,6 +148,8 @@ Approver = Annotated[User, Depends(require_permission(Permission.APPROVE_CAMPAIG
 # Only an admin decides a rep's custom sending settings (T-358).
 SettingReviewer = Annotated[User, Depends(require_permission(Permission.REVIEW_SETTING_OVERRIDE))]
 CampaignViewer = Annotated[User, Depends(require_permission(Permission.VIEW_CAMPAIGNS))]
+# Approving every waiting lead is the per-lead approval (APPROVE_DRAFT) applied to the campaign.
+DraftApprover = Annotated[User, Depends(require_permission(Permission.APPROVE_DRAFT))]
 MessageId = Annotated[uuid.UUID, Path()]
 Exporter = Annotated[User, Depends(require_permission(Permission.EXPORT_CSV))]
 CampaignId = Annotated[uuid.UUID, Path()]
@@ -192,6 +196,10 @@ def _map_errors(handler: Callable[..., Any]) -> Callable[..., Any]:
                 "approval_not_requestable",
                 "This lead's emails must be Ready (not generating, needing attention or already "
                 "approved) before approval can be requested",
+            )
+        except ApprovalNotRequestedError:
+            return _problem(
+                CONFLICT, "no_open_request", "No lead of this campaign is waiting for approval"
             )
         except MessageNotFoundError:
             return _problem(NOT_FOUND, "message_not_found", "Email not found")
@@ -313,6 +321,55 @@ def request_approval(
     notify_approval_requested(db, campaign)
     db.commit()
     return review.get_sequence(db, requester, sequence_id)
+
+
+@router.post(
+    "/{campaign_id}/request-approval",
+    response_model=ApprovalBatchResponse,
+    responses=RESPONSES,
+)
+@_map_errors
+def request_campaign_approval(
+    campaign_id: CampaignId, request: Request, requester: Requester, db: Db
+) -> Any:
+    """The owning rep asks the admin to approve every eligible lead at once (T-235).
+
+    Same permission, eligibility rule and audit events as the per-lead request, one per lead, with
+    scope 'campaign'. The leads, the campaign status and the admin alert are saved in one
+    transaction.
+    """
+    batch = review.request_approval_all(
+        db, requester, campaign_id, ip_address=_client_ip(request), commit=False
+    )
+    notify_approval_requested(db, batch.campaign)
+    db.commit()
+    return ApprovalBatchResponse(
+        campaign=get_campaign(db, requester, campaign_id),
+        changed_count=batch.changed,
+        skipped_count=batch.skipped,
+    )
+
+
+@router.post(
+    "/{campaign_id}/approve-all",
+    response_model=ApprovalBatchResponse,
+    responses=RESPONSES,
+)
+@_map_errors
+def approve_all_leads(
+    campaign_id: CampaignId, request: Request, approver: DraftApprover, db: Db, engine: Engine
+) -> Any:
+    """Admin approval of every lead of the campaign that is waiting for approval (T-235).
+
+    Same permission, final check and audit event as the per-lead approve, one per lead, in one
+    transaction; the campaign becomes Approved when no lead is left waiting.
+    """
+    batch = review.approve_all(db, approver, campaign_id, engine, ip_address=_client_ip(request))
+    return ApprovalBatchResponse(
+        campaign=get_campaign(db, approver, campaign_id),
+        changed_count=batch.changed,
+        skipped_count=batch.skipped,
+    )
 
 
 @router.put("/{campaign_id}/mailbox", response_model=CampaignMailboxResponse, responses=RESPONSES)

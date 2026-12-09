@@ -20,6 +20,7 @@ import {
 } from "@/components/review/EmailAiChat";
 import EmailCard from "@/components/review/EmailCard";
 import { useCurrentUser } from "@/lib/auth-context";
+import { requestApprovalCampaignsSequencesSequenceIdRequestApprovalPost } from "@/lib/campaigns/api";
 import { adminCanDecideLead } from "@/lib/campaigns/campaigns";
 import {
   approveSequenceSequencesSequenceIdApprovePost,
@@ -388,6 +389,26 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
               >
                 Cancel
               </button>
+            )}
+            {/* Sends this one lead to the admin with the existing per-lead request (T-234). */}
+            {summary.status === "ready" && (
+              <button
+                className="button"
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  void act(
+                    () =>
+                      requestApprovalCampaignsSequencesSequenceIdRequestApprovalPost({ path }),
+                    "Approval requested. The admin has been notified.",
+                  )
+                }
+              >
+                Special approval from admin
+              </button>
+            )}
+            {summary.status === "waiting_for_approval" && (
+              <span className="badge badge-warn">Waiting for Approval</span>
             )}
             {summary.status === "rejected" && (
               <button

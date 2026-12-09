@@ -36,6 +36,7 @@ from app.campaigns.drafting import (
     spans_as_json,
 )
 from app.campaigns.models import (
+    ApprovalRequestScope,
     Campaign,
     CampaignLead,
     CampaignStatus,
@@ -57,7 +58,7 @@ from app.campaigns.review_schemas import (
     SequenceListResponse,
     SequenceSummary,
 )
-from app.campaigns.services import can_view_campaign, ignored_check_counts
+from app.campaigns.services import CampaignNotFoundError, can_view_campaign, ignored_check_counts
 from app.campaigns.signoff import (
     APPROVAL_FLOW_STATUSES,
     approval_state,
@@ -490,6 +491,7 @@ def _sync_status(sequence: EmailSequence, drafts: Sequence[EmailDraft]) -> None:
     if failed:
         sequence.status = SequenceStatus.NEEDS_ATTENTION
         sequence.approval_requested_at = None
+        sequence.approval_request_scope = None
     elif sequence.status is SequenceStatus.NEEDS_ATTENTION:
         sequence.status = SequenceStatus.READY
 
@@ -550,6 +552,123 @@ def _require_in_approval_flow(ctx: _Context) -> None:
         raise SignOffNotPossibleError
 
 
+@dataclass(frozen=True)
+class ApprovalBatch:
+    """Outcome of a whole-campaign approval action (T-235).
+
+    Attributes:
+        campaign: The campaign after the action (its status is already refreshed).
+        changed: Leads that were requested or approved.
+        skipped: Leads left as they were: not Ready or already waiting (request), or whose final
+            check failed and went to Needs attention (approve).
+    """
+
+    campaign: Campaign
+    changed: int
+    skipped: int
+
+
+def _mark_requested(
+    db: Session,
+    ctx: _Context,
+    actor: User,
+    scope: ApprovalRequestScope,
+    ip_address: str | None,
+) -> None:
+    """Open one lead's approval request with the given scope and write its audit event.
+
+    Shared by the per-lead request and the whole-campaign request so both apply exactly the same
+    change and write the same audit entry. The caller has already checked ownership, the approval
+    flow and that the lead is Ready, and refreshes the campaign status afterwards.
+    """
+    ctx.sequence.status = SequenceStatus.WAITING_FOR_APPROVAL
+    ctx.sequence.approval_requested_at = now()
+    ctx.sequence.approval_request_scope = scope.value
+    ctx.sequence.approval_feedback = None
+    record(
+        db,
+        action=AuditAction.SEQUENCE_APPROVAL_REQUESTED,
+        actor_user_id=actor.id,
+        object_type="email_sequence",
+        object_id=str(ctx.sequence.id),
+        ip_address=ip_address,
+    )
+
+
+def _lock_campaign(db: Session, actor: User, campaign_id: uuid.UUID) -> Campaign:
+    """Load a campaign the actor may see and lock its row for the batch.
+
+    Raises:
+        CampaignNotFoundError: No such campaign, or it is another rep's.
+    """
+    campaign = db.scalars(
+        select(Campaign).where(Campaign.id == campaign_id).with_for_update()
+    ).one_or_none()
+    if campaign is None or not can_view_campaign(actor, campaign):
+        raise CampaignNotFoundError
+    return campaign
+
+
+def _campaign_sequence_ids(
+    db: Session, campaign_id: uuid.UUID, status: SequenceStatus | None = None
+) -> list[uuid.UUID]:
+    """Ids of the campaign's sequences (optionally one status only), in a stable order."""
+    stmt = (
+        select(EmailSequence.id)
+        .join(CampaignLead, CampaignLead.id == EmailSequence.campaign_lead_id)
+        .where(CampaignLead.campaign_id == campaign_id)
+        .order_by(EmailSequence.id)
+    )
+    if status is not None:
+        stmt = stmt.where(EmailSequence.status == status)
+    return list(db.scalars(stmt))
+
+
+def request_approval_all(
+    db: Session,
+    actor: User,
+    campaign_id: uuid.UUID,
+    *,
+    ip_address: str | None = None,
+    commit: bool = True,
+) -> ApprovalBatch:
+    """The owning rep asks the admin to approve every eligible lead at once (T-235).
+
+    Uses exactly the per-lead rules: a lead is eligible when it is Ready; leads that are already
+    waiting, approved, generating or in need of attention are left alone. Each requested lead gets
+    scope 'campaign' and its own audit event. Everything happens in one transaction.
+
+    Args:
+        commit: False when the caller adds more rows (the admin alert) and commits itself.
+
+    Raises:
+        CampaignNotFoundError: No such campaign, or it is another rep's.
+        PermissionDeniedError: Only the owner may request (admins and managers may not).
+        SignOffNotPossibleError: The campaign is not in the approval flow.
+        ApprovalNotRequestableError: No lead is Ready, so nothing could be requested.
+    """
+    campaign = _lock_campaign(db, actor, campaign_id)
+    require_owner(actor, campaign.owner_id)
+    if campaign.status not in APPROVAL_FLOW_STATUSES:
+        raise SignOffNotPossibleError
+    sequence_ids = _campaign_sequence_ids(db, campaign.id)
+    changed = 0
+    for sequence_id in sequence_ids:
+        ctx = _load(db, actor, sequence_id, lock=True)
+        if ctx.sequence.status is not SequenceStatus.READY:
+            continue  # same rule as the per-lead request: only a Ready lead can be asked about
+        _mark_requested(db, ctx, actor, ApprovalRequestScope.CAMPAIGN, ip_address)
+        changed += 1
+    if changed == 0:
+        raise ApprovalNotRequestableError
+    refresh_campaign_status(db, campaign)
+    if commit:
+        db.commit()
+    else:
+        db.flush()
+    return ApprovalBatch(campaign, changed, len(sequence_ids) - changed)
+
+
 def request_approval(
     db: Session,
     actor: User,
@@ -583,18 +702,8 @@ def request_approval(
         return ctx.campaign
     if ctx.sequence.status is not SequenceStatus.READY:
         raise ApprovalNotRequestableError
-    ctx.sequence.status = SequenceStatus.WAITING_FOR_APPROVAL
-    ctx.sequence.approval_requested_at = now()
-    ctx.sequence.approval_feedback = None
+    _mark_requested(db, ctx, actor, ApprovalRequestScope.LEAD, ip_address)
     refresh_campaign_status(db, ctx.campaign)
-    record(
-        db,
-        action=AuditAction.SEQUENCE_APPROVAL_REQUESTED,
-        actor_user_id=actor.id,
-        object_type="email_sequence",
-        object_id=str(ctx.sequence.id),
-        ip_address=ip_address,
-    )
     if commit:
         db.commit()
     else:
@@ -636,17 +745,37 @@ def approve_sequence(
     direct_ok = not rep_owned and status is SequenceStatus.READY
     if status is not SequenceStatus.WAITING_FOR_APPROVAL and not direct_ok:
         raise ApprovalNotRequestedError
+    approved = _approve_loaded(db, actor, ctx, engine, ip_address)
+    db.commit()  # also keeps the fresh check results when the approval is refused
+    if not approved:
+        raise ApprovalBlockedError
+    return _detail(db, ctx)
+
+
+def _approve_loaded(
+    db: Session, actor: User, ctx: _Context, engine: DraftingEngine, ip_address: str | None
+) -> bool:
+    """Re-check one lead's drafts and approve it, or send it to Needs attention (no commit).
+
+    Shared by the per-lead approve and approve-all so both apply the same rule (D-091) and write
+    the same audit event. The caller has already checked the permission, the approval flow and
+    that the lead may be approved, and commits.
+
+    Returns:
+        True when the lead was approved, False when a draft failed the final check.
+    """
     drafts = _drafts(db, ctx.sequence)
     statuses = [_validate_draft(db, engine, ctx, draft) for draft in drafts]
     if DraftValidationStatus.FAILED in statuses:
         ctx.sequence.status = SequenceStatus.NEEDS_ATTENTION
         ctx.sequence.approval_requested_at = None
+        ctx.sequence.approval_request_scope = None
         ctx.sequence.approval_feedback = "An email failed the final check and needs attention."
         refresh_campaign_status(db, ctx.campaign)
-        db.commit()  # keep the fresh results, then refuse
-        raise ApprovalBlockedError
+        return False
     ctx.sequence.status = SequenceStatus.APPROVED
     ctx.sequence.approval_requested_at = None
+    ctx.sequence.approval_request_scope = None
     ctx.sequence.approval_feedback = None
     refresh_campaign_status(db, ctx.campaign)
     record(
@@ -665,8 +794,47 @@ def approve_sequence(
         },
         ip_address=ip_address,
     )
+    return True
+
+
+def approve_all(
+    db: Session,
+    actor: User,
+    campaign_id: uuid.UUID,
+    engine: DraftingEngine,
+    *,
+    ip_address: str | None = None,
+) -> ApprovalBatch:
+    """Admin approval of every lead of the campaign that is waiting for approval (T-235).
+
+    Each waiting lead goes through the same final re-check and audit event as the per-lead approve
+    (D-091), all in one transaction. A lead whose re-check fails is not approved: it goes to Needs
+    attention with a note for the rep and is counted as skipped, exactly as in the per-lead
+    approve; the other leads are still approved. The campaign becomes Approved when no lead is
+    left waiting and at least one is approved.
+
+    Raises:
+        CampaignNotFoundError: No such campaign.
+        PermissionDeniedError: Only an admin may approve (not the rep, not a manager).
+        SignOffNotPossibleError: The campaign is not in the approval flow.
+        ApprovalNotRequestedError: No lead of the campaign is waiting for approval.
+    """
+    campaign = _lock_campaign(db, actor, campaign_id)
+    if actor.role is not UserRole.ADMIN:
+        raise PermissionDeniedError
+    if campaign.status not in APPROVAL_FLOW_STATUSES:
+        raise SignOffNotPossibleError
+    waiting_ids = _campaign_sequence_ids(db, campaign.id, SequenceStatus.WAITING_FOR_APPROVAL)
+    if not waiting_ids:
+        raise ApprovalNotRequestedError
+    approved = 0
+    for sequence_id in waiting_ids:
+        ctx = _load(db, actor, sequence_id, lock=True)
+        if _approve_loaded(db, actor, ctx, engine, ip_address):
+            approved += 1
+    refresh_campaign_status(db, campaign)
     db.commit()
-    return _detail(db, ctx)
+    return ApprovalBatch(campaign, approved, len(waiting_ids) - approved)
 
 
 def send_back_sequence(
@@ -696,6 +864,7 @@ def send_back_sequence(
         raise ApprovalNotRequestedError
     ctx.sequence.status = SequenceStatus.READY
     ctx.sequence.approval_requested_at = None
+    ctx.sequence.approval_request_scope = None
     ctx.sequence.approval_feedback = feedback
     refresh_campaign_status(db, ctx.campaign)
     record(
@@ -967,6 +1136,8 @@ def reject_sequence(
     ctx = _load(db, actor, sequence_id, lock=True)
     _require_reviewable(ctx, actor)
     ctx.sequence.status = SequenceStatus.REJECTED
+    ctx.sequence.approval_requested_at = None
+    ctx.sequence.approval_request_scope = None  # a cancelled lead has no open request
     record(
         db,
         action=AuditAction.SEQUENCE_REJECTED,
