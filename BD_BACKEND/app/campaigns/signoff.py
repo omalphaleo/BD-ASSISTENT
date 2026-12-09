@@ -101,11 +101,13 @@ def _withdraw(sequence: EmailSequence, actor: User) -> bool:
         sequence.status = SequenceStatus.READY
         sequence.approval_requested_at = None
         sequence.approval_request_scope = None
+        sequence.approval_request_note = None
         return True
     if sequence.status is SequenceStatus.WAITING_FOR_APPROVAL and actor.role is not UserRole.ADMIN:
         sequence.status = SequenceStatus.READY
         sequence.approval_requested_at = None
         sequence.approval_request_scope = None
+        sequence.approval_request_note = None
     return False
 
 

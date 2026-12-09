@@ -131,6 +131,26 @@
         "title": "ApprovalBatchResponse",
         "type": "object"
       },
+      "ApprovalRequestBody": {
+        "additionalProperties": false,
+        "description": "Optional note a rep attaches to a per-lead approval request (T-247).\n\nThe note is trimmed; an empty or blank note is stored as no note. It is never written to the\naudit log (only the stored column and the review responses hold it).",
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "title": "ApprovalRequestBody",
+        "type": "object"
+      },
       "ApproveChangesResponse": {
         "description": "Campaign status after the admin approved the changes.",
         "properties": {
@@ -457,6 +477,39 @@
               }
             ],
             "title": "Active Campaign Name"
+          },
+          "active_campaign_sequence_finished": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Campaign Sequence Finished"
+          },
+          "active_campaign_steps_sent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Campaign Steps Sent"
+          },
+          "active_campaign_steps_total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Campaign Steps Total"
           },
           "active_campaign_target_date": {
             "anyOf": [
@@ -8054,6 +8107,39 @@
             ],
             "title": "Active Campaign Name"
           },
+          "active_campaign_sequence_finished": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Campaign Sequence Finished"
+          },
+          "active_campaign_steps_sent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Campaign Steps Sent"
+          },
+          "active_campaign_steps_total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Campaign Steps Total"
+          },
           "active_campaign_target_date": {
             "anyOf": [
               {
@@ -8827,6 +8913,17 @@
               }
             ],
             "title": "Approval Feedback"
+          },
+          "approval_request_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Request Note"
           },
           "approval_state": {
             "title": "Approval State",
@@ -11141,7 +11238,7 @@
     },
     "/campaigns/sequences/{sequence_id}/request-approval": {
       "post": {
-        "description": "The owning rep asks the admin to approve one lead; the admins get a bell alert (T-224).\n\nOnly that lead's status changes. Lives here because the alert comes from `notifications`,\nwhich `campaigns` may not import. The request and the alert are saved in one transaction.",
+        "description": "The owning rep asks the admin to approve one lead; the admins get a bell alert (T-224).\n\nOnly that lead's status changes. Lives here because the alert comes from `notifications`,\nwhich `campaigns` may not import. The request and the alert are saved in one transaction.\nThe optional body `note` (max 500 characters) is stored for the admin, not audited (T-247).",
         "operationId": "request_approval_campaigns_sequences__sequence_id__request_approval_post",
         "parameters": [
           {
@@ -11155,6 +11252,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ApprovalRequestBody"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {

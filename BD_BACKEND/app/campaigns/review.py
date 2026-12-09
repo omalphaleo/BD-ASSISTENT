@@ -267,6 +267,7 @@ def _summary(
         updated_at=ctx.sequence.updated_at,
         approval_state=approval_state(ctx.sequence),
         approval_feedback=ctx.sequence.approval_feedback,
+        approval_request_note=ctx.sequence.approval_request_note,
     )
 
 
@@ -492,6 +493,7 @@ def _sync_status(sequence: EmailSequence, drafts: Sequence[EmailDraft]) -> None:
         sequence.status = SequenceStatus.NEEDS_ATTENTION
         sequence.approval_requested_at = None
         sequence.approval_request_scope = None
+        sequence.approval_request_note = None
     elif sequence.status is SequenceStatus.NEEDS_ATTENTION:
         sequence.status = SequenceStatus.READY
 
@@ -574,8 +576,12 @@ def _mark_requested(
     actor: User,
     scope: ApprovalRequestScope,
     ip_address: str | None,
+    note: str | None = None,
 ) -> None:
     """Open one lead's approval request with the given scope and write its audit event.
+
+    `note` is the rep's optional message to the admin (T-247); it is stored on the sequence but
+    deliberately not put in the audit event.
 
     Shared by the per-lead request and the whole-campaign request so both apply exactly the same
     change and write the same audit entry. The caller has already checked ownership, the approval
@@ -584,6 +590,7 @@ def _mark_requested(
     ctx.sequence.status = SequenceStatus.WAITING_FOR_APPROVAL
     ctx.sequence.approval_requested_at = now()
     ctx.sequence.approval_request_scope = scope.value
+    ctx.sequence.approval_request_note = note
     ctx.sequence.approval_feedback = None
     record(
         db,
@@ -676,6 +683,7 @@ def request_approval(
     *,
     ip_address: str | None = None,
     commit: bool = True,
+    note: str | None = None,
 ) -> Campaign:
     """The owning rep asks the admin to approve one lead's emails (T-224). Asking twice is a no-op.
 
@@ -685,6 +693,7 @@ def request_approval(
 
     Args:
         commit: False when the caller adds more rows (the admin alert) and commits itself.
+        note: Optional message for the admin, already trimmed and None when empty (T-247).
 
     Returns:
         The lead's campaign (the caller alerts the admins with it).
@@ -702,7 +711,7 @@ def request_approval(
         return ctx.campaign
     if ctx.sequence.status is not SequenceStatus.READY:
         raise ApprovalNotRequestableError
-    _mark_requested(db, ctx, actor, ApprovalRequestScope.LEAD, ip_address)
+    _mark_requested(db, ctx, actor, ApprovalRequestScope.LEAD, ip_address, note)
     refresh_campaign_status(db, ctx.campaign)
     if commit:
         db.commit()
@@ -770,12 +779,14 @@ def _approve_loaded(
         ctx.sequence.status = SequenceStatus.NEEDS_ATTENTION
         ctx.sequence.approval_requested_at = None
         ctx.sequence.approval_request_scope = None
+        ctx.sequence.approval_request_note = None
         ctx.sequence.approval_feedback = "An email failed the final check and needs attention."
         refresh_campaign_status(db, ctx.campaign)
         return False
     ctx.sequence.status = SequenceStatus.APPROVED
     ctx.sequence.approval_requested_at = None
     ctx.sequence.approval_request_scope = None
+    ctx.sequence.approval_request_note = None
     ctx.sequence.approval_feedback = None
     refresh_campaign_status(db, ctx.campaign)
     record(
@@ -865,6 +876,7 @@ def send_back_sequence(
     ctx.sequence.status = SequenceStatus.READY
     ctx.sequence.approval_requested_at = None
     ctx.sequence.approval_request_scope = None
+    ctx.sequence.approval_request_note = None
     ctx.sequence.approval_feedback = feedback
     refresh_campaign_status(db, ctx.campaign)
     record(
@@ -1138,6 +1150,7 @@ def reject_sequence(
     ctx.sequence.status = SequenceStatus.REJECTED
     ctx.sequence.approval_requested_at = None
     ctx.sequence.approval_request_scope = None  # a cancelled lead has no open request
+    ctx.sequence.approval_request_note = None
     record(
         db,
         action=AuditAction.SEQUENCE_REJECTED,

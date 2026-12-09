@@ -11,9 +11,15 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
-from app.campaigns.models import CheckStatus, DraftValidationStatus, SequenceStatus, ValidatorCheck
+from app.campaigns.models import (
+    MAX_APPROVAL_NOTE_CHARS,
+    CheckStatus,
+    DraftValidationStatus,
+    SequenceStatus,
+    ValidatorCheck,
+)
 
 # Section names are short snake_case keys of the structure (for example "opening", "subject").
 SectionName = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{0,39}$")]
@@ -54,6 +60,26 @@ class RejectDraftsRequest(BaseModel):
     feedback: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_REJECT_CHARS)
     ]
+
+
+class ApprovalRequestBody(BaseModel):
+    """Optional note a rep attaches to a per-lead approval request (T-247).
+
+    The note is trimmed; an empty or blank note is stored as no note. It is never written to the
+    audit log (only the stored column and the review responses hold it).
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    note: Annotated[
+        str | None, StringConstraints(strip_whitespace=True, max_length=MAX_APPROVAL_NOTE_CHARS)
+    ] = None
+
+    @field_validator("note")
+    @classmethod
+    def _blank_note_is_none(cls, value: str | None) -> str | None:
+        """Turn an empty (after trimming) note into None so nothing empty is stored."""
+        return value or None
 
 
 class CheckSpanResponse(BaseModel):
@@ -138,6 +164,8 @@ class SequenceSummary(BaseModel):
     # same value the campaign's lead table shows, and the admin's reason when it was sent back.
     approval_state: str
     approval_feedback: str | None = None
+    # The rep's note on the open request (T-247); None when there is no note or no open request.
+    approval_request_note: str | None = None
     # The address the emails go to; filled on the detail view only (None in the queue list).
     lead_email: str | None = None
     # Checks a person chose to ignore instead of fixing; the lead stays flagged for attention

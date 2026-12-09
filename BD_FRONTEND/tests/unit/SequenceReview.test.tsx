@@ -298,7 +298,7 @@ describe("SequenceReview", () => {
     render(<SequenceReview sequenceId="s1" />);
 
     await user.click(await screen.findByRole("button", { name: "Reject" }));
-    const send = screen.getByRole("button", { name: "Send back" });
+    const send = screen.getByRole("button", { name: "Submit" });
     expect(send).toBeDisabled();
     await user.type(screen.getByLabelText("What should the rep change?"), "Shorten the opening");
     await user.click(send);

@@ -124,6 +124,9 @@ export function reasonLabel(reason: string): string {
   return REASON_LABELS[reason as EligibilityReason] ?? reason;
 }
 
+/** The progress wording of a lead with nothing sent or drafted yet (also used by the Leads table). */
+export const NOT_STARTED_LABEL = "Not started";
+
 /** What the per-lead table shows as progress: the exclusion reason, the sequence state or "Not started". */
 export function leadProgressLabel(lead: CampaignLeadResponse): string {
   if (lead.eligibility_result === "excluded") {
@@ -138,7 +141,7 @@ export function leadProgressLabel(lead: CampaignLeadResponse): string {
   if (lead.sequence_status) {
     return `${SEQUENCE_LABELS[lead.sequence_status] ?? lead.sequence_status}${ignored}`;
   }
-  return "Not started";
+  return NOT_STARTED_LABEL;
 }
 
 /**
@@ -182,6 +185,29 @@ export function filterLeadsByStatus(
   filter: LeadStatusFilter,
 ): CampaignLeadResponse[] {
   return filter === "all" ? [...leads] : leads.filter((lead) => lead.sequence_status === filter);
+}
+
+/** Lower-cases and collapses runs of spaces, so "  Ada   DOE " and "ada doe" compare equal. */
+function normalizeSearchText(text: string): string {
+  return text.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+/**
+ * Keeps the leads whose name, title or company contains the typed text (case-insensitive, extra
+ * spaces ignored); an empty query keeps every lead. Browser-side only, on the rows already loaded
+ * (T-250); the approval actions never use this list.
+ */
+export function filterLeadsBySearch(
+  leads: readonly CampaignLeadResponse[],
+  query: string,
+): CampaignLeadResponse[] {
+  const needle = normalizeSearchText(query);
+  if (needle === "") return [...leads];
+  return leads.filter((lead) =>
+    [lead.name, lead.title, lead.company_name].some((field) =>
+      normalizeSearchText(field ?? "").includes(needle),
+    ),
+  );
 }
 
 /**

@@ -25,7 +25,11 @@ import NlSearchBox from "@/components/search/NlSearchBox";
 import OwnershipConflictModal from "@/components/search/OwnershipConflictModal";
 import Pagination from "@/components/search/Pagination";
 import ResultsTable from "@/components/search/ResultsTable";
-import LeadStatusPanel from "@/components/search/LeadStatusPanel";
+import LeadStatusTabs, {
+  headingForStatus,
+  STATUS_QUERY_PARAM,
+  statusFromQuery,
+} from "@/components/search/LeadStatusTabs";
 import SegmentPanel from "@/components/search/SegmentPanel";
 import SelectionBar from "@/components/search/SelectionBar";
 import styles from "@/components/search/search.module.css";
@@ -38,7 +42,7 @@ import {
 import type { SortDirection, SortField } from "@/lib/api/types.gen";
 import { useCurrentUser } from "@/lib/auth-context";
 import { saveHandoff } from "@/lib/campaigns/handoff";
-import { EMPTY_FILTERS, type FilterSet } from "@/lib/search/filters";
+import { EMPTY_FILTERS, setLeadStatus, type FilterSet, type LeadStatus } from "@/lib/search/filters";
 import { describeSearchFailure, nextSort } from "@/lib/search/format";
 import {
   analyzeAssignConflicts,
@@ -142,6 +146,15 @@ export default function SearchScreen() {
     offset,
     reloadCount,
   });
+
+  // Restore the tab from the page address once on load (no parameter means "All").
+  useEffect(() => {
+    const status = statusFromQuery(new URLSearchParams(window.location.search).get(STATUS_QUERY_PARAM));
+    if (status) {
+      setDraft((current) => setLeadStatus(current, status));
+      setApplied((current) => setLeadStatus(current, status));
+    }
+  }, []);
 
   useEffect(() => {
     if (!canAssignLeads) return;
@@ -289,8 +302,22 @@ export default function SearchScreen() {
     commitCampaignHandoff(null, total);
   }
 
+  /** Keeps the selected tab in the page address (?status=...) so refresh and Back keep it. */
+  function writeStatusToAddress(status: LeadStatus | null) {
+    const url = new URL(window.location.href);
+    if (status) url.searchParams.set(STATUS_QUERY_PARAM, status);
+    else url.searchParams.delete(STATUS_QUERY_PARAM);
+    window.history.replaceState(window.history.state, "", url);
+  }
+
+  /** Selects a tab: sets only lead_status, keeping the other filters, search and sort. */
+  function selectStatusTab(status: LeadStatus | null) {
+    applyFilters(setLeadStatus(applied, status));
+  }
+
   /** Applies new filters: back to page 1 and drop the selection, which belonged to the old filters. */
   function applyFilters(next: FilterSet) {
+    writeStatusToAddress(next.lead_status ?? null);
     setDraft(next);
     setApplied(next);
     setOffset(0);
@@ -515,7 +542,8 @@ export default function SearchScreen() {
    * sees results without pressing "Apply filters". They can still edit the filters and re-apply.
    */
   function loadInterpretedDraft(next: FilterSet) {
-    applyFilters(next);
+    // The sentence box never changes the tab.
+    applyFilters({ ...next, lead_status: applied.lead_status ?? null });
     setDraftVersion((version) => version + 1);
     setFiltersOpen(true); // show the interpreted filters so the user can review them
   }
@@ -524,8 +552,9 @@ export default function SearchScreen() {
     <section className={`${styles.page} fit-page`} data-fullwidth>
       <header className={styles.header}>
         <div>
+          <LeadStatusTabs active={applied.lead_status ?? null} onSelect={selectStatusTab} />
           <div className={styles.titleRow}>
-            <h1 className={styles.title}>Leads</h1>
+            <h1 className={styles.title}>{headingForStatus(applied.lead_status ?? null)}</h1>
             {role === "rep" && (
               <div className={styles.leadViews} role="group" aria-label="Lead views">
                 <button
@@ -583,15 +612,12 @@ export default function SearchScreen() {
             open={filtersOpen}
             onToggleOpen={() => setFiltersOpen((current) => !current)}
             onApply={applyFilters}
-            onClear={() => applyFilters(EMPTY_FILTERS)}
+            onClear={() => applyFilters(setLeadStatus(EMPTY_FILTERS, applied.lead_status ?? null))}
           />
 
           {/* Last box of the sidebar for every role (T-259). Saves the applied filters; applying a
               segment is the same as pressing Apply (page 1, no selection). */}
           <SegmentPanel filters={applied} onApply={applyFilters} />
-
-          {/* Below Saved segments (T-238): single-choice status; applying resets to page 1 like Apply. */}
-          <LeadStatusPanel filters={applied} onChange={applyFilters} />
         </aside>
 
         <div className={styles.results}>

@@ -1,58 +1,127 @@
 /**
- * Tests for the "Lead status" panel and its filter helpers on the Leads page (T-238).
+ * Tests for the Leads lead-status tabs (All, Eligible, Not Eligible, Running Campaign).
  *
- * Needed so the single-choice panel cannot regress: three options, picking one sets the filter
- * and keeps the other filters, picking another replaces it, Clear removes it, the chip names it
- * and removing the chip clears it, and the tooltip lists every reason. Pure component and helper
- * tests: no request is sent and all data is synthetic. The server owns the real matching rules.
+ * Needed so the tabs cannot regress: each tab sends the right lead_status (All sends none), the
+ * page heading follows the tab, the page address keeps it (?status=), a refresh restores it, the
+ * Status tooltip still lists every reason, and the old Lead status panel and chip are gone. The
+ * generated API client is faked, so no request is sent; all data is synthetic.
  */
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import LeadStatusPanel from "@/components/search/LeadStatusPanel";
+import { headingForStatus, statusFromQuery } from "@/components/search/LeadStatusTabs";
+import SearchScreen from "@/components/search/SearchScreen";
 import { activeChips, setLeadStatus } from "@/lib/search/filters";
 import { ineligibleTooltip } from "@/lib/search/format";
 import type { SearchRow } from "@/lib/api/types.gen";
 
-describe("LeadStatusPanel", () => {
-  it("shows the three options and a disabled Clear when nothing is chosen", () => {
-    render(<LeadStatusPanel filters={{}} onChange={vi.fn()} />);
+// Stand-ins created with vi.hoisted so the vi.mock factory below can use them.
+const { searchMock } = vi.hoisted(() => ({ searchMock: vi.fn() }));
 
-    expect(screen.getByLabelText("Eligible")).not.toBeChecked();
-    expect(screen.getByLabelText("Not eligible")).not.toBeChecked();
-    expect(screen.getByLabelText("Running campaign")).not.toBeChecked();
-    expect(screen.getByRole("button", { name: "Clear" })).toBeDisabled();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("@/lib/auth-context", () => ({ useCurrentUser: () => ({ role: "rep" }) }));
+// Only the calls the screen makes on load; segments and filter options just need empty answers.
+vi.mock("@/lib/api/sdk.gen", () => ({
+  searchLeadsSearchLeadsPost: searchMock,
+  searchAssignedLeadsSearchAssignedPost: vi.fn(),
+  getAssignableUsersImportsAssignableUsersGet: vi.fn().mockResolvedValue({ data: [], response: { status: 200 } }),
+  getFilterOptionsSearchFilterOptionsGet: vi.fn().mockResolvedValue({
+    data: { industries: [], countries: [], states: [], cities: [], funding_stages: [], technologies: [], size_bands: [], flags: [], truncated: [] },
+    response: { status: 200 },
+  }),
+  listSegmentsSegmentsGet: vi.fn().mockResolvedValue({ data: { items: [] }, response: { status: 200 } }),
+  createSegmentSegmentsPost: vi.fn(),
+  updateSegmentSegmentsSegmentIdPatch: vi.fn(),
+  deleteSegmentSegmentsSegmentIdDelete: vi.fn(),
+}));
+
+beforeEach(() => {
+  searchMock.mockReset();
+  searchMock.mockResolvedValue({ data: { items: [], total: 0, limit: 50, offset: 0 }, response: { status: 200 } });
+  window.history.replaceState(null, "", "/leads");
+});
+
+/** The tab button with this label. */
+const tab = (name: string) => screen.getByRole("button", { name });
+
+describe("lead status tabs", () => {
+  it("shows the four tabs, with All active and the Leads heading by default", async () => {
+    render(<SearchScreen />);
+
+    expect(tab("All")).toHaveAttribute("aria-current", "page");
+    for (const name of ["Eligible", "Not Eligible", "Running Campaign"]) {
+      expect(tab(name)).not.toHaveAttribute("aria-current");
+    }
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Leads");
+    await waitFor(() => expect(searchMock).toHaveBeenCalled());
+    expect(searchMock.mock.calls[0][0].body.lead_status ?? null).toBeNull();
   });
 
-  it("choosing an option applies it and keeps the other filters", async () => {
-    const onChange = vi.fn();
-    render(<LeadStatusPanel filters={{ industries: ["Software"] }} onChange={onChange} />);
+  it.each([
+    ["Eligible", "eligible", "Eligible leads"],
+    ["Not Eligible", "not_eligible", "Not eligible leads"],
+    ["Running Campaign", "running_campaign", "Leads in running campaigns"],
+  ])("%s tab sends lead_status, updates the heading and the address", async (label, status, heading) => {
+    render(<SearchScreen />);
+    await waitFor(() => expect(searchMock).toHaveBeenCalled());
 
-    await userEvent.click(screen.getByLabelText("Not eligible"));
+    await userEvent.click(tab(label));
 
-    expect(onChange).toHaveBeenCalledWith({ industries: ["Software"], lead_status: "not_eligible" });
+    await waitFor(() =>
+      expect(searchMock).toHaveBeenLastCalledWith({
+        body: expect.objectContaining({ lead_status: status, offset: 0 }),
+      }),
+    );
+    expect(tab(label)).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(heading);
+    expect(window.location.search).toBe(`?status=${status}`);
   });
 
-  it("shows the chosen option as checked and Clear removes it", async () => {
-    const onChange = vi.fn();
-    render(<LeadStatusPanel filters={{ lead_status: "running_campaign" }} onChange={onChange} />);
+  it("the All tab clears the status and removes the address parameter", async () => {
+    render(<SearchScreen />);
+    await userEvent.click(tab("Eligible"));
+    await userEvent.click(tab("All"));
 
-    expect(screen.getByLabelText("Running campaign")).toBeChecked();
-    await userEvent.click(screen.getByRole("button", { name: "Clear" }));
+    await waitFor(() => expect(searchMock.mock.lastCall?.[0].body.lead_status ?? null).toBeNull());
+    expect(window.location.search).toBe("");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Leads");
+  });
 
-    expect(onChange).toHaveBeenCalledWith({ lead_status: null });
+  it("a page opened with ?status=not_eligible selects that tab and searches with it", async () => {
+    window.history.replaceState(null, "", "/leads?status=not_eligible");
+    render(<SearchScreen />);
+
+    await waitFor(() =>
+      expect(searchMock).toHaveBeenLastCalledWith({
+        body: expect.objectContaining({ lead_status: "not_eligible" }),
+      }),
+    );
+    expect(tab("Not Eligible")).toHaveAttribute("aria-current", "page");
+  });
+
+  it("no longer renders the Lead status panel", () => {
+    render(<SearchScreen />);
+
+    expect(screen.queryByRole("radiogroup", { name: "Lead status" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Running campaign")).not.toBeInTheDocument();
   });
 });
 
-describe("lead status chip", () => {
-  it("names the status and removing the chip clears it", () => {
-    const filters = setLeadStatus({ industries: ["Retail"] }, "eligible");
+describe("tab helpers", () => {
+  it("maps query values to statuses; absent or unknown means All", () => {
+    expect(statusFromQuery("running_campaign")).toBe("running_campaign");
+    expect(statusFromQuery(null)).toBeNull();
+    expect(statusFromQuery("bogus")).toBeNull();
+  });
 
-    const chip = activeChips(filters).find((item) => item.key === "lead_status");
+  it("gives the sentence-case heading per status", () => {
+    expect(headingForStatus(null)).toBe("Leads");
+    expect(headingForStatus("not_eligible")).toBe("Not eligible leads");
+  });
 
-    expect(chip?.label).toBe("Lead status: Eligible");
-    expect(chip?.remove(filters)).toEqual({ industries: ["Retail"], lead_status: null });
+  it("the status is not shown as a filter chip any more", () => {
+    expect(activeChips(setLeadStatus({}, "eligible")).some((chip) => chip.key === "lead_status")).toBe(false);
   });
 });
 
