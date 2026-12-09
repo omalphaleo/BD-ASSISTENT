@@ -13,6 +13,7 @@ messages and never echo input: 404 unknown campaign (or another rep's), 409 wron
 mailbox, ambiguous mailbox, or nothing to plan, 422 a results file that is too large.
 """
 
+import datetime
 import functools
 import uuid
 from collections.abc import Callable
@@ -23,7 +24,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from app.campaigns import review
-from app.campaigns.models import ValidatorCheck
+from app.campaigns.models import Campaign, ValidatorCheck
 from app.campaigns.review import (
     ApprovalNotRequestableError,
     CheckNotIgnorableError,
@@ -45,10 +46,20 @@ from app.campaigns.wiring import (
     get_drafting_engine,
 )
 from app.core.models import User
-from app.core.permissions import Permission, require_permission
+from app.core.permissions import Permission, is_owner, require_permission
 from app.db import get_session
 from app.notifications.services import notify_approval_requested
-from app.outreach import campaign_changes, campaign_control, mailboxes, monitor, progress, results
+from app.outreach import (
+    campaign_changes,
+    campaign_control,
+    campaign_settings,
+    mailboxes,
+    monitor,
+    progress,
+    results,
+    start_slots,
+)
+from app.outreach.calendar import is_valid_zone_name, load_zone
 from app.outreach.campaign_changes import (
     LeadAlreadyContactedError,
     MessageNotEditableError,
@@ -60,6 +71,12 @@ from app.outreach.campaign_control import (
     DraftsNotApprovedError,
     NoPlannableLeadsError,
 )
+from app.outreach.campaign_settings import (
+    SettingOverrideBlockedError,
+    SettingOverrideStateError,
+    SettingOverrideView,
+)
+from app.outreach.models import Mailbox
 from app.outreach.monitor import QueueFilter
 from app.outreach.monitor_schemas import (
     ActivityResponse,
@@ -75,17 +92,29 @@ from app.outreach.monitor_schemas import (
 )
 from app.outreach.planning import AmbiguousMailboxError, NoMailboxError
 from app.outreach.schemas import (
+    MAX_TIMEZONE_NAME_LENGTH,
+    AvailableSlotsResponse,
     CampaignEstimateResponse,
     CampaignMailboxResponse,
     CampaignMailboxUpdate,
     ControlProblemResponse,
     PauseResponse,
     ResumeResponse,
+    SendingDefaultsResponse,
     SendingStatusResponse,
+    SettingOverrideApproveRequest,
+    SettingOverrideRejectRequest,
+    SettingOverrideRequest,
+    SettingOverrideResponse,
+    StartRequest,
     StartResponse,
 )
+from app.outreach.settings import SettingsValidationError
+from app.outreach.start_slots import InvalidStartSlotError
 
 router = APIRouter(prefix="/campaigns", tags=["campaign-control"])
+# Same prefix, mounted before the campaigns router in main.py (see the note there).
+slots_router = APIRouter(prefix="/campaigns", tags=["campaign-control"])
 
 # HTTP codes as numbers: named constants were renamed between Starlette versions.
 CONFLICT = 409
@@ -95,6 +124,7 @@ BAD_GATEWAY = 502
 SERVICE_UNAVAILABLE = 503
 CSV_MEDIA_TYPE = "text/csv; charset=utf-8"
 MAX_PAGE_SIZE = 200
+MAX_ELIGIBLE_COUNT = 100_000  # an upper bound on the batch size of the slots query
 DEFAULT_PAGE_SIZE = 50
 
 
@@ -113,6 +143,9 @@ RunController = Annotated[User, Depends(require_permission(Permission.CONTROL_CA
 CampaignAuthor = Annotated[User, Depends(require_permission(Permission.CREATE_CAMPAIGN))]
 Viewer = Annotated[User, Depends(require_permission(Permission.VIEW_OUTBOX))]
 Approver = Annotated[User, Depends(require_permission(Permission.APPROVE_CAMPAIGN_CHANGES))]
+# Only an admin decides a rep's custom sending settings (T-358).
+SettingReviewer = Annotated[User, Depends(require_permission(Permission.REVIEW_SETTING_OVERRIDE))]
+CampaignViewer = Annotated[User, Depends(require_permission(Permission.VIEW_CAMPAIGNS))]
 MessageId = Annotated[uuid.UUID, Path()]
 Exporter = Annotated[User, Depends(require_permission(Permission.EXPORT_CSV))]
 CampaignId = Annotated[uuid.UUID, Path()]
@@ -178,6 +211,12 @@ def _map_errors(handler: Callable[..., Any]) -> Callable[..., Any]:
                 "section_not_editable",
                 "Only the AI-written sections of this email can be edited",
             )
+        except InvalidStartSlotError:
+            return _problem(
+                UNPROCESSABLE,
+                "invalid_start_slot",
+                "That start time is not available any more; pick one of the listed slots",
+            )
         except CheckNotIgnorableError:
             return _problem(UNPROCESSABLE, "check_not_ignorable", "This check cannot be ignored")
         except AiUnavailableError:
@@ -189,6 +228,28 @@ def _map_errors(handler: Callable[..., Any]) -> Callable[..., Any]:
         except AiInvalidOutputError:
             return _problem(
                 BAD_GATEWAY, "ai_unusable", "The AI answer could not be used. Please try again."
+            )
+        except SettingOverrideBlockedError:
+            return _problem(
+                CONFLICT,
+                "settings_override_blocked",
+                "Waiting for Admin approval on custom campaign settings",
+            )
+        except SettingOverrideStateError:
+            return _problem(
+                CONFLICT,
+                "settings_override_state",
+                "The custom settings cannot change in this state",
+            )
+        except SettingsValidationError as error:
+            # Fixed rule texts that never echo the submitted values.
+            return JSONResponse(
+                status_code=UNPROCESSABLE,
+                content={
+                    "detail": "The custom sending settings are not valid",
+                    "code": "invalid_custom_settings",
+                    "problems": error.problems,
+                },
             )
         except ApprovalPendingError:
             return _problem(
@@ -270,12 +331,185 @@ def assign_campaign_mailbox(
     return CampaignMailboxResponse(campaign_id=campaign.id, mailbox_id=body.mailbox_id)
 
 
+def _override_response(
+    campaign_id: uuid.UUID, view: SettingOverrideView
+) -> SettingOverrideResponse:
+    """Map the service's comparison view to the response model."""
+    return SettingOverrideResponse(
+        campaign_id=campaign_id,
+        status=view.status.value if view.status else None,
+        global_settings=view.global_settings,  # type: ignore[arg-type]
+        custom_settings=view.custom_settings,  # type: ignore[arg-type]
+        global_day_offsets=view.global_day_offsets,
+        custom_day_offsets=view.custom_day_offsets,
+        reason=view.reason,
+        reviewed_by_id=view.reviewed_by_id,
+        reviewed_at=view.reviewed_at,
+        review_note=view.review_note,
+        warnings=view.warnings,
+    )
+
+
+@router.get(
+    "/{campaign_id}/settings-override", response_model=SettingOverrideResponse, responses=RESPONSES
+)
+@_map_errors
+def get_settings_override(campaign_id: CampaignId, viewer: CampaignViewer, db: Db) -> Any:
+    """Global settings beside the campaign's override (any role that may see the campaign)."""
+    return _override_response(
+        campaign_id, campaign_settings.get_override_view(db, viewer, campaign_id)
+    )
+
+
+@router.put(
+    "/{campaign_id}/settings-override", response_model=SettingOverrideResponse, responses=RESPONSES
+)
+@_map_errors
+def put_settings_override(
+    campaign_id: CampaignId,
+    body: SettingOverrideRequest,
+    request: Request,
+    author: CampaignAuthor,
+    db: Db,
+) -> Any:
+    """Set or replace the campaign's custom settings (owner rep, before launch).
+
+    Also the "Re-request approval" action. The admins are alerted; drafting is not blocked.
+    """
+    view = campaign_settings.set_override(
+        db,
+        author,
+        campaign_id,
+        body.custom_settings,
+        body.reason,
+        ip_address=_client_ip(request),
+    )
+    return _override_response(campaign_id, view)
+
+
+@router.delete(
+    "/{campaign_id}/settings-override", response_model=SettingOverrideResponse, responses=RESPONSES
+)
+@_map_errors
+def delete_settings_override(
+    campaign_id: CampaignId, request: Request, author: CampaignAuthor, db: Db
+) -> Any:
+    """Revert the campaign to the global settings (owner rep, before launch)."""
+    view = campaign_settings.clear_override(db, author, campaign_id, ip_address=_client_ip(request))
+    return _override_response(campaign_id, view)
+
+
+@router.post(
+    "/{campaign_id}/settings-override/approve",
+    response_model=SettingOverrideResponse,
+    responses=RESPONSES,
+)
+@_map_errors
+def approve_settings_override(
+    campaign_id: CampaignId,
+    request: Request,
+    reviewer: SettingReviewer,
+    db: Db,
+    body: SettingOverrideApproveRequest | None = None,
+) -> Any:
+    """Approve the pending custom settings, optionally corrected by the admin (admin only)."""
+    view = campaign_settings.approve_override(
+        db,
+        reviewer,
+        campaign_id,
+        body.note if body else None,
+        custom_settings=body.custom_settings if body else None,
+        ip_address=_client_ip(request),
+    )
+    return _override_response(campaign_id, view)
+
+
+@router.post(
+    "/{campaign_id}/settings-override/reject",
+    response_model=SettingOverrideResponse,
+    responses=RESPONSES,
+)
+@_map_errors
+def reject_settings_override(
+    campaign_id: CampaignId,
+    body: SettingOverrideRejectRequest,
+    request: Request,
+    reviewer: SettingReviewer,
+    db: Db,
+) -> Any:
+    """Reject the pending custom settings with a required note (admin only)."""
+    view = campaign_settings.reject_override(
+        db, reviewer, campaign_id, body.note, ip_address=_client_ip(request)
+    )
+    return _override_response(campaign_id, view)
+
+
+@slots_router.get("/sending-defaults", response_model=SendingDefaultsResponse)
+def get_sending_defaults(author: CampaignAuthor, db: Db) -> Any:
+    """The global sending settings a new campaign inherits (rep), to prefill the override card."""
+    values, offsets = campaign_settings.get_global_defaults(db)
+    return SendingDefaultsResponse(global_settings=values, global_day_offsets=offsets)  # type: ignore[arg-type]
+
+
+@slots_router.get("/available-slots", response_model=AvailableSlotsResponse)
+def get_available_slots(
+    author: CampaignAuthor,
+    db: Db,
+    mailbox_id: Annotated[uuid.UUID, Query()],
+    eligible_count: Annotated[int, Query(ge=0, le=MAX_ELIGIBLE_COUNT)],
+    date: Annotated[datetime.date, Query(description="The local day, YYYY-MM-DD.")],
+    tz: Annotated[str | None, Query(max_length=MAX_TIMEZONE_NAME_LENGTH)] = None,
+    campaign_id: Annotated[
+        uuid.UUID | None,
+        Query(description="The campaign being started: its approved override shapes the slots."),
+    ] = None,
+) -> Any:
+    """The 15-minute start slots of one day that fit the sending window plus the safety buffer.
+
+    The mailbox must be one of the caller's own (404 otherwise, like any other rep's data). The
+    window, caps and send pace come from the live settings, or from the campaign's approved
+    override when `campaign_id` is given; `tz` defaults to the default zone.
+    """
+    mailbox = db.get(Mailbox, mailbox_id)
+    if mailbox is None or not is_owner(author, mailbox.owner_id):
+        return _problem(NOT_FOUND, "mailbox_not_found", "Mailbox not found")
+    if tz is not None and not is_valid_zone_name(tz):
+        return _problem(UNPROCESSABLE, "invalid_timezone", "Not a valid time zone name")
+    limits = None
+    if campaign_id is not None:
+        campaign = db.get(Campaign, campaign_id)
+        if campaign is None or not is_owner(author, campaign.owner_id):
+            return _problem(NOT_FOUND, "campaign_not_found", "Campaign not found")
+        limits = campaign_settings.get_effective_campaign_settings(db, campaign)
+    return start_slots.get_available_start_slots(
+        db,
+        mailbox_id=mailbox_id,
+        eligible_lead_count=eligible_count,
+        target_date=date,
+        zone=load_zone(tz) if tz is not None else None,
+        limits=limits,
+    )
+
+
 @router.post("/{campaign_id}/start", response_model=StartResponse, responses=RESPONSES)
 @_map_errors
-def start_campaign(campaign_id: CampaignId, request: Request, operator: Operator, db: Db) -> Any:
-    """Start sending an approved campaign (owner only): plans its messages and sets it running."""
+def start_campaign(
+    campaign_id: CampaignId,
+    request: Request,
+    operator: Operator,
+    db: Db,
+    body: StartRequest | None = None,
+) -> Any:
+    """Start sending an approved campaign (owner only): plans its messages and sets it running.
+
+    An optional `scheduled_start_at` begins sending at one of the available 15-minute slots.
+    """
     result = campaign_control.start_campaign(
-        db, operator, campaign_id, ip_address=_client_ip(request)
+        db,
+        operator,
+        campaign_id,
+        ip_address=_client_ip(request),
+        scheduled_start_at=body.scheduled_start_at if body else None,
     )
     return StartResponse(
         status=result.status.value,
@@ -300,11 +534,22 @@ def pause_campaign(
 @router.post("/{campaign_id}/resume", response_model=ResumeResponse, responses=RESPONSES)
 @_map_errors
 def resume_campaign(
-    campaign_id: CampaignId, request: Request, operator: RunController, db: Db
+    campaign_id: CampaignId,
+    request: Request,
+    operator: RunController,
+    db: Db,
+    body: StartRequest | None = None,
 ) -> Any:
-    """Resume a paused campaign (owner or admin); held messages are re-planned (D-015)."""
+    """Resume a paused campaign (owner or admin); held messages are re-planned (D-015).
+
+    An optional `scheduled_start_at` resumes at one of the available 15-minute slots.
+    """
     result = campaign_control.resume_campaign(
-        db, operator, campaign_id, ip_address=_client_ip(request)
+        db,
+        operator,
+        campaign_id,
+        ip_address=_client_ip(request),
+        scheduled_start_at=body.scheduled_start_at if body else None,
     )
     return ResumeResponse(status=result.status.value, resumed_messages=result.resumed_messages)
 

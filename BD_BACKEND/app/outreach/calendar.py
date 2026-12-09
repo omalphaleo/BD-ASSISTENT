@@ -1,8 +1,9 @@
 """Send calendar: which time zone a lead is in, the sending window and business days (M5-A3).
 
 Needed because every send must land inside Monday to Friday office hours in the prospect's own
-zone (D-014, D-083), and follow-ups are due 3 and 7 calendar days after step 1, rolling weekend
-dates forward to Monday (D-082). This is where daylight-saving bugs live, so it is pure date
+zone (D-014, D-083), and each follow-up is due a configured number of calendar days (default 3,
+then 7) after the previous step, rolling weekend dates forward to Monday (D-082, T-358). This is
+where daylight-saving bugs live, so it is pure date
 logic: no database, no network, and it never reads the clock (callers pass instants in). The
 planner (M5-A4) and the scheduler (M5-A5) call resolve_zone(), next_send_slot() and
 follow_up_due(); local time is converted only here (m5.md section 12, rule 5). Everything returned
@@ -14,9 +15,9 @@ Rules (M5-A3 plan, decisions 1 to 7):
 - The window is wall-clock time in the lead's zone, start inclusive and end exclusive. A window
   time that does not exist (spring-forward gap) moves to the first instant that exists; an
   ambiguous one (fall-back overlap) takes its first occurrence.
-- A follow-up is due at the window start N calendar days after the lead-local date of step 1's
-  actual send, rolled forward to Monday when that date is Saturday or Sunday (no holiday calendar,
-  D-083).
+- A follow-up is due at the window start N calendar days after the lead-local date of the
+  previous step's actual send, rolled forward to Monday when that date is Saturday or Sunday (no
+  holiday calendar, D-083).
 """
 
 from dataclasses import dataclass
@@ -25,10 +26,6 @@ from enum import StrEnum
 from functools import cache
 from typing import Final
 from zoneinfo import ZoneInfo, available_timezones
-
-# Calendar days after step 1 at which each follow-up is due (D-082; weekend targets roll forward
-# to Monday). Step 3 is counted from step 1, not from step 2.
-FOLLOW_UP_CALENDAR_DAYS: Final[dict[int, int]] = {2: 3, 3: 7}
 
 # Monday to Friday are business days (date.weekday() counts Monday as 0).
 FIRST_NON_BUSINESS_WEEKDAY: Final = 5
@@ -240,21 +237,21 @@ def next_send_slot(
 
 
 def follow_up_due(
-    step_one_sent_at: datetime, step: int, zone: ZoneInfo, window_start: time
+    previous_step_at: datetime, gap_days: int, zone: ZoneInfo, window_start: time
 ) -> datetime:
-    """When follow-up `step` (2 or 3) becomes due, in UTC (D-082).
+    """When a follow-up becomes due, in UTC (D-082, relative gaps since T-358).
 
-    It is the window start `N` calendar days after the lead-local date of step 1's actual send
-    (N is 3 for step 2 and 7 for step 3, both counted from step 1), rolled forward to Monday if
-    that date falls on Saturday or Sunday. The scheduler (M5-A5) places the message inside the
-    window under the limits; this only says when it may start.
+    It is the window start `gap_days` calendar days after the lead-local date of the PREVIOUS
+    step (step 1 for step 2, step 2 for step 3; the actual send when known, else the planned
+    time), rolled forward to Monday if that date falls on Saturday or Sunday. The gap is one value
+    of the campaign's effective `sequence_day_gaps` ("0,3,7": step 2 is 3 days after step 1,
+    step 3 is 7 days after step 2). The scheduler (M5-A5) places the message inside the window
+    under the limits; this only says when it may start.
 
     Raises:
-        ValueError: `step` is not 2 or 3, or `step_one_sent_at` is naive.
+        ValueError: `gap_days` is negative, or `previous_step_at` is naive.
     """
-    _require_aware(step_one_sent_at)
-    if step not in FOLLOW_UP_CALENDAR_DAYS:
-        raise ValueError("only steps 2 and 3 have a due date")
-    sent_day = step_one_sent_at.astimezone(zone).date()
-    due_day = add_calendar_days_skip_weekend(sent_day, FOLLOW_UP_CALENDAR_DAYS[step])
+    _require_aware(previous_step_at)
+    previous_day = previous_step_at.astimezone(zone).date()
+    due_day = add_calendar_days_skip_weekend(previous_day, gap_days)
     return local_to_utc(due_day, window_start, zone)

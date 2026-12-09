@@ -17,7 +17,13 @@ import AttachmentsPanel from "@/components/campaigns/AttachmentsPanel";
 import CampaignSummary from "@/components/campaigns/CampaignSummary";
 import EstimateCard from "@/components/campaigns/operation/EstimateCard";
 import OperationPanel from "@/components/campaigns/operation/OperationPanel";
+import LaunchCard from "@/components/campaigns/operation/LaunchCard";
+import SettingsOverridePanel from "@/components/campaigns/operation/SettingsOverridePanel";
 import { useCurrentUser } from "@/lib/auth-context";
+import {
+  isLaunchBlockedByOverride,
+  OVERRIDE_BLOCK_TEXT,
+} from "@/lib/campaigns/setting-override";
 import {
   requestApprovalCampaignsSequencesSequenceIdRequestApprovalPost,
   retryCampaignCampaignsCampaignIdRetryPost,
@@ -133,6 +139,8 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
   const showPanel = PANEL_STATUSES.includes(campaign.status);
   const showEstimate = ESTIMATE_STATUSES.includes(campaign.status);
   const actionsBusy = busy || op.busy;
+  // Pending or rejected custom settings block launching (the server enforces it too, T-358).
+  const launchBlocked = isLaunchBlockedByOverride(campaign.setting_override_status);
 
   /** The far-right cell of a lead row: the rep's button, the admin's label, or a dash. */
   function renderApprovalCell(lead: (typeof items)[number]) {
@@ -211,7 +219,8 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
               <button
                 className="button"
                 type="button"
-                disabled={actionsBusy}
+                disabled={actionsBusy || launchBlocked}
+                title={launchBlocked ? OVERRIDE_BLOCK_TEXT : undefined}
                 onClick={() => op.setConfirming(true)}
               >
                 Start sending
@@ -232,7 +241,7 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
                 className="button"
                 type="button"
                 disabled={actionsBusy}
-                onClick={() => void op.resume()}
+                onClick={() => op.setResuming(true)}
               >
                 Resume
               </button>
@@ -282,41 +291,39 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
       )}
 
       {showPanel && op.confirming && (
-        <div
-          className="notice notice-info"
-          role="alertdialog"
-          aria-label="Confirm start"
-        >
-          <p>
-            Start sending? Emails will be queued for every eligible lead with an
-            approved sequence. This cannot be undone: an approved campaign can
-            no longer be un-approved. In this version emails go only to the mock
-            Outbox; nothing leaves the machine.
-          </p>
-          <div className="row-actions">
-            <button
-              className="button"
-              type="button"
-              disabled={actionsBusy}
-              onClick={() => void op.start()}
-            >
-              Yes, start sending
-            </button>
-            <button
-              className="button button-secondary"
-              type="button"
-              onClick={() => op.setConfirming(false)}
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
+        <LaunchCard
+          campaignId={campaignId}
+          mode="start"
+          mailboxId={campaign.mailbox_id}
+          eligibleCount={campaign.eligible_count}
+          busy={actionsBusy}
+          onConfirm={(slot) => void op.start(slot)}
+          onCancel={() => op.setConfirming(false)}
+        />
+      )}
+      {showPanel && op.resuming && (
+        <LaunchCard
+          campaignId={campaignId}
+          mode="resume"
+          mailboxId={campaign.mailbox_id}
+          eligibleCount={campaign.eligible_count}
+          busy={actionsBusy}
+          onConfirm={(slot) => void op.resume(slot)}
+          onCancel={() => op.setResuming(false)}
+        />
       )}
 
       <div className={showEstimate ? "campaign-overview-grid" : "campaign-overview-single"}>
         <CampaignSummary campaign={campaign} />
         {showEstimate && <EstimateCard campaignId={campaignId} refreshKey={op.refreshKey} />}
       </div>
+
+      <SettingsOverridePanel
+        campaignId={campaignId}
+        campaignStatus={campaign.status}
+        role={role}
+        onChanged={reload}
+      />
 
       <OperationPanel
         campaignId={campaignId}

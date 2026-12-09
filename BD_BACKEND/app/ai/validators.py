@@ -13,7 +13,7 @@ log nothing, so no lead data can leak through this module.
 import re
 import uuid
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -157,6 +157,14 @@ class StructureSpec:
     sections: tuple[SectionSpec, ...]
 
 
+# Only checks 1 and 9 may end as Fail: a draft missing its fixed parts, or a lead who opted out or
+# is no longer eligible, must not be sent (D-066, D-091). Checks 2 to 8 can be ignored by the
+# reviewer, so their findings are only ever shown as Warnings.
+HARD_BLOCK_CHECKS = frozenset(
+    {ValidatorCheck.REQUIRED_SECTIONS, ValidatorCheck.OPT_OUT_AND_ELIGIBILITY}
+)
+
+
 def _outcome(
     check: ValidatorCheck,
     failures: Iterable[str] = (),
@@ -165,11 +173,18 @@ def _outcome(
 ) -> CheckOutcome:
     """Build one outcome: Fail beats Warning beats Pass; findings become the message.
 
+    Only the hard-blocking checks (`HARD_BLOCK_CHECKS`) can Fail. For every other check the
+    would-be failures are reported as Warnings and their spans lose `blocking`, so the reviewer
+    sees the problem without it blocking approval.
     `spans` are the flagged substrings behind the findings (T-343); duplicates are dropped.
     """
     failed = list(dict.fromkeys(failures))
     warned = list(dict.fromkeys(warnings))
     found = tuple(dict.fromkeys(spans))
+    if failed and check not in HARD_BLOCK_CHECKS:
+        warned = failed + warned
+        failed = []
+        found = tuple(dict.fromkeys(replace(span, blocking=False) for span in found))
     if failed:
         return CheckOutcome(check, CheckStatus.FAILED, "; ".join(failed + warned), found)
     if warned:

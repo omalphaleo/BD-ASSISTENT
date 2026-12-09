@@ -283,19 +283,19 @@ def test_a_day_with_no_window_is_skipped() -> None:
 # --- follow_up_due (decision 4) ---
 
 
-def test_follow_ups_are_due_at_the_window_start_three_and_seven_calendar_days_later() -> None:
-    """Step 1 on Mon 7 Dec 2026 10:30 IST: step 2 Thu 10 Dec 09:00 IST, step 3 Mon 14 Dec 09:00."""
+def test_follow_ups_are_due_at_the_window_start_gap_days_after_the_previous_step() -> None:
+    """Prior step on Mon 7 Dec 2026 10:30 IST: +3 days is Thu 10 Dec 09:00 IST, +7 is Mon 14 Dec."""
     sent = utc(2026, 12, 7, 5, 0)
-    assert calendar.follow_up_due(sent, 2, KOLKATA, START) == utc(2026, 12, 10, 3, 30)
-    assert calendar.follow_up_due(sent, 3, KOLKATA, START) == utc(2026, 12, 14, 3, 30)
+    assert calendar.follow_up_due(sent, 3, KOLKATA, START) == utc(2026, 12, 10, 3, 30)
+    assert calendar.follow_up_due(sent, 7, KOLKATA, START) == utc(2026, 12, 14, 3, 30)
 
 
 def test_follow_ups_after_a_thursday_or_friday_send_roll_weekends_to_monday() -> None:
     """Thu 3 Dec (+3 = Sun) and Fri 4 Dec (+3 = Mon) both land on Mon 7 Dec 09:00 IST."""
-    thu_due_2 = calendar.follow_up_due(utc(2026, 12, 3, 5, 0), 2, KOLKATA, START)
-    thu_due_3 = calendar.follow_up_due(utc(2026, 12, 3, 5, 0), 3, KOLKATA, START)
-    fri_due_2 = calendar.follow_up_due(utc(2026, 12, 4, 11, 0), 2, KOLKATA, START)
-    fri_due_3 = calendar.follow_up_due(utc(2026, 12, 4, 11, 0), 3, KOLKATA, START)
+    thu_due_2 = calendar.follow_up_due(utc(2026, 12, 3, 5, 0), 3, KOLKATA, START)
+    thu_due_3 = calendar.follow_up_due(utc(2026, 12, 3, 5, 0), 7, KOLKATA, START)
+    fri_due_2 = calendar.follow_up_due(utc(2026, 12, 4, 11, 0), 3, KOLKATA, START)
+    fri_due_3 = calendar.follow_up_due(utc(2026, 12, 4, 11, 0), 7, KOLKATA, START)
     assert thu_due_2 == utc(2026, 12, 7, 3, 30)
     assert thu_due_3 == utc(2026, 12, 10, 3, 30)
     assert fri_due_2 == utc(2026, 12, 7, 3, 30)
@@ -304,31 +304,30 @@ def test_follow_ups_after_a_thursday_or_friday_send_roll_weekends_to_monday() ->
 
 def test_the_count_starts_from_the_leads_local_date() -> None:
     """Step 1 at 19:00Z on Mon 7 Dec is already Tue 8 Dec 00:30 IST, so step 2 is Fri 11 Dec."""
-    due = calendar.follow_up_due(utc(2026, 12, 7, 19, 0), 2, KOLKATA, START)
+    due = calendar.follow_up_due(utc(2026, 12, 7, 19, 0), 3, KOLKATA, START)
     assert due == utc(2026, 12, 11, 3, 30)
 
 
 def test_follow_up_dates_follow_the_daylight_saving_shift() -> None:
     """Step 1 on Fri 6 Mar 2026 (EST): step 2 is Mon 9 Mar and step 3 Fri 13 Mar, both 13:00Z."""
     sent = utc(2026, 3, 6, 15, 0)
-    assert calendar.follow_up_due(sent, 2, NEW_YORK, START) == utc(2026, 3, 9, 13, 0)
-    assert calendar.follow_up_due(sent, 3, NEW_YORK, START) == utc(2026, 3, 13, 13, 0)
+    assert calendar.follow_up_due(sent, 3, NEW_YORK, START) == utc(2026, 3, 9, 13, 0)
+    assert calendar.follow_up_due(sent, 7, NEW_YORK, START) == utc(2026, 3, 13, 13, 0)
 
 
 def test_a_window_start_inside_a_gap_gives_the_first_instant_that_exists() -> None:
     """Due on Fri 27 Mar 2026 in Israel with a 02:30 start (skipped): due at 00:00Z."""
     sent = utc(2026, 3, 24, 8, 0)  # Tuesday; +3 calendar days is that Friday
-    assert calendar.follow_up_due(sent, 2, JERUSALEM, time(2, 30)) == utc(2026, 3, 27, 0, 0)
+    assert calendar.follow_up_due(sent, 3, JERUSALEM, time(2, 30)) == utc(2026, 3, 27, 0, 0)
 
 
-@pytest.mark.parametrize("step", [0, 1, 4])
-def test_only_steps_two_and_three_have_a_due_date(step: int) -> None:
-    """Step 1 is sent when planned and there is no step 4, so those raise ValueError."""
+def test_a_negative_gap_is_refused() -> None:
+    """A negative number of days raises ValueError (gaps are validated earlier; this is a guard)."""
     with pytest.raises(ValueError):
-        calendar.follow_up_due(utc(2026, 12, 7, 5, 0), step, KOLKATA, START)
+        calendar.follow_up_due(utc(2026, 12, 7, 5, 0), -1, KOLKATA, START)
 
 
 def test_follow_up_due_refuses_a_naive_datetime() -> None:
     """A naive send time raises ValueError."""
     with pytest.raises(ValueError):
-        calendar.follow_up_due(datetime(2026, 12, 7, 10, 0), 2, KOLKATA, START)
+        calendar.follow_up_due(datetime(2026, 12, 7, 10, 0), 3, KOLKATA, START)

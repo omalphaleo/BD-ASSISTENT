@@ -32,6 +32,11 @@ class LimitValues(BaseModel):
     cooling_off_days: StrictInt
     window_start: str = Field(max_length=5, description="24-hour local time, HH:MM")
     window_end: str = Field(max_length=5, description="24-hour local time, HH:MM")
+    sequence_day_gaps: str = Field(
+        default="0,3,7",
+        max_length=16,
+        description="Days after the previous step, e.g. 0,3,7 (step 3 lands on day 10).",
+    )
 
 
 class LimitsResponse(BaseModel):
@@ -172,6 +177,104 @@ class ControlProblemResponse(BaseModel):
     detail: str
     code: str
     skipped: dict[str, int] = Field(default_factory=dict)
+
+
+MAX_OVERRIDE_NOTE_LENGTH = 1000  # matches campaigns.setting_override.MAX_OVERRIDE_REASON_LENGTH
+
+
+class SettingOverrideRequest(BaseModel):
+    """A rep's custom sending settings for one campaign (T-358).
+
+    Keys: max_per_day, max_per_hour, max_people_per_company_per_day, send_window_start,
+    send_window_end, sequence_day_gaps ("0,3,7": days after the previous step). Missing keys take
+    the current global value. Strict types: `true` or `"30"` for a number are rejected.
+    """
+
+    custom_settings: dict[str, StrictInt | str]
+    reason: str | None = Field(default=None, max_length=MAX_OVERRIDE_NOTE_LENGTH)
+
+
+class SettingOverrideApproveRequest(BaseModel):
+    """Optional note an admin may attach when approving, and optionally corrected settings.
+
+    `custom_settings` (same keys and strict types as `SettingOverrideRequest`) lets the admin
+    approve a changed version of what the rep asked for; missing keys keep the requested value.
+    """
+
+    note: str | None = Field(default=None, max_length=MAX_OVERRIDE_NOTE_LENGTH)
+    custom_settings: dict[str, StrictInt | str] | None = None
+
+
+class SettingOverrideRejectRequest(BaseModel):
+    """The admin's reason for rejecting; required, so the rep knows what to change."""
+
+    note: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_OVERRIDE_NOTE_LENGTH),
+    ]
+
+
+class SendingDefaultsResponse(BaseModel):
+    """The global settings a new campaign inherits, under the override keys (T-358)."""
+
+    global_settings: dict[str, StrictInt | str]
+    global_day_offsets: list[int] = Field(description="Days from launch per step, e.g. 0,3,10.")
+
+
+class SettingOverrideResponse(BaseModel):
+    """Global settings beside a campaign's override, for the comparison card and the rep's form."""
+
+    campaign_id: uuid.UUID
+    status: str | None = Field(description="null, pending_approval, approved or rejected.")
+    global_settings: dict[str, StrictInt | str]
+    custom_settings: dict[str, StrictInt | str] | None
+    global_day_offsets: list[int] = Field(description="Days from launch per step, e.g. 0,3,10.")
+    custom_day_offsets: list[int] | None
+    reason: str | None
+    reviewed_by_id: uuid.UUID | None
+    reviewed_at: datetime | None
+    review_note: str | None
+    warnings: list[str] = Field(default_factory=list)
+
+
+class StartRequest(BaseModel):
+    """Optional body of Start and Resume: the 15-minute slot to begin at (null = begin now)."""
+
+    scheduled_start_at: datetime | None = Field(
+        default=None,
+        description="One of the `start_at` values of GET /campaigns/available-slots (UTC).",
+    )
+
+
+class StartSlot(BaseModel):
+    """One offered start time with its projected finish (for the Start screen)."""
+
+    start_at: datetime = Field(description="The slot as a UTC instant; send this back to start.")
+    start_local: str = Field(description="The slot as HH:MM in the response's `timezone`.")
+    estimated_finish_at: datetime = Field(description="When the last first email should be sent.")
+    finish_with_buffer_at: datetime = Field(description="`estimated_finish_at` plus the buffer.")
+
+
+class AvailableSlotsResponse(BaseModel):
+    """The start slots of one day under the live sending settings, and why there are none."""
+
+    slots: list[StartSlot]
+    timezone: str
+    window_start_local: str = Field(description="Sending window start, HH:MM (from settings).")
+    window_end_local: str = Field(description="Sending window end, HH:MM (from settings).")
+    estimated_send_minutes: int
+    buffer_minutes: int
+    total_required_minutes: int
+    unavailable_reason: str | None = None
+    next_available_date: date = Field(
+        description="The next sending day after `date` (for the screen's next-day shortcut)."
+    )
+    start_now_available: bool = Field(
+        description="True when starting right now fits the window, the caps and the buffer."
+    )
+    start_now_finish_at: datetime | None = Field(
+        default=None, description="When the last first email would go if started now."
+    )
 
 
 class StartResponse(BaseModel):

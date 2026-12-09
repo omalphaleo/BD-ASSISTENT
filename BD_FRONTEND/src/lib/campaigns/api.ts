@@ -11,7 +11,13 @@ import "@/lib/api-client";
 
 export {
   assignCampaignMailboxCampaignsCampaignIdMailboxPut,
+  approveSettingsOverrideCampaignsCampaignIdSettingsOverrideApprovePost,
   createCampaignCampaignsPost,
+  deleteSettingsOverrideCampaignsCampaignIdSettingsOverrideDelete,
+  getSendingDefaultsCampaignsSendingDefaultsGet,
+  getSettingsOverrideCampaignsCampaignIdSettingsOverrideGet,
+  putSettingsOverrideCampaignsCampaignIdSettingsOverridePut,
+  rejectSettingsOverrideCampaignsCampaignIdSettingsOverrideRejectPost,
   downloadCampaignAttachmentCampaignsCampaignIdAttachmentsAttachmentIdDownloadGet,
   getCampaignCampaignsCampaignIdGet,
   listCampaignAttachmentsCampaignsCampaignIdAttachmentsGet,
@@ -39,5 +45,7 @@ export type {
   ExclusionCount,
   OwnMailboxResponse,
   SegmentResponse,
+  SendingDefaultsResponse,
   SequenceStatus,
+  SettingOverrideResponse,
 } from "@/lib/api/types.gen";

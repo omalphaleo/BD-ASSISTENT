@@ -100,6 +100,8 @@ export function describeControlFailure(
   switch (body.code) {
     case "campaign_state":
       return "The campaign is not in a state that allows this. Reload the page to see its current state.";
+    case "settings_override_blocked":
+      return "Waiting for Admin approval on custom campaign settings.";
     case "no_mailbox":
       return "The campaign has no active mailbox to send from. Ask an admin to set one up.";
     case "ambiguous_mailbox":

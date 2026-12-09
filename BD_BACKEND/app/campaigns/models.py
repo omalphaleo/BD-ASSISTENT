@@ -55,6 +55,17 @@ class CampaignStatus(enum.StrEnum):
     CANCELLED = "cancelled"
 
 
+class SettingOverrideStatus(enum.StrEnum):
+    """Admin approval state of a campaign's custom sending settings (T-358).
+
+    NULL on the campaign (not a value here) means the campaign uses the global settings.
+    """
+
+    PENDING_APPROVAL = "pending_approval"  # the rep asked; drafting continues, launching waits
+    APPROVED = "approved"  # the only state in which custom_settings_json takes effect
+    REJECTED = "rejected"  # the admin said no; the rep re-requests or reverts to defaults
+
+
 class EligibilityResult(enum.StrEnum):
     """Whether a selected lead may be contacted, as decided when the campaign is created."""
 
@@ -165,9 +176,50 @@ class Campaign(TimestampMixin, Base):
         DateTime(timezone=True), nullable=True
     )
     approval_feedback: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # The 15-minute start slot the rep picked on Start or Resume (UTC); NULL means "start now".
+    # Planning never queues the first email before it (outreach/start_slots.py).
+    scheduled_start_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    # Per-campaign sending-settings override (T-358, migration 0032). The keys are the rep-facing
+    # names (max_per_day, max_per_hour, max_people_per_company_per_day, send_window_start,
+    # send_window_end, sequence_day_gaps); it only takes effect once the status is "approved".
+    # none_as_null: clearing stores SQL NULL, not the JSON value null (the pair CHECK needs this).
+    custom_settings_json: Mapped[dict[str, object] | None] = mapped_column(
+        JSONB(none_as_null=True), nullable=True
+    )
+    # NULL = global settings, no approval needed.
+    setting_override_status: Mapped[SettingOverrideStatus | None] = mapped_column(
+        enum_column(SettingOverrideStatus), nullable=True
+    )
+    # The rep's note for the admin.
+    setting_override_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # The admin's decision: who, when and (required on a rejection) why. SET NULL keeps the
+    # decision if the admin row is ever removed (users are normally only deactivated).
+    setting_reviewed_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey(
+            "users.id", ondelete="SET NULL", name="fk_campaigns_setting_reviewed_by_id_users"
+        ),
+        nullable=True,
+    )
+    setting_reviewed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    setting_review_note: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     __table_args__ = (
         in_check("status", CampaignStatus, "ck_campaigns_status_valid"),
+        # NULL passes an IN check, so "no override" stays valid.
+        in_check(
+            "setting_override_status",
+            SettingOverrideStatus,
+            "ck_campaigns_setting_override_status_valid",
+        ),
+        # A status without settings (or settings without a status) can never be stored.
+        CheckConstraint(
+            "(setting_override_status IS NULL) = (custom_settings_json IS NULL)",
+            name="ck_campaigns_setting_override_pair",
+        ),
         Index("ix_campaigns_owner_id", "owner_id"),
         Index("ix_campaigns_mailbox_id", "mailbox_id"),
         Index("ix_campaigns_status", "status"),
