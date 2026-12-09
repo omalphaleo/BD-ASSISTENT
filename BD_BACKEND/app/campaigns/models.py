@@ -188,7 +188,7 @@ class Campaign(TimestampMixin, Base):
     scheduled_start_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
-    # Per-campaign sending-settings override (T-358, migration 0032). The keys are the rep-facing
+    # Per-campaign sending-settings override (T-358, migration 0033). The keys are the rep-facing
     # names (max_per_day, max_per_hour, max_people_per_company_per_day, send_window_start,
     # send_window_end, sequence_day_gaps); it only takes effect once the status is "approved".
     # none_as_null: clearing stores SQL NULL, not the JSON value null (the pair CHECK needs this).
