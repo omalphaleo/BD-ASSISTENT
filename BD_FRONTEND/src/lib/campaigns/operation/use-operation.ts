@@ -35,6 +35,8 @@ export function useCampaignOperation({
   const [notice, setNotice] = useState<OperationNotice | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  // Whether the Resume dialog (with the start time picker) is open.
+  const [resuming, setResuming] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
   async function run(call: () => Promise<Result>, success: (data: unknown) => string) {
@@ -61,10 +63,15 @@ export function useCampaignOperation({
     setBusy(false);
   }
 
-  async function start() {
+  async function start(scheduledStartAt: string | null = null) {
     setConfirming(false);
     await run(
-      () => startCampaignCampaignsCampaignIdStartPost({ path: { campaign_id: campaignId } }),
+      () =>
+        startCampaignCampaignsCampaignIdStartPost({
+          path: { campaign_id: campaignId },
+          // The body is sent only for a chosen slot; the server re-checks it (invalid_start_slot).
+          ...(scheduledStartAt ? { body: { scheduled_start_at: scheduledStartAt } } : {}),
+        }),
       (data) => {
         const result = data as {
           planned_leads: number;
@@ -86,9 +93,14 @@ export function useCampaignOperation({
     );
   }
 
-  async function resume() {
+  async function resume(scheduledStartAt: string | null = null) {
+    setResuming(false);
     await run(
-      () => resumeCampaignCampaignsCampaignIdResumePost({ path: { campaign_id: campaignId } }),
+      () =>
+        resumeCampaignCampaignsCampaignIdResumePost({
+          path: { campaign_id: campaignId },
+          ...(scheduledStartAt ? { body: { scheduled_start_at: scheduledStartAt } } : {}),
+        }),
       (data) =>
         `Resumed: ${(data as { resumed_messages: number }).resumed_messages} emails are planned again from now.`,
     );
@@ -117,8 +129,10 @@ export function useCampaignOperation({
     notice,
     busy,
     confirming,
+    resuming,
     refreshKey,
     setConfirming,
+    setResuming,
     start,
     pause,
     resume,

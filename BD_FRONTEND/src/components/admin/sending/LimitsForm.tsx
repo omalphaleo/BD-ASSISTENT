@@ -26,6 +26,7 @@ import {
   warningLabel,
 } from "@/lib/admin/sending";
 import { useAdminLoaded } from "@/lib/admin/use-admin";
+import { describeCadence } from "@/lib/campaigns/cadence";
 
 type Notice = { kind: "success" | "error"; text: string; list?: string[] } | null;
 type Draft = Record<string, string>;
@@ -35,6 +36,7 @@ function toDraft(limits: LimitsResponse): Draft {
   const draft: Draft = {
     window_start: limits.values.window_start,
     window_end: limits.values.window_end,
+    sequence_day_gaps: limits.values.sequence_day_gaps ?? "0,3,7",
   };
   for (const field of INT_LIMIT_FIELDS) draft[field] = String(limits.values[field]);
   return draft;
@@ -91,6 +93,7 @@ function LimitsEditor({
             ...(numbers as Record<(typeof INT_LIMIT_FIELDS)[number], number>),
             window_start: draft.window_start ?? "",
             window_end: draft.window_end ?? "",
+            sequence_day_gaps: (draft.sequence_day_gaps ?? "").trim(),
           },
           versions: current.versions,
           confirm_conflicts: confirmConflicts,
@@ -197,6 +200,22 @@ function LimitsEditor({
         </label>
         <p className="field-hint" id="window-end-hint">
           Emails are sent only between the start and end times, Monday to Friday.
+        </p>
+      </div>
+      <div className="field-with-hint">
+        <label className="field">
+          <span>Sequence Follow-Up Schedule (Days)</span>
+          <input
+            type="text"
+            placeholder="0,3,7"
+            aria-describedby="sequence-gaps-hint"
+            value={draft.sequence_day_gaps ?? ""}
+            onChange={(event) => setField("sequence_day_gaps", event.target.value)}
+          />
+        </label>
+        <p className="field-hint" id="sequence-gaps-hint" aria-live="polite">
+          {describeCadence(draft.sequence_day_gaps ?? "")} Each number is the wait after the
+          previous step. Reps can ask for a different schedule per campaign; you approve it.
         </p>
       </div>
       <p className="field-hint">

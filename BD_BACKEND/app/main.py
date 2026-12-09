@@ -33,6 +33,7 @@ from app.leads.segments_api import router as segments_router
 from app.mail.outbox_api import router as outbox_router
 from app.notifications.notifications_api import router as notifications_router
 from app.outreach.control_api import router as campaign_control_router
+from app.outreach.control_api import slots_router as campaign_slots_router
 from app.outreach.settings_api import router as sending_settings_router
 
 # Methods and headers the frontend may use cross-origin; listed explicitly, never "*" (A8-5).
@@ -79,6 +80,9 @@ app.include_router(content_config_router)
 # AI assist for the voice and profile cards: URL under /content, code in app/ai because content
 # may not import ai (tests/test_m4_lane_isolation.py).
 app.include_router(field_assist_router)
+# The fixed path /campaigns/available-slots must be matched before the campaigns router's
+# /campaigns/{campaign_id}, which would otherwise try to read "available-slots" as an id.
+app.include_router(campaign_slots_router)
 app.include_router(campaigns_router)
 app.include_router(sequences_router)
 # M5 routers are mounted empty here once (M5-A0) so no later M5 task edits main.py again. The

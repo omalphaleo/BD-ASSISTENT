@@ -20,6 +20,7 @@ import { useEffect, useState, type FormEvent } from "react";
 
 import CampaignSummary from "@/components/campaigns/CampaignSummary";
 import SegmentPicker from "@/components/campaigns/SegmentPicker";
+import SettingsOverrideFields from "@/components/campaigns/SettingsOverrideFields";
 import {
   assignCampaignMailboxCampaignsCampaignIdMailboxPut,
   createCampaignCampaignsPost,
@@ -37,6 +38,12 @@ import {
   targetDateError,
 } from "@/lib/campaigns/campaigns";
 import { clearHandoff, readHandoff, type CampaignHandoff } from "@/lib/campaigns/handoff";
+import {
+  describeOverrideFailure,
+  toCustomSettings,
+  type OverrideDraft,
+} from "@/lib/campaigns/setting-override";
+import { useSendingDefaults } from "@/lib/campaigns/use-sending-defaults";
 
 /** Renders step 1 (leads) until a draft exists, then step 2 (review and submit). */
 export default function CampaignWizard() {
@@ -79,8 +86,18 @@ export default function CampaignWizard() {
   // With two or more mailboxes the server cannot guess the sender, so a choice is required.
   const needsMailboxChoice = (ownMailboxes?.length ?? 0) > 1 && mailboxId === "";
 
+  // Optional per-campaign sending settings (T-358): off means the global settings, with no
+  // admin approval. The values start from the global ones and the rep edits them as text.
+  const defaults = useSendingDefaults();
+  const [customize, setCustomize] = useState(false);
+  const [overrideEdits, setOverrideEdits] = useState<Partial<OverrideDraft>>({});
+  const [overrideReason, setOverrideReason] = useState("");
+  const overrideDraft: OverrideDraft | null = defaults.draft && { ...defaults.draft, ...overrideEdits };
+  const customizeReady = !customize || overrideDraft !== null;
+
   const dateError = targetDateError(targetDate);
   const canCreate =
+    customizeReady &&
     isValidName(name) &&
     (handoff !== null || segmentId !== "") &&
     dateError === null &&
@@ -119,19 +136,35 @@ export default function CampaignWizard() {
 
   async function createDraft(event: FormEvent) {
     event.preventDefault();
-    setBusy(true);
     setError(null);
+    let customBody = {};
+    if (customize && overrideDraft) {
+      const converted = toCustomSettings(overrideDraft);
+      if ("error" in converted) {
+        setError(converted.error);
+        return;
+      }
+      customBody = {
+        custom_settings: converted.settings,
+        setting_override_reason: overrideReason.trim() === "" ? null : overrideReason.trim(),
+      };
+    }
+    setBusy(true);
     try {
       const result = await createCampaignCampaignsPost({
         body: {
           name: name.trim(),
           ...leadSource(),
           target_completion_date: targetDate === "" ? null : targetDate,
+          ...customBody,
         },
       });
       if (result.data) {
         clearHandoff(); // the draft now holds the leads; a reload must not reuse the selection
         setDraft(await withChosenMailbox(result.data));
+      } else if (customize && result.response?.status === 422) {
+        // A 422 with custom settings usually names the broken setting; show the server's rules.
+        setError(describeOverrideFailure(422, result.error));
       } else setError(describeCampaignFailure(result.response?.status, result.error));
     } catch {
       setError(describeCampaignFailure(undefined));
@@ -266,6 +299,35 @@ export default function CampaignWizard() {
             {dateError}
           </p>
         )}
+        <fieldset className="card settings-override-card">
+          <legend>Campaign Sending Settings (Default: Global)</legend>
+          <label className="field field-checkbox">
+            <input
+              type="checkbox"
+              checked={customize}
+              disabled={defaults.failed}
+              onChange={(e) => setCustomize(e.target.checked)}
+            />
+            <span>Customize settings for this campaign</span>
+          </label>
+          {defaults.failed && (
+            <p className="field-hint">The global settings could not be loaded right now.</p>
+          )}
+          {!customize && (
+            <p className="field-hint">
+              This campaign uses the global settings set by the admin. No approval is needed.
+            </p>
+          )}
+          {customize && overrideDraft && (
+            <SettingsOverrideFields
+              idPrefix="create-override"
+              draft={overrideDraft}
+              reason={overrideReason}
+              onChange={(key, value) => setOverrideEdits((previous) => ({ ...previous, [key]: value }))}
+              onReasonChange={setOverrideReason}
+            />
+          )}
+        </fieldset>
         {error && (
           <p className="notice notice-error" role="alert">
             {error}

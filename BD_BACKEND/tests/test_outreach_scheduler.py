@@ -172,15 +172,20 @@ def _send_step_one(
 
 
 def test_tick_recomputes_follow_up_due_times_from_the_real_send(db_session: Session) -> None:
-    """Once step 1 is sent, steps 2 and 3 get the +3 and +7 calendar-day due times (D-082)."""
+    """Step 2 is due 3 days after step 1's send; step 3 is due 7 days after step 2's send, and
+    is only corrected once step 2 was sent (relative gaps "0,3,7", T-358)."""
     campaign = _running(db_session)
     sent_at = WEDNESDAY_10 - timedelta(days=1)
     rows = _send_step_one(db_session, campaign, sent_at)
     result = scheduler_tick(db_session)
     window_start = time(9, 0)
-    assert result.corrected_follow_ups == 2
-    assert rows[SECOND].planned_for == follow_up_due(sent_at, 2, IST, window_start)
-    assert rows[THIRD].planned_for == follow_up_due(sent_at, 3, IST, window_start)
+    assert result.corrected_follow_ups == 1  # step 3 waits for step 2's real send
+    assert rows[SECOND].planned_for == follow_up_due(sent_at, 3, IST, window_start)
+    second_sent_at = sent_at + timedelta(days=3, hours=1)
+    _mark_sent(rows[SECOND], second_sent_at)
+    db_session.flush()
+    assert scheduler_tick(db_session).corrected_follow_ups == 1
+    assert rows[THIRD].planned_for == follow_up_due(second_sent_at, 7, IST, window_start)
 
 
 def test_follow_up_is_scheduled_when_due_and_step_three_waits_for_step_two(
@@ -205,7 +210,11 @@ def test_step_three_stays_planned_even_when_due_until_step_two_is_sent(db_sessio
     assert (rows[SECOND].status, rows[THIRD].status) == (SCHEDULED, PLANNED)
     _mark_sent(rows[SECOND], WEDNESDAY_10)
     db_session.flush()
+    # Step 3 is due 7 days after step 2's real send ("0,3,7", T-358), so one hour is too early.
     freeze_clock_at(WEDNESDAY_10 + timedelta(hours=1))
+    scheduler_tick(db_session)
+    assert rows[THIRD].status is PLANNED
+    freeze_clock_at(WEDNESDAY_10 + timedelta(days=7, hours=1))
     scheduler_tick(db_session)
     assert rows[THIRD].status is SCHEDULED
 

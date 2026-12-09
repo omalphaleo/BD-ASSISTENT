@@ -34,13 +34,13 @@ def test_placeholder_in_ai_text_gets_a_blocking_body_span() -> None:
 
     outcome = validators.check_no_placeholders(email)
 
-    assert outcome.status is CheckStatus.FAILED
+    assert outcome.status is CheckStatus.WARNING
     _assert_spans_match_text(outcome, email)
     span = outcome.spans[0]
     assert (span.field, span.matched_text, span.blocking) == (
         SpanField.BODY,
         "{fjkanda}",
-        True,
+        False,
     )
 
 
@@ -90,7 +90,7 @@ def test_links_and_attachment_words_get_blocking_spans() -> None:
 
     _assert_spans_match_text(outcome, email)
     assert {s.matched_text for s in outcome.spans} == {"https://example.com", "attached"}
-    assert all(s.blocking for s in outcome.spans)
+    assert not any(s.blocking for s in outcome.spans)
 
 
 def test_banned_phrase_span_marks_every_occurrence() -> None:
@@ -126,7 +126,7 @@ def test_subject_over_the_limit_marks_only_the_excess_characters() -> None:
 
     outcome = validators.check_length_limits(email, structure)
 
-    assert outcome.status is CheckStatus.FAILED
+    assert outcome.status is CheckStatus.WARNING
     _assert_spans_match_text(outcome, email)
     span = outcome.spans[0]
     assert span.start == validators.DEFAULT_SUBJECT_MAX_CHARS
@@ -139,7 +139,7 @@ def test_wrong_greeting_name_span_points_at_the_name() -> None:
 
     outcome = validators.check_lead_identity(email, DEFAULT_LEAD)
 
-    assert outcome.status is CheckStatus.FAILED
+    assert outcome.status is CheckStatus.WARNING
     greeting_spans = [s for s in outcome.spans if s.matched_text == "Rohan"]
     assert greeting_spans and greeting_spans[0].start == len("Hi ")
 
@@ -169,5 +169,5 @@ def test_section_missing_from_body_still_fails_but_without_a_span() -> None:
 
     outcome = validators.check_no_placeholders(email)
 
-    assert outcome.status is CheckStatus.FAILED
+    assert outcome.status is CheckStatus.WARNING
     assert outcome.spans == ()

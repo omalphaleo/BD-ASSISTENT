@@ -44,6 +44,7 @@ class AuditAction(StrEnum):
     QUARANTINE_DISCARDED = "quarantine.discarded"
     DUPLICATE_MERGED = "duplicate.merged"
     DUPLICATE_MARKED_DISTINCT = "duplicate.marked_distinct"  # "not a duplicate"
+    DUPLICATE_AUTO_MERGED_ON_BOUNCE = "duplicate.auto_merged_on_bounce"  # T-354
     REFERENCE_MAPPING_CHANGED = "mapping.reference_changed"  # industry and state, D-076
     # M3 (m3.md section 17; added once in M3-0 so the enum is not edited again).
     OPT_OUT_ADDED = "opt_out.added"
@@ -105,6 +106,12 @@ class AuditAction(StrEnum):
     MAILBOX_UPDATED = "mailbox.updated"  # also activate, deactivate and owner change
     # A rep picked which of their own mailboxes sends a campaign. Ids only, never addresses.
     CAMPAIGN_MAILBOX_ASSIGNED = "campaign.mailbox_assigned"
+    # Per-campaign sending-settings override (T-358). The summary lists the overridden keys and
+    # the global values only: never lead data or the rep's free-text reason.
+    CAMPAIGN_SETTINGS_OVERRIDE_REQUESTED = "campaign.settings_override_requested"
+    CAMPAIGN_SETTINGS_OVERRIDE_CLEARED = "campaign.settings_override_cleared"
+    CAMPAIGN_SETTINGS_OVERRIDE_APPROVED = "campaign.settings_override_approved"
+    CAMPAIGN_SETTINGS_OVERRIDE_REJECTED = "campaign.settings_override_rejected"
     TEST_RECIPIENTS_UPDATED = "test_recipients.updated"  # D-081
     CLOCK_OFFSET_CHANGED = "clock.offset_changed"
     EXPORT_CAMPAIGN_RESULTS_DOWNLOADED = "export.campaign_results_downloaded"  # D-087

@@ -60,6 +60,7 @@ from app.mail.contracts import SendResult
 from app.mail.senders import EmailNotReadyError, deliver_message
 from app.notifications.services import notify_failed_send
 from app.outreach.calendar import load_zone, resolve_zone
+from app.outreach.campaign_settings import get_effective_campaign_settings
 from app.outreach.contracts import SendOutcome
 from app.outreach.limits import enforce_limits
 from app.outreach.models import Mailbox, OutreachMessage, OutreachMessageStatus
@@ -70,7 +71,7 @@ from app.outreach.retries import (
     record_failure,
     record_success,
 )
-from app.outreach.settings import read_default_timezone, read_sending_limits
+from app.outreach.settings import read_default_timezone
 
 logger = logging.getLogger(__name__)
 
@@ -316,7 +317,9 @@ def _process_claimed(db: Session, message: OutreachMessage, started_at: datetime
         complete_campaign_if_done(db, campaign)
         return SendRunResult(claimed=True, outcome=SendOutcome.CANCELLED)
 
-    limits = read_sending_limits(db)
+    # The campaign's effective settings (approved override, else global); cooling-off and the
+    # contact limit are never overridable, so the compliance recheck is unchanged (T-358).
+    limits = get_effective_campaign_settings(db, campaign)
     if _recipient_blocks(db, message, person, draft.step, limits.cooling_off_days):
         cancel_sequence(db, message)
         complete_campaign_if_done(db, campaign)

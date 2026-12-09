@@ -6,10 +6,12 @@ countdown at once. Synthetic users and campaigns; sessions are real cookies.
 """
 
 from collections.abc import Iterator
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import pytest
 from csrf_client import CsrfTestClient
-from factories.outreach import make_startable_campaign
+from factories.outreach import freeze_clock_at, make_startable_campaign
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import select
@@ -18,12 +20,24 @@ from sqlalchemy.orm import Session
 from app.campaigns.models import Campaign
 from app.config import get_settings
 from app.core import services
-from app.core.clock import now
+from app.core.clock import now, reset_offset
 from app.core.models import User
 from app.db import get_session
 from app.main import app as real_app
 from app.outreach.models import OutreachMessage
 from app.outreach.throttle import SEND_GAP_MAX_SECONDS, SEND_GAP_MIN_SECONDS
+
+
+@pytest.fixture(autouse=True)
+def clock_inside_sending_window() -> Iterator[None]:
+    """Pin the clock to a Monday 10:00 India time, inside the 09:00-17:00 window.
+
+    Planned times roll past the window end (planning.staggered_slot), so without this the
+    warm-up offsets would depend on the time of day the suite happens to run.
+    """
+    freeze_clock_at(datetime(2026, 12, 14, 10, 0, tzinfo=ZoneInfo("Asia/Kolkata")))
+    yield
+    reset_offset()
 
 
 @pytest.fixture

@@ -8,6 +8,7 @@ core.clock.now().
 
 from datetime import datetime, timedelta
 
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.campaigns.models import (
@@ -24,6 +25,7 @@ from app.leads.models import Person
 from app.outreach.campaign_control import start_campaign
 from app.outreach.models import Mailbox, OutreachMessage, OutreachMessageStatus, SendAttempt
 from app.outreach.planning import FIRST_EMAIL_DELAY
+from app.outreach.throttle import SEND_INTERVAL
 from factories.campaigns import (
     make_campaign,
     make_campaign_lead,
@@ -113,13 +115,20 @@ def freeze_clock_at(moment: datetime) -> None:
 def start_campaign_at(session: Session, campaign: Campaign, moment: datetime) -> None:
     """Start the campaign so its first email is already due at `moment`, and leave the clock there.
 
-    Needed because Start plans the first email up to FIRST_EMAIL_DELAY (30 s) later, so a test
-    that starts a campaign and then ticks at the same instant would find nothing due. The campaign
-    is started that delay plus one second earlier (the second absorbs the few milliseconds the
-    test takes), then the clock moves to `moment`, where the test continues.
+    Needed because Start plans the first email one FIRST_EMAIL_DELAY later and staggers the
+    leads one SEND_INTERVAL apart, so a test that starts a campaign and then ticks at the same
+    instant would find nothing (or only the first lead) due. The campaign is started early
+    enough for the last lead's slot to be due (plus one second for the few milliseconds the test
+    takes), then the clock moves to `moment`, where the test continues.
     """
     owner = session.get(User, campaign.owner_id)
-    freeze_clock_at(moment - FIRST_EMAIL_DELAY - timedelta(seconds=1))
+    lead_count = session.scalar(
+        select(func.count())
+        .select_from(CampaignLead)
+        .where(CampaignLead.campaign_id == campaign.id)
+    )
+    head_start = FIRST_EMAIL_DELAY + SEND_INTERVAL * max(lead_count - 1, 0) + timedelta(seconds=1)
+    freeze_clock_at(moment - head_start)
     start_campaign(session, owner, campaign.id)
     freeze_clock_at(moment)
 

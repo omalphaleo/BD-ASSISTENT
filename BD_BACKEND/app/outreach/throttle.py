@@ -1,4 +1,4 @@
-"""The send gap: a mandatory 25 second pause between two sends of one mailbox.
+"""The send gap: a mandatory 30 second pause between two sends of one mailbox.
 
 Needed so a rep watching the execution monitor has a live safety window: the batch trickles out
 one email at a time, and a defect (wrong text, wrong recipient) can be caught and the campaign
@@ -17,15 +17,23 @@ from sqlalchemy.orm import Session
 from app.outreach.limits import COUNTED_STATUSES
 from app.outreach.models import OutreachMessage
 
-SEND_GAP_MIN_SECONDS: Final = 25
-SEND_GAP_MAX_SECONDS: Final = 25
+SEND_GAP_MIN_SECONDS: Final = 30
+SEND_GAP_MAX_SECONDS: Final = 30
+# The fixed spacing of the *estimated* slots (planned_for) of a batch: one send gap per email, in
+# queue order, so the preview matches what next_gap_slot hands out. Planning uses the maximum (not
+# a random pick) so a plan is reproducible and a test can assert exact times.
+SEND_INTERVAL: Final = timedelta(seconds=SEND_GAP_MAX_SECONDS)
+# Allowance for the Microsoft Graph round trip on top of the send gap (per email). With the gap it
+# is the time one email occupies its mailbox: start-slot checks and follow-up planning
+# (mailbox_busy.py) use it to size busy blocks.
+GRAPH_SEND_OVERHEAD: Final = timedelta(seconds=10)
 # The scheduler ticks once a minute, so it may hand out slots up to this far ahead. A message
 # whose slot would fall later waits for the next tick instead of reserving a distant slot.
 SLOT_HORIZON: Final = timedelta(seconds=60)
 
 
 def pick_gap(rng: random.Random | None = None) -> timedelta:
-    """A gap between the minimum and maximum (inclusive) in whole seconds; both are 25 now."""
+    """A gap between the minimum and maximum (inclusive) in whole seconds; both are 30 now."""
     chooser = rng or random
     return timedelta(seconds=chooser.randint(SEND_GAP_MIN_SECONDS, SEND_GAP_MAX_SECONDS))
 

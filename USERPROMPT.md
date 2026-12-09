@@ -5348,6 +5348,73 @@ Prompt: for 1. if she opt-out then it automatically excluded from our next email
 Summary: Explained that check 9 is a re-check at review/approval time, because drafts already exist and the lead state can change after generation. No code changes.
 Status update: Completed (2026-12-08)
 
+## T-354: Same name + same company leads: eligible, count as one person for company cap, auto-resolve on bounce (2026-12-08)
+
+Prompt: "Task: Allow Outreach to Same-Name + Same-Company Leads, Count Them as One Person for Company Daily Caps, and Auto-Resolve on Bounce. (1) leads: classify DuplicateCandidate reason name_and_company; add resolve_bounced_duplicate(person_id, bounced_email_id, actor=None) that merges the bounced person into the surviving one, removes the bounced PersonEmail, marks the candidate merged (auto_resolved_on_bounce), cancels duplicate follow-ups, writes audit duplicate.auto_merged_on_bounce. (2) compliance: check_eligibility and eligible_queryset treat an open name_and_company duplicate as eligible, parity kept. (3) outreach: max_people_per_company_per_day counts people sharing (company_id, normalized full name) as one, in the scheduler and estimate_completion. (4) mail: on a permanent bounce call resolve_bounced_duplicate; soft bounces do not. (5) frontend/OpenAPI: regenerate client; Possible duplicate badge for name_and_company says eligible for outreach, auto-resolves on bounce, manager can still merge or mark not a duplicate. Tests for eligibility parity, company cap (Alice Wong x2, Bob Lee, Carol Kim deferred), bounce auto-resolution; run make check."
+
+Status: Completed
+
+Summary: Done: (2) a name_and_company_domain duplicate pair no longer blocks eligibility (SQL and record versions stay in parity; other reasons still block); the search badge stays and gets a tooltip; (3) records with the same name at one company count as one person for the company daily cap, in the scheduler and in estimate_campaign; Duplicates screen text corrected; tests added or updated. NOT done: (1) resolve_bounced_duplicate and (4) the bounce hook, because the code base has no bounce processing yet and the spec conflicts with the existing merge and FK design; asked the user.
+Status update: Needs input (2026-12-08); ruff, tsc, eslint clean; DB-backed tests and Vitest not run here.
+
+
+Follow-up answer: "Build minimal handler, keep history (Recommended)".
+
+Summary: Built `mail/bounces.py::handle_bounce` (permanent bounce: address flagged invalid, waiting messages cancelled, then `leads.duplicates.resolve_bounced_duplicate` merges the bounced person into the same-name twin via the shared `_merge_open_pair`; soft bounces do nothing) with audit `duplicate.auto_merged_on_bounce`; the bounced email row is kept, invalid. Tests in `test_mail_bounces.py`; ruff clean, DB tests not run here (no PostgreSQL access).
+Status update: Completed (2026-12-08)
+
+
+## T-355: Possible duplicates show 0 after import; should list all for tracking (2026-12-08)
+
+Prompt: "after importing leads data now it show 0 possible duplicate instead it should show all duplicates in possible duplicate to track only not for manual merging"
+
+Status: Completed
+
+Summary: Possible-duplicate lists and the import report card now include every flagged pair (new "all" status filter, default), not only open ones, so they track duplicates instead of reading 0 after a decision. OpenAPI enum and client updated; ruff, tsc, eslint clean; DB tests not run here.
+Status update: Completed (2026-12-08)
+
+## T-352: Diagnose and fix draft retry not sending requests after Gemini key rotation (2026-12-08)
+Status: Needs input
+
+Prompt: # Task: Diagnose & Fix Draft Retry Not Sending Requests After Gemini API Key Rotation
+
+## Symptom
+1. Email sequence drafting hit a Gemini API rate limit (`429`), leaving sequences uncomposed / in a failed or retryable state.
+2. We updated the Gemini API key in `BD_BACKEND/.env` and triggered **Retry / Regenerate drafting** in the UI.
+3. Outbound API logs confirm **zero requests** are reaching Gemini on the new key.
+
+## Likely Root Causes to Investigate & Fix
+
+Check all four layers in `BD_BACKEND` and fix every blocker preventing outbound Gemini calls on retry:
+
+### 1. Cached Settings or Singleton `google-genai` Client (`app/config.py`, `app/ai/`)
+- Check whether `config.py` uses `@lru_cache` / module-level `settings` or whether the Gemini adapter caches a `genai.Client(api_key=...)` instance at import/startup time.
+- Ensure the Gemini adapter initializes or refreshes the client cleanly from current settings (or fails fast if the key is missing), and verify whether the **Procrastinate worker** (`app/worker.py`) was still running with the old environment variables in memory.
+
+### 2. Tripped Circuit Breaker Blocking Outbound Calls (`app/ai/`)
+- Per Section 9 of the architecture, `app/ai/` uses a circuit breaker to pause AI calls during `429` / outage spikes.
+- Inspect the circuit breaker implementation:
+  - If it is open after the rate-limit burst, verify how it transitions to `half-open` / `closed` and why it is silently rejecting calls without logging or resetting when triggered manually.
+  - Ensure an explicit manual **Retry / Regenerate** action either resets/probes the circuit breaker (half-open test call) or surfaces a clear `"AI circuit breaker open — retry after <seconds>"` error instead of silently dropping the request.
+
+### 3. Sequence State & Job Idempotency Guards Blocking Re-Enqueue (`app/campaigns/services.py`, `app/ai/services.py`, `app/worker.py`)
+- Trace the full path from the **Retry / Regenerate** API endpoint → `campaigns.services` / `ai.services` → Procrastinate `draft_sequence` task:
+  - Check which `EmailSequence` statuses are allowed to retry (`generating`, `needs_attention`, `failed` / `ai_unavailable`). If a `429` left the sequence stuck in `generating` (or an unhandled intermediate state), `regenerate()` or `draft_sequence()` idempotency checks may be exiting early as a no-op.
+  - Check Procrastinate queueing locks (`queueing_lock` keyed on sequence/lead ID): if a previous failed/timed-out job left an active lock or unconsumed retry state, new `draft_sequence` jobs may be deduplicated and dropped before execution.
+
+### 4. Observability & Startup Verification
+- Add structured logging (without logging credentials or lead PII) in the retry endpoint, `draft_sequence` worker [prompt was cut off here]
+
+Summary: Provider in code is Groq (GROQ_API_KEY), not Gemini; settings are lru_cached and compose bakes env at container creation, so a .env edit needs api+worker recreated, and a missing key in development silently uses the sample engine. Added breaker retry-after message and structured logs (breaker, draft job, queue skips, engine choice); 12 resilience tests pass. Queueing-lock drop on retry is logged but not yet fixed.
+Status update: Needs input (2026-12-08): pasted prompt was cut off at item 4; approval needed for lock and key-reload changes.
+
+## T-353: Still not drafting, no request goes (2026-12-08)
+Status: Completed
+
+Prompt: still not drafting no request goes
+
+Summary: Worker failed before any provider call: email_structures was empty (ValidatorSetupError), so defaults were never seeded. Ran app.content.seed_defaults and seed_reference_data, re-queued the 7 generating sequences; requests now reach Groq and get a real 429 (tokens per minute). No code changes.
+Status update: Completed (2026-12-08)
 ## T-229: Resolve the full merge of origin/main into feature/per-lead-approval (2026-12-08)
 
 Prompt: The merge of origin/main into feature/per-lead-approval is in progress (git merge --no-commit) and has conflicts. Rules: file edits only; no commit, push, stash or merge --continue; no tests, docker or alembic; do not edit openapi.json or *.gen.ts by hand; do not change permissions or backend eligibility rules without telling me first. Keep main's work (pending_admin_approval campaign-change flow, validation spans/ignore, AI assist) AND ours (per-lead approval, attachments, rep view access, notification bell). Steps: 1 force main's migrations 0021-0028 and delete the old 0022_structure_greeting_instructions, confirm chain 0020..0030 is linear; 2 backend conflicts (campaigns api/review/review_api/review_schemas, outreach control_api); 3 frontend conflicts; 4 tests, and report whether main's change to test_review_signoff.py is covered by test_campaign_approval_flow.py; 5 docs; 6 generated files: only remove markers; 7 search for leftover markers. Report decisions, overlaps, doubts and the exact docker/export/generate commands.
@@ -5358,6 +5425,58 @@ Summary: Migrations 0021-0028 forced to main (chain 0020..0030 linear, one head)
 
 Status update: Needs input (2026-12-08): the generated files need their markers removed (or regeneration), and the user decides on approveAllReady and test_review_signoff.py.
 
+## T-354: Show Warn instead of Fail for ignorable draft checks (2026-12-09)
+
+Prompt: while doing nine checks there is 2 to 9 can be ignored so for that one remove fail instead of this show warn
+
+Status: Completed
+
+Summary: Checks 2 to 8 can no longer Fail; _outcome in app/ai/validators.py turns their findings into Warnings (spans non-blocking). Checks 1 and 9 still Fail because review.py treats them as non-ignorable hard blocks (9 is the opt-out/eligibility rule). Validator tests and cases.json updated; DB tests could not run here (no DATABASE_URL).
+Status update: Completed (2026-12-09)
+
+## T-355: Why the last start slot differs between 14 and 15 Dec (2026-12-09)
+
+Prompt: [Image #1] why on 14 it show last slot 1:45 but on 15 it show 3:45 last slot for same campaign why there is difference
+
+Status: Completed
+
+Summary: Explained that start_slots.py sizes each day by that day's mailbox load (emails already queued or waiting on the mailbox), so a busier day ends its slots earlier. No code changed.
+Status update: Completed (2026-12-09)
+
+## T-356: Make start slots time-aware instead of subtracting queued follow-ups (2026-12-09)
+
+Prompt: Make start_slots.py time-aware: campaign_send_time covers only the campaign's own leads; fetch waiting mailbox emails; exclude candidate slots whose span overlaps a queued email (pacing gap included) and require later queued emails to fit before window end; keep the daily cap check; add tests (09:00 follow-up keeps 15:45; overlapping slot excluded) and run pytest.
+
+Status: Completed
+
+Summary: start_slots.py now sizes send time from the campaign's own leads only and rejects slots that overlap waiting emails on the mailbox (_is_free_on_mailbox); the daily cap is unchanged. Four new tests in test_outreach_start_slots.py; 23 slot and staggered-planning tests pass in Docker. test_campaign_attachments check-7 test fails (not touched by this task).
+Status update: Completed (2026-12-09)
+
+## T-357: Sequential follow-ups and busy-block exclusion on one mailbox (2026-12-09)
+
+Prompt: Prevent mailbox overlap between campaigns: plan follow-ups sequentially after the mailbox's queued emails (roll to the next day on no room or daily cap), make start_slots reject any slot or "Start now" overlapping a continuous busy block, add tests (B's follow-ups after A's; 09:00-09:40 batch hides 09:00/09:15/09:30; 15:45 blocked by a 15:46 follow-up), copy into the api container and run the start_slots and staggered_planning tests; do not touch the T-354 validator files.
+
+Status: Completed
+
+Summary: New app/outreach/mailbox_busy.py (busy blocks); start_slots uses it; planning.sequential_follow_up_slot is used by plan_messages and the scheduler's follow-up correction; GRAPH_SEND_OVERHEAD moved to throttle.py. New tests pass (684 outreach/campaign tests pass in Docker; only the two T-354 attachment tests fail).
+Status update: Completed (2026-12-09)
+
+## T-358: Per-campaign sending setting overrides + sequence cadence 0,3,7 (2026-12-09)
+
+Prompt: Task: Per-Campaign Sending Setting Overrides (editable at campaign creation, admin-approved before sending) + Sequence Cadence Schedule (sequence_day_gaps = "0,3,7", relative gaps). Global admin default; per-campaign override by Rep via custom_settings_json, setting_override_status (pending_approval/approved/rejected), reason/review columns + migration; parse_sequence_day_gaps; get_effective_campaign_settings(campaign) used by start slots, estimate_completion, plan_messages, scheduler, enforce_limits (only when approved); create accepts custom_settings + reason; PUT/DELETE /api/campaigns/{id}/settings-override, POST approve/reject (admin, note required); drafting/review not blocked, start_campaign blocked with 409 when pending/rejected; frontend admin settings input with preview, create-campaign customize card, detail status badge, rep revert/edit, admin comparison approve/reject; regenerate OpenAPI client; backend and frontend tests (full spec pasted by user).
+
+Status: Completed
+
+Summary: Added the override columns (migration 0032), cadence parser, outreach/campaign_settings.py (effective settings, approve/reject), routes, launch gate, relative-gap scheduling, and the frontend card, panel and admin cadence field. New backend tests pass (32); frontend tsc and eslint are clean but vitest cannot start in this environment.
+Status update: Completed (2026-12-09)
+
+## T-359: Admin can change requested settings when approving; tidy approve/reject layout (2026-12-09)
+
+Prompt: admin can also modify the setting like right now there is some issue so admin can change setting in their end if he wants to and approve and reject button looks too bad structure it properly
+
+Status: Completed
+
+Summary: POST settings-override/approve now accepts optional custom_settings (validated, merged over the request, audited as admin_changed_keys). The panel gets an "Edit values" form with "Approve with changes" and a structured decision area (approve row, reject row). OpenAPI and client regenerated; 2 new backend tests pass; tsc and eslint clean, vitest still cannot start here.
 ## T-230: CampaignDetail UI: campaign-level "Request approval" for reps, "Asking for Approval" and "Approve all" for admins (2026-12-08)
 
 Prompt: UI changes only, in CampaignDetail.tsx and its components. Do not run tests. No git writes. Do not edit *.gen.ts or openapi.json. Do not change permissions or backend eligibility rules without telling me first. Match existing styling. Do not touch unrelated pages. This replaces my previous prompt on this topic. REP view: 1. Keep per-lead "Request approval" button as is. 2. Add one campaign-level "Request approval" button above the leads table beside "Review"; sends every lead that can be sent (Ready, not approved, not waiting) for approval in one action; hidden/disabled when none eligible; afterwards leads and campaign show "Waiting for Approval" without reload. Use an existing bulk request path if one exists, else call per-lead path once per eligible lead; if neither possible without backend change STOP and tell me. ADMIN view: 3. Status column: a lead with an open request shows "Asking for Approval" (same pill style as Approval column); rep keeps "Waiting for Approval". 4. Above leads table, only when at least one lead is asking: "N leads are asking for approval" with primary "Approve all" (reuse existing bulk approve path restricted to asking leads; if impossible STOP and tell me). 5. Each asking row keeps "Approve" and "Reject" (reject asks for feedback). 6. When none asking, hide the bar; Approval column shows "—". Report files changed, whether endpoints are reused, and anything needing a backend change.
@@ -5495,5 +5614,25 @@ Prompt: AMENDMENT (UI only unless a field is missing; no tests, no git writes, n
 Status: Completed
 
 Summary: Added backend field CampaignLeadResponse.approval_request_scope (the lead rows lacked it). CampaignDetail.tsx: scope-aware Status wording, "Approve all" before "Review the drafts" (waiting_campaign_count > 0, approve-all endpoint), banner removed, rep whole-campaign button now uses the request-approval endpoint and shows disabled "Approval requested" while pending. campaigns.ts gets requestStatusLabel; api.ts re-exports the two campaign endpoints. Tests not run; openapi.json and client need regenerating for approval_request_scope.
+
+Status update: Completed (2026-12-09)
+
+## T-244: Resolve merge conflicts from origin/main (CampaignDetail.tsx, format.ts, api/index.ts, FILE_STRUCTURE.md) (2026-12-09)
+
+Prompt: The merge of origin/main into feature/approval-and-lead-status is in progress (git merge, uncommitted, with conflicts). File edits only. No git writes, no tests, no docker. Do not edit *.gen.ts or openapi.json by hand. Do not change permissions or eligibility rules. Resolve these conflicts so BOTH sides' features work: 1. CampaignDetail.tsx (main: scheduled start / setting override, migrations 0032/0033; ours: approval work, paperclip button, Request approval, Approve all before "Review the drafts", status wording, per-lead Approve/Reject, Start sending). After resolving, check every one is present and list both sets. 2. src/lib/search/format.ts: keep main's changes and our lead-status helpers; report overlaps. 3. src/lib/api/index.ts: only remove conflict markers (take our side). 4. FILE_STRUCTURE.md: keep both sides' entries. 5. Search the repo for leftover conflict markers and report. 6. Report each file with decision and doubts.
+
+Status: Completed
+
+Summary: Resolved the four conflicted files. CampaignDetail.tsx: imports merged (main's setting-override helpers plus our approve-all and request-approval endpoints), main's launchBlocked kept next to our approval state; format.ts keeps both our lead-status helpers and main's BADGE_TITLES; api/index.ts takes our side; FILE_STRUCTURE.md keeps both sides (one merged tests line). No conflict markers remain.
+
+Status update: Completed (2026-12-09)
+
+## T-245: Fix stale tests (CampaignDetail.test.tsx five tests, test_campaign_approval_flow.py route list) (2026-12-09)
+
+Prompt: Fix stale tests only. Do not change any app code. No git writes. Do not run tests, docker or alembic. If rewriting a test shows a real bug in the app, STOP and report it. Frontend BD_FRONTEND/tests/unit/CampaignDetail.test.tsx: update five tests to the current design: 1. rep "can request approval" -> campaign-level "Request approval for all (N)" with right N, click calls whole-campaign request-approval endpoint once. 2. rep waiting lead shows Waiting for Approval, no Request Approval button, other lead unaffected. 3. rep rejected lead shows Rejected and feedback; drop row-button assertion. 4. admin: no Approval column; Status "Special approval needed" for scope lead, "Asking for Approval" for scope campaign; normal status otherwise; "Approve all" before "Review the drafts" only when waiting_campaign_count > 0. 5. empty filter state colspan "5". Backend test_campaign_approval_flow.py: 6. in test_the_old_campaign_level_approval_routes_are_gone remove the request-approval entry, keep approve-drafts, reject-drafts, undo-approval, bulk-approve as gone, fix docstring. Report changes and mismatches. Update USERPROMPT.md.
+
+Status: Completed
+
+Summary: Updated the stale tests only (no app code). CampaignDetail.test.tsx: rep whole-campaign "Request approval for all (N)" test, waiting/rejected rep rows, admin scope wording plus Approve all placement (and a hidden-when-zero test), colspan 5, mocks for the two campaign endpoints. test_campaign_approval_flow.py: request-approval removed from the gone-routes list and the docstring fixed. Not run.
 
 Status update: Completed (2026-12-09)

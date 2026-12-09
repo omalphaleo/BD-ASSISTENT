@@ -11,9 +11,14 @@ import uuid
 from datetime import date, datetime
 from typing import Annotated, Self
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, StringConstraints, model_validator
 
-from app.campaigns.models import CampaignStatus, EligibilityResult, SequenceStatus
+from app.campaigns.models import (
+    CampaignStatus,
+    EligibilityResult,
+    SequenceStatus,
+    SettingOverrideStatus,
+)
 from app.campaigns.selection import MAX_CAMPAIGN_LEADS
 from app.compliance.contracts import EligibilityReason
 from app.leads.filters import FilterSet
@@ -47,6 +52,12 @@ class CampaignCreate(BaseModel):
     ) = None
     # The rep's wanted end date; stored only, the estimate is M5 (D-083).
     target_completion_date: date | None = None
+    # Optional per-campaign sending-settings override (T-358). Keys: max_per_day, max_per_hour,
+    # max_people_per_company_per_day, send_window_start, send_window_end, sequence_day_gaps.
+    # Missing keys take the global value; values equal to the global ones mean "use defaults".
+    # A real override waits for admin approval before launch but never blocks drafting.
+    custom_settings: dict[str, StrictInt | str] | None = None
+    setting_override_reason: str | None = Field(default=None, max_length=1000)
 
     @model_validator(mode="after")
     def _require_one_lead_source(self) -> Self:
@@ -100,6 +111,11 @@ class CampaignResponse(BaseModel):
     waiting_campaign_count: int = 0
     waiting_lead_count: int = 0
     approved_count: int = 0
+    # Per-campaign sending-settings override (T-358): None status = global settings.
+    setting_override_status: SettingOverrideStatus | None = None
+    custom_settings: dict[str, object] | None = None
+    setting_override_reason: str | None = None
+    setting_review_note: str | None = None
     created_at: datetime
     updated_at: datetime
 

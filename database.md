@@ -958,6 +958,13 @@ Added by migration 0008 (task A5). Tables only: the eligibility service, opt-out
 | `drafts_approved_by_id` | UUID, optional, foreign key to `users.id` (SET NULL) | DEPRECATED with `drafts_approved_at` (T-224); unused. |
 | `approval_requested_at` | DateTime (timezone), optional | DEPRECATED since migration 0026 (T-224): the request lives on each lead (`email_sequences.approval_requested_at`). Unused. |
 | `approval_feedback` | Text, optional | DEPRECATED since migration 0026 (T-224): feedback lives on each lead (`email_sequences.approval_feedback`). Unused. |
+| `scheduled_start_at` | DateTime (timezone), optional (migration 0032) | The 15-minute start slot the rep picked on Start or Resume, stored in UTC; empty means "start now". Planning never queues the first email before it (`outreach/start_slots.py`). Example: the rep starts at 11:30 India time, so this holds 06:00 UTC and the first email is planned for 11:30:00. |
+| `custom_settings_json` | JSONB, optional (migration 0033) | The rep's custom sending settings for this campaign, as a full snapshot under the keys `max_per_day`, `max_per_hour`, `max_people_per_company_per_day`, `send_window_start`, `send_window_end` and `sequence_day_gaps`. Empty means the global settings. It only takes effect once `setting_override_status` is `approved`. Example: `{"max_per_day": 12, "sequence_day_gaps": "0,2,5", ...}`. |
+| `setting_override_status` | Text, optional, one of `pending_approval`, `approved`, `rejected` (migration 0033) | Admin approval state of the override; empty means no override. A CHECK keeps it empty exactly when `custom_settings_json` is empty. While `pending_approval` or `rejected`, drafting continues but launching is blocked. |
+| `setting_override_reason` | Text, optional (migration 0033) | The rep's note to the admin. Example: "Small batch, send slowly." |
+| `setting_reviewed_by_id` | UUID, optional, foreign key to `users` (SET NULL) (migration 0033) | The admin who approved or rejected the override. |
+| `setting_reviewed_at` | DateTime (timezone), optional (migration 0033) | When the admin decided. |
+| `setting_review_note` | Text, optional (migration 0033) | The admin's note; required on a rejection. Example: "Hourly cap too low." |
 | `created_at` | DateTime (timezone), required | From `TimestampMixin`. |
 | `updated_at` | DateTime (timezone), required | From `TimestampMixin`. |
 
@@ -1243,7 +1250,7 @@ Added by migration 0008 (task A5). Tables only: the eligibility service, opt-out
 |---|---|---|
 | `id` | UUID (primary key) | Unique id. |
 | `user_id` | UUID, required, foreign key to `users.id` (CASCADE) | Who the alert is for. |
-| `type` | Text, required, one of `failed_send`, `new_reply`, `draft_needs_attention`, `sla_reminder`, `approval_requested` | Alert kind (CHECK, `NotificationType`; `approval_requested` added by migration 0025, T-222). The list is an assumption. |
+| `type` | Text, required, one of `failed_send`, `new_reply`, `draft_needs_attention`, `sla_reminder`, `approval_requested`, `override_requested`, `override_decided` | Alert kind (CHECK, `NotificationType`; `approval_requested` added by migration 0025, T-222; the two override kinds by migration 0033, T-358: sent to admins when a rep requests custom sending settings, and to the rep when an admin decides). The list is an assumption. |
 | `title` | Text (255), required | What the bell shows. |
 | `link` | Text (512), optional | Where the bell takes the user. |
 | `campaign_id` | UUID, optional, foreign key to `campaigns.id` (SET NULL) | What the alert is about. Indexed. |

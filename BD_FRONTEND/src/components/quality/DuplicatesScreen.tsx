@@ -24,6 +24,7 @@ import { describeReviewFailure, personSummary } from "@/lib/quality/review";
 
 const PAGE_SIZE = 25;
 const STATUS_OPTIONS: ReadonlyArray<{ value: DuplicateStatusFilter; label: string }> = [
+  { value: "all", label: "All possible duplicates" },
   { value: "open", label: "Waiting for a decision" },
   { value: "not_duplicate", label: "Marked not a duplicate" },
 ];
@@ -42,7 +43,7 @@ type Props = Readonly<{
 }>;
 
 export default function DuplicatesScreen({ importId, heading, onChanged }: Props = {}) {
-  const [status, setStatus] = useState<DuplicateStatusFilter>("open");
+  const [status, setStatus] = useState<DuplicateStatusFilter>("all");
   const [offset, setOffset] = useState(0);
   const [reloadCount, setReloadCount] = useState(0);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -144,8 +145,10 @@ export default function DuplicatesScreen({ importId, heading, onChanged }: Props
         <>
           <h1>Duplicates</h1>
           <p>
-            People the import could not match with certainty. Compare each pair, then merge it or mark
-            it as not a duplicate. Until you decide, both records stay out of campaigns.
+            Every pair the import flagged, listed so you can track it. Merging is optional: compare a pair, then merge it or mark
+            it as not a duplicate. Both records can still be used in campaigns, and they count as
+            one person for a company&apos;s daily limit; if one email bounces, the pair is merged
+            automatically.
           </p>
         </>
       )}

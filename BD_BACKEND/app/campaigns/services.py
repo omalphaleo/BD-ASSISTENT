@@ -43,6 +43,7 @@ from app.campaigns.selection import (
     select_leads,
     select_leads_by_ids,
 )
+from app.campaigns.setting_override import apply_override_at_creation
 from app.campaigns.signoff import approval_state
 from app.compliance.contracts import EligibilityReason
 from app.core.clock import now
@@ -206,6 +207,10 @@ def _to_response(
         waiting_campaign_count=approvals[ApprovalRequestScope.CAMPAIGN.value],
         waiting_lead_count=approvals[ApprovalRequestScope.LEAD.value],
         approved_count=approvals[SequenceStatus.APPROVED.value],
+        setting_override_status=campaign.setting_override_status,
+        custom_settings=campaign.custom_settings_json,
+        setting_override_reason=campaign.setting_override_reason,
+        setting_review_note=campaign.setting_review_note,
         created_at=campaign.created_at,
         updated_at=campaign.updated_at,
     )
@@ -232,6 +237,7 @@ def create_campaign(
         InvalidSegmentFiltersError: The segment's stored filters no longer validate.
         TooManyLeadsError: More leads match than one campaign may hold.
         NoSelectedLeadsFoundError: None of the ticked person ids belongs to an existing lead.
+        InvalidCustomSettingsError: `custom_settings` breaks a range, window or cadence rule.
     """
     if data.target_completion_date and data.target_completion_date < now().date():
         raise InvalidTargetDateError
@@ -262,6 +268,12 @@ def create_campaign(
         for lead in leads
     )
     db.flush()
+    if data.custom_settings is not None:
+        # Stored as "pending approval" and the admins are told, but drafting is not blocked: the
+        # approval gate is at launch (T-358). Values equal to the global ones change nothing.
+        apply_override_at_creation(
+            db, actor, campaign, data.custom_settings, data.setting_override_reason
+        )
 
     exclusions = count_exclusions(leads)
     # Ids and counts only: never the name, filter values or any lead detail (m4.md section 6).

@@ -36,6 +36,9 @@ class NotificationType(enum.StrEnum):
     DRAFT_NEEDS_ATTENTION = "draft_needs_attention"  # validation failed twice (Q-CONTENT-09)
     SLA_REMINDER = "sla_reminder"  # reply not followed up the same business day (D-032)
     APPROVAL_REQUESTED = "approval_requested"  # a rep asked the admin to approve drafts (T-222)
+    # Custom sending settings requested (to admins) and decided (to the rep), T-358.
+    OVERRIDE_REQUESTED = "override_requested"
+    OVERRIDE_DECIDED = "override_decided"
 
 
 class Notification(Base):

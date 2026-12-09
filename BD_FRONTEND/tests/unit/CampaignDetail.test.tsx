@@ -1,8 +1,8 @@
 /**
  * Component tests for the campaign detail screen (task M4-B2).
  *
- * Needed so the summary, the per-lead status table, the per-lead Request Approval button and the
- * admin's "Asking for Approval" label (T-224), Submit and Retry, the refusal messages and the
+ * Needed so the summary, the per-lead status table, the rep's whole-campaign "Request approval for all"
+ * button, the scope-aware request wording and the admin's "Approve all" (T-224, T-243), Submit and Retry, the refusal messages and the
  * automatic refresh while drafting cannot regress unnoticed. The generated API client is
  * faked, so no request is sent; the refresh interval is shortened so the test stays fast. Every
  * row below is synthetic.
@@ -20,7 +20,8 @@ const mocks = vi.hoisted(() => ({
   leads: vi.fn(),
   submit: vi.fn(),
   retry: vi.fn(),
-  request: vi.fn(),
+  requestAll: vi.fn(),
+  approveAll: vi.fn(),
 }));
 
 vi.mock("@/lib/auth-context", () => ({
@@ -31,7 +32,10 @@ vi.mock("@/lib/campaigns/api", () => ({
   listCampaignLeadsCampaignsCampaignIdLeadsGet: mocks.leads,
   submitCampaignCampaignsCampaignIdSubmitPost: mocks.submit,
   retryCampaignCampaignsCampaignIdRetryPost: mocks.retry,
-  requestApprovalCampaignsSequencesSequenceIdRequestApprovalPost: mocks.request,
+  requestCampaignApprovalCampaignsCampaignIdRequestApprovalPost: mocks.requestAll,
+  approveAllLeadsCampaignsCampaignIdApproveAllPost: mocks.approveAll,
+  // The settings card reads the override comparison (T-358); no data keeps it hidden.
+  getSettingsOverrideCampaignsCampaignIdSettingsOverrideGet: () => Promise.resolve({}),
 }));
 // A short refresh interval keeps the polling test fast; everything else stays real.
 vi.mock("@/lib/campaigns/campaigns", async (importOriginal) => ({
@@ -52,6 +56,8 @@ const campaign = {
   excluded_count: 1,
   exclusions: [{ reason: "opted_out", count: 1 }],
   waiting_for_approval_count: 0,
+  waiting_campaign_count: 0,
+  waiting_lead_count: 0,
   approved_count: 0,
   created_at: "2026-11-29T10:00:00Z",
   updated_at: "2026-11-29T10:00:00Z",
@@ -121,22 +127,23 @@ describe("CampaignDetail", () => {
     };
   }
 
-  it("rep: every eligible Ready lead row has Request Approval, which calls the server for that lead", async () => {
+  it("rep: the Leads heading has Request approval for all (N), which calls the whole-campaign endpoint once", async () => {
     mocks.get.mockResolvedValue({ data: { ...campaign, status: "awaiting_review" } });
     mocks.leads.mockResolvedValue({ data: approvalPage("not_requested") });
-    mocks.request.mockResolvedValue({ data: {} });
+    mocks.requestAll.mockResolvedValue({ data: { changed_count: 2 } });
     const user = userEvent.setup();
     render(<CampaignDetail campaignId="c1" />);
 
-    const buttons = await screen.findAllByRole("button", { name: "Request Approval" });
-    expect(buttons).toHaveLength(2);
-    await user.click(buttons[0]);
+    // There is no per-lead button in the table any more; the one button sits above it.
+    const button = await screen.findByRole("button", { name: "Request approval for all (2)" });
+    expect(screen.queryByRole("button", { name: "Request Approval" })).toBeNull();
+    await user.click(button);
 
-    expect(mocks.request).toHaveBeenCalledWith({ path: { sequence_id: "q1" } });
-    expect(mocks.request).toHaveBeenCalledTimes(1);
+    expect(mocks.requestAll).toHaveBeenCalledWith({ path: { campaign_id: "c1" } });
+    expect(mocks.requestAll).toHaveBeenCalledTimes(1);
   });
 
-  it("rep: a waiting lead shows Waiting for Approval and a disabled button; the other lead is unaffected", async () => {
+  it("rep: a waiting lead shows Waiting for Approval and no Request Approval button; the other lead is unaffected", async () => {
     mocks.get.mockResolvedValue({ data: { ...campaign, status: "waiting_for_approval" } });
     mocks.leads.mockResolvedValue({ data: approvalPage("requested") });
     render(<CampaignDetail campaignId="c1" />);
@@ -144,14 +151,15 @@ describe("CampaignDetail", () => {
     const rowOf = async (name: string) => (await screen.findByText(name)).closest("tr")!;
     const waitingRow = await rowOf("Ada Ready");
     expect(within(waitingRow).getByText("Waiting for Approval")).toBeInTheDocument();
-    const disabled = within(waitingRow).getByRole("button", { name: "Request Approval" });
-    expect(disabled).toBeDisabled();
-    expect(disabled).toHaveAttribute("title", "Waiting for the admin to approve or reject this lead");
-    expect(within(await rowOf("Bob Ready")).getByRole("button", { name: "Request Approval" })).toBeEnabled();
+    expect(within(waitingRow).queryByRole("button", { name: "Request Approval" })).toBeNull();
+    const otherRow = await rowOf("Bob Ready");
+    expect(within(otherRow).getByText("Ready")).toBeInTheDocument();
+    expect(within(otherRow).queryByText("Waiting for Approval")).toBeNull();
+    expect(within(otherRow).queryByRole("button", { name: "Request Approval" })).toBeNull();
     expect(screen.getAllByText("Waiting for Approval").length).toBeGreaterThan(1); // header badge too
   });
 
-  it("rep: a rejected lead shows Rejected with the admin's feedback and can request again", async () => {
+  it("rep: a rejected lead shows Rejected with the admin's feedback", async () => {
     mocks.get.mockResolvedValue({ data: { ...campaign, status: "awaiting_review" } });
     mocks.leads.mockResolvedValue({
       data: approvalPage("changes_requested", "Shorten the opening"),
@@ -161,7 +169,6 @@ describe("CampaignDetail", () => {
     const row = (await screen.findByText("Ada Ready")).closest("tr")!;
     expect(within(row).getByText("Rejected")).toBeInTheDocument();
     expect(within(row).getByText("Shorten the opening")).toBeInTheDocument();
-    expect(within(row).getByRole("button", { name: "Request Approval" })).toBeEnabled();
   });
 
   it("rep: an approved lead has no Request Approval button; the campaign shows Start sending", async () => {
@@ -187,19 +194,59 @@ describe("CampaignDetail", () => {
     expect(screen.queryByRole("button", { name: "Request Approval" })).toBeNull();
   });
 
-  it("admin: the waiting lead row shows Asking for Approval at the far right; there are no approve buttons on this page", async () => {
+  it("admin: Status shows the request wording by scope; Approve all comes before Review the drafts only for a whole-campaign request", async () => {
     mocks.role.current = "admin";
-    mocks.get.mockResolvedValue({ data: { ...campaign, status: "waiting_for_approval" } });
-    mocks.leads.mockResolvedValue({ data: approvalPage("requested") });
+    mocks.get.mockResolvedValue({
+      data: { ...campaign, status: "waiting_for_approval", waiting_campaign_count: 1 },
+    });
+    const page = approvalPage("requested");
+    page.items[0] = { ...page.items[0], approval_request_scope: "lead" } as (typeof page.items)[0];
+    page.items[1] = {
+      ...page.items[1],
+      sequence_status: "waiting_for_approval",
+      approval_state: "requested",
+      approval_request_scope: "campaign",
+      } as unknown as (typeof page.items)[0];
+    page.items.push(
+      lead({
+        person_id: "p4",
+        name: "Dee Draft",
+        sequence_id: "q4",
+        sequence_status: "ready",
+        approval_state: "not_requested",
+      }) as (typeof page.items)[0],
+    );
+    mocks.leads.mockResolvedValue({ data: { ...page, total: 3 } });
     render(<CampaignDetail campaignId="c1" />);
 
-    const row = (await screen.findByText("Ada Ready")).closest("tr")!;
-    const cells = within(row).getAllByRole("cell");
-    expect(within(cells[cells.length - 1]).getByText("Asking for Approval")).toBeInTheDocument();
-    const other = (await screen.findByText("Bob Ready")).closest("tr")!;
-    expect(within(other).queryByText("Asking for Approval")).toBeNull();
+    const rowOf = async (name: string) => (await screen.findByText(name)).closest("tr")!;
+    expect(screen.queryByRole("columnheader", { name: "Approval" })).toBeNull();
+    expect(within(await rowOf("Ada Ready")).getByText("Special approval needed")).toBeInTheDocument();
+    expect(within(await rowOf("Bob Ready")).getByText("Asking for Approval")).toBeInTheDocument();
+    const plain = await rowOf("Dee Draft");
+    expect(within(plain).getByText("Ready")).toBeInTheDocument();
+    expect(within(plain).queryByText(/approval/i)).toBeNull();
     expect(screen.queryByRole("button", { name: "Request Approval" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+
+    // "Approve all" sits right before "Review the drafts" in the header action bar.
+    const approveAll = screen.getByRole("button", { name: "Approve all" });
+    const review = screen.getByRole("link", { name: "Review the drafts" });
+    expect(approveAll.compareDocumentPosition(review) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(approveAll.nextElementSibling).toBe(review);
+  });
+
+  it("admin: Approve all is hidden while waiting_campaign_count is 0 (single-lead requests only)", async () => {
+    mocks.role.current = "admin";
+    mocks.get.mockResolvedValue({
+      data: { ...campaign, status: "waiting_for_approval", waiting_campaign_count: 0, waiting_lead_count: 1 },
+    });
+    const page = approvalPage("requested");
+    page.items[0] = { ...page.items[0], approval_request_scope: "lead" } as (typeof page.items)[0];
+    mocks.leads.mockResolvedValue({ data: page });
+    render(<CampaignDetail campaignId="c1" />);
+
+    expect(within((await screen.findByText("Ada Ready")).closest("tr")!).getByText("Special approval needed")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Approve all" })).toBeNull();
     expect(screen.getByRole("link", { name: "Review the drafts" })).toBeInTheDocument();
   });
 
@@ -398,7 +445,7 @@ describe("CampaignDetail lead table: failed-check highlight and status filter", 
 
     expect(screen.getByRole("columnheader", { name: "Name" })).toBeInTheDocument();
     const message = screen.getByText("No leads with this status on this page.");
-    expect(message.closest("td")).toHaveAttribute("colspan", "6");
+    expect(message.closest("td")).toHaveAttribute("colspan", "5");
   });
 
   it("has no checkbox column and no bulk approve buttons any more", async () => {

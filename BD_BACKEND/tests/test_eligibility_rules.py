@@ -135,10 +135,12 @@ def test_qualified_and_handed_off_block_other_flags_do_not(db_session: Session) 
 def test_open_duplicate_pair_blocks_both_people_decided_pair_does_not(
     db_session: Session,
 ) -> None:
-    """An open pair blocks person A and person B; a decided pair blocks nobody (D-092)."""
+    """An open pair of another rule blocks A and B; a decided pair blocks nobody (D-092)."""
     first, second = make_eligible_person(db_session), make_eligible_person(db_session)
     low, high = sorted((first, second), key=lambda person: person.id)
-    make_duplicate_candidate(db_session, person_a_id=low.id, person_b_id=high.id)
+    make_duplicate_candidate(
+        db_session, person_a_id=low.id, person_b_id=high.id, reason="another_rule"
+    )
     third, fourth = make_eligible_person(db_session), make_eligible_person(db_session)
     low2, high2 = sorted((third, fourth), key=lambda person: person.id)
     make_duplicate_candidate(
@@ -153,6 +155,19 @@ def test_open_duplicate_pair_blocks_both_people_decided_pair_does_not(
     assert _reasons(db_session, second) == (EligibilityReason.POSSIBLE_DUPLICATE,)
     assert _reasons(db_session, third) == ()
     assert _reasons(db_session, fourth) == ()
+
+
+def test_open_name_and_company_pair_does_not_block_either_person(db_session: Session) -> None:
+    """An open name_and_company_domain pair leaves both people eligible, record and SQL (T-354)."""
+    first, second = make_eligible_person(db_session), make_eligible_person(db_session)
+    low, high = sorted((first, second), key=lambda person: person.id)
+    make_duplicate_candidate(
+        db_session, person_a_id=low.id, person_b_id=high.id, reason="name_and_company_domain"
+    )
+
+    assert _reasons(db_session, first) == ()
+    assert _reasons(db_session, second) == ()
+    assert {first.id, second.id} <= eligible_person_ids(db_session, CTX)
 
 
 def test_cooling_off_boundary(db_session: Session) -> None:

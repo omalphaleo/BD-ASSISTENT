@@ -28,6 +28,21 @@ vi.mock("@/lib/campaigns/api", () => ({
   submitCampaignCampaignsCampaignIdSubmitPost: mocks.submit,
   listOwnMailboxesSendingOwnMailboxesGet: mocks.ownMailboxes,
   assignCampaignMailboxCampaignsCampaignIdMailboxPut: mocks.assignMailbox,
+  // The "customize settings" card loads the global defaults (T-358); a fixed answer is enough.
+  getSendingDefaultsCampaignsSendingDefaultsGet: () =>
+    Promise.resolve({
+      data: {
+        global_settings: {
+          max_per_day: 30,
+          max_per_hour: 8,
+          max_people_per_company_per_day: 2,
+          send_window_start: "09:00",
+          send_window_end: "17:00",
+          sequence_day_gaps: "0,3,7",
+        },
+        global_day_offsets: [0, 3, 10],
+      },
+    }),
 }));
 
 function mailbox(id: string, address: string, displayName: string | null = null) {

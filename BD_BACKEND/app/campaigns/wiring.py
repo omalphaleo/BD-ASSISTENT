@@ -1,7 +1,7 @@
 """The only place W2 (campaigns) reaches W1's real drafting engine (integration step I1, M4-B6).
 
 Needed so the draft job and the review routes never import ai/engine.py directly: tests hand
-them a fake engine, and production code asks this file for the engine to use. With a Gemini key
+them a fake engine, and production code asks this file for the engine to use. With a Groq key
 set it returns the real engine. Without a key it returns the real engine too, which then reports
 "AI unavailable" (the sequence stays retryable), except when the app runs in development: there
 it returns a sample engine (campaigns.sample_engine) so the whole flow can be tried locally
@@ -43,6 +43,8 @@ def get_drafting_engine() -> DraftingEngine:
     if not _has_api_key(settings) and settings.app_env == DEVELOPMENT_ENV:
         logger.warning("drafting_with_sample_engine reason=no_api_key")
         return SampleDraftingEngine(real)
+    # Only whether a key exists is logged, never the key itself.
+    logger.info("drafting_with_real_engine key_configured=%s", _has_api_key(settings))
     return real
 
 

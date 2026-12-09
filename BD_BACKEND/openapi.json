@@ -774,6 +774,92 @@
         "title": "AttachmentScanStatus",
         "type": "string"
       },
+      "AvailableSlotsResponse": {
+        "description": "The start slots of one day under the live sending settings, and why there are none.",
+        "properties": {
+          "buffer_minutes": {
+            "title": "Buffer Minutes",
+            "type": "integer"
+          },
+          "estimated_send_minutes": {
+            "title": "Estimated Send Minutes",
+            "type": "integer"
+          },
+          "next_available_date": {
+            "description": "The next sending day after `date` (for the screen's next-day shortcut).",
+            "format": "date",
+            "title": "Next Available Date",
+            "type": "string"
+          },
+          "slots": {
+            "items": {
+              "$ref": "#/components/schemas/StartSlot"
+            },
+            "title": "Slots",
+            "type": "array"
+          },
+          "start_now_available": {
+            "description": "True when starting right now fits the window, the caps and the buffer.",
+            "title": "Start Now Available",
+            "type": "boolean"
+          },
+          "start_now_finish_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the last first email would go if started now.",
+            "title": "Start Now Finish At"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          },
+          "total_required_minutes": {
+            "title": "Total Required Minutes",
+            "type": "integer"
+          },
+          "unavailable_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unavailable Reason"
+          },
+          "window_end_local": {
+            "description": "Sending window end, HH:MM (from settings).",
+            "title": "Window End Local",
+            "type": "string"
+          },
+          "window_start_local": {
+            "description": "Sending window start, HH:MM (from settings).",
+            "title": "Window Start Local",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slots",
+          "timezone",
+          "window_start_local",
+          "window_end_local",
+          "estimated_send_minutes",
+          "buffer_minutes",
+          "total_required_minutes",
+          "next_available_date",
+          "start_now_available"
+        ],
+        "title": "AvailableSlotsResponse",
+        "type": "object"
+      },
       "Badge": {
         "description": "Labels shown on a result row. The five approved ones (Q-LEADS-07, D-067, D-106).",
         "enum": [
@@ -837,6 +923,27 @@
         "additionalProperties": false,
         "description": "A new campaign: a name, where the leads come from and an optional target date.\n\nGive exactly one lead source: `segment_id` (a saved segment the caller can see), `filters`\n(the search the rep has on screen; every match is selected, \"select all matching\") or\n`person_ids` (the leads the rep ticked on the Leads page). Ids are never trusted: the server\nlooks each one up, ignores any that does not exist and runs the rest through the same\neligibility reasons as a search, so opted-out or ineligible people are kept as excluded.",
         "properties": {
+          "custom_settings": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custom Settings"
+          },
           "filters": {
             "anyOf": [
               {
@@ -881,6 +988,18 @@
               }
             ],
             "title": "Segment Id"
+          },
+          "setting_override_reason": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setting Override Reason"
           },
           "target_completion_date": {
             "anyOf": [
@@ -1257,6 +1376,18 @@
             "title": "Created At",
             "type": "string"
           },
+          "custom_settings": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custom Settings"
+          },
           "eligible_count": {
             "title": "Eligible Count",
             "type": "integer"
@@ -1306,6 +1437,38 @@
             },
             "title": "Sequence Config",
             "type": "object"
+          },
+          "setting_override_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setting Override Reason"
+          },
+          "setting_override_status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SettingOverrideStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "setting_review_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setting Review Note"
           },
           "status": {
             "$ref": "#/components/schemas/CampaignStatus"
@@ -2780,7 +2943,8 @@
         "description": "Which pairs the list shows.",
         "enum": [
           "open",
-          "not_duplicate"
+          "not_duplicate",
+          "all"
         ],
         "title": "DuplicateStatusFilter",
         "type": "string"
@@ -5140,6 +5304,13 @@
             "title": "Person Contact Limit",
             "type": "integer"
           },
+          "sequence_day_gaps": {
+            "default": "0,3,7",
+            "description": "Days after the previous step, e.g. 0,3,7 (step 3 lands on day 10).",
+            "maxLength": 16,
+            "title": "Sequence Day Gaps",
+            "type": "string"
+          },
           "window_end": {
             "description": "24-hour local time, HH:MM",
             "maxLength": 5,
@@ -6026,7 +6197,9 @@
           "new_reply",
           "draft_needs_attention",
           "sla_reminder",
-          "approval_requested"
+          "approval_requested",
+          "override_requested",
+          "override_decided"
         ],
         "title": "NotificationType",
         "type": "string"
@@ -8466,6 +8639,39 @@
         "title": "SelectWorksheetRequest",
         "type": "object"
       },
+      "SendingDefaultsResponse": {
+        "description": "The global settings a new campaign inherits, under the override keys (T-358).",
+        "properties": {
+          "global_day_offsets": {
+            "description": "Days from launch per step, e.g. 0,3,10.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Global Day Offsets",
+            "type": "array"
+          },
+          "global_settings": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "title": "Global Settings",
+            "type": "object"
+          }
+        },
+        "required": [
+          "global_settings",
+          "global_day_offsets"
+        ],
+        "title": "SendingDefaultsResponse",
+        "type": "object"
+      },
       "SendingProblemResponse": {
         "description": "Body of a 409 or 422 answer. `code` tells the screen which case it is.",
         "properties": {
@@ -8771,6 +8977,254 @@
         "title": "SetFlagRequest",
         "type": "object"
       },
+      "SettingOverrideApproveRequest": {
+        "description": "Optional note an admin may attach when approving, and optionally corrected settings.\n\n`custom_settings` (same keys and strict types as `SettingOverrideRequest`) lets the admin\napprove a changed version of what the rep asked for; missing keys keep the requested value.",
+        "properties": {
+          "custom_settings": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custom Settings"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "title": "SettingOverrideApproveRequest",
+        "type": "object"
+      },
+      "SettingOverrideRejectRequest": {
+        "description": "The admin's reason for rejecting; required, so the rep knows what to change.",
+        "properties": {
+          "note": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "note"
+        ],
+        "title": "SettingOverrideRejectRequest",
+        "type": "object"
+      },
+      "SettingOverrideRequest": {
+        "description": "A rep's custom sending settings for one campaign (T-358).\n\nKeys: max_per_day, max_per_hour, max_people_per_company_per_day, send_window_start,\nsend_window_end, sequence_day_gaps (\"0,3,7\": days after the previous step). Missing keys take\nthe current global value. Strict types: `true` or `\"30\"` for a number are rejected.",
+        "properties": {
+          "custom_settings": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "title": "Custom Settings",
+            "type": "object"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "custom_settings"
+        ],
+        "title": "SettingOverrideRequest",
+        "type": "object"
+      },
+      "SettingOverrideResponse": {
+        "description": "Global settings beside a campaign's override, for the comparison card and the rep's form.",
+        "properties": {
+          "campaign_id": {
+            "format": "uuid",
+            "title": "Campaign Id",
+            "type": "string"
+          },
+          "custom_day_offsets": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custom Day Offsets"
+          },
+          "custom_settings": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custom Settings"
+          },
+          "global_day_offsets": {
+            "description": "Days from launch per step, e.g. 0,3,10.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Global Day Offsets",
+            "type": "array"
+          },
+          "global_settings": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "title": "Global Settings",
+            "type": "object"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "review_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Note"
+          },
+          "reviewed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed At"
+          },
+          "reviewed_by_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed By Id"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null, pending_approval, approved or rejected.",
+            "title": "Status"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "campaign_id",
+          "status",
+          "global_settings",
+          "custom_settings",
+          "global_day_offsets",
+          "custom_day_offsets",
+          "reason",
+          "reviewed_by_id",
+          "reviewed_at",
+          "review_note"
+        ],
+        "title": "SettingOverrideResponse",
+        "type": "object"
+      },
+      "SettingOverrideStatus": {
+        "description": "Admin approval state of a campaign's custom sending settings (T-358).\n\nNULL on the campaign (not a value here) means the campaign uses the global settings.",
+        "enum": [
+          "pending_approval",
+          "approved",
+          "rejected"
+        ],
+        "title": "SettingOverrideStatus",
+        "type": "string"
+      },
       "SizeBand": {
         "description": "Company size profile by employee count (D-085).",
         "enum": [
@@ -9045,6 +9499,26 @@
         "title": "SourceProfileResponse",
         "type": "object"
       },
+      "StartRequest": {
+        "description": "Optional body of Start and Resume: the 15-minute slot to begin at (null = begin now).",
+        "properties": {
+          "scheduled_start_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One of the `start_at` values of GET /campaigns/available-slots (UTC).",
+            "title": "Scheduled Start At"
+          }
+        },
+        "title": "StartRequest",
+        "type": "object"
+      },
       "StartResponse": {
         "description": "Result of \"Start sending\": leads planned, rows created and leads skipped by reason.",
         "properties": {
@@ -9075,6 +9549,42 @@
           "skipped"
         ],
         "title": "StartResponse",
+        "type": "object"
+      },
+      "StartSlot": {
+        "description": "One offered start time with its projected finish (for the Start screen).",
+        "properties": {
+          "estimated_finish_at": {
+            "description": "When the last first email should be sent.",
+            "format": "date-time",
+            "title": "Estimated Finish At",
+            "type": "string"
+          },
+          "finish_with_buffer_at": {
+            "description": "`estimated_finish_at` plus the buffer.",
+            "format": "date-time",
+            "title": "Finish With Buffer At",
+            "type": "string"
+          },
+          "start_at": {
+            "description": "The slot as a UTC instant; send this back to start.",
+            "format": "date-time",
+            "title": "Start At",
+            "type": "string"
+          },
+          "start_local": {
+            "description": "The slot as HH:MM in the response's `timezone`.",
+            "title": "Start Local",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start_at",
+          "start_local",
+          "estimated_finish_at",
+          "finish_with_buffer_at"
+        ],
+        "title": "StartSlot",
         "type": "object"
       },
       "StateMappingListResponse": {
@@ -10461,6 +10971,171 @@
         "summary": "Create Campaign",
         "tags": [
           "campaigns"
+        ]
+      }
+    },
+    "/campaigns/available-slots": {
+      "get": {
+        "description": "The 15-minute start slots of one day that fit the sending window plus the safety buffer.\n\nThe mailbox must be one of the caller's own (404 otherwise, like any other rep's data). The\nwindow, caps and send pace come from the live settings, or from the campaign's approved\noverride when `campaign_id` is given; `tz` defaults to the default zone.",
+        "operationId": "get_available_slots_campaigns_available_slots_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "mailbox_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Mailbox Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "eligible_count",
+            "required": true,
+            "schema": {
+              "maximum": 100000,
+              "minimum": 0,
+              "title": "Eligible Count",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The local day, YYYY-MM-DD.",
+            "in": "query",
+            "name": "date",
+            "required": true,
+            "schema": {
+              "description": "The local day, YYYY-MM-DD.",
+              "format": "date",
+              "title": "Date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tz"
+            }
+          },
+          {
+            "description": "The campaign being started: its approved override shapes the slots.",
+            "in": "query",
+            "name": "campaign_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The campaign being started: its approved override shapes the slots.",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvailableSlotsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Get Available Slots",
+        "tags": [
+          "campaign-control"
+        ]
+      }
+    },
+    "/campaigns/sending-defaults": {
+      "get": {
+        "description": "The global sending settings a new campaign inherits (rep), to prefill the override card.",
+        "operationId": "get_sending_defaults_campaigns_sending_defaults_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendingDefaultsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          }
+        },
+        "summary": "Get Sending Defaults",
+        "tags": [
+          "campaign-control"
         ]
       }
     },
@@ -12607,7 +13282,7 @@
     },
     "/campaigns/{campaign_id}/resume": {
       "post": {
-        "description": "Resume a paused campaign (owner or admin); held messages are re-planned (D-015).",
+        "description": "Resume a paused campaign (owner or admin); held messages are re-planned (D-015).\n\nAn optional `scheduled_start_at` resumes at one of the available 15-minute slots.",
         "operationId": "resume_campaign_campaigns__campaign_id__resume_post",
         "parameters": [
           {
@@ -12621,6 +13296,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/StartRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {
@@ -12866,9 +13558,462 @@
         ]
       }
     },
+    "/campaigns/{campaign_id}/settings-override": {
+      "delete": {
+        "description": "Revert the campaign to the global settings (owner rep, before launch).",
+        "operationId": "delete_settings_override_campaigns__campaign_id__settings_override_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingOverrideResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "No such campaign, or another rep's."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "Wrong state, or nothing to plan."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Delete Settings Override",
+        "tags": [
+          "campaign-control"
+        ]
+      },
+      "get": {
+        "description": "Global settings beside the campaign's override (any role that may see the campaign).",
+        "operationId": "get_settings_override_campaigns__campaign_id__settings_override_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingOverrideResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "No such campaign, or another rep's."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "Wrong state, or nothing to plan."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Get Settings Override",
+        "tags": [
+          "campaign-control"
+        ]
+      },
+      "put": {
+        "description": "Set or replace the campaign's custom settings (owner rep, before launch).\n\nAlso the \"Re-request approval\" action. The admins are alerted; drafting is not blocked.",
+        "operationId": "put_settings_override_campaigns__campaign_id__settings_override_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingOverrideRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingOverrideResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "No such campaign, or another rep's."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "Wrong state, or nothing to plan."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Put Settings Override",
+        "tags": [
+          "campaign-control"
+        ]
+      }
+    },
+    "/campaigns/{campaign_id}/settings-override/approve": {
+      "post": {
+        "description": "Approve the pending custom settings, optionally corrected by the admin (admin only).",
+        "operationId": "approve_settings_override_campaigns__campaign_id__settings_override_approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/SettingOverrideApproveRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingOverrideResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "No such campaign, or another rep's."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "Wrong state, or nothing to plan."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Approve Settings Override",
+        "tags": [
+          "campaign-control"
+        ]
+      }
+    },
+    "/campaigns/{campaign_id}/settings-override/reject": {
+      "post": {
+        "description": "Reject the pending custom settings with a required note (admin only).",
+        "operationId": "reject_settings_override_campaigns__campaign_id__settings_override_reject_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingOverrideRejectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingOverrideResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "No such campaign, or another rep's."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "Wrong state, or nothing to plan."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Reject Settings Override",
+        "tags": [
+          "campaign-control"
+        ]
+      }
+    },
     "/campaigns/{campaign_id}/start": {
       "post": {
-        "description": "Start sending an approved campaign (owner only): plans its messages and sets it running.",
+        "description": "Start sending an approved campaign (owner only): plans its messages and sets it running.\n\nAn optional `scheduled_start_at` begins sending at one of the available 15-minute slots.",
         "operationId": "start_campaign_campaigns__campaign_id__start_post",
         "parameters": [
           {
@@ -12882,6 +14027,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/StartRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {
