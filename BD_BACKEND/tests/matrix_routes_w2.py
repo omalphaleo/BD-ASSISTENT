@@ -14,6 +14,9 @@ W2_EXPECTED_ROUTES: dict[tuple[str, str], str] = {
     # T-222: the owning rep requests, the admin approves or sends back; approve-ready is gone.
     # Per-lead approval (T-224): the rep requests, the admin approves or sends back one lead.
     ("POST", "/campaigns/sequences/{sequence_id}/request-approval"): "request_campaign_approval",
+    # T-235: the same two actions for every lead of a campaign at once, with the same permissions.
+    ("POST", "/campaigns/{campaign_id}/request-approval"): "request_campaign_approval",
+    ("POST", "/campaigns/{campaign_id}/approve-all"): "approve_draft",
     ("POST", "/sequences/{sequence_id}/approve"): "approve_draft",
     ("POST", "/sequences/{sequence_id}/send-back"): "reject_drafts",
     # T-218: files sent with the first email; view for all roles, change for reps and admins.

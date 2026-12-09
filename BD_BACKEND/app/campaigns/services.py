@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.audit.services import AuditAction, record
 from app.campaigns.models import (
+    ApprovalRequestScope,
     Campaign,
     CampaignLead,
     CampaignStatus,
@@ -138,13 +139,23 @@ def _stored_counts(
 
 def _approval_counts(
     db: Session, campaign_ids: Sequence[uuid.UUID]
-) -> dict[uuid.UUID, Counter[SequenceStatus]]:
-    """Count each campaign's sequences by status, in one query (drives the approval counts)."""
-    counts: dict[uuid.UUID, Counter[SequenceStatus]] = {cid: Counter() for cid in campaign_ids}
+) -> dict[uuid.UUID, Counter[str]]:
+    """Count each campaign's waiting and approved sequences, in one query.
+
+    The counter holds the SequenceStatus values (waiting_for_approval, approved) and, for the
+    waiting leads only, how they were requested under the ApprovalRequestScope values ("campaign"
+    and "lead", T-235). The two kinds of key never collide, so one counter carries both.
+    """
+    counts: dict[uuid.UUID, Counter[str]] = {cid: Counter() for cid in campaign_ids}
     if not campaign_ids:
         return counts
     rows = db.execute(
-        select(CampaignLead.campaign_id, EmailSequence.status, func.count())
+        select(
+            CampaignLead.campaign_id,
+            EmailSequence.status,
+            EmailSequence.approval_request_scope,
+            func.count(),
+        )
         .join(EmailSequence, EmailSequence.campaign_lead_id == CampaignLead.id)
         .where(
             CampaignLead.campaign_id.in_(campaign_ids),
@@ -152,10 +163,15 @@ def _approval_counts(
                 [SequenceStatus.WAITING_FOR_APPROVAL, SequenceStatus.APPROVED]
             ),
         )
-        .group_by(CampaignLead.campaign_id, EmailSequence.status)
+        .group_by(
+            CampaignLead.campaign_id, EmailSequence.status, EmailSequence.approval_request_scope
+        )
     )
-    for campaign_id, status, total in rows:
-        counts[campaign_id][status] = total
+    for campaign_id, status, scope, total in rows:
+        counts[campaign_id][status.value] += total
+        if status is SequenceStatus.WAITING_FOR_APPROVAL:
+            # A waiting lead without a scope (cannot happen after 0031) counts as a lead request.
+            counts[campaign_id][scope or ApprovalRequestScope.LEAD.value] += total
     return counts
 
 
@@ -163,7 +179,7 @@ def _to_response(
     campaign: Campaign,
     owner: User,
     stored: Counter[str | None],
-    approvals: Counter[SequenceStatus],
+    approvals: Counter[str],
 ) -> CampaignResponse:
     """Build the API shape from the campaign row and its stored lead counts."""
     eligible = stored.get(None, 0)
@@ -186,8 +202,10 @@ def _to_response(
         eligible_count=eligible,
         excluded_count=excluded,
         exclusions=exclusions,
-        waiting_for_approval_count=approvals[SequenceStatus.WAITING_FOR_APPROVAL],
-        approved_count=approvals[SequenceStatus.APPROVED],
+        waiting_for_approval_count=approvals[SequenceStatus.WAITING_FOR_APPROVAL.value],
+        waiting_campaign_count=approvals[ApprovalRequestScope.CAMPAIGN.value],
+        waiting_lead_count=approvals[ApprovalRequestScope.LEAD.value],
+        approved_count=approvals[SequenceStatus.APPROVED.value],
         created_at=campaign.created_at,
         updated_at=campaign.updated_at,
     )

@@ -5357,3 +5357,83 @@ Status: Needs input
 Summary: Migrations 0021-0028 forced to main (chain 0020..0030 linear, one head); backend and frontend conflicts merged, bulk/sign-off/undo-approval kept removed, main's ignore-check, monitor edits and undo-rejection kept. The four generated files still hold conflict markers (the edit was blocked), and the app/campaigns/api.py leftovers are fixed. test_review_signoff.py was left in place for the user to decide.
 
 Status update: Needs input (2026-12-08): the generated files need their markers removed (or regeneration), and the user decides on approveAllReady and test_review_signoff.py.
+
+## T-230: CampaignDetail UI: campaign-level "Request approval" for reps, "Asking for Approval" and "Approve all" for admins (2026-12-08)
+
+Prompt: UI changes only, in CampaignDetail.tsx and its components. Do not run tests. No git writes. Do not edit *.gen.ts or openapi.json. Do not change permissions or backend eligibility rules without telling me first. Match existing styling. Do not touch unrelated pages. This replaces my previous prompt on this topic. REP view: 1. Keep per-lead "Request approval" button as is. 2. Add one campaign-level "Request approval" button above the leads table beside "Review"; sends every lead that can be sent (Ready, not approved, not waiting) for approval in one action; hidden/disabled when none eligible; afterwards leads and campaign show "Waiting for Approval" without reload. Use an existing bulk request path if one exists, else call per-lead path once per eligible lead; if neither possible without backend change STOP and tell me. ADMIN view: 3. Status column: a lead with an open request shows "Asking for Approval" (same pill style as Approval column); rep keeps "Waiting for Approval". 4. Above leads table, only when at least one lead is asking: "N leads are asking for approval" with primary "Approve all" (reuse existing bulk approve path restricted to asking leads; if impossible STOP and tell me). 5. Each asking row keeps "Approve" and "Reject" (reject asks for feedback). 6. When none asking, hide the bar; Approval column shows "—". Report files changed, whether endpoints are reused, and anything needing a backend change.
+
+Status: Needs input
+
+Summary: In CampaignDetail.tsx added the rep's campaign-level "Request approval for all (N)" button (loops the existing per-lead request-approval endpoint) and the admin Status pill "Asking for Approval". Stopped on admin "Approve all" and row Approve/Reject: no bulk approve endpoint exists and the campaign page has no per-row Approve/Reject (admin decides on the review page). Tests not run, per instruction.
+
+Status update: Needs input (2026-12-08): decide how to do admin "Approve all" and row Approve/Reject.
+
+## T-231: CampaignDetail Approval column corrections (admin Approve/Reject buttons, Approve all, rep pill) (2026-12-08)
+
+Prompt: UI changes only, in CampaignDetail.tsx and its components. No tests, no git writes, no *.gen.ts/openapi.json edits, no permission/eligibility changes without telling me. Admin: keep "Asking for Approval" in Status; in the Approval column an open request shows Approve and Reject buttons (Reject asks for feedback), other leads blank (no dash); above the table, only when a lead is asking, "Approve all" with "N leads are asking for approval" reusing the existing bulk approve path restricted to asking leads, else STOP and tell me; after Approve/Reject/Approve all rows, pills and campaign status update without reload. Rep: Approval column shows the "Asking for Approval" pill only on leads the rep sent; others blank; keep per-lead "Request approval" and the campaign-level "Request approval" button. Report files changed and anything needing a backend change.
+
+Status: Needs input
+
+Summary: In CampaignDetail.tsx the Approval column now shows Approve and Reject (feedback box, uses the existing send-back endpoint) for the admin on asking leads, the "Asking for Approval" pill for the rep on leads it sent, and blank cells otherwise. Admin "Approve all" not built: no bulk approve endpoint exists (STOP per instruction). Tests not run.
+
+Status update: Needs input (2026-12-08): decide whether "Approve all" may loop the per-lead approve endpoint.
+
+## T-232: Campaigns list "Approval Requested" status for admin; detail "Approve all" bar and "Special approval needed" (2026-12-08)
+
+Prompt: UI only, no tests, no git writes, no *.gen.ts/openapi.json edits, no permission/eligibility changes without telling me. List: for admin a campaign with an open approval request shows status "Approval Requested" (same pill style as "Waiting for Approval"); rep keeps "Waiting for Approval"; remove any separate marker column. Detail, admin: if the whole campaign was requested, bar "Approval requested for all leads" with "Approve all" (reuse existing bulk approve path); approving makes the campaign approved and the existing "Start sending" appears (report the existing rules). If only some leads requested: row label "Special approval needed" plus "Approve" and "Reject" (feedback required), others blank; no bar for a single lead unless several are asking, then "N leads need approval" with "Approve all". Updates without reload. Rep view unchanged. Report files, the whole-vs-some rule, the Start sending rule, backend needs.
+
+Status: Completed
+
+Summary: List shows "Approval Requested" to the admin (no marker column existed). Detail adds the "Approval requested for all leads" / "N leads need approval" bar with Approve all (loops the per-lead approve endpoint, no bulk endpoint exists) and the "Special approval needed" label beside Approve/Reject. Tests not run.
+
+Status update: Completed (2026-12-08)
+
+## T-233: Same prompt as T-232 sent again (list "Approval Requested", detail Approve all bar, Special approval needed) (2026-12-08)
+
+Prompt: Identical to T-232 (campaigns list "Approval Requested" for admin; detail admin "Approval requested for all leads" bar with Approve all, "N leads need approval", row "Special approval needed" with Approve and Reject; rep view unchanged; report files, whole-vs-some rule, Start sending rule, backend needs). UI only, no tests, no git writes.
+
+Status: Completed
+
+Summary: No new change; confirmed T-232 already implements every point (checked in the code) and restated the report.
+
+Status update: Completed (2026-12-08)
+
+## T-234: "Special approval from admin" on SequenceReview; admin list Approval column and full-campaign approve (decision rule) (2026-12-09)
+
+Prompt: UI only, no tests, no git writes, no *.gen.ts/openapi.json edits, no permission/eligibility changes without telling me, do not rename Regenerate, do not touch LeadPage. REP: 1. On SequenceReview.tsx (opened by "Open" on a lead) add "Special approval from admin" after the existing Approve and Cancel/Regenerate buttons; it uses the existing per-lead request path; afterwards it is replaced by "Waiting for Approval" and the campaign page shows "Asking for Approval" on that lead only. 2. Keep campaign-level "Request approval" beside "Review" and any existing per-lead button. 3. Rep: status "Waiting for Approval"; Approval column "Asking for Approval" only on requested leads. ADMIN: 4. List: Status "Approval Requested"; far-right "Approval" column with pills "Full campaign approval requested", "Lead approval requested (N)", or both, blank if none. 5. Detail: row "Special approval needed" with Approve/Reject (feedback); for a full-campaign request an "Approve full campaign" button right of the Leads heading after the paperclip, reusing the bulk approve path; Start sending per existing rules (report them). 6. No reload. DECISION RULE: if existing data cannot tell full-campaign from particular leads from both, STOP before point 4 and the full-campaign parts of 5, name the missing field and suggest a backend change; build points 1, 3 and per-lead Approve/Reject regardless. Report files, rule, Start sending rule, backend needs.
+
+Status: Needs input
+
+Summary: SequenceReview.tsx (rep) now has "Special approval from admin" after Cancel (existing per-lead request endpoint, becomes a "Waiting for Approval" pill). Points 4 and the full-campaign part of 5 NOT built: the API has no field telling a full-campaign request from per-lead requests (only per-lead approval_state and waiting_for_approval_count). Tests not run.
+
+Status update: Needs input (2026-12-09): decide on a backend campaign-level request flag.
+
+## T-235: Backend approval request scope: migration 0031, request-approval and approve-all campaign endpoints, waiting counts (2026-12-09)
+
+Prompt: Backend work for approval request scope. No tests/docker/alembic runs, no git writes, no openapi.json or *.gen.ts edits, no permission or eligibility changes (new endpoints use existing rules and permissions), no frontend changes. 1. Migration 0031 (down_revision 0030): nullable text approval_request_scope on email_sequences, CHECK in ('campaign','lead'), backfill waiting leads to 'lead', working downgrade, full docstring; mirror in app/campaigns/models.py. 2. Per-lead request sets 'lead'; approve, reject, cancel clear it. 3. POST /campaigns/{id}/request-approval: every eligible lead requested with scope 'campaign', one transaction, same eligibility check, permission and audit (one per lead) as the per-lead request. 4. POST /campaigns/{id}/approve-all: approve every waiting lead in one transaction, refresh campaign status, same permission and audit as per-lead approve. 5. waiting_campaign_count and waiting_lead_count on campaign list and detail. 6. Add routes to the permission matrix routes file; write (not run) tests for migration, endpoints, counts, permissions. 7. Update USERPROMPT.md. Report files, exact endpoint and field names, doubts.
+
+Status: Completed
+
+Summary: Added migration 0031 (email_sequences.approval_request_scope, CHECK campaign/lead, backfill), model field, scope set/cleared in review.py, signoff.py, drafting.py; new POST /campaigns/{id}/request-approval and /campaigns/{id}/approve-all in outreach/control_api.py with service functions request_approval_all and approve_all; waiting_campaign_count and waiting_lead_count on the campaign responses; matrix routes and two new test files (written, not run); database.md, filedescription.md, FILE_STRUCTURE.md updated. openapi.json and generated client not touched (to regenerate). milestone/m1.md not updated (feature is outside M1).
+
+Status update: Completed (2026-12-09)
+
+## T-236: Rep Approval column removed; admin "Special approval needed" row; read-only check of per-lead request (2026-12-09)
+
+Prompt: UI only, no tests, no git writes, no *.gen.ts/openapi.json edits, no permission/eligibility changes without telling me, do not rename Regenerate or Cancel. REP: 1. Remove the "Approval" column completely for the rep on the campaign leads table (header, cells, per-lead "Request Approval" button, "Asking for Approval" pill); Status stays. 2. The only way to request one lead is its review screen: "Special approval from admin" right after Cancel, only when the lead is Ready; click requests only that lead and shows "Waiting for Approval"; "Go to campaign leads" stays right. ADMIN: 3. Leads table: a lead with an open request shows "Special approval needed" with Approve and Reject (feedback) in its Approval cell; others blank; Status shows "Asking for Approval". CHECK (read only, report first): a "Needs attention" lead appeared with an open request though the rep requested another lead; does the backend accept a per-lead request for a non-Ready lead, and can a request for one lead change another lead's state? Report files and the check result.
+
+Status: Completed
+
+Summary: CampaignDetail.tsx: Approval column now admin-only (rep column, per-lead Request button and pill removed); admin rows show "Special approval needed" with Approve/Reject. SequenceReview already had "Special approval from admin" after Cancel for Ready leads. Check: backend refuses a per-lead request for a non-Ready lead and never touches another lead; likely cause is a Ready lead with warnings that the UI labels "Needs attention", asked through the campaign-level button.
+
+Status update: Completed (2026-12-09)
+
+## T-237: Admin leads table: remove Approval column, Status pill "Special approval needed" (2026-12-09)
+
+Prompt: UI only, no tests, no git writes, no *.gen.ts/openapi.json edits, no permission/eligibility changes, do not rename Regenerate or Cancel. ADMIN, campaign leads table: 1. Remove the Approval column completely (header, cells, "Special approval needed", Approve, Reject on the row). 2. Status column: a lead with an open request shows the pill "Special approval needed" (replacing "Asking for Approval"); others keep their status. 3. Approve and Reject for one lead are on that lead's review screen when it has an open request (Reject asks for feedback); keep if it exists, else add reusing the per-lead calls; tell me which. 4. Rep view untouched. 5. Do not build "Approve full campaign" yet. Report files and whether the review-screen buttons already existed.
+
+Status: Completed
+
+Summary: CampaignDetail.tsx: Approval column and its row buttons removed; admin Status pill now "Special approval needed" for an open request. Approve and Reject (with feedback) already existed on SequenceReview.tsx and were left unchanged. Tests not run.
+
+Status update: Completed (2026-12-09)
