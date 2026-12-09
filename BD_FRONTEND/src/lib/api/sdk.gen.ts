@@ -72,6 +72,24 @@ export const createCampaignCampaignsPost = <ThrowOnError extends boolean = false
 });
 
 /**
+ * Get Available Slots
+ *
+ * The 15-minute start slots of one day that fit the sending window plus the safety buffer.
+ *
+ * The mailbox must be one of the caller's own (404 otherwise, like any other rep's data). The
+ * window, caps and send pace come from the live settings, or from the campaign's approved
+ * override when `campaign_id` is given; `tz` defaults to the default zone.
+ */
+export const getAvailableSlotsCampaignsAvailableSlotsGet = <ThrowOnError extends boolean = false>(options: Options<GetAvailableSlotsCampaignsAvailableSlotsGetData, ThrowOnError>): RequestResult<GetAvailableSlotsCampaignsAvailableSlotsGetResponses, GetAvailableSlotsCampaignsAvailableSlotsGetErrors, ThrowOnError> => (options.client ?? client).get<GetAvailableSlotsCampaignsAvailableSlotsGetResponses, GetAvailableSlotsCampaignsAvailableSlotsGetErrors, ThrowOnError>({ url: '/campaigns/available-slots', ...options });
+
+/**
+ * Get Sending Defaults
+ *
+ * The global sending settings a new campaign inherits (rep), to prefill the override card.
+ */
+export const getSendingDefaultsCampaignsSendingDefaultsGet = <ThrowOnError extends boolean = false>(options?: Options<GetSendingDefaultsCampaignsSendingDefaultsGetData, ThrowOnError>): RequestResult<GetSendingDefaultsCampaignsSendingDefaultsGetResponses, GetSendingDefaultsCampaignsSendingDefaultsGetErrors, ThrowOnError> => (options?.client ?? client).get<GetSendingDefaultsCampaignsSendingDefaultsGetResponses, GetSendingDefaultsCampaignsSendingDefaultsGetErrors, ThrowOnError>({ url: '/campaigns/sending-defaults', ...options });
+
+/**
  * Request Approval
  *
  * The owning rep asks the admin to approve one lead; the admins get a bell alert (T-224).
@@ -296,8 +314,17 @@ export const downloadResultsCampaignsCampaignIdResultsCsvGet = <ThrowOnError ext
  * Resume Campaign
  *
  * Resume a paused campaign (owner or admin); held messages are re-planned (D-015).
+ *
+ * An optional `scheduled_start_at` resumes at one of the available 15-minute slots.
  */
-export const resumeCampaignCampaignsCampaignIdResumePost = <ThrowOnError extends boolean = false>(options: Options<ResumeCampaignCampaignsCampaignIdResumePostData, ThrowOnError>): RequestResult<ResumeCampaignCampaignsCampaignIdResumePostResponses, ResumeCampaignCampaignsCampaignIdResumePostErrors, ThrowOnError> => (options.client ?? client).post<ResumeCampaignCampaignsCampaignIdResumePostResponses, ResumeCampaignCampaignsCampaignIdResumePostErrors, ThrowOnError>({ url: '/campaigns/{campaign_id}/resume', ...options });
+export const resumeCampaignCampaignsCampaignIdResumePost = <ThrowOnError extends boolean = false>(options: Options<ResumeCampaignCampaignsCampaignIdResumePostData, ThrowOnError>): RequestResult<ResumeCampaignCampaignsCampaignIdResumePostResponses, ResumeCampaignCampaignsCampaignIdResumePostErrors, ThrowOnError> => (options.client ?? client).post<ResumeCampaignCampaignsCampaignIdResumePostResponses, ResumeCampaignCampaignsCampaignIdResumePostErrors, ThrowOnError>({
+    url: '/campaigns/{campaign_id}/resume',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
 
 /**
  * Retry Campaign
@@ -314,11 +341,78 @@ export const retryCampaignCampaignsCampaignIdRetryPost = <ThrowOnError extends b
 export const getSendingStatusCampaignsCampaignIdSendingStatusGet = <ThrowOnError extends boolean = false>(options: Options<GetSendingStatusCampaignsCampaignIdSendingStatusGetData, ThrowOnError>): RequestResult<GetSendingStatusCampaignsCampaignIdSendingStatusGetResponses, GetSendingStatusCampaignsCampaignIdSendingStatusGetErrors, ThrowOnError> => (options.client ?? client).get<GetSendingStatusCampaignsCampaignIdSendingStatusGetResponses, GetSendingStatusCampaignsCampaignIdSendingStatusGetErrors, ThrowOnError>({ url: '/campaigns/{campaign_id}/sending-status', ...options });
 
 /**
+ * Delete Settings Override
+ *
+ * Revert the campaign to the global settings (owner rep, before launch).
+ */
+export const deleteSettingsOverrideCampaignsCampaignIdSettingsOverrideDelete = <ThrowOnError extends boolean = false>(options: Options<DeleteSettingsOverrideCampaignsCampaignIdSettingsOverrideDeleteData, ThrowOnError>): RequestResult<DeleteSettingsOverrideCampaignsCampaignIdSettingsOverrideDeleteResponses, DeleteSettingsOverrideCampaignsCampaignIdSettingsOverrideDeleteErrors, ThrowOnError> => (options.client ?? client).delete<DeleteSettingsOverrideCampaignsCampaignIdSettingsOverrideDeleteResponses, DeleteSettingsOverrideCampaignsCampaignIdSettingsOverrideDeleteErrors, ThrowOnError>({ url: '/campaigns/{campaign_id}/settings-override', ...options });
+
+/**
+ * Get Settings Override
+ *
+ * Global settings beside the campaign's override (any role that may see the campaign).
+ */
+export const getSettingsOverrideCampaignsCampaignIdSettingsOverrideGet = <ThrowOnError extends boolean = false>(options: Options<GetSettingsOverrideCampaignsCampaignIdSettingsOverrideGetData, ThrowOnError>): RequestResult<GetSettingsOverrideCampaignsCampaignIdSettingsOverrideGetResponses, GetSettingsOverrideCampaignsCampaignIdSettingsOverrideGetErrors, ThrowOnError> => (options.client ?? client).get<GetSettingsOverrideCampaignsCampaignIdSettingsOverrideGetResponses, GetSettingsOverrideCampaignsCampaignIdSettingsOverrideGetErrors, ThrowOnError>({ url: '/campaigns/{campaign_id}/settings-override', ...options });
+
+/**
+ * Put Settings Override
+ *
+ * Set or replace the campaign's custom settings (owner rep, before launch).
+ *
+ * Also the "Re-request approval" action. The admins are alerted; drafting is not blocked.
+ */
+export const putSettingsOverrideCampaignsCampaignIdSettingsOverridePut = <ThrowOnError extends boolean = false>(options: Options<PutSettingsOverrideCampaignsCampaignIdSettingsOverridePutData, ThrowOnError>): RequestResult<PutSettingsOverrideCampaignsCampaignIdSettingsOverridePutResponses, PutSettingsOverrideCampaignsCampaignIdSettingsOverridePutErrors, ThrowOnError> => (options.client ?? client).put<PutSettingsOverrideCampaignsCampaignIdSettingsOverridePutResponses, PutSettingsOverrideCampaignsCampaignIdSettingsOverridePutErrors, ThrowOnError>({
+    url: '/campaigns/{campaign_id}/settings-override',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Approve Settings Override
+ *
+ * Approve the pending custom settings, optionally corrected by the admin (admin only).
+ */
+export const approveSettingsOverrideCampaignsCampaignIdSettingsOverrideApprovePost = <ThrowOnError extends boolean = false>(options: Options<ApproveSettingsOverrideCampaignsCampaignIdSettingsOverrideApprovePostData, ThrowOnError>): RequestResult<ApproveSettingsOverrideCampaignsCampaignIdSettingsOverrideApprovePostResponses, ApproveSettingsOverrideCampaignsCampaignIdSettingsOverrideApprovePostErrors, ThrowOnError> => (options.client ?? client).post<ApproveSettingsOverrideCampaignsCampaignIdSettingsOverrideApprovePostResponses, ApproveSettingsOverrideCampaignsCampaignIdSettingsOverrideApprovePostErrors, ThrowOnError>({
+    url: '/campaigns/{campaign_id}/settings-override/approve',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Reject Settings Override
+ *
+ * Reject the pending custom settings with a required note (admin only).
+ */
+export const rejectSettingsOverrideCampaignsCampaignIdSettingsOverrideRejectPost = <ThrowOnError extends boolean = false>(options: Options<RejectSettingsOverrideCampaignsCampaignIdSettingsOverrideRejectPostData, ThrowOnError>): RequestResult<RejectSettingsOverrideCampaignsCampaignIdSettingsOverrideRejectPostResponses, RejectSettingsOverrideCampaignsCampaignIdSettingsOverrideRejectPostErrors, ThrowOnError> => (options.client ?? client).post<RejectSettingsOverrideCampaignsCampaignIdSettingsOverrideRejectPostResponses, RejectSettingsOverrideCampaignsCampaignIdSettingsOverrideRejectPostErrors, ThrowOnError>({
+    url: '/campaigns/{campaign_id}/settings-override/reject',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * Start Campaign
  *
  * Start sending an approved campaign (owner only): plans its messages and sets it running.
+ *
+ * An optional `scheduled_start_at` begins sending at one of the available 15-minute slots.
  */
-export const startCampaignCampaignsCampaignIdStartPost = <ThrowOnError extends boolean = false>(options: Options<StartCampaignCampaignsCampaignIdStartPostData, ThrowOnError>): RequestResult<StartCampaignCampaignsCampaignIdStartPostResponses, StartCampaignCampaignsCampaignIdStartPostErrors, ThrowOnError> => (options.client ?? client).post<StartCampaignCampaignsCampaignIdStartPostResponses, StartCampaignCampaignsCampaignIdStartPostErrors, ThrowOnError>({ url: '/campaigns/{campaign_id}/start', ...options });
+export const startCampaignCampaignsCampaignIdStartPost = <ThrowOnError extends boolean = false>(options: Options<StartCampaignCampaignsCampaignIdStartPostData, ThrowOnError>): RequestResult<StartCampaignCampaignsCampaignIdStartPostResponses, StartCampaignCampaignsCampaignIdStartPostErrors, ThrowOnError> => (options.client ?? client).post<StartCampaignCampaignsCampaignIdStartPostResponses, StartCampaignCampaignsCampaignIdStartPostErrors, ThrowOnError>({
+    url: '/campaigns/{campaign_id}/start',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
 
 /**
  * Submit Campaign

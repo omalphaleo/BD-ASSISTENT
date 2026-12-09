@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
+from app.ai import validators
 from app.ai.contracts import (
     DraftedEmail,
     DraftingEngine,
@@ -77,11 +78,8 @@ RegenerateQueue = Callable[[Sequence[uuid.UUID], str | None], int]
 # A sequence the rep can still work on: edit, regenerate or reject.
 REVIEWABLE = (SequenceStatus.READY, SequenceStatus.NEEDS_ATTENTION)
 CHECK_ORDER = {check: index for index, check in enumerate(ValidatorCheck)}
-# Checks 1 and 9 can never be ignored: a draft missing its fixed parts, or a lead who opted out or
-# is no longer eligible, must not be sent (T-347, D-066, D-091).
-HARD_BLOCK_CHECKS = frozenset(
-    {ValidatorCheck.REQUIRED_SECTIONS, ValidatorCheck.OPT_OUT_AND_ELIGIBILITY}
-)
+# Checks 1 and 9 can never be ignored, and are the only ones that can Fail (T-347, D-066, D-091).
+HARD_BLOCK_CHECKS = validators.HARD_BLOCK_CHECKS
 
 
 def _can_ignore(check_id: ValidatorCheck, status: CheckStatus) -> bool:

@@ -165,6 +165,6 @@ def test_estimate_body_has_the_dates_warnings_and_assumptions(
     assert response.status_code == 200
     assert body["status"] == "approved"
     assert len(body["estimated_end_date"]) == len("2026-01-01")
-    assert body["sequence_calendar_days"] == 7
+    assert body["sequence_calendar_days"] == 12  # "0,3,7": +3 days, then +7 more
     assert "ignores_other_campaigns_load" in body["assumptions"]
     assert "target_not_met" in body["warnings"]

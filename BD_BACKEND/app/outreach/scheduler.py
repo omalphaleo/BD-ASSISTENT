@@ -10,8 +10,10 @@ Rules (M5-A5 plan, decisions 1 to 8):
 - Each tick decides from the current counts; no future slot is reserved (decision 1). A deferred
   message is looked at again only once its `next_retry_at` has passed.
 - Follow-ups (steps 2 and 3) become ready only when the step before them is `sent`; their
-  `planned_for` is first corrected from step 1's real send time with `follow_up_due` (decisions 2
-  and 2b, D-082). Held, cancelled, sent, sending and failed messages are never touched, and only
+  `planned_for` is first corrected from the previous step's real send time with `follow_up_due`
+  and the campaign's effective `sequence_day_gaps` (decisions 2 and 2b, D-082, T-358). Every
+  campaign is judged under its own effective settings (an approved override, else global).
+  Held, cancelled, sent, sending and failed messages are never touched, and only
   messages of `running` campaigns are considered (pause holds the rest, D-015).
 - Order: follow-ups before first emails, then the most overdue (`planned_for`), then oldest and id
   (D-082). At most MAX_MESSAGES_PER_TICK messages are judged per tick.
@@ -38,10 +40,16 @@ from app.core.clock import now
 from app.core.clock_service import refresh_offset
 from app.leads.models import Person
 from app.outreach.calendar import follow_up_due, load_zone, parse_window_time, resolve_zone
+from app.outreach.campaign_settings import effective_limits_by_campaign
 from app.outreach.limits import enforce_limits
 from app.outreach.models import OutreachMessage, OutreachMessageStatus
-from app.outreach.planning import FOLLOW_UP_STEP_NUMBER
-from app.outreach.settings import read_default_timezone, read_sending_limits
+from app.outreach.planning import (
+    FOLLOW_UP_STEP_NUMBER,
+    PREVIOUS_STEP,
+    follow_up_gap_days,
+    sequential_follow_up_slot,
+)
+from app.outreach.settings import SendingLimits, read_default_timezone
 from app.outreach.throttle import next_gap_slot
 
 logger = logging.getLogger(__name__)
@@ -53,11 +61,6 @@ MAX_MESSAGES_PER_TICK: Final = 200
 SCHEDULER_LOCK_KEY: Final = 0x4D354135
 # Waiting for a decision: new messages, and deferred ones whose wake-up time has passed.
 PENDING_STATUSES: Final = (OutreachMessageStatus.PLANNED, OutreachMessageStatus.DEFERRED)
-# The step that has to be sent before each follow-up may go (decision 2b).
-PREVIOUS_STEP: Final[dict[EmailStructureStep, EmailStructureStep]] = {
-    EmailStructureStep.FOLLOW_UP_1: EmailStructureStep.FIRST_EMAIL,
-    EmailStructureStep.FOLLOW_UP_2: EmailStructureStep.FOLLOW_UP_1,
-}
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,56 +100,81 @@ def _zone_of(person: Person, default_zone: ZoneInfo) -> ZoneInfo:
 
 
 def _correct_follow_up_due_times(
-    db: Session, window_start_text: str, default_zone: ZoneInfo
+    db: Session, limits_by_campaign: dict[uuid.UUID, SendingLimits], default_zone: ZoneInfo
 ) -> int:
-    """Recompute `planned_for` of follow-ups whose step 1 has been sent (decision 2).
+    """Recompute `planned_for` of follow-ups whose previous step has been sent (decision 2).
 
-    A4 gave steps 2 and 3 a provisional date from the campaign start. Once step 1 really went
-    out, the due time is the window start 3 or 7 calendar days after that send (rolling weekends
-    forward to Monday). A row is written only when its value changes, so a repeat tick changes
-    nothing.
+    A4 gave steps 2 and 3 a provisional date from the campaign start. Once the step before a
+    follow-up really went out (step 1 for step 2, step 2 for step 3), the due time is the window
+    start `sequence_day_gaps` days after that send (rolling weekends forward to Monday, T-358).
+    Each campaign's own effective settings supply the gaps and the window start. A row is written
+    only when its value changes, so a repeat tick changes nothing.
 
     Returns:
         How many follow-ups were corrected.
     """
-    step_one_draft = aliased(EmailDraft)
-    step_one_message = aliased(OutreachMessage)
+    previous_draft = aliased(EmailDraft)
+    previous_message = aliased(OutreachMessage)
+    follows_previous = or_(
+        *(
+            and_(EmailDraft.step == step, previous_draft.step == previous)
+            for step, previous in PREVIOUS_STEP.items()
+        )
+    )
     rows = list(
         db.execute(
-            select(OutreachMessage, EmailDraft.step, step_one_message.sent_at)
+            select(OutreachMessage, EmailDraft.step, previous_message.sent_at)
             .join(EmailDraft, EmailDraft.id == OutreachMessage.draft_id)
             .join(Campaign, Campaign.id == OutreachMessage.campaign_id)
             .join(
-                step_one_draft,
-                and_(
-                    step_one_draft.sequence_id == EmailDraft.sequence_id,
-                    step_one_draft.step == EmailStructureStep.FIRST_EMAIL,
-                ),
+                previous_draft,
+                and_(previous_draft.sequence_id == EmailDraft.sequence_id, follows_previous),
             )
-            .join(step_one_message, step_one_message.draft_id == step_one_draft.id)
+            .join(previous_message, previous_message.draft_id == previous_draft.id)
             .where(
                 Campaign.status == CampaignStatus.RUNNING,
                 EmailDraft.step.in_(list(FOLLOW_UP_STEP_NUMBER)),
                 OutreachMessage.status.in_(PENDING_STATUSES),
-                step_one_message.sent_at.is_not(None),
+                previous_message.sent_at.is_not(None),
             )
             .with_for_update(of=OutreachMessage, skip_locked=True)
         )
     )
     people = _load_people(db, {message.person_id for message, _, _ in rows})
-    window_start = parse_window_time(window_start_text)
-    corrected = 0
-    for message, step, step_one_sent_at in rows:
-        due = follow_up_due(
-            step_one_sent_at,
-            FOLLOW_UP_STEP_NUMBER[step],
+    dues = {
+        message.id: follow_up_due(
+            previous_sent_at,
+            follow_up_gap_days(limits_by_campaign[message.campaign_id], step),
             _zone_of(people[message.person_id], default_zone),
-            window_start,
+            parse_window_time(limits_by_campaign[message.campaign_id].window_start),
         )
-        if message.planned_for != due:
-            message.planned_for = due
+        for message, step, previous_sent_at in rows
+    }
+    # Earliest due first, then oldest: a stable order, so a repeat tick computes the same slots.
+    ordered = sorted(rows, key=lambda row: (dues[row[0].id], row[0].created_at, row[0].id))
+    # Rows not yet placed in this run keep their old time out of the busy check; placed rows are
+    # flushed and so count as busy for the next one (other campaigns queue behind them).
+    unplaced_ids = {message.id for message, _, _ in rows}
+    previous_in_batch: dict[tuple[uuid.UUID, EmailStructureStep], datetime] = {}
+    corrected = 0
+    for message, step, _ in ordered:
+        batch_key = (message.campaign_id, step)
+        slot = sequential_follow_up_slot(
+            db,
+            campaign_id=message.campaign_id,
+            mailbox_id=message.mailbox_id,
+            earliest=dues[message.id],
+            previous=previous_in_batch.get(batch_key),
+            zone=_zone_of(people[message.person_id], default_zone),
+            exclude_message_ids=unplaced_ids,
+            limits=limits_by_campaign[message.campaign_id],
+        )
+        previous_in_batch[batch_key] = slot
+        unplaced_ids.discard(message.id)
+        if message.planned_for != slot:
+            message.planned_for = slot
             corrected += 1
-    db.flush()
+        db.flush()
     return corrected
 
 
@@ -220,9 +248,14 @@ def scheduler_tick(db: Session) -> TickResult:
         return TickResult(ran=False)
 
     current = now()
-    limits = read_sending_limits(db)
     default_zone = load_zone(read_default_timezone(db))
-    corrected = _correct_follow_up_due_times(db, limits.window_start, default_zone)
+    # Each running campaign is judged under its own effective settings (T-358): global, plus an
+    # approved override. One query for all of them, with the global settings read once.
+    running_ids = set(
+        db.scalars(select(Campaign.id).where(Campaign.status == CampaignStatus.RUNNING))
+    )
+    limits_by_campaign = effective_limits_by_campaign(db, running_ids)
+    corrected = _correct_follow_up_due_times(db, limits_by_campaign, default_zone)
     messages = _ready_candidates(db, current)
     people = _load_people(db, {message.person_id for message in messages})
 
@@ -231,7 +264,13 @@ def scheduler_tick(db: Session) -> TickResult:
     for message in messages:
         person = people[message.person_id]
         verdict = enforce_limits(
-            db, message, person, limits, default_zone, _zone_of(person, default_zone), current
+            db,
+            message,
+            person,
+            limits_by_campaign[message.campaign_id],
+            default_zone,
+            _zone_of(person, default_zone),
+            current,
         )
         if verdict.allowed:
             # The 25-30 s send gap (throttle.py): a message whose slot is too far ahead is left

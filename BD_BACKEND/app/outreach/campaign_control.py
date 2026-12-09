@@ -23,6 +23,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Final
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
@@ -37,6 +38,7 @@ from app.campaigns.models import (
     SequenceStatus,
 )
 from app.campaigns.services import CampaignNotFoundError, can_view_campaign
+from app.campaigns.setting_override import parse_sequence_day_gaps
 from app.content.models import EmailStructureStep
 from app.core.clock import now
 from app.core.models import User, UserRole
@@ -44,7 +46,6 @@ from app.core.permissions import Permission, PermissionDeniedError, has_permissi
 from app.leads.matching import person_identity_key
 from app.leads.models import Person
 from app.outreach.calendar import (
-    FOLLOW_UP_CALENDAR_DAYS,
     add_business_days,
     add_calendar_days_skip_weekend,
     follow_up_due,
@@ -53,13 +54,18 @@ from app.outreach.calendar import (
     parse_window_time,
     resolve_zone,
 )
+from app.outreach.campaign_settings import assert_launchable, get_effective_campaign_settings
 from app.outreach.models import OutreachMessage, OutreachMessageStatus
 from app.outreach.planning import (
-    FOLLOW_UP_STEP_NUMBER,
+    PREVIOUS_STEP,
+    count_approved_leads,
+    follow_up_gap_days,
     plan_messages,
     resolve_campaign_mailbox,
+    staggered_slot,
 )
-from app.outreach.settings import SendingLimits, read_default_timezone, read_sending_limits
+from app.outreach.settings import SendingLimits, read_default_timezone
+from app.outreach.start_slots import validate_start_slot
 from app.outreach.throttle import pick_gap
 
 # Messages that pause holds: waiting for a slot or a retry. A message in `sending` finishes.
@@ -83,7 +89,6 @@ ESTIMATE_STATUSES: Final = (
     CampaignStatus.PENDING_ADMIN_APPROVAL,
 )
 MINUTES_PER_HOUR: Final = 60
-LAST_FOLLOW_UP_STEP: Final = 3  # the step whose due date ends the sequence (D-082)
 ONE_WEEK_DAYS: Final = 7  # BD's "full campaign within one week" target (D-029)
 
 # Estimate warning and assumption codes (machine-readable; the screen words them).
@@ -256,16 +261,27 @@ def has_approved_lead(db: Session, campaign_id: uuid.UUID) -> bool:
 
 
 def start_campaign(
-    db: Session, actor: User, campaign_id: uuid.UUID, *, ip_address: str | None = None
+    db: Session,
+    actor: User,
+    campaign_id: uuid.UUID,
+    *,
+    ip_address: str | None = None,
+    scheduled_start_at: datetime | None = None,
 ) -> StartResult:
     """Start sending an approved campaign (decision 1): plan its messages and set it running.
 
+    Args:
+        scheduled_start_at: A 15-minute slot from `start_slots.get_available_start_slots`; the
+            first emails are queued from it onward. None starts now (the 30 s warm-up applies).
+
     Raises:
+        InvalidStartSlotError: `scheduled_start_at` is not a currently available slot.
         PermissionDeniedError: a manager or admin may not operate a campaign.
         CampaignNotFoundError: no such campaign, or it is another rep's.
         CampaignStateError: the campaign is not approved.
         DraftsNotApprovedError: no lead is approved by the admin (T-218, T-224).
         NoMailboxError / AmbiguousMailboxError: no single usable mailbox (decision 5).
+        SettingOverrideBlockedError: custom sending settings are pending approval or rejected.
         NoPlannableLeadsError: every lead was skipped; nothing is changed.
     """
     campaign = _load_for_operation(db, actor, campaign_id)
@@ -273,7 +289,21 @@ def start_campaign(
         raise CampaignStateError
     if not has_approved_lead(db, campaign.id):  # an edit or a changed file takes approval away
         raise DraftsNotApprovedError
+    # Drafting and review were never blocked, but launching waits for the admin's decision on
+    # custom sending settings (T-358).
+    assert_launchable(campaign)
     mailbox = resolve_campaign_mailbox(db, campaign)
+    if scheduled_start_at is not None:
+        # Checked on the server against the same list the screen showed, so a past, off-grid or
+        # too-late time can never be submitted. plan_messages reads the stored slot.
+        validate_start_slot(
+            db,
+            mailbox_id=mailbox.id,
+            eligible_lead_count=count_approved_leads(db, campaign.id),
+            scheduled_start_at=scheduled_start_at,
+            limits=get_effective_campaign_settings(db, campaign),
+        )
+        campaign.scheduled_start_at = scheduled_start_at
     plan = plan_messages(db, campaign, mailbox)
     if plan.planned_leads == 0:
         # Nothing was written (a lead is counted as planned only when its rows exist), so the
@@ -292,6 +322,7 @@ def start_campaign(
             "created_messages": plan.created_messages,
             "skipped": plan.skipped,
             "mailbox_id": str(mailbox.id),
+            "scheduled_start_at": scheduled_start_at.isoformat() if scheduled_start_at else None,
         },
         ip_address,
     )
@@ -331,30 +362,78 @@ def pause_campaign(
     return PauseResult(status=campaign.status, held_messages=held)
 
 
-def _step_one_sent_at(db: Session, campaign_id: uuid.UUID) -> dict[uuid.UUID, datetime]:
-    """When step 1 actually went out, per sequence (only sequences whose step 1 was sent)."""
+def _sent_at_by_step(
+    db: Session, campaign_id: uuid.UUID
+) -> dict[tuple[uuid.UUID, EmailStructureStep], datetime]:
+    """When each step actually went out, per (sequence, step); only steps that were sent."""
     rows = db.execute(
-        select(EmailDraft.sequence_id, OutreachMessage.sent_at)
+        select(EmailDraft.sequence_id, EmailDraft.step, OutreachMessage.sent_at)
         .join(EmailDraft, EmailDraft.id == OutreachMessage.draft_id)
-        .where(
-            OutreachMessage.campaign_id == campaign_id,
-            EmailDraft.step == EmailStructureStep.FIRST_EMAIL,
-            OutreachMessage.sent_at.is_not(None),
-        )
+        .where(OutreachMessage.campaign_id == campaign_id, OutreachMessage.sent_at.is_not(None))
     )
-    return {sequence_id: sent_at for sequence_id, sent_at in rows if sent_at is not None}
+    return {
+        (sequence_id, step): sent_at for sequence_id, step, sent_at in rows if sent_at is not None
+    }
+
+
+def _resume_due(
+    step: EmailStructureStep,
+    sequence_id: uuid.UUID,
+    sent_at: dict[tuple[uuid.UUID, EmailStructureStep], datetime],
+    current: datetime,
+    zone: ZoneInfo,
+    limits: SendingLimits,
+) -> datetime:
+    """When a held follow-up is due on resume, counting each gap from the step before it.
+
+    The basis is the previous step's real send; when that step is still unsent, its own due time
+    is used (so step 3 is never earlier than gap 2 + gap 3 after step 1), and when step 1 never
+    went out the basis is `current`.
+    """
+    previous = PREVIOUS_STEP[step]
+    basis = sent_at.get((sequence_id, previous))
+    if basis is None:
+        basis = (
+            current
+            if previous is EmailStructureStep.FIRST_EMAIL
+            else _resume_due(previous, sequence_id, sent_at, current, zone, limits)
+        )
+    return follow_up_due(
+        basis, follow_up_gap_days(limits, step), zone, parse_window_time(limits.window_start)
+    )
+
+
+def _chain_due_date(start: date, gaps: Sequence[int]) -> date:
+    """The date of the last step when each gap counts from the previous step (weekend -> Monday).
+
+    `gaps` are the follow-up gaps only, e.g. [3, 7] for "0,3,7": start + 3 days, then + 7 more.
+    """
+    due = start
+    for gap in gaps:
+        due = add_calendar_days_skip_weekend(due, gap)
+    return due
 
 
 def resume_campaign(
-    db: Session, actor: User, campaign_id: uuid.UUID, *, ip_address: str | None = None
+    db: Session,
+    actor: User,
+    campaign_id: uuid.UUID,
+    *,
+    ip_address: str | None = None,
+    scheduled_start_at: datetime | None = None,
 ) -> ResumeResult:
     """Resume a paused campaign explicitly (D-015): held messages are planned again from now.
 
     Step 1 returns at the current time. A follow-up returns at its business-day due time counted
     from step 1's actual send (or from now when step 1 never went out), but never earlier than
-    now, so a long pause cannot release a burst of overdue emails.
+    now, so a long pause cannot release a burst of overdue emails. A chosen start slot (this
+    call's, else one stored earlier that is still ahead) is a floor for every held message.
+
+    Args:
+        scheduled_start_at: A currently available 15-minute slot, or None to resume right away.
 
     Raises:
+        InvalidStartSlotError: `scheduled_start_at` is not a currently available slot.
         PermissionDeniedError: a manager may not resume a campaign.
         CampaignNotFoundError: no such campaign, or it is another rep's (admins see all).
         CampaignStateError: the campaign is not paused.
@@ -371,9 +450,11 @@ def resume_campaign(
     current = now()
     # Warm-up: nothing goes out for 25 to 30 s after Resume, so a defect can still be caught.
     earliest = current + pick_gap()
-    window_start = parse_window_time(read_sending_limits(db).window_start)
+    limits = get_effective_campaign_settings(db, campaign)
+    window_start = parse_window_time(limits.window_start)
+    window_end = parse_window_time(limits.window_end)
     default_zone = load_zone(read_default_timezone(db))
-    sent_at_by_sequence = _step_one_sent_at(db, campaign.id)
+    sent_at = _sent_at_by_step(db, campaign.id)
     held = list(
         db.execute(
             select(OutreachMessage, EmailDraft.step, EmailDraft.sequence_id)
@@ -382,33 +463,46 @@ def resume_campaign(
                 OutreachMessage.campaign_id == campaign.id,
                 OutreachMessage.status == OutreachMessageStatus.HELD,
             )
+            # The old planned time keeps the lead order the plan (and the scheduler) used.
+            .order_by(OutreachMessage.planned_for, OutreachMessage.created_at, OutreachMessage.id)
         )
     )
+    if scheduled_start_at is not None:
+        held_first_emails = sum(1 for _, step, _ in held if step is EmailStructureStep.FIRST_EMAIL)
+        validate_start_slot(
+            db,
+            mailbox_id=resolve_campaign_mailbox(db, campaign).id,
+            eligible_lead_count=held_first_emails,
+            scheduled_start_at=scheduled_start_at,
+            limits=limits,
+        )
+        campaign.scheduled_start_at = scheduled_start_at
+    if campaign.scheduled_start_at is not None:
+        earliest = max(earliest, campaign.scheduled_start_at)  # a past slot changes nothing
     people = {
         person.id: person
         for person in db.scalars(
             select(Person).where(Person.id.in_({m.person_id for m, _, _ in held}))
         )
     }
-    # First emails are spaced one send gap apart (the same gap the sender enforces), so the
-    # monitor countdown shows a distinct time per email instead of the same "sends in Ns" on all.
-    first_email_slot = earliest
-    first_email_seen = False
+    # Every step is spaced one send gap apart per step (the gap the sender enforces), so the
+    # monitor shows a distinct time per email instead of the same "sends in Ns" on all, and a
+    # time past the window rolls to the next window start (planning.staggered_slot).
+    last_slot: dict[EmailStructureStep, datetime] = {}
     for message, step, sequence_id in held:
         message.status = OutreachMessageStatus.PLANNED
         message.scheduled_for = None
         message.defer_reason = None
-        if step is EmailStructureStep.FIRST_EMAIL:
-            if first_email_seen:
-                first_email_slot += pick_gap()
-            first_email_seen = True
-            message.planned_for = first_email_slot
-            continue
         person = people[message.person_id]
         zone = resolve_zone(person.timezone, person.country, default_zone).zone
-        basis = sent_at_by_sequence.get(sequence_id, current)
-        due = follow_up_due(basis, FOLLOW_UP_STEP_NUMBER[step], zone, window_start)
-        message.planned_for = max(due, earliest)
+        if step is EmailStructureStep.FIRST_EMAIL:
+            ready = earliest
+        else:
+            due = _resume_due(step, sequence_id, sent_at, current, zone, limits)
+            ready = max(due, earliest)
+        slot = staggered_slot(ready, last_slot.get(step), zone, window_start, window_end)
+        last_slot[step] = slot
+        message.planned_for = slot
     campaign.status = CampaignStatus.RUNNING
     _record(
         db,
@@ -528,7 +622,8 @@ def estimate_campaign(db: Session, actor: User, campaign_id: uuid.UUID) -> Estim
     if campaign.status not in ESTIMATE_STATUSES:
         raise CampaignStateError
 
-    limits = read_sending_limits(db)
+    limits = get_effective_campaign_settings(db, campaign)
+    follow_up_gaps = parse_sequence_day_gaps(limits.sequence_day_gaps)[1:]  # step 1 is day 0
     zone = load_zone(read_default_timezone(db))
     window_start = parse_window_time(limits.window_start)
     window_end = parse_window_time(limits.window_end)
@@ -552,20 +647,11 @@ def estimate_campaign(db: Session, actor: User, campaign_id: uuid.UUID) -> Estim
     if latest_sent is not None:
         sent_day = latest_sent.astimezone(zone).date()
         first_end = sent_day if first_end is None else max(first_end, sent_day)
-    end_date = (
-        add_calendar_days_skip_weekend(first_end, FOLLOW_UP_CALENDAR_DAYS[LAST_FOLLOW_UP_STEP])
-        if first_end is not None
-        else None
-    )
+    # Each gap counts from the previous step ("0,3,7": +3 days, then +7 more), weekends -> Monday.
+    end_date = _chain_due_date(first_end, follow_up_gaps) if first_end is not None else None
 
     # D-029 flag: a first email on `first_day` has its last follow-up this many calendar days later.
-    last_due = follow_up_due(
-        datetime.combine(first_day, window_start, tzinfo=zone),
-        LAST_FOLLOW_UP_STEP,
-        zone,
-        window_start,
-    )
-    sequence_days = (last_due.astimezone(zone).date() - first_day).days
+    sequence_days = (_chain_due_date(first_day, follow_up_gaps) - first_day).days
 
     target = campaign.target_completion_date
     target_met = None if target is None or end_date is None else end_date <= target

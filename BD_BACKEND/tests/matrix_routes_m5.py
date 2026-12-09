@@ -21,6 +21,8 @@ M5_EXPECTED_ROUTES: dict[tuple[str, str], str] = {
     # Multiple mailboxes per rep: a rep lists their own and picks one per campaign.
     ("GET", "/sending/own-mailboxes"): "create_campaign",
     ("PUT", "/campaigns/{campaign_id}/mailbox"): "create_campaign",
+    # Start slots: the rep picks a 15-minute start time on Start or Resume.
+    ("GET", "/campaigns/available-slots"): "create_campaign",
     # M5-A2: persistent test clock. Admin only, reads included.
     ("GET", "/test-clock"): "manage_test_clock",
     ("PUT", "/test-clock"): "manage_test_clock",
@@ -31,6 +33,14 @@ M5_EXPECTED_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/campaigns/{campaign_id}/pause"): "control_campaign_run",
     ("POST", "/campaigns/{campaign_id}/resume"): "control_campaign_run",
     ("GET", "/campaigns/{campaign_id}/estimate"): "view_outbox",
+    # T-358: per-campaign sending-settings override. The owner rep sets and clears it, only an
+    # admin decides it, every role may read the comparison (a rep: own campaigns).
+    ("GET", "/campaigns/sending-defaults"): "create_campaign",
+    ("GET", "/campaigns/{campaign_id}/settings-override"): "view_campaigns",
+    ("PUT", "/campaigns/{campaign_id}/settings-override"): "create_campaign",
+    ("DELETE", "/campaigns/{campaign_id}/settings-override"): "create_campaign",
+    ("POST", "/campaigns/{campaign_id}/settings-override/approve"): "review_setting_override",
+    ("POST", "/campaigns/{campaign_id}/settings-override/reject"): "review_setting_override",
     # Execution monitor: live reads for every role (rep: own), edit by the owner, approve by admin.
     ("GET", "/campaigns/{campaign_id}/monitor"): "view_outbox",
     ("GET", "/campaigns/{campaign_id}/queue"): "view_outbox",

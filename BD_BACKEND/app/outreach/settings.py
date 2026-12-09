@@ -18,6 +18,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.audit.services import AuditAction, record
+from app.campaigns.setting_override import (
+    DEFAULT_SEQUENCE_DAY_GAPS,
+    InvalidSequenceDayGapsError,
+    parse_sequence_day_gaps,
+)
 from app.core.models import Setting, User
 from app.core.permissions import Permission, PermissionDeniedError, has_permission
 from app.leads.engagement import COOLING_OFF_SETTING_KEY, read_cooling_off_days
@@ -65,10 +70,13 @@ INT_LIMITS: Final[dict[str, IntLimit]] = {
 }
 DEFAULT_WINDOW_START: Final = "09:00"
 DEFAULT_WINDOW_END: Final = "17:00"
+# The follow-up cadence "0,3,7" (T-358): days to wait after the previous step.
+SEQUENCE_DAY_GAPS_KEY: Final = "sending.sequence_day_gaps"
 LIMIT_KEYS: Final[dict[str, str]] = {
     **{field: spec.key for field, spec in INT_LIMITS.items()},
     "window_start": "sending.window_start",
     "window_end": "sending.window_end",
+    "sequence_day_gaps": SEQUENCE_DAY_GAPS_KEY,
 }
 LIMIT_FIELDS: Final = tuple(LIMIT_KEYS)
 
@@ -113,6 +121,9 @@ class SendingLimits:
     cooling_off_days: int
     window_start: str
     window_end: str
+    # Days after the previous step, e.g. "0,3,7" = step 1 on day 0, step 2 on day 3, step 3 on
+    # day 10. Last field with a default so older call sites keep working.
+    sequence_day_gaps: str = DEFAULT_SEQUENCE_DAY_GAPS
 
 
 @dataclass(frozen=True, slots=True)
@@ -169,6 +180,16 @@ def _rows_by_key(db: Session, keys: list[str], *, lock: bool = False) -> dict[st
     return {row.key: row for row in db.scalars(statement)}
 
 
+def _usable_gaps(row: Setting | None) -> str:
+    """The stored cadence when it parses, else the default (a bad edit never breaks scheduling)."""
+    stored = row.value if row is not None else None
+    try:
+        parse_sequence_day_gaps(stored)  # type: ignore[arg-type]
+    except InvalidSequenceDayGapsError:
+        return DEFAULT_SEQUENCE_DAY_GAPS
+    return str(stored)
+
+
 def _effective_limits(rows: Mapping[str, Setting], cooling_off_days: int) -> SendingLimits:
     """Apply the code default wherever a row is missing or holds an unusable value."""
     values: dict[str, object] = {}
@@ -186,6 +207,7 @@ def _effective_limits(rows: Mapping[str, Setting], cooling_off_days: int) -> Sen
         values[field] = (
             stored if isinstance(stored, str) and WINDOW_FORMAT.match(stored) else default
         )
+    values["sequence_day_gaps"] = _usable_gaps(rows.get(SEQUENCE_DAY_GAPS_KEY))
     # A stored pair that is individually valid but contradicts itself falls back as a pair.
     span = _window_minutes(str(values["window_end"])) - _window_minutes(str(values["window_start"]))
     if span < MIN_WINDOW_MINUTES:
@@ -234,6 +256,10 @@ def _validate(values: Mapping[str, object]) -> list[str]:
         value = values[field]
         if not (isinstance(value, str) and WINDOW_FORMAT.match(value)):
             problems.append(f"{field} must be a 24-hour time written HH:MM")
+    try:
+        parse_sequence_day_gaps(values["sequence_day_gaps"])  # type: ignore[arg-type]
+    except InvalidSequenceDayGapsError as error:
+        problems.append(str(error))
     if problems:
         return problems
     if values["mailbox_hourly_cap"] > values["mailbox_daily_cap"]:  # type: ignore[operator]

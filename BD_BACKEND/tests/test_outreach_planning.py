@@ -150,10 +150,11 @@ def test_plan_creates_three_planned_messages_per_lead(db_session: Session) -> No
     assert all(r.scheduled_for is None and r.attempts == 0 for r in rows)
 
 
-def test_plan_sets_step_one_to_now_and_follow_ups_to_calendar_days_3_and_7(
+def test_plan_sets_step_one_to_now_and_follow_ups_relative_to_the_previous_step(
     db_session: Session,
 ) -> None:
-    """Step 1 planned for start; steps 2/3 use +3/+7 calendar days (weekend -> Mon, D-082)."""
+    """Step 1 planned for start; step 2 is +3 days after step 1 and step 3 is +7 days after
+    step 2 ("0,3,7" = days 0, 3, 10; weekend -> Mon, D-082, T-358)."""
     campaign = make_startable_campaign(db_session)
     plan_messages(db_session, campaign, resolve_campaign_mailbox(db_session, campaign))
     by_step = {
@@ -161,8 +162,9 @@ def test_plan_sets_step_one_to_now_and_follow_ups_to_calendar_days_3_and_7(
         for r in _messages(db_session, campaign)
     }
     start = by_step[EmailStructureStep.FIRST_EMAIL]
-    assert by_step[EmailStructureStep.FOLLOW_UP_1] == follow_up_due(start, 2, INDIA, time(9, 0))
-    assert by_step[EmailStructureStep.FOLLOW_UP_2] == follow_up_due(start, 3, INDIA, time(9, 0))
+    second = by_step[EmailStructureStep.FOLLOW_UP_1]
+    assert second == follow_up_due(start, 3, INDIA, time(9, 0))
+    assert by_step[EmailStructureStep.FOLLOW_UP_2] == follow_up_due(second, 7, INDIA, time(9, 0))
     assert start < by_step[EmailStructureStep.FOLLOW_UP_1] < by_step[EmailStructureStep.FOLLOW_UP_2]
 
 

@@ -150,6 +150,55 @@ def notify_approval_requested(db: Session, campaign: Campaign) -> int:
     return added
 
 
+def notify_setting_override_requested(db: Session, campaign: Campaign) -> int:
+    """Alert every active admin that a rep asked for custom sending settings (T-358).
+
+    Same dedupe as notify_approval_requested: a repeated request while an unread alert for the
+    campaign exists adds nothing. The title holds the campaign name only.
+
+    Returns:
+        How many new alerts were added.
+    """
+    admin_ids = db.scalars(
+        select(User.id).where(User.role == UserRole.ADMIN, User.is_active.is_(True))
+    ).all()
+    added = 0
+    for admin_id in admin_ids:
+        unread = db.scalar(
+            select(Notification.id).where(
+                Notification.user_id == admin_id,
+                Notification.type == NotificationType.OVERRIDE_REQUESTED,
+                Notification.campaign_id == campaign.id,
+                Notification.read_at.is_(None),
+            )
+        )
+        if unread is not None:
+            continue
+        notify(
+            db,
+            user_id=admin_id,
+            type=NotificationType.OVERRIDE_REQUESTED,
+            title=f"Custom sending settings need approval for campaign {campaign.name}",
+            link=f"/campaigns/{campaign.id}",
+            campaign_id=campaign.id,
+        )
+        added += 1
+    return added
+
+
+def notify_setting_override_decided(db: Session, campaign: Campaign, *, approved: bool) -> None:
+    """Tell the campaign's owner that an admin approved or rejected the custom settings."""
+    verdict = "approved" if approved else "rejected"
+    notify(
+        db,
+        user_id=campaign.owner_id,
+        type=NotificationType.OVERRIDE_DECIDED,
+        title=f"Custom sending settings {verdict} for campaign {campaign.name}",
+        link=f"/campaigns/{campaign.id}",
+        campaign_id=campaign.id,
+    )
+
+
 def list_notifications(
     db: Session, actor: User, *, limit: int = DEFAULT_LIST_LIMIT
 ) -> tuple[list[Notification], int]:

@@ -54,7 +54,7 @@ def test_unknown_descriptive_phrase_only_warns() -> None:
 def test_foreign_company_with_a_legal_form_still_fails() -> None:
     """ "Beta Corp" ends in a legal form and is not the lead's company: still a Fail."""
     outcome = _identity("I saw what Beta Corp announced.")
-    assert outcome.status == CheckStatus.FAILED
+    assert outcome.status == CheckStatus.WARNING
     assert "Beta Corp" in outcome.message
 
 

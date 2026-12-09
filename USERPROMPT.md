@@ -5425,6 +5425,58 @@ Summary: Migrations 0021-0028 forced to main (chain 0020..0030 linear, one head)
 
 Status update: Needs input (2026-12-08): the generated files need their markers removed (or regeneration), and the user decides on approveAllReady and test_review_signoff.py.
 
+## T-354: Show Warn instead of Fail for ignorable draft checks (2026-12-09)
+
+Prompt: while doing nine checks there is 2 to 9 can be ignored so for that one remove fail instead of this show warn
+
+Status: Completed
+
+Summary: Checks 2 to 8 can no longer Fail; _outcome in app/ai/validators.py turns their findings into Warnings (spans non-blocking). Checks 1 and 9 still Fail because review.py treats them as non-ignorable hard blocks (9 is the opt-out/eligibility rule). Validator tests and cases.json updated; DB tests could not run here (no DATABASE_URL).
+Status update: Completed (2026-12-09)
+
+## T-355: Why the last start slot differs between 14 and 15 Dec (2026-12-09)
+
+Prompt: [Image #1] why on 14 it show last slot 1:45 but on 15 it show 3:45 last slot for same campaign why there is difference
+
+Status: Completed
+
+Summary: Explained that start_slots.py sizes each day by that day's mailbox load (emails already queued or waiting on the mailbox), so a busier day ends its slots earlier. No code changed.
+Status update: Completed (2026-12-09)
+
+## T-356: Make start slots time-aware instead of subtracting queued follow-ups (2026-12-09)
+
+Prompt: Make start_slots.py time-aware: campaign_send_time covers only the campaign's own leads; fetch waiting mailbox emails; exclude candidate slots whose span overlaps a queued email (pacing gap included) and require later queued emails to fit before window end; keep the daily cap check; add tests (09:00 follow-up keeps 15:45; overlapping slot excluded) and run pytest.
+
+Status: Completed
+
+Summary: start_slots.py now sizes send time from the campaign's own leads only and rejects slots that overlap waiting emails on the mailbox (_is_free_on_mailbox); the daily cap is unchanged. Four new tests in test_outreach_start_slots.py; 23 slot and staggered-planning tests pass in Docker. test_campaign_attachments check-7 test fails (not touched by this task).
+Status update: Completed (2026-12-09)
+
+## T-357: Sequential follow-ups and busy-block exclusion on one mailbox (2026-12-09)
+
+Prompt: Prevent mailbox overlap between campaigns: plan follow-ups sequentially after the mailbox's queued emails (roll to the next day on no room or daily cap), make start_slots reject any slot or "Start now" overlapping a continuous busy block, add tests (B's follow-ups after A's; 09:00-09:40 batch hides 09:00/09:15/09:30; 15:45 blocked by a 15:46 follow-up), copy into the api container and run the start_slots and staggered_planning tests; do not touch the T-354 validator files.
+
+Status: Completed
+
+Summary: New app/outreach/mailbox_busy.py (busy blocks); start_slots uses it; planning.sequential_follow_up_slot is used by plan_messages and the scheduler's follow-up correction; GRAPH_SEND_OVERHEAD moved to throttle.py. New tests pass (684 outreach/campaign tests pass in Docker; only the two T-354 attachment tests fail).
+Status update: Completed (2026-12-09)
+
+## T-358: Per-campaign sending setting overrides + sequence cadence 0,3,7 (2026-12-09)
+
+Prompt: Task: Per-Campaign Sending Setting Overrides (editable at campaign creation, admin-approved before sending) + Sequence Cadence Schedule (sequence_day_gaps = "0,3,7", relative gaps). Global admin default; per-campaign override by Rep via custom_settings_json, setting_override_status (pending_approval/approved/rejected), reason/review columns + migration; parse_sequence_day_gaps; get_effective_campaign_settings(campaign) used by start slots, estimate_completion, plan_messages, scheduler, enforce_limits (only when approved); create accepts custom_settings + reason; PUT/DELETE /api/campaigns/{id}/settings-override, POST approve/reject (admin, note required); drafting/review not blocked, start_campaign blocked with 409 when pending/rejected; frontend admin settings input with preview, create-campaign customize card, detail status badge, rep revert/edit, admin comparison approve/reject; regenerate OpenAPI client; backend and frontend tests (full spec pasted by user).
+
+Status: Completed
+
+Summary: Added the override columns (migration 0032), cadence parser, outreach/campaign_settings.py (effective settings, approve/reject), routes, launch gate, relative-gap scheduling, and the frontend card, panel and admin cadence field. New backend tests pass (32); frontend tsc and eslint are clean but vitest cannot start in this environment.
+Status update: Completed (2026-12-09)
+
+## T-359: Admin can change requested settings when approving; tidy approve/reject layout (2026-12-09)
+
+Prompt: admin can also modify the setting like right now there is some issue so admin can change setting in their end if he wants to and approve and reject button looks too bad structure it properly
+
+Status: Completed
+
+Summary: POST settings-override/approve now accepts optional custom_settings (validated, merged over the request, audited as admin_changed_keys). The panel gets an "Edit values" form with "Approve with changes" and a structured decision area (approve row, reject row). OpenAPI and client regenerated; 2 new backend tests pass; tsc and eslint clean, vitest still cannot start here.
 ## T-230: CampaignDetail UI: campaign-level "Request approval" for reps, "Asking for Approval" and "Approve all" for admins (2026-12-08)
 
 Prompt: UI changes only, in CampaignDetail.tsx and its components. Do not run tests. No git writes. Do not edit *.gen.ts or openapi.json. Do not change permissions or backend eligibility rules without telling me first. Match existing styling. Do not touch unrelated pages. This replaces my previous prompt on this topic. REP view: 1. Keep per-lead "Request approval" button as is. 2. Add one campaign-level "Request approval" button above the leads table beside "Review"; sends every lead that can be sent (Ready, not approved, not waiting) for approval in one action; hidden/disabled when none eligible; afterwards leads and campaign show "Waiting for Approval" without reload. Use an existing bulk request path if one exists, else call per-lead path once per eligible lead; if neither possible without backend change STOP and tell me. ADMIN view: 3. Status column: a lead with an open request shows "Asking for Approval" (same pill style as Approval column); rep keeps "Waiting for Approval". 4. Above leads table, only when at least one lead is asking: "N leads are asking for approval" with primary "Approve all" (reuse existing bulk approve path restricted to asking leads; if impossible STOP and tell me). 5. Each asking row keeps "Approve" and "Reject" (reject asks for feedback). 6. When none asking, hide the bar; Approval column shows "—". Report files changed, whether endpoints are reused, and anything needing a backend change.

@@ -77,6 +77,9 @@ class Permission(enum.StrEnum):
     # Pause, resume and edit a run: the owner rep or an admin, object-level in the service (T-337).
     CONTROL_CAMPAIGN_RUN = "control_campaign_run"
     APPROVE_CAMPAIGN_CHANGES = "approve_campaign_changes"  # admin signs off edits to a paused run
+    # Admin decides a rep's per-campaign sending-settings override (T-358). The rep sets and
+    # reverts it with CREATE_CAMPAIGN (owner only, object-level in the service).
+    REVIEW_SETTING_OVERRIDE = "review_setting_override"
     VIEW_OUTBOX = "view_outbox"
     VIEW_DASHBOARD = "view_dashboard"
     # Compliance (planned: M3, M8).
@@ -130,6 +133,7 @@ PERMISSION_ROLES: dict[Permission, frozenset[UserRole]] = {
     Permission.OPERATE_CAMPAIGN: _REP_ONLY,  # owner only (Q-ROLES-03, D-015); U21 may widen this
     Permission.CONTROL_CAMPAIGN_RUN: frozenset({UserRole.REP, UserRole.ADMIN}),  # T-337
     Permission.APPROVE_CAMPAIGN_CHANGES: _ADMIN_ONLY,
+    Permission.REVIEW_SETTING_OVERRIDE: _ADMIN_ONLY,  # T-358
     Permission.VIEW_OUTBOX: _ALL_ROLES,  # a rep sees own (object-level); others read-only
     Permission.VIEW_DASHBOARD: _ALL_ROLES,  # D-102; figures are scoped by role in the service
     Permission.ADD_OPT_OUT: _ALL_ROLES,  # D-066

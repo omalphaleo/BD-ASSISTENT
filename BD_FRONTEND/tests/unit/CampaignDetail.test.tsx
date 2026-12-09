@@ -32,6 +32,8 @@ vi.mock("@/lib/campaigns/api", () => ({
   submitCampaignCampaignsCampaignIdSubmitPost: mocks.submit,
   retryCampaignCampaignsCampaignIdRetryPost: mocks.retry,
   requestApprovalCampaignsSequencesSequenceIdRequestApprovalPost: mocks.request,
+  // The settings card reads the override comparison (T-358); no data keeps it hidden.
+  getSettingsOverrideCampaignsCampaignIdSettingsOverrideGet: () => Promise.resolve({}),
 }));
 // A short refresh interval keeps the polling test fast; everything else stays real.
 vi.mock("@/lib/campaigns/campaigns", async (importOriginal) => ({

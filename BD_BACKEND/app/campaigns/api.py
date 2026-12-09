@@ -36,6 +36,7 @@ from app.campaigns.services import (
     NoEligibleLeadsError,
     SequenceQueue,
 )
+from app.campaigns.setting_override import InvalidCustomSettingsError
 from app.campaigns.tasks import queue_draft_sequences
 from app.core.models import User
 from app.core.permissions import Permission, require_permission
@@ -52,6 +53,7 @@ SEGMENT_FILTERS_INVALID = "The segment's saved filters are no longer valid"
 TOO_MANY_LEADS = "Too many leads for one campaign; narrow the selection"
 NO_SELECTED_LEADS = "None of the selected leads were found"
 INVALID_TARGET_DATE = "The target date cannot be in the past"
+INVALID_CUSTOM_SETTINGS = "The custom sending settings are not valid"
 NOT_A_DRAFT = "The campaign was already submitted"
 NO_ELIGIBLE_LEADS = "The campaign has no eligible leads"
 NOT_GENERATING = "The campaign is not generating, so there is nothing to retry"
@@ -104,6 +106,12 @@ def create_campaign(body: CampaignCreate, request: Request, author: Author, db: 
         return _error(UNPROCESSABLE, TOO_MANY_LEADS)
     except NoSelectedLeadsFoundError:
         return _error(UNPROCESSABLE, NO_SELECTED_LEADS)
+    except InvalidCustomSettingsError as error:
+        # Fixed rule texts that never echo the submitted values.
+        return JSONResponse(
+            status_code=UNPROCESSABLE,
+            content={"detail": INVALID_CUSTOM_SETTINGS, "problems": error.problems},
+        )
 
 
 @router.post(

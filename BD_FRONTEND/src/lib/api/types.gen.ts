@@ -446,6 +446,68 @@ export type AttachmentResponse = {
 export type AttachmentScanStatus = 'not_scanned';
 
 /**
+ * AvailableSlotsResponse
+ *
+ * The start slots of one day under the live sending settings, and why there are none.
+ */
+export type AvailableSlotsResponse = {
+    /**
+     * Buffer Minutes
+     */
+    buffer_minutes: number;
+    /**
+     * Estimated Send Minutes
+     */
+    estimated_send_minutes: number;
+    /**
+     * Next Available Date
+     *
+     * The next sending day after `date` (for the screen's next-day shortcut).
+     */
+    next_available_date: string;
+    /**
+     * Slots
+     */
+    slots: Array<StartSlot>;
+    /**
+     * Start Now Available
+     *
+     * True when starting right now fits the window, the caps and the buffer.
+     */
+    start_now_available: boolean;
+    /**
+     * Start Now Finish At
+     *
+     * When the last first email would go if started now.
+     */
+    start_now_finish_at?: string | null;
+    /**
+     * Timezone
+     */
+    timezone: string;
+    /**
+     * Total Required Minutes
+     */
+    total_required_minutes: number;
+    /**
+     * Unavailable Reason
+     */
+    unavailable_reason?: string | null;
+    /**
+     * Window End Local
+     *
+     * Sending window end, HH:MM (from settings).
+     */
+    window_end_local: string;
+    /**
+     * Window Start Local
+     *
+     * Sending window start, HH:MM (from settings).
+     */
+    window_start_local: string;
+};
+
+/**
  * Badge
  *
  * Labels shown on a result row. The five approved ones (Q-LEADS-07, D-067, D-106).
@@ -494,6 +556,12 @@ export type BulkAssignOwnerRequest = {
  * eligibility reasons as a search, so opted-out or ineligible people are kept as excluded.
  */
 export type CampaignCreate = {
+    /**
+     * Custom Settings
+     */
+    custom_settings?: {
+        [key: string]: number | string;
+    } | null;
     filters?: FilterSetInput | null;
     /**
      * Name
@@ -507,6 +575,10 @@ export type CampaignCreate = {
      * Segment Id
      */
     segment_id?: string | null;
+    /**
+     * Setting Override Reason
+     */
+    setting_override_reason?: string | null;
     /**
      * Target Completion Date
      */
@@ -720,6 +792,12 @@ export type CampaignResponse = {
      */
     created_at: string;
     /**
+     * Custom Settings
+     */
+    custom_settings?: {
+        [key: string]: unknown;
+    } | null;
+    /**
      * Eligible Count
      */
     eligible_count: number;
@@ -754,6 +832,15 @@ export type CampaignResponse = {
     sequence_config: {
         [key: string]: number;
     };
+    /**
+     * Setting Override Reason
+     */
+    setting_override_reason?: string | null;
+    setting_override_status?: SettingOverrideStatus | null;
+    /**
+     * Setting Review Note
+     */
+    setting_review_note?: string | null;
     status: CampaignStatus;
     /**
      * Target Completion Date
@@ -3025,6 +3112,12 @@ export type LimitValues = {
      */
     person_contact_limit: number;
     /**
+     * Sequence Day Gaps
+     *
+     * Days after the previous step, e.g. 0,3,7 (step 3 lands on day 10).
+     */
+    sequence_day_gaps?: string;
+    /**
      * Window End
      *
      * 24-hour local time, HH:MM
@@ -3612,7 +3705,7 @@ export type NotificationProblemResponse = {
  *
  * The alert kinds named in the plan (section R); the list is an [ASSUMPTION] to confirm.
  */
-export type NotificationType = 'failed_send' | 'new_reply' | 'draft_needs_attention' | 'sla_reminder' | 'approval_requested';
+export type NotificationType = 'failed_send' | 'new_reply' | 'draft_needs_attention' | 'sla_reminder' | 'approval_requested' | 'override_requested' | 'override_decided';
 
 /**
  * OptOutListResponse
@@ -4968,6 +5061,26 @@ export type SelectWorksheetRequest = {
 };
 
 /**
+ * SendingDefaultsResponse
+ *
+ * The global settings a new campaign inherits, under the override keys (T-358).
+ */
+export type SendingDefaultsResponse = {
+    /**
+     * Global Day Offsets
+     *
+     * Days from launch per step, e.g. 0,3,10.
+     */
+    global_day_offsets: Array<number>;
+    /**
+     * Global Settings
+     */
+    global_settings: {
+        [key: string]: number | string;
+    };
+};
+
+/**
  * SendingProblemResponse
  *
  * Body of a 409 or 422 answer. `code` tells the screen which case it is.
@@ -5163,6 +5276,130 @@ export type SessionUserResponse = {
 export type SetFlagRequest = {
     flag_type: LeadStatusFlagType;
 };
+
+/**
+ * SettingOverrideApproveRequest
+ *
+ * Optional note an admin may attach when approving, and optionally corrected settings.
+ *
+ * `custom_settings` (same keys and strict types as `SettingOverrideRequest`) lets the admin
+ * approve a changed version of what the rep asked for; missing keys keep the requested value.
+ */
+export type SettingOverrideApproveRequest = {
+    /**
+     * Custom Settings
+     */
+    custom_settings?: {
+        [key: string]: number | string;
+    } | null;
+    /**
+     * Note
+     */
+    note?: string | null;
+};
+
+/**
+ * SettingOverrideRejectRequest
+ *
+ * The admin's reason for rejecting; required, so the rep knows what to change.
+ */
+export type SettingOverrideRejectRequest = {
+    /**
+     * Note
+     */
+    note: string;
+};
+
+/**
+ * SettingOverrideRequest
+ *
+ * A rep's custom sending settings for one campaign (T-358).
+ *
+ * Keys: max_per_day, max_per_hour, max_people_per_company_per_day, send_window_start,
+ * send_window_end, sequence_day_gaps ("0,3,7": days after the previous step). Missing keys take
+ * the current global value. Strict types: `true` or `"30"` for a number are rejected.
+ */
+export type SettingOverrideRequest = {
+    /**
+     * Custom Settings
+     */
+    custom_settings: {
+        [key: string]: number | string;
+    };
+    /**
+     * Reason
+     */
+    reason?: string | null;
+};
+
+/**
+ * SettingOverrideResponse
+ *
+ * Global settings beside a campaign's override, for the comparison card and the rep's form.
+ */
+export type SettingOverrideResponse = {
+    /**
+     * Campaign Id
+     */
+    campaign_id: string;
+    /**
+     * Custom Day Offsets
+     */
+    custom_day_offsets: Array<number> | null;
+    /**
+     * Custom Settings
+     */
+    custom_settings: {
+        [key: string]: number | string;
+    } | null;
+    /**
+     * Global Day Offsets
+     *
+     * Days from launch per step, e.g. 0,3,10.
+     */
+    global_day_offsets: Array<number>;
+    /**
+     * Global Settings
+     */
+    global_settings: {
+        [key: string]: number | string;
+    };
+    /**
+     * Reason
+     */
+    reason: string | null;
+    /**
+     * Review Note
+     */
+    review_note: string | null;
+    /**
+     * Reviewed At
+     */
+    reviewed_at: string | null;
+    /**
+     * Reviewed By Id
+     */
+    reviewed_by_id: string | null;
+    /**
+     * Status
+     *
+     * null, pending_approval, approved or rejected.
+     */
+    status: string | null;
+    /**
+     * Warnings
+     */
+    warnings?: Array<string>;
+};
+
+/**
+ * SettingOverrideStatus
+ *
+ * Admin approval state of a campaign's custom sending settings (T-358).
+ *
+ * NULL on the campaign (not a value here) means the campaign uses the global settings.
+ */
+export type SettingOverrideStatus = 'pending_approval' | 'approved' | 'rejected';
 
 /**
  * SizeBand
@@ -5364,6 +5601,20 @@ export type SourceProfileResponse = {
 };
 
 /**
+ * StartRequest
+ *
+ * Optional body of Start and Resume: the 15-minute slot to begin at (null = begin now).
+ */
+export type StartRequest = {
+    /**
+     * Scheduled Start At
+     *
+     * One of the `start_at` values of GET /campaigns/available-slots (UTC).
+     */
+    scheduled_start_at?: string | null;
+};
+
+/**
  * StartResponse
  *
  * Result of "Start sending": leads planned, rows created and leads skipped by reason.
@@ -5387,6 +5638,38 @@ export type StartResponse = {
      * Status
      */
     status: string;
+};
+
+/**
+ * StartSlot
+ *
+ * One offered start time with its projected finish (for the Start screen).
+ */
+export type StartSlot = {
+    /**
+     * Estimated Finish At
+     *
+     * When the last first email should be sent.
+     */
+    estimated_finish_at: string;
+    /**
+     * Finish With Buffer At
+     *
+     * `estimated_finish_at` plus the buffer.
+     */
+    finish_with_buffer_at: string;
+    /**
+     * Start At
+     *
+     * The slot as a UTC instant; send this back to start.
+     */
+    start_at: string;
+    /**
+     * Start Local
+     *
+     * The slot as HH:MM in the response's `timezone`.
+     */
+    start_local: string;
 };
 
 /**
@@ -6234,6 +6517,93 @@ export type CreateCampaignCampaignsPostResponses = {
 };
 
 export type CreateCampaignCampaignsPostResponse = CreateCampaignCampaignsPostResponses[keyof CreateCampaignCampaignsPostResponses];
+
+export type GetAvailableSlotsCampaignsAvailableSlotsGetData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Mailbox Id
+         */
+        mailbox_id: string;
+        /**
+         * Eligible Count
+         */
+        eligible_count: number;
+        /**
+         * Date
+         *
+         * The local day, YYYY-MM-DD.
+         */
+        date: string;
+        /**
+         * Tz
+         */
+        tz?: string | null;
+        /**
+         * Campaign Id
+         *
+         * The campaign being started: its approved override shapes the slots.
+         */
+        campaign_id?: string | null;
+    };
+    url: '/campaigns/available-slots';
+};
+
+export type GetAvailableSlotsCampaignsAvailableSlotsGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type GetAvailableSlotsCampaignsAvailableSlotsGetError = GetAvailableSlotsCampaignsAvailableSlotsGetErrors[keyof GetAvailableSlotsCampaignsAvailableSlotsGetErrors];
+
+export type GetAvailableSlotsCampaignsAvailableSlotsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: AvailableSlotsResponse;
+};
+
+export type GetAvailableSlotsCampaignsAvailableSlotsGetResponse = GetAvailableSlotsCampaignsAvailableSlotsGetResponses[keyof GetAvailableSlotsCampaignsAvailableSlotsGetResponses];
+
+export type GetSendingDefaultsCampaignsSendingDefaultsGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/campaigns/sending-defaults';
+};
+
+export type GetSendingDefaultsCampaignsSendingDefaultsGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+};
+
+export type GetSendingDefaultsCampaignsSendingDefaultsGetError = GetSendingDefaultsCampaignsSendingDefaultsGetErrors[keyof GetSendingDefaultsCampaignsSendingDefaultsGetErrors];
+
+export type GetSendingDefaultsCampaignsSendingDefaultsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: SendingDefaultsResponse;
+};
+
+export type GetSendingDefaultsCampaignsSendingDefaultsGetResponse = GetSendingDefaultsCampaignsSendingDefaultsGetResponses[keyof GetSendingDefaultsCampaignsSendingDefaultsGetResponses];
 
 export type RequestApprovalCampaignsSequencesSequenceIdRequestApprovalPostData = {
     body?: never;
@@ -7396,7 +7766,10 @@ export type DownloadResultsCampaignsCampaignIdResultsCsvGetResponses = {
 };
 
 export type ResumeCampaignCampaignsCampaignIdResumePostData = {
-    body?: never;
+    /**
+     * Body
+     */
+    body?: StartRequest | null;
     path: {
         /**
          * Campaign Id
@@ -7542,8 +7915,244 @@ export type GetSendingStatusCampaignsCampaignIdSendingStatusGetResponses = {
 
 export type GetSendingStatusCampaignsCampaignIdSendingStatusGetResponse = GetSendingStatusCampaignsCampaignIdSendingStatusGetResponses[keyof GetSendingStatusCampaignsCampaignIdSendingStatusGetResponses];
 
-export type StartCampaignCampaignsCampaignIdStartPostData = {
+export type DeleteSettingsOverrideCampaignsCampaignIdSettingsOverrideDeleteData = {
     body?: never;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+    };
+    query?: never;
+    url: '/campaigns/{campaign_id}/settings-override';
+};
+
+export type DeleteSettingsOverrideCampaignsCampaignIdSettingsOverrideDeleteErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign, or another rep's.
+     */
+    404: ControlProblemResponse;
+    /**
+     * Wrong state, or nothing to plan.
+     */
+    409: ControlProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type DeleteSettingsOverrideCampaignsCampaignIdSettingsOverrideDeleteError = DeleteSettingsOverrideCampaignsCampaignIdSettingsOverrideDeleteErrors[keyof DeleteSettingsOverrideCampaignsCampaignIdSettingsOverrideDeleteErrors];
+
+export type DeleteSettingsOverrideCampaignsCampaignIdSettingsOverrideDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    200: SettingOverrideResponse;
+};
+
+export type DeleteSettingsOverrideCampaignsCampaignIdSettingsOverrideDeleteResponse = DeleteSettingsOverrideCampaignsCampaignIdSettingsOverrideDeleteResponses[keyof DeleteSettingsOverrideCampaignsCampaignIdSettingsOverrideDeleteResponses];
+
+export type GetSettingsOverrideCampaignsCampaignIdSettingsOverrideGetData = {
+    body?: never;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+    };
+    query?: never;
+    url: '/campaigns/{campaign_id}/settings-override';
+};
+
+export type GetSettingsOverrideCampaignsCampaignIdSettingsOverrideGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign, or another rep's.
+     */
+    404: ControlProblemResponse;
+    /**
+     * Wrong state, or nothing to plan.
+     */
+    409: ControlProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type GetSettingsOverrideCampaignsCampaignIdSettingsOverrideGetError = GetSettingsOverrideCampaignsCampaignIdSettingsOverrideGetErrors[keyof GetSettingsOverrideCampaignsCampaignIdSettingsOverrideGetErrors];
+
+export type GetSettingsOverrideCampaignsCampaignIdSettingsOverrideGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: SettingOverrideResponse;
+};
+
+export type GetSettingsOverrideCampaignsCampaignIdSettingsOverrideGetResponse = GetSettingsOverrideCampaignsCampaignIdSettingsOverrideGetResponses[keyof GetSettingsOverrideCampaignsCampaignIdSettingsOverrideGetResponses];
+
+export type PutSettingsOverrideCampaignsCampaignIdSettingsOverridePutData = {
+    body: SettingOverrideRequest;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+    };
+    query?: never;
+    url: '/campaigns/{campaign_id}/settings-override';
+};
+
+export type PutSettingsOverrideCampaignsCampaignIdSettingsOverridePutErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign, or another rep's.
+     */
+    404: ControlProblemResponse;
+    /**
+     * Wrong state, or nothing to plan.
+     */
+    409: ControlProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type PutSettingsOverrideCampaignsCampaignIdSettingsOverridePutError = PutSettingsOverrideCampaignsCampaignIdSettingsOverridePutErrors[keyof PutSettingsOverrideCampaignsCampaignIdSettingsOverridePutErrors];
+
+export type PutSettingsOverrideCampaignsCampaignIdSettingsOverridePutResponses = {
+    /**
+     * Successful Response
+     */
+    200: SettingOverrideResponse;
+};
+
+export type PutSettingsOverrideCampaignsCampaignIdSettingsOverridePutResponse = PutSettingsOverrideCampaignsCampaignIdSettingsOverridePutResponses[keyof PutSettingsOverrideCampaignsCampaignIdSettingsOverridePutResponses];
+
+export type ApproveSettingsOverrideCampaignsCampaignIdSettingsOverrideApprovePostData = {
+    /**
+     * Body
+     */
+    body?: SettingOverrideApproveRequest | null;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+    };
+    query?: never;
+    url: '/campaigns/{campaign_id}/settings-override/approve';
+};
+
+export type ApproveSettingsOverrideCampaignsCampaignIdSettingsOverrideApprovePostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign, or another rep's.
+     */
+    404: ControlProblemResponse;
+    /**
+     * Wrong state, or nothing to plan.
+     */
+    409: ControlProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type ApproveSettingsOverrideCampaignsCampaignIdSettingsOverrideApprovePostError = ApproveSettingsOverrideCampaignsCampaignIdSettingsOverrideApprovePostErrors[keyof ApproveSettingsOverrideCampaignsCampaignIdSettingsOverrideApprovePostErrors];
+
+export type ApproveSettingsOverrideCampaignsCampaignIdSettingsOverrideApprovePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: SettingOverrideResponse;
+};
+
+export type ApproveSettingsOverrideCampaignsCampaignIdSettingsOverrideApprovePostResponse = ApproveSettingsOverrideCampaignsCampaignIdSettingsOverrideApprovePostResponses[keyof ApproveSettingsOverrideCampaignsCampaignIdSettingsOverrideApprovePostResponses];
+
+export type RejectSettingsOverrideCampaignsCampaignIdSettingsOverrideRejectPostData = {
+    body: SettingOverrideRejectRequest;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+    };
+    query?: never;
+    url: '/campaigns/{campaign_id}/settings-override/reject';
+};
+
+export type RejectSettingsOverrideCampaignsCampaignIdSettingsOverrideRejectPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign, or another rep's.
+     */
+    404: ControlProblemResponse;
+    /**
+     * Wrong state, or nothing to plan.
+     */
+    409: ControlProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type RejectSettingsOverrideCampaignsCampaignIdSettingsOverrideRejectPostError = RejectSettingsOverrideCampaignsCampaignIdSettingsOverrideRejectPostErrors[keyof RejectSettingsOverrideCampaignsCampaignIdSettingsOverrideRejectPostErrors];
+
+export type RejectSettingsOverrideCampaignsCampaignIdSettingsOverrideRejectPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: SettingOverrideResponse;
+};
+
+export type RejectSettingsOverrideCampaignsCampaignIdSettingsOverrideRejectPostResponse = RejectSettingsOverrideCampaignsCampaignIdSettingsOverrideRejectPostResponses[keyof RejectSettingsOverrideCampaignsCampaignIdSettingsOverrideRejectPostResponses];
+
+export type StartCampaignCampaignsCampaignIdStartPostData = {
+    /**
+     * Body
+     */
+    body?: StartRequest | null;
     path: {
         /**
          * Campaign Id

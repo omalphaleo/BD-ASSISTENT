@@ -10,16 +10,20 @@ import "@/lib/api-client";
 
 export {
   downloadResultsCampaignsCampaignIdResultsCsvGet,
+  getAvailableSlotsCampaignsAvailableSlotsGet,
   getEstimateCampaignsCampaignIdEstimateGet,
   getOutboxMessageOutboxMessageIdGet,
   getSendingStatusCampaignsCampaignIdSendingStatusGet,
   listCampaignsCampaignsGet,
   listOutboxOutboxGet,
+  listOwnMailboxesSendingOwnMailboxesGet,
   pauseCampaignCampaignsCampaignIdPausePost,
   resumeCampaignCampaignsCampaignIdResumePost,
   startCampaignCampaignsCampaignIdStartPost,
 } from "@/lib/api/sdk.gen";
 export type {
+  AvailableSlotsResponse,
+  StartSlot,
   CampaignEstimateResponse as EstimateResponse,
   CampaignListResponse,
   EmailStructureStep,

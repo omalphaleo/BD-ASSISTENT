@@ -117,7 +117,7 @@ def test_clean_email_passes_every_text_check_at_every_step(step: int) -> None:
 
 
 def test_warn_versus_fail_split_matches_the_approved_plan() -> None:
-    """Word limits and style only warn; the subject limit and the hard rules fail (decision 1)."""
+    """Only checks 1 and 9 can fail; findings of checks 2 to 8 (subject limit...) warn."""
     by_id = {case["id"]: case for case in CASES}
     warn_cases = [
         "length-warn-first-email-too-short",
@@ -126,28 +126,28 @@ def test_warn_versus_fail_split_matches_the_approved_plan() -> None:
         "formatting-warn-all-caps-word",
         "formatting-warn-two-exclamation-marks",
     ]
-    fail_cases = [
+    # Findings of checks 2 to 8 are ignorable, so they are shown as Warnings, never Fail.
+    demoted_cases = [
         "length-fail-subject-over-60",
-        "sections-fail-footer-changed",
         "placeholders-fail-braces",
         "identity-fail-other-company",
         "claims-fail-case-study",
         "offerings-fail-banned-word",
         "links-fail-url",
     ]
-    assert all(by_id[i]["expect"] == "warning" for i in warn_cases)
-    assert all(by_id[i]["expect"] == "failed" for i in fail_cases)
+    assert all(by_id[i]["expect"] == "warning" for i in warn_cases + demoted_cases)
+    assert by_id["sections-fail-footer-changed"]["expect"] == "failed"
 
 
 def test_a_failure_outranks_a_warning_in_one_check() -> None:
-    """A subject over 60 characters plus a short body is one Fail that also lists the warning."""
+    """A subject over 60 characters plus a short body is one Warning listing both findings."""
     short = make_email(
         subject=" ".join(["a"] * 31), ai_sections={"opening": "Hi.", "relevance": "Short."}
     )
 
     outcome = validators.check_length_limits(short, structure_spec(1))
 
-    assert outcome.status == CheckStatus.FAILED
+    assert outcome.status == CheckStatus.WARNING
     assert "61 characters" in outcome.message and "at least 80" in outcome.message
 
 

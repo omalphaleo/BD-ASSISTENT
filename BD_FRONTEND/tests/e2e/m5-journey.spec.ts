@@ -162,8 +162,13 @@ test.describe("M5 demo journey", () => {
       await skipWeekend(adminPage);
       await repPage.goto(`/campaigns/${campaignId}`);
       await repPage.getByRole("button", { name: "Start sending" }).click();
-      await expect(repPage.getByRole("alertdialog", { name: "Confirm start" })).toBeVisible();
-      await repPage.getByRole("button", { name: "Yes, start sending" }).click();
+      await expect(repPage.getByRole("region", { name: "Launch campaign" })).toBeVisible();
+      // "Start now" is offered inside the sending window; outside it the first slot is picked.
+      await expect(repPage.getByRole("radio").first()).toBeVisible();
+      if ((await repPage.getByRole("radio", { name: "Start now" }).count()) === 0) {
+        await repPage.getByRole("radio").first().click();
+      }
+      await repPage.getByRole("button", { name: "Start Sending Campaign" }).click();
       await expect(repPage.getByText(`Sending started: ${LEAD_COUNT} leads sending`)).toBeVisible();
       await expect(repPage.getByRole("heading", { name: "Completion estimate" })).toBeVisible();
 

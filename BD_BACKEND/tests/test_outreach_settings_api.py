@@ -31,6 +31,7 @@ VALUES = {
     "cooling_off_days": 90,
     "window_start": "09:00",
     "window_end": "17:00",
+    "sequence_day_gaps": "0,3,7",
 }
 SECRET_ADDRESS = "secret.person@example.com"
 
