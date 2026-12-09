@@ -9,7 +9,7 @@
 import styles from "@/components/search/search.module.css";
 import type { Badge, LeadStatusFlagType } from "@/lib/api/types.gen";
 import { FLAG_LABELS } from "@/lib/search/filters";
-import { BADGE_LABELS, EMPTY_CELL } from "@/lib/search/format";
+import { BADGE_LABELS, BADGE_TITLES, EMPTY_CELL } from "@/lib/search/format";
 
 /** Extra colour class per badge (how serious it is for outreach); a neutral badge adds none. */
 const BADGE_TONE: Record<Badge, string> = {
@@ -34,7 +34,11 @@ export default function BadgeList({
         </span>
       ))}
       {badges.map((badge) => (
-        <span className={`${styles.badge} ${BADGE_TONE[badge]}`} key={badge}>
+        <span
+          className={`${styles.badge} ${BADGE_TONE[badge]}`}
+          key={badge}
+          title={BADGE_TITLES[badge]}
+        >
           {BADGE_LABELS[badge]}
         </span>
       ))}

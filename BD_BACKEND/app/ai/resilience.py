@@ -10,12 +10,16 @@ per worker process by design (approved M4-A4 decision 1): no shared storage, no 
 drafting uses it; NL search and embeddings keep their own behaviour.
 """
 
+import logging
+import math
 import threading
 import time
 from collections.abc import Callable
 from enum import StrEnum
 
 from app.ai.adapter import AiInvalidOutputError, AiUnavailableError
+
+logger = logging.getLogger(__name__)
 
 # Approved M4-A4 proposals; tune after the live-key run. The cap is read from the
 # `ai.draft_max_concurrency` setting by the engine, with this as the default.
@@ -67,6 +71,12 @@ class CircuitBreaker:
         assert self._opened_at is not None
         return self._clock() - self._opened_at >= self._cooldown_seconds
 
+    def _seconds_until_probe(self) -> int:
+        """Whole seconds until a probe call is allowed, at least 1 (lock held by caller)."""
+        assert self._opened_at is not None
+        remaining = self._cooldown_seconds - (self._clock() - self._opened_at)
+        return max(1, math.ceil(remaining))
+
     def before_call(self) -> None:
         """Let a call through, or refuse it while the breaker is open.
 
@@ -74,18 +84,27 @@ class CircuitBreaker:
         until the probe reports back.
 
         Raises:
-            AiUnavailableError: the breaker is open, or a probe call is already running.
+            AiUnavailableError: the breaker is open, or a probe call is already running. The
+                message says how many seconds to wait, so a manual retry that sent nothing to the
+                provider can be explained.
         """
         with self._lock:
             if self._opened_at is None:
                 return
             if self._probe_in_flight or not self._cooled_down():
-                raise AiUnavailableError("AI drafting is paused after repeated failures")
+                retry_after = self._seconds_until_probe()
+                logger.warning("ai_breaker_rejected_call retry_after_seconds=%d", retry_after)
+                raise AiUnavailableError(
+                    f"AI circuit breaker open: retry after {retry_after} seconds"
+                )
             self._probe_in_flight = True
+            logger.info("ai_breaker_probe_started")
 
     def record_success(self) -> None:
         """The provider answered: close the breaker and forget earlier failures."""
         with self._lock:
+            if self._opened_at is not None:
+                logger.info("ai_breaker_closed")
             self._consecutive_failures = 0
             self._opened_at = None
             self._probe_in_flight = False
@@ -98,6 +117,11 @@ class CircuitBreaker:
             self._probe_in_flight = False
             if was_probe or self._consecutive_failures >= self._failure_threshold:
                 self._opened_at = self._clock()
+                logger.warning(
+                    "ai_breaker_opened consecutive_failures=%d cooldown_seconds=%d",
+                    self._consecutive_failures,
+                    self._cooldown_seconds,
+                )
 
 
 class DraftCallGuard:

@@ -24,6 +24,7 @@ from app.compliance.contracts import (
 from app.compliance.models import OptOut
 from app.core.clock import now as clock_now
 from app.leads.engagement import read_cooling_off_days
+from app.leads.matching import NAME_AND_COMPANY_DOMAIN_REASON
 from app.leads.models import (
     DuplicateCandidate,
     DuplicateStatus,
@@ -52,7 +53,8 @@ class PersonFacts:
         emails: All the person's addresses.
         opted_out_addresses: The person's normalized addresses with an active opt-out.
         flags: Status flags currently set on the person.
-        has_open_duplicate: True when an open duplicate pair involves the person.
+        has_open_duplicate: True when an open, blocking duplicate pair involves the person
+            (a name-plus-company pair does not block, T-354).
         recent_outbound_count: Outbound emails inside the contact-limit window.
     """
 
@@ -131,9 +133,15 @@ def _blocking_flag_sql(ctx: EligibilityContext) -> ColumnElement[bool]:
 
 
 def _possible_duplicate_sql(ctx: EligibilityContext) -> ColumnElement[bool]:
-    """An open duplicate pair involves the person, on either side."""
+    """An open duplicate pair that blocks contact involves the person, on either side.
+
+    A pair raised by the name-plus-company rule does not block (T-354): both records may be
+    contacted, they count as one person for the company cap, and the pair resolves itself if one
+    address bounces. Any other reason still blocks until a manager decides (D-092).
+    """
     return exists().where(
         DuplicateCandidate.status == DuplicateStatus.OPEN,
+        DuplicateCandidate.reason != NAME_AND_COMPANY_DOMAIN_REASON,
         or_(
             DuplicateCandidate.person_a_id == Person.id,
             DuplicateCandidate.person_b_id == Person.id,
@@ -299,6 +307,8 @@ def load_facts(db: Session, person: Person, ctx: EligibilityContext) -> PersonFa
             select(DuplicateCandidate.id)
             .where(
                 DuplicateCandidate.status == DuplicateStatus.OPEN,
+                # Twin of _possible_duplicate_sql: name-plus-company pairs do not block (T-354).
+                DuplicateCandidate.reason != NAME_AND_COMPANY_DOMAIN_REASON,
                 or_(
                     DuplicateCandidate.person_a_id == person.id,
                     DuplicateCandidate.person_b_id == person.id,

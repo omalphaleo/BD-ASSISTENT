@@ -15,7 +15,8 @@ Rules (M5-A5 plan, decisions 3 to 7):
   messages never went out, so they do not count.
 - A "day" for the daily and company caps is the calendar day in `sending.default_timezone`; the
   hourly cap is a rolling 60 minutes. The company cap counts distinct people across every mailbox
-  and campaign, and a person already counted that day passes.
+  and campaign, and a person already counted that day passes. Records with the same name at the
+  same company count as one person (T-354), so two work emails of one person use one slot.
 - The contact limit is not re-implemented: it is the CONTACT_LIMIT reason of `check_eligibility`
   with the admin's limit. Every other eligibility reason (opt-out, reply, cooling-off, ...) is
   ignored here and decided by the send-time recheck in A7.
@@ -33,6 +34,7 @@ from sqlalchemy.orm import Session
 
 from app.compliance.contracts import EligibilityContext, EligibilityReason
 from app.compliance.eligibility import check_eligibility
+from app.leads.matching import person_identity_key
 from app.leads.models import Person, Touch, TouchChannel, TouchDirection
 from app.outreach.calendar import (
     add_business_days,
@@ -185,10 +187,13 @@ def _company_cap_verdict(
     if person.company_id is None:
         return ALLOWED
     day_start, day_end = _day_bounds(current, default_zone)
-    contacted_today: set[uuid.UUID] = set(
-        db.scalars(
-            select(OutreachMessage.person_id)
-            .join(Person, Person.id == OutreachMessage.person_id)
+    # Same name at the same company counts as one person, even with two work emails (T-354), so
+    # the cap is counted on identity keys and not on person ids.
+    contacted_today: set[str] = {
+        person_identity_key(first_name, last_name, person_id)
+        for person_id, first_name, last_name in db.execute(
+            select(Person.id, Person.first_name, Person.last_name)
+            .join(OutreachMessage, OutreachMessage.person_id == Person.id)
             .where(
                 Person.company_id == person.company_id,
                 OutreachMessage.status.in_(COUNTED_STATUSES),
@@ -198,8 +203,9 @@ def _company_cap_verdict(
             )
             .distinct()
         )
-    )
-    if person.id in contacted_today or len(contacted_today) < limits.company_daily_cap:
+    }
+    own_key = person_identity_key(person.first_name, person.last_name, person.id)
+    if own_key in contacted_today or len(contacted_today) < limits.company_daily_cap:
         return ALLOWED
     return LimitVerdict(DeferReason.COMPANY_CAP, next_send_slot(day_end, zone, *window))
 
