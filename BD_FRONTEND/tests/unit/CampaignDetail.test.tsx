@@ -1,8 +1,8 @@
 /**
  * Component tests for the campaign detail screen (task M4-B2).
  *
- * Needed so the summary, the per-lead status table, the rep's whole-campaign "Request approval for all"
- * button, the scope-aware request wording and the admin's "Approve all" (T-224, T-243), Submit and Retry, the refusal messages and the
+ * Needed so the summary, the per-lead status table, the rep's whole-campaign "Request approval for full campaign"
+ * button (header action row, no count), the scope-aware request wording and the admin's "Approve all" (T-224, T-243), Submit and Retry, the refusal messages and the
  * automatic refresh while drafting cannot regress unnoticed. The generated API client is
  * faked, so no request is sent; the refresh interval is shortened so the test stays fast. Every
  * row below is synthetic.
@@ -127,20 +127,42 @@ describe("CampaignDetail", () => {
     };
   }
 
-  it("rep: the Leads heading has Request approval for all (N), which calls the whole-campaign endpoint once", async () => {
+  it("rep: Request approval for full campaign sits beside Review the drafts, has no count, and calls the whole-campaign endpoint once", async () => {
     mocks.get.mockResolvedValue({ data: { ...campaign, status: "awaiting_review" } });
     mocks.leads.mockResolvedValue({ data: approvalPage("not_requested") });
     mocks.requestAll.mockResolvedValue({ data: { changed_count: 2 } });
     const user = userEvent.setup();
     render(<CampaignDetail campaignId="c1" />);
 
-    // There is no per-lead button in the table any more; the one button sits above it.
-    const button = await screen.findByRole("button", { name: "Request approval for all (2)" });
+    // There is no per-lead button in the table; the one button is in the top action row (T-249).
+    const button = await screen.findByRole("button", { name: "Request approval for full campaign" });
+    expect(screen.queryByRole("button", { name: /Request approval for all/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Request Approval" })).toBeNull();
+    expect(button.textContent).not.toMatch(/\d/);
+    const review = screen.getByRole("link", { name: "Review the drafts" });
+    expect(button.parentElement).toBe(review.parentElement);
+    expect(button.parentElement).toHaveClass("campaign-header-actions");
+    expect(review.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(button).toHaveClass("button");
+    expect(button).not.toHaveClass("button-secondary");
     await user.click(button);
 
     expect(mocks.requestAll).toHaveBeenCalledWith({ path: { campaign_id: "c1" } });
     expect(mocks.requestAll).toHaveBeenCalledTimes(1);
+  });
+
+  it("rep: after the whole-campaign request the header shows a disabled Approval requested and no request button", async () => {
+    mocks.get.mockResolvedValue({
+      data: { ...campaign, status: "waiting_for_approval", waiting_campaign_count: 2 },
+    });
+    mocks.leads.mockResolvedValue({ data: approvalPage("requested") });
+    render(<CampaignDetail campaignId="c1" />);
+
+    const pending = await screen.findByRole("button", { name: "Approval requested" });
+
+    expect(pending).toBeDisabled();
+    expect(pending.parentElement).toHaveClass("campaign-header-actions");
+    expect(screen.queryByRole("button", { name: "Request approval for full campaign" })).toBeNull();
   });
 
   it("rep: a waiting lead shows Waiting for Approval and no Request Approval button; the other lead is unaffected", async () => {

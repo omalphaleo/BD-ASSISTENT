@@ -5636,3 +5636,81 @@ Status: Completed
 Summary: Updated the stale tests only (no app code). CampaignDetail.test.tsx: rep whole-campaign "Request approval for all (N)" test, waiting/rejected rep rows, admin scope wording plus Approve all placement (and a hidden-when-zero test), colspan 5, mocks for the two campaign endpoints. test_campaign_approval_flow.py: request-approval removed from the gone-routes list and the docstring fixed. Not run.
 
 Status update: Completed (2026-12-09)
+
+## T-246: Leads status tabs replace the Lead status panel (2026-12-09)
+
+Prompt: UI changes only. Do not run tests, docker or alembic. No git writes. Do not edit *.gen.ts or openapi.json. No backend changes: keep the existing lead_status filter parameter and its rules exactly as they are. Leads tab: (1) remove the LeadStatusPanel and the "Lead status: ..." chip; (2) add Settings-style tabs All / Eligible / Not Eligible / Running Campaign above the title, same lead_status behaviour; (3) heading follows the tab (Leads / Eligible leads / Not eligible leads / Leads in running campaigns); (4) active tab highlighted, back to page 1, other filters kept, All leads / Assigned switch keeps working; (5) tab kept in the address (?status=); (6) Clear all and saved segments work with the tab; (7) update tests/unit/search-lead-status.test.tsx, delete the panel tests, delete LeadStatusPanel.tsx if unused; (8) update USERPROMPT.md, filedescription.md, FILE_STRUCTURE.md. Report files changed, deleted, and doubts.
+
+Status: Completed
+
+Summary: Added LeadStatusTabs and wired it into SearchScreen (heading, ?status= address, restore on load); removed the panel, its file and the chip; rewrote search-lead-status.test.tsx. Tests not run.
+
+Status update: Completed (2026-12-09)
+
+## T-247: Request special approval with an optional note (frontend, migration 0034, backend, tests) (2026-12-09)
+
+Prompt: Feature: request special approval with an optional note. Do not run tests, docker or alembic. No git writes. Do not edit *.gen.ts or openapi.json by hand. Do not change permissions or eligibility rules. REP lead review (SequenceReview.tsx): rename "Special approval from admin" to "Request special approval" (still only when Ready); clicking opens a panel below the buttons with "Note for the admin (optional)" textbox, counter (max 500), "Send to admin" and "Close"; send calls the existing per-lead request path with the trimmed note (empty sends none); after sending the lead shows "Special approval requested" and the note read-only. Buttons: left only "Request special approval"; "Cancel" moves right before "Go to campaign leads". ADMIN: show the open request's note above Approve and Reject under "Note from the rep". BACKEND: migration 0034 (down 0033; check the real head first) adds nullable approval_request_note to email_sequences with CHECK length <= 500, working downgrade; model mirrored; existing per-lead request endpoint accepts optional "note" (trimmed, max 500, empty stored as null); approve, reject, cancel clear it; return approval_request_note in the responses the review screens use; never write the note into the audit log. Tests for migration, endpoint, limit, clearing; frontend test for panel and layout (written, not run). Update USERPROMPT.md, filedescription.md, FILE_STRUCTURE.md, database.md. Report files, migration number, field names, doubts.
+
+Status: Completed
+
+Summary: Migration 0034 plus model, request body `note`, response field `approval_request_note`, clearing on approve, send back, cancel and edit (never audited); SequenceReview panel, button layout and admin note; backend and frontend tests written, not run. Generated client must be regenerated.
+
+Status update: Completed (2026-12-09)
+
+## T-248: Sequence progress in the Active Campaign column of the Leads table (2026-12-09)
+
+Prompt: Change: show sequence progress in the "Active Campaign" column of the Leads table (admin and rep). Do not run tests, docker or alembic. No git writes. Do not edit *.gen.ts or openapi.json by hand. Do not change permissions or eligibility rules. For a lead in a campaign: keep the campaign-name chip but replace "Ends <date>" with progress: "First email sent", "Follow-up k of N sent", "Sequence complete" (N = follow-ups in that campaign's sequence), "Not started" (existing wording if any). Show the "Cooling period · until <date>" chip only when the sequence is complete. Keep the campaign end date as a tooltip. Do not touch the Status column or eligibility logic. DATA: first read how sent steps are stored and what the search response already returns for the active campaign; report before changing anything backend; frontend-only if enough, else a read-only field (e.g. sequence_steps_sent, sequence_steps_total), no migration, no filter or visibility change. Add a frontend test for the four states (written, not run). Update USERPROMPT.md, filedescription.md, FILE_STRUCTURE.md. Report files, field names, doubts.
+
+Status: Completed
+
+Summary: Read-only investigation, no files changed except this log. The search response has no per-lead send progress; sends are stored as outbound `touches` rows (one per sent email, with campaign_id) and in `outreach_messages`. Proposed two read-only fields on SearchRow; waiting for approval before any backend change, as asked.
+
+Status update: Needs input (2026-12-09)
+
+Follow-up (T-248, 2026-12-09): Approved: add active_campaign_steps_sent and active_campaign_steps_total (total = 3, frontend derives N = total - 1) to SearchRow and SearchRowResponse, plus active_campaign_sequence_finished (true when nothing is pending or scheduled). Counts inside _load_active_campaigns in one query for the page. Labels: 0 sent "Not started", 1 "First email sent", 2 "Follow-up 1 of 2 sent", 3 "Sequence complete" plus cooling chip, finished early "Sequence ended early" (cooling chip only if in_cooling_period), otherwise no cooling chip; end date in the tooltip. Backend and frontend tests written, not run. Update docs and set T-248 done.
+
+Summary: Added the three read-only fields (single grouped query), the new chip labels, tooltip and cooling-chip rule, and both tests. The client must be regenerated.
+
+Status: Completed
+
+Status update: Completed (2026-12-09)
+
+## T-249: Rep campaign page: "Request approval for full campaign" moves beside "Review the drafts" (2026-12-09)
+
+Prompt: UI change only, rep login, campaign detail page (CampaignDetail.tsx). Do not run tests, docker or alembic. No git writes. Do not edit *.gen.ts or openapi.json. Do not change permissions, endpoints or the approval flow. (1) Rename "Request approval for all (N)" to "Request approval for full campaign", no number in the label; keep the disabled "Approval requested" state as today. (2) Move it out of the Leads card into the top action row beside "Review the drafts", same size and styling, primary (teal). (3) Same visibility, disabled rules and click behaviour; count only internal; buttons wrap on narrow screens. (4) Remove the old button from the Leads card; leave the card header and table untouched. (5) Update the frontend tests; write, do not run. Update USERPROMPT.md and filedescription.md. Report files and doubts.
+
+Status: Completed
+
+Summary: Renamed the rep's whole-campaign button to "Request approval for full campaign" (no count), moved it and the disabled "Approval requested" state into the header action row beside "Review the drafts", removed the old block above the Leads table, and updated the CampaignDetail tests (written, not run).
+
+Status update: Completed (2026-12-09)
+
+## T-250: Campaign detail Leads card: client-side search box (2026-12-09)
+
+Prompt: UI change only, campaign detail page, Leads card (CampaignDetail.tsx), admin and rep. Do not run tests, docker or alembic. No git writes. No backend/API change, no permission change. (1) Add a search box beside the paperclip in the Leads card header (order: lead count, search box, paperclip, "All sequences" filter). (2) Search icon, placeholder "Search name, title or company", same input styling, clear (x) button when it has text. (3) Browser-side case-insensitive contains match on name, title, company; ignore extra spaces; any field matches. (4) Combines with the sequence filter (both must match), filters as you type. (5) Lead count follows the filter ("1 of 2 leads"). (6) No match: one table row "No leads match your search", header kept. (7) Table rows, pills, Open and approval buttons unchanged; approval actions still act on the whole campaign. (8) Frontend test (name, title, company, combined with sequence filter, no match, clear), written not run. Update USERPROMPT.md and filedescription.md.
+
+Status: Completed
+
+Summary: Added a browser-side search box (name, title, company) beside the paperclip in the Leads card, combined with the sequence filter, with "N of total leads" count, a "No leads match your search" row and a clear button; approval actions still use the whole campaign. Test written, not run.
+
+Status update: Completed (2026-12-09)
+
+## T-251: Admin reject panel: rename "Send back" to "Submit" (2026-12-09)
+
+Prompt: UI text change only, admin login, lead review screen (SequenceReview.tsx), the Reject panel ("What should the rep change?"). Do not run tests, docker or alembic. No git writes. Do not edit *.gen.ts or openapi.json. No permission, endpoint or approval-flow change. (1) Rename the button "Send back" to "Submit"; keep its disabled state, position, styling and Cancel. (2) Same behaviour. (3) Search the app for other places showing "Send back" for this same action (loading label, aria-label, title) and rename them ("Submitting..." for a loading label); list any found and left alone. (4) Update the frontend tests that look for "Send back" (written, not run). Update USERPROMPT.md. Report files and doubts.
+
+Status: Completed
+
+Summary: Renamed the Reject panel button "Send back" to "Submit" in SequenceReview.tsx and updated the one test that looked for it. No loading label, aria-label or title used the old wording. Left alone: the success notice "Sent back to the rep with your feedback." and docs/comments that say "send back". Not run.
+
+Status update: Completed (2026-12-09)
+
+## T-252: Fix react-hooks/set-state-in-effect in SearchScreen (status tab from the URL) (2026-12-09)
+
+Prompt: Fix one lint error, no behaviour change. Do not run tests, docker or alembic. No git writes. Do not edit *.gen.ts or openapi.json. SearchScreen.tsx line ~154, rule react-hooks/set-state-in-effect: the useEffect reading the status tab from the URL calls setDraft and setApplied synchronously. Make the initial lead status from the URL part of the initial state (lazy useState or useSearchParams with Suspense). Same behaviour, no hydration mismatch, do not disable the rule. Check search-lead-status.test.tsx and search-sequence-progress.test.tsx still match; update if needed (write, do not run). Update USERPROMPT.md. Report files and approach.
+
+Status: Completed
+
+Summary: Removed the effect; the status tab is now read with useSearchParams in lazy useState initializers (startingFilters), and the Leads page wraps SearchScreen in a Suspense boundary. The five search tests that mock next/navigation gained useSearchParams. Not run.
+
+Status update: Completed (2026-12-09)

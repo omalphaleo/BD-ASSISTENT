@@ -3892,7 +3892,29 @@ button.tab {
 }
 
 .review-back-link {
-  margin: 0 0 0 auto;
+  margin: 0;
+}
+
+/* Cancel and "Go to campaign leads" sit together on the right of the bar (T-247). */
+.review-action-right {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-left: auto;
+}
+
+.approval-request-box,
+.approval-request-note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.approval-request-note p,
+.approval-request-box p {
+  margin: 0;
+  white-space: pre-wrap;
 }
 
 /* New campaign, step 1 (T-272): one even gap between the name, the leads, the date and the button. */
@@ -4045,8 +4067,58 @@ button.tab {
 /* Lead count and "Approve all ready" button, vertically centred on one line. */
 .campaign-card-head-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
+}
+
+/* Search box of the Leads card (T-250): icon on the left, clear button on the right. */
+.campaign-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.campaign-search svg {
+  position: absolute;
+  left: 10px;
+  width: 16px;
+  height: 16px;
+  color: var(--text-secondary);
+  pointer-events: none;
+}
+
+.campaign-card-head-actions .campaign-search input {
+  box-sizing: border-box;
+  width: 16rem;
+  height: var(--control-height);
+  min-height: var(--control-height);
+  padding-top: 0;
+  padding-bottom: 0;
+  padding-left: 32px;
+  padding-right: 30px;
+}
+
+.campaign-search-clear:hover {
+  color: var(--text-primary);
+}
+
+.campaign-search-clear {
+  position: absolute;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--text-secondary);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
 }
 
 /* Status filter and the approve button share one width and height so they line up as a pair. The width

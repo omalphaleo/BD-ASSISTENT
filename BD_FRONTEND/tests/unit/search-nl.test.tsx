@@ -15,7 +15,11 @@ import NlSearchBox from "@/components/search/NlSearchBox";
 import SearchScreen from "@/components/search/SearchScreen";
 
 // SearchScreen's "Add to campaign" uses the router; these tests never click it.
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+// The screen reads the status tab from the address; these tests open /leads with none.
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock("@/lib/auth-context", () => ({ useCurrentUser: () => ({ role: "rep" }) }));
 import {
   MAX_NL_QUERY_LENGTH,

@@ -35,7 +35,10 @@ const {
 }));
 
 // "Add to campaign" opens the wizard through the router.
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: pushMock }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: pushMock }),
+  useSearchParams: () => new URLSearchParams(), // no ?status= in these tests
+}));
 // Only a rep sees "Add to campaign"; the role is switchable for the tests below.
 const auth = vi.hoisted(() => ({ role: "rep" }));
 vi.mock("@/lib/auth-context", () => ({ useCurrentUser: () => ({ role: auth.role }) }));

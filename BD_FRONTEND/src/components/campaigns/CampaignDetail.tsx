@@ -36,6 +36,7 @@ import {
   describeApprovalFailure,
   describeCampaignFailure,
   hasUnfinishedLead,
+  filterLeadsBySearch,
   filterLeadsByStatus,
   LEAD_PAGE_SIZE,
   LEAD_STATUS_FILTERS,
@@ -74,6 +75,8 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState(false);
   const [statusFilter, setStatusFilter] = useState<LeadStatusFilter>("all");
+  // Typed text of the Leads card search box (T-250); only narrows the rows shown in the table.
+  const [search, setSearch] = useState("");
   // Whether the attachments panel is open; the paperclip button in the Leads card header toggles it.
   const [showAttachments, setShowAttachments] = useState(false);
   const op = useCampaignOperation({ campaignId, onChanged: reload });
@@ -169,7 +172,10 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
   }
 
   const items = leads?.items ?? [];
-  const visibleItems = filterLeadsByStatus(items, statusFilter);
+  // Both filters must match. Display only: approval actions below use `items`, the whole campaign.
+  const visibleItems = filterLeadsBySearch(filterLeadsByStatus(items, statusFilter), search);
+  const searching = search.trim() !== "";
+  const filtering = searching || statusFilter !== "all";
   const total = leads?.total ?? 0;
   const unfinished = hasUnfinishedLead(items);
   const showPanel = PANEL_STATUSES.includes(campaign.status);
@@ -249,6 +255,23 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
               <Link className="button" href={`/review?campaign=${campaign.id}`}>
                 Review the drafts
               </Link>
+            )}
+            {/* Rep's whole-campaign request, beside "Review the drafts" (T-249). The count only decides
+                whether to show it; it is never in the label. */}
+            {campaignRequestPending && (
+              <button className="button" type="button" disabled>
+                Approval requested
+              </button>
+            )}
+            {!campaignRequestPending && requestableCount > 0 && (
+              <button
+                className="button"
+                type="button"
+                disabled={actionsBusy}
+                onClick={() => void requestApprovalForAll()}
+              >
+                Request approval for full campaign
+              </button>
             )}
             {showPanel && isRep && campaign.status === "approved" && !op.confirming && (
               <button
@@ -382,8 +405,42 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
           <h2 className="campaign-card-title">Leads</h2>
           <div className="campaign-card-head-actions">
             <span className="campaign-card-meta">
-              {total} lead{total === 1 ? "" : "s"}
+              {filtering ? `${visibleItems.length} of ${total}` : total} lead
+              {total === 1 ? "" : "s"}
             </span>
+            {/* Narrows the rows already loaded; typing filters at once (T-250). */}
+            <div className="campaign-search">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="11" cy="11" r="7" />
+                <path d="m21 21-4.3-4.3" />
+              </svg>
+              <input
+                type="text"
+                aria-label="Search leads"
+                placeholder="Search name, title or company"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+              {search !== "" && (
+                <button
+                  className="campaign-search-clear"
+                  type="button"
+                  aria-label="Clear search"
+                  title="Clear search"
+                  onClick={() => setSearch("")}
+                >
+                  ×
+                </button>
+              )}
+            </div>
             {/* Admins and reps attach files here; managers only see the list (T-218). */}
             <button
               className="icon-button"
@@ -420,26 +477,6 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
           </div>
         </div>
 
-        {campaignRequestPending && (
-          <div className="row-actions">
-            <button className="button" type="button" disabled>
-              Approval requested
-            </button>
-          </div>
-        )}
-        {!campaignRequestPending && requestableCount > 0 && (
-          <div className="row-actions">
-            <button
-              className="button"
-              type="button"
-              disabled={actionsBusy}
-              onClick={() => void requestApprovalForAll()}
-            >
-              Request approval for all ({requestableCount})
-            </button>
-          </div>
-        )}
-
         {items.length === 0 && (
           <p className="campaign-empty-note">No leads in this campaign.</p>
         )}
@@ -464,7 +501,9 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
                       className="campaign-empty-note campaign-empty-cell"
                       colSpan={5}
                     >
-                      No leads with this status on this page.
+                      {searching
+                        ? "No leads match your search"
+                        : "No leads with this status on this page."}
                     </td>
                   </tr>
                 )}

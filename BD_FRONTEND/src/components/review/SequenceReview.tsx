@@ -40,6 +40,8 @@ import { useSequence } from "@/lib/review/use-review";
 
 /** The longest feedback the server accepts when an admin rejects a lead. */
 const MAX_FEEDBACK_CHARS = 1000;
+/** The longest note the server accepts on a special-approval request (T-247). */
+const MAX_APPROVAL_NOTE_CHARS = 500;
 
 type Answer = Readonly<{
   data?: SequenceDetail;
@@ -64,6 +66,10 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
   // The admin's reject box (T-224): open flag and the feedback text.
   const [rejecting, setRejecting] = useState(false);
   const [feedback, setFeedback] = useState("");
+  // The rep's special-approval panel (T-247): open flag, note text, and whether this visit sent one.
+  const [requesting, setRequesting] = useState(false);
+  const [requestNote, setRequestNote] = useState("");
+  const [requestSent, setRequestSent] = useState(false);
   const [chatsByStep, setChatsByStep] = useState<Record<number, EmailChatState>>({});
 
   function updateStepChat(
@@ -304,6 +310,12 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
         </div>
       </section>
 
+      {adminDecides && summary.approval_state === "requested" && summary.approval_request_note && (
+        <div className="card approval-request-note">
+          <strong>Note from the rep</strong>
+          <p>{summary.approval_request_note}</p>
+        </div>
+      )}
       {adminDecides && (
         <div className="row-actions review-sequence-actions">
           <button
@@ -358,7 +370,7 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
                 }
               }}
             >
-              Send back
+              Submit
             </button>
             <button
               className="button button-secondary"
@@ -371,40 +383,21 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
         </div>
       )}
 
-      {/* One bar: the rep's cancel and undo on the left, the way back to the campaign on the right. */}
+      {/* One bar: the rep's special-approval request and undo on the left; Cancel and the way back
+          to the campaign on the right (T-247). */}
       <div className="review-action-bar">
         {isRep && (
           <div className="row-actions review-sequence-actions">
-            {open && (
-              <button
-                className="button button-secondary"
-                type="button"
-                disabled={busy}
-                onClick={() =>
-                  void act(
-                    () => rejectSequenceSequencesSequenceIdRejectPost({ path }),
-                    "Cancelled.",
-                  )
-                }
-              >
-                Cancel
-              </button>
-            )}
-            {/* Sends this one lead to the admin with the existing per-lead request (T-234). */}
+            {/* Opens the note panel below; nothing is sent until "Send to admin" (T-247). */}
             {summary.status === "ready" && (
               <button
                 className="button"
                 type="button"
                 disabled={busy}
-                onClick={() =>
-                  void act(
-                    () =>
-                      requestApprovalCampaignsSequencesSequenceIdRequestApprovalPost({ path }),
-                    "Approval requested. The admin has been notified.",
-                  )
-                }
+                aria-expanded={requesting}
+                onClick={() => setRequesting(true)}
               >
-                Special approval from admin
+                Request special approval
               </button>
             )}
             {summary.status === "waiting_for_approval" && (
@@ -431,14 +424,93 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
           </div>
         )}
 
-        {/* Goes to the campaign page, where every lead of the campaign can be opened (T-272). */}
-        <Link
-          className="button button-secondary review-back-link"
-          href={`/campaigns/${summary.campaign_id}`}
-        >
-          Go to campaign leads
-        </Link>
+        <div className="review-action-right">
+          {isRep && open && (
+            <button
+              className="button button-secondary"
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                void act(
+                  () => rejectSequenceSequencesSequenceIdRejectPost({ path }),
+                  "Cancelled.",
+                )
+              }
+            >
+              Cancel
+            </button>
+          )}
+          {/* Goes to the campaign page, where every lead of the campaign can be opened (T-272). */}
+          <Link
+            className="button button-secondary review-back-link"
+            href={`/campaigns/${summary.campaign_id}`}
+          >
+            Go to campaign leads
+          </Link>
+        </div>
       </div>
+
+      {isRep && summary.status === "ready" && requesting && (
+        <div className="card approval-request-box">
+          <label htmlFor="approval-request-note">Note for the admin (optional)</label>
+          <textarea
+            id="approval-request-note"
+            maxLength={MAX_APPROVAL_NOTE_CHARS}
+            rows={3}
+            value={requestNote}
+            onChange={(event) => setRequestNote(event.target.value)}
+          />
+          <p className="field-hint">
+            {requestNote.length}/{MAX_APPROVAL_NOTE_CHARS}
+          </p>
+          <div className="row-actions">
+            <button
+              className="button"
+              type="button"
+              disabled={busy}
+              onClick={async () => {
+                // An empty note sends none; the server trims and stores a blank note as none too.
+                const note = requestNote.trim();
+                const sent = await act(
+                  () =>
+                    requestApprovalCampaignsSequencesSequenceIdRequestApprovalPost({
+                      path,
+                      body: note ? { note } : undefined,
+                    }),
+                  "Approval requested. The admin has been notified.",
+                );
+                if (sent) {
+                  setRequesting(false);
+                  setRequestSent(true);
+                  setRequestNote("");
+                }
+              }}
+            >
+              Send to admin
+            </button>
+            <button
+              className="button button-secondary"
+              type="button"
+              onClick={() => setRequesting(false)}
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      )}
+      {isRep &&
+        summary.status === "waiting_for_approval" &&
+        (requestSent || summary.approval_request_note) && (
+          <div className="card approval-request-box" role="status">
+            <strong>Special approval requested</strong>
+            {summary.approval_request_note && (
+              <p>
+                <span className="field-hint">Your note: </span>
+                {summary.approval_request_note}
+              </p>
+            )}
+          </div>
+        )}
     </section>
   );
 }

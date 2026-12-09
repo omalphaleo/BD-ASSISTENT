@@ -45,9 +45,6 @@ export const LEAD_STATUS_LABELS: Record<LeadStatus, string> = {
   running_campaign: "Running campaign",
 };
 
-/** The options in display order. */
-export const LEAD_STATUS_OPTIONS: readonly LeadStatus[] = ["eligible", "not_eligible", "running_campaign"];
-
 /** Returns new filters with the lead status set, or cleared with `null` (all leads show again). */
 export function setLeadStatus(filters: FilterSet, status: LeadStatus | null): FilterSet {
   return { ...filters, lead_status: status };
@@ -214,13 +211,6 @@ export function activeChips(filters: FilterSet): FilterChip[] {
   }
   if (filters.show_opted_out) {
     chips.push({ key: "show_opted_out", label: "Showing opted-out", remove: (f) => setShowOptedOut(f, false) });
-  }
-  if (filters.lead_status) {
-    chips.push({
-      key: "lead_status",
-      label: `Lead status: ${LEAD_STATUS_LABELS[filters.lead_status]}`,
-      remove: (f) => setLeadStatus(f, null),
-    });
   }
   return chips;
 }

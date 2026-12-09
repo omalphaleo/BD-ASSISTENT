@@ -96,8 +96,16 @@ export const getSendingDefaultsCampaignsSendingDefaultsGet = <ThrowOnError exten
  *
  * Only that lead's status changes. Lives here because the alert comes from `notifications`,
  * which `campaigns` may not import. The request and the alert are saved in one transaction.
+ * The optional body `note` (max 500 characters) is stored for the admin, not audited (T-247).
  */
-export const requestApprovalCampaignsSequencesSequenceIdRequestApprovalPost = <ThrowOnError extends boolean = false>(options: Options<RequestApprovalCampaignsSequencesSequenceIdRequestApprovalPostData, ThrowOnError>): RequestResult<RequestApprovalCampaignsSequencesSequenceIdRequestApprovalPostResponses, RequestApprovalCampaignsSequencesSequenceIdRequestApprovalPostErrors, ThrowOnError> => (options.client ?? client).post<RequestApprovalCampaignsSequencesSequenceIdRequestApprovalPostResponses, RequestApprovalCampaignsSequencesSequenceIdRequestApprovalPostErrors, ThrowOnError>({ url: '/campaigns/sequences/{sequence_id}/request-approval', ...options });
+export const requestApprovalCampaignsSequencesSequenceIdRequestApprovalPost = <ThrowOnError extends boolean = false>(options: Options<RequestApprovalCampaignsSequencesSequenceIdRequestApprovalPostData, ThrowOnError>): RequestResult<RequestApprovalCampaignsSequencesSequenceIdRequestApprovalPostResponses, RequestApprovalCampaignsSequencesSequenceIdRequestApprovalPostErrors, ThrowOnError> => (options.client ?? client).post<RequestApprovalCampaignsSequencesSequenceIdRequestApprovalPostResponses, RequestApprovalCampaignsSequencesSequenceIdRequestApprovalPostErrors, ThrowOnError>({
+    url: '/campaigns/sequences/{sequence_id}/request-approval',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
 
 /**
  * Get Campaign

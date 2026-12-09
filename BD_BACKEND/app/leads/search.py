@@ -71,6 +71,8 @@ from app.leads.search_schemas import (
     SearchResponse,
     SearchRow,
 )
+# Narrow, read-only use of the send queue to show sequence progress (T-248); models only.
+from app.outreach.models import OutreachMessage, OutreachMessageStatus
 
 # Most values one filter-options list returns; a longer list is cut and reported as truncated.
 MAX_FILTER_OPTIONS = 500
@@ -284,6 +286,24 @@ class ActiveCampaign:
     id: UUID
     name: str
     target_date: date
+    # Emails of this campaign already sent to the person, out of `SEQUENCE_STEP_COUNT` (T-248).
+    steps_sent: int = 0
+    # True when no email of the campaign is still waiting to go out although some were queued:
+    # every step was either sent or ended (reply, bounce, opt-out, failure and similar).
+    sequence_finished: bool = False
+
+
+# The sequence is always three emails: first email, follow-up 1, follow-up 2 (D-084).
+SEQUENCE_STEP_COUNT = 3
+# Queue states in which a step may still be sent; every other state is final (sent, failed or
+# cancelled), so a person with none of these left has nothing more coming from the campaign.
+_PENDING_MESSAGE_STATUSES = (
+    OutreachMessageStatus.PLANNED,
+    OutreachMessageStatus.SCHEDULED,
+    OutreachMessageStatus.HELD,
+    OutreachMessageStatus.SENDING,
+    OutreachMessageStatus.DEFERRED,
+)
 
 
 def _load_active_campaigns(db: Session, person_ids: Sequence[UUID]) -> dict[UUID, ActiveCampaign]:
@@ -292,11 +312,34 @@ def _load_active_campaigns(db: Session, person_ids: Sequence[UUID]) -> dict[UUID
     Live means enrolled as an eligible lead in a non-cancelled campaign whose target date has not
     passed, judged on core.clock.now() so the test clock moves it. A campaign without a target
     date is not tracked. With several, the one ending last is shown.
+
+    The same query also counts each person's sent and still-pending queue rows for that campaign
+    (LEFT JOIN plus GROUP BY), so the sequence progress costs no extra query per page (T-248).
+    Read-only: it only reads `outreach_messages`, never writes or filters on it.
     """
     today = clock_now().date()
     rows = db.execute(
-        select(CampaignLead.person_id, Campaign.id, Campaign.name, Campaign.target_completion_date)
+        select(
+            CampaignLead.person_id,
+            Campaign.id,
+            Campaign.name,
+            Campaign.target_completion_date,
+            func.count(OutreachMessage.id)
+            .filter(OutreachMessage.status == OutreachMessageStatus.SENT)
+            .label("sent"),
+            func.count(OutreachMessage.id)
+            .filter(OutreachMessage.status.in_(_PENDING_MESSAGE_STATUSES))
+            .label("pending"),
+            func.count(OutreachMessage.id).label("queued"),
+        )
         .join(Campaign, Campaign.id == CampaignLead.campaign_id)
+        .outerjoin(
+            OutreachMessage,
+            and_(
+                OutreachMessage.campaign_id == CampaignLead.campaign_id,
+                OutreachMessage.person_id == CampaignLead.person_id,
+            ),
+        )
         .where(
             CampaignLead.person_id.in_(person_ids),
             CampaignLead.eligibility_result == EligibilityResult.ELIGIBLE,
@@ -304,12 +347,25 @@ def _load_active_campaigns(db: Session, person_ids: Sequence[UUID]) -> dict[UUID
             Campaign.target_completion_date.is_not(None),
             Campaign.target_completion_date >= today,
         )
+        .group_by(
+            CampaignLead.person_id,
+            Campaign.id,
+            Campaign.name,
+            Campaign.target_completion_date,
+        )
         .order_by(Campaign.target_completion_date, Campaign.name)
     ).all()
     # Ascending order, so the last row written per person is the latest end date.
     return {
-        person_id: ActiveCampaign(campaign_id, name, target_date)
-        for person_id, campaign_id, name, target_date in rows
+        person_id: ActiveCampaign(
+            campaign_id,
+            name,
+            target_date,
+            steps_sent=sent,
+            # Nothing queued yet means "not started", not "finished".
+            sequence_finished=queued > 0 and pending == 0,
+        )
+        for person_id, campaign_id, name, target_date, sent, pending, queued in rows
     }
 
 
@@ -488,6 +544,9 @@ def to_row(person: Person, company: Company | None, facts: PageFacts) -> SearchR
         active_campaign_id=active.id if active else None,
         active_campaign_name=active.name if active else None,
         active_campaign_target_date=active.target_date if active else None,
+        active_campaign_steps_sent=active.steps_sent if active else None,
+        active_campaign_steps_total=SEQUENCE_STEP_COUNT if active else None,
+        active_campaign_sequence_finished=active.sequence_finished if active else None,
         in_cooling_period=cooling_now,
         cooling_until=cooling_until if cooling_now else None,
         ineligible_reasons=facts.reasons.get(person.id, []),
