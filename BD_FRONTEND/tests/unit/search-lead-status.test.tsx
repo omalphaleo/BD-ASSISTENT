@@ -19,7 +19,11 @@ import type { SearchRow } from "@/lib/api/types.gen";
 // Stand-ins created with vi.hoisted so the vi.mock factory below can use them.
 const { searchMock } = vi.hoisted(() => ({ searchMock: vi.fn() }));
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+// The screen reads ?status= through useSearchParams; the fake reads the test's current address.
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock("@/lib/auth-context", () => ({ useCurrentUser: () => ({ role: "rep" }) }));
 // Only the calls the screen makes on load; segments and filter options just need empty answers.
 vi.mock("@/lib/api/sdk.gen", () => ({
@@ -98,6 +102,8 @@ describe("lead status tabs", () => {
       }),
     );
     expect(tab("Not Eligible")).toHaveAttribute("aria-current", "page");
+    // The tab is part of the initial state: no unfiltered search runs first.
+    expect(searchMock.mock.calls[0][0].body.lead_status).toBe("not_eligible");
   });
 
   it("no longer renders the Lead status panel", () => {

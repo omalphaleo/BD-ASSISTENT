@@ -5704,3 +5704,13 @@ Status: Completed
 Summary: Renamed the Reject panel button "Send back" to "Submit" in SequenceReview.tsx and updated the one test that looked for it. No loading label, aria-label or title used the old wording. Left alone: the success notice "Sent back to the rep with your feedback." and docs/comments that say "send back". Not run.
 
 Status update: Completed (2026-12-09)
+
+## T-252: Fix react-hooks/set-state-in-effect in SearchScreen (status tab from the URL) (2026-12-09)
+
+Prompt: Fix one lint error, no behaviour change. Do not run tests, docker or alembic. No git writes. Do not edit *.gen.ts or openapi.json. SearchScreen.tsx line ~154, rule react-hooks/set-state-in-effect: the useEffect reading the status tab from the URL calls setDraft and setApplied synchronously. Make the initial lead status from the URL part of the initial state (lazy useState or useSearchParams with Suspense). Same behaviour, no hydration mismatch, do not disable the rule. Check search-lead-status.test.tsx and search-sequence-progress.test.tsx still match; update if needed (write, do not run). Update USERPROMPT.md. Report files and approach.
+
+Status: Completed
+
+Summary: Removed the effect; the status tab is now read with useSearchParams in lazy useState initializers (startingFilters), and the Leads page wraps SearchScreen in a Suspense boundary. The five search tests that mock next/navigation gained useSearchParams. Not run.
+
+Status update: Completed (2026-12-09)

@@ -15,7 +15,7 @@
  * "Add to campaign" (M4-B2 follow-up) stores selected row IDs in Assigned view so it cannot widen
  * beyond the Rep's current results; the server re-applies eligibility rules there.
  */
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import ActiveFilterChips from "@/components/search/ActiveFilterChips";
@@ -99,6 +99,12 @@ type ConflictDialogState =
       conflicts: readonly ConflictingLead[];
     }>;
 
+/** The filters a fresh page starts with: none, or just the status tab named in the address. */
+function startingFilters(params: Pick<URLSearchParams, "get">): FilterSet {
+  const status = statusFromQuery(params.get(STATUS_QUERY_PARAM));
+  return status ? setLeadStatus(EMPTY_FILTERS, status) : EMPTY_FILTERS;
+}
+
 /** Renders the whole search screen. */
 export default function SearchScreen() {
   const router = useRouter();
@@ -111,8 +117,11 @@ export default function SearchScreen() {
   const [assignedStatus, setAssignedStatus] = useState<AssignedStatusFilter>("all");
   const showingAssigned = role === "rep" && assignedView;
   const options = useFilterOptions();
-  const [draft, setDraft] = useState<FilterSet>(EMPTY_FILTERS);
-  const [applied, setApplied] = useState<FilterSet>(EMPTY_FILTERS);
+  // The tab in the page address (?status=...) is part of the initial state, so the first render
+  // and the first search already use it; the same on the server and the client (no hydration gap).
+  const searchParams = useSearchParams();
+  const [draft, setDraft] = useState<FilterSet>(() => startingFilters(searchParams));
+  const [applied, setApplied] = useState<FilterSet>(() => startingFilters(searchParams));
   // True when any filter is applied; picks the hint under the empty-result message.
   const filtersActive = JSON.stringify(applied) !== JSON.stringify(EMPTY_FILTERS);
   const [sort, setSort] = useState<{ field: SortField; direction: SortDirection }>({
@@ -146,15 +155,6 @@ export default function SearchScreen() {
     offset,
     reloadCount,
   });
-
-  // Restore the tab from the page address once on load (no parameter means "All").
-  useEffect(() => {
-    const status = statusFromQuery(new URLSearchParams(window.location.search).get(STATUS_QUERY_PARAM));
-    if (status) {
-      setDraft((current) => setLeadStatus(current, status));
-      setApplied((current) => setLeadStatus(current, status));
-    }
-  }, []);
 
   useEffect(() => {
     if (!canAssignLeads) return;

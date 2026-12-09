@@ -1497,3 +1497,11 @@ Files edited while resolving the merge; no file was added, moved or deleted by t
 | `BD_FRONTEND/src/components/campaigns/CampaignDetail.tsx` | Search box (icon, placeholder "Search name, title or company", clear x) beside the paperclip; `search` state; the table shows `filterLeadsBySearch(filterLeadsByStatus(items, status), search)`; the count reads "N of total leads" while a search or sequence filter is active; empty result row "No leads match your search" (header kept). Approval actions still use the whole `items`, never the filtered list. | Find a lead quickly in a long campaign. |
 | `BD_FRONTEND/src/app/globals.css` | `.campaign-search`, `.campaign-search-clear`; `.campaign-card-head-actions` may wrap. | Styling. |
 | `BD_FRONTEND/tests/unit/CampaignDetailSearch.test.tsx` (new) | Name, title, company, combined with the sequence filter, no match, clear, approval action unaffected. Written, not run. | Proves the behaviour. |
+
+## T-252: Status tab read as initial state (2026-12-09)
+
+| File | What changed | Why |
+|---|---|---|
+| `BD_FRONTEND/src/components/search/SearchScreen.tsx` | The mount effect that set the tab is removed; `startingFilters(params)` feeds lazy `useState` initializers for `draft` and `applied` from `useSearchParams()`. | Fixes `react-hooks/set-state-in-effect`; the first search already uses the tab. |
+| `BD_FRONTEND/src/app/(app)/leads/page.tsx` | Wraps `SearchScreen` in `<Suspense>`. | `useSearchParams` needs it in Next.js. |
+| `BD_FRONTEND/tests/unit/search-*.test.tsx` (five files) | The `next/navigation` mocks gain `useSearchParams`; `search-lead-status` also asserts the first search already carries the status. Written, not run. | Match the new hook. |
