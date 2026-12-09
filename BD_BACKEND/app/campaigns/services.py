@@ -525,6 +525,7 @@ def list_campaign_leads(
             sequence_status=sequence.status if sequence else None,
             approval_state=approval_state(sequence) if sequence else None,
             approval_feedback=sequence.approval_feedback if sequence else None,
+            approval_request_scope=sequence.approval_request_scope if sequence else None,
             warning_count=(
                 check_counts.get((sequence.id, DraftValidationStatus.WARNING), 0) if sequence else 0
             ),

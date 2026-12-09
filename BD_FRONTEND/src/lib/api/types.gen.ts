@@ -344,6 +344,14 @@ export type AssignedSearchRow = {
      */
     in_cooling_period?: boolean;
     /**
+     * In Running Campaign
+     */
+    in_running_campaign?: boolean;
+    /**
+     * Ineligible Reasons
+     */
+    ineligible_reasons?: Array<EligibilityReason>;
+    /**
      * Last Contacted At
      */
     last_contacted_at: string | null;
@@ -357,6 +365,14 @@ export type AssignedSearchRow = {
      */
     person_id: string;
     primary_email: PrimaryEmail | null;
+    /**
+     * Running Campaign Id
+     */
+    running_campaign_id?: string | null;
+    /**
+     * Running Campaign Name
+     */
+    running_campaign_name?: string | null;
     /**
      * Seniority
      */
@@ -680,6 +696,10 @@ export type CampaignLeadResponse = {
      * Approval Feedback
      */
     approval_feedback?: string | null;
+    /**
+     * Approval Request Scope
+     */
+    approval_request_scope?: string | null;
     /**
      * Approval State
      */
@@ -2242,6 +2262,7 @@ export type FilterSetInput = {
      * Industries
      */
     industries?: Array<string>;
+    lead_status?: LeadStatus | null;
     /**
      * Revenue Max
      */
@@ -2326,6 +2347,7 @@ export type FilterSetOutput = {
      * Industries
      */
     industries?: Array<string>;
+    lead_status?: LeadStatus | null;
     /**
      * Revenue Max
      */
@@ -3073,6 +3095,18 @@ export type LeadSendingRow = {
      */
     title: string | null;
 };
+
+/**
+ * LeadStatus
+ *
+ * The Leads tab "Lead status" choice (T-238). A lead can match more than one value.
+ *
+ * - not_eligible: blocked by at least one eligibility reason (the same SQL as the badges and
+ * the campaign wizard); opted-out leads are included.
+ * - running_campaign: an eligible lead of a campaign whose status is Running (only Running).
+ * - eligible: neither of the above.
+ */
+export type LeadStatus = 'eligible' | 'not_eligible' | 'running_campaign';
 
 /**
  * LeadStatusFlagType
@@ -4811,6 +4845,14 @@ export type SearchRow = {
      */
     in_cooling_period?: boolean;
     /**
+     * In Running Campaign
+     */
+    in_running_campaign?: boolean;
+    /**
+     * Ineligible Reasons
+     */
+    ineligible_reasons?: Array<EligibilityReason>;
+    /**
      * Last Contacted At
      */
     last_contacted_at: string | null;
@@ -4824,6 +4866,14 @@ export type SearchRow = {
      */
     person_id: string;
     primary_email: PrimaryEmail | null;
+    /**
+     * Running Campaign Id
+     */
+    running_campaign_id?: string | null;
+    /**
+     * Running Campaign Name
+     */
+    running_campaign_name?: string | null;
     /**
      * Seniority
      */

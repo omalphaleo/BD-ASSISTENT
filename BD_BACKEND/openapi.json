@@ -541,6 +541,19 @@
             "title": "In Cooling Period",
             "type": "boolean"
           },
+          "in_running_campaign": {
+            "default": false,
+            "title": "In Running Campaign",
+            "type": "boolean"
+          },
+          "ineligible_reasons": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/EligibilityReason"
+            },
+            "title": "Ineligible Reasons",
+            "type": "array"
+          },
           "last_contacted_at": {
             "anyOf": [
               {
@@ -588,6 +601,29 @@
                 "type": "null"
               }
             ]
+          },
+          "running_campaign_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Running Campaign Id"
+          },
+          "running_campaign_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Running Campaign Name"
           },
           "seniority": {
             "anyOf": [
@@ -1135,6 +1171,17 @@
               }
             ],
             "title": "Approval Feedback"
+          },
+          "approval_request_scope": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Request Scope"
           },
           "approval_state": {
             "anyOf": [
@@ -3674,6 +3721,16 @@
             "title": "Industries",
             "type": "array"
           },
+          "lead_status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LeadStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "revenue_max": {
             "anyOf": [
               {
@@ -3847,6 +3904,16 @@
             "maxItems": 50,
             "title": "Industries",
             "type": "array"
+          },
+          "lead_status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LeadStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "revenue_max": {
             "anyOf": [
@@ -5186,6 +5253,16 @@
         ],
         "title": "LeadSendingRow",
         "type": "object"
+      },
+      "LeadStatus": {
+        "description": "The Leads tab \"Lead status\" choice (T-238). A lead can match more than one value.\n\n- not_eligible: blocked by at least one eligibility reason (the same SQL as the badges and\n  the campaign wizard); opted-out leads are included.\n- running_campaign: an eligible lead of a campaign whose status is Running (only Running).\n- eligible: neither of the above.",
+        "enum": [
+          "eligible",
+          "not_eligible",
+          "running_campaign"
+        ],
+        "title": "LeadStatus",
+        "type": "string"
       },
       "LeadStatusFlagType": {
         "description": "Business flags set by BD users (D-022, D-065, D-101).",
@@ -8056,6 +8133,19 @@
             "title": "In Cooling Period",
             "type": "boolean"
           },
+          "in_running_campaign": {
+            "default": false,
+            "title": "In Running Campaign",
+            "type": "boolean"
+          },
+          "ineligible_reasons": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/EligibilityReason"
+            },
+            "title": "Ineligible Reasons",
+            "type": "array"
+          },
           "last_contacted_at": {
             "anyOf": [
               {
@@ -8103,6 +8193,29 @@
                 "type": "null"
               }
             ]
+          },
+          "running_campaign_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Running Campaign Id"
+          },
+          "running_campaign_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Running Campaign Name"
           },
           "seniority": {
             "anyOf": [

@@ -5556,3 +5556,83 @@ Status: Completed
 Summary: CampaignDetail.tsx: Approval column and its row buttons removed; admin Status pill now "Special approval needed" for an open request. Approve and Reject (with feedback) already existed on SequenceReview.tsx and were left unchanged. Tests not run.
 
 Status update: Completed (2026-12-09)
+
+## T-238: Lead status filter on the Leads tab (Eligible, Not eligible, Running campaign) (2026-12-09)
+
+Prompt: Feature: lead status filter on the Leads tab. Rules: no tests/docker/alembic runs, no git writes, no hand edits of *.gen.ts or openapi.json, do NOT change eligibility rules, permissions or the meaning of opt-out and cooling period (reuse exactly), NO migration (STOP and tell me if needed), match styling, no unrelated pages. UI: left sidebar below "Saved segments" add panel "Lead status" with single-choice "Eligible", "Not eligible", "Running campaign" plus a clear option; works in "All leads" and "Assigned" views with filters, search, paging; chip like the existing filter chips; resets paging. Behaviour: 1. Not eligible = exactly the leads the Status column already marks (Cooling off, opted out) plus other reasons the campaign wizard treats as excluded; reuse the same helper; show the reason in the Status column or tooltip. 2. Eligible = not "Not eligible" and not in a running campaign. 3. Running campaign = leads in a campaign with status Running; show campaign name in the "Active Campaign" column. 4. A lead can match more than one filter (cooling + running appears under both; Eligible excludes both). Backend: extend the existing search/list endpoint with one optional parameter built from existing eligibility logic and campaign data; include reason and active campaign in rows if missing; backward compatible; backend tests and a frontend test (not run); permission matrix only if required. Roles: works for every role that can open the Leads tab with existing visibility unchanged; show the campaign name only if the role may see that campaign. CHECK BEFORE BUILDING (answer in report): exclusion reasons the wizard uses and which are in "Not eligible"; which campaign statuses count as Running; what the cooling period means (length, start date); which states the Status column shows, whether each is in "Not eligible", with file and line. Report: files, rule definitions, parameter and field names, generated client functions/types needed, how visibility was checked per role.
+
+Status: Completed
+
+Summary: Added FilterSet.lead_status (eligible, not_eligible, running_campaign) built from the existing eligibility SQL, new SearchRow fields (ineligible_reasons, in_running_campaign, running_campaign_id/name), campaign-name visibility via the actor, a "Lead status" sidebar panel, chip, Status tooltip and Running campaign name in the Active Campaign column, plus backend and frontend tests (written, not run). No migration. openapi.json and generated client must be regenerated.
+
+Status update: Completed (2026-12-09)
+
+## T-239: What is "No usable email"; leads of a running campaign that are cooling off should not be available (2026-12-09)
+
+Prompt: [screenshot of Leads rows with a "No usable email" pill] what is this no usable email? and running campaign cooling off leads should not be available which is running currently like mail sending now, currently first mail going
+
+Status: Needs input
+
+Summary: Explained "No usable email" (eligibility reason: no work-type address that is not marked invalid; the pill is the badge I added in T-238 for a reason that had no badge). The second point is ambiguous (which screen, which result), so I asked which behaviour is wanted before changing anything.
+
+Status update: Needs input (2026-12-09): which of the two readings of the running-campaign request is meant.
+
+## T-240: That is a company address, check why it shows "No usable email" (2026-12-09)
+
+Prompt: that is acompany adress check it
+
+Status: Completed
+
+Summary: Read-only check of the local database: the seven screenshot addresses are type work but is_invalid = true and the person has email_bounced = true (set at import from the source file's bounce flag, engagement._mark_bounced). So "No usable email" is correct by the rule. No data or code changed.
+
+Status update: Completed (2026-12-09)
+
+## T-241: Why is it bounced and how; what are the seven checks and why (2026-12-09)
+
+Prompt: like y it is bounced and how ,, and what seven checks and y ?
+
+Status: Completed
+
+Summary: Read-only check: the seven leads' import rows have "Email Bounced" = true (Apollo/Excel column, mapped to email_bounced), so ingest marked the primary address invalid and set email_bounced. Listed the seven eligibility reasons with their decisions. No data or code changed.
+
+Status update: Completed (2026-12-09)
+
+## T-242: How does an address get marked invalid (2026-12-09)
+
+Prompt: [quoting check 2 "No usable email"] how it is said invalid ?
+
+Status: Completed
+
+Summary: Explained that is_invalid is set in only one place, engagement._mark_bounced, from the source file's bounce flag or an Email Status of "bounced"; malformed addresses are quarantined instead. No changes.
+
+Status update: Completed (2026-12-09)
+
+## T-243: Approval UI amendment: scope-aware lead status, "Approve all" beside "Review the drafts", rep whole-campaign request hidden after sending (2026-12-09)
+
+Prompt: AMENDMENT (UI only unless a field is missing; no tests, no git writes, no hand edits to *.gen.ts/openapi.json, no permission/eligibility changes). 1. Rep: after "Special approval from admin", that lead's Status shows "Special approval requested" (not "Waiting for Approval"), that lead only; a lead requested via the whole-campaign request keeps "Waiting for Approval". Admin: "Special approval needed" for scope lead, "Asking for Approval" for scope campaign. 2. Admin "Approve all": remove from the banner and Leads heading row; place it right before "Review the drafts"; only when waiting_campaign_count > 0; calls the approve-all endpoint; afterwards it disappears and the campaign status updates. 3. Rep whole-campaign "Request approval": after sending hide it (or disabled "Approval requested") until the admin approves or rejects; shows again when a lead becomes eligible for a new request. 4. Keep everything else. Report files changed and anything not possible.
+
+Status: Completed
+
+Summary: Added backend field CampaignLeadResponse.approval_request_scope (the lead rows lacked it). CampaignDetail.tsx: scope-aware Status wording, "Approve all" before "Review the drafts" (waiting_campaign_count > 0, approve-all endpoint), banner removed, rep whole-campaign button now uses the request-approval endpoint and shows disabled "Approval requested" while pending. campaigns.ts gets requestStatusLabel; api.ts re-exports the two campaign endpoints. Tests not run; openapi.json and client need regenerating for approval_request_scope.
+
+Status update: Completed (2026-12-09)
+
+## T-244: Resolve merge conflicts from origin/main (CampaignDetail.tsx, format.ts, api/index.ts, FILE_STRUCTURE.md) (2026-12-09)
+
+Prompt: The merge of origin/main into feature/approval-and-lead-status is in progress (git merge, uncommitted, with conflicts). File edits only. No git writes, no tests, no docker. Do not edit *.gen.ts or openapi.json by hand. Do not change permissions or eligibility rules. Resolve these conflicts so BOTH sides' features work: 1. CampaignDetail.tsx (main: scheduled start / setting override, migrations 0032/0033; ours: approval work, paperclip button, Request approval, Approve all before "Review the drafts", status wording, per-lead Approve/Reject, Start sending). After resolving, check every one is present and list both sets. 2. src/lib/search/format.ts: keep main's changes and our lead-status helpers; report overlaps. 3. src/lib/api/index.ts: only remove conflict markers (take our side). 4. FILE_STRUCTURE.md: keep both sides' entries. 5. Search the repo for leftover conflict markers and report. 6. Report each file with decision and doubts.
+
+Status: Completed
+
+Summary: Resolved the four conflicted files. CampaignDetail.tsx: imports merged (main's setting-override helpers plus our approve-all and request-approval endpoints), main's launchBlocked kept next to our approval state; format.ts keeps both our lead-status helpers and main's BADGE_TITLES; api/index.ts takes our side; FILE_STRUCTURE.md keeps both sides (one merged tests line). No conflict markers remain.
+
+Status update: Completed (2026-12-09)
+
+## T-245: Fix stale tests (CampaignDetail.test.tsx five tests, test_campaign_approval_flow.py route list) (2026-12-09)
+
+Prompt: Fix stale tests only. Do not change any app code. No git writes. Do not run tests, docker or alembic. If rewriting a test shows a real bug in the app, STOP and report it. Frontend BD_FRONTEND/tests/unit/CampaignDetail.test.tsx: update five tests to the current design: 1. rep "can request approval" -> campaign-level "Request approval for all (N)" with right N, click calls whole-campaign request-approval endpoint once. 2. rep waiting lead shows Waiting for Approval, no Request Approval button, other lead unaffected. 3. rep rejected lead shows Rejected and feedback; drop row-button assertion. 4. admin: no Approval column; Status "Special approval needed" for scope lead, "Asking for Approval" for scope campaign; normal status otherwise; "Approve all" before "Review the drafts" only when waiting_campaign_count > 0. 5. empty filter state colspan "5". Backend test_campaign_approval_flow.py: 6. in test_the_old_campaign_level_approval_routes_are_gone remove the request-approval entry, keep approve-drafts, reject-drafts, undo-approval, bulk-approve as gone, fix docstring. Report changes and mismatches. Update USERPROMPT.md.
+
+Status: Completed
+
+Summary: Updated the stale tests only (no app code). CampaignDetail.test.tsx: rep whole-campaign "Request approval for all (N)" test, waiting/rejected rep rows, admin scope wording plus Approve all placement (and a hidden-when-zero test), colspan 5, mocks for the two campaign endpoints. test_campaign_approval_flow.py: request-approval removed from the gone-routes list and the docstring fixed. Not run.
+
+Status update: Completed (2026-12-09)

@@ -13,6 +13,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from app.compliance.contracts import EligibilityReason
 from app.leads.filters import FilterSet, SizeBand, SortDirection, SortField
 from app.leads.models import EmailVerificationStatus, LeadStatusFlagType
 
@@ -133,6 +134,14 @@ class SearchRow(BaseModel):
     active_campaign_target_date: date | None = None
     in_cooling_period: bool = False
     cooling_until: datetime | None = None
+    # Lead status (T-238): every eligibility reason that blocks this lead (empty = eligible), in
+    # EligibilityReason order, and the Running campaign the lead is in. The campaign id and name are
+    # filled only when the signed-in user may already see that campaign; in_running_campaign says
+    # the lead is in one either way.
+    ineligible_reasons: list[EligibilityReason] = []
+    in_running_campaign: bool = False
+    running_campaign_id: uuid.UUID | None = None
+    running_campaign_name: str | None = None
 
 
 class SearchResponse(BaseModel):

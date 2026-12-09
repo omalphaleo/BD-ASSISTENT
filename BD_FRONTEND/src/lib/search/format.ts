@@ -5,7 +5,7 @@
  * place instead of inside the components. Presentation only: the server decides which leads
  * match, which badges apply and who may search; nothing here checks a rule or a role.
  */
-import type { Badge, SearchRow, SortField } from "@/lib/api/types.gen";
+import type { Badge, EligibilityReason, SearchRow, SortField } from "@/lib/api/types.gen";
 
 /** Results per page (T-207). Must stay at or below the API's `MAX_PAGE_SIZE` (200). */
 export const PAGE_SIZE = 100;
@@ -20,6 +20,39 @@ export const BADGE_LABELS: Record<Badge, string> = {
   unverified_email: "Unverified email",
   opted_out: "Opted out",
 };
+
+/** Plain wording of each reason a lead is "Not eligible" (the eligibility rules' reasons, T-238). */
+export const REASON_LABELS: Record<EligibilityReason, string> = {
+  opted_out: "Opted out",
+  no_usable_email: "No usable email",
+  replied: "Replied",
+  qualified_or_handed_off: "Qualified or handed off",
+  possible_duplicate: "Possible duplicate",
+  cooling_off: "Cooling off",
+  contact_limit: "Contact limit reached",
+};
+
+/** Reasons the status badges do not already show, so the Status cell can add them as text. */
+export const REASONS_WITHOUT_BADGE: readonly EligibilityReason[] = [
+  "no_usable_email",
+  "qualified_or_handed_off",
+  "contact_limit",
+];
+
+/**
+ * The tooltip of a Not eligible lead: every reason, with the end date for cooling off
+ * ("Cooling off until 2026-12-20"). Empty string for an eligible lead.
+ */
+export function ineligibleTooltip(row: SearchRow): string {
+  const reasons = row.ineligible_reasons ?? [];
+  if (reasons.length === 0) return "";
+  const parts = reasons.map((reason) =>
+    reason === "cooling_off" && row.cooling_until
+      ? `${REASON_LABELS[reason]} until ${formatDate(row.cooling_until)}`
+      : REASON_LABELS[reason],
+  );
+  return `Not eligible: ${parts.join("; ")}`;
+}
 
 /**
  * Tooltips for the badges that need explaining. A possible duplicate (same name at the same

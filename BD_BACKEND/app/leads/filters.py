@@ -40,6 +40,20 @@ SIZE_BAND_RANGES: dict[SizeBand, tuple[int, int | None]] = {
 }
 
 
+class LeadStatus(enum.StrEnum):
+    """The Leads tab "Lead status" choice (T-238). A lead can match more than one value.
+
+    - not_eligible: blocked by at least one eligibility reason (the same SQL as the badges and
+      the campaign wizard); opted-out leads are included.
+    - running_campaign: an eligible lead of a campaign whose status is Running (only Running).
+    - eligible: neither of the above.
+    """
+
+    ELIGIBLE = "eligible"
+    NOT_ELIGIBLE = "not_eligible"
+    RUNNING_CAMPAIGN = "running_campaign"
+
+
 class SortField(enum.StrEnum):
     """Columns a search can be ordered by. A fixed list, so no arbitrary column is reachable."""
 
@@ -105,6 +119,8 @@ class FilterSet(BaseModel):
     # Off by default: the default view shows every lead except opted-out ones (D-106, D-067).
     eligible_only: bool = False
     show_opted_out: bool = False
+    # Single-choice status (T-238); None = every lead. "not_eligible" also shows opted-out leads.
+    lead_status: LeadStatus | None = None
 
     @model_validator(mode="after")
     def _check_combinations(self) -> Self:

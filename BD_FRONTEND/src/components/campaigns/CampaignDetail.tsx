@@ -26,11 +26,11 @@ import {
   OVERRIDE_BLOCK_TEXT,
 } from "@/lib/campaigns/setting-override";
 import {
-  requestApprovalCampaignsSequencesSequenceIdRequestApprovalPost,
+  approveAllLeadsCampaignsCampaignIdApproveAllPost,
+  requestCampaignApprovalCampaignsCampaignIdRequestApprovalPost,
   retryCampaignCampaignsCampaignIdRetryPost,
   submitCampaignCampaignsCampaignIdSubmitPost,
 } from "@/lib/campaigns/api";
-import { approveSequenceSequencesSequenceIdApprovePost } from "@/lib/review/api";
 import {
   campaignStatusBadgeClass,
   describeApprovalFailure,
@@ -44,6 +44,7 @@ import {
   leadNeedsAttention,
   leadProgressBadgeClass,
   leadProgressLabel,
+  requestStatusLabel,
   statusLabel,
 } from "@/lib/campaigns/campaigns";
 import {
@@ -101,64 +102,60 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
   }
 
   /**
-   * Rep: asks the admin to approve every lead on this page that can be sent (Ready, not approved,
-   * not already waiting). No bulk endpoint exists, so the per-lead call runs once per eligible lead.
+   * Rep: asks the admin to approve every Ready lead at once with the campaign-level request
+   * (scope "campaign"); the server applies the same eligibility rule as the per-lead request.
    */
-  async function requestApprovalForAll(sequenceIds: readonly string[]) {
+  async function requestApprovalForAll() {
     setBusy(true);
     setNotice(null);
-    let sent = 0;
-    let lastFailure: string | null = null;
-    for (const sequenceId of sequenceIds) {
-      try {
-        const result = await requestApprovalCampaignsSequencesSequenceIdRequestApprovalPost({
-          path: { sequence_id: sequenceId },
-        });
-        if (result.data) sent += 1;
-        else lastFailure = describeApprovalFailure(result.response?.status, result.error);
-      } catch {
-        lastFailure = describeApprovalFailure(undefined);
-      }
-    }
-    if (lastFailure) {
-      const text = `${sent} of ${sequenceIds.length} leads sent for approval. ${lastFailure}`;
-      setNotice({ kind: "error", text });
-    } else {
-      setNotice({
-        kind: "success",
-        text: `Approval requested for ${sent} lead${sent === 1 ? "" : "s"}. The admin has been notified.`,
+    try {
+      const result = await requestCampaignApprovalCampaignsCampaignIdRequestApprovalPost({
+        path: { campaign_id: campaignId },
       });
+      if (result.data) {
+        const sent = result.data.changed_count;
+        setNotice({
+          kind: "success",
+          text: `Approval requested for ${sent} lead${sent === 1 ? "" : "s"}. The admin has been notified.`,
+        });
+        reload();
+      } else {
+        setNotice({
+          kind: "error",
+          text: describeApprovalFailure(result.response?.status, result.error),
+        });
+      }
+    } catch {
+      setNotice({ kind: "error", text: describeApprovalFailure(undefined) });
     }
-    reload();
     setBusy(false);
   }
 
-  /**
-   * Admin: approves every asking lead on this page. No bulk approve endpoint exists, so the existing
-   * per-lead approve call runs once per asking lead; only asking leads are ever sent.
-   */
-  async function approveAll(sequenceIds: readonly string[]) {
+  /** Admin: approves every lead waiting for approval with the existing approve-all endpoint. */
+  async function approveAll() {
     setBusy(true);
     setNotice(null);
-    let approved = 0;
-    let lastFailure: string | null = null;
-    for (const sequenceId of sequenceIds) {
-      try {
-        const result = await approveSequenceSequencesSequenceIdApprovePost({
-          path: { sequence_id: sequenceId },
+    try {
+      const result = await approveAllLeadsCampaignsCampaignIdApproveAllPost({
+        path: { campaign_id: campaignId },
+      });
+      if (result.data) {
+        const { changed_count: approved, skipped_count: skipped } = result.data;
+        const skippedText = skipped > 0 ? ` ${skipped} need attention after the final check.` : "";
+        setNotice({
+          kind: "success",
+          text: `Approved ${approved} lead${approved === 1 ? "" : "s"}.${skippedText}`,
         });
-        if (result.data) approved += 1;
-        else lastFailure = describeApprovalFailure(result.response?.status, result.error);
-      } catch {
-        lastFailure = describeApprovalFailure(undefined);
+        reload();
+      } else {
+        setNotice({
+          kind: "error",
+          text: describeApprovalFailure(result.response?.status, result.error),
+        });
       }
+    } catch {
+      setNotice({ kind: "error", text: describeApprovalFailure(undefined) });
     }
-    setNotice(
-      lastFailure
-        ? { kind: "error", text: `${approved} of ${sequenceIds.length} leads approved. ${lastFailure}` }
-        : { kind: "success", text: `Approved ${approved} lead${approved === 1 ? "" : "s"}.` },
-    );
-    reload();
     setBusy(false);
   }
 
@@ -180,31 +177,16 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
   const actionsBusy = busy || op.busy;
   // Pending or rejected custom settings block launching (the server enforces it too, T-358).
   const launchBlocked = isLaunchBlockedByOverride(campaign.setting_override_status);
-  // Sequences the rep can send for approval in one action: the same rule as each row's button.
-  // Admin: leads with an open request. "Whole campaign requested" = every non-excluded lead with a
-  // sequence is asking and the whole list is on this page (no backend flag exists for it).
-  const askingSequenceIds = isAdmin
-    ? items.flatMap((lead) =>
-        lead.sequence_id && leadApprovalCell(lead, campaign.status, role) === "asking"
-          ? [lead.sequence_id]
-          : [],
-      )
-    : [];
-  const sequencedCount = items.filter(
-    (lead) => lead.eligibility_result !== "excluded" && lead.sequence_id,
-  ).length;
-  const wholeCampaignAsking =
-    askingSequenceIds.length > 0 &&
-    askingSequenceIds.length === sequencedCount &&
-    total <= LEAD_PAGE_SIZE;
-  const showApproveAllBar = askingSequenceIds.length > 1 || wholeCampaignAsking;
-  const requestableSequenceIds = isRep
-    ? items.flatMap((lead) =>
-        lead.sequence_id && leadApprovalCell(lead, campaign.status, role) === "request"
-          ? [lead.sequence_id]
-          : [],
-      )
-    : [];
+  // Admin: "Approve all" shows only for a full-campaign request, not for single-lead requests.
+  const fullCampaignRequested = isAdmin && (campaign.waiting_campaign_count ?? 0) > 0;
+  // Rep: leads the whole-campaign request would send (the same rule as the per-lead request).
+  const requestableCount = isRep
+    ? items.filter((lead) => lead.sequence_id && leadApprovalCell(lead, campaign.status, role) === "request")
+        .length
+    : 0;
+  // Rep: the whole-campaign request was sent and the admin has not decided yet.
+  const campaignRequestPending = isRep && (campaign.waiting_campaign_count ?? 0) > 0;
+
   return (
     <section className="campaign-detail-page">
       <header className="card campaign-header-card">
@@ -249,6 +231,16 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
                 }
               >
                 Retry drafting
+              </button>
+            )}
+            {fullCampaignRequested && (
+              <button
+                className="button"
+                type="button"
+                disabled={actionsBusy}
+                onClick={() => void approveAll()}
+              >
+                Approve all
               </button>
             )}
             {(campaign.status === "awaiting_review" ||
@@ -428,33 +420,22 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
           </div>
         </div>
 
-        {showApproveAllBar && (
-          <div className="notice notice-info row-actions" role="status">
-            <span>
-              {wholeCampaignAsking
-                ? "Approval requested for all leads"
-                : `${askingSequenceIds.length} leads need approval`}
-            </span>
-            <button
-              className="button"
-              type="button"
-              disabled={actionsBusy}
-              onClick={() => void approveAll(askingSequenceIds)}
-            >
-              Approve all
+        {campaignRequestPending && (
+          <div className="row-actions">
+            <button className="button" type="button" disabled>
+              Approval requested
             </button>
           </div>
         )}
-
-        {requestableSequenceIds.length > 0 && (
+        {!campaignRequestPending && requestableCount > 0 && (
           <div className="row-actions">
             <button
               className="button"
               type="button"
               disabled={actionsBusy}
-              onClick={() => void requestApprovalForAll(requestableSequenceIds)}
+              onClick={() => void requestApprovalForAll()}
             >
-              Request approval for all ({requestableSequenceIds.length})
+              Request approval for all ({requestableCount})
             </button>
           </div>
         )}
@@ -496,9 +477,11 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
                     <td>{lead.title ?? "—"}</td>
                     <td>{lead.company_name ?? "—"}</td>
                     <td>
-                      {/* The admin sees an open request as "Special approval needed"; the rep keeps "Waiting for Approval". */}
-                      {leadApprovalCell(lead, campaign.status, role) === "asking" ? (
-                        <span className="badge badge-warn">Special approval needed</span>
+                      {/* A lead with an open request is worded by who asks and how it was requested. */}
+                      {requestStatusLabel(lead, campaign.status, role) ? (
+                        <span className="badge badge-warn">
+                          {requestStatusLabel(lead, campaign.status, role)}
+                        </span>
                       ) : (
                         <span className={leadProgressBadgeClass(lead)}>
                           {leadProgressLabel(lead)}

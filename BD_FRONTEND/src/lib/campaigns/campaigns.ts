@@ -333,6 +333,25 @@ export function leadApprovalCell(
 }
 
 /**
+ * The Status wording of a lead with an open approval request, or null for any other lead (T-243).
+ *
+ * Admin: "Special approval needed" for a single-lead request, "Asking for Approval" for a lead
+ * asked about with the whole campaign. Rep: "Special approval requested" for a single-lead request;
+ * a whole-campaign request keeps the normal "Waiting for Approval" (null here).
+ */
+export function requestStatusLabel(
+  lead: CampaignLeadResponse,
+  campaignStatus: CampaignStatus,
+  role: string,
+): string | null {
+  const cell = leadApprovalCell(lead, campaignStatus, role);
+  const single = lead.approval_request_scope === "lead";
+  if (cell === "asking") return single ? "Special approval needed" : "Asking for Approval";
+  if (cell === "waiting" && single) return "Special approval requested";
+  return null;
+}
+
+/**
  * True when the admin should see Approve and Reject on a lead's review page: the rep's request is
  * open, or the admin owns the campaign and the lead is Ready (no request step for an admin's own
  * campaign, T-222). The server re-checks both.
