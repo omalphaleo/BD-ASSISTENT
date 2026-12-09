@@ -71,7 +71,7 @@ Provider = Annotated[AiProvider, Depends(get_ai_provider)]
 
 
 @router.post("/leads", response_model=SearchResponse)
-def search_leads(_viewer: Viewer, db: Db, request: SearchRequest) -> SearchResponse:
+def search_leads(viewer: Viewer, db: Db, request: SearchRequest) -> SearchResponse:
     """Return one page of leads matching the filters, with the total number of matches.
 
     An unknown filter field, an invalid combination or an unsupported sort is rejected with 422.
@@ -83,6 +83,7 @@ def search_leads(_viewer: Viewer, db: Db, request: SearchRequest) -> SearchRespo
         direction=request.direction,
         limit=request.limit,
         offset=request.offset,
+        actor=viewer,  # decides which Running campaign names the rows may show (T-238)
     )
 
 

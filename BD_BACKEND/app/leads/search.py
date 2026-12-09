@@ -9,7 +9,7 @@ Read-only: no writes and no audit event.
 """
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from typing import Any, Literal
 from uuid import UUID
@@ -39,11 +39,13 @@ from app.compliance.eligibility import (
     warning_expression,
 )
 from app.core.clock import now as clock_now
-from app.core.models import User
+from app.core.models import User, UserRole
+from app.core.visibility import viewable_owner_ids
 from app.leads.engagement import cooling_off_until
 from app.leads.filters import (
     SIZE_BAND_RANGES,
     FilterSet,
+    LeadStatus,
     SizeBand,
     SortDirection,
     SortField,
@@ -123,6 +125,39 @@ def _flag_exists(flags: Sequence[LeadStatusFlagType]) -> ColumnElement[bool]:
     )
 
 
+def _in_running_campaign() -> ColumnElement[bool]:
+    """True when the person is an eligible lead of a campaign whose status is Running.
+
+    Only Running counts: a paused, waiting-for-approval or approved campaign does not. Excluded
+    campaign leads were never contacted through the campaign, so they do not count either (the
+    same rule as the Active Campaign column).
+    """
+    return (
+        select(CampaignLead.id)
+        .join(Campaign, Campaign.id == CampaignLead.campaign_id)
+        .where(
+            CampaignLead.person_id == Person.id,
+            CampaignLead.eligibility_result == EligibilityResult.ELIGIBLE,
+            Campaign.status == CampaignStatus.RUNNING,
+        )
+        .exists()
+    )
+
+
+def _lead_status_condition(status: LeadStatus, ctx: EligibilityContext) -> ColumnElement[bool]:
+    """The SQL for one Lead status choice, built from the existing eligibility expressions.
+
+    Not eligible is exactly ineligible_expression (every reason the badges and the campaign
+    wizard use), so the filter and the Status column can never disagree. Eligible is "not that
+    and not in a Running campaign"; a lead can match Not eligible and Running campaign together.
+    """
+    if status is LeadStatus.NOT_ELIGIBLE:
+        return ineligible_expression(ctx)
+    if status is LeadStatus.RUNNING_CAMPAIGN:
+        return _in_running_campaign()
+    return and_(~ineligible_expression(ctx), ~_in_running_campaign())
+
+
 def _filter_conditions(filters: FilterSet, ctx: EligibilityContext) -> list[ColumnElement[bool]]:
     """Return one SQL condition per filter that is set; they are combined with AND.
 
@@ -163,10 +198,14 @@ def _filter_conditions(filters: FilterSet, ctx: EligibilityContext) -> list[Colu
     if filters.flags_exclude:
         conditions.append(~_flag_exists(filters.flags_exclude))
     # Default view: everyone except opted-out leads (D-106, D-067); "show opted-out" adds them.
-    if not filters.show_opted_out:
+    # "Not eligible" must list opted-out leads too, so it lifts the default hiding (T-238).
+    show_opted_out = filters.show_opted_out or filters.lead_status is LeadStatus.NOT_ELIGIBLE
+    if not show_opted_out:
         conditions.append(~reason_expression(EligibilityReason.OPTED_OUT, ctx))
     if filters.eligible_only:
         conditions.append(~ineligible_expression(ctx))
+    if filters.lead_status is not None:
+        conditions.append(_lead_status_condition(filters.lead_status, ctx))
     return conditions
 
 
@@ -223,6 +262,11 @@ class PageFacts:
     # Live campaign per person (T-281); people without one are absent.
     active_campaigns: dict[UUID, "ActiveCampaign"]
     cooling_off_days: int
+    # Lead status (T-238): every blocking reason per person (absent = eligible), the people in a
+    # Running campaign, and the Running campaign each may be shown (only one the viewer can see).
+    reasons: dict[UUID, list[EligibilityReason]] = field(default_factory=dict)
+    in_running_campaign: frozenset[UUID] = frozenset()
+    running_campaigns: dict[UUID, "RunningCampaign"] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -261,6 +305,65 @@ def _load_active_campaigns(db: Session, person_ids: Sequence[UUID]) -> dict[UUID
     }
 
 
+@dataclass(frozen=True, slots=True)
+class RunningCampaign:
+    """A Running campaign a lead belongs to, shown only to a user who may see that campaign."""
+
+    id: UUID
+    name: str
+
+
+def _may_see_campaign(actor: User, owner_id: UUID, viewable: frozenset[UUID]) -> bool:
+    """The campaign visibility rule (campaigns.services.can_view_campaign), unchanged.
+
+    The owner, a manager, an admin, or a rep granted read-only view of the owner may see it.
+    """
+    return actor.role in (UserRole.MANAGER, UserRole.ADMIN) or owner_id in viewable
+
+
+def _load_running_campaigns(
+    db: Session, person_ids: Sequence[UUID], actor: User | None
+) -> tuple[frozenset[UUID], dict[UUID, RunningCampaign]]:
+    """Return who is in a Running campaign and which of those campaigns the viewer may name.
+
+    One query for the page. Without an actor (export, internal callers) no name is returned. When
+    a lead is in several Running campaigns the first visible one by name is shown.
+    """
+    rows = db.execute(
+        select(CampaignLead.person_id, Campaign.id, Campaign.name, Campaign.owner_id)
+        .join(Campaign, Campaign.id == CampaignLead.campaign_id)
+        .where(
+            CampaignLead.person_id.in_(person_ids),
+            CampaignLead.eligibility_result == EligibilityResult.ELIGIBLE,
+            Campaign.status == CampaignStatus.RUNNING,
+        )
+        .order_by(Campaign.name, Campaign.id)
+    ).all()
+    running = frozenset(person_id for person_id, *_ in rows)
+    if actor is None:
+        return running, {}
+    viewable = viewable_owner_ids(actor)
+    shown: dict[UUID, RunningCampaign] = {}
+    for person_id, campaign_id, name, owner_id in rows:
+        if person_id not in shown and _may_see_campaign(actor, owner_id, viewable):
+            shown[person_id] = RunningCampaign(campaign_id, name)
+    return running, shown
+
+
+def _load_reasons(
+    db: Session, person_ids: Sequence[UUID], ctx: EligibilityContext
+) -> dict[UUID, list[EligibilityReason]]:
+    """Every blocking reason of the page's people in one query, from the eligibility SQL."""
+    columns = [reason_expression(reason, ctx).label(reason.value) for reason in EligibilityReason]
+    rows = db.execute(select(Person.id, *columns).where(Person.id.in_(person_ids))).all()
+    reasons: dict[UUID, list[EligibilityReason]] = {}
+    for row in rows:
+        blocking = [reason for reason in EligibilityReason if getattr(row, reason.value)]
+        if blocking:  # eligible people are absent, so the row shows an empty list
+            reasons[row.id] = blocking
+    return reasons
+
+
 def _load_badges(
     db: Session, person_ids: Sequence[UUID], ctx: EligibilityContext
 ) -> dict[UUID, list[Badge]]:
@@ -282,8 +385,16 @@ def _load_badges(
     return badges
 
 
-def load_page_facts(db: Session, people: Sequence[Person], ctx: EligibilityContext) -> PageFacts:
-    """Gather primary emails, flags, owners and badges for the people on one page."""
+def load_page_facts(
+    db: Session,
+    people: Sequence[Person],
+    ctx: EligibilityContext,
+    actor: User | None = None,
+) -> PageFacts:
+    """Gather primary emails, flags, owners, badges and lead status for the people on one page.
+
+    `actor` decides which Running campaign names may be shown; without it none is shown.
+    """
     ids = [person.id for person in people]
     primary_emails = {
         email.person_id: PrimaryEmail(
@@ -314,12 +425,15 @@ def load_page_facts(db: Session, people: Sequence[Person], ctx: EligibilityConte
         _load_badges(db, ids, ctx),
         _load_active_campaigns(db, ids),
         ctx.cooling_off_days,
+        _load_reasons(db, ids, ctx),
+        *_load_running_campaigns(db, ids, actor),
     )
 
 
 def to_row(person: Person, company: Company | None, facts: PageFacts) -> SearchRow:
     """Assemble one result row from the person, their company and the page facts."""
     active = facts.active_campaigns.get(person.id)
+    running = facts.running_campaigns.get(person.id)
     cooling_until = cooling_off_until(person.last_contacted_at, facts.cooling_off_days)
     # Same strict comparison as the eligibility cooling-off rule; an ended window is not shown.
     cooling_now = cooling_until is not None and cooling_until > clock_now()
@@ -353,6 +467,10 @@ def to_row(person: Person, company: Company | None, facts: PageFacts) -> SearchR
         active_campaign_target_date=active.target_date if active else None,
         in_cooling_period=cooling_now,
         cooling_until=cooling_until if cooling_now else None,
+        ineligible_reasons=facts.reasons.get(person.id, []),
+        in_running_campaign=person.id in facts.in_running_campaign,
+        running_campaign_id=running.id if running else None,
+        running_campaign_name=running.name if running else None,
     )
 
 
@@ -364,11 +482,13 @@ def search_leads(
     direction: SortDirection = SortDirection.ASC,
     limit: int,
     offset: int,
+    actor: User | None = None,
 ) -> SearchResponse:
     """Run one search and return a page of rows plus the total number of matches.
 
     Every BD user sees every lead (D-001, D-026), so no per-user scoping is applied here.
-    The caller's permission is checked by the endpoint.
+    The caller's permission is checked by the endpoint. The lead_status filter only narrows
+    that result. `actor` limits which Running campaign names are shown (T-238).
 
     Args:
         db: Database session.
@@ -391,7 +511,7 @@ def search_leads(
         .limit(limit)
         .offset(offset)
     ).all()
-    facts = load_page_facts(db, [person for person, _ in page], ctx) if page else None
+    facts = load_page_facts(db, [person for person, _ in page], ctx, actor) if page else None
     items = [to_row(person, company, facts) for person, company in page] if facts else []
     return SearchResponse(items=items, total=total or 0, limit=limit, offset=offset)
 
@@ -453,7 +573,7 @@ def search_assigned_leads(
         .offset(offset)
     ).all()
     people = [person for person, _, _ in page]
-    facts = load_page_facts(db, people, ctx) if people else None
+    facts = load_page_facts(db, people, ctx, actor) if people else None
     items = (
         [
             AssignedSearchRow(

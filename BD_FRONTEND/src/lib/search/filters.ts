@@ -33,6 +33,26 @@ export type FlagMode = "any" | "include" | "exclude";
 /** One removable chip: a label to show and the filter value it stands for. */
 export type FilterChip = Readonly<{ key: string; label: string; remove: (f: FilterSet) => FilterSet }>;
 
+/**
+ * The single-choice "Lead status" values (the API's `LeadStatus`, T-238). A lead can match more
+ * than one: cooling off plus a Running campaign is both "not_eligible" and "running_campaign".
+ */
+export type LeadStatus = "eligible" | "not_eligible" | "running_campaign";
+
+export const LEAD_STATUS_LABELS: Record<LeadStatus, string> = {
+  eligible: "Eligible",
+  not_eligible: "Not eligible",
+  running_campaign: "Running campaign",
+};
+
+/** The options in display order. */
+export const LEAD_STATUS_OPTIONS: readonly LeadStatus[] = ["eligible", "not_eligible", "running_campaign"];
+
+/** Returns new filters with the lead status set, or cleared with `null` (all leads show again). */
+export function setLeadStatus(filters: FilterSet, status: LeadStatus | null): FilterSet {
+  return { ...filters, lead_status: status };
+}
+
 /** A search with no filter: the server's default view (every lead except opted-out ones). */
 export const EMPTY_FILTERS: FilterSet = {};
 
@@ -194,6 +214,13 @@ export function activeChips(filters: FilterSet): FilterChip[] {
   }
   if (filters.show_opted_out) {
     chips.push({ key: "show_opted_out", label: "Showing opted-out", remove: (f) => setShowOptedOut(f, false) });
+  }
+  if (filters.lead_status) {
+    chips.push({
+      key: "lead_status",
+      label: `Lead status: ${LEAD_STATUS_LABELS[filters.lead_status]}`,
+      remove: (f) => setLeadStatus(f, null),
+    });
   }
   return chips;
 }

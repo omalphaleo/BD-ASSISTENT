@@ -141,6 +141,9 @@ class CampaignLeadResponse(BaseModel):
     # feedback is the admin's reason when the lead was sent back. None without a sequence.
     approval_state: str | None = None
     approval_feedback: str | None = None
+    # How the open request was made (T-235): "lead" (single lead) or "campaign" (whole campaign);
+    # None while no request is open. Lets each login word the lead's status correctly.
+    approval_request_scope: str | None = None
     # Draft checks that ended in a warning or a failure; 0 when there is no sequence yet. Lets the
     # screen mark a Ready lead that "Approve all" will skip because it needs a human look (D-091).
     warning_count: int = 0

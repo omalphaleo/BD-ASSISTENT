@@ -25,6 +25,7 @@ import NlSearchBox from "@/components/search/NlSearchBox";
 import OwnershipConflictModal from "@/components/search/OwnershipConflictModal";
 import Pagination from "@/components/search/Pagination";
 import ResultsTable from "@/components/search/ResultsTable";
+import LeadStatusPanel from "@/components/search/LeadStatusPanel";
 import SegmentPanel from "@/components/search/SegmentPanel";
 import SelectionBar from "@/components/search/SelectionBar";
 import styles from "@/components/search/search.module.css";
@@ -588,6 +589,9 @@ export default function SearchScreen() {
           {/* Last box of the sidebar for every role (T-259). Saves the applied filters; applying a
               segment is the same as pressing Apply (page 1, no selection). */}
           <SegmentPanel filters={applied} onApply={applyFilters} />
+
+          {/* Below Saved segments (T-238): single-choice status; applying resets to page 1 like Apply. */}
+          <LeadStatusPanel filters={applied} onChange={applyFilters} />
         </aside>
 
         <div className={styles.results}>
@@ -673,6 +677,7 @@ export default function SearchScreen() {
               )}
               <ResultsTable
                 rows={rows}
+                leadStatus={applied.lead_status ?? null}
                 currentUser={currentUser}
                 showOtherOwnerCue={!showingAssigned}
                 empty={

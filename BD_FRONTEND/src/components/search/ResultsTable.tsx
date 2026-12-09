@@ -21,11 +21,15 @@ import type {
 } from "@/lib/api/types.gen";
 import {
   EMPTY_CELL,
+  REASONS_WITHOUT_BADGE,
+  REASON_LABELS,
   SORTABLE_COLUMNS,
   displayLocation,
   displayName,
   formatDate,
+  ineligibleTooltip,
 } from "@/lib/search/format";
+import type { LeadStatus } from "@/lib/search/filters";
 import { isPageSelected, isSelected, type Selection } from "@/lib/search/selection";
 import { isOwnedByAnotherRep, type UserIdentity } from "@/lib/search/ownership";
 
@@ -41,8 +45,28 @@ function rowClass(row: SearchRow, selected: boolean): string | undefined {
   return classes.length > 0 ? classes.join(" ") : undefined;
 }
 
-/** The "Active Campaign" cell: campaign badge, cooling-period badge, both, or a dash. */
-function ActiveCampaignCell({ row }: Readonly<{ row: SearchRow }>) {
+/**
+ * The "Active Campaign" cell: campaign badge, cooling-period badge, both, or a dash. With the
+ * "Running campaign" status chosen it names the Running campaign instead (a link); a lead whose
+ * Running campaign the viewer may not see shows no name (T-238).
+ */
+function ActiveCampaignCell({
+  row,
+  showRunning,
+}: Readonly<{ row: SearchRow; showRunning: boolean }>) {
+  if (showRunning) {
+    if (!row.running_campaign_name || !row.running_campaign_id) {
+      return <span className={styles.dim}>-</span>;
+    }
+    return (
+      <Link
+        className={`${styles.badge} ${styles.badgeCampaign}`}
+        href={`/campaigns/${row.running_campaign_id}`}
+      >
+        {row.running_campaign_name}
+      </Link>
+    );
+  }
   if (!row.active_campaign_name && !row.in_cooling_period) {
     return <span className={styles.dim}>-</span>;
   }
@@ -84,7 +108,10 @@ export default function ResultsTable({
   empty,
   currentUser,
   showOtherOwnerCue = false,
+  leadStatus = null,
 }: Readonly<{
+  /** The chosen "Lead status" filter; "running_campaign" makes the Active Campaign column name it. */
+  leadStatus?: LeadStatus | null;
   /** Content of the single row shown when `rows` is empty (the "no leads" message). */
   empty?: ReactNode;
   rows: readonly (SearchRow | AssignedSearchRow)[];
@@ -212,7 +239,7 @@ export default function ResultsTable({
                 <td className={row.last_contacted_at ? undefined : styles.dim}>
                   {formatDate(row.last_contacted_at)}
                 </td>
-                <td>
+                <td title={ineligibleTooltip(row) || undefined}>
                   <span>{row.owner ? `Assigned to ${row.owner.name}` : "Unassigned"}</span>
                   {"done" in row && (
                     <span className={row.done ? "badge badge-ok" : "badge badge-warn"}>
@@ -220,9 +247,17 @@ export default function ResultsTable({
                     </span>
                   )}
                   <BadgeList badges={row.badges} flags={row.flags} />
+                  {/* Reasons with no badge of their own, so every Not eligible lead says why. */}
+                  {(row.ineligible_reasons ?? [])
+                    .filter((reason) => REASONS_WITHOUT_BADGE.includes(reason))
+                    .map((reason) => (
+                      <span className={`${styles.badge} ${styles.badgeWarn}`} key={reason}>
+                        {REASON_LABELS[reason]}
+                      </span>
+                    ))}
                 </td>
                 <td>
-                  <ActiveCampaignCell row={row} />
+                  <ActiveCampaignCell row={row} showRunning={leadStatus === "running_campaign"} />
                 </td>
               </tr>
             );

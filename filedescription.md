@@ -1400,7 +1400,21 @@ Frontend navigation, theme and styling refactor (T-173). Paths are under `BD_FRO
 | `app/campaigns/review.py` | New `ApprovalBatch`, `_mark_requested`, `_lock_campaign`, `_campaign_sequence_ids`, `request_approval_all`, `_approve_loaded`, `approve_all`; `request_approval` and `approve_sequence` now share the helpers; every place that cleared `approval_requested_at` (approve, send back, cancel, edit, redraft) also clears the scope (also in `signoff.py`, `drafting.py`). | One rule for per-lead and whole-campaign actions. |
 | `app/campaigns/services.py`, `schemas.py` | `_approval_counts` also counts waiting leads by scope; `CampaignResponse` gains `waiting_campaign_count` and `waiting_lead_count`; new `ApprovalBatchResponse`. | List and detail show the pills. |
 | `app/outreach/control_api.py` | `POST /campaigns/{id}/request-approval` (`REQUEST_CAMPAIGN_APPROVAL`, rep owner) and `POST /campaigns/{id}/approve-all` (`APPROVE_DRAFT`, admin); `no_open_request` 409 mapping. | The alert comes from `notifications`, which campaigns may not import. |
+| `app/campaigns/schemas.py`, `services.py` (T-243) | `CampaignLeadResponse.approval_request_scope` (`lead`, `campaign` or null) filled in `list_campaign_leads`. | Each login words a lead's Status by how it was requested. |
+| `BD_FRONTEND/src/components/campaigns/CampaignDetail.tsx`, `src/lib/campaigns/campaigns.ts`, `api.ts` (T-243) | `requestStatusLabel` (admin "Special approval needed" / "Asking for Approval", rep "Special approval requested"); "Approve all" before "Review the drafts" only when `waiting_campaign_count > 0` (admin, `approve-all` endpoint); rep whole-campaign button uses `request-approval`, shows disabled "Approval requested" while a campaign request waits. | The approval UI amendment. |
 | `tests/matrix_routes_w2.py`, `tests/test_campaign_approval_scope.py`, `tests/test_approval_scope_migration.py` | Both routes in the permission matrix; tests for scope set and cleared, the batch rules, counts, permissions and the migration (written, not yet run). | Prove the rules. |
+
+## Leads tab "Lead status" filter (T-238, 2026-12-09)
+
+| File | What changed | Why |
+|---|---|---|
+| `app/leads/filters.py` | New `LeadStatus` enum (`eligible`, `not_eligible`, `running_campaign`) and optional `FilterSet.lead_status` (default None, so saved segments and old requests still work). | One optional parameter shared by search, assigned view, segments and export. |
+| `app/leads/search.py` | `_in_running_campaign`, `_lead_status_condition`; `_filter_conditions` applies the status and lifts the default opted-out hiding for `not_eligible`; `PageFacts` gains `reasons`, `in_running_campaign`, `running_campaigns`; new `RunningCampaign`, `_may_see_campaign`, `_load_running_campaigns`, `_load_reasons`; `load_page_facts` and `search_leads` take an optional `actor`; `to_row` fills the new fields. | Built from the existing eligibility SQL, so the filter and the badges cannot disagree. |
+| `app/leads/search_schemas.py` | `SearchRow` gains `ineligible_reasons`, `in_running_campaign`, `running_campaign_id`, `running_campaign_name`. | Reasons for the Status tooltip, the Running campaign name for the Active Campaign column. |
+| `app/leads/search_api.py` | `POST /search/leads` passes the signed-in user as `actor`. | The campaign name follows campaign visibility. |
+| `tests/test_search_lead_status.py` | Not eligible incl. opted out, reasons on rows, only Running counts, a lead under two filters, other filters still narrow, assigned view, campaign-name visibility (admin, owner, granted rep, other rep, no actor). Written, not run. | Proves the rules. |
+| `BD_FRONTEND/src/components/search/LeadStatusPanel.tsx`, `SearchScreen.tsx`, `ResultsTable.tsx`, `src/lib/search/filters.ts`, `format.ts` | New "Lead status" panel below Saved segments, chip, Status tooltip and extra reason badges, Running campaign name in Active Campaign. | The UI. |
+| `BD_FRONTEND/tests/unit/search-lead-status.test.tsx` | Panel options, choose, clear, chip, tooltip. Written, not run. | Proves the UI. |
 
 ## Merge of origin/main into feature/per-lead-approval (T-229, 2026-12-08)
 
