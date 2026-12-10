@@ -14,6 +14,7 @@ import { useRef, useState } from "react";
 
 import type { AssignableUserResponse } from "@/lib/api-client";
 import styles from "@/components/search/search.module.css";
+import Button from "@/components/ui/Button";
 import { selectedCount, type Selection } from "@/lib/search/selection";
 
 /** Renders selection actions, including the Assign to dropdown before Select all. */
@@ -71,7 +72,12 @@ export default function SelectionBar({
   // on every page, not only the rows shown. Nothing to select when there are no matches.
   const hasSelection = count > 0;
   const canSelectAll = showSelectAllMatching && (hasSelection || total > 0);
-  const selectionButtonLabel = hasSelection ? "Clear selection" : "Select all";
+  // T-260: the label says how many leads it will select, across every page.
+  const selectionButtonLabel = hasSelection
+    ? "Clear selection"
+    : total > 0
+      ? `Select all ${total.toLocaleString("en-US")} leads`
+      : "Select all";
   const selectionButtonTitle =
     hasSelection
       ? "Clear the current selection"
@@ -86,25 +92,22 @@ export default function SelectionBar({
         {selection.kind === "all" ? " (every lead matching the filters)" : ""}
       </span>
       {canAddToCampaign && (
-        <button
-          className={styles.primary}
-          style={{ flex: "none" }}
-          type="button"
+        <Button
+          variant="primary"
           disabled={count === 0}
-          title={count === 0 ? "Select at least one lead first" : undefined}
+          disabledReason="Select leads to add to a campaign"
           onClick={onAddToCampaign}
         >
           Add to campaign
-        </button>
+        </Button>
       )}
       {canAssignLeads && (
         <div className={styles.assignmentControl}>
-          <button
+          <Button
             ref={assignButtonRef}
-            className={styles.secondary}
-            type="button"
+            variant="secondary"
             disabled={assignDisabled}
-            title={assignTitle}
+            disabledReason={assignTitle}
             aria-expanded={assignMenuOpen}
             aria-controls="assign-leads-rep-options"
             onKeyDown={(event) => {
@@ -113,7 +116,7 @@ export default function SelectionBar({
             onClick={() => setAssignMenuOpen((open) => !open)}
           >
             Assign to
-          </button>
+          </Button>
           {assignMenuOpen && (
             <div
               className={styles.assignmentMenu}
@@ -150,15 +153,15 @@ export default function SelectionBar({
         <span className={styles.assignmentEmpty}>No active reps available</span>
       )}
       {showSelectAllMatching && (
-        <button
-          className={styles.secondary}
-          type="button"
+        <Button
+          variant="secondary"
           disabled={!canSelectAll}
+          disabledReason="There are no leads to select"
           title={selectionButtonTitle}
           onClick={hasSelection ? onClear : onSelectAllMatching}
         >
           {selectionButtonLabel}
-        </button>
+        </Button>
       )}
     </div>
   );

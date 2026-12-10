@@ -5714,3 +5714,85 @@ Status: Completed
 Summary: Removed the effect; the status tab is now read with useSearchParams in lazy useState initializers (startingFilters), and the Leads page wraps SearchScreen in a Suspense boundary. The five search tests that mock next/navigation gained useSearchParams. Not run.
 
 Status update: Completed (2026-12-09)
+
+## T-253: Opt-outs page: remove the "Addresses on this list are never contacted" line (2026-12-10)
+
+Prompt: [screenshot of the Opt-outs page] remove the line address on the list are never contacted remove that line
+
+Status: Completed
+
+Summary: Removed the intro paragraph ("Addresses on this list are never contacted...") from the Opt-outs page in OptOutsScreen.tsx. UI text only; no logic, tests or docs referenced it. Not run.
+
+Status update: Completed (2026-12-10)
+
+## T-254: List all color codes used in the Leads tab (2026-12-10)
+
+Prompt: provide me the all color codes used in the lead tab in my application
+
+Status: Completed
+
+Summary: Read-only. Listed the colours used by the Leads tab (search.module.css and the theme variables in globals.css) in chat. No files changed except this log.
+
+Status update: Completed (2026-12-10)
+
+## T-255: Leads tab: dark navy heading style for the results table header and left panel headings (CSS only) (2026-12-10)
+
+Prompt: CSS-only change, Leads tab. Add --leads-heading-bg (#1a3759 light, dark-theme value chosen by Claude) on the Leads tab scope; results table header row and left panel headings (Search by sentence, Filter By, Prospects Uses Salesforce, Saved segments) get background var(--leads-heading-bg), colour var(--navbar-fg), weight 700, uppercase, letter-spacing 0.04em, 12px, padding 10px 12px; table header border-bottom 2px solid var(--accent); chevron and sort arrow take heading colour; select-all checkbox stays visible; rounded corners and sticky header kept; focus ring and hover kept on the Filter By button; rows, badges, tabs, buttons, inputs and panel bodies unchanged. No tests, docker, alembic or git writes. Update USERPROMPT.md and filedescription.md. Report selectors changed and the dark value.
+
+Status: Completed
+
+Summary: Style-only change in search.module.css: added --leads-heading-bg (#1a3759 light, #24476f dark) on .page and applied the navy uppercase heading style to .table th and .panelHead, with chevron, sort arrow, select-all checkbox, hover and focus adjustments. Not run or viewed in a browser. filedescription.md updated. (Note: the ID T-255 was already used by an older entry from 2026-12-03.)
+
+Status update: Completed (2026-12-10)
+
+## T-256: Leads tab heading band: same CSS-only prompt resent with --leads-heading-bg #20446d (2026-12-10)
+
+Prompt: Same CSS-only Leads tab prompt as T-255 (navy uppercase heading band on the results table header and the four left panel headings, details, focus and hover rules, docs update), now with --leads-heading-bg: #20446d for the light theme and a dark-theme value chosen by Claude that keeps the headings clearly distinct from the dark page. Report selectors changed and the dark value.
+
+Status: Completed
+
+Summary: The heading band from T-255 was already in place, so only the colours changed: --leads-heading-bg is now #20446d (light) and #2b5183 (dark) in search.module.css; filedescription.md updated. Not run or viewed in a browser.
+
+Status update: Completed (2026-12-10)
+
+## T-257: Leads sub-nav tabs (All, Eligible, Not Eligible, Running Campaign) become buttons (CSS only) (2026-12-10)
+
+Prompt: CSS-only change, Leads tab sub-nav (LeadStatusTabs.tsx and its styles). Turn the four tabs from underlined text tabs into buttons: selected tab reuses the Apply filters primary look (var(--accent) background, var(--accent-fg) text, same radius, font size, weight, padding); unselected tabs use var(--bg-surface), 1px solid var(--border-strong), var(--text-primary), same size; hover on unselected: var(--bg-hover) and accent border; keyboard focus ring like the other buttons; 8px gap, one row, wrapping; remove underline and bottom border line; keep accessible semantics and behaviour; existing theme variables only; check dark theme; update tests only if they look at CSS classes; update USERPROMPT.md and filedescription.md. No tests, docker, alembic or git writes. Report selectors changed.
+
+Status: Completed
+
+Summary: Style-only change in search.module.css: scoped rules (.page plus nav.tabs[aria-label="Lead status"]) restyle the four status tabs as buttons; markup, aria-current and tests untouched (no test reads CSS classes). filedescription.md updated. Not run or viewed in a browser.
+
+Status update: Completed (2026-12-10)
+
+## T-258: Leads left panel: Enter replaces the Interpret, Add job title and Add company name buttons (2026-12-10)
+
+Prompt: UI change only, Leads tab left panel. Remove the "Interpret" button (Enter in the Search by sentence box runs the same action). Remove the "Add job title" and "Add company name" buttons (Enter adds the typed value with the same handler, clears the box, keeps focus). Enter: empty does nothing, preventDefault, ignore IME composition, keep every way to remove a chip. Placeholders (no mention of Enter): "CFOs at pharma companies in Karnataka" kept, "e.g. Sales Manager", "e.g. Infosys"; labels and aria-labels kept; a visually hidden "press Enter to add" hint for screen readers. Do not change other filters; list any that use the same type-then-Add pattern. Update frontend tests (write, do not run), USERPROMPT.md and filedescription.md. No tests, docker, alembic or git writes. Report files changed and doubts.
+
+Status: Completed
+
+Summary: Removed the Interpret, Add job title and Add company name buttons; Enter now interprets / adds (preventDefault, empty and IME composition ignored, box cleared and refocused). Added placeholders "e.g. Sales Manager" / "e.g. Infosys", visually hidden Enter hints, and an "Interpreting…" status line. Tests (search-nl, search-screen, two e2e helpers) and filedescription.md updated; nothing run.
+
+Status update: Completed (2026-12-10)
+
+## T-259: Leads CSS: bold sub-nav buttons, slightly larger Title/Company/Location header labels, clearer select checkboxes (2026-12-10)
+
+Prompt: CSS-only change, Leads tab. Undo any earlier body-cell font increase for Title, Company, Location if it exists. 1) Sub-nav buttons: font-weight 700 on all four, selected and unselected. 2) Results table header labels Title, Company, Location only: font-size 3% larger than the current header size; no other header, row, colour, height or badge change; keep ellipsis/no-wrap and avoid column shift or overflow. 3) Select checkboxes (header select-all and every row): 1.5px solid rgba(0,0,0,0.55) border, soft shadow 0 1px 3px rgba(0,0,0,0.35), white fill, size and radius kept, checked state readable, focus ring kept, header checkbox visible on navy. 4) Update USERPROMPT.md and filedescription.md. No tests, docker, alembic or git writes. Report selectors changed and font sizes before and after.
+
+Status: Completed
+
+Summary: Style-only changes in search.module.css: bold sub-nav tabs, Title/Company/Location header labels 12px -> 12.36px, and clearer select checkboxes (dark border and shadow on rows; heading-coloured border on the navy header box). No earlier body-cell font increase existed, so nothing was undone. filedescription.md updated; nothing run.
+
+Status update: Completed (2026-12-10)
+
+## T-260: App-wide UI/UX overhaul: Leads page as reference, then shared components and tokens on every page (2026-12-10)
+
+Prompt: Long brief "Fix UI/UX inconsistencies on the Leads page and apply the same standards across every page in Alphaleo BD": explore the frontend and reuse existing tokens; fix the Leads page first (Uploaded file select, no Interpret button, Apply filters primary / Clear all ghost sticky footer, consistent section headings and controls, page header with Export CSV, tabs with count badges, active-filter chips, disabled-state tooltips, bulk bar, sticky sortable table header with aria-sort, pagination with page-size selector, skeleton, two distinct empty states, inline errors with retry, responsive filter drawer below 1024px); create design tokens (colours, spacing 4-32, type scale, radius, shadow) and shared components (PageHeader, FilterSection, Button, IconButton, TextField, Select, SearchField, Checkbox, Chip/Badge, DataTable, EmptyState, Skeleton, Toast, ConfirmDialog); apply them to Dashboard, Leads, Import, Opt-outs, Campaigns, Review, Outbox, Knowledge base, Settings, Admin, Dev testing and My profile; WCAG 2.2 AA; no backend change; small commits per page or component group; before/after Playwright screenshots at 1440/1024/390px; axe or Lighthouse on each page; lint, type-check and tests; final report.
+
+Status: Needs input
+
+Decisions (user answers): do the brief in phases and stop after each for a browser check; phase 1 = tokens, shared components, Leads page; phase 2 Campaigns, Review, Outbox; phase 3 Import, Opt-outs, Knowledge base; phase 4 Dashboard, Settings, Admin, Dev testing, My profile, nav. Earlier decisions win (navy heading bands via one token, button tabs, Enter instead of Interpret/Add buttons with example placeholders only, header labels and checkbox styling, approval flow untouched, "Uses Salesforce"). Tab count only on the active tab. No axe or other new dependency; no tests, docker, Playwright or screenshots run; no commits.
+
+Summary (phase 1): added tokens (--heading-bg shared, control heights, type, aliases) and components/ui (Button, IconButton, TextField, Select, SearchField, Checkbox, Badge, Chip, EmptyState, Skeleton, PageHeader, FilterSection); rebuilt the Leads page on them (header, tabs with active count, skeleton, two empty states, page-size selector, drawer below 1000px, sticky Apply/Clear footer, Esc clears, disabled tooltips). Tests updated and added; nothing run. Not done: the Uploaded file filter (does not exist in the code and would need a backend filter), DataTable/Toast/ConfirmDialog/SearchField use on other pages (later phases).
+
+Status update: Phase 1 done, waiting for "continue" (2026-12-10)

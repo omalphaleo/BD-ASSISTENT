@@ -58,33 +58,10 @@
 }
 
 :global(:root:not([data-theme="dark"])) .table th {
-  font-weight: 500;
+  font-weight: 700; /* T-255: heading band weight (was 500). */
 }
 
-/* ---------- header ---------- */
-.header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px 16px;
-  margin-bottom: 12px; /* T-218: was 24px */
-}
-
-.title {
-  margin: 0;
-  font-size: var(--text-xl);
-  font-weight: 600;
-  letter-spacing: -0.015em;
-}
-
-.titleRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-}
-
+/* ---------- header (title, description, tabs: components/ui/PageHeader; lead view switch below) ---------- */
 .leadViews {
   display: flex;
   flex: none;
@@ -119,23 +96,10 @@
   outline-offset: 2px;
 }
 
-.subtitle {
-  margin: 4px 0 0;
-  color: var(--muted);
-  font-size: var(--text-sm);
-}
-
 .total {
   color: var(--muted);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
-}
-
-/* "N leads match" and Export CSV on one row, right side of the page header. */
-.headerActions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
 }
 
 .assignedStatusFilters {
@@ -155,10 +119,6 @@
   color: var(--text-secondary);
   font-size: var(--text-sm);
   font-weight: 600;
-}
-
-.assignedFilterButton {
-  flex: none;
 }
 
 /* ---------- layout: sidebar + results ---------- */
@@ -194,7 +154,7 @@
     min-height: 560px;
   }
 
-  .page > .header {
+  .page > header {
     flex: none;
   }
 }
@@ -267,71 +227,10 @@
   }
 }
 
-/* ---------- filter panel ---------- */
-.panel {
-  display: flex;
-  flex-direction: column;
-  flex: none;
-  height: auto;
-  background: var(--bg-surface);
-  border: var(--card-border-width) solid var(--edge);
-  border-radius: var(--radius);
-  box-shadow: var(--card-shadow);
-}
-
-/* The "Filters" heading is a button that folds the whole panel (T-192). */
-.panelHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  width: 100%;
-  padding: 12px;
-  font: inherit;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--text-primary);
-  text-align: left;
-  /* A faint tint makes each card title read as a header band, apart from the card body. */
-  background: var(--surface);
-  border: 0;
-  border-bottom: 1px solid var(--edge);
-  border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
-  cursor: pointer;
-}
-
-/* The "Saved segments" title is a plain div, not a button, so it gets no pointer. */
-div.panelHead {
-  cursor: default;
-}
-
-button.panelHead:hover {
-  background: var(--bg-hover);
-}
-
-.panelHead:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
-/* Folded: no divider, and the button rounds all four corners of the card. */
-.panelHeadClosed {
-  border-bottom: 0;
-  border-radius: calc(var(--radius) - 1px);
-}
-
-.panelBody {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  max-height: 70vh;
-}
-
-@media (min-width: 1000px) {
-  .panelBody {
-    max-height: none;
-  }
-}
+/* ---------- filter panel ----------
+ * T-260: the card and its navy heading band now come from components/ui/FilterSection
+ * (ui.module.css), so Search by sentence, Filter By, Uses Salesforce and Saved segments share one rule.
+ */
 
 /* Body of "Search by sentence" and "Saved segments": padded, children spaced evenly (T-183). */
 .cardBody {
@@ -443,10 +342,8 @@ button.panelHead:hover {
   white-space: nowrap;
 }
 
-.apply {
+.segmentActions .apply {
   flex: 1;
-  padding-top: 6px;
-  padding-bottom: 6px;
 }
 
 .menu {
@@ -517,10 +414,18 @@ button.panelHead:hover {
   gap: 24px;
 }
 
-/* Apply filters and Clear all sit under both cards and apply to the whole form; no box of their own. */
+/* Apply filters (primary) and Clear all (text button): one footer row for the whole form. T-260:
+   sticky to the bottom of the scrolling sidebar so it stays reachable while the filters scroll; it
+   only sticks while the form is in view and leaves no dead space (T-270). */
 .actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
   display: flex;
+  align-items: center;
   gap: 8px;
+  padding: 8px 0;
+  background: var(--stage);
 }
 
 /*
@@ -565,6 +470,11 @@ button.panelHead:hover {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
   border-radius: 6px;
+}
+
+/* T-255: the sort button sits on navy, where the accent ring is too faint. */
+.sortButton:focus-visible {
+  outline-color: var(--navbar-fg);
 }
 
 .chevron {
@@ -929,18 +839,20 @@ button.panelHead:hover {
   font-size: var(--text-sm);
 }
 
-/* Sentence-case headers read calmer than shouting uppercase ones. */
+/* T-255: dark navy uppercase header band, sticky; the card's rounded corners clip its ends. */
 .table th {
   position: sticky;
   top: 0;
-  padding: 11px 14px;
+  padding: 10px 12px;
   text-align: left;
-  font-size: 0.8125rem;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   white-space: nowrap;
-  color: var(--muted);
-  background: var(--surface);
-  border-bottom: 1px solid var(--edge);
+  color: var(--navbar-fg);
+  background: var(--heading-bg);
+  border-bottom: 2px solid var(--accent);
 }
 
 .table td {
@@ -1034,9 +946,39 @@ button.panelHead:hover {
   width: 36px;
 }
 
-/* Size and border come from the shared checkbox rule in globals.css (T-217). */
+/* T-259: header labels for Title, Company and Location (columns 3 to 5; the header has a fixed
+   column order) are 3% larger than the other header labels (12px). Same no-wrap rule as .table th. */
+.table thead th:nth-child(n + 3):nth-child(-n + 5) {
+  font-size: calc(12px * 1.03);
+}
+
+/* Size, white fill and radius come from the shared checkbox rule in globals.css (T-217). */
 .checkCell input {
   margin: 0;
+}
+
+/* T-259: clearly visible select checkboxes (header select-all and every row). A dark grey-black
+   1.5px border and a soft shadow; the selectors also cover :checked so the shared accent border
+   in globals.css does not make a ticked box faint again. White fill, size and corners unchanged. */
+.table td.checkCell input[type="checkbox"] {
+  border: 1.5px solid rgba(0, 0, 0, 0.55);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+/* Dark theme: a black border would vanish on the dark surface, so use the secondary text colour. */
+:global([data-theme="dark"]) .table td.checkCell input[type="checkbox"] {
+  border-color: var(--text-secondary);
+}
+
+/* The header box sits on navy, where a dark border is invisible: keep the heading-coloured border
+   (T-255) with the same width and shadow, and a heading-coloured focus ring (the teal one is faint). */
+.table th.checkCell input[type="checkbox"] {
+  border: 1.5px solid var(--navbar-fg);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.table th.checkCell input[type="checkbox"]:focus-visible {
+  outline-color: var(--navbar-fg);
 }
 
 .sortButton {
@@ -1052,9 +994,18 @@ button.panelHead:hover {
   cursor: pointer;
 }
 
+/* Idle sort icon: shows the column can be sorted; it is faded so the active arrow stands out. */
+.sortIdle {
+  opacity: 0.6;
+}
+
 .sortButton:hover,
 .sortActive {
-  color: var(--fg);
+  color: var(--navbar-fg); /* T-255: sort arrow and label stay the heading colour on navy. */
+}
+
+.sortButton:hover {
+  text-decoration: underline;
 }
 
 .link {
@@ -1133,7 +1084,41 @@ button.panelHead:hover {
 
 .pagerButtons {
   display: flex;
+  align-items: flex-end;
   gap: 8px;
+}
+
+/* Chips and their "Clear all filters" text button share one row (T-260). */
+.chipsRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.skeletonCard {
+  background: var(--bg-surface);
+  border: var(--card-border-width) solid var(--edge);
+  border-radius: var(--radius);
+  box-shadow: var(--card-shadow);
+}
+
+/* The "Filters" drawer button is only for narrow screens (T-260); the panel is always shown from 1000px up. */
+.filtersToggle {
+  align-self: flex-start;
+  margin-bottom: 12px;
+}
+
+@media (min-width: 1000px) {
+  .page .filtersToggle {
+    display: none;
+  }
+}
+
+@media (max-width: 999px) {
+  .sidebar:not(.sidebarOpen) {
+    display: none;
+  }
 }
 
 .state {
@@ -1195,10 +1180,6 @@ button.panelHead:hover {
 
 .sidebar .stack {
   gap: 4px;
-}
-
-.sidebar .panelHead {
-  padding: 8px 12px;
 }
 
 .sidebar .sectionButton {
@@ -1347,6 +1328,60 @@ button.panelHead:hover {
   margin-top: 4px;
 }
 
-.modalConfirm {
-  flex: none;
+/* ---------- lead status tabs as buttons (T-257) ----------
+ * LeadStatusTabs renders the shared global `nav.tabs` / `button.tab` markup that Settings and Admin
+ * also use, so these rules are scoped to the Leads page (`.page`) and to this nav's aria-label.
+ * The selected tab (aria-current="page") copies the Apply filters `.primary` button; the others copy
+ * `.secondary` with a 1px border. Selected has a 2px border and 14px side padding, the others a 1px
+ * border and 15px, so all four are exactly the same size. Only existing theme variables are used.
+ */
+.page :global(nav.tabs[aria-label="Lead status"]) {
+  flex-wrap: wrap;
+  gap: 8px;
+  overflow: visible; /* the global nav clips vertically, which would cut off the focus ring */
+  border-bottom: 0;
 }
+
+/* Remove the old tab bar's bottom line. */
+.page :global(nav.tabs[aria-label="Lead status"])::before {
+  display: none;
+}
+
+.page :global(nav.tabs[aria-label="Lead status"] button.tab) {
+  min-height: var(--field-height);
+  padding: 7px 15px;
+  font-size: var(--text-sm);
+  font-weight: 700; /* T-259: bold on every tab, so the width never changes with the selection. */
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  transition:
+    background-color 0.12s ease,
+    border-color 0.12s ease;
+}
+
+.page :global(nav.tabs[aria-label="Lead status"] button.tab:hover) {
+  color: var(--text-primary);
+  background: var(--bg-hover);
+  border-color: var(--accent);
+}
+
+.page :global(nav.tabs[aria-label="Lead status"] button.tab[aria-current="page"]) {
+  padding: 7px 14px;
+  color: var(--accent-fg);
+  background: var(--accent);
+  border: 2px solid var(--accent);
+}
+
+.page :global(nav.tabs[aria-label="Lead status"] button.tab[aria-current="page"]:hover) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+/* Same ring as the other Leads buttons (.primary / .secondary). */
+.page :global(nav.tabs[aria-label="Lead status"] button.tab:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+

@@ -8,7 +8,7 @@
  * campaign handoff and manager/admin bulk assignment. The generated API client is faked, so no
  * request is sent, and every lead below is synthetic.
  */
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -165,16 +165,17 @@ describe("SearchScreen", () => {
     searchMock.mockResolvedValue(answer([]));
     render(<SearchScreen />);
 
-    const message = await screen.findByText("No leads match these filters.");
+    const message = await screen.findByText("No leads yet");
     const table = screen.getByRole("table");
     expect(table).toContainElement(message);
     expect(message.closest("td")).toHaveAttribute("colspan", "9");
     for (const name of ["Name", "Title", "Company", "Location", "Email", "Owner", "Last contacted", "Status"]) {
       expect(within(table).getByRole("columnheader", { name: new RegExp(name) })).toBeInTheDocument();
     }
-    expect(screen.getByText("There are no leads yet. Import a lead file and they will show up here.")).toBeInTheDocument();
+    expect(screen.getByText("Import a lead file and the leads will show up here.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Import leads" })).toHaveAttribute("href", "/import");
     expect(screen.getByText("0 selected")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Select all" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^Select all( [\d,]+ leads)?$/ })).toBeDisabled();
     expect(screen.getByText(/0–0 of 0 leads/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Previous" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
@@ -276,7 +277,7 @@ describe("SearchScreen", () => {
     expect(screen.getByRole("button", { name: "Add to campaign" })).toBeDisabled();
 
     // Offered with nothing ticked, at the far right of the bar (after the campaign button).
-    const selectAll = screen.getByRole("button", { name: "Select all" });
+    const selectAll = screen.getByRole("button", { name: /^Select all( [\d,]+ leads)?$/ });
     expect(selectAll).toBeEnabled();
     expect(screen.getByRole("status").lastElementChild).toBe(selectAll);
     await userEvent.click(screen.getByRole("checkbox", { name: "Select all leads on this page" }));
@@ -323,7 +324,7 @@ describe("SearchScreen", () => {
       },
     });
     expect(screen.queryByRole("button", { name: "Export CSV" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Select all" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Select all( [\d,]+ leads)?$/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Assign to" })).not.toBeInTheDocument();
     expect(assignableUsersMock).not.toHaveBeenCalled();
 
@@ -434,7 +435,7 @@ describe("SearchScreen", () => {
     ).toBeInTheDocument();
     expect(await screen.findAllByText("Assigned to rep@example.com")).toHaveLength(2);
     expect(
-      assignButton.compareDocumentPosition(screen.getByRole("button", { name: "Select all" })) &
+      assignButton.compareDocumentPosition(screen.getByRole("button", { name: /^Select all( [\d,]+ leads)?$/ })) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
@@ -493,7 +494,7 @@ describe("SearchScreen", () => {
     });
     render(<SearchScreen />);
     await screen.findByRole("link", { name: "First1 Last" });
-    await userEvent.click(screen.getByRole("button", { name: "Select all" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Select all( [\d,]+ leads)?$/ }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Assign to" })).toBeEnabled());
     await userEvent.click(screen.getByRole("button", { name: "Assign to" }));
     await userEvent.click(screen.getByRole("button", { name: "rep@example.com" }));
@@ -511,7 +512,7 @@ describe("SearchScreen", () => {
     searchMock.mockResolvedValue(answer([row("1")], 501));
     render(<SearchScreen />);
     await screen.findByRole("link", { name: "First1 Last" });
-    await userEvent.click(screen.getByRole("button", { name: "Select all" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Select all( [\d,]+ leads)?$/ }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Assign to" })).toBeEnabled());
     await userEvent.click(screen.getByRole("button", { name: "Assign to" }));
     await userEvent.click(screen.getByRole("button", { name: "rep@example.com" }));
@@ -566,7 +567,7 @@ describe("SearchScreen", () => {
     render(<SearchScreen />);
     await screen.findByRole("link", { name: "First1 Last" });
     await userEvent.click(screen.getByRole("checkbox", { name: "Select all leads on this page" }));
-    await userEvent.click(screen.getByRole("button", { name: "Select all" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Select all( [\d,]+ leads)?$/ }));
     await userEvent.click(screen.getByRole("button", { name: "Add to campaign" }));
 
     expect(pushMock).toHaveBeenCalledWith("/campaigns/new");
@@ -692,8 +693,7 @@ describe("SearchScreen", () => {
     render(<SearchScreen />);
     await screen.findByRole("link", { name: "First1 Last" });
     await openFilters(/^Job title/);
-    await userEvent.type(screen.getByRole("textbox", { name: /^Job title/ }), "CFO");
-    await userEvent.click(screen.getByRole("button", { name: "Add job title" }));
+    await userEvent.type(screen.getByRole("textbox", { name: /^Job title/ }), "CFO{Enter}");
     expect(screen.getByRole("button", { name: "Remove job title CFO" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /^Annual revenue/ }));
     await userEvent.type(screen.getByLabelText("Minimum revenue"), "5");
@@ -711,13 +711,135 @@ describe("SearchScreen", () => {
     );
   });
 
+  it("Enter adds a job title and a company name; the Add buttons are gone and the box keeps focus", async () => {
+    searchMock.mockResolvedValue(answer([row("1")]));
+    render(<SearchScreen />);
+    await screen.findByRole("link", { name: "First1 Last" });
+    await openFilters(/^Job title/);
+    await openFilters(/^Company name/);
+
+    expect(screen.queryByRole("button", { name: "Add job title" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add company name" })).not.toBeInTheDocument();
+
+    const title = screen.getByRole("textbox", { name: /^Job title/ });
+    await userEvent.type(title, "CFO{Enter}");
+    expect(screen.getByRole("button", { name: "Remove job title CFO" })).toBeInTheDocument();
+    expect(title).toHaveValue("");
+    expect(title).toHaveFocus();
+
+    await userEvent.type(screen.getByRole("textbox", { name: /^Company name/ }), "Infosys{Enter}");
+    expect(screen.getByRole("button", { name: "Remove company name Infosys" })).toBeInTheDocument();
+  });
+
+  it("Enter on an empty or whitespace-only term box adds nothing and does not apply filters", async () => {
+    searchMock.mockResolvedValue(answer([row("1")]));
+    render(<SearchScreen />);
+    await screen.findByRole("link", { name: "First1 Last" });
+    await openFilters(/^Job title/);
+    const callsBefore = searchMock.mock.calls.length;
+
+    await userEvent.type(screen.getByRole("textbox", { name: /^Job title/ }), "{Enter}");
+    await userEvent.type(screen.getByRole("textbox", { name: /^Job title/ }), "   {Enter}");
+
+    expect(screen.queryByRole("button", { name: /^Remove job title/ })).not.toBeInTheDocument();
+    expect(searchMock.mock.calls.length).toBe(callsBefore); // Enter must not trigger Apply filters
+  });
+
+  it("Enter while an IME composition is in progress does not add the term", async () => {
+    searchMock.mockResolvedValue(answer([row("1")]));
+    render(<SearchScreen />);
+    await screen.findByRole("link", { name: "First1 Last" });
+    await openFilters(/^Job title/);
+    const title = screen.getByRole("textbox", { name: /^Job title/ });
+    fireEvent.change(title, { target: { value: "CFO" } });
+
+    fireEvent.keyDown(title, { key: "Enter", isComposing: true });
+
+    expect(screen.queryByRole("button", { name: /^Remove job title/ })).not.toBeInTheDocument();
+  });
+
+  it("the term boxes show example placeholders that do not mention Enter, plus a hidden hint", async () => {
+    searchMock.mockResolvedValue(answer([row("1")]));
+    render(<SearchScreen />);
+    await screen.findByRole("link", { name: "First1 Last" });
+    await openFilters(/^Job title/);
+    await openFilters(/^Company name/);
+
+    expect(screen.getByPlaceholderText("e.g. Sales Manager")).toBe(
+      screen.getByRole("textbox", { name: /^Job title/ }),
+    );
+    expect(screen.getByPlaceholderText("e.g. Infosys")).toBe(
+      screen.getByRole("textbox", { name: /^Company name/ }),
+    );
+    for (const hint of screen.getAllByText("Press Enter to add.")) {
+      expect(hint).toHaveClass("visually-hidden");
+    }
+  });
+
+  it("only the active tab shows a count, taken from the search total", async () => {
+    // T-260: no extra search calls; the other three tabs show no count.
+    searchMock.mockResolvedValue(answer([row("1")]));
+    render(<SearchScreen />);
+    await screen.findByRole("link", { name: "First1 Last" });
+
+    expect(screen.getByRole("button", { name: "All" })).toHaveTextContent("All1");
+    expect(screen.getByRole("button", { name: "Eligible" })).toHaveTextContent(/^Eligible$/);
+    expect(screen.getByRole("button", { name: "Not Eligible" })).toHaveTextContent(/^Not Eligible$/);
+    expect(screen.getByRole("button", { name: "Running Campaign" })).toHaveTextContent(/^Running Campaign$/);
+  });
+
+  it("no matches with a filter applied: 'No leads match your filters' with a Clear filters button", async () => {
+    searchMock.mockResolvedValueOnce(answer([row("1")])).mockResolvedValue(answer([]));
+    render(<SearchScreen />);
+    await screen.findByRole("link", { name: "First1 Last" });
+    await openFilters(/^Job title/);
+    await userEvent.type(screen.getByRole("textbox", { name: /^Job title/ }), "CFO{Enter}");
+    await userEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+
+    expect(await screen.findByText("No leads match your filters")).toBeInTheDocument();
+    expect(screen.queryByText("No leads yet")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    await waitFor(() =>
+      expect(searchMock).toHaveBeenLastCalledWith({
+        body: expect.objectContaining({ filters: expect.not.objectContaining({ titles: ["CFO"] }) }),
+      }),
+    );
+  });
+
+  it("the Per page dropdown changes the page size and goes back to page 1", async () => {
+    searchMock.mockResolvedValue(answer([row("1")]));
+    render(<SearchScreen />);
+    await screen.findByRole("link", { name: "First1 Last" });
+
+    await userEvent.selectOptions(screen.getByLabelText("Per page"), "25");
+
+    await waitFor(() =>
+      expect(searchMock).toHaveBeenLastCalledWith({
+        body: expect.objectContaining({ limit: 25, offset: 0 }),
+      }),
+    );
+  });
+
+  it("Escape clears the focused sentence box", async () => {
+    searchMock.mockResolvedValue(answer([row("1")]));
+    render(<SearchScreen />);
+    await screen.findByRole("link", { name: "First1 Last" });
+    const box = screen.getByLabelText(/Describe who you are looking for/);
+
+    await userEvent.type(box, "CFOs in Pune");
+    await userEvent.keyboard("{Escape}");
+
+    expect(box).toHaveValue("");
+  });
+
   it("Uses Salesforce sits in its own Prospects card, apart from the foldable Filters card", async () => {
     searchMock.mockResolvedValue(answer([row("1")]));
     render(<SearchScreen />);
     await screen.findByRole("link", { name: "First1 Last" });
     const filters = screen.getByRole("region", { name: "Filter options" });
     const prospects = screen.getByRole("region", { name: "Prospect filters" });
-    expect(within(prospects).getByText("Prospects Uses Salesforce")).toBeInTheDocument();
+    expect(within(prospects).getByText("Uses Salesforce")).toBeInTheDocument();
+    expect(screen.queryByText(/Prospects Uses Salesforce/)).not.toBeInTheDocument();
     expect(within(prospects).getByLabelText("Uses Salesforce")).toBeInTheDocument();
     expect(within(filters).queryByLabelText("Uses Salesforce")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Eligible only")).not.toBeInTheDocument();

@@ -98,7 +98,7 @@ export async function createCampaignFromLeads(
   await page.goto("/leads");
   await expect(page.getByRole("heading", { name: "Leads", level: 1 })).toBeVisible();
   await page.getByRole("textbox", { name: /^Job title/ }).fill(leads.title);
-  await page.getByRole("button", { name: "Add job title" }).click();
+  await page.getByRole("textbox", { name: /^Job title/ }).press("Enter"); // T-258: no Add button
   await page.getByRole("button", { name: "Apply filters" }).click();
   await expect(page.getByRole("link", { name: leads.fullNames[0] })).toBeVisible();
   await page.getByLabel("Select all leads on this page").check();

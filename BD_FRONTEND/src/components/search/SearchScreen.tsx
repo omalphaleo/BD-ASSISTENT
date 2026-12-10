@@ -15,6 +15,7 @@
  * "Add to campaign" (M4-B2 follow-up) stores selected row IDs in Assigned view so it cannot widen
  * beyond the Rep's current results; the server re-applies eligibility rules there.
  */
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -33,6 +34,10 @@ import LeadStatusTabs, {
 import SegmentPanel from "@/components/search/SegmentPanel";
 import SelectionBar from "@/components/search/SelectionBar";
 import styles from "@/components/search/search.module.css";
+import Button, { buttonClass } from "@/components/ui/Button";
+import EmptyState from "@/components/ui/EmptyState";
+import PageHeader from "@/components/ui/PageHeader";
+import Skeleton from "@/components/ui/Skeleton";
 import {
   assignOwnerInBulkPeopleOwnerPost,
   getAssignableUsersImportsAssignableUsersGet,
@@ -43,7 +48,7 @@ import type { SortDirection, SortField } from "@/lib/api/types.gen";
 import { useCurrentUser } from "@/lib/auth-context";
 import { saveHandoff } from "@/lib/campaigns/handoff";
 import { EMPTY_FILTERS, setLeadStatus, type FilterSet, type LeadStatus } from "@/lib/search/filters";
-import { describeSearchFailure, nextSort } from "@/lib/search/format";
+import { PAGE_SIZE, describeSearchFailure, nextSort } from "@/lib/search/format";
 import {
   analyzeAssignConflicts,
   analyzeCampaignConflicts,
@@ -129,6 +134,10 @@ export default function SearchScreen() {
     direction: "asc",
   });
   const [offset, setOffset] = useState(0);
+  // Rows per page, chosen in the pager's "Per page" dropdown (T-260).
+  const [pageSize, setPageSize] = useState(PAGE_SIZE);
+  // Below 1000px the side panel is a drawer above the results, opened by the "Filters" button.
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [reloadCount, setReloadCount] = useState(0);
   const [selection, setSelection] = useState<Selection>(NO_SELECTION);
   // Remembers owner metadata for ticked rows across page navigation.
@@ -153,6 +162,7 @@ export default function SearchScreen() {
     sort: sort.field,
     direction: sort.direction,
     offset,
+    pageSize,
     reloadCount,
   });
 
@@ -550,56 +560,72 @@ export default function SearchScreen() {
 
   return (
     <section className={`${styles.page} fit-page`} data-fullwidth>
-      <header className={styles.header}>
-        <div>
-          <LeadStatusTabs active={applied.lead_status ?? null} onSelect={selectStatusTab} />
-          <div className={styles.titleRow}>
-            <h1 className={styles.title}>{headingForStatus(applied.lead_status ?? null)}</h1>
-            {role === "rep" && (
-              <div className={styles.leadViews} role="group" aria-label="Lead views">
-                <button
-                  className={`${styles.viewButton} ${showingAssigned ? "" : styles.viewButtonActive}`}
-                  type="button"
-                  aria-pressed={!showingAssigned}
-                  onClick={() => changeLeadView(false)}
-                >
-                  All leads
-                </button>
-                <button
-                  className={`${styles.viewButton} ${showingAssigned ? styles.viewButtonActive : ""}`}
-                  type="button"
-                  aria-pressed={showingAssigned}
-                  onClick={() => changeLeadView(true)}
-                >
-                  Assigned
-                </button>
-              </div>
-            )}
-          </div>
-          <p className={styles.subtitle}>
-            Find leads, then tick the ones you want. Opted-out leads are hidden unless you ask for
-            them.
-          </p>
-        </div>
-        {data && (
-          <div className={styles.headerActions}>
-            <span className={styles.total}>
-              {total} {showingAssigned ? "assigned leads" : "leads"} match
-            </span>
-            {!showingAssigned && (
-              <ExportButton
-                filters={applied}
-                sort={sort.field}
-                direction={sort.direction}
-                disabled={total === 0}
-              />
-            )}
-          </div>
-        )}
-      </header>
+      <PageHeader
+        title={headingForStatus(applied.lead_status ?? null)}
+        description="Find leads, then tick the ones you want. Opted-out leads are hidden unless you ask for them."
+        titleExtra={
+          role === "rep" && (
+            <div className={styles.leadViews} role="group" aria-label="Lead views">
+              <button
+                className={`${styles.viewButton} ${showingAssigned ? "" : styles.viewButtonActive}`}
+                type="button"
+                aria-pressed={!showingAssigned}
+                onClick={() => changeLeadView(false)}
+              >
+                All leads
+              </button>
+              <button
+                className={`${styles.viewButton} ${showingAssigned ? styles.viewButtonActive : ""}`}
+                type="button"
+                aria-pressed={showingAssigned}
+                onClick={() => changeLeadView(true)}
+              >
+                Assigned
+              </button>
+            </div>
+          )
+        }
+        actions={
+          data && (
+            <>
+              <span className={styles.total} aria-live="polite">
+                {total} {showingAssigned ? "assigned leads" : "leads"} match
+              </span>
+              {!showingAssigned && (
+                <ExportButton
+                  filters={applied}
+                  sort={sort.field}
+                  direction={sort.direction}
+                  disabled={total === 0}
+                />
+              )}
+            </>
+          )
+        }
+        tabs={
+          <LeadStatusTabs
+            active={applied.lead_status ?? null}
+            onSelect={selectStatusTab}
+            activeCount={data && !loading ? total : null}
+          />
+        }
+      />
+
+      {/* Narrow screens (T-260): the side panel is a drawer above the results. */}
+      <Button
+        className={styles.filtersToggle}
+        aria-expanded={drawerOpen}
+        aria-controls="leads-sidebar"
+        onClick={() => setDrawerOpen((current) => !current)}
+      >
+        Filters
+      </Button>
 
       <div className={styles.layout}>
-        <aside className={styles.sidebar}>
+        <aside
+          id="leads-sidebar"
+          className={`${styles.sidebar} ${drawerOpen ? styles.sidebarOpen : ""}`}
+        >
           {/* Sentence search (M3-A6): fills the draft filters below; the user still presses Apply. */}
           <NlSearchBox onInterpreted={loadInterpretedDraft} />
 
@@ -621,7 +647,11 @@ export default function SearchScreen() {
         </aside>
 
         <div className={styles.results}>
-          <ActiveFilterChips filters={applied} onChange={applyFilters} />
+          <ActiveFilterChips
+            filters={applied}
+            onChange={applyFilters}
+            onClearAll={() => applyFilters(setLeadStatus(EMPTY_FILTERS, applied.lead_status ?? null))}
+          />
           {showingAssigned && (
             <div
               className={styles.assignedStatusFilters}
@@ -630,15 +660,15 @@ export default function SearchScreen() {
             >
               <span className={styles.assignedStatusLabel}>Status</span>
               {ASSIGNED_STATUS_OPTIONS.map((option) => (
-                <button
+                <Button
                   key={option.value}
-                  className={`${assignedStatus === option.value ? styles.primary : styles.secondary} ${styles.assignedFilterButton}`}
-                  type="button"
+                  variant={assignedStatus === option.value ? "primary" : "secondary"}
+                  size="sm"
                   aria-pressed={assignedStatus === option.value}
                   onClick={() => changeAssignedStatus(option.value)}
                 >
                   {option.label}
-                </button>
+                </Button>
               ))}
             </div>
           )}
@@ -646,20 +676,22 @@ export default function SearchScreen() {
           {error && (
             <p className={styles.notice} role="alert">
               {error}
-              <button
-                className={styles.secondary}
-                type="button"
-                onClick={() => setReloadCount((count) => count + 1)}
-              >
+              <Button size="sm" onClick={() => setReloadCount((count) => count + 1)}>
                 Retry
-              </button>
+              </Button>
             </p>
           )}
-          {loading && (
-            <p className={styles.state} aria-live="polite">
-              Loading…
-            </p>
-          )}
+          {/* First load: a skeleton card keeps the page shape; a reload keeps the old rows and shows a line. */}
+          {loading &&
+            (data ? (
+              <p className={styles.state} aria-live="polite">
+                Loading…
+              </p>
+            ) : (
+              <div className={styles.skeletonCard}>
+                <Skeleton label="Loading…" lines={8} />
+              </div>
+            ))}
 
           {/* Toolbar, table and pager are always shown once a result exists, so an empty result
               has the same card, header row and footer as a full one (T-270). */}
@@ -707,19 +739,33 @@ export default function SearchScreen() {
                 currentUser={currentUser}
                 showOtherOwnerCue={!showingAssigned}
                 empty={
-                  loading ? null : ( // the "Loading…" line above already covers this moment
-                    <div className={styles.emptyBody}>
-                      <p className={styles.emptyTitle}>
-                        {showingAssigned
-                          ? "No assigned leads match these filters."
-                          : "No leads match these filters."}
-                      </p>
-                      <p className={styles.emptyHint}>
-                        {filtersActive
-                          ? "Try removing a filter or widening your search."
-                          : "There are no leads yet. Import a lead file and they will show up here."}
-                      </p>
-                    </div>
+                  loading ? null : ( // the loading skeleton or line above already covers this moment
+                    filtersActive ? (
+                      <EmptyState
+                        title="No leads match your filters"
+                        description="Try removing a filter or widening your search."
+                        action={
+                          <Button variant="secondary" onClick={() => applyFilters(EMPTY_FILTERS)}>
+                            Clear filters
+                          </Button>
+                        }
+                      />
+                    ) : showingAssigned ? (
+                      <EmptyState
+                        title="No assigned leads yet"
+                        description="Leads assigned to you will show up here."
+                      />
+                    ) : (
+                      <EmptyState
+                        title="No leads yet"
+                        description="Import a lead file and the leads will show up here."
+                        action={
+                          <Link href="/import" className={buttonClass("primary")}>
+                            Import leads
+                          </Link>
+                        }
+                      />
+                    )
                   )
                 }
                 selection={selection}
@@ -752,7 +798,16 @@ export default function SearchScreen() {
                   setOffset(0);
                 }}
               />
-              <Pagination offset={offset} total={total} onOffsetChange={setOffset} />
+              <Pagination
+                offset={offset}
+                total={total}
+                pageSize={pageSize}
+                onOffsetChange={setOffset}
+                onPageSizeChange={(size) => {
+                  setPageSize(size);
+                  setOffset(0); // the old offset may not exist at the new page size
+                }}
+              />
             </>
           )}
         </div>

@@ -10,7 +10,7 @@
  * to the screen, so a click on a checkbox does not fire a search. The server still validates
  * everything. The "Filter By" heading carries a chevron button that shows or hides the ten foldable
  * sections: Industry to Company size, Job title, Company name and Annual revenue (T-192, T-193,
- * T-195). Uses Salesforce (under its own always-open heading, T-196), the two toggles and Apply/Clear stay visible. Each section also folds
+ * T-195). Uses Salesforce (under its own always-open heading, T-196, renamed from "Prospects Uses Salesforce" in T-260), the two toggles and Apply/Clear stay visible. Each section also folds
  * on its own.
  * The status-flag controls were removed from the panel (UI only); a flag filter that is
  * still applied (for example from a saved segment) keeps showing as a chip, so none is invisible.
@@ -21,6 +21,8 @@ import CheckboxGroup from "@/components/search/CheckboxGroup";
 import styles from "@/components/search/search.module.css";
 import FoldSection from "@/components/search/FoldSection";
 import TermInput from "@/components/search/TermInput";
+import Button from "@/components/ui/Button";
+import FilterSection from "@/components/ui/FilterSection";
 import type { FilterOptionsResponse, SizeBand } from "@/lib/api/types.gen";
 import type { FilterSet } from "@/lib/search/filters";
 import {
@@ -119,33 +121,16 @@ export default function FilterPanel({
         apply();
       }}
     >
-      <section className={styles.panel} aria-label="Filter options">
-        <button
-          type="button"
-          className={`${styles.panelHead} ${open ? "" : styles.panelHeadClosed}`}
-          aria-expanded={open}
-          aria-controls={BODY_ID}
-          aria-label="Filter By"
-          onClick={onToggleOpen}
-        >
-          <strong>Filter By</strong>
-          <svg
-            className={`${styles.chevron} ${open ? styles.chevronDown : ""}`}
-            width="14"
-            height="14"
-            viewBox="0 0 16 16"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.75"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M6 3.5 10.5 8 6 12.5" />
-          </svg>
-        </button>
-        {open && (
-          <div id={BODY_ID}>
+      <FilterSection
+        title="Filter By"
+        regionLabel="Filter options"
+        headingLabel="Filter By"
+        collapsible
+        open={open}
+        onToggle={onToggleOpen}
+        bodyId={BODY_ID}
+      >
+        <div>
             {CHECKBOX_FILTERS.map(({ field, title, optionsKey }) => (
               <CheckboxGroup
                 key={field}
@@ -173,6 +158,7 @@ export default function FilterPanel({
             />
             <TermInput
               label="Job title"
+              placeholder="e.g. Sales Manager"
               terms={listValues(draft, "titles")}
               onAdd={(term) => onChange(addTerm(draft, "titles", term))}
               onRemove={(term) =>
@@ -181,6 +167,7 @@ export default function FilterPanel({
             />
             <TermInput
               label="Company name"
+              placeholder="e.g. Infosys"
               terms={listValues(draft, "company_names")}
               onAdd={(term) => onChange(addTerm(draft, "company_names", term))}
               onRemove={(term) =>
@@ -203,6 +190,7 @@ export default function FilterPanel({
                     className={styles.input}
                     value={revenueMin}
                     onChange={(e) => setRevenueMin(e.target.value)}
+                    onKeyDown={(e) => e.key === "Escape" && setRevenueMin("")}
                   />
                 </label>
                 <label className={styles.fieldLabel}>
@@ -213,19 +201,16 @@ export default function FilterPanel({
                     className={styles.input}
                     value={revenueMax}
                     onChange={(e) => setRevenueMax(e.target.value)}
+                    onKeyDown={(e) => e.key === "Escape" && setRevenueMax("")}
                   />
                 </label>
               </div>
             </FoldSection>
-          </div>
-        )}
-      </section>
+        </div>
+      </FilterSection>
 
       {/* Its own card (T-197): Salesforce use, apart from the foldable Filter By card. The Eligible only and Show opted-out boxes were taken off the screen (T-207); their state and defaults live on in lib/search/filters.ts. */}
-      <section className={styles.panel} aria-label="Prospect filters">
-        <div className={styles.panelHead}>
-          <strong>Prospects Uses Salesforce</strong>
-        </div>
+      <FilterSection title="Uses Salesforce" regionLabel="Prospect filters">
         <div>
           <section className={styles.section}>
             <div className={styles.sectionBody} style={{ paddingTop: 12 }}>
@@ -257,7 +242,7 @@ export default function FilterPanel({
             </div>
           </section>
         </div>
-      </section>
+      </FilterSection>
 
       {error && (
         <p className={styles.error} role="alert">
@@ -265,12 +250,12 @@ export default function FilterPanel({
         </p>
       )}
       <div className={styles.actions}>
-        <button className={styles.primary} type="submit">
+        <Button variant="primary" type="submit">
           Apply filters
-        </button>
-        <button className={styles.secondary} type="button" onClick={onClear}>
+        </Button>
+        <Button variant="tertiary" onClick={onClear}>
           Clear all
-        </button>
+        </Button>
       </div>
     </form>
   );

@@ -11,6 +11,7 @@
 import { useState } from "react";
 
 import styles from "@/components/search/search.module.css";
+import Button from "@/components/ui/Button";
 import type { SortDirection, SortField } from "@/lib/api/types.gen";
 import { exportLeadsCsv } from "@/lib/search/export";
 import type { FilterSet } from "@/lib/search/filters";
@@ -38,14 +39,14 @@ export default function ExportButton({ filters, sort, direction, disabled }: Pro
 
   return (
     <div>
-      <button
-        className={styles.secondary}
-        type="button"
+      <Button
+        variant="secondary"
         disabled={disabled || busy}
+        disabledReason={busy ? "Export in progress" : "There are no leads to export"}
         onClick={() => void exportFile()}
       >
         {busy ? "Exporting…" : "Export CSV"}
-      </button>
+      </Button>
       {error && (
         <p className={styles.notice} role="alert">
           {error}

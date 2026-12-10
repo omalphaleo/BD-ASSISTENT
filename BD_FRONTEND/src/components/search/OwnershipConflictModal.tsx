@@ -6,6 +6,7 @@
 import { useEffect, useId, useRef } from "react";
 
 import styles from "@/components/search/search.module.css";
+import Button from "@/components/ui/Button";
 
 export type ConflictModalItem = Readonly<{
   id: string;
@@ -94,33 +95,17 @@ export default function OwnershipConflictModal({
         )}
 
         <div className={styles.modalActions}>
-          <button
-            ref={cancelButtonRef}
-            className={styles.secondary}
-            type="button"
-            disabled={busy}
-            onClick={onCancel}
-          >
+          <Button ref={cancelButtonRef} disabled={busy} onClick={onCancel}>
             {cancelLabel}
-          </button>
+          </Button>
           {secondaryLabel && onSecondary && (
-            <button
-              className={styles.secondary}
-              type="button"
-              disabled={busy}
-              onClick={onSecondary}
-            >
+            <Button disabled={busy} onClick={onSecondary}>
               {secondaryLabel}
-            </button>
+            </Button>
           )}
-          <button
-            className={`${styles.primary} ${styles.modalConfirm}`}
-            type="button"
-            disabled={busy}
-            onClick={onPrimary}
-          >
+          <Button variant="primary" disabled={busy} onClick={onPrimary}>
             {primaryLabel}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

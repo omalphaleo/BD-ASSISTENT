@@ -109,6 +109,26 @@
   --control-height: 38px;
   --header-height: 64px; /* T-209: standard navbar height (was 56px) */
 
+  /* T-260 shared design tokens (spacing scale 4/8/12/16/24/32 is --space-1..6 above). */
+  --control-height-sm: 32px; /* Button/IconButton size="sm"; also the minimum click target */
+  --control-height-md: 40px; /* Button, TextField, Select size="md" */
+  --text-label: 0.8125rem; /* label 13/20 medium */
+  --text-title: 1.5rem; /* page title 24/32 */
+  --text-section: 1rem; /* section heading 16/24 semibold */
+  --shadow-card: var(--shadow-sm); /* the one card shadow */
+  /* Panel and table heading band (kept look from T-255/T-256): one token, no copies. */
+  --heading-bg: #20446d;
+  --heading-fg: var(--navbar-fg);
+  /* Names from the brief, as aliases of the existing palette. */
+  --primary: var(--accent-primary);
+  --primary-hover: var(--accent-hover);
+  --surface: var(--bg-surface);
+  --surface-muted: var(--bg-muted);
+  --text: var(--text-primary);
+  --text-muted: var(--text-secondary);
+  --success: var(--ok);
+  --warning: var(--warn);
+
   /* Legacy aliases (kept for the search CSS modules) */
   --bg: var(--bg-primary);
   --fg: var(--text-primary);
@@ -167,6 +187,7 @@
   --radius-control: 8px;
   --radius-card: 12px;
   --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.6);
+  --heading-bg: #2b5183; /* lighter navy so the band stands out from the near-black page */
 
   --login-bg-from: #0d1b45;
   --login-bg-to: #05081a;

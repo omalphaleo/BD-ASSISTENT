@@ -180,7 +180,14 @@ export default function ResultsTable({
           onClick={() => onSort(field)}
         >
           {label}
-          {active ? (direction === "asc" ? " ▲" : " ▼") : ""}
+          {active ? (
+            direction === "asc" ? " ▲" : " ▼"
+          ) : (
+            <span className={styles.sortIdle} aria-hidden="true">
+              {" "}
+              ↕
+            </span>
+          )}
         </button>
       </th>
     );

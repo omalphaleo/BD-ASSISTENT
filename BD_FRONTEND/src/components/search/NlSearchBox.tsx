@@ -10,9 +10,11 @@
  * fails, a plain message appears and everything else on the screen keeps working. It holds no
  * business rule: the server proposes and validates the filters.
  */
-import { useId, useState } from "react";
+import { useId, useState, type KeyboardEvent } from "react";
 
 import styles from "@/components/search/search.module.css";
+import FilterSection from "@/components/ui/FilterSection";
+import SearchField from "@/components/ui/SearchField";
 import type { FilterSet } from "@/lib/search/filters";
 import {
   MAX_NL_QUERY_LENGTH,
@@ -26,9 +28,10 @@ type Props = Readonly<{
   onInterpreted: (filters: FilterSet) => void;
 }>;
 
-/** Renders the sentence input, the Interpret button and what happened. */
+/** Renders the sentence input (Enter interprets it) and what happened. */
 export default function NlSearchBox({ onInterpreted }: Props) {
   const inputId = useId();
+  const hintId = useId();
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -48,38 +51,43 @@ export default function NlSearchBox({ onInterpreted }: Props) {
     setNotices(describeNotices(outcome.droppedFields));
   }
 
+  /** T-258: Enter runs the interpretation the Interpret button used to run. */
+  function handleKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Escape") {
+      setQuery(""); // Esc clears the focused field (T-260)
+      return;
+    }
+    if (e.key !== "Enter") return;
+    e.preventDefault(); // never submit a surrounding form or trigger Apply filters
+    if (e.nativeEvent.isComposing) return; // Enter confirming an IME candidate is not "search"
+    if (isInterpretable(query) && !busy) void interpret();
+  }
+
   return (
-    <section className={styles.panel} aria-label="Search by sentence">
-      <div className={styles.panelHead}>
-        <strong>Search by sentence</strong>
-      </div>
+    <FilterSection title="Search by sentence" regionLabel="Search by sentence">
       <div className={styles.cardBody}>
         <form
           className={styles.stack}
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (isInterpretable(query) && !busy) void interpret();
-          }}
+          onSubmit={(e) => e.preventDefault()} // Enter is handled on the input (handleKeyDown)
         >
-          <label className={styles.fieldLabel} htmlFor={inputId}>
-            Describe who you are looking for
-            <input
-              id={inputId}
-              type="text"
-              className={styles.input}
-              placeholder="CFOs at pharma companies in Karnataka"
-              maxLength={MAX_NL_QUERY_LENGTH}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </label>
-          <button
-            type="submit"
-            className={`${styles.secondary} ${styles.fullWidth}`}
-            disabled={busy || !isInterpretable(query)}
-          >
-            {busy ? "Interpreting…" : "Interpret"}
-          </button>
+          <SearchField
+            id={inputId}
+            label="Describe who you are looking for"
+            placeholder="CFOs at pharma companies in Karnataka"
+            aria-describedby={hintId}
+            maxLength={MAX_NL_QUERY_LENGTH}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={handleKeyDown}
+          />
+          <span id={hintId} className="visually-hidden">
+            Press Enter to interpret.
+          </span>
+          {busy && (
+            <p className={styles.hint} role="status">
+              Interpreting…
+            </p>
+          )}
         </form>
 
         {failure && (
@@ -100,6 +108,6 @@ export default function NlSearchBox({ onInterpreted }: Props) {
           </div>
         )}
       </div>
-    </section>
+    </FilterSection>
   );
 }

@@ -1,46 +1,68 @@
 "use client";
 
 /**
- * Previous and Next buttons with a "page X of Y" label (task M3-A3).
+ * Previous and Next buttons, the shown range, "page X of Y" and a per-page dropdown (task M3-A3,
+ * T-260).
  *
- * Needed because search returns 50 leads at a time (offset paging, as the API defines it).
- * Holds no rule; the screen supplies the offset and total and decides what a click does.
+ * Needed because search returns one page of leads at a time (offset paging, as the API defines
+ * it) and BD wants to choose how many rows to see. Holds no rule; the screen supplies the offset,
+ * page size and total and decides what a click or a size change does (a size change goes back to page 1).
  */
 import styles from "@/components/search/search.module.css";
-import { PAGE_SIZE, pageCount } from "@/lib/search/format";
+import Button from "@/components/ui/Button";
+import Select from "@/components/ui/Select";
+import { PAGE_SIZE_OPTIONS, pageCount } from "@/lib/search/format";
 
 /** Renders the pager; each button disables at its end. */
 export default function Pagination({
   offset,
   total,
+  pageSize,
   onOffsetChange,
-}: Readonly<{ offset: number; total: number; onOffsetChange: (next: number) => void }>) {
-  const page = Math.floor(offset / PAGE_SIZE) + 1;
-  // The range on screen, for example "1–100 of 7749" (T-210).
+  onPageSizeChange,
+}: Readonly<{
+  offset: number;
+  total: number;
+  pageSize: number;
+  onOffsetChange: (next: number) => void;
+  onPageSizeChange: (next: number) => void;
+}>) {
+  const page = Math.floor(offset / pageSize) + 1;
+  // The range on screen, for example "1–100 of 7,749" (T-210, T-260).
   const first = total === 0 ? 0 : offset + 1;
-  const last = Math.min(offset + PAGE_SIZE, total);
+  const last = Math.min(offset + pageSize, total);
   return (
     <nav className={styles.pager} aria-label="Pages">
-      <span className={styles.total}>
-        {first}–{last} of {total} leads · Page {page} of {pageCount(total)}
+      <span className={styles.total} aria-live="polite">
+        {first.toLocaleString("en-US")}–{last.toLocaleString("en-US")} of{" "}
+        {total.toLocaleString("en-US")} leads · Page {page} of {pageCount(total, pageSize)}
       </span>
       <div className={styles.pagerButtons}>
-        <button
-          className={styles.secondary}
-          type="button"
+        <Select
+          label="Per page"
+          value={pageSize}
+          onChange={(e) => onPageSizeChange(Number(e.target.value))}
+        >
+          {PAGE_SIZE_OPTIONS.map((size) => (
+            <option key={size} value={size}>
+              {size}
+            </option>
+          ))}
+        </Select>
+        <Button
           disabled={offset === 0}
-          onClick={() => onOffsetChange(Math.max(0, offset - PAGE_SIZE))}
+          disabledReason="You are on the first page"
+          onClick={() => onOffsetChange(Math.max(0, offset - pageSize))}
         >
           Previous
-        </button>
-        <button
-          className={styles.secondary}
-          type="button"
-          disabled={offset + PAGE_SIZE >= total}
-          onClick={() => onOffsetChange(offset + PAGE_SIZE)}
+        </Button>
+        <Button
+          disabled={offset + pageSize >= total}
+          disabledReason="You are on the last page"
+          onClick={() => onOffsetChange(offset + pageSize)}
         >
           Next
-        </button>
+        </Button>
       </div>
     </nav>
   );

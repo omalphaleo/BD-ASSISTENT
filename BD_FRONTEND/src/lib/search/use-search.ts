@@ -36,6 +36,8 @@ export type SearchQuery = Readonly<{
   sort: SortField;
   direction: SortDirection;
   offset: number;
+  /** Results per page; defaults to PAGE_SIZE. */
+  pageSize?: number;
   /** Bumped by the screen to force a reload with the same query (the "Retry" button). */
   reloadCount: number;
 }>;
@@ -71,7 +73,7 @@ export function useSearchResults(query: SearchQuery) {
         filters: current.filters,
         sort: current.sort,
         direction: current.direction,
-        limit: PAGE_SIZE,
+        limit: current.pageSize ?? PAGE_SIZE,
         offset: current.offset,
       };
       const result =

@@ -33,11 +33,21 @@ export function statusFromQuery(value: string | null): LeadStatus | null {
   return LEAD_STATUS_TABS.find((tab) => tab.status !== null && tab.status === value)?.status ?? null;
 }
 
-/** Renders the tab row; `active` is the current lead_status filter and `onSelect` changes it. */
+/**
+ * Renders the tab row; `active` is the current lead_status filter and `onSelect` changes it.
+ * `activeCount` (T-260) is the total the search already returned; it is shown only on the active
+ * tab, so no extra search calls are made. The count is decoration: each button keeps its plain
+ * label as its accessible name, and the header's live "N leads match" line announces the number.
+ */
 export default function LeadStatusTabs({
   active,
   onSelect,
-}: Readonly<{ active: LeadStatus | null; onSelect: (status: LeadStatus | null) => void }>) {
+  activeCount = null,
+}: Readonly<{
+  active: LeadStatus | null;
+  onSelect: (status: LeadStatus | null) => void;
+  activeCount?: number | null;
+}>) {
   return (
     <nav className="tabs" aria-label="Lead status">
       {LEAD_STATUS_TABS.map((tab) => (
@@ -45,10 +55,16 @@ export default function LeadStatusTabs({
           key={tab.label}
           type="button"
           className="tab"
+          aria-label={tab.label}
           aria-current={tab.status === active ? "page" : undefined}
           onClick={() => onSelect(tab.status)}
         >
           {tab.label}
+          {tab.status === active && activeCount !== null && (
+            <span className="tab-count" aria-hidden="true">
+              {activeCount.toLocaleString("en-US")}
+            </span>
+          )}
         </button>
       ))}
     </nav>

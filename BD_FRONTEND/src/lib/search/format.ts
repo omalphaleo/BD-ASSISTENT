@@ -10,6 +10,9 @@ import type { Badge, EligibilityReason, SearchRow, SortField } from "@/lib/api/t
 /** Results per page (T-207). Must stay at or below the API's `MAX_PAGE_SIZE` (200). */
 export const PAGE_SIZE = 100;
 
+/** Page sizes offered by the pager's "Per page" dropdown (T-260); the largest is the API maximum. */
+export const PAGE_SIZE_OPTIONS: readonly number[] = [25, 50, 100, 200];
+
 /** Shown where a value is missing. */
 export const EMPTY_CELL = "—";
 
@@ -100,8 +103,8 @@ export function nextSort(
 }
 
 /** Number of pages for `total` results (at least 1, so "page 1 of 1" shows when empty). */
-export function pageCount(total: number): number {
-  return Math.max(1, Math.ceil(total / PAGE_SIZE));
+export function pageCount(total: number, pageSize: number = PAGE_SIZE): number {
+  return Math.max(1, Math.ceil(total / pageSize));
 }
 
 const MESSAGE_UNREACHABLE = "The server could not be reached. Check your connection and try again.";

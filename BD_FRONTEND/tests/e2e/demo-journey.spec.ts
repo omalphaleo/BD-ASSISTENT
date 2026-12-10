@@ -90,7 +90,7 @@ test.describe("M3 demo journey", () => {
     await page.getByRole("button", { name: "Filter By" }).click();
     await page.getByRole("button", { name: /^Job title/ }).click();
     await page.getByRole("textbox", { name: /^Job title/ }).fill(title);
-    await page.getByRole("button", { name: "Add job title" }).click();
+    await page.getByRole("textbox", { name: /^Job title/ }).press("Enter"); // T-258: no Add button
     await page.getByRole("button", { name: "Apply filters" }).click();
     await expect(page.getByRole("link", { name: fullName })).toBeVisible();
     await expect(page.getByRole("link", { name: `Alan Turing${run}` })).toHaveCount(0);
