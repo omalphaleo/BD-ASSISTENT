@@ -13,6 +13,7 @@ from typing import Final
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.compliance.bounce_suppression import record_bounced_emails
 from app.core.models import User
 from app.leads.duplicates import resolve_bounced_duplicate
 from app.leads.models import MergeRecord, PersonEmail
@@ -51,8 +52,9 @@ def handle_bounce(
 ) -> MergeRecord | None:
     """Apply a recorded bounce; only a permanent one changes anything.
 
-    A permanent bounce flags the address invalid (D-073), cancels its waiting messages, then
-    asks leads to merge the person into a same-name twin that still has a valid address.
+    A permanent bounce flags the address invalid (D-073), records it in the persistent bounce
+    list, cancels its waiting messages, then asks leads to merge the person into a same-name
+    twin that still has a valid address.
 
     Returns:
         The MergeRecord when a twin absorbed the bounced person, otherwise None (a temporary
@@ -64,6 +66,19 @@ def handle_bounce(
     if email is None:
         return None
     email.is_invalid = True
+    # Persist the bounce by address so deleting the lead later cannot erase it: a re-import of
+    # the same file is then rejected as "previously_bounced" instead of re-creating the lead.
+    message = (
+        db.get(OutreachMessage, bounce.outreach_message_id)
+        if bounce.outreach_message_id is not None
+        else None
+    )
+    record_bounced_emails(
+        db,
+        [email.normalized_address],
+        source_campaign_id=message.campaign_id if message is not None else None,
+        bounce_reason="permanent bounce",
+    )
     cancel_pending_messages(db, email.id)
     db.flush()
     return resolve_bounced_duplicate(db, email.person_id, email.id, actor=actor)

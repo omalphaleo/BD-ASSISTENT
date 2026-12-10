@@ -95,6 +95,10 @@ class CampaignResponse(BaseModel):
     owner: CampaignOwner
     # None means "the owner's own mailbox" (D-013); an admin may set another one later (D-002).
     mailbox_id: uuid.UUID | None
+    # The chosen mailbox's address and display name (T-245), so the list can show the sender
+    # without a request per campaign. None while no mailbox is chosen.
+    mailbox_email: str | None = None
+    mailbox_display_name: str | None = None
     # The D-082 follow-up timing captured at creation.
     sequence_config: dict[str, int]
     target_completion_date: date | None

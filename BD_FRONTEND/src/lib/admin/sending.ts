@@ -41,6 +41,8 @@ export const WARNING_LABELS: Record<string, string> = {
     "The per-contact limit is lower than the 3-email sequence, so some contacts will not receive every email.",
   min_gap_exceeds_follow_up_spacing:
     "The minimum days between emails is longer than the planned follow-up spacing, so follow-ups will be sent late.",
+  hourly_cap_cannot_reach_daily_limit:
+    "The hourly limit is too low to send the whole daily limit inside the sending window.",
 };
 
 /** The text of a warning code, or the raw code if this build does not know it. */

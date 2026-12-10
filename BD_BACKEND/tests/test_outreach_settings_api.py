@@ -87,16 +87,16 @@ def test_put_limits_saves_and_returns_new_versions(db_session: Session, app: Fas
 
 
 def test_conflict_is_409_with_code_and_confirming_saves(db_session: Session, app: FastAPI) -> None:
-    """A contact limit of 2 answers 409 limit_conflict; the same body with confirm saves it."""
+    """A daily limit the hourly cap cannot reach answers 409; the same body with confirm saves."""
     client = _admin_client(db_session, app)
-    body = _body(client, person_contact_limit=2)
+    body = _body(client, mailbox_daily_cap=100)
     first = client.put("/sending/limits", json=body)
     assert first.status_code == 409
     assert first.json()["code"] == "limit_conflict"
-    assert first.json()["warnings"] == ["contact_limit_below_sequence_length"]
+    assert first.json()["warnings"] == ["hourly_cap_cannot_reach_daily_limit"]
     second = client.put("/sending/limits", json={**body, "confirm_conflicts": True})
     assert second.status_code == 200
-    assert second.json()["values"]["person_contact_limit"] == 2
+    assert second.json()["values"]["mailbox_daily_cap"] == 100
 
 
 def test_stale_versions_are_409_version_conflict(db_session: Session, app: FastAPI) -> None:

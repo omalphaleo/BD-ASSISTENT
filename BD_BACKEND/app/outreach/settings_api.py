@@ -22,6 +22,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
+from app.campaigns.setting_rules import bounds_payload
 from app.core.models import User
 from app.core.permissions import Permission, require_permission
 from app.db import get_session
@@ -85,7 +86,11 @@ def _map_errors(handler: Callable[..., Any]) -> Callable[..., Any]:
             return handler(*args, **kwargs)
         except settings.SettingsValidationError as error:
             return _problem(
-                UNPROCESSABLE, "invalid_value", "A value breaks a rule", problems=error.problems
+                UNPROCESSABLE,
+                "invalid_value",
+                "A value breaks a rule",
+                problems=error.problems,
+                field_errors=error.field_errors,
             )
         except settings.VersionConflictError:
             return _problem(CONFLICT, "version_conflict", "The settings changed; reload and retry")
@@ -114,7 +119,11 @@ def _map_errors(handler: Callable[..., Any]) -> Callable[..., Any]:
 
 def _limits_response(state: settings.LimitsState) -> LimitsResponse:
     """Map the service's limits and versions to the response model."""
-    return LimitsResponse(values=LimitValues(**asdict(state.limits)), versions=state.versions)
+    return LimitsResponse(
+        values=LimitValues(**asdict(state.limits)),
+        versions=state.versions,
+        bounds=bounds_payload(),  # type: ignore[arg-type]
+    )
 
 
 # --- Limits ---

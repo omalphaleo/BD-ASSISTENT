@@ -12,6 +12,8 @@ import { errorMessage } from "@/lib/import/errors";
 const REASON_TEXT: Record<string, string> = {
   ingest_error: "Unexpected error while processing the row",
   unspecified: "No reason given",
+  // Row blocked because its address hard-bounced earlier, even if that lead was since deleted.
+  previously_bounced: "previously bounced",
 };
 
 /** Text for a cell value in the change list: empty values read as "(empty)". */

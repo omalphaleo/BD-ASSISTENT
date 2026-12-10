@@ -121,12 +121,16 @@ def test_cooling_off_uses_the_existing_key(db_session: Session) -> None:
     "changes",
     [
         {"mailbox_daily_cap": 0},
-        {"mailbox_daily_cap": 2001},
-        {"mailbox_hourly_cap": 201},
-        {"person_contact_limit": 21},
-        {"min_gap_business_days": 11},
-        {"company_daily_cap": 0},
-        {"cooling_off_days": 731},
+        {"mailbox_daily_cap": 961},
+        {"mailbox_hourly_cap": 0},
+        {"person_contact_limit": 2},
+        {"person_contact_limit": 5},
+        {"min_gap_business_days": 0},
+        {"min_gap_business_days": 8},
+        {"company_daily_cap": 1},
+        {"company_daily_cap": 6},
+        {"cooling_off_days": 44},
+        {"cooling_off_days": 121},
         {"window_start": "9:00"},
         {"window_end": "24:00"},
         {"mailbox_daily_cap": 5, "mailbox_hourly_cap": 6},
@@ -145,28 +149,43 @@ def test_out_of_range_or_contradicting_values_are_rejected(
 
 
 def test_boundary_values_are_accepted(db_session: Session) -> None:
-    """The ends of every range are valid (a one-hour window, hourly equal to daily)."""
+    """Both ends of every range are valid (a one-hour window, hourly equal to daily)."""
     admin = _admin(db_session)
-    state = _save(
+    low = _save(
         db_session,
         admin,
-        mailbox_daily_cap=2000,
-        mailbox_hourly_cap=200,
-        person_contact_limit=20,
-        min_gap_business_days=0,
-        company_daily_cap=50,
-        cooling_off_days=730,
+        mailbox_daily_cap=1,
+        mailbox_hourly_cap=1,
+        person_contact_limit=3,
+        min_gap_business_days=1,
+        company_daily_cap=2,
+        cooling_off_days=45,
         window_start="09:00",
         window_end="10:00",
     )
-    assert state.limits.window_end == "10:00"
-    assert state.limits.min_gap_business_days == 0
+    assert low.limits.cooling_off_days == 45
+    high = {
+        **DEFAULT_VALUES,
+        "mailbox_daily_cap": 960,
+        "mailbox_hourly_cap": 960,
+        "person_contact_limit": 4,
+        "min_gap_business_days": 7,
+        "company_daily_cap": 5,
+        "cooling_off_days": 120,
+        "window_start": "09:00",
+        "window_end": "10:00",
+        "sequence_day_gaps": "0,7,7,7",  # 4 contacts per 30 days needs a 4-step schedule
+    }
+    # A 7-day minimum gap is later than the planned follow-ups, so it needs confirming (D-083).
+    state = settings.update_limits(db_session, admin, high, low.versions, confirm_conflicts=True)
+    assert state.limits.min_gap_business_days == 7
+    assert state.limits.mailbox_daily_cap == 960
 
 
 @pytest.mark.parametrize(
     ("changes", "warning"),
     [
-        ({"person_contact_limit": 2}, "contact_limit_below_sequence_length"),
+        ({"mailbox_daily_cap": 100}, "hourly_cap_cannot_reach_daily_limit"),
         ({"min_gap_business_days": 2}, "min_gap_exceeds_follow_up_spacing"),
     ],
 )
@@ -193,12 +212,12 @@ def test_an_unrelated_save_does_not_repeat_an_accepted_warning(db_session: Sessi
     settings.update_limits(
         db_session,
         admin,
-        {**DEFAULT_VALUES, "person_contact_limit": 2},
+        {**DEFAULT_VALUES, "mailbox_daily_cap": 100},
         versions,
         confirm_conflicts=True,
     )
     state = settings.get_limits(db_session, admin)
-    values = {**DEFAULT_VALUES, "person_contact_limit": 2, "company_daily_cap": 3}
+    values = {**DEFAULT_VALUES, "mailbox_daily_cap": 100, "company_daily_cap": 3}
     saved = settings.update_limits(db_session, admin, values, state.versions)
     assert saved.limits.company_daily_cap == 3
 

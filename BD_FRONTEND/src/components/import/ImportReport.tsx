@@ -10,6 +10,7 @@
  * server's message. File content comes from uploads, so it is rendered as plain text only.
  */
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 import { listDuplicatesDuplicatesGet, listQuarantineQuarantineGet } from "@/lib/api-client";
@@ -44,6 +45,7 @@ const MESSAGE_FAILED_IMPORT =
 
 /** Renders the report, or the server's message when it is not available (for example not finished). */
 export default function ImportReport({ importId, inline = false }: Props) {
+  const router = useRouter();
   const [report, setReport] = useState<ImportReportResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
@@ -146,6 +148,10 @@ export default function ImportReport({ importId, inline = false }: Props) {
     return {
       ...card,
       open: {
+        title: `Open ${fileName.toLowerCase()} leads`,
+        onClick: () => router.push(`/leads?import_id=${importId}&outcome=${type}`),
+      },
+      download: {
         title: `Download the ${fileName.toLowerCase()} rows as CSV`,
         onClick: () => {
           if (busy === null) void download(type);

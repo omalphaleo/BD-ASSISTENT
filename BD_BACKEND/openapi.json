@@ -1465,6 +1465,28 @@
             "title": "Lead Count",
             "type": "integer"
           },
+          "mailbox_display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mailbox Display Name"
+          },
+          "mailbox_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mailbox Email"
+          },
           "mailbox_id": {
             "anyOf": [
               {
@@ -3550,6 +3572,25 @@
         "title": "FailureReasonResponse",
         "type": "object"
       },
+      "FieldBounds": {
+        "description": "An inclusive whole-number range a limit must stay inside (T-361).",
+        "properties": {
+          "maximum": {
+            "title": "Maximum",
+            "type": "integer"
+          },
+          "minimum": {
+            "title": "Minimum",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "minimum",
+          "maximum"
+        ],
+        "title": "FieldBounds",
+        "type": "object"
+      },
       "FieldChangeResponse": {
         "description": "One changed field of an updated lead: its label and the value before and after.",
         "properties": {
@@ -3763,6 +3804,29 @@
             "title": "Funding Stages",
             "type": "array"
           },
+          "import_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Import Id"
+          },
+          "import_outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Import Outcome"
+          },
           "industries": {
             "default": [],
             "items": {
@@ -3946,6 +4010,29 @@
             "maxItems": 50,
             "title": "Funding Stages",
             "type": "array"
+          },
+          "import_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Import Id"
+          },
+          "import_outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Import Outcome"
           },
           "industries": {
             "default": [],
@@ -5393,6 +5480,14 @@
       "LimitsResponse": {
         "description": "The effective limits and, per field, the row version the screen must send back.",
         "properties": {
+          "bounds": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/FieldBounds"
+            },
+            "description": "Allowed range per limit field, so the form shows the server's own rules.",
+            "title": "Bounds",
+            "type": "object"
+          },
           "values": {
             "$ref": "#/components/schemas/LimitValues"
           },
@@ -8728,6 +8823,14 @@
       "SendingDefaultsResponse": {
         "description": "The global settings a new campaign inherits, under the override keys (T-358).",
         "properties": {
+          "bounds": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/FieldBounds"
+            },
+            "description": "Allowed range per limit field (T-361).",
+            "title": "Bounds",
+            "type": "object"
+          },
           "global_day_offsets": {
             "description": "Days from launch per step, e.g. 0,3,10.",
             "items": {
@@ -8749,6 +8852,18 @@
             },
             "title": "Global Settings",
             "type": "object"
+          },
+          "min_gap_business_days": {
+            "default": 1,
+            "description": "Global minimum days between emails; the cadence must respect it.",
+            "title": "Min Gap Business Days",
+            "type": "integer"
+          },
+          "person_contact_limit": {
+            "default": 3,
+            "description": "Global emails per contact in 30 days; caps the cadence length.",
+            "title": "Person Contact Limit",
+            "type": "integer"
           }
         },
         "required": [
@@ -8768,6 +8883,14 @@
           "detail": {
             "title": "Detail",
             "type": "string"
+          },
+          "field_errors": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Field name -> message, for marking the bad input.",
+            "title": "Field Errors",
+            "type": "object"
           },
           "problems": {
             "items": {
@@ -9131,7 +9254,7 @@
         "type": "object"
       },
       "SettingOverrideRequest": {
-        "description": "A rep's custom sending settings for one campaign (T-358).\n\nKeys: max_per_day, max_per_hour, max_people_per_company_per_day, send_window_start,\nsend_window_end, sequence_day_gaps (\"0,3,7\": days after the previous step). Missing keys take\nthe current global value. Strict types: `true` or `\"30\"` for a number are rejected.",
+        "description": "A rep's custom sending settings for one campaign (T-358).\n\nKeys: max_per_day, max_per_hour, max_people_per_company_per_day, send_window_start,\nsend_window_end, max_emails_per_contact_30d (3 or 4; the schedule needs that many steps),\nsequence_day_gaps (\"0,3,7\": days after the previous step). Missing keys take\nthe current global value. Strict types: `true` or `\"30\"` for a number are rejected.",
         "properties": {
           "custom_settings": {
             "additionalProperties": {
@@ -9169,6 +9292,14 @@
       "SettingOverrideResponse": {
         "description": "Global settings beside a campaign's override, for the comparison card and the rep's form.",
         "properties": {
+          "bounds": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/FieldBounds"
+            },
+            "description": "Allowed range per limit field (T-361).",
+            "title": "Bounds",
+            "type": "object"
+          },
           "campaign_id": {
             "format": "uuid",
             "title": "Campaign Id",
@@ -9230,6 +9361,18 @@
             },
             "title": "Global Settings",
             "type": "object"
+          },
+          "min_gap_business_days": {
+            "default": 1,
+            "description": "Global minimum days between emails; the cadence must respect it.",
+            "title": "Min Gap Business Days",
+            "type": "integer"
+          },
+          "person_contact_limit": {
+            "default": 3,
+            "description": "Global emails per contact in 30 days; caps the cadence length.",
+            "title": "Person Contact Limit",
+            "type": "integer"
           },
           "reason": {
             "anyOf": [

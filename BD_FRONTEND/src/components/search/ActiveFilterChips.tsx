@@ -13,9 +13,11 @@ import { activeChips, type FilterSet } from "@/lib/search/filters";
 export default function ActiveFilterChips({
   filters,
   onChange,
-}: Readonly<{ filters: FilterSet; onChange: (next: FilterSet) => void }>) {
+  importName,
+}: Readonly<{ filters: FilterSet; onChange: (next: FilterSet) => void; importName?: string }>) {
   const chips = activeChips(filters);
-  if (chips.length === 0) return null;
+  const importChip = filters.import_id && importName ? { label: `Import: ${importName}` } : null;
+  if (chips.length === 0 && !importChip) return null;
   return (
     <ul className={styles.chips} aria-label="Active filters">
       {chips.map((chip) => (
@@ -30,6 +32,13 @@ export default function ActiveFilterChips({
           </button>
         </li>
       ))}
+      {importChip && (
+        <li>
+          <button type="button" className={styles.chip} aria-label="Remove import filter" onClick={() => onChange({ ...filters, import_id: undefined, import_outcome: undefined })}>
+            {importChip.label} <span className={styles.chipRemove}>✕</span>
+          </button>
+        </li>
+      )}
     </ul>
   );
 }

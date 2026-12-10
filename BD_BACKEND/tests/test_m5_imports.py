@@ -18,6 +18,9 @@ M5_PACKAGES = ("outreach", "mail", "notifications")
 OUTREACH_MAY_IMPORT_FROM_MAIL = {"app.mail.contracts", "app.mail.senders"}
 # M5-A7 decision 8: the only notifications module outreach may import (the failed-send alert).
 OUTREACH_MAY_IMPORT_FROM_NOTIFICATIONS = {"app.notifications.services"}
+# T-245 (approved 2026-12-10): the only outreach module campaigns may import, and only from
+# campaigns/services.py: the Mailbox model, read to show the sender on the campaign list.
+CAMPAIGNS_MAY_IMPORT_FROM_OUTREACH = {"app.outreach.models"}
 # Libraries that open a network connection. M5 has only the MockSender; Graph arrives in M7.
 NETWORK_MODULES = {
     "socket",
@@ -64,12 +67,19 @@ def _in_package(name: str, package: str) -> bool:
 
 @pytest.mark.parametrize("package", M5_PACKAGES)
 def test_campaigns_does_not_import_m5_modules(package: str) -> None:
-    """No file under app/campaigns imports outreach, mail or notifications (they sit above it)."""
+    """No file under app/campaigns imports outreach, mail or notifications (they sit above it).
+
+    The one exception (approved 2026-12-10, T-245): campaigns/services.py may import the
+    read-only Mailbox model from app.outreach.models to show each campaign's sender.
+    """
     offenders = [
         f"{path.relative_to(APP_DIR)} imports {module}"
         for path in (APP_DIR / "campaigns").rglob("*.py")
         for module in sorted(_imports(path, "app"))
         if _in_package(module, package)
+        and not (
+            path.name == "services.py" and _is_allowed(module, CAMPAIGNS_MAY_IMPORT_FROM_OUTREACH)
+        )
     ]
     assert not offenders, offenders
 

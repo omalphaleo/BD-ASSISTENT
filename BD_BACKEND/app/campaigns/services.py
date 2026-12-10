@@ -13,6 +13,7 @@ from collections import Counter
 from collections.abc import Callable, Sequence
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.audit.services import AuditAction, record
@@ -53,6 +54,10 @@ from app.core.visibility import viewable_owner_ids
 from app.leads.filters import FilterSet
 from app.leads.models import Company, Person
 
+# Narrow seam exception (approved 2026-12-10, T-245): campaigns may import only the read-only
+# Mailbox model from outreach, to show each campaign's sender; test_m5_imports.py guards it.
+from app.outreach.models import Mailbox
+
 AUDIT_OBJECT_TYPE = "campaign"
 
 # Queues one draft job per sequence id and returns how many it queued. A parameter (not an
@@ -84,6 +89,10 @@ class NoEligibleLeadsError(Exception):
 
 class CampaignNotGeneratingError(Exception):
     """The campaign is not generating, so there are no drafts to retry."""
+
+
+class CampaignNameConflictError(Exception):
+    """The normalized campaign name is already used by another campaign."""
 
 
 def default_sequence_config() -> dict[str, int]:
@@ -176,13 +185,23 @@ def _approval_counts(
     return counts
 
 
+def _mailboxes_for(db: Session, campaigns: Sequence[Campaign]) -> dict[uuid.UUID, Mailbox]:
+    """Load the mailboxes the campaigns send from in one query (no query per campaign, T-245)."""
+    mailbox_ids = {c.mailbox_id for c in campaigns if c.mailbox_id is not None}
+    if not mailbox_ids:
+        return {}
+    rows = db.scalars(select(Mailbox).where(Mailbox.id.in_(mailbox_ids)))
+    return {mailbox.id: mailbox for mailbox in rows}
+
+
 def _to_response(
     campaign: Campaign,
     owner: User,
     stored: Counter[str | None],
     approvals: Counter[str],
+    mailbox: Mailbox | None = None,
 ) -> CampaignResponse:
-    """Build the API shape from the campaign row and its stored lead counts."""
+    """Build the API shape from the campaign row, its stored lead counts and its mailbox."""
     eligible = stored.get(None, 0)
     exclusions = [
         ExclusionCount(reason=reason, count=stored[reason.value])
@@ -197,6 +216,8 @@ def _to_response(
         status=campaign.status,
         owner=CampaignOwner(id=owner.id, email=owner.email),
         mailbox_id=campaign.mailbox_id,
+        mailbox_email=mailbox.address if mailbox else None,
+        mailbox_display_name=mailbox.display_name if mailbox else None,
         sequence_config=sequence_config,
         target_completion_date=campaign.target_completion_date,
         lead_count=eligible + excluded,
@@ -239,6 +260,14 @@ def create_campaign(
         NoSelectedLeadsFoundError: None of the ticked person ids belongs to an existing lead.
         InvalidCustomSettingsError: `custom_settings` breaks a range, window or cadence rule.
     """
+    name = data.name.strip()
+    duplicate = db.scalar(
+        select(Campaign.id).where(func.lower(func.trim(Campaign.name)) == name.lower()).limit(1)
+    )
+    if duplicate is not None:
+        raise CampaignNameConflictError(
+            f"A campaign with the name '{name}' already exists. Please choose a unique campaign name."
+        )
     if data.target_completion_date and data.target_completion_date < now().date():
         raise InvalidTargetDateError
     if data.person_ids is not None:
@@ -248,14 +277,20 @@ def create_campaign(
         leads = select_leads(db, filters)
 
     campaign = Campaign(
-        name=data.name,
+        name=name,
         owner_id=actor.id,
         sequence_config=default_sequence_config(),
         target_completion_date=data.target_completion_date,
         status=CampaignStatus.DRAFT,
     )
     db.add(campaign)
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError as error:
+        db.rollback()
+        raise CampaignNameConflictError(
+            f"A campaign with the name '{name}' already exists. Please choose a unique campaign name."
+        ) from error
     db.add_all(
         CampaignLead(
             campaign_id=campaign.id,
@@ -365,7 +400,13 @@ def submit_campaign(
     sequence_ids = _create_sequences(db, campaign.id)
     db.commit()
     queue(sequence_ids)
-    return _to_response(campaign, actor, stored, Counter())
+    return _to_response(
+        campaign,
+        actor,
+        stored,
+        Counter(),
+        _mailboxes_for(db, [campaign]).get(campaign.mailbox_id) if campaign.mailbox_id else None,
+    )
 
 
 def retry_campaign(
@@ -393,6 +434,7 @@ def retry_campaign(
         actor,
         _stored_counts(db, [campaign.id])[campaign.id],
         _approval_counts(db, [campaign.id])[campaign.id],
+        _mailboxes_for(db, [campaign]).get(campaign.mailbox_id) if campaign.mailbox_id else None,
     )
 
 
@@ -409,9 +451,16 @@ def list_campaigns(db: Session, actor: User) -> CampaignListResponse:
     ids = [campaign.id for campaign, _ in rows]
     counts = _stored_counts(db, ids)
     approvals = _approval_counts(db, ids)
+    mailboxes = _mailboxes_for(db, [campaign for campaign, _ in rows])
     return CampaignListResponse(
         items=[
-            _to_response(campaign, owner, counts[campaign.id], approvals[campaign.id])
+            _to_response(
+                campaign,
+                owner,
+                counts[campaign.id],
+                approvals[campaign.id],
+                mailboxes.get(campaign.mailbox_id) if campaign.mailbox_id else None,
+            )
             for campaign, owner in rows
         ]
     )
@@ -431,6 +480,7 @@ def get_campaign(db: Session, actor: User, campaign_id: uuid.UUID) -> CampaignRe
         owner,
         _stored_counts(db, [campaign.id])[campaign.id],
         _approval_counts(db, [campaign.id])[campaign.id],
+        _mailboxes_for(db, [campaign]).get(campaign.mailbox_id) if campaign.mailbox_id else None,
     )
 
 

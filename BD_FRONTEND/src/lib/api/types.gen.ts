@@ -865,6 +865,14 @@ export type CampaignResponse = {
      */
     lead_count: number;
     /**
+     * Mailbox Display Name
+     */
+    mailbox_display_name?: string | null;
+    /**
+     * Mailbox Email
+     */
+    mailbox_email?: string | null;
+    /**
      * Mailbox Id
      */
     mailbox_id: string | null;
@@ -2170,6 +2178,22 @@ export type FailureReasonResponse = {
 };
 
 /**
+ * FieldBounds
+ *
+ * An inclusive whole-number range a limit must stay inside (T-361).
+ */
+export type FieldBounds = {
+    /**
+     * Maximum
+     */
+    maximum: number;
+    /**
+     * Minimum
+     */
+    minimum: number;
+};
+
+/**
  * FieldChangeResponse
  *
  * One changed field of an updated lead: its label and the value before and after.
@@ -2286,6 +2310,14 @@ export type FilterSetInput = {
      */
     funding_stages?: Array<string>;
     /**
+     * Import Id
+     */
+    import_id?: string | null;
+    /**
+     * Import Outcome
+     */
+    import_outcome?: string | null;
+    /**
      * Industries
      */
     industries?: Array<string>;
@@ -2370,6 +2402,14 @@ export type FilterSetOutput = {
      * Funding Stages
      */
     funding_stages?: Array<string>;
+    /**
+     * Import Id
+     */
+    import_id?: string | null;
+    /**
+     * Import Outcome
+     */
+    import_outcome?: string | null;
     /**
      * Industries
      */
@@ -3198,6 +3238,14 @@ export type LimitValues = {
  * The effective limits and, per field, the row version the screen must send back.
  */
 export type LimitsResponse = {
+    /**
+     * Bounds
+     *
+     * Allowed range per limit field, so the form shows the server's own rules.
+     */
+    bounds?: {
+        [key: string]: FieldBounds;
+    };
     values: LimitValues;
     /**
      * Versions
@@ -5156,6 +5204,14 @@ export type SelectWorksheetRequest = {
  */
 export type SendingDefaultsResponse = {
     /**
+     * Bounds
+     *
+     * Allowed range per limit field (T-361).
+     */
+    bounds?: {
+        [key: string]: FieldBounds;
+    };
+    /**
      * Global Day Offsets
      *
      * Days from launch per step, e.g. 0,3,10.
@@ -5167,6 +5223,18 @@ export type SendingDefaultsResponse = {
     global_settings: {
         [key: string]: number | string;
     };
+    /**
+     * Min Gap Business Days
+     *
+     * Global minimum days between emails; the cadence must respect it.
+     */
+    min_gap_business_days?: number;
+    /**
+     * Person Contact Limit
+     *
+     * Global emails per contact in 30 days; caps the cadence length.
+     */
+    person_contact_limit?: number;
 };
 
 /**
@@ -5183,6 +5251,14 @@ export type SendingProblemResponse = {
      * Detail
      */
     detail: string;
+    /**
+     * Field Errors
+     *
+     * Field name -> message, for marking the bad input.
+     */
+    field_errors?: {
+        [key: string]: string;
+    };
     /**
      * Problems
      */
@@ -5409,7 +5485,8 @@ export type SettingOverrideRejectRequest = {
  * A rep's custom sending settings for one campaign (T-358).
  *
  * Keys: max_per_day, max_per_hour, max_people_per_company_per_day, send_window_start,
- * send_window_end, sequence_day_gaps ("0,3,7": days after the previous step). Missing keys take
+ * send_window_end, max_emails_per_contact_30d (3 or 4; the schedule needs that many steps),
+ * sequence_day_gaps ("0,3,7": days after the previous step). Missing keys take
  * the current global value. Strict types: `true` or `"30"` for a number are rejected.
  */
 export type SettingOverrideRequest = {
@@ -5431,6 +5508,14 @@ export type SettingOverrideRequest = {
  * Global settings beside a campaign's override, for the comparison card and the rep's form.
  */
 export type SettingOverrideResponse = {
+    /**
+     * Bounds
+     *
+     * Allowed range per limit field (T-361).
+     */
+    bounds?: {
+        [key: string]: FieldBounds;
+    };
     /**
      * Campaign Id
      */
@@ -5457,6 +5542,18 @@ export type SettingOverrideResponse = {
     global_settings: {
         [key: string]: number | string;
     };
+    /**
+     * Min Gap Business Days
+     *
+     * Global minimum days between emails; the cadence must respect it.
+     */
+    min_gap_business_days?: number;
+    /**
+     * Person Contact Limit
+     *
+     * Global emails per contact in 30 days; caps the cadence length.
+     */
+    person_contact_limit?: number;
     /**
      * Reason
      */

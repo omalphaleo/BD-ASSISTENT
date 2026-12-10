@@ -87,6 +87,7 @@ This file explains every database table ("model") that exists in the code today:
 | 56 | [Notification](#56-notification) | `notifications` | `app/notifications/models.py` |
 | 57 | [SlaReminder](#57-slareminder) | `sla_reminders` | `app/notifications/models.py` |
 | 58 | [CampaignAttachment](#58-campaignattachment) | `campaign_attachments` | `app/campaigns/models.py` |
+| 60 | [BouncedEmail](#60-bouncedemail) | `bounced_emails` | `app/compliance/models.py` |
 
 All paths above are relative to `BD_BACKEND/`. The registry `BD_BACKEND/app/models.py` imports every module's `models.py` so Alembic and the tests see the whole schema.
 
@@ -1329,6 +1330,23 @@ These are not built yet. Most module packages exist only as header-only stubs in
 | `created_at` | DateTime (timezone), required | When the admin granted it. |
 
 A check constraint forbids `viewer_id = target_id`. The pair as primary key stops duplicates.
+
+## 60. BouncedEmail
+
+**Model Overview:** One email address that hard-bounced, remembered even after its lead is deleted.
+
+**File Location:** `BD_BACKEND/app/compliance/models.py` (class `BouncedEmail`, table `bounced_emails`; migration 0035).
+
+**Purpose:** A persistent hard-bounce suppression list. A permanent bounce (`app/mail/bounces.py`) and erase-person (for addresses flagged invalid) add the address here. Import ingest (`app/leads/ingest.py`) checks every row's work email against it before creating or updating anything and rejects a match with reason `previously_bounced` (shown as "previously bounced"), so a re-uploaded dump does not re-create the lead or trigger AI drafting. Like `opt_outs` it has no link to `people`, so deleting the lead keeps the record. It is not a consent record and is not an eligibility rule. Example: `john@example.com`, bounced 2026-12-01 from campaign `3f2a...`, reason "permanent bounce". Migration 0035 backfills it from addresses already flagged invalid.
+
+| Field Name | Type | Description |
+|---|---|---|
+| `id` | UUID (primary key) | Unique id. |
+| `email_normalized` | String(320), required, unique | Trimmed, lowercase address (CHECK `= lower(btrim(...))`). |
+| `bounced_at` | DateTime (timezone), required | When the bounce was recorded. The earliest one is kept. |
+| `source_campaign_id` | UUID, optional, no foreign key | Campaign whose message bounced; plain id so the row outlives the campaign. |
+| `bounce_reason` | Text, optional | Short note on where the entry came from. |
+| `created_at` | DateTime (timezone), required | When the row was created. |
 
 When any of these are added, add their sections here in the same task.
 

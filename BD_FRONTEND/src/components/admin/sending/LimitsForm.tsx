@@ -26,10 +26,26 @@ import {
   warningLabel,
 } from "@/lib/admin/sending";
 import { useAdminLoaded } from "@/lib/admin/use-admin";
+import { RuleError, RuleWarning, SaveBlockedNotice } from "@/components/campaigns/RuleFeedback";
 import { describeCadence } from "@/lib/campaigns/cadence";
+import {
+  SAVE_BLOCKED_MESSAGE,
+  validateSendingRules,
+  type RuleField,
+} from "@/lib/campaigns/setting-rules";
 
 type Notice = { kind: "success" | "error"; text: string; list?: string[] } | null;
 type Draft = Record<string, string>;
+
+/** The rule field each whole-number limit input is checked as (live validation, T-361). */
+const RULE_FIELD_OF: Record<(typeof INT_LIMIT_FIELDS)[number], RuleField> = {
+  mailbox_daily_cap: "daily",
+  mailbox_hourly_cap: "hourly",
+  person_contact_limit: "contacts",
+  min_gap_business_days: "minGap",
+  company_daily_cap: "company",
+  cooling_off_days: "cooling",
+};
 
 /** Turns a loaded response into the text values the inputs show. */
 function toDraft(limits: LimitsResponse): Draft {
@@ -68,6 +84,21 @@ function LimitsEditor({
   const [warnings, setWarnings] = useState<string[]>([]);
   const [stale, setStale] = useState(false);
   const current = limits;
+  // Checked on every keystroke with the server's own ranges; any error disables Save.
+  const rules = validateSendingRules(
+    {
+      daily: draft.mailbox_daily_cap ?? "",
+      hourly: draft.mailbox_hourly_cap ?? "",
+      contacts: draft.person_contact_limit ?? "",
+      minGap: draft.min_gap_business_days ?? "",
+      company: draft.company_daily_cap ?? "",
+      cooling: draft.cooling_off_days ?? "",
+      windowStart: draft.window_start ?? "",
+      windowEnd: draft.window_end ?? "",
+      gaps: draft.sequence_day_gaps ?? "",
+    },
+    current.bounds,
+  );
 
   function setField(field: string, value: string) {
     setDraft((previous) => ({ ...previous, [field]: value }));
@@ -129,6 +160,7 @@ function LimitsEditor({
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
+    if (rules.hasErrors) return; // the button is disabled too; Enter must not bypass it
     void save(false);
   }
 
@@ -157,33 +189,52 @@ function LimitsEditor({
         </p>
       )}
 
-      {INT_LIMIT_FIELDS.map((field) => (
-        <div className="field-with-hint" key={field}>
-          <label className="field">
-            <span>{LIMIT_FIELD_LABELS[field]}</span>
-            <input
-              type="text"
-              inputMode="numeric"
-              aria-describedby={`${field}-hint`}
-              value={draft[field] ?? ""}
-              onChange={(event) => setField(field, event.target.value)}
-            />
-          </label>
-          <p className="field-hint" id={`${field}-hint`}>
-            {LIMIT_FIELD_HINTS[field]}
-          </p>
-        </div>
-      ))}
+      {INT_LIMIT_FIELDS.map((field) => {
+        const error = rules.errors[RULE_FIELD_OF[field]];
+        return (
+          <div className="field-with-hint" key={field}>
+            <label className="field">
+              <span>{LIMIT_FIELD_LABELS[field]}</span>
+              <input
+                type="text"
+                inputMode="numeric"
+                className={error ? "input-invalid" : undefined}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? `${field}-error ${field}-hint` : `${field}-hint`}
+                value={draft[field] ?? ""}
+                onChange={(event) => setField(field, event.target.value)}
+              />
+            </label>
+            <RuleError id={`${field}-error`} message={error} />
+            <p className="field-hint" id={`${field}-hint`}>
+              {LIMIT_FIELD_HINTS[field]}
+            </p>
+            {field === "mailbox_hourly_cap" && (
+              <>
+                {rules.hourlyHint && (
+                  <p className="field-hint" aria-live="polite">
+                    {rules.hourlyHint}
+                  </p>
+                )}
+                <RuleWarning id="mailbox_hourly_cap-warning" message={rules.hourlyWarning} />
+              </>
+            )}
+          </div>
+        );
+      })}
       <div className="field-with-hint">
         <label className="field">
           <span>Daily sending start time (HH:MM)</span>
           <input
             type="text"
+            className={rules.errors.windowStart ? "input-invalid" : undefined}
+            aria-invalid={rules.errors.windowStart ? true : undefined}
             aria-describedby="window-start-hint"
             value={draft.window_start ?? ""}
             onChange={(event) => setField("window_start", event.target.value)}
           />
         </label>
+        <RuleError id="window-start-error" message={rules.errors.windowStart} />
         <p className="field-hint" id="window-start-hint">
           Use 24-hour format, for example 09:00. Applied in the contact&apos;s local time.
         </p>
@@ -193,11 +244,14 @@ function LimitsEditor({
           <span>Daily sending end time (HH:MM)</span>
           <input
             type="text"
+            className={rules.errors.windowEnd ? "input-invalid" : undefined}
+            aria-invalid={rules.errors.windowEnd ? true : undefined}
             aria-describedby="window-end-hint"
             value={draft.window_end ?? ""}
             onChange={(event) => setField("window_end", event.target.value)}
           />
         </label>
+        <RuleError id="window-end-error" message={rules.errors.windowEnd} />
         <p className="field-hint" id="window-end-hint">
           Emails are sent only between the start and end times, Monday to Friday.
         </p>
@@ -208,11 +262,14 @@ function LimitsEditor({
           <input
             type="text"
             placeholder="0,3,7"
+            className={rules.errors.gaps ? "input-invalid" : undefined}
+            aria-invalid={rules.errors.gaps ? true : undefined}
             aria-describedby="sequence-gaps-hint"
             value={draft.sequence_day_gaps ?? ""}
             onChange={(event) => setField("sequence_day_gaps", event.target.value)}
           />
         </label>
+        <RuleError id="sequence-gaps-error" message={rules.errors.gaps} />
         <p className="field-hint" id="sequence-gaps-hint" aria-live="polite">
           {describeCadence(draft.sequence_day_gaps ?? "")} Each number is the wait after the
           previous step. Reps can ask for a different schedule per campaign; you approve it.
@@ -252,7 +309,8 @@ function LimitsEditor({
       )}
 
       <div className="card-footer">
-        <button className="button" type="submit" disabled={busy}>
+        {rules.hasErrors && <SaveBlockedNotice message={SAVE_BLOCKED_MESSAGE} />}
+        <button className="button" type="submit" disabled={busy || rules.hasErrors}>
           Save limits
         </button>
       </div>

@@ -16,6 +16,7 @@ from collections.abc import Sequence
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.compliance.models import BouncedEmail
 from app.imports.models import RawRow
 from app.leads.contracts import (
     FieldChange,
@@ -57,6 +58,8 @@ from app.leads.validation import ValidationResult, validate_row
 logger = logging.getLogger(__name__)
 
 REJECTED_REASON = "unexpected_error"
+# Shown in the report as "previously bounced"; the row is neither created nor updated.
+PREVIOUSLY_BOUNCED_REASON = "previously_bounced"
 VERIFIED_STATUS = "verified"
 _EMAIL_TYPE_BY_KIND = {
     EmailKind.WORK: EmailType.WORK,
@@ -159,6 +162,14 @@ def _ingest(session: Session, row: SourceRow, ctx: ImportContext) -> RowOutcome:
     if not validation.is_valid or validation.work_email is None or validation.first_name is None:
         quarantine_row(session, row, validation.issues)
         return RowOutcome(RowOutcomeKind.QUARANTINED, reason_code=validation.issues[0].value)
+
+    # A hard-bounced address stays suppressed even after its lead was deleted: reject before any
+    # insert or update so no lead comes back and no AI draft is ever generated for it.
+    # work_email is already trimmed and lower-cased by validation, matching the stored form.
+    if session.scalar(
+        select(BouncedEmail.id).where(BouncedEmail.email_normalized == validation.work_email)
+    ):
+        return RowOutcome(RowOutcomeKind.REJECTED, reason_code=PREVIOUSLY_BOUNCED_REASON)
 
     emails = _incoming_emails(parsed, validation)
     company, company_changes = _resolve_company(session, parsed, validation.work_email)

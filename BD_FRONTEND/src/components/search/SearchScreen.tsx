@@ -39,6 +39,7 @@ import {
   searchLeadsSearchLeadsPost,
   type AssignableUserResponse,
 } from "@/lib/api-client";
+import { listImportsImportsGet } from "@/lib/api/sdk.gen";
 import type { SortDirection, SortField } from "@/lib/api/types.gen";
 import { useCurrentUser } from "@/lib/auth-context";
 import { saveHandoff } from "@/lib/campaigns/handoff";
@@ -102,12 +103,16 @@ type ConflictDialogState =
 /** The filters a fresh page starts with: none, or just the status tab named in the address. */
 function startingFilters(params: Pick<URLSearchParams, "get">): FilterSet {
   const status = statusFromQuery(params.get(STATUS_QUERY_PARAM));
-  return status ? setLeadStatus(EMPTY_FILTERS, status) : EMPTY_FILTERS;
+  const base = status ? setLeadStatus(EMPTY_FILTERS, status) : EMPTY_FILTERS;
+  const importId = params.get("import_id");
+  if (!importId) return base;
+  const outcome = params.get("outcome");
+  return { ...base, import_id: importId, ...(outcome ? { import_outcome: outcome } : {}) };
 }
-
 /** Renders the whole search screen. */
 export default function SearchScreen() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { id: currentUserId, email: currentUserEmail, role } = useCurrentUser();
   const currentUser = { id: currentUserId, email: currentUserEmail };
   // Only a rep creates campaigns, so only a rep sees "Add to campaign".
@@ -117,11 +122,11 @@ export default function SearchScreen() {
   const [assignedStatus, setAssignedStatus] = useState<AssignedStatusFilter>("all");
   const showingAssigned = role === "rep" && assignedView;
   const options = useFilterOptions();
-  // The tab in the page address (?status=...) is part of the initial state, so the first render
-  // and the first search already use it; the same on the server and the client (no hydration gap).
-  const searchParams = useSearchParams();
+  
   const [draft, setDraft] = useState<FilterSet>(() => startingFilters(searchParams));
   const [applied, setApplied] = useState<FilterSet>(() => startingFilters(searchParams));
+  
+  
   // True when any filter is applied; picks the hint under the empty-result message.
   const filtersActive = JSON.stringify(applied) !== JSON.stringify(EMPTY_FILTERS);
   const [sort, setSort] = useState<{ field: SortField; direction: SortDirection }>({
@@ -130,6 +135,24 @@ export default function SearchScreen() {
   });
   const [offset, setOffset] = useState(0);
   const [reloadCount, setReloadCount] = useState(0);
+  const [imports, setImports] = useState<ReadonlyArray<{ id: string; filename: string; created_at: string; imported?: number | null }>>([]);
+  useEffect(() => {
+    void listImportsImportsGet({ query: { limit: 100, offset: 0 } }).then((result) => {
+      if (result.data) setImports(result.data.items);
+    });
+  }, []);
+
+  function changeImport(importId: string) {
+    const params = new URLSearchParams(searchParams.toString());
+    if (importId) params.set("import_id", importId);
+    else params.delete("import_id");
+    if (importId && !params.has("outcome")) params.set("outcome", "new");
+    const next = { ...EMPTY_FILTERS, ...(importId ? { import_id: importId, import_outcome: params.get("outcome") ?? "new" } : {}) };
+    setApplied(next);
+    setDraft(next);
+    setOffset(0);
+    router.replace(`/leads?${params.toString()}`);
+  }
   const [selection, setSelection] = useState<Selection>(NO_SELECTION);
   // Remembers owner metadata for ticked rows across page navigation.
   const selectedLeadCache = useRef<Map<string, LeadOwnershipInfo>>(new Map());
@@ -600,6 +623,25 @@ export default function SearchScreen() {
 
       <div className={styles.layout}>
         <aside className={styles.sidebar}>
+          <div className={styles.importFilter}>
+            <label className={styles.fieldLabel} htmlFor="import-file-filter">
+              Uploaded file
+            </label>
+            <select
+              id="import-file-filter"
+              className={styles.select}
+              value={applied.import_id ?? ""}
+              onChange={(event) => changeImport(event.target.value)}
+            >
+              <option value="">All imports</option>
+              {imports.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.filename} ({new Date(item.created_at).toLocaleDateString()})
+                  {item.imported != null ? ` — ${item.imported.toLocaleString()} new` : ""}
+                </option>
+              ))}
+            </select>
+          </div>
           {/* Sentence search (M3-A6): fills the draft filters below; the user still presses Apply. */}
           <NlSearchBox onInterpreted={loadInterpretedDraft} />
 
@@ -621,7 +663,11 @@ export default function SearchScreen() {
         </aside>
 
         <div className={styles.results}>
-          <ActiveFilterChips filters={applied} onChange={applyFilters} />
+          <ActiveFilterChips
+            filters={applied}
+            onChange={applyFilters}
+            importName={imports.find((item) => item.id === applied.import_id)?.filename}
+          />
           {showingAssigned && (
             <div
               className={styles.assignedStatusFilters}
