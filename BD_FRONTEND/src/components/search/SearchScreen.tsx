@@ -25,6 +25,11 @@ import NlSearchBox from "@/components/search/NlSearchBox";
 import OwnershipConflictModal from "@/components/search/OwnershipConflictModal";
 import Pagination from "@/components/search/Pagination";
 import ResultsTable from "@/components/search/ResultsTable";
+import LeadStatusTabs, {
+  headingForStatus,
+  STATUS_QUERY_PARAM,
+  statusFromQuery,
+} from "@/components/search/LeadStatusTabs";
 import SegmentPanel from "@/components/search/SegmentPanel";
 import SelectionBar from "@/components/search/SelectionBar";
 import styles from "@/components/search/search.module.css";
@@ -38,7 +43,7 @@ import { listImportsImportsGet } from "@/lib/api/sdk.gen";
 import type { SortDirection, SortField } from "@/lib/api/types.gen";
 import { useCurrentUser } from "@/lib/auth-context";
 import { saveHandoff } from "@/lib/campaigns/handoff";
-import { EMPTY_FILTERS, type FilterSet } from "@/lib/search/filters";
+import { EMPTY_FILTERS, setLeadStatus, type FilterSet, type LeadStatus } from "@/lib/search/filters";
 import { describeSearchFailure, nextSort } from "@/lib/search/format";
 import {
   analyzeAssignConflicts,
@@ -95,6 +100,15 @@ type ConflictDialogState =
       conflicts: readonly ConflictingLead[];
     }>;
 
+/** The filters a fresh page starts with: none, or just the status tab named in the address. */
+function startingFilters(params: Pick<URLSearchParams, "get">): FilterSet {
+  const status = statusFromQuery(params.get(STATUS_QUERY_PARAM));
+  const base = status ? setLeadStatus(EMPTY_FILTERS, status) : EMPTY_FILTERS;
+  const importId = params.get("import_id");
+  if (!importId) return base;
+  const outcome = params.get("outcome");
+  return { ...base, import_id: importId, ...(outcome ? { import_outcome: outcome } : {}) };
+}
 /** Renders the whole search screen. */
 export default function SearchScreen() {
   const router = useRouter();
@@ -108,13 +122,11 @@ export default function SearchScreen() {
   const [assignedStatus, setAssignedStatus] = useState<AssignedStatusFilter>("all");
   const showingAssigned = role === "rep" && assignedView;
   const options = useFilterOptions();
-  const initialImportId = searchParams.get("import_id");
-  const initialOutcome = searchParams.get("outcome");
-  const initialImportFilters: FilterSet = initialImportId
-    ? { ...EMPTY_FILTERS, import_id: initialImportId, ...(initialOutcome ? { import_outcome: initialOutcome } : {}) }
-    : EMPTY_FILTERS;
-  const [draft, setDraft] = useState<FilterSet>(initialImportFilters);
-  const [applied, setApplied] = useState<FilterSet>(initialImportFilters);
+  
+  const [draft, setDraft] = useState<FilterSet>(() => startingFilters(searchParams));
+  const [applied, setApplied] = useState<FilterSet>(() => startingFilters(searchParams));
+  
+  
   // True when any filter is applied; picks the hint under the empty-result message.
   const filtersActive = JSON.stringify(applied) !== JSON.stringify(EMPTY_FILTERS);
   const [sort, setSort] = useState<{ field: SortField; direction: SortDirection }>({
@@ -313,8 +325,22 @@ export default function SearchScreen() {
     commitCampaignHandoff(null, total);
   }
 
+  /** Keeps the selected tab in the page address (?status=...) so refresh and Back keep it. */
+  function writeStatusToAddress(status: LeadStatus | null) {
+    const url = new URL(window.location.href);
+    if (status) url.searchParams.set(STATUS_QUERY_PARAM, status);
+    else url.searchParams.delete(STATUS_QUERY_PARAM);
+    window.history.replaceState(window.history.state, "", url);
+  }
+
+  /** Selects a tab: sets only lead_status, keeping the other filters, search and sort. */
+  function selectStatusTab(status: LeadStatus | null) {
+    applyFilters(setLeadStatus(applied, status));
+  }
+
   /** Applies new filters: back to page 1 and drop the selection, which belonged to the old filters. */
   function applyFilters(next: FilterSet) {
+    writeStatusToAddress(next.lead_status ?? null);
     setDraft(next);
     setApplied(next);
     setOffset(0);
@@ -539,7 +565,8 @@ export default function SearchScreen() {
    * sees results without pressing "Apply filters". They can still edit the filters and re-apply.
    */
   function loadInterpretedDraft(next: FilterSet) {
-    applyFilters(next);
+    // The sentence box never changes the tab.
+    applyFilters({ ...next, lead_status: applied.lead_status ?? null });
     setDraftVersion((version) => version + 1);
     setFiltersOpen(true); // show the interpreted filters so the user can review them
   }
@@ -548,8 +575,9 @@ export default function SearchScreen() {
     <section className={`${styles.page} fit-page`} data-fullwidth>
       <header className={styles.header}>
         <div>
+          <LeadStatusTabs active={applied.lead_status ?? null} onSelect={selectStatusTab} />
           <div className={styles.titleRow}>
-            <h1 className={styles.title}>Leads</h1>
+            <h1 className={styles.title}>{headingForStatus(applied.lead_status ?? null)}</h1>
             {role === "rep" && (
               <div className={styles.leadViews} role="group" aria-label="Lead views">
                 <button
@@ -626,7 +654,7 @@ export default function SearchScreen() {
             open={filtersOpen}
             onToggleOpen={() => setFiltersOpen((current) => !current)}
             onApply={applyFilters}
-            onClear={() => applyFilters(EMPTY_FILTERS)}
+            onClear={() => applyFilters(setLeadStatus(EMPTY_FILTERS, applied.lead_status ?? null))}
           />
 
           {/* Last box of the sidebar for every role (T-259). Saves the applied filters; applying a
@@ -721,6 +749,7 @@ export default function SearchScreen() {
               )}
               <ResultsTable
                 rows={rows}
+                leadStatus={applied.lead_status ?? null}
                 currentUser={currentUser}
                 showOtherOwnerCue={!showingAssigned}
                 empty={

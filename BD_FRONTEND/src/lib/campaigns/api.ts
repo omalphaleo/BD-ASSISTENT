@@ -10,6 +10,7 @@
 import "@/lib/api-client";
 
 export {
+  approveAllLeadsCampaignsCampaignIdApproveAllPost,
   assignCampaignMailboxCampaignsCampaignIdMailboxPut,
   approveSettingsOverrideCampaignsCampaignIdSettingsOverrideApprovePost,
   createCampaignCampaignsPost,
@@ -27,6 +28,7 @@ export {
   listSegmentsSegmentsGet,
   removeCampaignAttachmentCampaignsCampaignIdAttachmentsAttachmentIdDelete,
   requestApprovalCampaignsSequencesSequenceIdRequestApprovalPost,
+  requestCampaignApprovalCampaignsCampaignIdRequestApprovalPost,
   retryCampaignCampaignsCampaignIdRetryPost,
   submitCampaignCampaignsCampaignIdSubmitPost,
   uploadCampaignAttachmentCampaignsCampaignIdAttachmentsPost,

@@ -34,6 +34,7 @@ from app.campaigns.review import (
     SignOffNotPossibleError,
 )
 from app.campaigns.review_schemas import (
+    ApprovalRequestBody,
     EmailAiAssistRequest,
     EmailAiAssistResponse,
     IgnoreCheckRequest,
@@ -310,15 +311,25 @@ def _map_errors(handler: Callable[..., Any]) -> Callable[..., Any]:
 )
 @_map_errors
 def request_approval(
-    sequence_id: SequenceId, request: Request, requester: Requester, db: Db
+    sequence_id: SequenceId,
+    request: Request,
+    requester: Requester,
+    db: Db,
+    body: ApprovalRequestBody | None = None,
 ) -> Any:
     """The owning rep asks the admin to approve one lead; the admins get a bell alert (T-224).
 
     Only that lead's status changes. Lives here because the alert comes from `notifications`,
     which `campaigns` may not import. The request and the alert are saved in one transaction.
+    The optional body `note` (max 500 characters) is stored for the admin, not audited (T-247).
     """
     campaign = review.request_approval(
-        db, requester, sequence_id, ip_address=_client_ip(request), commit=False
+        db,
+        requester,
+        sequence_id,
+        ip_address=_client_ip(request),
+        commit=False,
+        note=body.note if body else None,
     )
     notify_approval_requested(db, campaign)
     db.commit()

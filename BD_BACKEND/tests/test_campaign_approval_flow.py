@@ -479,7 +479,11 @@ def test_a_changed_attachment_list_clears_every_approval(db_session: Session, ap
 
 
 def test_the_old_campaign_level_approval_routes_are_gone(db_session: Session, app: FastAPI) -> None:
-    """The campaign-wide approve, reject and request routes and the bulk ones no longer exist."""
+    """The campaign-wide approve-drafts, reject-drafts, undo-approval and bulk-approve routes no longer exist.
+
+    The campaign-wide request-approval route is deliberately back (whole-campaign request), so it is
+    not listed here.
+    """
     rep = make_user(db_session)
     campaign = _review_campaign(db_session, rep)
     (sequence,) = _sequences(db_session, campaign)
@@ -488,7 +492,6 @@ def test_the_old_campaign_level_approval_routes_are_gone(db_session: Session, ap
     gone = [
         client.post(f"{CAMPAIGNS_URL}/{campaign.id}/approve-drafts"),
         client.post(f"{CAMPAIGNS_URL}/{campaign.id}/reject-drafts", json={"feedback": "x"}),
-        client.post(f"{CAMPAIGNS_URL}/{campaign.id}/request-approval"),
         client.post(f"{SEQUENCES_URL}/{sequence.id}/undo-approval"),
         client.post(f"{SEQUENCES_URL}/bulk-approve", json={"sequence_ids": [str(sequence.id)]}),
     ]

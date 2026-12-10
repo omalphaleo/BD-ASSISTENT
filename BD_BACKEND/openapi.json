@@ -131,6 +131,26 @@
         "title": "ApprovalBatchResponse",
         "type": "object"
       },
+      "ApprovalRequestBody": {
+        "additionalProperties": false,
+        "description": "Optional note a rep attaches to a per-lead approval request (T-247).\n\nThe note is trimmed; an empty or blank note is stored as no note. It is never written to the\naudit log (only the stored column and the review responses hold it).",
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "title": "ApprovalRequestBody",
+        "type": "object"
+      },
       "ApproveChangesResponse": {
         "description": "Campaign status after the admin approved the changes.",
         "properties": {
@@ -458,6 +478,39 @@
             ],
             "title": "Active Campaign Name"
           },
+          "active_campaign_sequence_finished": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Campaign Sequence Finished"
+          },
+          "active_campaign_steps_sent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Campaign Steps Sent"
+          },
+          "active_campaign_steps_total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Campaign Steps Total"
+          },
           "active_campaign_target_date": {
             "anyOf": [
               {
@@ -541,6 +594,19 @@
             "title": "In Cooling Period",
             "type": "boolean"
           },
+          "in_running_campaign": {
+            "default": false,
+            "title": "In Running Campaign",
+            "type": "boolean"
+          },
+          "ineligible_reasons": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/EligibilityReason"
+            },
+            "title": "Ineligible Reasons",
+            "type": "array"
+          },
           "last_contacted_at": {
             "anyOf": [
               {
@@ -588,6 +654,29 @@
                 "type": "null"
               }
             ]
+          },
+          "running_campaign_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Running Campaign Id"
+          },
+          "running_campaign_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Running Campaign Name"
           },
           "seniority": {
             "anyOf": [
@@ -1135,6 +1224,17 @@
               }
             ],
             "title": "Approval Feedback"
+          },
+          "approval_request_scope": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Request Scope"
           },
           "approval_state": {
             "anyOf": [
@@ -3738,6 +3838,16 @@
             "title": "Industries",
             "type": "array"
           },
+          "lead_status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LeadStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "revenue_max": {
             "anyOf": [
               {
@@ -3934,6 +4044,16 @@
             "maxItems": 50,
             "title": "Industries",
             "type": "array"
+          },
+          "lead_status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LeadStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "revenue_max": {
             "anyOf": [
@@ -5273,6 +5393,16 @@
         ],
         "title": "LeadSendingRow",
         "type": "object"
+      },
+      "LeadStatus": {
+        "description": "The Leads tab \"Lead status\" choice (T-238). A lead can match more than one value.\n\n- not_eligible: blocked by at least one eligibility reason (the same SQL as the badges and\n  the campaign wizard); opted-out leads are included.\n- running_campaign: an eligible lead of a campaign whose status is Running (only Running).\n- eligible: neither of the above.",
+        "enum": [
+          "eligible",
+          "not_eligible",
+          "running_campaign"
+        ],
+        "title": "LeadStatus",
+        "type": "string"
       },
       "LeadStatusFlagType": {
         "description": "Business flags set by BD users (D-022, D-065, D-101).",
@@ -8072,6 +8202,39 @@
             ],
             "title": "Active Campaign Name"
           },
+          "active_campaign_sequence_finished": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Campaign Sequence Finished"
+          },
+          "active_campaign_steps_sent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Campaign Steps Sent"
+          },
+          "active_campaign_steps_total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Campaign Steps Total"
+          },
           "active_campaign_target_date": {
             "anyOf": [
               {
@@ -8151,6 +8314,19 @@
             "title": "In Cooling Period",
             "type": "boolean"
           },
+          "in_running_campaign": {
+            "default": false,
+            "title": "In Running Campaign",
+            "type": "boolean"
+          },
+          "ineligible_reasons": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/EligibilityReason"
+            },
+            "title": "Ineligible Reasons",
+            "type": "array"
+          },
           "last_contacted_at": {
             "anyOf": [
               {
@@ -8198,6 +8374,29 @@
                 "type": "null"
               }
             ]
+          },
+          "running_campaign_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Running Campaign Id"
+          },
+          "running_campaign_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Running Campaign Name"
           },
           "seniority": {
             "anyOf": [
@@ -8837,6 +9036,17 @@
               }
             ],
             "title": "Approval Feedback"
+          },
+          "approval_request_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Request Note"
           },
           "approval_state": {
             "title": "Approval State",
@@ -11171,7 +11381,7 @@
     },
     "/campaigns/sequences/{sequence_id}/request-approval": {
       "post": {
-        "description": "The owning rep asks the admin to approve one lead; the admins get a bell alert (T-224).\n\nOnly that lead's status changes. Lives here because the alert comes from `notifications`,\nwhich `campaigns` may not import. The request and the alert are saved in one transaction.",
+        "description": "The owning rep asks the admin to approve one lead; the admins get a bell alert (T-224).\n\nOnly that lead's status changes. Lives here because the alert comes from `notifications`,\nwhich `campaigns` may not import. The request and the alert are saved in one transaction.\nThe optional body `note` (max 500 characters) is stored for the admin, not audited (T-247).",
         "operationId": "request_approval_campaigns_sequences__sequence_id__request_approval_post",
         "parameters": [
           {
@@ -11185,6 +11395,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ApprovalRequestBody"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {

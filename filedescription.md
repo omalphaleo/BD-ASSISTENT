@@ -1425,7 +1425,21 @@ Frontend navigation, theme and styling refactor (T-173). Paths are under `BD_FRO
 | `app/campaigns/review.py` | New `ApprovalBatch`, `_mark_requested`, `_lock_campaign`, `_campaign_sequence_ids`, `request_approval_all`, `_approve_loaded`, `approve_all`; `request_approval` and `approve_sequence` now share the helpers; every place that cleared `approval_requested_at` (approve, send back, cancel, edit, redraft) also clears the scope (also in `signoff.py`, `drafting.py`). | One rule for per-lead and whole-campaign actions. |
 | `app/campaigns/services.py`, `schemas.py` | `_approval_counts` also counts waiting leads by scope; `CampaignResponse` gains `waiting_campaign_count` and `waiting_lead_count`; new `ApprovalBatchResponse`. | List and detail show the pills. |
 | `app/outreach/control_api.py` | `POST /campaigns/{id}/request-approval` (`REQUEST_CAMPAIGN_APPROVAL`, rep owner) and `POST /campaigns/{id}/approve-all` (`APPROVE_DRAFT`, admin); `no_open_request` 409 mapping. | The alert comes from `notifications`, which campaigns may not import. |
+| `app/campaigns/schemas.py`, `services.py` (T-243) | `CampaignLeadResponse.approval_request_scope` (`lead`, `campaign` or null) filled in `list_campaign_leads`. | Each login words a lead's Status by how it was requested. |
+| `BD_FRONTEND/src/components/campaigns/CampaignDetail.tsx`, `src/lib/campaigns/campaigns.ts`, `api.ts` (T-243) | `requestStatusLabel` (admin "Special approval needed" / "Asking for Approval", rep "Special approval requested"); "Approve all" before "Review the drafts" only when `waiting_campaign_count > 0` (admin, `approve-all` endpoint); rep whole-campaign button uses `request-approval`, shows disabled "Approval requested" while a campaign request waits. | The approval UI amendment. |
 | `tests/matrix_routes_w2.py`, `tests/test_campaign_approval_scope.py`, `tests/test_approval_scope_migration.py` | Both routes in the permission matrix; tests for scope set and cleared, the batch rules, counts, permissions and the migration (written, not yet run). | Prove the rules. |
+
+## Leads tab "Lead status" filter (T-238, 2026-12-09)
+
+| File | What changed | Why |
+|---|---|---|
+| `app/leads/filters.py` | New `LeadStatus` enum (`eligible`, `not_eligible`, `running_campaign`) and optional `FilterSet.lead_status` (default None, so saved segments and old requests still work). | One optional parameter shared by search, assigned view, segments and export. |
+| `app/leads/search.py` | `_in_running_campaign`, `_lead_status_condition`; `_filter_conditions` applies the status and lifts the default opted-out hiding for `not_eligible`; `PageFacts` gains `reasons`, `in_running_campaign`, `running_campaigns`; new `RunningCampaign`, `_may_see_campaign`, `_load_running_campaigns`, `_load_reasons`; `load_page_facts` and `search_leads` take an optional `actor`; `to_row` fills the new fields. | Built from the existing eligibility SQL, so the filter and the badges cannot disagree. |
+| `app/leads/search_schemas.py` | `SearchRow` gains `ineligible_reasons`, `in_running_campaign`, `running_campaign_id`, `running_campaign_name`. | Reasons for the Status tooltip, the Running campaign name for the Active Campaign column. |
+| `app/leads/search_api.py` | `POST /search/leads` passes the signed-in user as `actor`. | The campaign name follows campaign visibility. |
+| `tests/test_search_lead_status.py` | Not eligible incl. opted out, reasons on rows, only Running counts, a lead under two filters, other filters still narrow, assigned view, campaign-name visibility (admin, owner, granted rep, other rep, no actor). Written, not run. | Proves the rules. |
+| `BD_FRONTEND/src/components/search/SearchScreen.tsx`, `ResultsTable.tsx`, `src/lib/search/filters.ts`, `format.ts` | Status tooltip and extra reason badges, Running campaign name in Active Campaign. (The T-238 "Lead status" panel and chip were replaced by the tabs below, T-246.) | The UI. |
+| `BD_FRONTEND/tests/unit/search-lead-status.test.tsx` | Rewritten for the tabs (T-246): tab clicks send the right `lead_status` (All sends none), heading, address, restore from `?status=`, panel and chip gone, tooltip. Written, not run. | Proves the UI. |
 
 ## Merge of origin/main into feature/per-lead-approval (T-229, 2026-12-08)
 
@@ -1439,17 +1453,62 @@ Files edited while resolving the merge; no file was added, moved or deleted by t
 | `app/outreach/control_api.py` | Holds the rep's `request-approval` route and main's mailbox, monitor, inspect-edit and AI-assist routes with their error mapping. |
 | `BD_FRONTEND/src/components/campaigns/CampaignDetail.tsx`, `review/*`, `src/lib/campaigns/*`, `src/lib/review/*` | Request Approval per lead, one paperclip button, both campaign statuses labelled; ignore-check and Undo cancel on the review page; no bulk or "Approve all" controls (their routes are gone). |
 | `tests/matrix_routes_w2.py`, `test_review_actions.py`, `BD_FRONTEND/tests/unit/CampaignDetail.test.tsx` | Per-lead routes plus `undo-rejection`; main's undo-rejection tests; main's sign-off and bulk tests dropped with their routes. |
-| `BD_FRONTEND/src/components/campaigns/CampaignWizard.tsx`, `src/lib/campaigns/campaigns.ts`, `src/app/globals.css` (edited, T-239) | The Campaign name field shows a red border and `aria-invalid` plus a red alert callout under it when the name is a duplicate (any casing) or, after leaving the field, empty. A duplicate also gets a one-click chip `Use "<name> (2)"`, and a note beside the disabled Create draft button says why it is disabled. New helpers `isDuplicateName` (ignores case and surrounding spaces) and `suggestUniqueName` (first free `(n)` suffix, kept within 255 characters). | A new user could miss the muted duplicate-name text while the button was disabled far below; D-008 style server rule is unchanged. |
-| `BD_FRONTEND/tests/unit/CampaignWizard.test.tsx`, `campaigns-helpers.test.ts` (edited, T-239) | Wizard tests for the duplicate-name cues, chip fix and "required" only after blur; helper tests for duplicate detection and suggestions. The wizard mock now includes `listCampaignsCampaignsGet`. | Keeps the error cues from regressing. |
-| `BD_FRONTEND/src/components/campaigns/CampaignWizard.tsx`, `src/lib/campaigns/campaigns.ts`, `src/app/globals.css`, `tests/unit/CampaignWizard.test.tsx`, `campaigns-helpers.test.ts` (edited, T-240) | Reverses part of T-239: the "Enter a campaign name above to continue." note beside the disabled button is gone, and the duplicate-name callout no longer offers a name suggestion chip; `suggestUniqueName` and its CSS and tests are removed. The red callout explaining why the name cannot be used, and the duplicate and date hints beside the button, remain. | The screen should explain the problem without choosing a name for the rep. |
-| `BD_BACKEND/app/compliance/bounce_suppression.py`: `record_bounced_emails()`, `is_bounced()` (T-360) | `record_bounced_emails` trims and lower-cases addresses and upserts them into `bounced_emails` (existing rows kept, returns the number added); `is_bounced` checks one address. Callers own the commit. | Persistent hard-bounce list so a deleted bounced lead is not re-created by a re-import. |
-| `BD_BACKEND/app/compliance/models.py` (edited, T-360): `BouncedEmail` | New table `bounced_emails` (see `database.md` section 60). | Stores the suppression list with no link to people. |
-| `BD_BACKEND/migrations/versions/0035_bounced_emails.py` (T-360) | Creates `bounced_emails`, its unique index and backfills it from addresses already flagged invalid. | Schema for the suppression list. |
-| `BD_BACKEND/app/mail/bounces.py` (edited, T-360), `app/compliance/erasure.py` (edited, T-360) | `handle_bounce` records the bounced address (with the campaign of the bounced message); `erase_person` records the person's invalid addresses before deleting. | Bounce history survives deleting the lead. |
-| `BD_BACKEND/app/leads/ingest.py` (edited, T-360): `PREVIOUSLY_BOUNCED_REASON` | After validation and before any company, person or email write, a row whose work email is in `bounced_emails` returns REJECTED `previously_bounced`. | Re-imports cannot revive a bounced address or cause AI drafting. |
-| `BD_FRONTEND/src/lib/import/report.ts`, `tests/unit/import-report.test.tsx` (edited, T-360) | `reasonText("previously_bounced")` reads "previously bounced" in Why rows failed (the rejected-rows CSV carries the code). | Clear wording on the Import Report. |
-| `BD_BACKEND/tests/test_bounce_suppression.py` (T-360) | Record normalizes and is idempotent; permanent vs soft bounce; import, bounce, delete, re-import is rejected; padded mixed-case email; existing lead is not updated. | Tests every suppression rule. |
-| `BD_BACKEND/app/campaigns/schemas.py`, `services.py` (edited, T-245) | `CampaignResponse` gains `mailbox_email` and `mailbox_display_name` (null while no mailbox is chosen). New `_mailboxes_for` loads the mailboxes of a whole page in one query; `_to_response` takes the optional mailbox; `list_campaigns`, `get_campaign`, `submit_campaign` and `retry_campaign` pass it. `services.py` now imports the read-only `Mailbox` model from outreach (approved seam exception, see ARCHITECTURE.md). | The Campaigns list shows the sender without a request per campaign and without N+1 queries. No model or migration changed, so `database.md` is unchanged. |
-| `BD_BACKEND/tests/test_campaign_list_mailbox.py` (new, T-245), `tests/test_m5_imports.py` (edited) | Three tests: the list returns the chosen mailbox even when it differs from the owner, returns null when none is chosen, and matches each campaign to its own mailbox for an admin. The import guard now allows only `app.outreach.models` for `campaigns/services.py`. | Keeps the sender column correct and the seam exception narrow. |
-| `BD_FRONTEND/src/components/campaigns/CampaignList.tsx`, `tests/unit/CampaignList.test.tsx` (edited, T-245); `src/lib/api/*`, `BD_BACKEND/openapi.json` (regenerated) | A Mailbox column after Owner shows `mailbox_email`, the display name as a tooltip when different, and a dash when none; a test covers the column order, tooltip and dash. The generated client also picked up other backend schema changes that were already pending. | Reps and admins see each campaign sender at a glance. |
-| `BD_FRONTEND/src/components/search/SearchScreen.tsx` (edited, T-246) | The Leads page filter label above the import dropdown now reads "Uploaded file" (was "Import file"); the "All imports" option and behaviour are unchanged. | Wording the team asked for. |
+
+## T-246: Leads status tabs replace the Lead status panel (2026-12-09)
+
+| File | What changed | Why |
+|---|---|---|
+| `BD_FRONTEND/src/components/search/LeadStatusTabs.tsx` (new) | `LeadStatusTabs()` renders the All / Eligible / Not Eligible / Running Campaign tab row (global `tabs`/`tab` styles, as Settings); `headingForStatus()` gives the sentence-case page title; `statusFromQuery()` parses `?status=` (unknown means All); `LEAD_STATUS_TABS` and `STATUS_QUERY_PARAM` are the shared constants. | The tab is only a way to set the existing `lead_status` filter. |
+| `BD_FRONTEND/src/components/search/SearchScreen.tsx` | Mounts the tabs above the title, title follows the tab; `selectStatusTab()` sets only `lead_status` (page 1, other filters, search, sort kept); `writeStatusToAddress()` keeps `?status=` in the address with `history.replaceState`; a mount effect restores the tab from the address; Clear all and the sentence box keep the tab; the panel is removed. | Panel became tabs. |
+| `BD_FRONTEND/src/lib/search/filters.ts` | The "Lead status: ..." chip and `LEAD_STATUS_OPTIONS` removed. | No longer used. |
+| `BD_FRONTEND/src/components/search/LeadStatusPanel.tsx` | Deleted (nothing else used it). | Replaced by the tabs. |
+
+## T-247: Special approval request with an optional note (2026-12-09)
+
+| File | What changed | Why |
+|---|---|---|
+| `BD_BACKEND/migrations/versions/0034_approval_request_note.py` (new) | `upgrade()` adds nullable `email_sequences.approval_request_note` (text) and the CHECK `ck_email_sequences_approval_request_note_length` (at most 500); `downgrade()` drops both (stored notes are lost). | Stores the rep's note. |
+| `BD_BACKEND/app/campaigns/models.py` | `MAX_APPROVAL_NOTE_CHARS = 500`; `EmailSequence.approval_request_note` and its CHECK. | Mirrors 0034. |
+| `BD_BACKEND/app/campaigns/review_schemas.py` | New `ApprovalRequestBody` (`note`: trimmed, max 500, blank becomes null); `SequenceSummary.approval_request_note`. | Request body and response field. |
+| `BD_BACKEND/app/campaigns/review.py` | `request_approval(..., note=)` and `_mark_requested(..., note=)` store the note (not audited); `_detail` returns it; every place that clears `approval_request_scope` (approve, final-check failure, send back, cancel, edit/needs attention) also clears the note. | Note lives only while the request is open. |
+| `BD_BACKEND/app/campaigns/signoff.py`, `drafting.py` | Clear the note next to the scope. | Same rule on withdraw and redraft. |
+| `BD_BACKEND/app/outreach/control_api.py` | `request_approval` route takes optional `body: ApprovalRequestBody`. | The existing per-lead path now accepts `note`. |
+| `BD_BACKEND/tests/test_approval_request_note.py`, `test_approval_request_note_migration.py` (new) | With and without a note, trimming, 500 limit, not in audit, cleared on approve/send back/cancel; migration upgrade, downgrade and CHECK. Written, not run. | Prove the rules. |
+| `BD_FRONTEND/src/components/review/SequenceReview.tsx` | Button renamed "Request special approval" (Ready only) opening a note panel (label "Note for the admin (optional)", counter, "Send to admin", "Close"); after sending shows "Special approval requested" with the note read-only; Cancel moved to the right group before "Go to campaign leads"; admin sees "Note from the rep" above Approve and Reject. | The feature. |
+| `BD_FRONTEND/src/app/globals.css` | `.review-action-right`, `.approval-request-box`, `.approval-request-note`; `.review-back-link` no longer pushes itself right. | Layout. |
+| `BD_FRONTEND/tests/unit/SequenceReviewSpecialApproval.test.tsx` (new) | Panel, counter, Close, send with and without note, layout, admin note. Written, not run. | Proves the UI. |
+
+## T-248: Sequence progress in the Active Campaign column (2026-12-09)
+
+| File | What changed | Why |
+|---|---|---|
+| `BD_BACKEND/app/leads/search.py` | `ActiveCampaign` gains `steps_sent` and `sequence_finished`; `SEQUENCE_STEP_COUNT = 3` (D-084); `_load_active_campaigns()` now also LEFT JOINs `outreach_messages` and counts sent, pending and queued rows per (person, campaign) in the same single query (pending = planned, scheduled, held, sending, deferred; finished = something queued and nothing pending); `to_row()` fills the three new fields. Imports `app.outreach.models` (models only, read-only; deviation from the upward-import direction, no guard test covers it). | Progress without a query per row. |
+| `BD_BACKEND/app/leads/search_schemas.py` | `SearchRow.active_campaign_steps_sent`, `active_campaign_steps_total`, `active_campaign_sequence_finished` (all None without an active campaign). | Read-only response fields; no filter, visibility or eligibility change. |
+| `BD_BACKEND/tests/test_search_sequence_progress.py` (new) | Counts per lead, finished flag (sent, cancelled, still planned, nothing queued), None without a campaign, other campaigns not counted, one query per page. Written, not run. | Proves the rules. |
+| `BD_FRONTEND/src/components/search/ResultsTable.tsx` | `sequenceProgressLabel()` and `sequenceIsOver()`; the campaign chip reads "<name> · <progress>" with "Campaign ends <date>" as tooltip; the cooling chip shows only when the sequence is over (or the lead has no active campaign). | The column change. |
+| `BD_FRONTEND/src/lib/campaigns/campaigns.ts` | New `NOT_STARTED_LABEL`, used by `leadProgressLabel()` and the table. | One wording. |
+| `BD_FRONTEND/tests/unit/search-sequence-progress.test.tsx` (new) | Every state, tooltip, cooling chip rules. Written, not run. | Proves the UI. |
+
+## T-249: Rep whole-campaign request moves to the header action row (2026-12-09)
+
+| File | What changed | Why |
+|---|---|---|
+| `BD_FRONTEND/src/components/campaigns/CampaignDetail.tsx` | The rep's button is now "Request approval for full campaign" (no count in the label) and sits in the header action row right after "Review the drafts"; the disabled "Approval requested" state moved with it. Conditions, disabled rules and the click (`requestApprovalForAll`) are unchanged; `requestableCount` is only used to decide visibility. The old block above the Leads table is removed. The row already wraps (`.row-actions` is `flex-wrap`). | One place for the request, no count. |
+| `BD_FRONTEND/tests/unit/CampaignDetail.test.tsx` | The old "(N)" test is replaced by a test for the new name, no digits, the position beside Review the drafts, primary styling and one call; a new test covers the disabled "Approval requested" state in the header. Written, not run. | Proves the change. |
+
+## T-250: Search box in the campaign detail Leads card (2026-12-09)
+
+| File | What changed | Why |
+|---|---|---|
+| `BD_FRONTEND/src/lib/campaigns/campaigns.ts` | New `filterLeadsBySearch(leads, query)`: case-insensitive contains match on name, title and company, extra spaces ignored, empty query keeps all; private `normalizeSearchText()`. | Browser-side filter, no API change. |
+| `BD_FRONTEND/src/components/campaigns/CampaignDetail.tsx` | Search box (icon, placeholder "Search name, title or company", clear x) beside the paperclip; `search` state; the table shows `filterLeadsBySearch(filterLeadsByStatus(items, status), search)`; the count reads "N of total leads" while a search or sequence filter is active; empty result row "No leads match your search" (header kept). Approval actions still use the whole `items`, never the filtered list. | Find a lead quickly in a long campaign. |
+| `BD_FRONTEND/src/app/globals.css` | `.campaign-search`, `.campaign-search-clear`; `.campaign-card-head-actions` may wrap. | Styling. |
+| `BD_FRONTEND/tests/unit/CampaignDetailSearch.test.tsx` (new) | Name, title, company, combined with the sequence filter, no match, clear, approval action unaffected. Written, not run. | Proves the behaviour. |
+
+## T-252: Status tab read as initial state (2026-12-09)
+
+| File | What changed | Why |
+|---|---|---|
+| `BD_FRONTEND/src/components/search/SearchScreen.tsx` | The mount effect that set the tab is removed; `startingFilters(params)` feeds lazy `useState` initializers for `draft` and `applied` from `useSearchParams()`. | Fixes `react-hooks/set-state-in-effect`; the first search already uses the tab. |
+| `BD_FRONTEND/src/app/(app)/leads/page.tsx` | Wraps `SearchScreen` in `<Suspense>`. | `useSearchParams` needs it in Next.js. |
+| `BD_FRONTEND/tests/unit/search-*.test.tsx` (five files) | The `next/navigation` mocks gain `useSearchParams`; `search-lead-status` also asserts the first search already carries the status. Written, not run. | Match the new hook. |

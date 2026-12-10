@@ -273,6 +273,10 @@ class CampaignLead(TimestampMixin, Base):
     )
 
 
+# Longest note a rep may attach to a special-approval request (T-247); mirrored by migration 0034.
+MAX_APPROVAL_NOTE_CHARS = 500
+
+
 class EmailSequence(TimestampMixin, Base):
     """The three-email sequence drafted for one campaign lead, reviewed as one unit (D-090)."""
 
@@ -309,6 +313,9 @@ class EmailSequence(TimestampMixin, Base):
     # How the open request was made (migration 0031, T-235): 'campaign' for a whole-campaign
     # request, 'lead' for a single lead. NULL whenever no request is open.
     approval_request_scope: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # The rep's optional note for the admin, set with the request and cleared whenever the request
+    # closes (approve, reject, cancel, send back, edit) (migration 0034, T-247). At most 500 chars.
+    approval_request_note: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     __table_args__ = (
         in_check("status", SequenceStatus, "ck_email_sequences_status_valid"),
@@ -316,6 +323,10 @@ class EmailSequence(TimestampMixin, Base):
             "approval_request_scope",
             ApprovalRequestScope,
             "ck_email_sequences_approval_request_scope_valid",
+        ),
+        CheckConstraint(
+            f"approval_request_note IS NULL OR char_length(approval_request_note) <= {MAX_APPROVAL_NOTE_CHARS}",
+            name="ck_email_sequences_approval_request_note_length",
         ),
         UniqueConstraint("campaign_lead_id", name="uq_email_sequences_campaign_lead_id"),
         Index("ix_email_sequences_status", "status"),
