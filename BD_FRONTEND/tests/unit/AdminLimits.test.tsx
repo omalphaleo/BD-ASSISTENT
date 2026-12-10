@@ -64,14 +64,57 @@ describe("LimitsForm", () => {
     expect(await screen.findByText("The sending limits were saved.")).toBeInTheDocument();
   });
 
-  it("blocks a non-numeric value locally without calling the server", async () => {
+  it("blocks a non-numeric value live: red field, inline error, Save disabled, no server call", async () => {
     render(<LimitsForm />);
     const daily = await screen.findByLabelText("Maximum emails per sending account in one day");
     await userEvent.clear(daily);
     await userEvent.type(daily, "abc");
-    await userEvent.click(screen.getByRole("button", { name: "Save limits" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("enter a whole number");
+    expect(daily).toHaveAttribute("aria-invalid", "true");
+    expect(daily).toHaveClass("input-invalid");
+    expect(screen.getByText("Maximum emails per day must be between 1 and 960.")).toBeInTheDocument();
+    expect(screen.getByText(/Fix the highlighted setting errors above/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save limits" })).toBeDisabled();
     expect(mocks.putLimits).not.toHaveBeenCalled();
+  });
+
+  it("flags a daily limit above 960 as you type and clears the error when fixed", async () => {
+    render(<LimitsForm />);
+    const daily = await screen.findByLabelText("Maximum emails per sending account in one day");
+    await userEvent.clear(daily);
+    await userEvent.type(daily, "961");
+    expect(screen.getByText("Maximum emails per day must be between 1 and 960.")).toBeInTheDocument();
+    await userEvent.clear(daily);
+    await userEvent.type(daily, "960");
+    // 960/day over 8h needs 120/hr; the hourly cap of 8 is only a warning, never an error.
+    expect(screen.queryByText("Maximum emails per day must be between 1 and 960.")).toBeNull();
+    expect(screen.getByRole("button", { name: "Save limits" })).toBeEnabled();
+    expect(screen.getByText(/cannot be reached\. Set hourly limit to at least 120\/hr/)).toBeInTheDocument();
+  });
+
+  it("shows the hourly pace hint and blocks an hourly cap above the window ceiling", async () => {
+    render(<LimitsForm />);
+    const daily = await screen.findByLabelText("Maximum emails per sending account in one day");
+    const hourly = screen.getByLabelText("Maximum emails per sending account in one hour");
+    expect(
+      screen.getByText("Recommended pace for 30/day over 8h: 4 emails/hr (max allowed: 30/hr)."),
+    ).toBeInTheDocument();
+    await userEvent.clear(daily);
+    await userEvent.type(daily, "960");
+    await userEvent.clear(hourly);
+    await userEvent.type(hourly, "121");
+    expect(screen.getByText(/maximum allowed hourly cap is 120\/hr/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save limits" })).toBeDisabled();
+  });
+
+  it("flags a cadence tighter than the minimum days between emails", async () => {
+    render(<LimitsForm />);
+    const gaps = await screen.findByPlaceholderText("0,3,7");
+    await userEvent.clear(gaps);
+    await userEvent.type(gaps, "0,1,3");
+    expect(
+      screen.getByText(/Step 1 to Step 2 has a 1-day gap, which violates the minimum 2 days/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save limits" })).toBeDisabled();
   });
 
   it("conflict: shows the warnings and resends with confirm only after Save anyway", async () => {

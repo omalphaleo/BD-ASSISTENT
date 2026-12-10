@@ -58,6 +58,7 @@ from app.leads.models import (
     PersonEmail,
     Touch,
 )
+from app.imports.models import RawRow
 from app.leads.search_schemas import (
     AssignedSearchResponse,
     AssignedSearchRow,
@@ -190,6 +191,14 @@ def apply_filters(stmt: Select[Any], filters: FilterSet, ctx: EligibilityContext
         The same query with every filter applied.
     """
     conditions = _filter_conditions(filters, ctx)
+    if filters.import_id is not None or filters.import_outcome is not None:
+        import_conditions = [RawRow.person_id == Person.id]
+        if filters.import_id is not None:
+            import_conditions.append(RawRow.import_file_id == filters.import_id)
+        if filters.import_outcome is not None:
+            outcome = "imported" if filters.import_outcome == "new" else filters.import_outcome
+            import_conditions.append(RawRow.outcome == outcome)
+        conditions.append(select(RawRow.id).where(*import_conditions).exists())
     return stmt.where(*conditions) if conditions else stmt
 
 

@@ -9,6 +9,7 @@ unknown fields are rejected, never ignored.
 import enum
 from decimal import Decimal
 from typing import Annotated, Self
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
@@ -105,6 +106,9 @@ class FilterSet(BaseModel):
     # Off by default: the default view shows every lead except opted-out ones (D-106, D-067).
     eligible_only: bool = False
     show_opted_out: bool = False
+    # Import report deep-links use the same search contract as the main Leads screen.
+    import_id: UUID | None = None
+    import_outcome: str | None = None
 
     @model_validator(mode="after")
     def _check_combinations(self) -> Self:

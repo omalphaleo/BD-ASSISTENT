@@ -100,7 +100,7 @@ def test_parse_sequence_day_gaps_reads_relative_gaps_and_cumulative_offsets() ->
 
 @pytest.mark.parametrize(
     "raw",
-    ["1,3,7", "0,-2,5", "0,3", "0,3,7,9", "0,0,7", "0,3,0", "a,b,c", "", "0, 3, 7", "0,3,999"],
+    ["1,3,7", "0,-2,5", "0,3", "0,3,7,9,12", "0,0,7", "0,3,0", "a,b,c", "", "0, 3, 7", "0,3,999"],
 )
 def test_parse_sequence_day_gaps_rejects_malformed_cadences(raw: str) -> None:
     """A non-zero first value, negatives, a wrong count, zero gaps or junk are all rejected."""

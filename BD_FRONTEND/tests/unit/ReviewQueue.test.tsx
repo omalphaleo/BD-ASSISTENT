@@ -2,13 +2,14 @@
  * Component tests for the review queue (task M4-B5).
  *
  * Needed so the grouping by campaign, the status pills, the links to each sequence and to the
- * campaign page (where approval is requested per lead, T-224) and the absence of any bulk approval cannot
- * regress unnoticed. The generated client and the signed-in
- * user are faked, so no request is sent; every row is synthetic.
+ * campaign page (available in collapsed and expanded cards, where approval is requested per lead,
+ * T-224), and the absence of any bulk approval cannot regress unnoticed. The generated client,
+ * signed-in user and navigation are faked, so no request is sent; every row is synthetic.
  */
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ComponentProps } from "react";
 
 import ReviewQueue from "@/components/review/ReviewQueue";
 
@@ -18,6 +19,20 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/review/api", () => ({
   listSequencesSequencesGet: mocks.list,
+}));
+
+// Keep link clicks in the rendered test DOM while preserving bubbling to detect accidental toggles.
+vi.mock("next/link", () => ({
+  default: ({ href, onClick, ...props }: ComponentProps<"a">) => (
+    <a
+      href={href}
+      {...props}
+      onClick={(event) => {
+        event.preventDefault();
+        onClick?.(event);
+      }}
+    />
+  ),
 }));
 
 function row(id: string, name: string, overrides: Record<string, unknown> = {}) {
@@ -139,6 +154,21 @@ describe("ReviewQueue", () => {
       expect(screen.queryByText("Zed Done")).not.toBeInTheDocument();
     });
 
+    it("keeps the separate chevron control working", async () => {
+      const user = userEvent.setup();
+      render(<ReviewQueue />);
+      const alpha = await screen.findByRole("region", { name: "Campaign Alpha push" });
+      const toggle = within(alpha).getByRole("button", { name: /Alpha push/ });
+      const chevron = within(alpha).getByRole("button", { name: "Expand campaign" });
+
+      await user.click(chevron);
+      expect(toggle).toHaveAttribute("aria-expanded", "true");
+      expect(within(alpha).getByRole("button", { name: "Collapse campaign" })).toBeInTheDocument();
+
+      await user.click(chevron);
+      expect(toggle).toHaveAttribute("aria-expanded", "false");
+    });
+
     it("shows Ready, Approved and Cancelled sub-sections whose columns line up", async () => {
       const { container } = render(<ReviewQueue />);
       const beta = await screen.findByRole("region", { name: "Campaign Beta push" });
@@ -156,11 +186,23 @@ describe("ReviewQueue", () => {
       expect(container.querySelectorAll("table.review-table thead th")).toHaveLength(4 * 4);
     });
 
-    it("links every campaign card to its campaign page", async () => {
+    it("keeps the campaign link available in collapsed and expanded cards without toggling", async () => {
+      const user = userEvent.setup();
       render(<ReviewQueue />);
       const beta = await screen.findByRole("region", { name: "Campaign Beta push" });
+      const alpha = screen.getByRole("region", { name: "Campaign Alpha push" });
+      const alphaToggle = within(alpha).getByRole("button", { name: /Alpha push/ });
+      const alphaLink = within(alpha).getByRole("link", { name: "Open campaign" });
 
-      expect(within(beta).getByRole("link", { name: "Open campaign" })).toHaveAttribute("href", "/campaigns/c2");
+      expect(within(beta).getByRole("link", { name: "Open campaign" })).toHaveAttribute(
+        "href",
+        "/campaigns/c2",
+      );
+      expect(alphaLink).toHaveAttribute("href", "/campaigns/c1");
+      expect(alphaToggle).toHaveAttribute("aria-expanded", "false");
+
+      await user.click(alphaLink);
+      expect(alphaToggle).toHaveAttribute("aria-expanded", "false");
     });
   });
 

@@ -41,6 +41,7 @@ from app.campaigns.review_schemas import (
 )
 from app.campaigns.schemas import ApprovalBatchResponse
 from app.campaigns.services import CampaignNotFoundError, get_campaign
+from app.campaigns.setting_rules import bounds_payload
 from app.campaigns.wiring import (
     AiInvalidOutputError,
     AiUnavailableError,
@@ -257,6 +258,7 @@ def _map_errors(handler: Callable[..., Any]) -> Callable[..., Any]:
                     "detail": "The custom sending settings are not valid",
                     "code": "invalid_custom_settings",
                     "problems": error.problems,
+                    "field_errors": error.field_errors,
                 },
             )
         except ApprovalPendingError:
@@ -399,6 +401,9 @@ def _override_response(
         custom_settings=view.custom_settings,  # type: ignore[arg-type]
         global_day_offsets=view.global_day_offsets,
         custom_day_offsets=view.custom_day_offsets,
+        bounds=bounds_payload(),  # type: ignore[arg-type]
+        min_gap_business_days=view.min_gap_business_days,
+        person_contact_limit=view.person_contact_limit,
         reason=view.reason,
         reviewed_by_id=view.reviewed_by_id,
         reviewed_at=view.reviewed_at,
@@ -505,7 +510,14 @@ def reject_settings_override(
 def get_sending_defaults(author: CampaignAuthor, db: Db) -> Any:
     """The global sending settings a new campaign inherits (rep), to prefill the override card."""
     values, offsets = campaign_settings.get_global_defaults(db)
-    return SendingDefaultsResponse(global_settings=values, global_day_offsets=offsets)  # type: ignore[arg-type]
+    limits = campaign_settings.read_sending_limits(db)
+    return SendingDefaultsResponse(
+        global_settings=values,  # type: ignore[arg-type]
+        global_day_offsets=offsets,
+        bounds=bounds_payload(),  # type: ignore[arg-type]
+        min_gap_business_days=limits.min_gap_business_days,
+        person_contact_limit=limits.person_contact_limit,
+    )
 
 
 @slots_router.get("/available-slots", response_model=AvailableSlotsResponse)

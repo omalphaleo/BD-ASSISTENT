@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 
 import app.models  # noqa: F401  (puts every table on Base.metadata, which the cascade walk reads)
 from app.audit.services import AuditAction, record
+from app.compliance.bounce_suppression import record_bounced_emails
 from app.compliance.models import ErasureRecord, OptOut, OptOutSource
 from app.core.models import User
 from app.core.permissions import Permission, PermissionDeniedError, has_permission
@@ -160,6 +161,17 @@ def erase_person(
 
     counts = _cascade_counts(db, {"people": {person_id}, "raw_rows": raw_row_ids})
     opt_outs_created = _keep_addresses_opted_out(db, actor, addresses)
+    # Addresses flagged invalid (bounced) stay on the bounce list after the person is gone,
+    # so a later re-import of the same dump does not bring the dead address back.
+    record_bounced_emails(
+        db,
+        db.scalars(
+            select(PersonEmail.normalized_address).where(
+                PersonEmail.person_id == person_id, PersonEmail.is_invalid.is_(True)
+            )
+        ),
+        bounce_reason="bounced address of an erased person",
+    )
 
     if raw_row_ids:
         db.execute(delete(RawRow).where(RawRow.id.in_(raw_row_ids)))

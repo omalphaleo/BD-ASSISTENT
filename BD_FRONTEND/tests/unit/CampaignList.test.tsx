@@ -48,6 +48,32 @@ describe("CampaignList", () => {
     expect(screen.getByText("2026-12-15")).toBeInTheDocument();
   });
 
+  it("shows the sender mailbox after the owner, with the display name on hover, or a dash (T-245)", async () => {
+    mocks.list.mockResolvedValue({
+      data: {
+        items: [
+          {
+            ...campaign,
+            id: "c2",
+            name: "With mailbox",
+            mailbox_id: "m1",
+            mailbox_email: "sales@alphaleo.example",
+            mailbox_display_name: "Sales team",
+          },
+          { ...campaign, id: "c3", name: "No mailbox" },
+        ],
+      },
+    });
+    render(<CampaignList />);
+
+    await screen.findByRole("link", { name: "With mailbox" });
+    const headers = screen.getAllByRole("columnheader").map((header) => header.textContent);
+    expect(headers.indexOf("Mailbox")).toBe(headers.indexOf("Owner") + 1);
+    expect(screen.getByText("sales@alphaleo.example")).toHaveAttribute("title", "Sales team");
+    // No mailbox chosen: a dash, and no tooltip.
+    expect(screen.getByText("—")).not.toHaveAttribute("title");
+  });
+
   it("hides the New campaign link for an admin and a manager (only reps create)", async () => {
     for (const role of ["admin", "manager"]) {
       mocks.role.current = role;

@@ -5556,3 +5556,192 @@ Status: Completed
 Summary: CampaignDetail.tsx: Approval column and its row buttons removed; admin Status pill now "Special approval needed" for an open request. Approve and Reject (with feedback) already existed on SequenceReview.tsx and were left unchanged. Tests not run.
 
 Status update: Completed (2026-12-09)
+## T-238: Fix Review campaign button alignment and spacing (2026-12-10)
+
+Prompt (verbatim):
+# Task: Fix "Open campaign" Button Alignment & Spacing on Review Screen
+
+## Issue Visible in UI (`Review` Page — Campaign Accordion Card)
+In the campaign accordion card on the **Review** screen (`New Campaign 1`), the **`Open campaign`** button sits flush against the bottom-left border of the card (`padding-left: 0` / missing footer container padding), making it look misaligned with the table columns (`LEAD` has ~20px horizontal inset) and visually cramped against the card edge. Furthermore, placing it only at the bottom-left of an expanded list means users have to scroll down past all leads to open the campaign.
+
+## Required UI Fix (`BD_FRONTEND` — Review Component)
+1. **Move `Open campaign` into the Campaign Accordion Header (Right-Aligned) OR Properly Pad the Card Footer:**
+   - **Recommended Layout (Header Right):** Place the **`Open campaign`** button on the right side of the campaign accordion header row (just to the left of the expand/collapse chevron `^`, using `e.stopPropagation()` so clicking it navigates to the campaign without toggling the accordion). That way it is aligned cleanly with the header and right-edge `Open` row links, and remains accessible even when the accordion is collapsed or has many leads.
+   - **If kept in the Card Footer:** Wrap it in a proper card footer container (`display: flex; justify-content: flex-end; align-items: center; padding: 12px 20px; border-top: 1px solid var(--border-subtle);`) so its horizontal padding (`20px`) matches the table columns (`LEAD` / `Open`) and it has breathing room from the bottom border.
+2. **Consistency & Verification:**
+   - Check both expanded and collapsed states of the campaign accordion on `/review` to ensure alignment, spacing, and mobile/desktop responsiveness look clean.
+   - Run `npx tsc --noEmit` and `npx eslint` in `BD_FRONTEND` to confirm zero errors.
+
+Prompt: Fix the "Open campaign" button alignment and spacing on the Review page. Prefer moving it into the campaign accordion header, right-aligned before the chevron, with click propagation stopped so it remains accessible in collapsed and expanded states. Otherwise give a footer 20px horizontal padding, vertical spacing, and a top border. Verify desktop and mobile layouts and run TypeScript and ESLint checks in BD_FRONTEND.
+
+Summary: Moved "Open campaign" to a padded, responsive campaign header, visible while collapsed or expanded.
+Added coverage for collapsed-state availability and non-toggling navigation; updated the file description.
+
+Status update: Completed (2026-12-10)
+Status: Completed
+
+## T-239: Make duplicate campaign name and validation errors visually prominent (2026-12-10)
+
+Prompt (verbatim):
+# Task: Make Duplicate Campaign Name & Field Validation Errors Visually Prominent. New campaign page: the duplicate name error is muted body text. Required: red input border (1.5px #dc2626), focus ring and aria-invalid on Campaign name; a red alert callout (icon, bold red text, #fef2f2 background, #fecaca border, 6px radius) beneath the input; an optional one-click suggestion chip such as Use "New Campaign 1 (2)"; a red/amber note beside the disabled Create draft and see the leads button explaining why. Verify exact and different-casing duplicates, then run npx tsc --noEmit and npx eslint in BD_FRONTEND.
+
+Status: Completed
+
+Summary: Campaign name errors on /campaigns/new now show a red input border and aria-invalid, a red alert callout with a one-click "Use \"name (2)\"" chip, and a hint beside the disabled button.
+Added isDuplicateName and suggestUniqueName helpers with tests; tsc and eslint clean (vitest cannot start here: Node 22.13.1 is below the required 22.18).
+
+Status update: Completed (2026-12-10)
+Status: Completed
+
+## T-240: Remove empty-name hint and one-click name suggestion on New campaign (2026-12-10)
+
+Prompt (verbatim):
+[Image #4] remove this "Enter a campaign name above to continue." from page no need to add this in it and dont give suggestion what to use just show error why we can use this name
+
+Status: Completed
+
+Summary: Removed the empty-name note beside the disabled Create draft button and the one-click name suggestion chip (plus its helper, CSS and tests); the red callout still explains why a duplicate name cannot be used.
+tsc and eslint clean; vitest could not run here (Node 22.13.1 is below the required 22.18).
+
+Status update: Completed (2026-12-10)
+Status: Completed
+
+## T-360: Persistent hard-bounce suppression on lead re-import (2026-12-10)
+
+Prompt (verbatim):
+Task: Persistent Hard-Bounce Suppression on Lead Re-Import — maintain a persistent hard-bounce suppression list (normalized lowercase email) so that deleting a bounced lead and re-importing the same CSV/XLSX dump blocks that email into the Rejected bucket with reason "previously bounced" on the Import Report. Backend: migration + model (reuse opt-out table or dedicated table), auto-record on hard bounce and lead deletion, ingestion check before insert/update; OpenAPI sync; frontend Import Report shows "previously bounced" in Why rows failed and Rejected CSV; backend tests (bounce -> delete -> re-import; case/whitespace); tsc and eslint clean. (Full spec pasted by user.)
+
+Status: Completed
+
+Summary: Added a persistent `bounced_emails` table (migration 0035), filled by permanent bounces and erase-person; import ingest now rejects any row whose work email is on it as `previously_bounced` ("previously bounced" in the report) before creating or updating a lead. Tests cover bounce, delete, re-import and padded mixed-case emails.
+ruff clean on touched files, new tests and ingest/bounce/import suites pass, tsc and eslint clean; 20 other backend tests already fail on this branch (openapi.json stale, campaign-name index drift, ai/lane import guards).
+
+Status update: Completed (2026-12-10)
+
+## T-241: Why the Admin Mapping tab shows no data (2026-12-10)
+
+Prompt (verbatim):
+in admin>mapping tab there is no data why ?
+
+Status: Completed
+
+Summary: The Mappings tab is empty because industry_mappings and state_mappings have 0 rows; migrations insert none and the one-time seed (python -m app.leads.seed_reference_data) was never run on this DB.
+
+Status update: Completed (2026-12-10)
+Status: Completed
+
+## T-361: Real-time validation, bounds and cross-field guardrails for sending limits and campaign setting overrides (2026-12-10)
+
+Prompt (verbatim):
+Task: Real-Time Validation, Bounds & Cross-Field Guardrails for Sending Limits & Campaign Setting Overrides. Enforce bounds (daily 1-960; hourly 1..min(daily, ceil(960/window_hours)) with a warning when below ceil(daily/window_hours); contacts per 30d 3-4; min days between emails 1-7; people per company per day 2-5; cooling days 45-120; window at least 60 min; sequence_day_gaps consecutive gaps >= effective min days between emails and step count <= contacts per 30d) in one shared backend validator returning field-level 422 on PUT admin sending-limits, POST campaigns and the settings-override endpoint, with bounds exposed in the API schema; frontend live inline errors, red border 1.5px solid #dc2626, hourly helper hint, Save/Submit disabled with the message "Fix the highlighted setting errors above before saving or submitting for Admin approval"; boundary tests; run npx tsc --noEmit and npx eslint. (Full pasted spec condensed.)
+
+Status: Completed
+
+Summary: Added shared server rules (app/campaigns/setting_rules.py) used by the global limits save and campaign overrides, with field-level 422 errors and bounds in the API; live frontend validation (red field, inline message, hourly pace hint, disabled Save/Submit) in the admin form, create-campaign card and override panel. Backend tests pass (new test_setting_rules.py); tsc and eslint clean; vitest could not run on Node 22.13 (needs 22.18+), so the rule logic was checked with a node script.
+
+Status update: Completed (2026-12-10)
+
+## T-242: How to map imported industry wording (e.g. Banking) to a standard industry (e.g. Finance) (2026-12-10)
+
+Prompt (verbatim):
+okay then how it map like if i get in data banking and in our system it names as finance then how can i map it
+
+Status: Completed
+
+Summary: Explained that Admin > Mappings maps a source wording (e.g. banking) to a standard industry; "banking" already maps to "Finance and Insurance" in the seed, so after seeding it works automatically, and new wordings are added with Wording in the file + Standard industry.
+
+Status update: Completed (2026-12-10)
+Status: Completed
+
+## T-243: Does industry mapping happen automatically? (2026-12-10)
+
+Prompt (verbatim):
+so it doesn't do automatically ?
+
+Status: Completed
+
+Summary: Confirmed it is not fully automatic: import normalisation uses only the built-in code map (STANDARD_INDUSTRY_MAP), exact-match; rows added in Admin > Mappings are stored but no import code reads the tables (gap, not fixed).
+
+Status update: Completed (2026-12-10)
+Status: Completed
+
+## T-244: Convert imported wording into the system-supported wording (2026-12-10)
+
+Prompt (verbatim):
+so if that get this type of mapping so it convert it into our system supprot wording
+
+Status: Completed
+
+Summary: Answered a question only: a mapped wording is converted to the standard wording by design, but today only built-in list entries convert; Admin > Mappings rows are not read by imports. No code changed, nothing implemented.
+
+Status update: Completed (2026-12-10)
+Status: Completed
+
+## T-362: Couple the follow-up schedule step count to "Maximum emails to one contact in 30 days" (3 vs 4) (2026-12-10)
+
+Prompt (verbatim):
+Task: Couple Sequence Follow-Up Schedule (Days) Step Count to "Maximum emails to one contact in 30 days" (3 vs 4). With max 3 the schedule must have exactly 3 values (0,3,7) and reject 4; with max 4 it must have exactly 4 (0,3,7,9) and reject fewer or more. Exact messages: "Sequence schedule must have exactly 3 steps to match 'Maximum emails to one contact in 30 days' (e.g., 0,3,7)." and the 4-step equivalent (e.g., 0,3,7,9). Every follow-up wait must be at least the minimum days between emails. Backend (admin global settings and campaign override), frontend live validation with red border and disabled Save/Submit, backend tests for 3 and 4, tsc and eslint. (Full pasted spec condensed.)
+
+Status: Completed
+
+Summary: The cadence parser now accepts 3 or 4 values and setting_rules requires the count to equal the per-contact limit (exact spec messages) for both the admin save and campaign overrides; frontend setting-rules.ts and the cadence preview do the same live. Backend tests pass (new count tests), tsc and eslint clean; vitest still cannot run on Node 22.13. Drafting and the planner still produce three emails, so a 4-step schedule is validated and stored but not yet sent as four emails.
+
+Status update: Completed (2026-12-10)
+
+## T-245: Show Mailbox (sender email) column on the Campaigns list (2026-12-10)
+
+Prompt (verbatim):
+# Task: Show "Mailbox" (Sender Email) Column on Campaigns List Table. On /campaigns add a MAILBOX column right after OWNER showing each campaign sender mailbox email (display name as tooltip when different, em dash if none). Backend: GET /campaigns items include mailbox_email (and optional mailbox_display_name), no N+1 queries; regenerate the TypeScript client. Tests: backend test that the list returns mailbox_email matching the mailbox chosen at creation, also when it differs from the owner email; run npx tsc --noEmit and npx eslint in BD_FRONTEND.
+
+Status: Completed
+
+## T-363: What happens if a campaign is paused, the target date passes, and the rep resumes after it (2026-12-10)
+
+Prompt (verbatim):
+what happen if some one pause the comapaign and target date is went then how our system is tackle if our rep going to resume compaign after target date ?
+
+Status: Completed
+
+Summary: Explained that the target date is advisory only: resume replans held messages from now and never checks the date; the estimate flags target_not_met. No code changed.
+
+Status update: Completed (2026-12-10)
+
+Summary: GET /campaigns items now carry mailbox_email and mailbox_display_name from one batched query (approved narrow seam exception: campaigns/services.py imports outreach Mailbox); the Campaigns table has a Mailbox column after Owner (tooltip for display name, dash if none). OpenAPI and TS client regenerated.
+Added 3 backend tests and 1 frontend test; 50 backend tests pass in Docker (one unrelated stale test fails: test_create_from_segment_uses_its_saved_filters reuses a campaign name, now a 409), tsc and eslint clean, vitest cannot run on Node 22.13.1.
+
+Status update: Completed (2026-12-10)
+Status: Completed
+
+## T-364: Enforce the global max emails per contact (30d) and minimum days between emails on campaign-level follow-up schedule overrides (2026-12-10)
+
+Prompt (verbatim):
+Task: Enforce Global "Max Emails per Contact (30d)" & "Min Days Between Emails" on Campaign-Level Follow-Up Schedule Overrides. Reps cannot override the contact limit (3 or 4) or minimum days between emails (1-7); those stay global. The campaign override form and backend must read the active global values and validate the rep's Follow-up schedule against them: global 3 means exactly 3 steps (0,3,7 or 0,4,9; 0,3,7,9 rejected with a message naming the Admin's global limit of 3 emails per contact in 30 days); global 4 means exactly 4 steps; every follow-up wait must be at least the global minimum days between emails. Backend: expose the global limits to the campaign forms, validate on POST /campaigns and PUT settings-override. Frontend: pass the global limits into New campaign and SettingsOverridePanel, live validation on each keystroke, a helper note showing the active global rule (e.g. "Global limit: 3 emails per contact in 30 days, minimum 1 working day between emails"), red border and inline error naming the global limit, submit disabled until fixed. Tests: global 3 rejects 0,3,7,9 and accepts 0,3,7; global 4 accepts 0,3,7,9 and rejects 0,3,7; a wait below the global minimum is rejected; npx tsc --noEmit and npx eslint. (Full pasted spec condensed.)
+
+Status: Completed
+
+Summary: The override schedule is validated against the global contact limit and minimum gap (already wired in T-361/T-362); added global-naming messages, a global-rule helper note in the override form, and tests for global 3 and 4. Backend tests pass; tsc and eslint clean; vitest cannot run on Node 22.13.
+
+Status update: Completed (2026-12-10)
+
+## T-365: Add "Maximum emails to one contact in 30 days" (3 or 4) to campaign-level setting overrides (2026-12-10)
+
+Prompt (verbatim):
+Task: Add "Maximum emails to one contact in 30 days" (3 or 4) to Campaign-Level Setting Overrides. Reps must be able to override max_emails_per_contact_30d (3 or 4) per campaign, with Admin approval before launch, so a campaign can move from a 3-step (0,3,7) to a 4-step (0,3,7,9) schedule when the global default is 3. Backend: accept it in custom_settings on POST /campaigns and PUT settings-override; reject <3 or >4 with "Must be between 3 and 4 emails per contact in 30 days."; validate sequence_day_gaps against the effective value (override ?? global): 3 means 3 steps, 4 means 4 steps; applying an approved override makes it part of the campaign's effective settings and the audit log records "Maximum emails to one contact in 30 days: before -> after"; regenerate the TypeScript API client. Frontend: add the field (pre-filled with the global value, 3-4) directly above Follow-up schedule (days) in New campaign and SettingsOverridePanel; live coupling between the two fields; include it in the Admin approval review summary and the audit log diff view. Tests: global 3 + override 4 + "0,3,7,9" succeeds and awaits approval; override 4 with "0,3,7" rejected; override 2 or 5 rejected; npx tsc --noEmit and npx eslint. (Full pasted spec condensed.)
+
+Status: Completed
+
+Summary: Campaign overrides can now set max_emails_per_contact_30d (3 or 4) above the schedule field; the schedule must match the effective value, out-of-range values get the 3-4 message, and the audit summaries record before/after. Backend tests pass, tsc and eslint clean; vitest not runnable on Node 22.13.
+
+Status update: Completed (2026-12-10)
+
+## T-246: Rename Leads page "Import file" dropdown label to "Uploaded file" (2026-12-10)
+
+Prompt (verbatim):
+[Image #6] in leads page change name import file drop down to uploaded file
+
+Status: Completed
+
+Summary: Renamed the Leads page import dropdown label from "Import file" to "Uploaded file"; options and behaviour unchanged. tsc and eslint clean.
+
+Status update: Completed (2026-12-10)
+Status: Completed

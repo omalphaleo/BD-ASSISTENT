@@ -138,6 +138,22 @@
   gap: 12px;
 }
 
+.importFilter {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: 10px;
+}
+
+.fieldLabel {
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
 .assignedStatusFilters {
   display: flex;
   flex-wrap: wrap;
@@ -915,7 +931,9 @@ button.panelHead:hover {
 /* ---------- results table ---------- */
 .tableWrap {
   /* Both directions scroll inside the card: rows vertically (the header row stays), columns sideways. */
-  overflow: auto;
+  overflow-x: auto;
+  overflow-y: auto;
+  padding-top: 1px;
   background: var(--bg-surface);
   border: var(--card-border-width) solid var(--edge);
   border-radius: var(--radius);
@@ -932,7 +950,7 @@ button.panelHead:hover {
 /* Sentence-case headers read calmer than shouting uppercase ones. */
 .table th {
   position: sticky;
-  top: 0;
+  top: 1px;
   padding: 11px 14px;
   text-align: left;
   font-size: 0.8125rem;

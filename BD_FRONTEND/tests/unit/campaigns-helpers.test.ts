@@ -19,6 +19,7 @@ import {
   formatDate,
   hasUnfinishedLead,
   isDrafting,
+  isDuplicateName,
   isValidName,
   leadNeedsAttention,
   leadProgressBadgeClass,
@@ -121,6 +122,13 @@ describe("dates", () => {
     expect(targetDateError("2026-11-29", today)).toBeNull();
     expect(targetDateError("2026-12-31", today)).toBeNull();
     expect(targetDateError("2026-11-28", today)).toBe("The target date cannot be in the past.");
+  });
+});
+
+describe("duplicate campaign names (T-239)", () => {
+  it("isDuplicateName: matches ignoring case and surrounding spaces, not other names", () => {
+    expect(isDuplicateName("  new campaign 1 ", ["New Campaign 1"])).toBe(true);
+    expect(isDuplicateName("New Campaign 2", ["New Campaign 1"])).toBe(false);
   });
 });
 

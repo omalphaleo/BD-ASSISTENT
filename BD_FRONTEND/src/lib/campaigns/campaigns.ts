@@ -265,6 +265,17 @@ export function isValidName(name: string): boolean {
   return trimmed.length > 0 && trimmed.length <= MAX_CAMPAIGN_NAME_LENGTH;
 }
 
+/** Compares names the way the server does: ignoring surrounding spaces and letter case. */
+function normalizeName(name: string): string {
+  return name.trim().toLocaleLowerCase();
+}
+
+/** Whether a campaign with this name (ignoring case and surrounding spaces) already exists. */
+export function isDuplicateName(name: string, existingNames: readonly string[]): boolean {
+  const wanted = normalizeName(name);
+  return existingNames.some((existing) => normalizeName(existing) === wanted);
+}
+
 /** Reads the server's fixed `detail` text from an error body, if there is one. */
 function readDetail(error: unknown): string | null {
   if (typeof error === "object" && error !== null && "detail" in error) {

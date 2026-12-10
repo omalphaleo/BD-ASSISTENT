@@ -4,11 +4,12 @@
  * One campaign of the review queue as a collapsible card (task T-275).
  *
  * Needed so a rep sees the queue campaign by campaign instead of one mixed list: the header shows
- * the campaign name and a count per status, and the open card lists that campaign's sequences in
- * Ready, Needs attention, Generating, Approved and Cancelled sub-sections. Every table uses the
- * same fixed column widths, so Lead, Company, Checks and Open line up down the whole card. The card
- * is read and navigate only: "Open" goes to a sequence and "Open campaign" to the campaign page,
- * where the rep requests approval for each lead (T-224). Holds no rule.
+ * the campaign name and a count per status, with a header link that stays available when collapsed.
+ * The open card lists that campaign's sequences in Ready, Needs attention, Generating, Approved and
+ * Cancelled sub-sections. Every table uses the same fixed column widths, so Lead, Company, Checks
+ * and Open line up down the whole card. The card is read and navigate only: "Open" goes to a
+ * sequence and "Open campaign" to the campaign page, where the rep requests approval for each lead
+ * (T-224). Holds no rule.
  */
 import Link from "next/link";
 import { useId, useState } from "react";
@@ -97,11 +98,29 @@ export default function CampaignReviewCard({ campaign, defaultOpen }: Props) {
               </span>
             ))}
           </span>
-          <span
-            className={`review-campaign-chevron ${open ? "review-campaign-chevron-open" : ""}`}
-            aria-hidden="true"
-          />
         </button>
+        <span className="review-campaign-heading-actions">
+          <Link
+            className="button button-secondary review-campaign-open"
+            href={`/campaigns/${campaign.campaignId}`}
+            onClick={(event) => event.stopPropagation()}
+          >
+            Open campaign
+          </Link>
+          <button
+            type="button"
+            className="review-campaign-chevron-toggle"
+            aria-label={open ? "Collapse campaign" : "Expand campaign"}
+            aria-expanded={open}
+            aria-controls={bodyId}
+            onClick={() => setOpen((current) => !current)}
+          >
+            <span
+              className={`review-campaign-chevron ${open ? "review-campaign-chevron-open" : ""}`}
+              aria-hidden="true"
+            />
+          </button>
+        </span>
       </h2>
 
       {open && (
@@ -160,11 +179,6 @@ export default function CampaignReviewCard({ campaign, defaultOpen }: Props) {
               </table>
             </section>
           ))}
-          <p className="review-campaign-link">
-            <Link className="button button-secondary" href={`/campaigns/${campaign.campaignId}`}>
-              Open campaign
-            </Link>
-          </p>
         </div>
       )}
     </section>

@@ -2,7 +2,8 @@
  * Global styles and design tokens for the Alphaleo BD frontend (tasks B3, T-173).
  *
  * One plain stylesheet with plain class names (no CSS modules) drives the shell, the login page
- * and the shared screen pieces (forms, buttons, tables, badges, tabs, dropzone).
+ * and shared screen pieces (forms, buttons, tables, badges, tabs, dropzone, responsive campaign
+ * review headers).
  *
  * Theming: every colour is a semantic custom property. `:root` holds the shared light palette and
  * `[data-theme="dark"]` the dark one. `data-theme` is set on <html> by the inline script in
@@ -3902,9 +3903,67 @@ button.tab {
   gap: var(--space-4);
 }
 
-.campaign-form > .button[type="submit"] {
-  align-self: flex-start;
+.campaign-submit-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
   margin-top: 4px; /* 16px form gap + 4px = 20px above the primary button (T-273) */
+}
+
+/* Why the submit button is disabled, next to it so it is seen even when scrolled down (T-239). */
+.campaign-submit-hint {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: #b45309;
+}
+
+/* Campaign name plus its error callout, kept together so the callout sits right under the input. */
+.campaign-name-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Red input state for an invalid or duplicate name (T-239); aria-invalid is set alongside. */
+.field input.input-invalid,
+.field input.input-invalid:focus {
+  border: 1.5px solid #dc2626;
+}
+
+.field input.input-invalid:focus {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+}
+
+/* High-visibility field error: tinted box with icon, bold red text and an optional fix chip. */
+.field-error-callout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 8px 12px;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: #b91c1c;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+}
+
+.field-error-callout-text {
+  flex: 1 1 14rem;
+}
+
+[data-theme="dark"] .field-error-callout {
+  color: #fecaca;
+  background: #3a1c1a;
+  border-color: #7f1d1d;
+}
+
+[data-theme="dark"] .campaign-submit-hint {
+  color: #fbbf24;
 }
 
 /* The "N leads selected" text and the "Use a saved segment instead" button get air between them. */
@@ -4739,6 +4798,11 @@ button.tab {
 }
 
 .review-campaign-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px 20px;
   margin: 0;
   font-size: var(--text-base);
 }
@@ -4746,10 +4810,11 @@ button.tab {
 .review-campaign-toggle {
   display: flex;
   align-items: center;
+  flex: 1 1 auto;
   gap: var(--space-3);
-  width: 100%;
-  min-height: 52px;
-  padding: 10px var(--space-4);
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
   font: inherit;
   font-weight: 700;
   color: var(--text-primary);
@@ -4787,12 +4852,45 @@ button.tab {
   margin: 0;
 }
 
+.review-campaign-heading-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
+.review-campaign-open {
+  flex: none;
+  white-space: nowrap;
+}
+
+.review-campaign-chevron-toggle {
+  display: grid;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  place-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.review-campaign-chevron-toggle:hover {
+  background: var(--bg-hover);
+}
+
+.review-campaign-chevron-toggle:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: -2px;
+}
+
 /* A CSS chevron (no glyph font): points down when closed, up when open. */
 .review-campaign-chevron {
   flex: none;
   width: 9px;
   height: 9px;
-  margin-right: 6px;
   border-right: 2px solid var(--text-secondary);
   border-bottom: 2px solid var(--text-secondary);
   transform: rotate(45deg);
@@ -4863,8 +4961,17 @@ button.tab {
 }
 
 @media (max-width: 720px) {
-  .review-campaign-toggle {
+  .review-campaign-heading {
     flex-wrap: wrap;
+  }
+
+  .review-campaign-toggle {
+    flex-basis: 100%;
+    flex-wrap: wrap;
+  }
+
+  .review-campaign-heading-actions {
+    margin-left: auto;
   }
 
   .review-col-lead,
