@@ -21,6 +21,8 @@ const mocks = vi.hoisted(() => ({
   rowsCsv: vi.fn(),
 }));
 
+// The report's cards link to /leads with router.push; there is no Next.js app router in a test.
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/lib/api-client", () => ({
   listQuarantineQuarantineGet: mocks.quarantine,
   listDuplicatesDuplicatesGet: mocks.duplicates,
@@ -183,7 +185,7 @@ describe("ImportReport", () => {
     });
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Download Rejected CSV" }));
+    fireEvent.click(screen.getByRole("button", { name: "Download the rejected rows as CSV" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Import not found");
     expect(mocks.rowsCsv.mock.calls[1][0]).toMatchObject({ query: { type: "rejected" } });
   });
@@ -252,14 +254,12 @@ describe("ImportReport", () => {
     expect(screen.queryByRole("button", { name: "Show the quarantined rows of this import" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Show the possible duplicates of this import" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Download Quarantined CSV" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Download Rejected CSV" })).toBeDisabled();
     // Cards with rows stay live.
     expect(screen.getByText("New leads").closest(".stat")).not.toHaveAttribute("aria-disabled");
-    expect(screen.getByRole("button", { name: "Download New CSV" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Show the leads this import updated" })).toBeEnabled();
-    // Cards without a list link to their CSV: live with rows, absent at 0 (T-258).
+    // Cards without a list link to their CSV: live with rows, disabled at 0 (T-258).
     expect(screen.getByRole("button", { name: "Download the new rows as CSV" })).toBeEnabled();
-    expect(screen.queryByRole("button", { name: "Download the rejected rows as CSV" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Download the rejected rows as CSV" })).toBeDisabled();
   });
 
   it("Leads updated opens the existing changes list with the file name and count", async () => {
@@ -291,7 +291,7 @@ describe("ImportReport", () => {
     expect(await screen.findByText("Possible duplicates from leads.csv: 2")).toBeInTheDocument();
     await waitFor(() =>
       expect(mocks.duplicates).toHaveBeenCalledWith({
-        query: expect.objectContaining({ import_id: "i1", status: "open" }),
+        query: expect.objectContaining({ import_id: "i1", status: "all" }),
       }),
     );
   });

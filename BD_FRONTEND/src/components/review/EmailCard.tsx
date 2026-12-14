@@ -7,7 +7,7 @@
  * indicators). Expanding reveals the plain-text email preview, aligned validation checks,
  * per-field edit form, and an isolated AI assistant scoped strictly to this email and its fields.
  */
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 import EmailAiChat, {
   type AssistCall,
@@ -61,6 +61,7 @@ export default function EmailCard({
   sequenceId,
   assist,
   note,
+  beforeSave,
   email,
   leadName,
   expanded,
@@ -77,6 +78,11 @@ export default function EmailCard({
   assist?: AssistCall;
   /** A line shown above the preview (for example when an email was sent). */
   note?: string;
+  /**
+   * Extra content rendered inside the edit form, right above the Save button; it receives
+   * whether the rep has unsaved edits. The monitor uses it for the mandatory reason (T-253).
+   */
+  beforeSave?: (hasChanges: boolean) => ReactNode;
   email: EmailDetail;
   leadName: string;
   expanded: boolean;
@@ -347,6 +353,7 @@ export default function EmailCard({
                     </label>
                   );
                 })}
+                {beforeSave?.(hasChanges)}
                 <div className="row-actions">
                   <Button variant="primary"
                     type="submit"

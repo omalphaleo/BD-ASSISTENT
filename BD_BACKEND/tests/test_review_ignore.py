@@ -33,7 +33,7 @@ from app.campaigns.review_api import get_review_engine
 from app.config import get_settings
 from app.content.models import EmailStructureStep
 from app.core import services
-from app.core.models import User
+from app.core.models import User, UserRole
 from app.db import get_session
 from app.main import app as real_app
 
@@ -186,8 +186,11 @@ def test_an_ignored_sequence_can_be_approved_and_the_ignore_survives_the_recheck
     sequence = _failed_sequence(db_session, rep)
     client = _client(db_session, app, rep)
     _ignore_all_steps(client, sequence)
+    # Approval is admin-only (T-224): the rep asks, then an admin approves.
+    assert client.post(f"/campaigns/sequences/{sequence.id}/request-approval").status_code == 200
+    admin = _client(db_session, app, make_user(db_session, role=UserRole.ADMIN))
 
-    response = client.post(f"{SEQUENCES_URL}/{sequence.id}/approve")
+    response = admin.post(f"{SEQUENCES_URL}/{sequence.id}/approve")
 
     assert response.status_code == 200
     summary = response.json()["summary"]

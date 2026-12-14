@@ -47,7 +47,6 @@ from app.campaigns.models import (
 )
 from app.config import get_settings
 from app.core import services
-from app.core.clock import now
 from app.core.models import User, UserRole
 from app.db import get_session
 from app.mail.senders import EmailNotReadyError, prepare_email
@@ -172,19 +171,19 @@ def _email(text: str) -> DraftedEmail:
     return DraftedEmail(step=1, subject="Hello", ai_sections={"opening": text}, body=text)
 
 
-def test_check_7_rejects_attachment_wording_without_files_and_accepts_it_with_files() -> None:
-    """The wording passes only when the campaign has files, and the result lists their names."""
+def test_check_7_warns_on_attachment_wording_without_files_and_passes_it_with_files() -> None:
+    """Attachment wording is only a warning without files and passes with them (names listed)."""
     text = "Please see the attached overview."
-    assert check_no_links_or_attachments(_email(text)).status is CheckStatus.FAILED
+    assert check_no_links_or_attachments(_email(text)).status is CheckStatus.WARNING
     outcome = check_no_links_or_attachments(_email(text), ("overview.pdf",))
     assert outcome.status is CheckStatus.PASSED
     assert "overview.pdf" in outcome.message
 
 
 def test_check_7_still_rejects_links_when_files_exist() -> None:
-    """The link rule is unchanged: a URL fails even with approved attachments."""
+    """A URL is still flagged (as a warning) even with approved attachments."""
     outcome = check_no_links_or_attachments(_email("See https://example.com"), ("a.pdf",))
-    assert outcome.status is CheckStatus.FAILED
+    assert outcome.status is CheckStatus.WARNING
 
 
 # ---------------------------------------------------------------------------- API and service

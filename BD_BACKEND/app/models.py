@@ -7,6 +7,7 @@ every module's models.py is already listed, so new models go in those files, not
 
 import app.audit.models  # noqa: F401
 import app.campaigns.models  # noqa: F401
+import app.campaigns.pause_models  # noqa: F401
 import app.compliance.models  # noqa: F401
 import app.content.models  # noqa: F401
 import app.core.models  # noqa: F401

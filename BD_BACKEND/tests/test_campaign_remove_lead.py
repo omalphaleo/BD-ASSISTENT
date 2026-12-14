@@ -61,7 +61,7 @@ def _started(db: Session, app: FastAPI, *, leads: int = 2, pause: bool = True):
     client = _client(db, app, db.get(User, campaign.owner_id))
     client.post(f"/campaigns/{campaign.id}/start")
     if pause:
-        client.post(f"/campaigns/{campaign.id}/pause")
+        client.post(f"/campaigns/{campaign.id}/pause", json={"pause_reason": "Test pause"})
     return campaign, client
 
 
@@ -81,7 +81,10 @@ def _first_message(db: Session, campaign: Campaign) -> OutreachMessage:
 
 def _remove(client: TestClient, campaign: Campaign, message: OutreachMessage):
     """Call the remove-lead route for the lead of this queue row."""
-    return client.post(f"/campaigns/{campaign.id}/messages/{message.id}/remove-lead")
+    return client.post(
+        f"/campaigns/{campaign.id}/messages/{message.id}/remove-lead",
+        json={"change_reason": "Test removal"},
+    )
 
 
 def test_removing_a_lead_deletes_every_related_row_and_updates_the_counts(
@@ -263,7 +266,8 @@ def test_only_the_owner_or_an_admin_may_remove_a_lead(db_session: Session, app: 
     assert _remove(other_rep, campaign, messages[0]).status_code == 404
     assert (
         owner_client.post(
-            f"/campaigns/{campaign.id}/messages/00000000-0000-0000-0000-000000000000/remove-lead"
+            f"/campaigns/{campaign.id}/messages/00000000-0000-0000-0000-000000000000/remove-lead",
+            json={"change_reason": "Test removal"},
         ).status_code
         == 404
     )

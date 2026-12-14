@@ -11,14 +11,21 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
+  adminFinalizeChangesCampaignsCampaignIdPauseReviewAdminFinalizePost,
+  approveChangeCampaignsCampaignIdPauseReviewChangesChangeIdApprovePost,
   approveChangesCampaignsCampaignIdApproveChangesPost,
+  rejectChangeCampaignsCampaignIdPauseReviewChangesChangeIdRejectPost,
   getActivityCampaignsCampaignIdActivityGet,
   getMonitorCampaignsCampaignIdMonitorGet,
+  getPauseReviewCampaignsCampaignIdPauseReviewGet,
   getQueueCampaignsCampaignIdQueueGet,
   pauseCampaignCampaignsCampaignIdPausePost,
+  rejectChangesCampaignsCampaignIdRejectChangesPost,
   resumeCampaignCampaignsCampaignIdResumePost,
+  submitChangesCampaignsCampaignIdPauseReviewSubmitPost,
   type ActivityResponse,
   type MonitorResponse,
+  type PauseReviewResponse,
   type QueueFilter,
   type QueueResponse,
 } from "@/lib/monitor/api";
@@ -46,6 +53,9 @@ export function useMonitor(campaignId: string) {
   const [monitor, setMonitor] = useState<MonitorResponse | null>(null);
   const [queue, setQueue] = useState<QueueResponse | null>(null);
   const [activity, setActivity] = useState<ActivityResponse | null>(null);
+  const [review, setReview] = useState<PauseReviewResponse | null>(null);
+  // The review's "show unchanged emails" toggle; it changes what the server returns.
+  const [showUnchanged, setShowUnchanged] = useState(false);
   const [filter, setFilter] = useState<QueueFilter>("all");
   const [page, setPage] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -62,23 +72,30 @@ export function useMonitor(campaignId: string) {
   }, []);
   // The latest request wins: a slow older answer must not overwrite a newer one.
   const requestId = useRef(0);
+  // The newest review the server sent; actions return it so the screen can react to the result.
+  const latestReview = useRef<PauseReviewResponse | null>(null);
 
   const load = useCallback(async () => {
     const mine = ++requestId.current;
     try {
       const path = { campaign_id: campaignId };
-      const [monitorResult, queueResult, activityResult] = await Promise.all([
-        getMonitorCampaignsCampaignIdMonitorGet({ path }),
-        getQueueCampaignsCampaignIdQueueGet({
-          path,
-          query: {
-            status: filter,
-            limit: QUEUE_PAGE_SIZE,
-            offset: page * QUEUE_PAGE_SIZE,
-          },
-        }),
-        getActivityCampaignsCampaignIdActivityGet({ path }),
-      ]);
+      const [monitorResult, queueResult, activityResult, reviewResult] =
+        await Promise.all([
+          getMonitorCampaignsCampaignIdMonitorGet({ path }),
+          getQueueCampaignsCampaignIdQueueGet({
+            path,
+            query: {
+              status: filter,
+              limit: QUEUE_PAGE_SIZE,
+              offset: page * QUEUE_PAGE_SIZE,
+            },
+          }),
+          getActivityCampaignsCampaignIdActivityGet({ path }),
+          getPauseReviewCampaignsCampaignIdPauseReviewGet({
+            path,
+            query: { include_unchanged: showUnchanged },
+          }),
+        ]);
       if (mine !== requestId.current) return;
       if (!monitorResult.data) {
         setError(
@@ -94,12 +111,16 @@ export function useMonitor(campaignId: string) {
       }
       if (queueResult.data) setQueue(queueResult.data);
       if (activityResult.data) setActivity(activityResult.data);
+      if (reviewResult.data) {
+        latestReview.current = reviewResult.data;
+        setReview(reviewResult.data);
+      }
     } catch {
       if (mine === requestId.current)
         setError(describeMonitorFailure(undefined, undefined));
     }
     if (mine === requestId.current) setLoading(false);
-  }, [campaignId, filter, page]);
+  }, [campaignId, filter, page, showUnchanged]);
 
   useEffect(() => {
     // Deferred one tick so the first load is not a synchronous state update inside the effect.
@@ -143,11 +164,16 @@ export function useMonitor(campaignId: string) {
   }, [load, interval]);
 
   const act = useCallback(
-    async (call: () => Promise<Result>, success: string) => {
+    async (
+      call: () => Promise<Result>,
+      success: string,
+    ): Promise<PauseReviewResponse | null> => {
       setBusy(true);
       setNotice(null);
+      let succeeded = false;
       try {
         const result = await call();
+        succeeded = Boolean(result.data);
         setNotice(
           result.data
             ? { kind: "success", text: success }
@@ -167,6 +193,8 @@ export function useMonitor(campaignId: string) {
       }
       await load();
       setBusy(false);
+      // The refreshed review after a successful action; null when the action failed.
+      return succeeded ? latestReview.current : null;
     },
     [load],
   );
@@ -176,6 +204,9 @@ export function useMonitor(campaignId: string) {
     monitor,
     queue,
     activity,
+    review,
+    showUnchanged,
+    setShowUnchanged,
     filter,
     page,
     error,
@@ -191,20 +222,70 @@ export function useMonitor(campaignId: string) {
       setPage(0);
     },
     changePage: setPage,
-    pause: () =>
+    pause: (pauseReason: string) =>
       act(
-        () => pauseCampaignCampaignsCampaignIdPausePost({ path }),
+        () =>
+          pauseCampaignCampaignsCampaignIdPausePost({
+            path,
+            body: { pause_reason: pauseReason },
+          }),
         "Campaign paused. The remaining emails are on hold.",
+      ),
+    submitChanges: (overallChangeNote: string) =>
+      act(
+        () =>
+          submitChangesCampaignsCampaignIdPauseReviewSubmitPost({
+            path,
+            body: { overall_change_note: overallChangeNote },
+          }),
+        "Changes sent to an admin for approval.",
+      ),
+    reject: (adminFeedback: string) =>
+      act(
+        () =>
+          rejectChangesCampaignsCampaignIdRejectChangesPost({
+            path,
+            body: { admin_feedback: adminFeedback },
+          }),
+        "Changes sent back to the rep. The campaign stays paused.",
+      ),
+    approveItem: (changeId: string) =>
+      act(
+        () =>
+          approveChangeCampaignsCampaignIdPauseReviewChangesChangeIdApprovePost(
+            {
+              path: { ...path, change_id: changeId },
+            },
+          ),
+        "Change approved.",
+      ),
+    rejectItem: (changeId: string, adminFeedback: string) =>
+      act(
+        () =>
+          rejectChangeCampaignsCampaignIdPauseReviewChangesChangeIdRejectPost({
+            path: { ...path, change_id: changeId },
+            body: { admin_feedback: adminFeedback },
+          }),
+        "Change sent back to the rep.",
       ),
     resume: () =>
       act(
         () => resumeCampaignCampaignsCampaignIdResumePost({ path }),
         "Campaign resumed. Only unsent emails will go out.",
       ),
+    finalize: (overallChangeNote: string) =>
+      act(
+        () =>
+          adminFinalizeChangesCampaignsCampaignIdPauseReviewAdminFinalizePost({
+            path,
+            body: { overall_change_note: overallChangeNote || null },
+          }),
+        "Changes approved and finalized. You can resume the campaign.",
+      ),
     approve: () =>
       act(
         () => approveChangesCampaignsCampaignIdApproveChangesPost({ path }),
-        "Changes approved. The campaign can be resumed.",
+        "Changes approved. The campaign stays paused until the owner resumes it.",
       ),
   };
 }

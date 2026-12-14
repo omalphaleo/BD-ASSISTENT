@@ -10,6 +10,7 @@
 import EstimateCard from "@/components/campaigns/operation/EstimateCard";
 import HistoryTable from "@/components/campaigns/operation/HistoryTable";
 import LeadStatusTable from "@/components/campaigns/operation/LeadStatusTable";
+import NoteDialog from "@/components/monitor/NoteDialog";
 import { useCurrentUser } from "@/lib/auth-context";
 import {
   ESTIMATE_STATUSES,
@@ -66,13 +67,13 @@ export default function OperationPanel({
                 disabled={op.busy}
                 onClick={() => op.setConfirming(true)}
               >
-                Start sending
+                Schedule Sending
               </Button>
             )}
             {isRep && status === "running" && (
               <Button
                 disabled={op.busy}
-                onClick={() => void op.pause()}
+                onClick={() => op.setPausing(true)}
               >
                 Pause
               </Button>
@@ -95,9 +96,20 @@ export default function OperationPanel({
             )}
           </div>
 
+          {op.pausing && (
+            <NoteDialog
+              title="Pause campaign"
+              label="Why are you pausing this campaign?"
+              hint="Required. Admins see this reason if the paused campaign is changed."
+              confirmLabel="Pause campaign"
+              busy={op.busy}
+              onConfirm={(reason) => void op.pause(reason)}
+              onCancel={() => op.setPausing(false)}
+            />
+          )}
           {op.confirming && (
             <ConfirmDialog
-              title="Start sending?"
+              title="Schedule sending?"
               tone="warning"
               confirmLabel="Yes, start sending"
               busy={op.busy}

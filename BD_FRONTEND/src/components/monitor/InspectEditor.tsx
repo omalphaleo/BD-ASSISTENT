@@ -12,7 +12,7 @@
  * "Remove lead" (T-341, paused campaigns only) asks for confirmation and is disabled, with the server's
  * reason, once any email to the lead was sent; the server decides (`can_remove`) and re-checks.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import EmailCard from "@/components/review/EmailCard";
 import {
@@ -59,6 +59,7 @@ export default function InspectEditor({
   onSaved,
   onRemoved,
 }: Props) {
+  const rootRef = useRef<HTMLElement>(null);
   const [view, setView] = useState<InspectResponse | null>(null);
   const [activeStep, setActiveStep] = useState<number | null>(null);
   const [chats, setChats] = useState<Record<number, EmailChatState>>({});
@@ -67,6 +68,9 @@ export default function InspectEditor({
   // "Remove lead" asks for confirmation first; `removing` blocks a double click while it runs.
   const [confirmingRemove, setConfirmingRemove] = useState(false);
   const [removing, setRemoving] = useState(false);
+  // Mandatory reasons (T-253): one for saving an edit, one for removing the lead.
+  const [editReason, setEditReason] = useState("");
+  const [removeReason, setRemoveReason] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -98,6 +102,17 @@ export default function InspectEditor({
     };
   }, [campaignId, messageId]);
 
+  // Put the cursor in the first editable field once the email has loaded (T-369). The page is
+  // already scrolling here, so the focus must not scroll again.
+  const loaded = view !== null;
+  useEffect(() => {
+    if (loaded) {
+      rootRef.current
+        ?.querySelector("textarea")
+        ?.focus({ preventScroll: true });
+    }
+  }, [loaded]);
+
   const current: InspectStep | undefined = view?.steps.find(
     (s) => s.step === activeStep,
   );
@@ -109,6 +124,10 @@ export default function InspectEditor({
   ): Promise<boolean> {
     const target = view?.steps.find((s) => s.step === step);
     if (!target?.message_id) return false;
+    if (editReason.trim() === "") {
+      setError("Write the reason for this edit before saving.");
+      return false;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -116,11 +135,12 @@ export default function InspectEditor({
         await editMessageSectionsCampaignsCampaignIdMessagesMessageIdSectionsPatch(
           {
             path: { campaign_id: campaignId, message_id: target.message_id },
-            body: { ai_sections: sections },
+            body: { ai_sections: sections, change_reason: editReason.trim() },
           },
         );
       if (result.data) {
         setView(result.data);
+        setEditReason("");
         onSaved();
         setSaving(false);
         return true;
@@ -179,6 +199,7 @@ export default function InspectEditor({
       const result =
         await removeLeadCampaignsCampaignIdMessagesMessageIdRemoveLeadPost({
           path: { campaign_id: campaignId, message_id: messageId },
+          body: { change_reason: removeReason.trim() },
         });
       if (result.data) {
         onRemoved?.();
@@ -216,6 +237,7 @@ export default function InspectEditor({
 
   return (
     <section
+      ref={rootRef}
       className="card monitor-edit"
       role="dialog"
       aria-label="Inspect email"
@@ -269,11 +291,19 @@ export default function InspectEditor({
           <p>
             Remove <strong>{view.recipient_name}</strong> from this campaign?
             Their unsent emails are deleted and cannot be restored. This is
-            recorded in the activity log.
+            recorded in the activity log and shown to the admin.
           </p>
+          <label htmlFor="remove-reason">Reason for deletion (required)</label>
+          <textarea
+            id="remove-reason"
+            rows={2}
+            maxLength={2000}
+            value={removeReason}
+            onChange={(event) => setRemoveReason(event.target.value)}
+          />
           <div className="row-actions">
             <Button variant="danger"
-              disabled={removing}
+              disabled={removing || removeReason.trim() === ""}
               onClick={() => void removeLead()}
             >
               Yes, remove lead
@@ -326,8 +356,25 @@ export default function InspectEditor({
                 current.status === "sent" && current.sent_at
                   ? `Sent ${formatWhen(current.sent_at)}. A sent email cannot be changed.`
                   : current.editable
-                    ? "Saving sends the campaign to an admin for approval before it can resume."
+                    ? "Saving records the change and your reason. Submit the changes for admin approval before the campaign can resume."
                     : "This email can only be edited while it is unsent and the campaign is paused."
+              }
+              // The reason is asked for right above Save, and only while the rep is editing.
+              beforeSave={(hasChanges) =>
+                hasChanges ? (
+                  <div className="field monitor-edit-reason">
+                    <label htmlFor="edit-reason">
+                      Reason for edit (required)
+                    </label>
+                    <textarea
+                      id="edit-reason"
+                      rows={2}
+                      maxLength={2000}
+                      value={editReason}
+                      onChange={(event) => setEditReason(event.target.value)}
+                    />
+                  </div>
+                ) : null
               }
               chatState={chats[current.step] ?? createInitialEmailChatState()}
               onToggle={() => undefined}

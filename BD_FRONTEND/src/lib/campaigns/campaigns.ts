@@ -243,6 +243,20 @@ export function leadNeedsAttention(lead: CampaignLeadResponse): boolean {
   );
 }
 
+/** Shown instead of the Schedule Sending button while any approval is still open (T-371). */
+export const SCHEDULE_WAIT_TEXT = "Waiting for all lead and special approvals before scheduling";
+
+/**
+ * Display gate for "Schedule Sending" (T-371): every active lead (eligible, with a sequence) must
+ * be Approved. Excluded leads are never sent. The server enforces this again on start and also
+ * refuses while a pause approval is open, so this only hides a button that would fail.
+ */
+export function allActiveLeadsApproved(leads: readonly CampaignLeadResponse[]): boolean {
+  return leads
+    .filter((lead) => lead.eligibility_result !== "excluded" && lead.sequence_id)
+    .every((lead) => lead.sequence_status === "approved");
+}
+
 /** True while the server is still drafting, so the detail screen keeps asking for news. */
 export function isDrafting(status: CampaignStatus | undefined): boolean {
   return status === "generating";

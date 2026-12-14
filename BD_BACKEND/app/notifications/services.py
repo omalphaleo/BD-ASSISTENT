@@ -186,6 +186,42 @@ def notify_setting_override_requested(db: Session, campaign: Campaign) -> int:
     return added
 
 
+def notify_changes_submitted(db: Session, campaign: Campaign) -> int:
+    """Alert every active admin that a paused campaign's changes await approval (T-253).
+
+    The title holds the campaign name only, never the rep's notes or email text.
+
+    Returns:
+        How many alerts were added.
+    """
+    admin_ids = db.scalars(
+        select(User.id).where(User.role == UserRole.ADMIN, User.is_active.is_(True))
+    ).all()
+    for admin_id in admin_ids:
+        notify(
+            db,
+            user_id=admin_id,
+            type=NotificationType.CHANGES_SUBMITTED,
+            title=f"Changes to paused campaign {campaign.name} await approval",
+            link=f"/campaigns/{campaign.id}/monitor",
+            campaign_id=campaign.id,
+        )
+    return len(admin_ids)
+
+
+def notify_changes_decided(db: Session, campaign: Campaign, *, approved: bool) -> None:
+    """Tell the campaign's owner an admin approved or sent back the paused-campaign changes."""
+    verdict = "approved" if approved else "sent back"
+    notify(
+        db,
+        user_id=campaign.owner_id,
+        type=NotificationType.CHANGES_DECIDED,
+        title=f"Changes to campaign {campaign.name} {verdict}",
+        link=f"/campaigns/{campaign.id}/monitor",
+        campaign_id=campaign.id,
+    )
+
+
 def notify_setting_override_decided(db: Session, campaign: Campaign, *, approved: bool) -> None:
     """Tell the campaign's owner that an admin approved or rejected the custom settings."""
     verdict = "approved" if approved else "rejected"

@@ -44,7 +44,8 @@ SEQUENCE_CONFIG = {"follow_up_1_business_day": 3, "follow_up_2_business_day": 7}
 
 def _campaign(db_session: Session, owner: User) -> Campaign:
     """Insert and return a synthetic campaign owned by the given user."""
-    campaign = Campaign(name="Q1 outreach", owner_id=owner.id, sequence_config=SEQUENCE_CONFIG)
+    name = f"Q1 outreach {uuid.uuid4().hex[:8]}"  # names are unique ignoring case (0034)
+    campaign = Campaign(name=name, owner_id=owner.id, sequence_config=SEQUENCE_CONFIG)
     db_session.add(campaign)
     db_session.flush()
     return campaign

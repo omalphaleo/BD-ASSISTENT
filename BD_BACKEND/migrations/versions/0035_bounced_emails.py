@@ -1,7 +1,7 @@
 """Add bounced_emails: a persistent hard-bounce suppression list.
 
-Revision ID: 0036
-Revises: 0035
+Revision ID: 0035
+Revises: 0034
 
 Needed so a lead that hard-bounced and was then deleted is not re-created (and re-drafted by
 AI) when the same import file is uploaded again. New table only; no existing data changes.
@@ -14,8 +14,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "0036"
-down_revision = "0035"
+revision = "0035"
+down_revision = "0034"
 branch_labels = None
 depends_on = None
 

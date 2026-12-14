@@ -124,7 +124,9 @@ def test_follow_ups_wait_for_step_one_to_be_sent(db_session: Session) -> None:
 def test_tick_ignores_paused_and_unstarted_campaigns(db_session: Session) -> None:
     """Held rows of a paused campaign, and rows of a campaign that is not running, are skipped."""
     paused = _running(db_session)
-    control.pause_campaign(db_session, db_session.get(User, paused.owner_id), paused.id)
+    control.pause_campaign(
+        db_session, db_session.get(User, paused.owner_id), paused.id, pause_reason="Test pause"
+    )
     other = _running(db_session)
     db_session.get(Campaign, other.id).status = CampaignStatus.PAUSED  # planned rows, not running
     db_session.flush()
@@ -139,7 +141,7 @@ def test_resume_makes_held_messages_schedulable_again(db_session: Session) -> No
     picks it up (D-015)."""
     campaign = _running(db_session)
     owner = db_session.get(User, campaign.owner_id)
-    control.pause_campaign(db_session, owner, campaign.id)
+    control.pause_campaign(db_session, owner, campaign.id, pause_reason="Test pause")
     assert scheduler_tick(db_session).considered == 0
     control.resume_campaign(db_session, owner, campaign.id)
     # Right after Resume nothing is due yet: the warm-up gives a safety window to pause again.

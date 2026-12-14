@@ -6,7 +6,7 @@
  * work together against the real API, worker and database. A rep imports three synthetic leads,
  * adds them to a campaign, waits for the drafts, edits an AI-written section, sees that the fixed
  * parts cannot be edited, regenerates one sequence and requests approval for each lead
- * (T-224: approval is per lead). The admin approval and Start sending steps are
+ * (T-224: approval is per lead). The admin approval and Schedule Sending steps are
  * covered by a later journey.
  *
  * Left out on purpose: the knowledge-base approval and embedding job (admin content screens, no
@@ -63,7 +63,7 @@ test.describe("M4 demo journey", () => {
     await waitForDrafts(page, campaignId);
 
     // 4. Request approval for each lead from the campaign page (rep). The admin's approval and
-    // Start sending are covered by a later journey.
+    // Schedule Sending are covered by a later journey.
     await requestCampaignApproval(page, campaignId);
   });
 });

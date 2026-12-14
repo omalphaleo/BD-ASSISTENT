@@ -16,7 +16,15 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.audit.models import AuditLog
-from app.campaigns.models import Campaign, CampaignStatus, EmailDraft
+from app.campaigns.models import (
+    Campaign,
+    CampaignLead,
+    CampaignStatus,
+    EmailDraft,
+    EmailSequence,
+    SequenceStatus,
+)
+from app.campaigns.pause_models import CampaignPauseSession, PauseSessionStatus
 from app.campaigns.services import CampaignNotFoundError
 from app.content.models import EmailStructureStep
 from app.core.clock import now
@@ -25,6 +33,7 @@ from app.core.permissions import PermissionDeniedError
 from app.leads.models import PersonEmail
 from app.outreach import campaign_control as control
 from app.outreach.campaign_control import (
+    ApprovalsIncompleteError,
     CampaignStateError,
     NoPlannableLeadsError,
     business_days_to_send,
@@ -124,6 +133,45 @@ def test_start_refuses_when_no_lead_can_be_planned_and_changes_nothing(
     assert _audit(db_session, "campaign.started") == []
 
 
+def test_start_refuses_while_an_active_lead_is_not_approved(db_session: Session) -> None:
+    """A Ready lead next to an approved one blocks the start; nothing is planned (T-371)."""
+    campaign = make_startable_campaign(db_session, leads=2)
+    owner = _owner(db_session, campaign)
+    sequence = db_session.scalars(
+        select(EmailSequence)
+        .join(CampaignLead, CampaignLead.id == EmailSequence.campaign_lead_id)
+        .where(CampaignLead.campaign_id == campaign.id)
+        .limit(1)
+    ).one()
+    sequence.status = SequenceStatus.READY
+    db_session.flush()
+    with pytest.raises(ApprovalsIncompleteError):
+        control.start_campaign(db_session, owner, campaign.id)
+    assert _messages(db_session, campaign) == []
+    sequence.status = SequenceStatus.APPROVED
+    db_session.flush()
+    control.start_campaign(db_session, owner, campaign.id)  # all approved: now allowed
+
+
+def test_start_refuses_while_a_pause_approval_is_open(db_session: Session) -> None:
+    """A live pause session (unapproved special changes) blocks the start (T-371)."""
+    campaign = make_startable_campaign(db_session)
+    owner = _owner(db_session, campaign)
+    db_session.add(
+        CampaignPauseSession(
+            campaign_id=campaign.id,
+            pause_reason="Synthetic reason",
+            paused_by_id=owner.id,
+            paused_at=now(),
+            status=PauseSessionStatus.SUBMITTED,
+        )
+    )
+    db_session.flush()
+    with pytest.raises(ApprovalsIncompleteError):
+        control.start_campaign(db_session, owner, campaign.id)
+    assert _messages(db_session, campaign) == []
+
+
 def test_start_without_a_mailbox_is_refused(db_session: Session) -> None:
     """A rep with no active mailbox cannot start (decision 5)."""
     campaign = make_startable_campaign(db_session, with_mailbox=False)
@@ -135,9 +183,11 @@ def test_a_manager_cannot_operate_a_campaign(db_session: Session) -> None:
     """Start, pause and resume are closed to a manager (decision 3, D-021): PermissionDenied."""
     campaign = make_startable_campaign(db_session)
     manager = make_user(db_session, role=UserRole.MANAGER)
-    for action in (control.start_campaign, control.pause_campaign, control.resume_campaign):
+    for action in (control.start_campaign, control.resume_campaign):
         with pytest.raises(PermissionDeniedError):
             action(db_session, manager, campaign.id)
+    with pytest.raises(PermissionDeniedError):
+        control.pause_campaign(db_session, manager, campaign.id, pause_reason="Test pause")
 
 
 def test_an_admin_cannot_start_a_campaign(db_session: Session) -> None:
@@ -152,7 +202,10 @@ def test_an_admin_can_pause_and_resume_another_reps_campaign(db_session: Session
     """An admin pauses and resumes a rep's campaign; both audit rows name the admin (T-337)."""
     campaign, _ = _started(db_session)
     admin = make_user(db_session, role=UserRole.ADMIN)
-    assert control.pause_campaign(db_session, admin, campaign.id).status is CampaignStatus.PAUSED
+    assert (
+        control.pause_campaign(db_session, admin, campaign.id, pause_reason="Test pause").status
+        is CampaignStatus.PAUSED
+    )
     assert control.resume_campaign(db_session, admin, campaign.id).status is CampaignStatus.RUNNING
     for action in ("campaign.paused", "campaign.resumed"):
         assert [row.actor_user_id for row in _audit(db_session, action)] == [admin.id]
@@ -180,7 +233,7 @@ def test_pause_holds_waiting_messages_and_clears_their_slot(db_session: Session)
     db_session.flush()
     extra = make_startable_campaign(db_session)  # another campaign must not be touched
     control.start_campaign(db_session, _owner(db_session, extra), extra.id)
-    result = control.pause_campaign(db_session, owner, campaign.id)
+    result = control.pause_campaign(db_session, owner, campaign.id, pause_reason="Test pause")
     assert (result.status, result.held_messages) == (CampaignStatus.PAUSED, 3)
     for row in (first, second, third):
         db_session.refresh(row)
@@ -200,7 +253,7 @@ def test_pause_leaves_a_sending_message_alone(db_session: Session) -> None:
     sending.status, sending.scheduled_for = OutreachMessageStatus.SENDING, now()
     sending.claimed_by, sending.claimed_at = "worker-1", now()
     db_session.flush()
-    result = control.pause_campaign(db_session, owner, campaign.id)
+    result = control.pause_campaign(db_session, owner, campaign.id, pause_reason="Test pause")
     assert result.held_messages == 2
     db_session.refresh(sending)
     assert sending.status is OutreachMessageStatus.SENDING
@@ -211,11 +264,11 @@ def test_pause_needs_a_running_campaign(db_session: Session) -> None:
     campaign = make_startable_campaign(db_session)
     owner = _owner(db_session, campaign)
     with pytest.raises(CampaignStateError):
-        control.pause_campaign(db_session, owner, campaign.id)
+        control.pause_campaign(db_session, owner, campaign.id, pause_reason="Test pause")
     control.start_campaign(db_session, owner, campaign.id)
-    control.pause_campaign(db_session, owner, campaign.id)
+    control.pause_campaign(db_session, owner, campaign.id, pause_reason="Test pause")
     with pytest.raises(CampaignStateError):
-        control.pause_campaign(db_session, owner, campaign.id)
+        control.pause_campaign(db_session, owner, campaign.id, pause_reason="Test pause")
 
 
 # --- resume ---
@@ -224,7 +277,7 @@ def test_pause_needs_a_running_campaign(db_session: Session) -> None:
 def test_resume_plans_held_messages_again_from_now(db_session: Session) -> None:
     """Step 1 returns at the current time; follow-ups are never planned earlier than now."""
     campaign, owner = _started(db_session)
-    control.pause_campaign(db_session, owner, campaign.id)
+    control.pause_campaign(db_session, owner, campaign.id, pause_reason="Test pause")
     before = now()
     result = control.resume_campaign(db_session, owner, campaign.id)
     assert (result.status, result.resumed_messages) == (CampaignStatus.RUNNING, 3)
@@ -251,7 +304,7 @@ def test_resume_counts_follow_ups_from_the_real_send_of_step_one(db_session: Ses
         long_ago,
     )
     db_session.flush()
-    control.pause_campaign(db_session, owner, campaign.id)
+    control.pause_campaign(db_session, owner, campaign.id, pause_reason="Test pause")
     before = now()
     result = control.resume_campaign(db_session, owner, campaign.id)
     assert result.resumed_messages == 2  # the sent row is not touched
@@ -304,8 +357,9 @@ def test_business_days_to_send_honours_the_daily_and_company_caps() -> None:
     assert business_days_to_send([1, 1, 1], 1, 2) == 3
 
 
+@pytest.mark.usefixtures("on_a_wednesday")
 def test_estimate_for_an_approved_campaign(db_session: Session) -> None:
-    """Estimate counts approved leads, ends 12 calendar days after a 1-day batch ("0,3,7"), labels."""
+    """Estimate counts approved leads and ends 12 calendar days after a 1-day batch ("0,3,7")."""
     campaign = make_startable_campaign(db_session, leads=3)
     owner = _owner(db_session, campaign)
     estimate = control.estimate_campaign(db_session, owner, campaign.id)

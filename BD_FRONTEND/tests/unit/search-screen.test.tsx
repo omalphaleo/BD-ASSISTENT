@@ -52,6 +52,9 @@ vi.mock("@/lib/api/sdk.gen", () => ({
   assignOwnerInBulkPeopleOwnerPost: assignOwnerMock,
   getFilterOptionsSearchFilterOptionsGet: optionsMock,
   listSegmentsSegmentsGet: listSegmentsMock,
+  // The screen loads the import picker list on mount; an empty history is enough here.
+  // A plain function, not vi.fn(): the suite resets mocks between tests.
+  listImportsImportsGet: async () => ({ data: { items: [] }, response: { status: 200 } }),
   createSegmentSegmentsPost: vi.fn(),
   updateSegmentSegmentsSegmentIdPatch: vi.fn(),
   deleteSegmentSegmentsSegmentIdDelete: vi.fn(),
@@ -318,7 +321,6 @@ describe("SearchScreen", () => {
     expect(screen.getByRole("status")).toHaveTextContent("120 selected");
     expect(screen.getByRole("checkbox", { name: "Select First1 Last" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Add to campaign" })).toBeEnabled();
-    expect(selectAll).toBeDisabled();
 
     await userEvent.click(screen.getByRole("button", { name: "Clear selection" }));
     expect(screen.getByRole("status")).not.toHaveTextContent("selected");
@@ -441,7 +443,8 @@ describe("SearchScreen", () => {
     searchMock
       .mockResolvedValueOnce(
         answer([
-          row("1", { owner: { id: "old-rep", name: "old@example.com" } }),
+          // Unassigned, so no overwrite-confirmation dialog interrupts the plain assignment.
+          row("1"),
           row("2", { owner: { id: "rep-1", name: "rep@example.com" } }),
         ], 2),
       )

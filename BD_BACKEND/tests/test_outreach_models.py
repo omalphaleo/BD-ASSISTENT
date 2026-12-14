@@ -44,7 +44,8 @@ def _chain(
     db_session: Session, user: User, person: Person
 ) -> tuple[Campaign, EmailDraft, PersonEmail]:
     """Insert a campaign, one sequence draft and the person's work address for a message."""
-    campaign = Campaign(name="Q1", owner_id=user.id, sequence_config={"follow_up_1": 3})
+    name = f"Q1 {uuid.uuid4().hex[:8]}"  # names are unique ignoring case (0034)
+    campaign = Campaign(name=name, owner_id=user.id, sequence_config={"follow_up_1": 3})
     db_session.add(campaign)
     db_session.flush()
     lead = CampaignLead(

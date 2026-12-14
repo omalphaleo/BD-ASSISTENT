@@ -61,7 +61,7 @@ def _paused(db: Session, app: FastAPI) -> tuple[Campaign, TestClient]:
     campaign = make_startable_campaign(db)
     client = _client(db, app, db.get(User, campaign.owner_id))
     client.post(f"/campaigns/{campaign.id}/start")
-    client.post(f"/campaigns/{campaign.id}/pause")
+    client.post(f"/campaigns/{campaign.id}/pause", json={"pause_reason": "Test pause"})
     return campaign, client
 
 
@@ -110,11 +110,12 @@ def test_saving_sections_rebuilds_the_email_and_requires_admin_approval(
     step2 = _step(view, 2)
     response = client.patch(
         f"/campaigns/{campaign.id}/messages/{step2['message_id']}/sections",
-        json={"ai_sections": {"opening": "A better opening"}},
+        json={"ai_sections": {"opening": "A better opening"}, "change_reason": "Test edit"},
     )
-    assert response.status_code == 200
+    assert response.status_code == 200, response.text
     updated = response.json()
-    assert updated["campaign_status"] == CampaignStatus.PENDING_ADMIN_APPROVAL.value
+    # Recorded for the admin; the rep submits it with an overall note later (T-253).
+    assert updated["campaign_status"] == CampaignStatus.PAUSED.value
     assert "A better opening" in _step(updated, 2)["email"]["body"]
     assert _step(updated, 3)["email"]["body"] == _step(view, 3)["email"]["body"]
 
@@ -129,7 +130,7 @@ def test_an_edit_that_changes_nothing_leaves_the_campaign_paused(
     same = step1["email"]["ai_sections"]
     response = client.patch(
         f"/campaigns/{campaign.id}/messages/{step1['message_id']}/sections",
-        json={"ai_sections": same},
+        json={"ai_sections": same, "change_reason": "Test edit"},
     )
     assert response.status_code == 200
     assert response.json()["campaign_status"] == "paused"
@@ -145,7 +146,7 @@ def test_a_sent_step_cannot_be_edited(db_session: Session, app: FastAPI) -> None
     db_session.flush()
     response = client.patch(
         f"/campaigns/{campaign.id}/messages/{step1['message_id']}/sections",
-        json={"ai_sections": {"opening": "Too late"}},
+        json={"ai_sections": {"opening": "Too late"}, "change_reason": "Test edit"},
     )
     assert response.status_code == 409
     assert response.json()["code"] == "message_not_editable"
@@ -157,7 +158,7 @@ def test_a_fixed_section_is_refused(db_session: Session, app: FastAPI) -> None:
     step1 = _step(_inspect(client, campaign, db_session), 1)
     response = client.patch(
         f"/campaigns/{campaign.id}/messages/{step1['message_id']}/sections",
-        json={"ai_sections": {"signature": "Hacked"}},
+        json={"ai_sections": {"signature": "Hacked"}, "change_reason": "Test edit"},
     )
     assert response.status_code == 422
     assert response.json()["code"] == "section_not_editable"
@@ -187,7 +188,7 @@ def test_a_running_campaign_cannot_be_edited(db_session: Session, app: FastAPI) 
     view = _inspect(client, campaign, db_session)
     response = client.patch(
         f"/campaigns/{campaign.id}/messages/{_step(view, 1)['message_id']}/sections",
-        json={"ai_sections": {"opening": "Nope"}},
+        json={"ai_sections": {"opening": "Nope"}, "change_reason": "Test edit"},
     )
     assert response.status_code == 409
 
@@ -204,7 +205,7 @@ def test_a_manager_may_inspect_but_not_edit(db_session: Session, app: FastAPI) -
     )
     patch = manager_client.patch(
         f"/campaigns/{campaign.id}/messages/{message_id}/sections",
-        json={"ai_sections": {"opening": "x"}},
+        json={"ai_sections": {"opening": "x"}, "change_reason": "Test edit"},
     )
     assist = manager_client.post(
         f"/campaigns/{campaign.id}/messages/{message_id}/ai-assist",
@@ -221,7 +222,7 @@ def test_an_admin_may_inspect_edit_and_use_ai_assist(db_session: Session, app: F
     admin_client = _client(db_session, app, make_user(db_session, role=UserRole.ADMIN))
     patch = admin_client.patch(
         f"/campaigns/{campaign.id}/messages/{message_id}/sections",
-        json={"ai_sections": {"opening": "x"}},
+        json={"ai_sections": {"opening": "x"}, "change_reason": "Test edit"},
     )
     assist = admin_client.post(
         f"/campaigns/{campaign.id}/messages/{message_id}/ai-assist",

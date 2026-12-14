@@ -85,7 +85,7 @@ describe("list", () => {
 
     expect(await screen.findByText(/Jane Doe · old@acme.example/)).toBeInTheDocument();
     expect(screen.getByText(/Jane Doe · new@acme.example/)).toBeInTheDocument();
-    expect(listMock).toHaveBeenCalledWith({ query: { status: "open", limit: 25, offset: 0 } });
+    expect(listMock).toHaveBeenCalledWith({ query: { status: "all", limit: 25, offset: 0 } });
   });
 
   it("offers All possible duplicates and asks the server for every pair when chosen", async () => {

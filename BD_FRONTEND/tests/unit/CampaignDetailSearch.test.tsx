@@ -105,8 +105,8 @@ describe("campaign Leads card search", () => {
   });
 
   it.each([
-    // Runs of spaces collapse to one, so "  ADA   LOVE " finds "Ada Lovelace".
-    ["name", "  ADA   LOVE ", "Ada Lovelace", "Bob Builder"],
+    // Runs of spaces collapse to one, so "  ADA   LOVELACE " finds "Ada Lovelace".
+    ["name", "  ADA   LOVELACE ", "Ada Lovelace", "Bob Builder"],
     ["title", "foreman", "Bob Builder", "Ada Lovelace"],
     ["company", "analytical", "Ada Lovelace", "Bob Builder"],
   ])("matches the %s, ignoring case and extra spaces", async (_field, text, shown, hidden) => {

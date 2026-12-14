@@ -4,7 +4,7 @@
  * Control bar of the campaign execution monitor.
  *
  * Needed so a rep sees at a glance what the campaign is doing (status badge, live countdown to
- * the next send) and can act at once: Pause (one click), Edit unsent emails, Approve changes
+ * the next send) and can act at once: Pause (one click), Edit unsent emails
  * (admin) and Resume. Which buttons are enabled comes from the server (`actions`); this component
  * holds no role or state rule, it only disables a button the server did not allow.
  */
@@ -24,9 +24,8 @@ type Props = Readonly<{
   receivedAtMs: number;
   busy: boolean;
   editing: boolean;
-  onPause: () => void;
+  onPause: () => void; // asks for the pause reason first (T-253)
   onResume: () => void;
-  onApprove: () => void;
   onToggleEdit: () => void;
 }>;
 
@@ -37,7 +36,6 @@ export default function MonitorHeader({
   editing,
   onPause,
   onResume,
-  onApprove,
   onToggleEdit,
 }: Props) {
   // Ticks once a second so the countdown moves between server refreshes.
@@ -97,16 +95,6 @@ export default function MonitorHeader({
         >
           Edit unsent emails
         </Button>
-        {actions.can_approve && (
-          <button
-            className="button monitor-approve"
-            type="button"
-            disabled={busy}
-            onClick={onApprove}
-          >
-            Approve changes
-          </button>
-        )}
         <Button variant="primary"
           disabled={busy || !actions.can_resume}
           title={
@@ -122,8 +110,8 @@ export default function MonitorHeader({
 
       {status === "pending_admin_approval" && (
         <p className="monitor-banner" role="note">
-          Unsent emails were edited. Resume stays disabled until an admin
-          approves the changes.
+          Waiting for Resume Approval. Resume stays disabled until an admin
+          approves the changes made while paused.
         </p>
       )}
     </header>

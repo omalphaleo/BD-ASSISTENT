@@ -111,15 +111,32 @@ describe("InspectEditor", () => {
     const box = await screen.findByLabelText(/Body/);
     await user.clear(box);
     await user.type(box, "New text");
+    await user.type(screen.getByLabelText(/Reason for edit/), "Typo in the body");
     await user.click(screen.getByRole("button", { name: "Save changes" }));
 
     await waitFor(() =>
       expect(mocks.save).toHaveBeenCalledWith({
         path: { campaign_id: "c1", message_id: "m2" },
-        body: { ai_sections: { body: "New text" } },
+        body: { ai_sections: { body: "New text" }, change_reason: "Typo in the body" },
       }),
     );
     expect(onSaved).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks for the reason only while editing, directly above Save changes", async () => {
+    const user = userEvent.setup();
+    render(<InspectEditor campaignId="c1" messageId="m2" onClose={vi.fn()} onSaved={vi.fn()} />);
+
+    const box = await screen.findByLabelText(/Body/);
+    expect(screen.queryByLabelText(/Reason for edit/)).not.toBeInTheDocument(); // nothing edited
+    await user.type(box, " more");
+    const reason = screen.getByLabelText(/Reason for edit/);
+    const save = screen.getByRole("button", { name: "Save changes" });
+    // The label sits above its field, and the field precedes the Save button in the page.
+    expect(
+      reason.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(reason.previousElementSibling?.tagName).toBe("LABEL");
   });
 
   it("a refused save shows a fixed message and does not tell the monitor", async () => {
@@ -132,6 +149,7 @@ describe("InspectEditor", () => {
     render(<InspectEditor campaignId="c1" messageId="m2" onClose={vi.fn()} onSaved={onSaved} />);
 
     await user.type(await screen.findByLabelText(/Body/), " more");
+    await user.type(screen.getByLabelText(/Reason for edit/), "Typo");
     await user.click(screen.getByRole("button", { name: "Save changes" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -157,10 +175,16 @@ describe("InspectEditor", () => {
 
     await user.click(await screen.findByRole("button", { name: "Remove lead" }));
     expect(mocks.remove).not.toHaveBeenCalled(); // nothing happens before the confirmation
+    // The deletion reason is mandatory: the confirm button stays disabled until it is written.
+    expect(screen.getByRole("button", { name: "Yes, remove lead" })).toBeDisabled();
+    await user.type(screen.getByLabelText(/Reason for deletion/), "Asked us to stop");
     await user.click(screen.getByRole("button", { name: "Yes, remove lead" }));
 
     await waitFor(() =>
-      expect(mocks.remove).toHaveBeenCalledWith({ path: { campaign_id: "c1", message_id: "m2" } }),
+      expect(mocks.remove).toHaveBeenCalledWith({
+        path: { campaign_id: "c1", message_id: "m2" },
+        body: { change_reason: "Asked us to stop" },
+      }),
     );
     expect(onRemoved).toHaveBeenCalledTimes(1);
   });
@@ -217,6 +241,7 @@ describe("InspectEditor", () => {
       />,
     );
     await user.click(await screen.findByRole("button", { name: "Remove lead" }));
+    await user.type(screen.getByLabelText(/Reason for deletion/), "Asked us to stop");
     await user.click(screen.getByRole("button", { name: "Yes, remove lead" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/already sent/);

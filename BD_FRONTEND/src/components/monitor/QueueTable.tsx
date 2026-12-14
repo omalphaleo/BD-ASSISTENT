@@ -7,6 +7,8 @@
  * failed, and open an unsent email to inspect or edit it. The server filters and orders the rows
  * and says which are editable (`editable`); this component only displays them.
  */
+import type { ReactNode } from "react";
+
 import { formatWhen } from "@/lib/outbox/outbox";
 import type { QueueFilter, QueueResponse } from "@/lib/monitor/api";
 import {
@@ -31,6 +33,22 @@ type Props = Readonly<{
   onOpen: (messageId: string) => void;
   /** The server's clock now; a scheduled email that is due reads "Sending", not "Queued". */
   serverNowMs: number;
+  /**
+   * The pause-review tabs after the queue filters (T-367): "Pending Approval" and, once an admin
+   * approved something, "Approved Changes". They show the pause review, not a server filter.
+   */
+  reviewTabs: ReadonlyArray<
+    Readonly<{
+      /** Stable id for the shared Tabs bar. */
+      id: string;
+      label: string;
+      count: number;
+      active: boolean;
+      onSelect: () => void;
+    }>
+  >;
+  /** What the open review tab shows; null while a queue filter is open. */
+  reviewContent: ReactNode;
 }>;
 
 export default function QueueTable({
@@ -41,26 +59,45 @@ export default function QueueTable({
   onPage,
   onOpen,
   serverNowMs,
+  reviewTabs,
+  reviewContent,
 }: Props) {
+  const reviewOpen = reviewTabs.some((tab) => tab.active);
   const total = queue?.total ?? 0;
   const statuses = displayStatuses(queue?.items ?? [], serverNowMs);
-  const countdownRow = nextCountdownIndex(queue?.items ?? [], statuses, serverNowMs);
+  const countdownRow = nextCountdownIndex(
+    queue?.items ?? [],
+    statuses,
+    serverNowMs,
+  );
   return (
     <section className="card campaign-table-card" aria-label="Job queue">
       <h2 className="campaign-card-title">Job queue</h2>
       <Tabs
         variant="tablist"
         label="Filter the job queue"
-        activeId={filter}
-        tabs={QUEUE_TABS.map((tab) => ({ id: tab.value, label: tab.label }))}
-        onSelect={(id) => onFilter(QUEUE_TABS.find((tab) => tab.value === id)!.value)}
+        activeId={reviewTabs.find((tab) => tab.active)?.id ?? filter}
+        tabs={[
+          ...QUEUE_TABS.map((tab) => ({ id: tab.value, label: tab.label })),
+          // The pause-review tabs (T-367) show a count badge and are not a server filter.
+          ...reviewTabs.map((tab) => ({ id: tab.id, label: tab.label, badge: tab.count })),
+        ]}
+        onSelect={(id) => {
+          const review = reviewTabs.find((tab) => tab.id === id);
+          if (review) review.onSelect();
+          else onFilter(QUEUE_TABS.find((tab) => tab.value === id)!.value);
+        }}
       />
 
-      {queue === null && <p aria-live="polite">Loading the queue…</p>}
-      {queue !== null && queue.items.length === 0 && (
+      {reviewOpen && reviewContent}
+
+      {!reviewOpen && queue === null && (
+        <p aria-live="polite">Loading the queue…</p>
+      )}
+      {!reviewOpen && queue !== null && queue.items.length === 0 && (
         <p className="campaign-empty-note">No emails in this view.</p>
       )}
-      {queue !== null && queue.items.length > 0 && (
+      {!reviewOpen && queue !== null && queue.items.length > 0 && (
         <div className="campaign-table-scroll">
           <table className={`data-table ${BANDED_TABLE_CLASS}`}>
             <caption className="visually-hidden">
@@ -122,7 +159,7 @@ export default function QueueTable({
           </table>
         </div>
       )}
-      {total > QUEUE_PAGE_SIZE && (
+      {!reviewOpen && total > QUEUE_PAGE_SIZE && (
         <div className="pager">
           <Button
             disabled={page === 0}

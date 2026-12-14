@@ -774,7 +774,8 @@ def _approve_loaded(
         True when the lead was approved, False when a draft failed the final check.
     """
     drafts = _drafts(db, ctx.sequence)
-    statuses = [_validate_draft(db, engine, ctx, draft) for draft in drafts]
+    # Earlier Ignore decisions survive the final re-check for checks that still fail (T-347).
+    statuses = [_validate_draft(db, engine, ctx, draft, keep_ignores=True) for draft in drafts]
     if DraftValidationStatus.FAILED in statuses:
         ctx.sequence.status = SequenceStatus.NEEDS_ATTENTION
         ctx.sequence.approval_requested_at = None
@@ -1064,6 +1065,25 @@ def edit_unsent_step(
     return _apply_edit(
         db, actor, ctx, step, ai_sections, engine, sync_status=False, ip_address=ip_address
     )
+
+
+def revalidate_unsent_draft(
+    db: Session, actor: User, draft_id: uuid.UUID, engine: DraftingEngine
+) -> DraftValidationStatus:
+    """Re-run the nine checks on an edited, unsent draft before an admin approves it (T-253).
+
+    Earlier Ignore decisions are kept for checks that still fail (T-347). Nothing is committed:
+    the caller decides, in its own transaction, whether the approval goes ahead.
+
+    Raises:
+        DraftNotFoundError: No such draft.
+        SequenceNotFoundError: The draft's sequence is not visible to the actor.
+    """
+    draft = db.get(EmailDraft, draft_id)
+    if draft is None:
+        raise DraftNotFoundError
+    ctx = _load(db, actor, draft.sequence_id, lock=True)
+    return _validate_draft(db, engine, ctx, draft, keep_ignores=True)
 
 
 def _apply_edit(

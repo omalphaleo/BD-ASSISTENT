@@ -203,8 +203,7 @@ def test_per_lead_request_sets_scope_lead_and_counts_split(
     first = _sequences(db_session, campaign)[0]
     rep_client = _client(db_session, app, rep)
     assert (
-        rep_client.post(f"{CAMPAIGNS_URL}/sequences/{first.id}/request-approval").status_code
-        == 200
+        rep_client.post(f"{CAMPAIGNS_URL}/sequences/{first.id}/request-approval").status_code == 200
     )
     scopes = {s.id: s.approval_request_scope for s in _sequences(db_session, campaign)}
     assert scopes[first.id] == "lead"

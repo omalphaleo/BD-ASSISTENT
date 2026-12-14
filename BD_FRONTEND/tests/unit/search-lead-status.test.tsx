@@ -35,6 +35,9 @@ vi.mock("@/lib/api/sdk.gen", () => ({
     response: { status: 200 },
   }),
   listSegmentsSegmentsGet: vi.fn().mockResolvedValue({ data: { items: [] }, response: { status: 200 } }),
+  // The screen loads the import picker list on mount; an empty history is enough here.
+  // A plain function, not vi.fn(): the suite resets mocks between tests.
+  listImportsImportsGet: async () => ({ data: { items: [] }, response: { status: 200 } }),
   createSegmentSegmentsPost: vi.fn(),
   updateSegmentSegmentsSegmentIdPatch: vi.fn(),
   deleteSegmentSegmentsSegmentIdDelete: vi.fn(),

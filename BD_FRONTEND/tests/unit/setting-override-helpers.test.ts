@@ -63,6 +63,7 @@ describe("override helpers", () => {
       max_people_per_company_per_day: 2,
       send_window_start: "09:00",
       send_window_end: "17:00",
+      max_emails_per_contact_30d: 3,
       sequence_day_gaps: "0,2,5",
     });
     expect(toCustomSettings(draft)).toEqual({
@@ -72,6 +73,7 @@ describe("override helpers", () => {
         max_people_per_company_per_day: 2,
         send_window_start: "09:00",
         send_window_end: "17:00",
+        max_emails_per_contact_30d: 3,
         sequence_day_gaps: "0,2,5",
       },
     });

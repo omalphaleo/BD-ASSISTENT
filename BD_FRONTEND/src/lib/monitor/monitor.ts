@@ -7,7 +7,11 @@
  * what may be resumed; nothing here checks a role or a rule. The server's fixed `code` picks the
  * sentence; no server text is shown raw.
  */
-import type { QueueFilter } from "@/lib/monitor/api";
+import type {
+  PauseChangeItem,
+  PauseReviewResponse,
+  QueueFilter,
+} from "@/lib/monitor/api";
 import { toneBadgeClass } from "@/lib/status";
 
 /** Polling interval while the campaign is running (the 25-30 s gap makes 3 s plenty live). */
@@ -20,6 +24,20 @@ export const SENDING_LOOKAHEAD_MS = 3000;
 export const IDLE_POLL_MS = 10000;
 /** Rows per page of the job queue. */
 export const QUEUE_PAGE_SIZE = 50;
+
+/** The review's items an admin has not approved yet (pending, or sent back to the rep). */
+export function unapprovedChanges(
+  review: PauseReviewResponse | null,
+): PauseChangeItem[] {
+  return (review?.changes ?? []).filter((c) => c.status !== "approved");
+}
+
+/** The review's items an admin approved. */
+export function approvedChanges(
+  review: PauseReviewResponse | null,
+): PauseChangeItem[] {
+  return (review?.changes ?? []).filter((c) => c.status === "approved");
+}
 
 /** The tabs of the job queue, in display order. */
 export const QUEUE_TABS: ReadonlyArray<
@@ -36,7 +54,7 @@ export const QUEUE_TABS: ReadonlyArray<
 const STATUS_LABELS: Record<string, string> = {
   running: "Running",
   paused: "Paused",
-  pending_admin_approval: "Pending admin approval",
+  pending_admin_approval: "Waiting for admin approval",
   completed: "Completed",
   cancelled: "Cancelled",
   approved: "Approved",
@@ -228,6 +246,8 @@ const ACTIVITY_LABELS: Record<string, string> = {
   "campaign.message_edited": "Unsent email edited",
   "campaign.lead_removed": "Lead removed from campaign",
   "campaign.changes_approved": "Changes approved by admin",
+  "campaign.changes_submitted": "Changes submitted for approval",
+  "campaign.changes_rejected": "Changes sent back by admin",
 };
 
 /** The label of an audit action, or the raw action if this build does not know it. */
@@ -291,6 +311,14 @@ export function describeMonitorFailure(
   switch (body.code) {
     case "approval_pending":
       return "An admin must approve the changes before the campaign can resume.";
+    case "note_required":
+      return "Write a note explaining the action first.";
+    case "changes_not_approved":
+      return "Changes made while paused must be submitted and approved by an admin before resuming.";
+    case "no_changes_to_submit":
+      return "Nothing was edited or removed while paused, so there is nothing to submit.";
+    case "draft_validation_failed":
+      return "An edited email fails the automatic checks. The rep must fix it and submit again.";
     case "section_not_editable":
       return "Only the AI-written parts of an email can be edited.";
     case "message_not_editable":
