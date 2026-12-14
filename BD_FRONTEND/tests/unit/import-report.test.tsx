@@ -88,6 +88,8 @@ describe("report helpers", () => {
   it("words reason codes and empty values", () => {
     expect(reasonText("ingest_error")).toBe("Unexpected error while processing the row");
     expect(reasonText("personal_email_only")).toBe("personal email only");
+    // Bounce suppression on re-import: shown exactly as "previously bounced".
+    expect(reasonText("previously_bounced")).toBe("previously bounced");
     expect(valueText(null)).toBe("(empty)");
     expect(valueText("")).toBe("(empty)");
     expect(valueText(0)).toBe("0");

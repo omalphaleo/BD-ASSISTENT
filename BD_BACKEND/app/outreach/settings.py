@@ -23,6 +23,14 @@ from app.campaigns.setting_override import (
     InvalidSequenceDayGapsError,
     parse_sequence_day_gaps,
 )
+from app.campaigns.setting_rules import (
+    BOUNDS,
+    MIN_WINDOW_MINUTES,
+    WINDOW_FORMAT,
+    hourly_cap_reaches_daily,
+    validate_limit_rules,
+    window_minutes,
+)
 from app.core.models import Setting, User
 from app.core.permissions import Permission, PermissionDeniedError, has_permission
 from app.leads.engagement import COOLING_OFF_SETTING_KEY, read_cooling_off_days
@@ -33,11 +41,9 @@ TEST_RECIPIENTS_KEY: Final = "sending.test_recipients"
 # Zone for leads and reps with none (M5-A3 decision 2): all leads and reps are in India today.
 DEFAULT_TIMEZONE_KEY: Final = "sending.default_timezone"
 DEFAULT_TIMEZONE: Final = "Asia/Kolkata"
-WINDOW_FORMAT = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")  # 24-hour "HH:MM"
 # Applied to an already lowercased address. Plain ASCII on purpose: it rejects wildcards such as
 # "*@example.com" so the allow-list can only ever hold exact addresses (decision 4).
 EMAIL_FORMAT = re.compile(r"^[a-z0-9._%+'-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$")
-MIN_WINDOW_MINUTES = 60  # a shorter window leaves no usable sending time (decision 8)
 MAX_EMAIL_LENGTH = 320
 MAX_TEST_RECIPIENTS = 100
 
@@ -58,15 +64,18 @@ class IntLimit:
     maximum: int
 
 
-# Field name (also the API field name) -> definition. Ranges are the approved bounds of the
-# M5-A1 plan; the daily ceiling leaves room for BD's 800-1,000 target (D-029).
+# Field name (also the API field name) -> definition. Ranges come from the shared rule set in
+# campaigns.setting_rules (T-361) so the form, the override and the stored-value fallback agree.
 INT_LIMITS: Final[dict[str, IntLimit]] = {
-    "mailbox_daily_cap": IntLimit("sending.mailbox_daily_cap", 30, 1, 2000),
-    "mailbox_hourly_cap": IntLimit("sending.mailbox_hourly_cap", 8, 1, 200),
-    "person_contact_limit": IntLimit("sending.person_contact_limit", 3, 1, 20),
-    "min_gap_business_days": IntLimit("sending.min_gap_business_days", 1, 0, 10),
-    "company_daily_cap": IntLimit("sending.company_daily_cap", 2, 1, 50),
-    "cooling_off_days": IntLimit(COOLING_OFF_SETTING_KEY, 90, 1, 730),
+    field: IntLimit(key, default, BOUNDS[field].minimum, BOUNDS[field].maximum)
+    for field, key, default in (
+        ("mailbox_daily_cap", "sending.mailbox_daily_cap", 30),
+        ("mailbox_hourly_cap", "sending.mailbox_hourly_cap", 8),
+        ("person_contact_limit", "sending.person_contact_limit", 3),
+        ("min_gap_business_days", "sending.min_gap_business_days", 1),
+        ("company_daily_cap", "sending.company_daily_cap", 2),
+        ("cooling_off_days", COOLING_OFF_SETTING_KEY, 90),
+    )
 }
 DEFAULT_WINDOW_START: Final = "09:00"
 DEFAULT_WINDOW_END: Final = "17:00"
@@ -83,18 +92,31 @@ LIMIT_FIELDS: Final = tuple(LIMIT_KEYS)
 # Warning codes of a conflicting save (D-083); each applies when one of its fields changes.
 WARNING_CONTACT_LIMIT = "contact_limit_below_sequence_length"
 WARNING_MIN_GAP = "min_gap_exceeds_follow_up_spacing"
+# The hourly cap is too low to ever send the whole daily cap inside the window (T-361).
+WARNING_HOURLY_BELOW_TARGET = "hourly_cap_cannot_reach_daily_limit"
 WARNING_FIELDS: Final = {
     WARNING_CONTACT_LIMIT: ("person_contact_limit",),
     WARNING_MIN_GAP: ("min_gap_business_days",),
+    WARNING_HOURLY_BELOW_TARGET: (
+        "mailbox_daily_cap",
+        "mailbox_hourly_cap",
+        "window_start",
+        "window_end",
+    ),
 }
 
 
 class SettingsValidationError(Exception):
-    """A submitted value breaks a rule. `problems` are fixed texts that never echo the input."""
+    """A submitted value breaks a rule. `problems` are fixed texts that never echo the input.
 
-    def __init__(self, problems: list[str]) -> None:
+    `field_errors` maps the offending field to its message so the screen can mark that input
+    (empty when the problem is not tied to one field, e.g. an unknown key).
+    """
+
+    def __init__(self, problems: list[str], field_errors: Mapping[str, str] | None = None) -> None:
         super().__init__("; ".join(problems))
         self.problems = problems
+        self.field_errors = dict(field_errors or {})
 
 
 class VersionConflictError(Exception):
@@ -166,12 +188,6 @@ def _usable_int(value: object, spec: IntLimit) -> int | None:
     return None
 
 
-def _window_minutes(text: str) -> int:
-    """Minutes after midnight of an already validated "HH:MM" text."""
-    hours, minutes = text.split(":")
-    return int(hours) * 60 + int(minutes)
-
-
 def _rows_by_key(db: Session, keys: list[str], *, lock: bool = False) -> dict[str, Setting]:
     """Load the settings rows that exist for the keys, locked for update when about to change."""
     statement = select(Setting).where(Setting.key.in_(keys))
@@ -209,7 +225,7 @@ def _effective_limits(rows: Mapping[str, Setting], cooling_off_days: int) -> Sen
         )
     values["sequence_day_gaps"] = _usable_gaps(rows.get(SEQUENCE_DAY_GAPS_KEY))
     # A stored pair that is individually valid but contradicts itself falls back as a pair.
-    span = _window_minutes(str(values["window_end"])) - _window_minutes(str(values["window_start"]))
+    span = window_minutes(str(values["window_start"]), str(values["window_end"]))
     if span < MIN_WINDOW_MINUTES:
         values["window_start"] = DEFAULT_WINDOW_START
         values["window_end"] = DEFAULT_WINDOW_END
@@ -245,29 +261,12 @@ def get_limits(db: Session, actor: User) -> LimitsState:
     return _limits_state(db)
 
 
-def _validate(values: Mapping[str, object]) -> list[str]:
-    """Problems with a complete set of submitted limits; fixed texts, never the input."""
-    problems: list[str] = []
-    for field, spec in INT_LIMITS.items():
-        value = values[field]
-        if _usable_int(value, spec) is None:
-            problems.append(f"{field} must be a whole number from {spec.minimum} to {spec.maximum}")
-    for field in ("window_start", "window_end"):
-        value = values[field]
-        if not (isinstance(value, str) and WINDOW_FORMAT.match(value)):
-            problems.append(f"{field} must be a 24-hour time written HH:MM")
-    try:
-        parse_sequence_day_gaps(values["sequence_day_gaps"])  # type: ignore[arg-type]
-    except InvalidSequenceDayGapsError as error:
-        problems.append(str(error))
-    if problems:
-        return problems
-    if values["mailbox_hourly_cap"] > values["mailbox_daily_cap"]:  # type: ignore[operator]
-        problems.append("mailbox_hourly_cap must not be above mailbox_daily_cap")
-    span = _window_minutes(str(values["window_end"])) - _window_minutes(str(values["window_start"]))
-    if span < MIN_WINDOW_MINUTES:
-        problems.append("the sending window must start before it ends and last at least 1 hour")
-    return problems
+def _validate(values: Mapping[str, object], *, global_limits: bool = False) -> dict[str, str]:
+    """Field -> fixed message for a complete set of submitted limits (empty = valid).
+
+    Delegates to the shared rule set so the global form and campaign overrides never drift.
+    """
+    return validate_limit_rules(values, global_limits=global_limits)
 
 
 def _conflict_warnings(values: Mapping[str, object], changed: set[str]) -> list[str]:
@@ -277,6 +276,13 @@ def _conflict_warnings(values: Mapping[str, object], changed: set[str]) -> list[
         warnings.append(WARNING_CONTACT_LIMIT)
     if values["min_gap_business_days"] > MIN_FOLLOW_UP_BUSINESS_GAP:  # type: ignore[operator]
         warnings.append(WARNING_MIN_GAP)
+    span = window_minutes(str(values["window_start"]), str(values["window_end"]))
+    if not hourly_cap_reaches_daily(
+        values["mailbox_hourly_cap"],  # type: ignore[arg-type]
+        values["mailbox_daily_cap"],  # type: ignore[arg-type]
+        span,
+    ):
+        warnings.append(WARNING_HOURLY_BELOW_TARGET)
     return [w for w in warnings if changed.intersection(WARNING_FIELDS[w])]
 
 
@@ -327,9 +333,9 @@ def update_limits(
         LimitConflictError: the values conflict and `confirm_conflicts` is false.
     """
     _require(actor, Permission.MANAGE_SENDING_LIMITS)
-    problems = _validate(values)
-    if problems:
-        raise SettingsValidationError(problems)
+    field_errors = _validate(values)
+    if field_errors:
+        raise SettingsValidationError(list(field_errors.values()), field_errors)
     rows = _rows_by_key(db, list(LIMIT_KEYS.values()), lock=True)
     state = _limits_state(db, rows)
     if any(versions.get(field) != current for field, current in state.versions.items()):

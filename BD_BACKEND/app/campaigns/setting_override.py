@@ -18,7 +18,8 @@ if TYPE_CHECKING:  # type-only imports keep this module free of runtime dependen
     from app.campaigns.models import Campaign
     from app.core.models import User
 
-SEQUENCE_STEP_COUNT: Final = 3  # three emails per sequence (D-090)
+# A sequence has 3 or 4 emails, matching "maximum emails to one contact in 30 days" (T-362).
+ALLOWED_STEP_COUNTS: Final = (3, 4)
 DEFAULT_SEQUENCE_DAY_GAPS: Final = "0,3,7"
 # Digits only, comma separated: rejects signs, spaces, decimals and empty items up front.
 GAPS_FORMAT: Final = re.compile(r"^\d+(,\d+)*$")
@@ -31,30 +32,37 @@ class InvalidSequenceDayGapsError(ValueError):
 
 
 class InvalidCustomSettingsError(Exception):
-    """Custom settings sent with a new campaign break a rule. `problems` are fixed texts."""
+    """Custom settings sent with a new campaign break a rule. `problems` are fixed texts.
 
-    def __init__(self, problems: list[str]) -> None:
+    `field_errors` maps each offending override key (e.g. "max_per_hour") to its message.
+    """
+
+    def __init__(self, problems: list[str], field_errors: Mapping[str, str] | None = None) -> None:
         super().__init__("; ".join(problems))
         self.problems = problems
+        self.field_errors = dict(field_errors or {})
 
 
-def parse_sequence_day_gaps(raw: str) -> list[int]:
+def parse_sequence_day_gaps(raw: str, *, check_count: bool = True) -> list[int]:
     """Parse a cadence such as "0,3,7" into relative gaps [0, 3, 7].
 
     Each value is the number of days to wait after the previous step; the first is always 0
     (step 1 goes out on launch day) and the others are at least 1.
 
+    Args:
+        check_count: Require 3 or 4 values. Callers that compare the count with the contact
+            limit themselves (setting_rules) pass False to get their own exact message.
+
     Raises:
-        InvalidSequenceDayGapsError: Not exactly three comma-separated whole numbers, the first
-            is not 0, a later one is below 1, or one is above MAX_GAP_DAYS.
+        InvalidSequenceDayGapsError: Not comma-separated whole numbers, a count other than 3 or 4
+            (when checked), the first is not 0, a later one is below 1, or one is above
+            MAX_GAP_DAYS.
     """
     if not isinstance(raw, str) or not GAPS_FORMAT.match(raw):
         raise InvalidSequenceDayGapsError("sequence_day_gaps must be whole numbers like 0,3,7")
     gaps = [int(part) for part in raw.split(",")]
-    if len(gaps) != SEQUENCE_STEP_COUNT:
-        raise InvalidSequenceDayGapsError(
-            f"sequence_day_gaps must have {SEQUENCE_STEP_COUNT} values, one per step"
-        )
+    if check_count and len(gaps) not in ALLOWED_STEP_COUNTS:
+        raise InvalidSequenceDayGapsError("sequence_day_gaps must have 3 or 4 values, one per step")
     if gaps[0] != 0:
         raise InvalidSequenceDayGapsError("the first sequence_day_gaps value must be 0")
     if any(gap < 1 for gap in gaps[1:]):

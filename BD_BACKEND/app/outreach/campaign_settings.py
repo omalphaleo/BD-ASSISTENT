@@ -44,15 +44,16 @@ from app.outreach.settings import (
     read_sending_limits,
 )
 
-# Rep-facing key of a custom setting -> the SendingLimits field it replaces. Only these six can
-# be overridden; everything else (contact limit, minimum gap, cooling-off, opt-outs, the sending
-# gate) stays global on purpose.
+# Rep-facing key of a custom setting -> the SendingLimits field it replaces. Only these seven can
+# be overridden (the per-contact limit joined them in T-365, still behind Admin approval);
+# everything else (minimum gap, cooling-off, opt-outs, the sending gate) stays global on purpose.
 OVERRIDE_FIELDS: Final[dict[str, str]] = {
     "max_per_day": "mailbox_daily_cap",
     "max_per_hour": "mailbox_hourly_cap",
     "max_people_per_company_per_day": "company_daily_cap",
     "send_window_start": "window_start",
     "send_window_end": "window_end",
+    "max_emails_per_contact_30d": "person_contact_limit",
     "sequence_day_gaps": "sequence_day_gaps",
 }
 # An override can be set or reverted until the campaign is launched.
@@ -93,6 +94,8 @@ class SettingOverrideView:
     custom_settings: dict[str, object] | None
     global_day_offsets: list[int]
     custom_day_offsets: list[int] | None
+    min_gap_business_days: int
+    person_contact_limit: int
     reason: str | None
     reviewed_by_id: uuid.UUID | None
     reviewed_at: datetime | None
@@ -171,9 +174,18 @@ def normalise_custom_settings(
     # Run the global form's own validation on a complete value set so the rules never drift.
     candidate = {**dataclasses.asdict(limits)}
     candidate.update({field: merged[key] for key, field in OVERRIDE_FIELDS.items()})
-    problems = _validate(candidate)
-    if problems:
-        raise SettingsValidationError(problems)
+    # The contact limit and minimum gap in `candidate` are the Admin's global ones (T-364).
+    # The wording names the Admin only while the contact limit is still the global one (T-365).
+    field_errors = _validate(
+        candidate, global_limits=candidate["person_contact_limit"] == limits.person_contact_limit
+    )
+    # Only the six overridable fields can be edited here, so report errors under the rep-facing
+    # keys. An error on a global-only field (e.g. a stored value now out of range) has no input
+    # to mark and stays in the general problem list.
+    by_override_key = {field: key for key, field in OVERRIDE_FIELDS.items()}
+    keyed = {by_override_key[f]: m for f, m in field_errors.items() if f in by_override_key}
+    if field_errors:
+        raise SettingsValidationError(list(field_errors.values()), keyed)
     return merged
 
 
@@ -208,6 +220,8 @@ def _view(campaign: Campaign, limits: SendingLimits) -> SettingOverrideView:
             if custom
             else None
         ),
+        min_gap_business_days=limits.min_gap_business_days,
+        person_contact_limit=limits.person_contact_limit,
         reason=campaign.setting_override_reason,
         reviewed_by_id=campaign.setting_reviewed_by_id,
         reviewed_at=campaign.setting_reviewed_at,
@@ -308,6 +322,13 @@ def _store_request(
         object_id=str(campaign.id),
         summary={
             "changed_keys": sorted(k for k, v in merged.items() if v != global_values[k]),
+            # "Maximum emails to one contact in 30 days: before -> after" for the audit diff
+            # (T-365). Limits and schedule only, never lead data.
+            "changes": {
+                k: {"before": global_values[k], "after": v}
+                for k, v in merged.items()
+                if v != global_values[k]
+            },
             "has_reason": reason is not None,
         },
         ip_address=ip_address,
@@ -355,7 +376,7 @@ def apply_override_at_creation(
         cleaned_reason = _clean_reason(reason)
     except SettingsValidationError as error:
         # campaigns cannot import outreach errors, so hand it its own error type.
-        raise InvalidCustomSettingsError(error.problems) from error
+        raise InvalidCustomSettingsError(error.problems, error.field_errors) from error
     if merged == _global_values(limits):
         return
     # The campaign.created audit event of the caller is separate; this adds the request event.
@@ -473,7 +494,11 @@ def _decide(
         actor_user_id=actor.id,
         object_type=AUDIT_OBJECT_TYPE,
         object_id=str(campaign.id),
-        summary={"has_note": cleaned_note is not None, "admin_changed_keys": admin_changed_keys},
+        summary={
+            "has_note": cleaned_note is not None,
+            "admin_changed_keys": admin_changed_keys,
+            "applied": dict(campaign.custom_settings_json or {}) if approve else None,
+        },
         ip_address=ip_address,
     )
     notify_setting_override_decided(db, campaign, approved=approve)

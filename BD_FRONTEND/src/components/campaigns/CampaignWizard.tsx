@@ -25,12 +25,14 @@ import {
   assignCampaignMailboxCampaignsCampaignIdMailboxPut,
   createCampaignCampaignsPost,
   listOwnMailboxesSendingOwnMailboxesGet,
+  listCampaignsCampaignsGet,
   submitCampaignCampaignsCampaignIdSubmitPost,
   type CampaignResponse,
   type OwnMailboxResponse,
 } from "@/lib/campaigns/api";
 import {
   describeCampaignFailure,
+  isDuplicateName,
   isValidName,
   MAX_CAMPAIGN_NAME_LENGTH,
   openDatePicker,
@@ -41,8 +43,10 @@ import { clearHandoff, readHandoff, type CampaignHandoff } from "@/lib/campaigns
 import {
   describeOverrideFailure,
   toCustomSettings,
+  validateOverrideDraft,
   type OverrideDraft,
 } from "@/lib/campaigns/setting-override";
+import { SAVE_BLOCKED_MESSAGE } from "@/lib/campaigns/setting-rules";
 import { useSendingDefaults } from "@/lib/campaigns/use-sending-defaults";
 import Button from "@/components/ui/Button";
 import PageHeader from "@/components/ui/PageHeader";
@@ -53,10 +57,27 @@ import TextField from "@/components/ui/TextField";
 export default function CampaignWizard() {
   const router = useRouter();
   const [name, setName] = useState("");
+  const [existingCampaignNames, setExistingCampaignNames] = useState<string[]>([]);
   const [segmentId, setSegmentId] = useState("");
   const [targetDate, setTargetDate] = useState("");
   const [draft, setDraft] = useState<CampaignResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // "Required" is only shown once the rep has left the field, so a fresh form is not red (T-239).
+  const [nameTouched, setNameTouched] = useState(false);
+  const isDuplicate = isDuplicateName(name, existingCampaignNames);
+  const nameError =
+    name.trim() === ""
+      ? "Campaign name is required."
+      : isDuplicate
+        ? `A campaign with the name '${name.trim()}' already exists. Please choose a unique campaign name.`
+        : null;
+  const showNameError = nameError !== null && (isDuplicate || nameTouched);
+
+  useEffect(() => {
+    void listCampaignsCampaignsGet().then((result) => {
+      if (result.data) setExistingCampaignNames(result.data.items.map((campaign) => campaign.name));
+    });
+  }, []);
   const [busy, setBusy] = useState(false);
   // The selection passed from the Leads page, if any (read after mount: storage is browser-only).
   const [handoff, setHandoff] = useState<CampaignHandoff | null>(null);
@@ -98,11 +119,27 @@ export default function CampaignWizard() {
   const [overrideReason, setOverrideReason] = useState("");
   const overrideDraft: OverrideDraft | null = defaults.draft && { ...defaults.draft, ...overrideEdits };
   const customizeReady = !customize || overrideDraft !== null;
+  // Live range and cross-field checks of the custom settings (T-361); any error blocks creating.
+  const overrideInvalid =
+    customize &&
+    overrideDraft !== null &&
+    validateOverrideDraft(overrideDraft, defaults.context ?? undefined).hasErrors;
 
   const dateError = targetDateError(targetDate);
+  // Why the submit button is disabled, shown beside it so the cause is visible when scrolled
+  // down; only the field errors the rep can fix by editing are explained here.
+  const disabledReason = isDuplicate
+    ? "Fix the duplicate campaign name above to continue."
+    : dateError
+      ? "Fix the target date above to continue."
+      : overrideInvalid
+        ? SAVE_BLOCKED_MESSAGE
+        : null;
   const canCreate =
     customizeReady &&
+    !overrideInvalid &&
     isValidName(name) &&
+    !nameError &&
     (handoff !== null || segmentId !== "") &&
     dateError === null &&
     !needsMailboxChoice &&
@@ -169,6 +206,12 @@ export default function CampaignWizard() {
       } else if (customize && result.response?.status === 422) {
         // A 422 with custom settings usually names the broken setting; show the server's rules.
         setError(describeOverrideFailure(422, result.error));
+      } else if (result.response?.status === 409 || result.response?.status === 422) {
+        const detail =
+          typeof result.error === "object" && result.error !== null && "detail" in result.error
+            ? String((result.error as { detail: unknown }).detail)
+            : null;
+        setError(detail ?? describeCampaignFailure(result.response?.status, result.error));
       } else setError(describeCampaignFailure(result.response?.status, result.error));
     } catch {
       setError(describeCampaignFailure(undefined));
@@ -246,6 +289,8 @@ export default function CampaignWizard() {
           value={name}
           maxLength={MAX_CAMPAIGN_NAME_LENGTH}
           onChange={(e) => setName(e.target.value)}
+          onBlur={() => setNameTouched(true)}
+          error={showNameError ? nameError : null}
         />
         {handoff ? (
           <div className="field campaign-handoff">
@@ -318,6 +363,7 @@ export default function CampaignWizard() {
               idPrefix="create-override"
               draft={overrideDraft}
               reason={overrideReason}
+              context={defaults.context ?? undefined}
               onChange={(key, value) => setOverrideEdits((previous) => ({ ...previous, [key]: value }))}
               onReasonChange={setOverrideReason}
             />
@@ -328,9 +374,16 @@ export default function CampaignWizard() {
             {error}
           </p>
         )}
-        <Button variant="primary" type="submit" disabled={!canCreate}>
-          Create draft and see the leads
-        </Button>
+        <div className="campaign-submit-row">
+          <Button variant="primary" type="submit" disabled={!canCreate}>
+            Create draft and see the leads
+          </Button>
+          {disabledReason && (
+            <p className="campaign-submit-hint" role="status">
+              {disabledReason}
+            </p>
+          )}
+        </div>
       </form>
     </section>
   );

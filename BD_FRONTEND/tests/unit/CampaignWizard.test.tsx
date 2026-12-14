@@ -15,6 +15,7 @@ import { HANDOFF_KEY, readHandoff, saveHandoff } from "@/lib/campaigns/handoff";
 
 const mocks = vi.hoisted(() => ({
   segments: vi.fn(),
+  list: vi.fn(),
   create: vi.fn(),
   submit: vi.fn(),
   push: vi.fn(),
@@ -24,6 +25,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/campaigns/api", () => ({
   listSegmentsSegmentsGet: mocks.segments,
+  // The wizard reads existing campaign names to flag a duplicate before submitting (T-239).
+  listCampaignsCampaignsGet: mocks.list,
   createCampaignCampaignsPost: mocks.create,
   submitCampaignCampaignsCampaignIdSubmitPost: mocks.submit,
   listOwnMailboxesSendingOwnMailboxesGet: mocks.ownMailboxes,
@@ -38,6 +41,7 @@ vi.mock("@/lib/campaigns/api", () => ({
           max_people_per_company_per_day: 2,
           send_window_start: "09:00",
           send_window_end: "17:00",
+          max_emails_per_contact_30d: 3,
           sequence_day_gaps: "0,3,7",
         },
         global_day_offsets: [0, 3, 10],
@@ -94,6 +98,7 @@ describe("CampaignWizard", () => {
     window.sessionStorage.clear();
     Object.values(mocks).forEach((mock) => mock.mockReset());
     mocks.segments.mockResolvedValue({ data: { items: [segment()] } });
+    mocks.list.mockResolvedValue({ data: { items: [] } });
     // Default: the rep has no connected mailbox, so existing flows send no mailbox call.
     mocks.ownMailboxes.mockResolvedValue({ data: { items: [] } });
   });
@@ -329,6 +334,43 @@ describe("CampaignWizard", () => {
 
     expect(await screen.findByRole("button", { name: "Submit for drafting" })).toBeDisabled();
     expect(screen.getByRole("status")).toHaveTextContent("nothing to draft");
+  });
+
+  it("flags a duplicate name (any casing) with a red input, callout and button hint, no suggestion", async () => {
+    mocks.list.mockResolvedValue({ data: { items: [{ name: "New Campaign 1" }] } });
+    const user = userEvent.setup();
+    render(<CampaignWizard />);
+    const input = await screen.findByLabelText("Campaign name");
+    await user.type(input, "new campaign 1");
+
+    const callout = await screen.findByRole("alert");
+    expect(callout).toHaveTextContent("already exists");
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(input).toHaveClass("input-invalid");
+    expect(screen.getByRole("button", { name: /Create draft/ })).toBeDisabled();
+    expect(screen.getByText(/Fix the duplicate campaign name above/)).toBeInTheDocument();
+
+    // The screen explains the problem only; it does not propose another name.
+    expect(screen.queryByRole("button", { name: /^Use "/ })).not.toBeInTheDocument();
+
+    // Typing a unique name clears every error cue at once.
+    await user.type(input, " 2");
+    expect(input).not.toHaveAttribute("aria-invalid");
+    expect(screen.queryByText(/already exists/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Fix the duplicate campaign name above/)).not.toBeInTheDocument();
+  });
+
+  it("does not show the required-name error on a fresh form, only after leaving the field", async () => {
+    const user = userEvent.setup();
+    render(<CampaignWizard />);
+    const input = await screen.findByLabelText("Campaign name");
+    expect(screen.queryByText("Campaign name is required.")).not.toBeInTheDocument();
+    // An empty name gets no extra note beside the disabled button.
+    expect(screen.queryByText(/Enter a campaign name/)).not.toBeInTheDocument();
+
+    await user.click(input);
+    await user.tab();
+    expect(await screen.findByText("Campaign name is required.")).toBeInTheDocument();
   });
 
   it("points to the Leads page when there are no segments and disables a stale one", async () => {

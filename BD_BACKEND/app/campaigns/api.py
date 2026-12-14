@@ -29,6 +29,7 @@ from app.campaigns.selection import (
     TooManyLeadsError,
 )
 from app.campaigns.services import (
+    CampaignNameConflictError,
     CampaignNotDraftError,
     CampaignNotFoundError,
     CampaignNotGeneratingError,
@@ -96,6 +97,8 @@ def create_campaign(body: CampaignCreate, request: Request, author: Author, db: 
     """Create a draft campaign owned by the caller, with every selected lead's eligibility."""
     try:
         return services.create_campaign(db, author, body, ip_address=_client_ip(request))
+    except CampaignNameConflictError as error:
+        return _error(status.HTTP_409_CONFLICT, str(error))
     except SegmentNotFoundError:
         return _error(status.HTTP_404_NOT_FOUND, SEGMENT_NOT_FOUND)
     except InvalidSegmentFiltersError:
@@ -110,7 +113,11 @@ def create_campaign(body: CampaignCreate, request: Request, author: Author, db: 
         # Fixed rule texts that never echo the submitted values.
         return JSONResponse(
             status_code=UNPROCESSABLE,
-            content={"detail": INVALID_CUSTOM_SETTINGS, "problems": error.problems},
+            content={
+                "detail": INVALID_CUSTOM_SETTINGS,
+                "problems": error.problems,
+                "field_errors": error.field_errors,
+            },
         )
 
 

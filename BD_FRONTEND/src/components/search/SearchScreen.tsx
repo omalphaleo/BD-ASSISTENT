@@ -38,6 +38,7 @@ import EmptyState from "@/components/ui/EmptyState";
 import ErrorState from "@/components/ui/ErrorState";
 import FilterSection from "@/components/ui/FilterSection";
 import PageHeader from "@/components/ui/PageHeader";
+import Select from "@/components/ui/Select";
 import Skeleton from "@/components/ui/Skeleton";
 import {
   assignOwnerInBulkPeopleOwnerPost,
@@ -45,6 +46,7 @@ import {
   searchLeadsSearchLeadsPost,
   type AssignableUserResponse,
 } from "@/lib/api-client";
+import { listImportsImportsGet } from "@/lib/api/sdk.gen";
 import type { SortDirection, SortField } from "@/lib/api/types.gen";
 import { useCurrentUser } from "@/lib/auth-context";
 import { saveHandoff } from "@/lib/campaigns/handoff";
@@ -132,12 +134,17 @@ function useIsWideScreen(): boolean {
 /** The filters a fresh page starts with: none, or just the status tab named in the address. */
 function startingFilters(params: Pick<URLSearchParams, "get">): FilterSet {
   const status = statusFromQuery(params.get(STATUS_QUERY_PARAM));
-  return status ? setLeadStatus(EMPTY_FILTERS, status) : EMPTY_FILTERS;
+  const base = status ? setLeadStatus(EMPTY_FILTERS, status) : EMPTY_FILTERS;
+  const importId = params.get("import_id");
+  if (!importId) return base;
+  const outcome = params.get("outcome");
+  return { ...base, import_id: importId, ...(outcome ? { import_outcome: outcome } : {}) };
 }
 
 /** Renders the whole search screen. */
 export default function SearchScreen() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { id: currentUserId, email: currentUserEmail, role } = useCurrentUser();
   const currentUser = { id: currentUserId, email: currentUserEmail };
   // Only a rep creates campaigns, so only a rep sees "Add to campaign".
@@ -147,9 +154,8 @@ export default function SearchScreen() {
   const [assignedStatus, setAssignedStatus] = useState<AssignedStatusFilter>("all");
   const showingAssigned = role === "rep" && assignedView;
   const options = useFilterOptions();
-  // The tab in the page address (?status=...) is part of the initial state, so the first render
-  // and the first search already use it; the same on the server and the client (no hydration gap).
-  const searchParams = useSearchParams();
+  // The tab and the import in the page address (?status=..., ?import_id=...) are part of the initial
+  // state, so the first render and the first search already use them (no hydration gap).
   const [draft, setDraft] = useState<FilterSet>(() => startingFilters(searchParams));
   const [applied, setApplied] = useState<FilterSet>(() => startingFilters(searchParams));
   // True when any filter is applied; picks the hint under the empty-result message.
@@ -167,6 +173,24 @@ export default function SearchScreen() {
   const [sidebarChoice, setSidebarChoice] = useState<boolean | null>(null);
   const sidebarShown = sidebarChoice ?? isWide;
   const [reloadCount, setReloadCount] = useState(0);
+  const [imports, setImports] = useState<ReadonlyArray<{ id: string; filename: string; created_at: string; imported?: number | null }>>([]);
+  useEffect(() => {
+    void listImportsImportsGet({ query: { limit: 100, offset: 0 } }).then((result) => {
+      if (result.data) setImports(result.data.items);
+    });
+  }, []);
+
+  function changeImport(importId: string) {
+    const params = new URLSearchParams(searchParams.toString());
+    if (importId) params.set("import_id", importId);
+    else params.delete("import_id");
+    if (importId && !params.has("outcome")) params.set("outcome", "new");
+    const next = { ...EMPTY_FILTERS, ...(importId ? { import_id: importId, import_outcome: params.get("outcome") ?? "new" } : {}) };
+    setApplied(next);
+    setDraft(next);
+    setOffset(0);
+    router.replace(`/leads?${params.toString()}`);
+  }
   const [selection, setSelection] = useState<Selection>(NO_SELECTION);
   // Remembers owner metadata for ticked rows across page navigation.
   const selectedLeadCache = useRef<Map<string, LeadOwnershipInfo>>(new Map());
@@ -651,6 +675,22 @@ export default function SearchScreen() {
           <aside id="leads-sidebar" className={styles.sidebar} aria-label="Search and filters">
             {/* One panel for every way to narrow the list; Saved segments stay a separate panel. */}
             <FilterSection title="Filters" regionLabel="Filters">
+              {/* Limits the list to the leads of one uploaded file (main's import filter). */}
+              <Select
+                label="Uploaded file"
+                id="import-file-filter"
+                value={applied.import_id ?? ""}
+                onChange={(event) => changeImport(event.target.value)}
+              >
+                <option value="">All imports</option>
+                {imports.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.filename} ({new Date(item.created_at).toLocaleDateString()})
+                    {item.imported != null ? ` — ${item.imported.toLocaleString()} new` : ""}
+                  </option>
+                ))}
+              </Select>
+
               {/* Sentence search (M3-A6): fills the draft filters below and applies them. */}
               <NlSearchBox onInterpreted={loadInterpretedDraft} />
 
@@ -705,7 +745,12 @@ export default function SearchScreen() {
           )}
           <div className={styles.toolbar}>
             {!data && hideFiltersButton}
-            <ActiveFilterChips filters={applied} onChange={applyFilters} onClearAll={clearAllFilters} />
+            <ActiveFilterChips
+              filters={applied}
+              onChange={applyFilters}
+              onClearAll={clearAllFilters}
+              importName={imports.find((item) => item.id === applied.import_id)?.filename}
+            />
           </div>
           {showingAssigned && (
             <div

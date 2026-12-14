@@ -13,6 +13,7 @@ import { getSendingDefaultsCampaignsSendingDefaultsGet } from "@/lib/campaigns/a
 import {
   toOverrideDraft,
   type OverrideDraft,
+  type OverrideRuleContext,
 } from "@/lib/campaigns/setting-override";
 
 export type SendingDefaultsState = Readonly<{
@@ -20,6 +21,8 @@ export type SendingDefaultsState = Readonly<{
   draft: OverrideDraft | null;
   /** The global cadence as days from launch (for a summary line), or null. */
   dayOffsets: number[] | null;
+  /** Ranges, minimum gap and contact limit the live checks use, or null while loading. */
+  context: OverrideRuleContext | null;
   failed: boolean;
 }>;
 
@@ -28,6 +31,7 @@ export function useSendingDefaults(): SendingDefaultsState {
   const [state, setState] = useState<SendingDefaultsState>({
     draft: null,
     dayOffsets: null,
+    context: null,
     failed: false,
   });
   useEffect(() => {
@@ -39,13 +43,18 @@ export function useSendingDefaults(): SendingDefaultsState {
           setState({
             draft: toOverrideDraft(result.data.global_settings),
             dayOffsets: result.data.global_day_offsets,
+            context: {
+              minGapDays: result.data.min_gap_business_days,
+              maxEmails: result.data.person_contact_limit,
+              bounds: result.data.bounds,
+            },
             failed: false,
           });
-        } else setState({ draft: null, dayOffsets: null, failed: true });
+        } else setState({ draft: null, dayOffsets: null, context: null, failed: true });
       })
       .catch(() => {
         if (!cancelled)
-          setState({ draft: null, dayOffsets: null, failed: true });
+          setState({ draft: null, dayOffsets: null, context: null, failed: true });
       });
     return () => {
       cancelled = true;

@@ -124,6 +124,7 @@ export default function CampaignList() {
                   <th scope="col">Name</th>
                   <th scope="col">Status</th>
                   <th scope="col">Owner</th>
+                  <th scope="col">Mailbox</th>
                   <th scope="col">Eligible / selected</th>
                   <th scope="col">Excluded</th>
                   <th scope="col">Target date (planned)</th>
@@ -151,6 +152,18 @@ export default function CampaignList() {
                       </span>
                     </td>
                     <td>{campaign.owner.email}</td>
+                    {/* The sender mailbox (T-245); the display name shows on hover when it adds
+                        something, and a dash means no mailbox is chosen yet. */}
+                    <td
+                      title={
+                        campaign.mailbox_display_name &&
+                        campaign.mailbox_display_name !== campaign.mailbox_email
+                          ? campaign.mailbox_display_name
+                          : undefined
+                      }
+                    >
+                      {campaign.mailbox_email ?? "—"}
+                    </td>
                     <td>
                       {campaign.eligible_count} / {campaign.lead_count}
                     </td>

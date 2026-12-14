@@ -30,11 +30,15 @@ import {
   overrideWarningText,
   toCustomSettings,
   toOverrideDraft,
+  validateOverrideDraft,
   type OverrideDraft,
   type OverrideKey,
+  type OverrideRuleContext,
   type OverrideStatus,
 } from "@/lib/campaigns/setting-override";
 import Button from "@/components/ui/Button";
+import { SAVE_BLOCKED_MESSAGE } from "@/lib/campaigns/setting-rules";
+import { SaveBlockedNotice } from "@/components/campaigns/RuleFeedback";
 
 /** Campaign states in which the override can still be changed (the server decides). */
 const EDITABLE = [
@@ -163,6 +167,14 @@ export default function SettingsOverridePanel({
 
   const base = toOverrideDraft(view.custom_settings ?? view.global_settings);
   const draft: OverrideDraft = { ...base, ...edits };
+  // Live checks against the server's ranges and the global minimum gap / contact limit (T-361);
+  // any error disables Save / Submit for approval.
+  const ruleContext: OverrideRuleContext = {
+    minGapDays: view.min_gap_business_days,
+    maxEmails: view.person_contact_limit,
+    bounds: view.bounds,
+  };
+  const draftInvalid = validateOverrideDraft(draft, ruleContext).hasErrors;
 
   /** Approve as requested, or with the admin's changed values when the edit form is open. */
   function approveAsAdmin() {
@@ -290,6 +302,7 @@ export default function SettingsOverridePanel({
                 idPrefix="admin-override"
                 mode="admin"
                 draft={draft}
+                context={ruleContext}
                 onChange={(key, value) =>
                   setEdits((previous) => ({ ...previous, [key]: value }))
                 }
@@ -298,7 +311,7 @@ export default function SettingsOverridePanel({
           )}
           <div className="settings-decision-approve">
             <Button variant="primary"
-              disabled={busy}
+              disabled={busy || (adminEditing && draftInvalid)}
               onClick={approveAsAdmin}
             >
               {adminEditing ? "Approve with changes" : "Approve"}
@@ -313,6 +326,9 @@ export default function SettingsOverridePanel({
               {adminEditing ? "Cancel changes" : "Edit values"}
             </Button>
           </div>
+          {adminEditing && draftInvalid && (
+            <SaveBlockedNotice message={SAVE_BLOCKED_MESSAGE} />
+          )}
           <div className="settings-decision-reject">
             <label className="field" htmlFor="reject-note">
               <span>Reason for rejecting (required)</span>
@@ -386,14 +402,16 @@ export default function SettingsOverridePanel({
             idPrefix="detail-override"
             draft={draft}
             reason={reason}
+            context={ruleContext}
             onChange={(key, value) =>
               setEdits((previous) => ({ ...previous, [key]: value }))
             }
             onReasonChange={setReason}
           />
+          {draftInvalid && <SaveBlockedNotice message={SAVE_BLOCKED_MESSAGE} />}
           <div className="row-actions">
             <Button variant="primary"
-              disabled={busy}
+              disabled={busy || draftInvalid}
               onClick={request}
             >
               Send for approval

@@ -1,15 +1,17 @@
 /**
  * Component tests for the review list (tasks M4-B5, T-211).
  *
- * Needed so the campaign panels (status badges that add up, Open campaign in the header, one table
- * with a group row per status), the action-first order, the status tabs with counts, the search,
- * the checks wording, the remembered view and the loading, empty, no-match and error states cannot
- * regress unnoticed. The generated client and the signed-in user are faked, so no request is sent;
- * every row is synthetic.
+ * Needed so the campaign panels (status badges that add up, Open campaign in the header and
+ * reachable in collapsed and expanded panels without toggling them, one table with a group row
+ * per status), the action-first order, the status tabs with counts, the search, the checks
+ * wording, the remembered view and the loading, empty, no-match and error states cannot regress
+ * unnoticed. The generated client, the signed-in user and navigation are faked, so no request is
+ * sent; every row is synthetic.
  */
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ComponentProps } from "react";
 
 import ReviewQueue from "@/components/review/ReviewQueue";
 
@@ -22,17 +24,23 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/auth-context", () => ({
   useCurrentUser: () => ({ role: mocks.role.current }),
 }));
-// next/link needs the Next.js router at runtime; a plain anchor is enough to check the targets.
-vi.mock("next/link", () => ({
-  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
-    <a href={href} {...rest}>
-      {children}
-    </a>
-  ),
-}));
-
 vi.mock("@/lib/review/api", () => ({
   listSequencesSequencesGet: mocks.list,
+}));
+
+// next/link needs the Next.js router at runtime; a plain anchor is enough to check the targets.
+// Keep link clicks in the rendered test DOM while preserving bubbling to detect accidental toggles.
+vi.mock("next/link", () => ({
+  default: ({ href, onClick, ...props }: ComponentProps<"a">) => (
+    <a
+      href={href}
+      {...props}
+      onClick={(event) => {
+        event.preventDefault();
+        onClick?.(event);
+      }}
+    />
+  ),
 }));
 
 function row(id: string, name: string, overrides: Record<string, unknown> = {}) {
@@ -132,6 +140,26 @@ describe("ReviewQueue", () => {
     const toggle = await screen.findByRole("button", { name: /Beta push/ });
     expect(within(toggle).getByText("2 Waiting for approval")).toBeInTheDocument();
     expect(toggle.textContent).not.toMatch(/\b0 /);
+  });
+
+  it("keeps Open campaign available in a collapsed and an expanded panel without toggling it", async () => {
+    const user = userEvent.setup();
+    render(<ReviewQueue />);
+    const toggle = await screen.findByRole("button", { name: /Q1 push/ });
+    const link = screen.getByRole("link", { name: "Open campaign" });
+
+    // Expanded (or collapsed) as rendered: clicking the link must not change the panel state.
+    const before = toggle.getAttribute("aria-expanded");
+    await user.click(link);
+    expect(toggle).toHaveAttribute("aria-expanded", before ?? "");
+
+    // Flip the panel, then check the link is still there and still does not toggle it.
+    await user.click(toggle);
+    const flipped = toggle.getAttribute("aria-expanded");
+    expect(flipped).not.toBe(before);
+    expect(screen.getByRole("link", { name: "Open campaign" })).toHaveAttribute("href", "/campaigns/c1");
+    await user.click(screen.getByRole("link", { name: "Open campaign" }));
+    expect(toggle).toHaveAttribute("aria-expanded", flipped ?? "");
   });
 
   it("shows 'All checks passed' or the number of issues with the split", async () => {

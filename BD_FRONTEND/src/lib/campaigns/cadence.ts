@@ -10,8 +10,8 @@
 /** Digits separated by commas, the only shape the server accepts. */
 const CADENCE_FORMAT = /^\d+(,\d+)*$/;
 
-/** The three steps the sequence has (D-090). */
-const STEP_COUNT = 3;
+/** A sequence has 3 or 4 steps, matching the per-contact limit in 30 days (T-362). */
+const STEP_COUNTS = [3, 4];
 
 /** The relative gaps of a cadence text, or null when it does not look like "0,3,7". */
 export function parseCadence(text: string): number[] | null {
@@ -19,7 +19,7 @@ export function parseCadence(text: string): number[] | null {
   if (!CADENCE_FORMAT.test(trimmed)) return null;
   const gaps = trimmed.split(",").map(Number);
   if (
-    gaps.length !== STEP_COUNT ||
+    !STEP_COUNTS.includes(gaps.length) ||
     gaps[0] !== 0 ||
     gaps.slice(1).some((gap) => gap < 1)
   ) {
@@ -38,13 +38,17 @@ export function cumulativeDays(gaps: readonly number[]): number[] {
 export function describeCadence(text: string): string {
   const gaps = parseCadence(text);
   if (gaps === null) {
-    return "Enter three whole numbers separated by commas, starting with 0 (for example 0,3,7).";
+    return "Enter three or four whole numbers separated by commas, starting with 0 (for example 0,3,7).";
   }
   const days = cumulativeDays(gaps);
   return [
     "Step 1: Day 0",
-    `Step 2: +${gaps[1]} ${gaps[1] === 1 ? "day" : "days"} (Day ${days[1]})`,
-    `Step 3: +${gaps[2]} ${gaps[2] === 1 ? "day" : "days"} (Day ${days[2]})`,
+    ...gaps
+      .slice(1)
+      .map(
+        (gap, index) =>
+          `Step ${index + 2}: +${gap} ${gap === 1 ? "day" : "days"} (Day ${days[index + 1]})`,
+      ),
   ].join(" • ");
 }
 

@@ -4,14 +4,20 @@
  * Needed so the Create Campaign card, the campaign detail panel and the admin comparison share
  * one set of labels, one status vocabulary and one way to turn typed text into the request. No
  * business rule lives here: the server validates every value, decides who may change or approve
- * an override, and blocks launching until it is approved. This only collects and words things.
+ * an override, and blocks launching until it is approved. This only collects and words things;
+ * the live range checks come from setting-rules.ts, which mirrors the server's rule set.
  */
+import {
+  validateSendingRules,
+  type RuleBounds,
+  type RuleField,
+} from "@/lib/campaigns/setting-rules";
 
 /** The override's status as the server sends it; null means "global settings". */
 export type OverrideStatus =
   "pending_approval" | "approved" | "rejected" | null | undefined;
 
-/** The six settings a rep may customise, in the order the form shows them. */
+/** The seven settings a rep may customise, in the order the form shows them. */
 export const OVERRIDE_FIELDS = [
   { key: "max_per_day", label: "Maximum emails per day", kind: "number" },
   { key: "max_per_hour", label: "Maximum emails per hour", kind: "number" },
@@ -26,6 +32,11 @@ export const OVERRIDE_FIELDS = [
     kind: "text",
   },
   { key: "send_window_end", label: "Daily sending end (HH:MM)", kind: "text" },
+  {
+    key: "max_emails_per_contact_30d",
+    label: "Maximum emails to one contact in 30 days",
+    kind: "number",
+  },
   {
     key: "sequence_day_gaps",
     label: "Follow-up schedule (days)",
@@ -104,6 +115,61 @@ export function toCustomSettings(
     }
   }
   return { settings };
+}
+
+/** Each override input and the rule field it is checked as (T-361). */
+const RULE_FIELD_OF: Record<OverrideKey, RuleField> = {
+  max_per_day: "daily",
+  max_per_hour: "hourly",
+  max_people_per_company_per_day: "company",
+  send_window_start: "windowStart",
+  send_window_end: "windowEnd",
+  max_emails_per_contact_30d: "contacts",
+  sequence_day_gaps: "gaps",
+};
+
+/** The global values an override is checked against, as the server reports them. */
+export type OverrideRuleContext = Readonly<{
+  /** Global minimum days between emails (not overridable here, so it limits the cadence). */
+  minGapDays?: number;
+  /** Global emails per contact in 30 days (caps the cadence length). */
+  maxEmails?: number;
+  bounds?: RuleBounds;
+}>;
+
+/** What the override form shows live: a message per input key, hints and the blocking flag. */
+export type OverrideValidation = Readonly<{
+  errors: Partial<Record<OverrideKey, string>>;
+  hourlyWarning: string | null;
+  hourlyHint: string | null;
+  hasErrors: boolean;
+}>;
+
+/** Live check of the typed override values; the server re-checks everything on save. */
+export function validateOverrideDraft(
+  draft: OverrideDraft,
+  context: OverrideRuleContext = {},
+): OverrideValidation {
+  const result = validateSendingRules(
+    {
+      daily: draft.max_per_day,
+      hourly: draft.max_per_hour,
+      company: draft.max_people_per_company_per_day,
+      windowStart: draft.send_window_start,
+      windowEnd: draft.send_window_end,
+      contacts: draft.max_emails_per_contact_30d,
+      gaps: draft.sequence_day_gaps,
+      fixedMinGap: context.minGapDays,
+      globalMaxEmails: context.maxEmails,
+    },
+    context.bounds,
+  );
+  const errors: Partial<Record<OverrideKey, string>> = {};
+  for (const field of OVERRIDE_FIELDS) {
+    const message = result.errors[RULE_FIELD_OF[field.key]];
+    if (message) errors[field.key] = message;
+  }
+  return { ...result, errors };
 }
 
 /** Readable texts of the server's conflict warnings for a requested override. */

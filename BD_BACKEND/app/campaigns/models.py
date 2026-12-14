@@ -20,6 +20,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    func,
     Index,
     String,
     Text,
@@ -230,6 +231,7 @@ class Campaign(TimestampMixin, Base):
         Index("ix_campaigns_owner_id", "owner_id"),
         Index("ix_campaigns_mailbox_id", "mailbox_id"),
         Index("ix_campaigns_status", "status"),
+        Index("uq_campaigns_name_ci", func.lower(func.trim(name)), unique=True),
     )
 
 

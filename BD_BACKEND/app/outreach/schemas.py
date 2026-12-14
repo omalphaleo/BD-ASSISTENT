@@ -39,12 +39,23 @@ class LimitValues(BaseModel):
     )
 
 
+class FieldBounds(BaseModel):
+    """An inclusive whole-number range a limit must stay inside (T-361)."""
+
+    minimum: int
+    maximum: int
+
+
 class LimitsResponse(BaseModel):
     """The effective limits and, per field, the row version the screen must send back."""
 
     values: LimitValues
     versions: dict[str, int] = Field(
         description="Version of each field's saved row; 0 means the code default is in use."
+    )
+    bounds: dict[str, FieldBounds] = Field(
+        default_factory=dict,
+        description="Allowed range per limit field, so the form shows the server's own rules.",
     )
 
 
@@ -63,6 +74,9 @@ class SendingProblemResponse(BaseModel):
     code: str
     warnings: list[str] = Field(default_factory=list)
     problems: list[str] = Field(default_factory=list)
+    field_errors: dict[str, str] = Field(
+        default_factory=dict, description="Field name -> message, for marking the bad input."
+    )
 
 
 class TestRecipientsResponse(BaseModel):
@@ -186,7 +200,8 @@ class SettingOverrideRequest(BaseModel):
     """A rep's custom sending settings for one campaign (T-358).
 
     Keys: max_per_day, max_per_hour, max_people_per_company_per_day, send_window_start,
-    send_window_end, sequence_day_gaps ("0,3,7": days after the previous step). Missing keys take
+    send_window_end, max_emails_per_contact_30d (3 or 4; the schedule needs that many steps),
+    sequence_day_gaps ("0,3,7": days after the previous step). Missing keys take
     the current global value. Strict types: `true` or `"30"` for a number are rejected.
     """
 
@@ -219,6 +234,15 @@ class SendingDefaultsResponse(BaseModel):
 
     global_settings: dict[str, StrictInt | str]
     global_day_offsets: list[int] = Field(description="Days from launch per step, e.g. 0,3,10.")
+    bounds: dict[str, FieldBounds] = Field(
+        default_factory=dict, description="Allowed range per limit field (T-361)."
+    )
+    min_gap_business_days: int = Field(
+        default=1, description="Global minimum days between emails; the cadence must respect it."
+    )
+    person_contact_limit: int = Field(
+        default=3, description="Global emails per contact in 30 days; caps the cadence length."
+    )
 
 
 class SettingOverrideResponse(BaseModel):
@@ -230,6 +254,15 @@ class SettingOverrideResponse(BaseModel):
     custom_settings: dict[str, StrictInt | str] | None
     global_day_offsets: list[int] = Field(description="Days from launch per step, e.g. 0,3,10.")
     custom_day_offsets: list[int] | None
+    bounds: dict[str, FieldBounds] = Field(
+        default_factory=dict, description="Allowed range per limit field (T-361)."
+    )
+    min_gap_business_days: int = Field(
+        default=1, description="Global minimum days between emails; the cadence must respect it."
+    )
+    person_contact_limit: int = Field(
+        default=3, description="Global emails per contact in 30 days; caps the cadence length."
+    )
     reason: str | None
     reviewed_by_id: uuid.UUID | None
     reviewed_at: datetime | None

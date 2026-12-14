@@ -106,6 +106,38 @@ class OptOut(Base):
     )
 
 
+class BouncedEmail(Base):
+    """One address that hard-bounced, kept even after its lead is deleted.
+
+    Keyed by the normalized address with no link to people, like opt_outs, so erase-person
+    cannot wipe the bounce history. Import ingest rejects rows for these addresses
+    ("previously_bounced") so a re-uploaded dump does not re-create the lead or trigger new
+    AI drafts. Unlike an opt-out this is not a consent record: it only says the mailbox is dead.
+    """
+
+    __tablename__ = "bounced_emails"
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    email_normalized: Mapped[str] = mapped_column(String(320), nullable=False)
+    bounced_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=now
+    )
+    # Plain UUID without a foreign key: the campaign may be deleted, the bounce stays.
+    source_campaign_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
+    bounce_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=now
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "email_normalized = lower(btrim(email_normalized))",
+            name="ck_bounced_emails_email_normalized_clean",
+        ),
+        Index("uq_bounced_emails_email_normalized", "email_normalized", unique=True),
+    )
+
+
 class ComplianceGateStatus(TimestampMixin, Base):
     """The single row saying whether real sending is switched on (D-081).
 
