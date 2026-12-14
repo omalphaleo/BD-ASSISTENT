@@ -87,7 +87,7 @@ test.describe("M3 demo journey", () => {
     await page.goto("/leads");
     await expect(page.getByRole("heading", { name: "Leads", level: 1 })).toBeVisible();
     // Job title is a foldable section inside the Filters panel: open both.
-    await page.getByRole("button", { name: "Filter By" }).click();
+    await page.getByRole("button", { name: "Filter by" }).click();
     await page.getByRole("button", { name: /^Job title/ }).click();
     await page.getByRole("textbox", { name: /^Job title/ }).fill(title);
     await page.getByRole("textbox", { name: /^Job title/ }).press("Enter"); // T-258: no Add button
@@ -132,7 +132,7 @@ test.describe("M3 demo journey", () => {
     // result instead of asking Playwright to verify the box state immediately.
     await page.getByRole("checkbox", { name: /Qualified/ }).click();
     await expect(panel.getByText("Not eligible to be contacted:")).toBeVisible();
-    await expect(panel.getByText("Marked Qualified or Handed off to sales.")).toBeVisible();
+    await expect(panel.getByText("Marked as qualified or handed off to sales.")).toBeVisible();
     await expect(page.getByRole("checkbox", { name: /Qualified/ })).toBeChecked();
     await expect(panel.getByText("May be contacted.", { exact: true })).toHaveCount(0);
 

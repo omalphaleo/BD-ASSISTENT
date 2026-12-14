@@ -4,7 +4,7 @@
  * Needed so every side-panel section (Search, Filters, Saved segments) has the same heading
  * treatment, border and padding. When `collapsible`, the heading is a button with aria-expanded,
  * aria-controls and an animated chevron (the animation stops for reduced-motion users). The body is
- * not rendered while closed, as the previous Filter By panel did.
+ * not rendered while closed, as the previous Filter by panel did.
  */
 import type { ReactNode } from "react";
 
@@ -23,6 +23,8 @@ type Props = Readonly<{
   bodyId?: string;
   /** Overrides the heading button's accessible name (default: the title). */
   headingLabel?: string;
+  /** A sub-section inside another panel: a plain heading and a top rule instead of its own card and band. */
+  inline?: boolean;
 }>;
 
 /** Renders `<section>` with the heading band and the body. */
@@ -35,14 +37,19 @@ export default function FilterSection({
   onToggle,
   bodyId,
   headingLabel,
+  inline = false,
 }: Props) {
   const shown = !collapsible || open;
   return (
-    <section className={styles.panel} aria-label={regionLabel}>
+    <section className={inline ? styles.panelInline : styles.panel} aria-label={regionLabel}>
       {collapsible ? (
         <button
           type="button"
-          className={`${styles.head} ${styles.headButton} ${shown ? "" : styles.headClosed}`}
+          className={
+            inline
+              ? `${styles.headInline} ${styles.headButton}`
+              : `${styles.head} ${styles.headButton} ${shown ? "" : styles.headClosed}`
+          }
           aria-expanded={open}
           aria-controls={bodyId}
           aria-label={headingLabel}
@@ -50,7 +57,7 @@ export default function FilterSection({
         >
           <strong>{title}</strong>
           <svg
-            className={`${styles.headChevron} ${open ? styles.headChevronOpen : ""}`}
+            className={`${inline ? styles.headChevronInline : styles.headChevron} ${open ? styles.headChevronOpen : ""}`}
             width="14"
             height="14"
             viewBox="0 0 16 16"
@@ -65,7 +72,7 @@ export default function FilterSection({
           </svg>
         </button>
       ) : (
-        <div className={styles.head}>
+        <div className={inline ? styles.headInline : styles.head}>
           <strong>{title}</strong>
         </div>
       )}

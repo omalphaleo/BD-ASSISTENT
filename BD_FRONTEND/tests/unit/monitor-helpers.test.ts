@@ -47,7 +47,7 @@ describe("countdownText", () => {
     expect(countdownText("running", 22)).toBe("Next email sending in 22s…");
     expect(countdownText("running", 0)).toBe("Sending the next email now…");
     expect(countdownText("running", null)).toBe(
-      "Waiting for the next scheduler pass…",
+      "Waiting to send the next email…",
     );
     expect(countdownText("running", 25, true)).toBe(
       "Starting sending window — first email sends in 25s…",
@@ -59,7 +59,7 @@ describe("countdownText", () => {
 describe("status wording", () => {
   it("names each campaign state and gives each its own style", () => {
     expect(monitorStatusLabel("pending_admin_approval")).toBe(
-      "Pending Admin Approval",
+      "Pending admin approval",
     );
     const classes = [
       "running",

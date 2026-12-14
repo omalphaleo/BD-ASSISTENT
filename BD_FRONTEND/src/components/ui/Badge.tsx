@@ -8,12 +8,42 @@ import type { ReactNode } from "react";
 
 import styles from "@/components/ui/ui.module.css";
 
-export type BadgeTone = "neutral" | "accent" | "ok" | "warn" | "info" | "error";
+/**
+ * The five status sets of the design (neutral, info, success, warning, danger) plus "accent".
+ * "ok", "warn" and "error" are the older names of success, warning and danger and still work.
+ */
+export type BadgeTone =
+  | "neutral"
+  | "accent"
+  | "info"
+  | "success"
+  | "warning"
+  | "danger"
+  | "ok"
+  | "warn"
+  | "error";
+
+const TONE_CLASS: Record<BadgeTone, string> = {
+  neutral: "",
+  accent: "accent",
+  info: "info",
+  success: "ok",
+  ok: "ok",
+  warning: "warn",
+  warn: "warn",
+  danger: "error",
+  error: "error",
+};
 
 /** Renders a pill; "neutral" is the default grey. */
 export default function Badge({
   tone = "neutral",
   children,
-}: Readonly<{ tone?: BadgeTone; children: ReactNode }>) {
-  return <span className={`${styles.badge} ${tone === "neutral" ? "" : styles[tone]}`.trim()}>{children}</span>;
+  title,
+}: Readonly<{ tone?: BadgeTone; children: ReactNode; title?: string }>) {
+  return (
+    <span className={`${styles.badge} ${TONE_CLASS[tone] ? styles[TONE_CLASS[tone]] : ""}`.trim()} title={title}>
+      {children}
+    </span>
+  );
 }

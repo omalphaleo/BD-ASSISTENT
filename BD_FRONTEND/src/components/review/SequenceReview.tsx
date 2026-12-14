@@ -37,6 +37,8 @@ import {
   statusLabel,
 } from "@/lib/review/review";
 import { useSequence } from "@/lib/review/use-review";
+import Button from "@/components/ui/Button";
+import Skeleton from "@/components/ui/Skeleton";
 
 /** The longest feedback the server accepts when an admin rejects a lead. */
 const MAX_FEEDBACK_CHARS = 1000;
@@ -109,7 +111,7 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
     return false;
   }
 
-  if (loading) return <p aria-live="polite">Loading…</p>;
+  if (loading) return <Skeleton label="Loading…" lines={6} />;
   if (!detail) {
     return (
       <p className="notice notice-error" role="alert">
@@ -195,7 +197,7 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
         <p className="notice notice-info" role="status">
           The admin rejected this lead
           {summary.approval_feedback ? `: ${summary.approval_feedback}` : "."} Edit the emails, then
-          use Request Approval again on the campaign page.
+          use Request approval again on the campaign page.
         </p>
       )}
       {adminDecides && summary.approval_state === "requested" && (
@@ -318,9 +320,7 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
       )}
       {adminDecides && (
         <div className="row-actions review-sequence-actions">
-          <button
-            className="button"
-            type="button"
+          <Button variant="primary"
             disabled={busy}
             onClick={() =>
               void act(
@@ -330,17 +330,15 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
             }
           >
             Approve
-          </button>
+          </Button>
           {summary.approval_state === "requested" && (
-            <button
-              className="button button-secondary"
-              type="button"
+            <Button
               disabled={busy}
               aria-expanded={rejecting}
               onClick={() => setRejecting((value) => !value)}
             >
               Reject
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -355,9 +353,7 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
             onChange={(event) => setFeedback(event.target.value)}
           />
           <div className="row-actions">
-            <button
-              className="button"
-              type="button"
+            <Button variant="primary"
               disabled={busy || feedback.trim().length === 0}
               onClick={async () => {
                 const sent = await act(
@@ -371,14 +367,12 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
               }}
             >
               Submit
-            </button>
-            <button
-              className="button button-secondary"
-              type="button"
+            </Button>
+            <Button
               onClick={() => setRejecting(false)}
             >
               Cancel
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -390,23 +384,19 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
           <div className="row-actions review-sequence-actions">
             {/* Opens the note panel below; nothing is sent until "Send to admin" (T-247). */}
             {summary.status === "ready" && (
-              <button
-                className="button"
-                type="button"
+              <Button variant="primary"
                 disabled={busy}
                 aria-expanded={requesting}
                 onClick={() => setRequesting(true)}
               >
                 Request special approval
-              </button>
+              </Button>
             )}
             {summary.status === "waiting_for_approval" && (
-              <span className="badge badge-warn">Waiting for Approval</span>
+              <span className="badge badge-warn">Waiting for approval</span>
             )}
             {summary.status === "rejected" && (
-              <button
-                className="button button-secondary"
-                type="button"
+              <Button
                 disabled={busy}
                 onClick={() =>
                   void act(
@@ -419,16 +409,14 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
                 }
               >
                 Undo cancel
-              </button>
+              </Button>
             )}
           </div>
         )}
 
         <div className="review-action-right">
           {isRep && open && (
-            <button
-              className="button button-secondary"
-              type="button"
+            <Button
               disabled={busy}
               onClick={() =>
                 void act(
@@ -438,7 +426,7 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
               }
             >
               Cancel
-            </button>
+            </Button>
           )}
           {/* Goes to the campaign page, where every lead of the campaign can be opened (T-272). */}
           <Link
@@ -464,9 +452,7 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
             {requestNote.length}/{MAX_APPROVAL_NOTE_CHARS}
           </p>
           <div className="row-actions">
-            <button
-              className="button"
-              type="button"
+            <Button variant="primary"
               disabled={busy}
               onClick={async () => {
                 // An empty note sends none; the server trims and stores a blank note as none too.
@@ -487,14 +473,12 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
               }}
             >
               Send to admin
-            </button>
-            <button
-              className="button button-secondary"
-              type="button"
+            </Button>
+            <Button
               onClick={() => setRequesting(false)}
             >
               Close
-            </button>
+            </Button>
           </div>
         </div>
       )}

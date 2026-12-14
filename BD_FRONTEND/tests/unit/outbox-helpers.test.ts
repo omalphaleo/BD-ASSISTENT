@@ -18,7 +18,8 @@ import {
 
 describe("labels", () => {
   it("names the statuses, steps and defer reasons, and falls back to the raw value", () => {
-    expect(statusLabel("held")).toBe("Held (campaign paused)");
+    expect(statusLabel("held")).toBe("Paused");
+    expect(statusLabel("planned")).toBe("Queued");
     expect(statusLabel("mystery")).toBe("mystery");
     expect(stepLabel("follow_up_2")).toBe("Follow-up 2");
     expect(deferLabel("daily_cap")).toBe("Mailbox daily limit");
@@ -28,7 +29,7 @@ describe("labels", () => {
 
 describe("formatWhen", () => {
   it("shows an IST date and time, and a dash for a missing or invalid value", () => {
-    expect(formatWhen("2031-03-05T09:04:59Z")).toBe("2031-03-05 14:34 IST");
+    expect(formatWhen("2031-03-05T09:04:59Z")).toBe("5 Mar 2031, 2:34 PM IST");
     expect(formatWhen(null)).toBe("—");
     expect(formatWhen("not a date")).toBe("—");
   });

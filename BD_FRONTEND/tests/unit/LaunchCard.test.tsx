@@ -139,13 +139,13 @@ describe("the inline Launch card", () => {
       "aria-checked",
       "true",
     );
-    await userEvent.click(screen.getByRole("button", { name: "Start Sending Campaign" }));
+    await userEvent.click(screen.getByRole("button", { name: "Start sending campaign" }));
     expect(onConfirm).toHaveBeenCalledWith(null);
   });
 
   it("submits the chosen slot's timestamp, and stays disabled until one is chosen", async () => {
     const onConfirm = card();
-    const submit = screen.getByRole("button", { name: "Start Sending Campaign" });
+    const submit = screen.getByRole("button", { name: "Start sending campaign" });
     await screen.findByRole("radio", { name: "09:15" });
     expect(submit).toBeDisabled(); // nothing chosen and "start now" does not fit
     await userEvent.click(screen.getByRole("radio", { name: "09:15" }));
@@ -157,7 +157,7 @@ describe("the inline Launch card", () => {
   it("the Resume card uses Resume wording", async () => {
     card(vi.fn(), "resume");
     expect(screen.getByRole("region", { name: "Resume campaign" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Resume Campaign" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Resume campaign" })).toBeInTheDocument();
     await screen.findByRole("radio", { name: "09:00" });
   });
 });

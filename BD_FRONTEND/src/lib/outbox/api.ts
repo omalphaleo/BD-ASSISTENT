@@ -13,6 +13,7 @@ export {
   getAvailableSlotsCampaignsAvailableSlotsGet,
   getEstimateCampaignsCampaignIdEstimateGet,
   getOutboxMessageOutboxMessageIdGet,
+  getSendingModeComplianceSendingModeGet,
   getSendingStatusCampaignsCampaignIdSendingStatusGet,
   listCampaignsCampaignsGet,
   listOutboxOutboxGet,

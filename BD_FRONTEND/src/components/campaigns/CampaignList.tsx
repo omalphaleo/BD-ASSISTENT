@@ -3,15 +3,23 @@
 /**
  * The campaign list: every campaign the signed-in user may see (task M4-B2).
  *
- * Header aligns title + subtitle on the left with the New campaign button on the right, and
- * wraps the table inside an elevated card container with color-coded status pills. For an admin
+ * T-261: the header is the shared PageHeader (title, the same description, New campaign on the
+ * right), loading shows a skeleton, an empty list and a failed load offer a next step, and the
+ * table header uses the shared navy band. The table sits inside an elevated card with
+ * color-coded status pills. For an admin
  * the list reloads every 20 seconds and when the tab gets focus, and a campaign with a lead waiting
- * for approval shows the "Approval Requested" status on a green row (T-224). Presentation only:
+ * for approval shows the "Waiting for approval" status on an amber row, the same colour as the badge (T-224, T-205). Presentation only:
  * the server's campaign status decides.
  */
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import Button from "@/components/ui/Button";
+import ButtonLink from "@/components/ui/ButtonLink";
+import EmptyState from "@/components/ui/EmptyState";
+import PageHeader from "@/components/ui/PageHeader";
+import Skeleton from "@/components/ui/Skeleton";
+import { BANDED_TABLE_CLASS } from "@/components/ui/bandedTable";
 import { useCurrentUser } from "@/lib/auth-context";
 import { listCampaignsCampaignsGet, type CampaignListResponse } from "@/lib/campaigns/api";
 import {
@@ -67,39 +75,49 @@ export default function CampaignList() {
   const rows = loaded?.data?.items ?? [];
   return (
     <section className="ui-page">
-      <header className="card ui-page-header">
-        <div className="ui-page-header-info">
-          <h1 className="ui-page-title">Campaigns</h1>
-          <p className="ui-page-subtitle">
-            A campaign sends a three-email sequence to the eligible leads of a saved segment. Drafts
-            are written for you to review before anything is sent.
-          </p>
-        </div>
-        {isRep && (
-          <div className="ui-page-header-actions">
-            <Link className="button" href="/campaigns/new">
+      <PageHeader
+        title="Campaigns"
+        description="A campaign sends a three-email sequence to the eligible leads of a saved segment. Drafts are written for you to review before anything is sent."
+        actions={
+          isRep && (
+            <ButtonLink variant="primary" href="/campaigns/new">
               New campaign
-            </Link>
-          </div>
-        )}
-      </header>
+            </ButtonLink>
+          )
+        }
+      />
 
-      {loaded === null && <p aria-live="polite">Loading…</p>}
+      {loaded === null && <Skeleton label="Loading…" lines={5} />}
       {loaded?.error && (
         <p className="notice notice-error" role="alert">
-          {loaded.error}
+          {loaded.error}{" "}
+          <Button size="sm" onClick={() => setReloadCount((count) => count + 1)}>
+            Retry
+          </Button>
         </p>
       )}
       {loaded?.data && rows.length === 0 && (
         <div className="card ui-empty-card">
-          <p className="ui-empty-text">No campaigns yet.</p>
+          <EmptyState
+            title="No campaigns yet."
+            description={
+              isRep
+                ? "Use New campaign above to pick a saved segment and start drafting a sequence."
+                : "Campaigns created by reps will show up here."
+            }
+          />
         </div>
       )}
 
       {rows.length > 0 && (
         <section className="card ui-table-card" aria-label="Campaigns list">
+          {isAdmin && rows.some((campaign) => campaign.status === "waiting_for_approval") && (
+            <p className="table-legend">
+              Highlighted rows have leads waiting for your approval.
+            </p>
+          )}
           <div className="campaign-table-scroll">
-            <table className="data-table ui-data-table">
+            <table className={`data-table ui-data-table ${BANDED_TABLE_CLASS}`}>
               <caption className="visually-hidden">Campaigns</caption>
               <thead>
                 <tr>
@@ -129,10 +147,7 @@ export default function CampaignList() {
                     </td>
                     <td>
                       <span className={campaignStatusBadgeClass(campaign.status)}>
-                        {/* The admin sees an open request as "Approval Requested"; the rep keeps "Waiting for Approval". */}
-                        {isAdmin && campaign.status === "waiting_for_approval"
-                          ? "Approval Requested"
-                          : statusLabel(campaign.status)}
+                        {statusLabel(campaign.status)}
                       </span>
                     </td>
                     <td>{campaign.owner.email}</td>

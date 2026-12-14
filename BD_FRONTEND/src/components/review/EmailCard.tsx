@@ -32,6 +32,7 @@ import {
   statusBadgeClass,
   summarizeChecks,
 } from "@/lib/review/review";
+import Button from "@/components/ui/Button";
 
 const STEP_TITLES: Record<number, string> = {
   1: "First email",
@@ -347,22 +348,19 @@ export default function EmailCard({
                   );
                 })}
                 <div className="row-actions">
-                  <button
-                    className="button"
+                  <Button variant="primary"
                     type="submit"
                     disabled={busy || !hasChanges}
                   >
                     Save changes
-                  </button>
+                  </Button>
                   {hasChanges && (
-                    <button
-                      className="button button-secondary"
-                      type="button"
+                    <Button
                       disabled={busy}
                       onClick={() => setEdited({ ...email.ai_sections })}
                     >
                       Discard edits
-                    </button>
+                    </Button>
                   )}
                 </div>
               </form>

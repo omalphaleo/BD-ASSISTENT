@@ -7,8 +7,9 @@
  * (never injected raw), the plain-text copy, the headers and the Message-ID. A message that was
  * not sent yet has no copy; the server answers 409 and the screen says so.
  */
-import Link from "next/link";
-
+import ButtonLink from "@/components/ui/ButtonLink";
+import Skeleton from "@/components/ui/Skeleton";
+import { BANDED_TABLE_CLASS } from "@/components/ui/bandedTable";
 import SandboxedEmail from "@/components/outbox/SandboxedEmail";
 import { formatWhen, statusLabel, stepLabel } from "@/lib/outbox/outbox";
 import { useOutboxDetail } from "@/lib/outbox/use-outbox";
@@ -19,16 +20,14 @@ export default function OutboxDetail({
 }: Readonly<{ messageId: string }>) {
   const { data, error, loading } = useOutboxDetail(messageId);
 
-  if (loading) return <p aria-live="polite">Loading…</p>;
+  if (loading) return <Skeleton label="Loading…" lines={6} />;
   if (!data) {
     return (
       <section>
         <p className="notice notice-error" role="alert">
           {error}
         </p>
-        <Link className="button button-secondary" href="/outbox">
-          Back to the Outbox
-        </Link>
+        <ButtonLink href="/outbox">Back to the Outbox</ButtonLink>
       </section>
     );
   }
@@ -66,9 +65,7 @@ export default function OutboxDetail({
         </tbody>
       </table>
       <div className="row-actions">
-        <Link className="button button-secondary" href="/outbox">
-          Back to the Outbox
-        </Link>
+        <ButtonLink href="/outbox">Back to the Outbox</ButtonLink>
       </div>
     </section>
   );

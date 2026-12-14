@@ -32,7 +32,7 @@ export const IMPORT_SUBTAB_PATHS: readonly string[] = [
   "/leads/unassigned",
 ];
 
-/** Settings sub-tab pages (Voice & Profiles, its Profiles page, Email Structures). */
+/** Settings sub-tab pages (Voice & Profiles, its Profiles page, Email structures). */
 export const SETTINGS_PAGE_PATHS: readonly string[] = [
   SETTINGS_PATH,
   "/content/profiles",
@@ -65,7 +65,7 @@ export function mainMenuItems(items: readonly NavItem[]): NavItem[] {
  * pages count as Import, the Settings pages as Settings, and every admin page (including Users)
  * as Admin.
  */
-export function activeNavPath(items: readonly NavItem[], pathname: string): string | null {
+export function activeNavPath(items: readonly Pick<NavItem, "path">[], pathname: string): string | null {
   if (IMPORT_SUBTAB_PATHS.some((path) => isUnder(pathname, path))) return IMPORT_PATH;
   if (isUnder(pathname, DEV_TESTING_PATH)) return DEV_TESTING_PATH;
   if (isUnder(pathname, ADMIN_PATH) || isUnder(pathname, "/users")) return ADMIN_PATH;

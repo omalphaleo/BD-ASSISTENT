@@ -192,7 +192,8 @@ describe("InspectEditor", () => {
 
   it("a viewer who may not control the campaign sees no Remove button", async () => {
     render(<InspectEditor campaignId="c1" messageId="m2" onClose={vi.fn()} onSaved={vi.fn()} />);
-    await screen.findByText(/To Riyas A/);
+    // The header line; the email card repeats "To Riyas A" in its own label, so match the full line.
+    await screen.findByText(/To Riyas A \(riyas@consyst.biz\) · Consyst/);
     expect(
       screen.queryByRole("button", { name: "Remove lead" }),
     ).not.toBeInTheDocument();

@@ -10,12 +10,15 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import Button from "@/components/ui/Button";
+import ButtonLink from "@/components/ui/ButtonLink";
 import Chip from "@/components/ui/Chip";
 import EmptyState from "@/components/ui/EmptyState";
 import FilterSection from "@/components/ui/FilterSection";
+import PageHeader from "@/components/ui/PageHeader";
 import Select from "@/components/ui/Select";
 import Skeleton from "@/components/ui/Skeleton";
 import TextField from "@/components/ui/TextField";
+import { BANDED_TABLE_CLASS } from "@/components/ui/bandedTable";
 
 describe("Button", () => {
   it("disabled with a reason: the reason is the tooltip and clicks do nothing", async () => {
@@ -98,11 +101,11 @@ describe("FilterSection", () => {
   it("collapsible: the heading button reports aria-expanded and the body is hidden while closed", async () => {
     const onToggle = vi.fn();
     const { rerender } = render(
-      <FilterSection title="Filter By" regionLabel="Filter options" collapsible open={false} onToggle={onToggle} bodyId="body">
+      <FilterSection title="Filter by" regionLabel="Filter options" collapsible open={false} onToggle={onToggle} bodyId="body">
         <p>inside</p>
       </FilterSection>,
     );
-    const heading = screen.getByRole("button", { name: "Filter By" });
+    const heading = screen.getByRole("button", { name: "Filter by" });
 
     expect(heading).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByText("inside")).not.toBeInTheDocument();
@@ -110,11 +113,11 @@ describe("FilterSection", () => {
     expect(onToggle).toHaveBeenCalledOnce();
 
     rerender(
-      <FilterSection title="Filter By" regionLabel="Filter options" collapsible open onToggle={onToggle} bodyId="body">
+      <FilterSection title="Filter by" regionLabel="Filter options" collapsible open onToggle={onToggle} bodyId="body">
         <p>inside</p>
       </FilterSection>,
     );
-    expect(screen.getByRole("button", { name: "Filter By" })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: "Filter by" })).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText("inside")).toBeInTheDocument();
   });
 
@@ -128,5 +131,33 @@ describe("FilterSection", () => {
     expect(screen.getByRole("region", { name: "Saved segments" })).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
     expect(screen.getByText("body")).toBeInTheDocument();
+  });
+});
+
+describe("PageHeader, ButtonLink and the banded table class (T-261)", () => {
+  it("PageHeader shows the title, the description and the actions on one header", () => {
+    render(
+      <PageHeader
+        title="Outbox"
+        description="The sending queue."
+        actions={<button type="button">Refresh</button>}
+        actionsClassName="extra-actions"
+      />,
+    );
+
+    const header = screen.getByRole("banner");
+    expect(header.querySelector("h1")).toHaveTextContent("Outbox");
+    expect(header).toHaveTextContent("The sending queue.");
+    expect(screen.getByRole("button", { name: "Refresh" }).parentElement).toHaveClass("extra-actions");
+  });
+
+  it("ButtonLink is a real link with the given address", () => {
+    render(<ButtonLink href="/campaigns/new" variant="primary">New campaign</ButtonLink>);
+
+    expect(screen.getByRole("link", { name: "New campaign" })).toHaveAttribute("href", "/campaigns/new");
+  });
+
+  it("BANDED_TABLE_CLASS is a non-empty class name pages can add to a table", () => {
+    expect(BANDED_TABLE_CLASS.length).toBeGreaterThan(0);
   });
 });

@@ -1,172 +1,105 @@
 "use client";
 
 /**
- * One campaign of the review queue as a collapsible card (task T-275).
+ * One campaign of the review list as a shared Accordion panel (tasks T-275, T-211).
  *
- * Needed so a rep sees the queue campaign by campaign instead of one mixed list: the header shows
- * the campaign name and a count per status, and the open card lists that campaign's sequences in
- * Ready, Needs attention, Generating, Approved and Cancelled sub-sections. Every table uses the
- * same fixed column widths, so Lead, Company, Checks and Open line up down the whole card. The card
- * is read and navigate only: "Open" goes to a sequence and "Open campaign" to the campaign page,
- * where the rep requests approval for each lead (T-224). Holds no rule.
+ * Needed so a rep or admin sees the queue campaign by campaign. The header shows the campaign name,
+ * one badge per status that has sequences (so the badges add up to the sequences in the panel) and
+ * "Open campaign". Inside is one table with a group row per status, clickable rows and a Review
+ * action; the Checks column says "All checks passed" or the number of issues with the split. The
+ * panel only lists and navigates: approval is requested per lead on the campaign page (T-224).
+ * Holds no rule.
  */
-import Link from "next/link";
-import { useId, useState } from "react";
-
-import type { SequenceStatus, SequenceSummary } from "@/lib/review/api";
-import { STATUS_LABELS, type CampaignGroup } from "@/lib/review/review";
+import Accordion from "@/components/ui/Accordion";
+import Badge from "@/components/ui/Badge";
+import ButtonLink from "@/components/ui/ButtonLink";
+import DataTable, { type Column } from "@/components/ui/DataTable";
+import type { SequenceSummary } from "@/lib/review/api";
+import {
+  GROUP_ORDER,
+  SEQUENCE_TONES,
+  STATUS_LABELS,
+  statusLabel,
+  summarizeSequenceChecks,
+  type CampaignGroup,
+} from "@/lib/review/review";
 
 type Props = Readonly<{
   campaign: CampaignGroup;
-  defaultOpen: boolean;
+  open: boolean;
+  onToggle: (open: boolean) => void;
 }>;
 
-/**
- * The badge class of a count pill in a campaign header, using the same colours as /campaigns:
- * Ready and Generating amber (like Waiting for Approval), Approved green, Cancelled and Needs
- * attention red (like a cancelled campaign). A count of 0 stays a plain grey badge so an empty
- * "0 Cancelled" does not look like a warning.
- */
-function countPillClass(status: SequenceStatus, count: number): string {
-  if (count === 0) return "badge";
-  switch (status) {
-    case "approved":
-      return "badge badge-ok";
-    case "ready":
-    case "generating":
-    case "waiting_for_approval":
-      return "badge badge-warn";
-    default:
-      return "badge badge-danger";
-  }
-}
+/** Columns of the table; the first cell is the row's link, the last is the Review button. */
+const COLUMNS: readonly Column<SequenceSummary>[] = [
+  { key: "lead", header: "Lead", cell: (item) => item.lead_name, truncateText: (item) => item.lead_name },
+  {
+    key: "company",
+    header: "Company",
+    cell: (item) => item.company_name ?? "—",
+    truncateText: (item) => item.company_name ?? "—",
+  },
+  {
+    key: "checks",
+    header: "Checks",
+    cell: (item) => {
+      const checks = summarizeSequenceChecks(item);
+      return (
+        <span className="review-checks">
+          <Badge tone={checks.tone}>
+            {checks.tone === "success" && <span aria-hidden="true" className="badge-icon">✓</span>}
+            {checks.tone === "danger" || checks.tone === "warning" ? <span aria-hidden="true" className="badge-icon">⚠</span> : null}
+            {checks.text}
+          </Badge>
+          {checks.detail && <span className="review-checks-detail">{checks.detail}</span>}
+        </span>
+      );
+    },
+  },
+  {
+    key: "action",
+    header: "Action",
+    width: "110px",
+    cell: (item) => (
+      <ButtonLink href={`/review/${item.id}`} size="sm" aria-label={`Review ${item.lead_name}`}>
+        Review
+      </ButtonLink>
+    ),
+  },
+];
 
-/** The text of the Checks cell: failures first, then warnings, otherwise Clean. */
-function checksText(item: SequenceSummary): string {
-  if (item.failure_count > 0) return `${item.failure_count} failed`;
-  if (item.warning_count > 0) {
-    return `${item.warning_count} warning${item.warning_count === 1 ? "" : "s"}`;
-  }
-  return "Clean";
-}
-
-/** Renders the collapsible card of one campaign. */
-export default function CampaignReviewCard({ campaign, defaultOpen }: Props) {
-  const [open, setOpen] = useState(defaultOpen);
-  const bodyId = useId();
-  // The same pills for every campaign: Ready, Approved and Cancelled always (even at 0), the two
-  // other states only when the campaign has some.
-  const pills: { status: SequenceStatus; count: number }[] = [
-    { status: "ready", count: campaign.count("ready") },
-    { status: "approved", count: campaign.count("approved") },
-    { status: "rejected", count: campaign.count("rejected") },
-    ...(campaign.count("needs_attention") > 0
-      ? [
-          {
-            status: "needs_attention" as const,
-            count: campaign.count("needs_attention"),
-          },
-        ]
-      : []),
-    ...(campaign.count("generating") > 0
-      ? [{ status: "generating" as const, count: campaign.count("generating") }]
-      : []),
-  ];
-
+/** Renders the panel of one campaign. */
+export default function CampaignReviewCard({ campaign, open, onToggle }: Props) {
+  // Rows in status order, so each status forms one run under its group row.
+  const rows = campaign.groups.flatMap((group) => group.items);
   return (
-    <section
-      className="card review-campaign"
-      aria-label={`Campaign ${campaign.campaignName}`}
-    >
-      <h2 className="review-campaign-heading">
-        <button
-          type="button"
-          className="review-campaign-toggle"
-          aria-expanded={open}
-          aria-controls={bodyId}
-          onClick={() => setOpen((current) => !current)}
-        >
-          <span className="review-campaign-name">{campaign.campaignName}</span>
-          <span className="review-campaign-pills">
-            {pills.map((pill) => (
-              <span
-                className={countPillClass(pill.status, pill.count)}
-                key={pill.status}
-              >
-                {pill.count} {STATUS_LABELS[pill.status]}
-              </span>
-            ))}
-          </span>
-          <span
-            className={`review-campaign-chevron ${open ? "review-campaign-chevron-open" : ""}`}
-            aria-hidden="true"
-          />
-        </button>
-      </h2>
-
-      {open && (
-        <div id={bodyId} className="review-campaign-body">
-          {campaign.groups.map((group) => (
-            <section
-              key={group.status}
-              className="review-status-group"
-              aria-label={group.label}
-            >
-              <div className="review-status-head">
-                <h3>
-                  {group.label} ({group.items.length})
-                </h3>
-              </div>
-              <table className="data-table ui-data-table review-table">
-                <caption className="visually-hidden">
-                  {campaign.campaignName}: {group.label} sequences
-                </caption>
-                {/* The same widths in every table of the card keep the columns aligned. */}
-                <colgroup>
-                  <col className="review-col-lead" />
-                  <col className="review-col-company" />
-                  <col className="review-col-checks" />
-                  <col className="review-col-open" />
-                </colgroup>
-                <thead>
-                  <tr>
-                    <th scope="col">Lead</th>
-                    <th scope="col">Company</th>
-                    <th scope="col">Checks</th>
-                    <th scope="col">
-                      <span className="visually-hidden">Open</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {group.items.map((item) => (
-                    <tr key={item.id}>
-                      <td className="review-clip" title={item.lead_name}>
-                        {item.lead_name}
-                      </td>
-                      <td
-                        className="review-clip"
-                        title={item.company_name ?? undefined}
-                      >
-                        {item.company_name ?? "—"}
-                      </td>
-                      <td>{checksText(item)}</td>
-                      <td>
-                        <Link href={`/review/${item.id}`}>Open</Link>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </section>
+    <Accordion
+      open={open}
+      onToggle={onToggle}
+      title={campaign.campaignName}
+      summary={
+        <span className="review-campaign-pills">
+          {GROUP_ORDER.filter((status) => campaign.count(status) > 0).map((status) => (
+            <Badge key={status} tone={SEQUENCE_TONES[status]}>
+              {campaign.count(status)} {STATUS_LABELS[status]}
+            </Badge>
           ))}
-          <p className="review-campaign-link">
-            <Link className="button button-secondary" href={`/campaigns/${campaign.campaignId}`}>
-              Open campaign
-            </Link>
-          </p>
-        </div>
-      )}
-    </section>
+        </span>
+      }
+      actions={<ButtonLink href={`/campaigns/${campaign.campaignId}`}>Open campaign</ButtonLink>}
+    >
+      <DataTable
+        caption={`${campaign.campaignName}: email sequences`}
+        columns={COLUMNS}
+        rows={rows}
+        rowId={(item) => item.id}
+        rowHref={(item) => `/review/${item.id}`}
+        noun={["sequence", "sequences"]}
+        groupBy={{
+          key: (item) => item.status,
+          label: (key, count) => `${statusLabel(key)} (${count})`,
+        }}
+      />
+    </Accordion>
   );
 }

@@ -8,7 +8,7 @@
  * number boxes for annual revenue, a three-way choice for Salesforce use, and the two view toggles
  * (D-024, D-025, D-106). Changes only edit a draft; "Apply filters" hands it
  * to the screen, so a click on a checkbox does not fire a search. The server still validates
- * everything. The "Filter By" heading carries a chevron button that shows or hides the ten foldable
+ * everything. The "Filter by" heading carries a chevron button that shows or hides the ten foldable
  * sections: Industry to Company size, Job title, Company name and Annual revenue (T-192, T-193,
  * T-195). Uses Salesforce (under its own always-open heading, T-196, renamed from "Prospects Uses Salesforce" in T-260), the two toggles and Apply/Clear stay visible. Each section also folds
  * on its own.
@@ -122,9 +122,10 @@ export default function FilterPanel({
       }}
     >
       <FilterSection
-        title="Filter By"
+        inline
+        title="Filter by"
         regionLabel="Filter options"
-        headingLabel="Filter By"
+        headingLabel="Filter by"
         collapsible
         open={open}
         onToggle={onToggleOpen}
@@ -209,8 +210,8 @@ export default function FilterPanel({
         </div>
       </FilterSection>
 
-      {/* Its own card (T-197): Salesforce use, apart from the foldable Filter By card. The Eligible only and Show opted-out boxes were taken off the screen (T-207); their state and defaults live on in lib/search/filters.ts. */}
-      <FilterSection title="Uses Salesforce" regionLabel="Prospect filters">
+      {/* Its own card (T-197): Salesforce use, apart from the foldable Filter by card. The Eligible only and Show opted-out boxes were taken off the screen (T-207); their state and defaults live on in lib/search/filters.ts. */}
+      <FilterSection inline title="Uses Salesforce" regionLabel="Prospect filters">
         <div>
           <section className={styles.section}>
             <div className={styles.sectionBody} style={{ paddingTop: 12 }}>

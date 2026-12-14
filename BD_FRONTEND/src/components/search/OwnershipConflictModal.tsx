@@ -2,11 +2,15 @@
 
 /**
  * Confirmation dialog for ownership conflicts during bulk assignment or campaign creation.
+ *
+ * Needed so nobody overwrites another rep's leads by accident: it lists the leads in conflict and
+ * asks first. Built on the shared Dialog (focus trap, Escape, focus restored to the opener), so
+ * it behaves like every other confirmation; it holds no ownership rule, the screen decides.
  */
-import { useEffect, useId, useRef } from "react";
-
 import styles from "@/components/search/search.module.css";
+import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
+import Dialog from "@/components/ui/Dialog";
 
 export type ConflictModalItem = Readonly<{
   id: string;
@@ -38,64 +42,19 @@ export default function OwnershipConflictModal({
   onSecondary?: () => void;
   onCancel: () => void;
 }>) {
-  const titleId = useId();
-  const messageId = useId();
-  const cancelButtonRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    cancelButtonRef.current?.focus();
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape" && !busy) {
-        event.preventDefault();
-        onCancel();
-      }
-    }
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [open, busy, onCancel]);
-
   if (!open) return null;
 
   return (
-    <div
-      className={styles.modalBackdrop}
-      role="presentation"
-      onClick={(event) => {
-        if (event.target === event.currentTarget && !busy) onCancel();
+    <Dialog
+      role="alertdialog"
+      title={title}
+      // Escape cancels, except while the action is running.
+      onClose={() => {
+        if (!busy) onCancel();
       }}
-    >
-      <div
-        className={styles.modalDialog}
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        aria-describedby={messageId}
-      >
-        <div className={styles.modalHeader}>
-          <span className={`${styles.badge} ${styles.badgeWarn}`}>Ownership conflict</span>
-          <h2 className={styles.modalTitle} id={titleId}>
-            {title}
-          </h2>
-        </div>
-
-        <p className={styles.modalMessage} id={messageId}>
-          {message}
-        </p>
-
-        {items.length > 0 && (
-          <ul className={styles.modalList} aria-label="Conflicting leads">
-            {items.map((item) => (
-              <li className={styles.modalListItem} key={item.id}>
-                {item.text}
-              </li>
-            ))}
-          </ul>
-        )}
-
-        <div className={styles.modalActions}>
-          <Button ref={cancelButtonRef} disabled={busy} onClick={onCancel}>
+      footer={
+        <>
+          <Button disabled={busy} onClick={onCancel}>
             {cancelLabel}
           </Button>
           {secondaryLabel && onSecondary && (
@@ -106,8 +65,20 @@ export default function OwnershipConflictModal({
           <Button variant="primary" disabled={busy} onClick={onPrimary}>
             {primaryLabel}
           </Button>
-        </div>
-      </div>
-    </div>
+        </>
+      }
+    >
+      <Badge tone="warning">Ownership conflict</Badge>
+      <p className={styles.modalMessage}>{message}</p>
+      {items.length > 0 && (
+        <ul className={styles.modalList} aria-label="Conflicting leads">
+          {items.map((item) => (
+            <li className={styles.modalListItem} key={item.id}>
+              {item.text}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Dialog>
   );
 }

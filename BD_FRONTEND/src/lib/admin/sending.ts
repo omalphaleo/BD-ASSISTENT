@@ -12,19 +12,19 @@ export const CLOCK_CHANGED_EVENT = "alphaleo:test-clock-changed";
 
 /** Readable names of the limit fields, in the order the form shows them. */
 export const LIMIT_FIELD_LABELS = {
-  mailbox_daily_cap: "Maximum emails per sending account in one day",
-  mailbox_hourly_cap: "Maximum emails per sending account in one hour",
+  mailbox_daily_cap: "Maximum emails per mailbox in one day",
+  mailbox_hourly_cap: "Maximum emails per mailbox in one hour",
   person_contact_limit: "Maximum emails to one contact in 30 days",
-  min_gap_business_days: "Minimum days between emails to the same contact",
-  company_daily_cap: "Maximum contacts emailed per company in one day",
+  min_gap_business_days: "Minimum days between emails to the same lead",
+  company_daily_cap: "Maximum leads emailed per company in one day",
   cooling_off_days: "Waiting period before a company can be in a new campaign (days)",
 } as const;
 
 /** One plain sentence under each limit field saying what it does (T-260). */
 export const LIMIT_FIELD_HINTS: Record<keyof typeof LIMIT_FIELD_LABELS, string> = {
   mailbox_daily_cap:
-    "When a sending account reaches this number, it stops sending until the next day.",
-  mailbox_hourly_cap: "Spreads sending out: no sending account sends more than this in one hour.",
+    "When a mailbox reaches this number, it stops sending until the next day.",
+  mailbox_hourly_cap: "Spreads sending out: no mailbox sends more than this in one hour.",
   person_contact_limit: "Prevents contacting the same person too often.",
   min_gap_business_days: "Counted in working days (Monday to Friday).",
   company_daily_cap: "Prevents emailing many people at the same company on one day.",
@@ -38,7 +38,7 @@ export const INT_LIMIT_FIELDS = Object.keys(LIMIT_FIELD_LABELS) as IntLimitField
 /** Readable texts of the server's limit-conflict warning codes (D-083). */
 export const WARNING_LABELS: Record<string, string> = {
   contact_limit_below_sequence_length:
-    "The per-contact limit is lower than the 3-email sequence, so some contacts will not receive every email.",
+    "The per-lead limit is lower than the 3-email sequence, so some leads will not receive every email.",
   min_gap_exceeds_follow_up_spacing:
     "The minimum days between emails is longer than the planned follow-up spacing, so follow-ups will be sent late.",
 };

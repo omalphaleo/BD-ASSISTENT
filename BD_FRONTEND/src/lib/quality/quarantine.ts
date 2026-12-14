@@ -51,7 +51,7 @@ export const EDITABLE_FIELDS: ReadonlyArray<{ name: string; label: string }> = [
 /** Shown when releasing answers 503: the row is valid but the import step is not built yet. */
 export const MESSAGE_RELEASE_UNAVAILABLE =
   "This row passes validation, but releasing it is not available yet: the step that creates " +
-  "the lead has not been built (planned task M2-B4). The row stays in quarantine and nothing " +
+  "the lead has not been built. The row stays in quarantine and nothing " +
   "was changed. Try again after that step is released.";
 
 const MESSAGE_FORBIDDEN = "Not permitted: the server did not allow this action for your account.";

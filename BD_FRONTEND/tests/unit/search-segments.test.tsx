@@ -324,6 +324,6 @@ describe("SearchScreen with segments", () => {
         body: expect.objectContaining({ filters: { industries: ["Pharma"] }, offset: 0 }),
       }),
     );
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("0 selected"));
+    await waitFor(() => expect(screen.getByRole("status")).not.toHaveTextContent("selected"));
   });
 });

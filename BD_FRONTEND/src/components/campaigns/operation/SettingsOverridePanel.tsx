@@ -34,6 +34,7 @@ import {
   type OverrideKey,
   type OverrideStatus,
 } from "@/lib/campaigns/setting-override";
+import Button from "@/components/ui/Button";
 
 /** Campaign states in which the override can still be changed (the server decides). */
 const EDITABLE = [
@@ -201,7 +202,7 @@ export default function SettingsOverridePanel({
             reason: reason.trim() || null,
           },
         }),
-      "Settings sent for Admin approval. You can keep reviewing drafts meanwhile.",
+      "Settings sent for admin approval. You can keep reviewing drafts meanwhile.",
     );
   }
 
@@ -296,17 +297,13 @@ export default function SettingsOverridePanel({
             </div>
           )}
           <div className="settings-decision-approve">
-            <button
-              className="button"
-              type="button"
+            <Button variant="primary"
               disabled={busy}
               onClick={approveAsAdmin}
             >
               {adminEditing ? "Approve with changes" : "Approve"}
-            </button>
-            <button
-              className="button button-secondary"
-              type="button"
+            </Button>
+            <Button
               disabled={busy}
               onClick={() => {
                 setAdminEditing(!adminEditing);
@@ -314,7 +311,7 @@ export default function SettingsOverridePanel({
               }}
             >
               {adminEditing ? "Cancel changes" : "Edit values"}
-            </button>
+            </Button>
           </div>
           <div className="settings-decision-reject">
             <label className="field" htmlFor="reject-note">
@@ -326,9 +323,7 @@ export default function SettingsOverridePanel({
                 onChange={(e) => setRejectNote(e.target.value)}
               />
             </label>
-            <button
-              className="button button-danger"
-              type="button"
+            <Button variant="danger"
               disabled={busy || rejectNote.trim() === ""}
               onClick={() =>
                 void run(
@@ -344,35 +339,29 @@ export default function SettingsOverridePanel({
               }
             >
               Reject
-            </button>
+            </Button>
           </div>
         </div>
       )}
 
       {canEdit && !editing && (
         <div className="row-actions">
-          <button
-            className="button button-secondary"
-            type="button"
+          <Button
             disabled={busy}
             onClick={() => setEditing(true)}
           >
             {status === null ? "Customize settings" : "Edit settings"}
-          </button>
+          </Button>
           {status === "rejected" && (
-            <button
-              className="button"
-              type="button"
+            <Button variant="primary"
               disabled={busy}
               onClick={request}
             >
               Re-request Approval
-            </button>
+            </Button>
           )}
           {status !== null && (
-            <button
-              className="button button-secondary"
-              type="button"
+            <Button
               disabled={busy}
               onClick={() =>
                 void run(
@@ -386,8 +375,8 @@ export default function SettingsOverridePanel({
                 )
               }
             >
-              Revert to Default Settings
-            </button>
+              Revert to default settings
+            </Button>
           )}
         </div>
       )}
@@ -403,21 +392,17 @@ export default function SettingsOverridePanel({
             onReasonChange={setReason}
           />
           <div className="row-actions">
-            <button
-              className="button"
-              type="button"
+            <Button variant="primary"
               disabled={busy}
               onClick={request}
             >
               Send for approval
-            </button>
-            <button
-              className="button button-secondary"
-              type="button"
+            </Button>
+            <Button
               onClick={() => setEditing(false)}
             >
               Cancel
-            </button>
+            </Button>
           </div>
         </div>
       )}

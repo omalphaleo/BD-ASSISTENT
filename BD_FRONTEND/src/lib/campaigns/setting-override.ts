@@ -17,7 +17,7 @@ export const OVERRIDE_FIELDS = [
   { key: "max_per_hour", label: "Maximum emails per hour", kind: "number" },
   {
     key: "max_people_per_company_per_day",
-    label: "Maximum contacts per company per day",
+    label: "Maximum leads per company per day",
     kind: "number",
   },
   {
@@ -42,13 +42,13 @@ export type OverrideDraft = Record<OverrideKey, string>;
 export function overrideStatusLabel(status: OverrideStatus): string {
   switch (status) {
     case "pending_approval":
-      return "Pending Admin Approval";
+      return "Pending admin approval";
     case "approved":
-      return "Custom Settings Approved";
+      return "Custom settings approved";
     case "rejected":
-      return "Override Rejected";
+      return "Override rejected";
     default:
-      return "Default Settings";
+      return "Default settings";
   }
 }
 
@@ -73,7 +73,7 @@ export function isLaunchBlockedByOverride(status: OverrideStatus): boolean {
 
 /** The banner shown instead of an enabled Start button. */
 export const OVERRIDE_BLOCK_TEXT =
-  "Waiting for Admin approval on custom campaign settings";
+  "Waiting for admin approval on custom campaign settings";
 
 /** Turns the server's values (numbers and text) into the text the inputs show. */
 export function toOverrideDraft(

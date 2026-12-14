@@ -108,7 +108,7 @@ describe("parseLimit", () => {
 
 describe("formatting", () => {
   it("formats timestamps in IST and shows a dash for missing or invalid ones", () => {
-    expect(formatDateTime("2026-11-29T14:02:55Z")).toBe("2026-11-29 19:32 IST");
+    expect(formatDateTime("2026-11-29T14:02:55Z")).toBe("29 Nov 2026, 7:32 PM IST");
     expect(formatDateTime(null)).toBe("—");
     expect(formatDateTime("not a date")).toBe("—");
   });

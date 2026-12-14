@@ -24,6 +24,7 @@ import {
   formatBytes,
   limitsText,
 } from "@/lib/campaigns/attachments";
+import Button from "@/components/ui/Button";
 
 type Notice = Readonly<{ kind: "success" | "error"; text: string }>;
 
@@ -162,14 +163,12 @@ export default function AttachmentsPanel({
                 if (file) void upload(file);
               }}
             />
-            <button
-              className="button"
-              type="button"
+            <Button variant="primary"
               disabled={busy || full}
               onClick={() => input.current?.click()}
             >
               Upload file
-            </button>
+            </Button>
           </>
         )}
       </div>
@@ -196,18 +195,16 @@ export default function AttachmentsPanel({
               <span className="badge" title="No virus scan has run yet">
                 Not scanned
               </span>
-              <button className="button button-secondary" type="button" onClick={() => void download(item)}>
+              <Button onClick={() => void download(item)}>
                 Download
-              </button>
+              </Button>
               {editable && (
-                <button
-                  className="button button-secondary"
-                  type="button"
+                <Button
                   disabled={busy}
                   onClick={() => void remove(item)}
                 >
                   Remove
-                </button>
+                </Button>
               )}
             </li>
           ))}

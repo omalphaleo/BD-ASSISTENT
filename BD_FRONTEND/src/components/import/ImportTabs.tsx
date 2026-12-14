@@ -6,9 +6,9 @@
  * Needed so the three review screens sit inside Import instead of the main menu. The count
  * badges come from the existing list endpoints (one row requested, only `total` read); a failed
  * count call just hides that badge. Tabs are filtered by role for convenience only; the server
- * enforces access.
+ * enforces access. Drawn by the shared Tabs component (T-262); the count badges stay on every tab
+ * that has one.
  */
-import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import "@/lib/api-client";
@@ -17,6 +17,7 @@ import {
   listQuarantineQuarantineGet,
   listUnassignedPeopleUnassignedGet,
 } from "@/lib/api/sdk.gen";
+import Tabs from "@/components/ui/Tabs";
 import { useCurrentUser } from "@/lib/auth-context";
 import { QUARANTINE_CHANGED_EVENT } from "@/lib/quality/quarantine";
 import { tabsForRole, type ImportTabId } from "@/lib/import/tabs";
@@ -72,23 +73,21 @@ export default function ImportTabs({ active }: Readonly<{ active: ImportTabId }>
   }, [role, refreshKey]);
 
   return (
-    <nav className="tabs" aria-label="Import sections">
-      {tabs.map((tab) => (
-        <Link
-          key={tab.id}
-          href={tab.path}
-          className="tab"
-          aria-current={tab.id === active ? "page" : undefined}
-        >
-          {tab.label}
-          {counts[tab.id] !== undefined && (
-            <span className="tab-count">
+    <Tabs
+      label="Import sections"
+      activeId={active}
+      tabs={tabs.map((tab) => ({
+        id: tab.id,
+        label: tab.label,
+        href: tab.path,
+        badge:
+          counts[tab.id] !== undefined ? (
+            <>
               {counts[tab.id]}
               <span className="visually-hidden"> open</span>
-            </span>
-          )}
-        </Link>
-      ))}
-    </nav>
+            </>
+          ) : undefined,
+      }))}
+    />
   );
 }

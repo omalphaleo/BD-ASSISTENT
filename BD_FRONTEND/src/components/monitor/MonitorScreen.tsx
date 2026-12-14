@@ -17,6 +17,7 @@ import MonitorHeader from "@/components/monitor/MonitorHeader";
 import ProgressSummary from "@/components/monitor/ProgressSummary";
 import QueueTable from "@/components/monitor/QueueTable";
 import { useMonitor } from "@/lib/monitor/use-monitor";
+import Skeleton from "@/components/ui/Skeleton";
 
 export default function MonitorScreen({
   campaignId,
@@ -25,7 +26,7 @@ export default function MonitorScreen({
   const [openMessageId, setOpenMessageId] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
 
-  if (state.loading) return <p aria-live="polite">Loading…</p>;
+  if (state.loading) return <Skeleton label="Loading…" lines={6} />;
   if (!state.monitor) {
     return (
       <p className="notice notice-error" role="alert">

@@ -46,8 +46,8 @@
   overflow-y: auto;
   padding: 14px 16px;
   white-space: pre-line;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: var(--bg-muted);
+  border: 1px solid var(--border-subtle);
   border-radius: 8px;
 }
 

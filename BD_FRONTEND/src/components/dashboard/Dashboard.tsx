@@ -1,107 +1,128 @@
 "use client";
 
 /**
- * The dashboard: the simple activity page of D-102 (task M5-A10).
+ * The dashboard: the simple activity page of D-102 (task M5-A10), on the shared components.
  *
  * Needed so a rep starts the day on their own figures and a manager or admin sees team totals.
- * The server decides the scope and counts every figure; this screen only shows what it returns
- * (tiles that lead to detail screens, and replies by category). On desktop, the title and tiles
- * stay visible while the reply table scrolls within the fixed app window. There is no automatic
- * refresh: the Refresh button reloads. Replies stay at zero until reply handling arrives (M6).
+ * The server decides the scope and counts every figure; this screen only shows what it returns:
+ * five stat cards that each link to their detail screen, and replies by category. Refresh reloads
+ * (no polling) and keeps the old figures visible meanwhile. A failed load shows an error with Retry,
+ * never zeros. The test-mode banner reads the real sending setting (unknown = nothing shown).
  */
-import Link from "next/link";
-
+import Badge from "@/components/ui/Badge";
+import Button from "@/components/ui/Button";
+import DataTable from "@/components/ui/DataTable";
+import EmptyState from "@/components/ui/EmptyState";
+import ErrorState from "@/components/ui/ErrorState";
+import PageContainer from "@/components/ui/PageContainer";
+import PageHeader from "@/components/ui/PageHeader";
+import Skeleton from "@/components/ui/Skeleton";
+import StatCard from "@/components/ui/StatCard";
+import TestModeBanner from "@/components/ui/TestModeBanner";
+import { getDashboardNotificationsDashboardGet } from "@/lib/dashboard/api";
 import {
   buildTiles,
-  dashboardTitle,
+  dashboardSubtitle,
   replyLabel,
   totalReplies,
 } from "@/lib/dashboard/dashboard";
 import { useDashboardLoaded } from "@/lib/dashboard/use-dashboard";
-import { getDashboardNotificationsDashboardGet } from "@/lib/dashboard/api";
 import { formatWhen } from "@/lib/outbox/outbox";
+import { useRealSendingEnabled } from "@/lib/use-sending-mode";
 
-/** Loads figures and renders a fixed-window dashboard with scrollable replies on desktop. */
+const REPLY_COLUMNS = [
+  { key: "category", header: "Category", cell: (r: { category: string }) => replyLabel(r.category) },
+  {
+    key: "count",
+    header: "Replies",
+    align: "right" as const,
+    cell: (r: { count: number }) => r.count.toLocaleString("en-US"),
+  },
+];
+
+/** Loads the figures and renders the header, the cards and the replies section. */
 export default function Dashboard() {
-  const { data, error, loading, reload } = useDashboardLoaded("dashboard", () =>
+  const { data, error, loading, refreshing, reload } = useDashboardLoaded("dashboard", () =>
     getDashboardNotificationsDashboardGet(),
   );
+  const realSending = useRealSendingEnabled();
+  const banner = <TestModeBanner testMode={realSending === null ? null : !realSending} />;
 
   if (loading) {
     return (
-      <section className="fit-page">
-        <p aria-busy="true">Loading the dashboard…</p>
-      </section>
+      <PageContainer>
+        <PageHeader title="Dashboard" />
+        {banner}
+        <div className="dash-grid" aria-busy="true">
+          {[0, 1, 2, 3, 4].map((index) => (
+            <Skeleton key={index} lines={3} label={index === 0 ? "Loading the dashboard…" : ""} />
+          ))}
+        </div>
+        <h2>Replies by category</h2>
+        <Skeleton lines={4} label="Loading replies…" />
+      </PageContainer>
     );
   }
   if (error || !data) {
     return (
-      <section className="fit-page">
-        <h1>Dashboard</h1>
-        <p className="notice notice-error" role="alert">
-          {error}
-        </p>
-        <button type="button" className="button button-secondary" onClick={reload}>
-          Try again
-        </button>
-      </section>
+      <PageContainer>
+        <PageHeader title="Dashboard" />
+        {banner}
+        <ErrorState title="Couldn't load dashboard data" message={error ?? undefined} onRetry={reload} />
+      </PageContainer>
     );
   }
 
   return (
-    <section className="fit-page">
-      <div className="section-head">
-        <h1>{dashboardTitle(data.scope)}</h1>
-        <button type="button" className="button button-secondary" onClick={reload}>
-          Refresh
-        </button>
-      </div>
-      <p>
-        {data.scope === "team"
-          ? "Totals across every campaign."
-          : "Figures for your own campaigns."}{" "}
-        As of {formatWhen(data.as_of)}.
-      </p>
+    <PageContainer>
+      <PageHeader
+        title="Dashboard"
+        description={dashboardSubtitle(data.scope)}
+        actions={
+          <>
+            <span className="dash-updated">Updated {formatWhen(data.as_of)}</span>
+            <Button variant="secondary" loading={refreshing} disabled={refreshing} onClick={reload}>
+              Refresh
+            </Button>
+          </>
+        }
+      />
+      {banner}
 
-      <ul className="dash-grid">
+      <div className="dash-grid">
         {buildTiles(data).map((tile) => (
-          <li
+          <StatCard
             key={tile.key}
-            className={tile.attention ? "dash-tile dash-tile-attention" : "dash-tile"}
-          >
-            <span className="dash-value">{tile.value.toLocaleString()}</span>
-            <span className="dash-label">
-              {tile.href ? <Link href={tile.href}>{tile.label}</Link> : tile.label}
-            </span>
-            <span className="dash-hint">{tile.hint}</span>
-          </li>
+            label={tile.label}
+            value={tile.value}
+            hint={tile.hint}
+            href={tile.href}
+            badge={
+              tile.badge && (
+                <Badge tone="warning">
+                  {tile.badgeIcon && <span aria-hidden="true" className="badge-icon">⚠</span>}
+                  {tile.badge}
+                </Badge>
+              )
+            }
+          />
         ))}
-      </ul>
+      </div>
 
       <h2>Replies by category</h2>
-      {totalReplies(data) === 0 && (
-        <p className="notice notice-info">
-          No replies yet. Replies appear here once reply handling is switched on (milestone 6).
-        </p>
+      {totalReplies(data) === 0 ? (
+        <EmptyState
+          title="No replies yet"
+          description="Replies appear here when reply tracking is on."
+        />
+      ) : (
+        <DataTable
+          caption="Replies by category"
+          columns={REPLY_COLUMNS}
+          rows={data.replies}
+          rowId={(r) => r.category}
+        />
       )}
-      <div className="fit-scroll">
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th>Category</th>
-              <th>Replies</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.replies.map((item) => (
-              <tr key={item.category}>
-                <td>{replyLabel(item.category)}</td>
-                <td>{item.count.toLocaleString()}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
+    </PageContainer>
   );
 }

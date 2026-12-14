@@ -14,6 +14,7 @@ import { useId, useState, type KeyboardEvent } from "react";
 
 import styles from "@/components/search/search.module.css";
 import FilterSection from "@/components/ui/FilterSection";
+import Button from "@/components/ui/Button";
 import SearchField from "@/components/ui/SearchField";
 import type { FilterSet } from "@/lib/search/filters";
 import {
@@ -64,7 +65,7 @@ export default function NlSearchBox({ onInterpreted }: Props) {
   }
 
   return (
-    <FilterSection title="Search by sentence" regionLabel="Search by sentence">
+    <FilterSection inline title="Search by sentence" regionLabel="Search by sentence">
       <div className={styles.cardBody}>
         <form
           className={styles.stack}
@@ -80,6 +81,19 @@ export default function NlSearchBox({ onInterpreted }: Props) {
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
           />
+          {/* The button does what Enter does; it is disabled, with the reason shown, while the box is empty. */}
+          <Button
+            variant="primary"
+            disabled={!isInterpretable(query) || busy}
+            disabledReason={busy ? "Searching…" : "Type a sentence to search"}
+            loading={busy}
+            onClick={() => void interpret()}
+          >
+            Search
+          </Button>
+          {!isInterpretable(query) && (
+            <p className={styles.hint}>Type a sentence, then press Search or Enter.</p>
+          )}
           <span id={hintId} className="visually-hidden">
             Press Enter to interpret.
           </span>

@@ -48,12 +48,12 @@ describe("override helpers", () => {
   });
 
   it("labels each status", () => {
-    expect(overrideStatusLabel(null)).toBe("Default Settings");
+    expect(overrideStatusLabel(null)).toBe("Default settings");
     expect(overrideStatusLabel("pending_approval")).toBe(
-      "Pending Admin Approval",
+      "Pending admin approval",
     );
-    expect(overrideStatusLabel("approved")).toBe("Custom Settings Approved");
-    expect(overrideStatusLabel("rejected")).toBe("Override Rejected");
+    expect(overrideStatusLabel("approved")).toBe("Custom settings approved");
+    expect(overrideStatusLabel("rejected")).toBe("Override rejected");
   });
 
   it("converts typed text to a request and flags a non-number", () => {

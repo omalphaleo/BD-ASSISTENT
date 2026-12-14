@@ -16,6 +16,8 @@ type Props = Readonly<
     /** Inline validation message; marks the field invalid. */
     error?: string | null;
     id?: string;
+    /** Class for the outer wrapper (label + input), for page-specific sizing. */
+    wrapperClassName?: string;
   }
 >;
 
@@ -26,6 +28,7 @@ export default function TextField({
   error,
   id,
   className,
+  wrapperClassName,
   "aria-describedby": describedBy,
   ...rest
 }: Props) {
@@ -34,7 +37,7 @@ export default function TextField({
   const noteId = `${inputId}-note`;
   const note = error ?? helperText;
   return (
-    <div className={styles.field}>
+    <div className={`${styles.field} ${wrapperClassName ?? ""}`.trim()}>
       <label className={styles.label} htmlFor={inputId}>
         {label}
       </label>

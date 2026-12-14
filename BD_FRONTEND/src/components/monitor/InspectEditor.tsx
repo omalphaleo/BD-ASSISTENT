@@ -32,6 +32,8 @@ import {
 } from "@/lib/monitor/api";
 import { describeMonitorFailure, stepBadge } from "@/lib/monitor/monitor";
 import { formatWhen } from "@/lib/outbox/outbox";
+import Button from "@/components/ui/Button";
+import Tabs from "@/components/ui/Tabs";
 
 const STEP_TITLES: Record<number, string> = {
   1: "First email",
@@ -232,23 +234,19 @@ export default function InspectEditor({
           {view &&
             (view.can_remove || view.remove_block_reason) &&
             !confirmingRemove && (
-              <button
-                className="button button-danger"
-                type="button"
+              <Button variant="danger"
                 disabled={!view.can_remove}
                 title={view.remove_block_reason ?? undefined}
                 onClick={() => setConfirmingRemove(true)}
               >
                 Remove lead
-              </button>
+              </Button>
             )}
-          <button
-            className="button button-secondary"
-            type="button"
+          <Button
             onClick={onClose}
           >
             Close
-          </button>
+          </Button>
         </div>
       </div>
       {error && (
@@ -274,49 +272,47 @@ export default function InspectEditor({
             recorded in the activity log.
           </p>
           <div className="row-actions">
-            <button
-              className="button button-danger"
-              type="button"
+            <Button variant="danger"
               disabled={removing}
               onClick={() => void removeLead()}
             >
               Yes, remove lead
-            </button>
-            <button
-              className="button button-secondary"
-              type="button"
+            </Button>
+            <Button
               disabled={removing}
               onClick={() => setConfirmingRemove(false)}
             >
               Keep lead
-            </button>
+            </Button>
           </div>
         </div>
       )}
       {view && (
         <>
-          <div className="tabs" role="tablist" aria-label="Email steps">
-            {view.steps.map((step) => {
+          <Tabs
+            variant="tablist"
+            label="Email steps"
+            activeId={activeStep === null ? null : String(activeStep)}
+            tabs={view.steps.map((step) => {
               const badge = stepBadge(
                 step.status,
                 step.email.validation_status,
               );
-              return (
-                <button
-                  key={step.step}
-                  type="button"
-                  role="tab"
-                  className="tab"
-                  aria-selected={step.step === activeStep}
-                  aria-current={step.step === activeStep ? "page" : undefined}
-                  onClick={() => setActiveStep(step.step)}
-                >
-                  {STEP_TITLES[step.step] ?? `Email ${step.step}`}{" "}
-                  <span className={badge.className}>{badge.label}</span>
-                </button>
-              );
+              return {
+                id: String(step.step),
+                label: (
+                  <>
+                    {STEP_TITLES[step.step] ?? `Email ${step.step}`}{" "}
+                    <span className={badge.className}>{badge.label}</span>
+                  </>
+                ),
+              };
             })}
-          </div>
+            onSelect={(id) => {
+              const step = view.steps.find((candidate) => String(candidate.step) === id);
+              if (step) setActiveStep(step.step);
+            }}
+          />
           {current && (
             <EmailCard
               key={current.step}

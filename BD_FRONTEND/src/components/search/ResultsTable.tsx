@@ -1,17 +1,24 @@
 "use client";
 
 /**
- * The results table of the Leads search screen (task M3-A3).
+ * The results table of the Leads search screen (task M3-A3, rebuilt on the shared DataTable in T-207).
  *
  * Needed so BD can scan leads, read owner and Assigned-view contact status, sort them, tick the
  * ones they want and open a lead. Each name links to /leads/{personId} by path only (the lead
  * page belongs to the other workstream, m3.md section 18). Every value is rendered as React text,
- * never as HTML. The table scrolls sideways inside its card on narrow screens.
+ * never as HTML. The header sticks, the checkbox and Name columns stay pinned while the table
+ * scrolls sideways, and cut-off text shows its full value in a tooltip. Rows take the shared status
+ * tints (amber for cooling off, green for a running campaign); the toolbar's info icon says what they mean.
+ * Paging is done by the shared DataTable pager, fed by the screen.
  */
 import Link from "next/link";
-import { useEffect, useRef, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import BadgeList from "@/components/search/BadgeList";
+import Badge from "@/components/ui/Badge";
+import DataTable, { type Column, type Pagination } from "@/components/ui/DataTable";
+import TruncatedText from "@/components/ui/TruncatedText";
+import { toneRowClass } from "@/lib/status";
 import styles from "@/components/search/search.module.css";
 import type {
   AssignedSearchRow,
@@ -23,7 +30,6 @@ import {
   EMPTY_CELL,
   REASONS_WITHOUT_BADGE,
   REASON_LABELS,
-  SORTABLE_COLUMNS,
   displayLocation,
   displayName,
   formatDate,
@@ -34,14 +40,20 @@ import type { LeadStatus } from "@/lib/search/filters";
 import { isPageSelected, isSelected, type Selection } from "@/lib/search/selection";
 import { isOwnedByAnotherRep, type UserIdentity } from "@/lib/search/ownership";
 
-/** Columns in the header: checkbox, name, title, company, location, email, owner, last contacted, status. */
-const COLUMN_COUNT = 10;
+type Row = SearchRow | AssignedSearchRow;
 
-/** Row highlight: cooling period (amber) wins over an active campaign (teal) when both apply. */
+/**
+ * Row tint, from the shared status tones: cooling off is warning (amber) and wins over an active
+ * campaign (success, green) when both apply. A ticked row also gets the selected shade.
+ */
 function rowClass(row: SearchRow, selected: boolean): string | undefined {
   const classes = [
     selected ? styles.rowSelected : "",
-    row.in_cooling_period ? styles.rowCooling : row.active_campaign_name ? styles.rowActiveCampaign : "",
+    row.in_cooling_period
+      ? toneRowClass("warning")
+      : row.active_campaign_name
+        ? toneRowClass("success")
+        : "",
   ].filter(Boolean);
   return classes.length > 0 ? classes.join(" ") : undefined;
 }
@@ -54,8 +66,8 @@ function rowClass(row: SearchRow, selected: boolean): string | undefined {
 function sequenceProgressLabel(row: SearchRow): string {
   const sent = row.active_campaign_steps_sent ?? 0;
   const total = row.active_campaign_steps_total ?? 0;
-  if (total > 0 && sent >= total) return "Sequence complete";
-  if (row.active_campaign_sequence_finished) return "Sequence ended early";
+  if (total > 0 && sent >= total) return "Email sequence complete";
+  if (row.active_campaign_sequence_finished) return "Email sequence ended early";
   if (sent === 0) return NOT_STARTED_LABEL;
   if (sent === 1) return "First email sent";
   return `Follow-up ${sent - 1} of ${total - 1} sent`;
@@ -69,7 +81,7 @@ function sequenceIsOver(row: SearchRow): boolean {
 }
 
 /**
- * The "Active Campaign" cell: campaign badge, cooling-period badge, both, or a dash. With the
+ * The "Active campaign" cell: campaign badge, cooling-period badge, both, or a dash. With the
  * "Running campaign" status chosen it names the Running campaign instead (a link); a lead whose
  * Running campaign the viewer may not see shows no name (T-238).
  */
@@ -82,12 +94,15 @@ function ActiveCampaignCell({
       return <span className={styles.dim}>-</span>;
     }
     return (
-      <Link
-        className={`${styles.badge} ${styles.badgeCampaign}`}
-        href={`/campaigns/${row.running_campaign_id}`}
-      >
-        {row.running_campaign_name}
-      </Link>
+      <div className={styles.campaignCell}>
+        <Link
+          className={`${styles.badge} ${styles.badgeCampaign}`}
+          href={`/campaigns/${row.running_campaign_id}`}
+          title={row.running_campaign_name}
+        >
+          {row.running_campaign_name}
+        </Link>
+      </div>
     );
   }
   if (!row.active_campaign_name && !row.in_cooling_period) {
@@ -106,7 +121,7 @@ function ActiveCampaignCell({
           title={
             row.active_campaign_target_date
               ? `Campaign ends ${row.active_campaign_target_date}`
-              : undefined
+              : `${row.active_campaign_name} · ${sequenceProgressLabel(row)}` // full text when the chip is cut short
           }
         >
           {row.active_campaign_name} · {sequenceProgressLabel(row)}
@@ -115,7 +130,11 @@ function ActiveCampaignCell({
       {showCooling && (
         <span
           className={`${styles.badge} ${styles.badgeCooling}`}
-          title={row.cooling_until ? `Cooling until ${formatDate(row.cooling_until)}` : undefined}
+          title={
+            row.cooling_until
+              ? `Cooling until ${formatDate(row.cooling_until)}`
+              : "Cooling period" // full text when the chip is cut short
+          }
         >
           Cooling period{row.cooling_until ? ` · until ${formatDate(row.cooling_until)}` : ""}
         </span>
@@ -124,7 +143,19 @@ function ActiveCampaignCell({
   );
 }
 
-const COLUMN_LABEL =new Map(SORTABLE_COLUMNS.map((column) => [column.field, column.label]));
+/** Pixel widths of the columns; Email and Company are the widest so addresses and names fit. */
+const WIDTHS = {
+  check: "44px",
+  name: "200px",
+  title: "200px",
+  company: "250px",
+  location: "170px",
+  email: "300px",
+  owner: "150px",
+  lastContacted: "130px",
+  status: "220px",
+  campaign: "250px",
+} as const;
 
 /** Renders the header and one row per lead, including Done/Pending in the Assigned view. */
 export default function ResultsTable({
@@ -139,12 +170,13 @@ export default function ResultsTable({
   currentUser,
   showOtherOwnerCue = false,
   leadStatus = null,
+  pagination,
 }: Readonly<{
-  /** The chosen "Lead status" filter; "running_campaign" makes the Active Campaign column name it. */
+  /** The chosen "Lead status" filter; "running_campaign" makes the Active campaign column name it. */
   leadStatus?: LeadStatus | null;
-  /** Content of the single row shown when `rows` is empty (the "no leads" message). */
+  /** Content shown instead of the rows when `rows` is empty (the "no leads" message). */
   empty?: ReactNode;
-  rows: readonly (SearchRow | AssignedSearchRow)[];
+  rows: readonly Row[];
   selection: Selection;
   sort: SortField;
   direction: SortDirection;
@@ -153,154 +185,128 @@ export default function ResultsTable({
   onSort: (field: SortField) => void;
   currentUser?: UserIdentity;
   showOtherOwnerCue?: boolean;
+  /** Count line, pager and page size, all drawn by the shared DataTable. */
+  pagination?: Pagination;
 }>) {
-  // The table scrolls inside its own window (T-207); a new page, filter or sort starts at the top.
-  const scrollRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const box = scrollRef.current;
-    if (box) {
-      box.scrollTop = 0;
-      box.scrollLeft = 0;
-    }
-  }, [rows]);
   const allMatching = selection.kind === "all";
   const pageIds = rows.map((row) => row.person_id);
 
-  function sortableHeader(field: SortField) {
-    const active = sort === field;
-    const label = COLUMN_LABEL.get(field) ?? field;
-    return (
-      <th
-        scope="col"
-        aria-sort={active ? (direction === "asc" ? "ascending" : "descending") : "none"}
-      >
-        <button
-          type="button"
-          className={`${styles.sortButton} ${active ? styles.sortActive : ""}`}
-          onClick={() => onSort(field)}
-        >
-          {label}
-          {active ? (
-            direction === "asc" ? " ▲" : " ▼"
-          ) : (
-            <span className={styles.sortIdle} aria-hidden="true">
-              {" "}
-              ↕
-            </span>
-          )}
-        </button>
-      </th>
-    );
-  }
+  /** A text column that is cut with an ellipsis and shows its full value in a tooltip. */
+  const textColumn = (
+    key: string,
+    header: string,
+    width: string,
+    text: (row: Row) => string,
+    sortable = false,
+  ): Column<Row> => ({ key, header, width, sortable, truncateText: text, cell: (row) => text(row) });
+
+  const columns: Column<Row>[] = [
+    {
+      key: "select",
+      header: "Select",
+      width: WIDTHS.check,
+      stickyLeft: true,
+      headerContent: (
+        <input
+          type="checkbox"
+          aria-label="Select all leads on this page"
+          checked={isPageSelected(selection, pageIds)}
+          disabled={allMatching}
+          onChange={onTogglePage}
+        />
+      ),
+      cell: (row) => (
+        <input
+          type="checkbox"
+          aria-label={`Select ${displayName(row)}`}
+          checked={isSelected(selection, row.person_id)}
+          disabled={allMatching}
+          onChange={() => onToggleRow(row.person_id)}
+        />
+      ),
+    },
+    {
+      key: "name",
+      header: "Name",
+      width: WIDTHS.name,
+      stickyLeft: true,
+      sortable: true,
+      cell: (row) => (
+        <TruncatedText text={displayName(row)} href={`/leads/${row.person_id}`} className={styles.link} />
+      ),
+    },
+    textColumn("title", "Title", WIDTHS.title, (row) => row.title ?? EMPTY_CELL, true),
+    textColumn("company", "Company", WIDTHS.company, (row) => row.company?.name ?? EMPTY_CELL, true),
+    textColumn("location", "Location", WIDTHS.location, (row) => displayLocation(row)),
+    textColumn("email", "Email", WIDTHS.email, (row) => row.primary_email?.address ?? EMPTY_CELL),
+    {
+      key: "owner",
+      header: "Owner",
+      width: WIDTHS.owner,
+      cell: (row) => {
+        // The API gives the owner's name only; an unowned lead says "Unassigned".
+        if (!row.owner) return <span className={styles.dim}>Unassigned</span>;
+        const name = <TruncatedText text={row.owner.name} />;
+        return showOtherOwnerCue && currentUser && isOwnedByAnotherRep(row.owner, currentUser) ? (
+          <span className={styles.ownerOtherBadge} title="Assigned to another rep">
+            {name}
+          </span>
+        ) : (
+          name
+        );
+      },
+    },
+    {
+      key: "last_contacted_at",
+      header: "Last contacted",
+      width: WIDTHS.lastContacted,
+      sortable: true,
+      cell: (row) => <span className={row.last_contacted_at ? undefined : styles.dim}>{formatDate(row.last_contacted_at)}</span>,
+    },
+    {
+      key: "status",
+      header: "Status",
+      width: WIDTHS.status,
+      cell: (row) => (
+        <div className={styles.statusCell} title={ineligibleTooltip(row) || undefined}>
+          {"done" in row && <Badge tone={row.done ? "success" : "warning"}>{row.done ? "Done" : "Pending"}</Badge>}
+          <BadgeList
+            badges={row.badges}
+            flags={row.flags}
+            coolingUntil={row.cooling_until ? formatDate(row.cooling_until) : undefined}
+          />
+          {/* Reasons with no badge of their own, so every Not eligible lead says why. */}
+          {(row.ineligible_reasons ?? [])
+            .filter((reason) => REASONS_WITHOUT_BADGE.includes(reason))
+            .map((reason) => (
+              <Badge tone="warning" key={reason}>
+                {REASON_LABELS[reason]}
+              </Badge>
+            ))}
+        </div>
+      ),
+    },
+    {
+      key: "campaign",
+      header: "Active campaign",
+      width: WIDTHS.campaign,
+      cell: (row) => <ActiveCampaignCell row={row} showRunning={leadStatus === "running_campaign"} />,
+    },
+  ];
 
   return (
-    <div className={styles.tableWrap} ref={scrollRef}>
-      <table className={styles.table}>
-        <caption className="visually-hidden">Leads matching the filters</caption>
-        <thead>
-          <tr>
-            <th scope="col" className={styles.checkCell}>
-              <input
-                type="checkbox"
-                aria-label="Select all leads on this page"
-                checked={isPageSelected(selection, pageIds)}
-                disabled={allMatching}
-                onChange={onTogglePage}
-              />
-            </th>
-            {sortableHeader("name")}
-            {sortableHeader("title")}
-            {sortableHeader("company")}
-            <th scope="col">Location</th>
-            <th scope="col">Email</th>
-            <th scope="col">Owner</th>
-            {sortableHeader("last_contacted_at")}
-            <th scope="col">Status</th>
-            <th scope="col">Active Campaign</th>
-          </tr>
-        </thead>
-        <tbody>
-          {/* No rows: keep the header above and show the message in one full-width cell, so the
-              card looks the same as when it has leads (T-270). */}
-          {rows.length === 0 && (
-            <tr className={styles.emptyRow}>
-              <td colSpan={COLUMN_COUNT}>{empty}</td>
-            </tr>
-          )}
-          {rows.map((row) => {
-            const name = displayName(row);
-            return (
-              <tr key={row.person_id} className={rowClass(row, isSelected(selection, row.person_id))}>
-                <td className={styles.checkCell}>
-                  <input
-                    type="checkbox"
-                    aria-label={`Select ${name}`}
-                    checked={isSelected(selection, row.person_id)}
-                    disabled={allMatching}
-                    onChange={() => onToggleRow(row.person_id)}
-                  />
-                </td>
-                <td>
-                  <Link className={styles.link} href={`/leads/${row.person_id}`}>
-                    {name}
-                  </Link>
-                </td>
-                <td className={styles.clip} title={row.title ?? undefined}>
-                  {row.title ?? EMPTY_CELL}
-                </td>
-                <td className={styles.clip} title={row.company?.name ?? undefined}>
-                  {row.company?.name ?? EMPTY_CELL}
-                </td>
-                <td className={styles.clip} title={displayLocation(row)}>
-                  {displayLocation(row)}
-                </td>
-                <td className={styles.clipEmail} title={row.primary_email?.address ?? undefined}>
-                  {row.primary_email?.address ?? EMPTY_CELL}
-                </td>
-                <td className={row.owner ? undefined : styles.dim}>
-                  {row.owner ? (
-                    showOtherOwnerCue && currentUser && isOwnedByAnotherRep(row.owner, currentUser) ? (
-                      <span
-                        className={styles.ownerOtherBadge}
-                        title="Assigned to another rep"
-                      >
-                        {row.owner.name}
-                      </span>
-                    ) : (
-                      row.owner.name
-                    )
-                  ) : (
-                    "Unassigned"
-                  )}
-                </td>
-                <td className={row.last_contacted_at ? undefined : styles.dim}>
-                  {formatDate(row.last_contacted_at)}
-                </td>
-                <td title={ineligibleTooltip(row) || undefined}>
-                  <span>{row.owner ? `Assigned to ${row.owner.name}` : "Unassigned"}</span>
-                  {"done" in row && (
-                    <span className={row.done ? "badge badge-ok" : "badge badge-warn"}>
-                      {row.done ? "Done" : "Pending"}
-                    </span>
-                  )}
-                  <BadgeList badges={row.badges} flags={row.flags} />
-                  {/* Reasons with no badge of their own, so every Not eligible lead says why. */}
-                  {(row.ineligible_reasons ?? [])
-                    .filter((reason) => REASONS_WITHOUT_BADGE.includes(reason))
-                    .map((reason) => (
-                      <span className={`${styles.badge} ${styles.badgeWarn}`} key={reason}>
-                        {REASON_LABELS[reason]}
-                      </span>
-                    ))}
-                </td>
-                <td>
-                  <ActiveCampaignCell row={row} showRunning={leadStatus === "running_campaign"} />
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
+      <DataTable
+        caption="Leads matching the filters"
+        columns={columns}
+        rows={rows}
+        rowId={(row) => row.person_id}
+        rowClassName={(row) => rowClass(row, isSelected(selection, row.person_id))}
+        sort={{ key: sort, direction }}
+        onSortChange={(key) => onSort(key as SortField)}
+        noun={["lead", "leads"]}
+        hideCount
+        pagination={pagination}
+        empty={empty}
+      />
   );
 }

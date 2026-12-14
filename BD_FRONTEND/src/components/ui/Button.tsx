@@ -1,5 +1,5 @@
 /**
- * The shared Button (and its link look-alike) with primary, secondary, tertiary and danger variants.
+ * The shared Button (and its link look-alike) with primary, secondary, tertiary, warning and danger variants.
  *
  * Needed so every page uses one button hierarchy, height scale (sm 32px / md 40px) and radius
  * instead of per-page classes. Pages import it; the styles live in ui.module.css.
@@ -8,7 +8,8 @@ import type { ComponentProps, ReactNode } from "react";
 
 import styles from "@/components/ui/ui.module.css";
 
-export type ButtonVariant = "primary" | "secondary" | "tertiary" | "danger";
+/** "warning" is for actions that need care but can be undone; "danger" is for destructive ones. */
+export type ButtonVariant = "primary" | "secondary" | "tertiary" | "warning" | "danger";
 export type ControlSize = "sm" | "md";
 
 /** Class names for a button look; also used by links that must look like a button. */

@@ -201,7 +201,7 @@ describe("CampaignWizard", () => {
       body: { name: "Q1 push", segment_id: "s1", target_completion_date: "2999-01-15" },
     });
     expect(screen.getByText("Opted out")).toBeInTheDocument();
-    expect(screen.getByText("Cooling off after a recent contact")).toBeInTheDocument();
+    expect(screen.getByText("Cooling off")).toBeInTheDocument();
     expect(screen.getByText(/Your own mailbox/)).toBeInTheDocument();
     expect(screen.getByText(/after 3 calendar days, follow-up 2 after 7 calendar days/)).toBeInTheDocument();
     expect(screen.getByText(/planned: the completion estimate arrives with sending/)).toBeInTheDocument();
@@ -335,7 +335,7 @@ describe("CampaignWizard", () => {
     mocks.segments.mockResolvedValue({ data: { items: [] } });
     const { unmount } = render(<CampaignWizard />);
     expect(await screen.findByText(/no saved segments yet/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Open Leads" })).toHaveAttribute("href", "/leads");
+    expect(screen.getByRole("link", { name: "Open leads" })).toHaveAttribute("href", "/leads");
     unmount();
 
     mocks.segments.mockResolvedValue({

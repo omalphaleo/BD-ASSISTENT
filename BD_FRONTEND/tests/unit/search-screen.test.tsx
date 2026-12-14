@@ -8,7 +8,7 @@
  * campaign handoff and manager/admin bulk assignment. The generated API client is faked, so no
  * request is sent, and every lead below is synthetic.
  */
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -102,7 +102,7 @@ const OPTIONS = {
 
 /** The seven checkbox sections start folded: opens them, then (optionally) the named section. */
 async function openFilters(section?: RegExp) {
-  const toggle = screen.getByRole("button", { name: "Filter By" });
+  const toggle = screen.getByRole("button", { name: "Filter by" });
   if (toggle.getAttribute("aria-expanded") !== "true") await userEvent.click(toggle);
   if (section) await userEvent.click(await screen.findByRole("button", { name: section }));
 }
@@ -131,11 +131,13 @@ describe("SearchScreen", () => {
     expect(screen.getByText("Opted out")).toBeInTheDocument();
     // Flag badges are only in the results table (the panel has no flag controls any more).
     expect(within(screen.getByRole("table")).getByText("Qualified")).toBeInTheDocument();
-    expect(within(screen.getByRole("table")).getAllByText("Unassigned", { exact: true })).toHaveLength(2);
+    // Phase "Leads page" (T-207): Unassigned shows once, in the Owner column; the Status column no
+    // longer repeats it, so a lead with no badges there has no stray text or dash.
+    expect(within(screen.getByRole("table")).getAllByText("Unassigned", { exact: true })).toHaveLength(1);
   });
 
-  it("shows assigned-to status text and keeps badges in the Status column", async () => {
-    // An owned lead keeps its owner label and engagement badges alongside the new status text.
+  it("shows the owner's name in the Owner column and only badges in the Status column", async () => {
+    // An owned lead shows its owner once, in Owner; Status holds only the lead's state (T-207).
     searchMock.mockResolvedValue(
       answer([
         row("1", {
@@ -148,8 +150,8 @@ describe("SearchScreen", () => {
     const table = await screen.findByRole("table");
     const rowElement = within(table).getAllByRole("row")[1];
 
-    expect(within(rowElement).getByText("rep@example.com")).toBeInTheDocument();
-    expect(within(rowElement).getByText("Assigned to rep@example.com")).toBeInTheDocument();
+    expect(within(rowElement).getAllByText("rep@example.com")).toHaveLength(1);
+    expect(within(rowElement).queryByText(/Assigned to/)).not.toBeInTheDocument();
     expect(within(rowElement).getByText("Replied")).toBeInTheDocument();
   });
 
@@ -160,25 +162,22 @@ describe("SearchScreen", () => {
     expect(container.querySelector("img")).toBeNull();
   });
 
-  it("empty result: the message sits inside the table under the headers, with toolbar and pager", async () => {
-    // Same card as a populated result: header row, disabled toolbar actions and a 0–0 pager (T-270).
+  it("empty result: the shared empty state replaces the table, with the count and the disabled selection actions", async () => {
+    // The shared DataTable shows its empty state instead of a header row and pager (T-207).
     searchMock.mockResolvedValue(answer([]));
     render(<SearchScreen />);
 
-    const message = await screen.findByText("No leads yet");
-    const table = screen.getByRole("table");
-    expect(table).toContainElement(message);
-    expect(message.closest("td")).toHaveAttribute("colspan", "9");
-    for (const name of ["Name", "Title", "Company", "Location", "Email", "Owner", "Last contacted", "Status"]) {
-      expect(within(table).getByRole("columnheader", { name: new RegExp(name) })).toBeInTheDocument();
-    }
+    expect(await screen.findByText("No leads yet")).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.getByText("0 leads")).toBeInTheDocument();
     expect(screen.getByText("Import a lead file and the leads will show up here.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Import leads" })).toHaveAttribute("href", "/import");
-    expect(screen.getByText("0 selected")).toBeInTheDocument();
+    // The Import link points at the real import page.
+    expect(screen.getByRole("link", { name: "Import leads" })).toHaveAttribute("href", "/leads/import");
+    // Nothing is ticked, so the toolbar shows only the count, no "0 selected" (T-212).
+    expect(screen.getByRole("status")).toHaveTextContent("0 leads");
+    expect(screen.getByRole("status")).not.toHaveTextContent("selected");
     expect(screen.getByRole("button", { name: /^Select all( [\d,]+ leads)?$/ })).toBeDisabled();
-    expect(screen.getByText(/0–0 of 0 leads/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Previous" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+    expect(screen.queryByRole("navigation", { name: "Pagination" })).not.toBeInTheDocument();
   });
 
   it("shows the permission message for a 403 and retries on request", async () => {
@@ -208,9 +207,10 @@ describe("SearchScreen", () => {
         body: expect.objectContaining({ sort: "company", direction: "asc" }),
       }),
     );
-    // The header now carries an arrow ("Company ▲"); /Company/ alone would also match the
-    // "Company size" filter section once the filter options have loaded.
-    await userEvent.click(screen.getByRole("button", { name: /^Company [▲▼]$/ }));
+    // The arrow is decoration (aria-hidden); the header's aria-sort says the direction. The exact
+    // name "Company" does not match the "Company size" filter section.
+    expect(screen.getByRole("columnheader", { name: "Company" })).toHaveAttribute("aria-sort", "ascending");
+    await userEvent.click(screen.getByRole("button", { name: "Company" }));
     await waitFor(() =>
       expect(searchMock).toHaveBeenLastCalledWith({
         body: expect.objectContaining({ sort: "company", direction: "desc" }),
@@ -222,15 +222,42 @@ describe("SearchScreen", () => {
     searchMock.mockResolvedValue(answer([row("1")], 120));
     render(<SearchScreen />);
     await screen.findByRole("link", { name: "First1 Last" });
-    expect(screen.getByText(/Page 1 of 2/)).toBeInTheDocument();
+    const pager = screen.getByRole("navigation", { name: "Pagination" });
+    expect(within(pager).getByRole("spinbutton", { name: "Page" })).toHaveValue(1);
+    expect(within(pager).getByText("of 2")).toBeInTheDocument();
+    expect(within(pager).getByText(/1–100 of 120/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Previous" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "First" })).toBeDisabled();
     await userEvent.click(screen.getByRole("button", { name: "Next" }));
     await waitFor(() =>
       expect(searchMock).toHaveBeenLastCalledWith({ body: expect.objectContaining({ offset: 100 }) }),
     );
+    expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Last" })).toBeDisabled();
     await userEvent.click(await screen.findByRole("button", { name: "Previous" }));
     await waitFor(() =>
       expect(searchMock).toHaveBeenLastCalledWith({ body: expect.objectContaining({ offset: 0 }) }),
+    );
+  });
+
+  it("Last jumps to the final page, First returns, and the page box goes to a typed page", async () => {
+    searchMock.mockResolvedValue(answer([row("1")], 250));
+    render(<SearchScreen />);
+    await screen.findByRole("link", { name: "First1 Last" });
+
+    await userEvent.click(screen.getByRole("button", { name: "Last" }));
+    await waitFor(() =>
+      expect(searchMock).toHaveBeenLastCalledWith({ body: expect.objectContaining({ offset: 200 }) }),
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "First" }));
+    await waitFor(() =>
+      expect(searchMock).toHaveBeenLastCalledWith({ body: expect.objectContaining({ offset: 0 }) }),
+    );
+    const box = screen.getByRole("spinbutton", { name: "Page" });
+    await userEvent.clear(box);
+    await userEvent.type(box, "2{Enter}");
+    await waitFor(() =>
+      expect(searchMock).toHaveBeenLastCalledWith({ body: expect.objectContaining({ offset: 100 }) }),
     );
   });
 
@@ -279,9 +306,14 @@ describe("SearchScreen", () => {
     // Offered with nothing ticked, at the far right of the bar (after the campaign button).
     const selectAll = screen.getByRole("button", { name: /^Select all( [\d,]+ leads)?$/ });
     expect(selectAll).toBeEnabled();
-    expect(screen.getByRole("status").lastElementChild).toBe(selectAll);
+    expect(selectAll.parentElement?.lastElementChild).toBe(selectAll);
+    // Nothing ticked yet: there is nothing to clear.
+    expect(screen.queryByRole("button", { name: "Clear selection" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("checkbox", { name: "Select all leads on this page" }));
     expect(screen.getByRole("status")).toHaveTextContent("2 selected");
+    // With a page ticked both buttons are offered: widen to every match, or clear (T-203).
+    expect(screen.getByRole("button", { name: "Clear selection" })).toBeEnabled();
+    expect(selectAll).toBeEnabled();
     await userEvent.click(selectAll);
     expect(screen.getByRole("status")).toHaveTextContent("120 selected");
     expect(screen.getByRole("checkbox", { name: "Select First1 Last" })).toBeDisabled();
@@ -289,7 +321,7 @@ describe("SearchScreen", () => {
     expect(selectAll).toBeDisabled();
 
     await userEvent.click(screen.getByRole("button", { name: "Clear selection" }));
-    expect(screen.getByRole("status")).toHaveTextContent("0 selected");
+    expect(screen.getByRole("status")).not.toHaveTextContent("selected");
   });
 
   it("shows a self-scoped Assigned view with Done/Pending filtering for a Rep", async () => {
@@ -324,7 +356,13 @@ describe("SearchScreen", () => {
       },
     });
     expect(screen.queryByRole("button", { name: "Export CSV" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^Select all( [\d,]+ leads)?$/ })).not.toBeInTheDocument();
+    // In the Assigned view Select all only ever takes the rows on the page, never every match.
+    await userEvent.click(screen.getByRole("button", { name: "Select all 2 leads" }));
+    expect(screen.getByRole("status")).toHaveTextContent("2 selected");
+    expect(screen.getByRole("status")).not.toHaveTextContent("every lead matching");
+    expect(screen.getByRole("button", { name: "Select all 2 leads" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Clear selection" }));
+    expect(screen.getByRole("status")).not.toHaveTextContent("selected");
     expect(screen.queryByRole("button", { name: "Assign to" })).not.toBeInTheDocument();
     expect(assignableUsersMock).not.toHaveBeenCalled();
 
@@ -391,8 +429,10 @@ describe("SearchScreen", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Assigned" }));
 
-    const message = await screen.findByText("No assigned leads match these filters.");
-    expect(screen.getByRole("table")).toContainElement(message);
+    // Nothing assigned and no filter applied: "nothing yet", not "no matches".
+    const message = await screen.findByText("No assigned leads yet");
+    expect(message).toBeInTheDocument();
+    expect(screen.getByText("Leads assigned to you will show up here.")).toBeInTheDocument();
   });
 
   it("lets a manager assign selected leads to an active rep and refreshes the table", async () => {
@@ -427,13 +467,23 @@ describe("SearchScreen", () => {
     await userEvent.click(assignButton);
     await userEvent.click(screen.getByRole("button", { name: "rep@example.com" }));
 
-    expect(assignOwnerMock).toHaveBeenCalledWith({
-      body: { person_ids: ["1", "2"], owner_id: "rep-1" },
-    });
+    // Lead 1 belongs to another rep, so the screen asks before overwriting (12-07 ownership check);
+    // nothing is sent until the manager confirms.
+    expect(await screen.findByText("Reassign leads owned by another rep?")).toBeInTheDocument();
+    expect(assignOwnerMock).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Reassign anyway" }));
+    await waitFor(() =>
+      expect(assignOwnerMock).toHaveBeenCalledWith({
+        body: { person_ids: ["1", "2"], owner_id: "rep-1", confirm_reassign: true },
+      }),
+    );
     expect(
       await screen.findByText("Assigned 1 lead to rep@example.com. 1 already assigned to rep@example.com."),
     ).toBeInTheDocument();
-    expect(await screen.findAllByText("Assigned to rep@example.com")).toHaveLength(2);
+    // Both rows now show the new owner in the Owner column.
+    await waitFor(() =>
+      expect(within(screen.getByRole("table")).getAllByText("rep@example.com")).toHaveLength(2),
+    );
     expect(
       assignButton.compareDocumentPosition(screen.getByRole("button", { name: /^Select all( [\d,]+ leads)?$/ })) &
         Node.DOCUMENT_POSITION_FOLLOWING,
@@ -602,7 +652,7 @@ describe("SearchScreen", () => {
     await userEvent.click(await screen.findByRole("checkbox", { name: "Pharma" }));
     await userEvent.click(screen.getByRole("button", { name: "Apply filters" }));
     const bar = await screen.findByRole("status");
-    await waitFor(() => expect(within(bar).getByText(/0 selected/)).toBeInTheDocument());
+    await waitFor(() => expect(bar).not.toHaveTextContent("selected"));
   });
 
   it("the filter panel has no status-flag controls, even when the server lists flags", async () => {
@@ -660,7 +710,7 @@ describe("SearchScreen", () => {
     searchMock.mockResolvedValue(answer([row("1")]));
     render(<SearchScreen />);
     await screen.findByRole("link", { name: "First1 Last" });
-    const toggle = screen.getByRole("button", { name: "Filter By" });
+    const toggle = screen.getByRole("button", { name: "Filter by" });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     const folded = [/^Industry/, /^Company size/, /^Job title/, /^Company name/, /^Annual revenue/];
     for (const name of folded) expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
@@ -700,7 +750,7 @@ describe("SearchScreen", () => {
     await userEvent.type(screen.getByLabelText("Maximum revenue"), "50");
 
     // Fold the whole group, then Apply: nothing typed is lost.
-    await userEvent.click(screen.getByRole("button", { name: "Filter By" }));
+    await userEvent.click(screen.getByRole("button", { name: "Filter by" }));
     await userEvent.click(screen.getByRole("button", { name: "Apply filters" }));
     await waitFor(() =>
       expect(searchMock).toHaveBeenLastCalledWith({
@@ -784,11 +834,11 @@ describe("SearchScreen", () => {
 
     expect(screen.getByRole("button", { name: "All" })).toHaveTextContent("All1");
     expect(screen.getByRole("button", { name: "Eligible" })).toHaveTextContent(/^Eligible$/);
-    expect(screen.getByRole("button", { name: "Not Eligible" })).toHaveTextContent(/^Not Eligible$/);
-    expect(screen.getByRole("button", { name: "Running Campaign" })).toHaveTextContent(/^Running Campaign$/);
+    expect(screen.getByRole("button", { name: "Not eligible" })).toHaveTextContent(/^Not eligible$/);
+    expect(screen.getByRole("button", { name: "Running campaign" })).toHaveTextContent(/^Running campaign$/);
   });
 
-  it("no matches with a filter applied: 'No leads match your filters' with a Clear filters button", async () => {
+  it("no matches with a filter applied: 'No leads match your filters' with a Clear all button", async () => {
     searchMock.mockResolvedValueOnce(answer([row("1")])).mockResolvedValue(answer([]));
     render(<SearchScreen />);
     await screen.findByRole("link", { name: "First1 Last" });
@@ -798,7 +848,9 @@ describe("SearchScreen", () => {
 
     expect(await screen.findByText("No leads match your filters")).toBeInTheDocument();
     expect(screen.queryByText("No leads yet")).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    // "Clear all" also exists in the filter panel; this one is inside the empty state.
+    const emptyState = screen.getByText("No leads match your filters").parentElement as HTMLElement;
+    await userEvent.click(within(emptyState).getByRole("button", { name: "Clear all" }));
     await waitFor(() =>
       expect(searchMock).toHaveBeenLastCalledWith({
         body: expect.objectContaining({ filters: expect.not.objectContaining({ titles: ["CFO"] }) }),
@@ -832,6 +884,20 @@ describe("SearchScreen", () => {
     expect(box).toHaveValue("");
   });
 
+  it("Status cell holds only the lead's state badges, with no 'Assigned to' text; the Owner column names the owner (T-263, T-207)", async () => {
+    searchMock.mockResolvedValue(
+      answer([row("1", { badges: ["replied"], owner: { id: "rep-1", name: "rep@example.com" } })]),
+    );
+    render(<SearchScreen />);
+    await screen.findByRole("link", { name: "First1 Last" });
+
+    expect(screen.queryByText(/Assigned to/)).not.toBeInTheDocument();
+    const rowElement = within(screen.getByRole("table")).getAllByRole("row")[1];
+    expect(within(rowElement).getByText("rep@example.com")).toBeInTheDocument();
+    expect(within(rowElement).getByText("Replied")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "First1 Last" })).toHaveAttribute("href", "/leads/1");
+  });
+
   it("Uses Salesforce sits in its own Prospects card, apart from the foldable Filters card", async () => {
     searchMock.mockResolvedValue(answer([row("1")]));
     render(<SearchScreen />);
@@ -851,7 +917,7 @@ describe("SearchScreen", () => {
     expect(prospects).not.toContainElement(apply);
 
     // The Prospects card does not fold with the Filters card, and its choice is sent on Apply.
-    await userEvent.click(screen.getByRole("button", { name: "Filter By" }));
+    await userEvent.click(screen.getByRole("button", { name: "Filter by" }));
     await userEvent.selectOptions(within(prospects).getByLabelText("Uses Salesforce"), "true");
     await userEvent.click(apply);
     await waitFor(() =>
@@ -859,5 +925,71 @@ describe("SearchScreen", () => {
         body: expect.objectContaining({ filters: expect.objectContaining({ uses_salesforce: true }) }),
       }),
     );
+  });
+
+  describe("slim toolbar row (T-212)", () => {
+    it("shows the count and the actions in one row, with no selection box or helper line", async () => {
+      auth.role = "manager";
+      searchMock.mockResolvedValue(answer([row("1"), row("2")], 5868));
+      render(<SearchScreen />);
+      await screen.findByRole("link", { name: "First1 Last" });
+
+      expect(screen.getByRole("status")).toHaveTextContent("5,868 leads");
+      expect(screen.getByRole("status")).not.toHaveTextContent("selected");
+      expect(screen.queryByText(/Tick one or more leads/)).not.toBeInTheDocument();
+      // The table no longer repeats the count; the toolbar owns it.
+      expect(screen.getAllByText(/^5,868 leads/)).toHaveLength(1);
+      const selectAll = screen.getByRole("button", { name: "Select all 5,868 leads" });
+      expect(selectAll.parentElement).toContainElement(screen.getByRole("button", { name: "Assign to" }));
+
+      await userEvent.click(screen.getByRole("checkbox", { name: "Select First1 Last" }));
+      expect(screen.getByRole("status")).toHaveTextContent("5,868 leads · 1 selected");
+      expect(screen.getByRole("button", { name: "Clear selection" })).toBeInTheDocument();
+    });
+
+    it("explains a disabled Assign to in a tooltip that opens from the keyboard, then goes away once a lead is ticked", async () => {
+      auth.role = "manager";
+      searchMock.mockResolvedValue(answer([row("1")]));
+      render(<SearchScreen />);
+      await screen.findByRole("link", { name: "First1 Last" });
+
+      const assign = await screen.findByRole("button", { name: "Assign to" });
+      expect(assign).toBeDisabled();
+      const host = assign.parentElement as HTMLElement;
+      act(() => host.focus());
+      expect(await screen.findByRole("tooltip")).toHaveTextContent("Tick one or more leads to assign them to a rep");
+      await userEvent.keyboard("{Escape}"); // Escape dismisses it, as for every shared tooltip
+      expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole("checkbox", { name: "Select First1 Last" }));
+      await waitFor(() => expect(assign).toBeEnabled());
+      expect(host).not.toHaveAttribute("tabindex");
+    });
+
+    it("explains the green and amber rows in an info-icon tooltip, not in a line of text", async () => {
+      searchMock.mockResolvedValue(
+        answer([
+          row("1", { in_cooling_period: true }),
+          row("2", { active_campaign_name: "Q1 push" }),
+        ]),
+      );
+      render(<SearchScreen />);
+      await screen.findByRole("link", { name: "First1 Last" });
+
+      expect(screen.queryByText(/Amber rows are cooling off/)).not.toBeInTheDocument();
+      const info = screen.getByRole("button", { name: "What do the row colours mean?" });
+      act(() => info.focus());
+      const tip = await screen.findByRole("tooltip");
+      expect(tip).toHaveTextContent("Green rows are in a running campaign.");
+      expect(tip).toHaveTextContent("Amber rows are cooling off");
+    });
+
+    it("has no info icon when no row is tinted", async () => {
+      searchMock.mockResolvedValue(answer([row("1")]));
+      render(<SearchScreen />);
+      await screen.findByRole("link", { name: "First1 Last" });
+
+      expect(screen.queryByRole("button", { name: "What do the row colours mean?" })).not.toBeInTheDocument();
+    });
   });
 });

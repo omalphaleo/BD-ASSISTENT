@@ -47,6 +47,7 @@ export default function ExportButton({ filters, sort, direction, disabled }: Pro
       >
         {busy ? "Exporting…" : "Export CSV"}
       </Button>
+      {disabled && !busy && <p className={styles.hint}>There are no leads to export.</p>}
       {error && (
         <p className={styles.notice} role="alert">
           {error}

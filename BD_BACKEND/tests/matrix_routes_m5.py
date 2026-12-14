@@ -68,4 +68,6 @@ M5_EXPECTED_ROUTES: dict[tuple[str, str], str] = {
     ("GET", "/notifications"): "view_dashboard",
     ("POST", "/notifications/read-all"): "view_dashboard",
     ("POST", "/notifications/{notification_id}/read"): "view_dashboard",
+    # T-205: whether real sending is on. Every signed-in role may read this one boolean.
+    ("GET", "/compliance/sending-mode"): "view_own_profile",
 }

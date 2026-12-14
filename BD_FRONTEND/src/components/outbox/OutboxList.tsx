@@ -5,10 +5,19 @@
  *
  * Filter bar sits in an aligned horizontal card with matched control heights and bottom-aligned
  * Refresh button; queue table sits in an elevated card with nowrap Email/When cells and status pills.
+ * T-261: shared PageHeader, Select/TextField for the filters, Button for Refresh and the pager,
+ * a skeleton while loading, an empty state with a Clear filters button, and the banded table header.
  */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
+import Button from "@/components/ui/Button";
+import EmptyState from "@/components/ui/EmptyState";
+import PageHeader from "@/components/ui/PageHeader";
+import Select from "@/components/ui/Select";
+import Skeleton from "@/components/ui/Skeleton";
+import TextField from "@/components/ui/TextField";
+import { BANDED_TABLE_CLASS } from "@/components/ui/bandedTable";
 import {
   deferLabel,
   formatWhen,
@@ -41,121 +50,115 @@ export default function OutboxList({
   const first = filters.page * OUTBOX_PAGE_SIZE;
   return (
     <section className="ui-page">
-      <header className="card ui-page-header">
-        <div className="ui-page-header-info">
-          <h1 className="ui-page-title">Outbox</h1>
-          <p className="ui-page-subtitle">
-            The sending queue. In this version nothing leaves the machine: sent
-            emails are stored here so you can see exactly what a recipient would
-            see.
-          </p>
-        </div>
-      </header>
+      <PageHeader
+        title="Outbox"
+        description="The sending queue. In this version nothing leaves the machine: sent emails are stored here so you can see exactly what a recipient would see."
+      />
 
       <form
         className="card outbox-filter-card"
         onSubmit={(event) => event.preventDefault()}
       >
         <div className="outbox-filter-row">
-          <label className="field outbox-filter-field">
-            <span>Campaign</span>
-            <select
-              value={filters.campaign ?? ""}
-              onChange={(event) =>
-                change({ campaign: event.target.value || undefined })
-              }
-            >
-              <option value="">All campaigns</option>
-              {campaigns.map((campaign) => (
-                <option key={campaign.id} value={campaign.id}>
-                  {campaign.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field outbox-filter-field">
-            <span>Status</span>
-            <select
-              value={filters.status ?? ""}
-              onChange={(event) =>
-                change({
-                  status: (event.target.value ||
-                    undefined) as OutboxFilters["status"],
-                })
-              }
-            >
-              <option value="">Any status</option>
-              {STATUS_OPTIONS.map((status) => (
-                <option key={status} value={status}>
-                  {statusLabel(status)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field outbox-filter-field">
-            <span>Email</span>
-            <select
-              value={filters.step ?? ""}
-              onChange={(event) =>
-                change({
-                  step: (event.target.value ||
-                    undefined) as OutboxFilters["step"],
-                })
-              }
-            >
-              <option value="">Any email</option>
-              {STEP_OPTIONS.map((step) => (
-                <option key={step} value={step}>
-                  {stepLabel(step)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field outbox-filter-field outbox-filter-date">
-            <span>From</span>
-            <input
-              type="date"
-              value={filters.dateFrom ?? ""}
-              onChange={(event) =>
-                change({ dateFrom: event.target.value || undefined })
-              }
-            />
-          </label>
-          <label className="field outbox-filter-field outbox-filter-date">
-            <span>To</span>
-            <input
-              type="date"
-              value={filters.dateTo ?? ""}
-              onChange={(event) =>
-                change({ dateTo: event.target.value || undefined })
-              }
-            />
-          </label>
-          <button
-            className="button button-secondary outbox-refresh-btn"
-            type="button"
-            onClick={reload}
+          <Select
+            label="Campaign"
+            wrapperClassName="outbox-filter-field"
+            value={filters.campaign ?? ""}
+            onChange={(event) =>
+              change({ campaign: event.target.value || undefined })
+            }
           >
+            <option value="">All campaigns</option>
+            {campaigns.map((campaign) => (
+              <option key={campaign.id} value={campaign.id}>
+                {campaign.name}
+              </option>
+            ))}
+          </Select>
+          <Select
+            label="Status"
+            wrapperClassName="outbox-filter-field"
+            value={filters.status ?? ""}
+            onChange={(event) =>
+              change({
+                status: (event.target.value ||
+                  undefined) as OutboxFilters["status"],
+              })
+            }
+          >
+            <option value="">Any status</option>
+            {STATUS_OPTIONS.map((status) => (
+              <option key={status} value={status}>
+                {statusLabel(status)}
+              </option>
+            ))}
+          </Select>
+          <Select
+            label="Email"
+            wrapperClassName="outbox-filter-field"
+            value={filters.step ?? ""}
+            onChange={(event) =>
+              change({
+                step: (event.target.value ||
+                  undefined) as OutboxFilters["step"],
+              })
+            }
+          >
+            <option value="">Any email</option>
+            {STEP_OPTIONS.map((step) => (
+              <option key={step} value={step}>
+                {stepLabel(step)}
+              </option>
+            ))}
+          </Select>
+          <TextField
+            label="From"
+            type="date"
+            wrapperClassName="outbox-filter-field outbox-filter-date"
+            value={filters.dateFrom ?? ""}
+            onChange={(event) =>
+              change({ dateFrom: event.target.value || undefined })
+            }
+          />
+          <TextField
+            label="To"
+            type="date"
+            wrapperClassName="outbox-filter-field outbox-filter-date"
+            value={filters.dateTo ?? ""}
+            onChange={(event) =>
+              change({ dateTo: event.target.value || undefined })
+            }
+          />
+          <Button className="outbox-refresh-btn" onClick={reload}>
             Refresh
-          </button>
+          </Button>
         </div>
       </form>
 
       {error && (
         <p className="notice notice-error" role="alert">
-          {error}
+          {error}{" "}
+          <Button size="sm" onClick={reload}>
+            Retry
+          </Button>
         </p>
       )}
-      {loading && <p aria-live="polite">Loading…</p>}
+      {loading && <Skeleton label="Loading…" lines={5} />}
       {!loading && !error && items.length === 0 && (
         <div className="card ui-empty-card">
-          <p className="ui-empty-text">No messages match these filters.</p>
+          <EmptyState
+            title="No messages match these filters."
+            description="Try widening the filters or press Refresh."
+            action={
+              <Button onClick={() => router.replace("/outbox")}>Clear filters</Button>
+            }
+          />
         </div>
       )}
       {items.length > 0 && (
         <section className="card ui-table-card" aria-label="Outbox messages">
           <div className="campaign-table-scroll">
-            <table className="data-table ui-data-table">
+            <table className={`data-table ui-data-table ${BANDED_TABLE_CLASS}`}>
               <caption className="visually-hidden">Queued and sent emails</caption>
               <thead>
                 <tr>
@@ -227,10 +230,9 @@ export default function OutboxList({
 
           {total > OUTBOX_PAGE_SIZE && (
             <div className="pager">
-              <button
-                className="button button-secondary"
-                type="button"
+              <Button
                 disabled={filters.page === 0}
+                disabledReason="You are on the first page"
                 onClick={() =>
                   router.replace(
                     `/outbox${queryString({ ...filters, page: filters.page - 1 })}`,
@@ -238,14 +240,13 @@ export default function OutboxList({
                 }
               >
                 Previous
-              </button>
+              </Button>
               <span>
                 {first + 1}–{Math.min(first + OUTBOX_PAGE_SIZE, total)} of {total}
               </span>
-              <button
-                className="button button-secondary"
-                type="button"
+              <Button
                 disabled={first + OUTBOX_PAGE_SIZE >= total}
+                disabledReason="You are on the last page"
                 onClick={() =>
                   router.replace(
                     `/outbox${queryString({ ...filters, page: filters.page + 1 })}`,
@@ -253,7 +254,7 @@ export default function OutboxList({
                 }
               >
                 Next
-              </button>
+              </Button>
             </div>
           )}
         </section>

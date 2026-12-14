@@ -44,6 +44,7 @@ import {
 } from "@/lib/content/knowledge";
 import { describeContentFailure } from "@/lib/content/messages";
 import { useLoad, type LoadResult } from "@/lib/content/useLoad";
+import Tabs from "@/components/ui/Tabs";
 
 type Tab = KnowledgeItemStatus | "all";
 /** The string "new" while creating, an item id while editing, null when the form is closed. */
@@ -147,20 +148,14 @@ export default function KnowledgeScreen() {
       </p>
 
       <div className={styles.toolbar}>
-        <div role="tablist" aria-label="Item status" className={styles.toolbarGroup}>
-          {STATUS_TABS.map((option) => (
-            <button
-              key={option.value}
-              role="tab"
-              type="button"
-              aria-selected={tab === option.value}
-              className={tab === option.value ? "button" : "button button-secondary"}
-              onClick={() => setTab(option.value)}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
+        <Tabs
+          variant="tablist"
+          label="Item status"
+          flush
+          activeId={tab}
+          tabs={STATUS_TABS.map((option) => ({ id: option.value, label: option.label }))}
+          onSelect={(id) => setTab(STATUS_TABS.find((option) => option.value === id)!.value)}
+        />
         <div className={styles.toolbarGroup}>
           {isAdmin && editing === null && (
             <button className="button" type="button" onClick={() => setEditing("new")}>

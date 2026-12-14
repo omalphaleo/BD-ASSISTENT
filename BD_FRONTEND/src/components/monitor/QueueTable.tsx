@@ -18,6 +18,9 @@ import {
   QUEUE_PAGE_SIZE,
   QUEUE_TABS,
 } from "@/lib/monitor/monitor";
+import Button from "@/components/ui/Button";
+import { BANDED_TABLE_CLASS } from "@/components/ui/bandedTable";
+import Tabs from "@/components/ui/Tabs";
 
 type Props = Readonly<{
   queue: QueueResponse | null;
@@ -45,21 +48,13 @@ export default function QueueTable({
   return (
     <section className="card campaign-table-card" aria-label="Job queue">
       <h2 className="campaign-card-title">Job queue</h2>
-      <div className="tabs" role="tablist" aria-label="Filter the job queue">
-        {QUEUE_TABS.map((tab) => (
-          <button
-            key={tab.value}
-            className="tab"
-            type="button"
-            role="tab"
-            aria-selected={filter === tab.value}
-            aria-current={filter === tab.value ? "page" : undefined}
-            onClick={() => onFilter(tab.value)}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        variant="tablist"
+        label="Filter the job queue"
+        activeId={filter}
+        tabs={QUEUE_TABS.map((tab) => ({ id: tab.value, label: tab.label }))}
+        onSelect={(id) => onFilter(QUEUE_TABS.find((tab) => tab.value === id)!.value)}
+      />
 
       {queue === null && <p aria-live="polite">Loading the queue…</p>}
       {queue !== null && queue.items.length === 0 && (
@@ -67,7 +62,7 @@ export default function QueueTable({
       )}
       {queue !== null && queue.items.length > 0 && (
         <div className="campaign-table-scroll">
-          <table className="data-table">
+          <table className={`data-table ${BANDED_TABLE_CLASS}`}>
             <caption className="visually-hidden">
               Emails of this campaign
             </caption>
@@ -129,26 +124,22 @@ export default function QueueTable({
       )}
       {total > QUEUE_PAGE_SIZE && (
         <div className="pager">
-          <button
-            className="button button-secondary"
-            type="button"
+          <Button
             disabled={page === 0}
             onClick={() => onPage(page - 1)}
           >
             Previous
-          </button>
+          </Button>
           <span>
             {page * QUEUE_PAGE_SIZE + 1}–
             {Math.min((page + 1) * QUEUE_PAGE_SIZE, total)} of {total}
           </span>
-          <button
-            className="button button-secondary"
-            type="button"
+          <Button
             disabled={(page + 1) * QUEUE_PAGE_SIZE >= total}
             onClick={() => onPage(page + 1)}
           >
             Next
-          </button>
+          </Button>
         </div>
       )}
     </section>

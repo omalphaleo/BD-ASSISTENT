@@ -97,6 +97,18 @@
   background: var(--danger-soft);
 }
 
+/* Warning: needs care but can be undone; dark text on amber keeps 9:1 contrast. */
+.warning {
+  color: var(--warn-btn-fg);
+  background: var(--warn-btn-bg);
+  border-color: var(--warn-btn-bg);
+}
+
+.warning:hover:not(:disabled) {
+  background: var(--warn-btn-hover);
+  border-color: var(--warn-btn-hover);
+}
+
 .button:focus-visible,
 .iconButton:focus-visible,
 .chip:focus-visible,
@@ -250,8 +262,9 @@
   pointer-events: none;
 }
 
-.searchInput {
-  padding-left: var(--space-6);
+/* Two class names so no later generic input rule can pull the text back under the icon. */
+.searchWrap .searchInput {
+  padding-left: 36px; /* icon at 12px + 16px wide + 8px gap */
 }
 
 /* A checkbox with its text; the box itself is drawn by the shared rule in globals.css. */
@@ -288,25 +301,25 @@
 .badge.ok {
   color: var(--ok);
   background: var(--ok-soft);
-  border-color: color-mix(in srgb, var(--ok) 35%, transparent);
+  border-color: var(--ok-border);
 }
 
 .badge.warn {
   color: var(--warn);
   background: var(--warn-soft);
-  border-color: color-mix(in srgb, var(--warn) 35%, transparent);
+  border-color: var(--warn-border);
 }
 
 .badge.info {
   color: var(--info);
   background: var(--info-soft);
-  border-color: color-mix(in srgb, var(--info) 35%, transparent);
+  border-color: var(--info-border);
 }
 
 .badge.error {
   color: var(--danger);
   background: var(--danger-soft);
-  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+  border-color: var(--danger-border);
 }
 
 .chip {
@@ -406,7 +419,7 @@
 .pageTitle {
   margin: 0;
   font-size: var(--text-title);
-  font-weight: 600;
+  font-weight: 700;
   line-height: 32px;
   color: var(--text-primary);
 }
@@ -444,7 +457,7 @@
   width: 100%;
   padding: 10px 12px;
   font: inherit;
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -469,6 +482,42 @@
   outline-offset: -2px;
 }
 
+/* An inline section: lives inside a panel, so it has no card of its own, just a rule above it. */
+.panelInline {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.headInline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-primary);
+  text-align: left;
+  background: none;
+  border: 0;
+}
+
+button.headInline:hover {
+  background: var(--bg-hover);
+}
+
+button.headInline:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.headChevronInline {
+  flex: none;
+  color: var(--text-secondary);
+  transition: transform 0.15s ease;
+}
+
 .headClosed {
   border-radius: calc(var(--radius-card) - 2px);
 }
@@ -491,4 +540,667 @@
     animation: none;
     transition: none;
   }
+}
+
+/* ---------- banded table header (T-261) ----------
+ * Pages that keep the shared `data-table` markup add this class to the <table> so its header row
+ * gets the same navy band as the Leads table: heading token, white bold uppercase 12px. The
+ * `table.` prefix raises the specificity above the global table rules.
+ */
+table.bandTable thead th {
+  padding: 10px 12px;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--heading-fg);
+  background: var(--heading-bg);
+  border-bottom: 2px solid var(--accent-primary);
+}
+
+/* ---------- tabs (T-262) ----------
+ * One tab bar for every page (replaces the old underline .tabs/.tab rules in globals.css). Each tab
+ * is a button-like control: selected = solid accent, unselected = white with a 1px border. All tabs
+ * are bold so a width never changes with the selection; selected has a 2px border and 14px side
+ * padding, the others 1px and 15px, so every tab is exactly the same size.
+ */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-5);
+}
+
+.flush {
+  margin: 0;
+}
+
+.tab {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--field-height);
+  padding: 7px 15px;
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--text-primary);
+  text-decoration: none;
+  cursor: pointer;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  transition:
+    background-color 0.12s ease,
+    border-color 0.12s ease;
+}
+
+.tab:hover {
+  background: var(--bg-hover);
+  border-color: var(--accent-primary);
+}
+
+.tab[aria-current="page"],
+.tab[aria-selected="true"] {
+  padding: 7px 14px;
+  color: var(--accent-fg);
+  background: var(--accent-primary);
+  border: 2px solid var(--accent-primary);
+}
+
+.tab[aria-current="page"]:hover,
+.tab[aria-selected="true"]:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+/* A count next to a tab label: a small pill that stays readable on both tab colours. */
+.tabCount {
+  min-width: 22px;
+  padding: 0 7px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 20px;
+  text-align: center;
+  color: var(--text-primary);
+  background: var(--bg-muted);
+  border-radius: var(--radius-pill);
+}
+
+.tab[aria-current="page"] .tabCount,
+.tab[aria-selected="true"] .tabCount {
+  background: var(--bg-surface);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab {
+    transition: none;
+  }
+}
+
+/* ---------- phase 2 additions (T-204) ---------- */
+
+/* Tooltip: opens on hover and on keyboard focus (WCAG 1.4.13: dismissible, hoverable, persistent). */
+.tooltipHost {
+  position: relative;
+  display: inline-flex;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.tooltip {
+  position: absolute;
+  bottom: calc(100% + var(--space-1));
+  left: 0;
+  z-index: 40;
+  width: max-content;
+  max-width: min(24rem, 80vw);
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--bg-surface);
+  overflow-wrap: anywhere;
+  background: var(--text-primary);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-md);
+}
+
+.tooltipEnd {
+  right: 0;
+  left: auto;
+}
+
+.tooltipBelow {
+  top: calc(100% + var(--space-1));
+  bottom: auto;
+}
+
+.truncated {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.truncated:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Page header back link and the two page widths. */
+.backLink {
+  align-self: flex-start;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-link);
+}
+
+.containerContent {
+  width: 100%;
+  max-width: 1200px;
+  margin-inline: auto;
+}
+
+.containerWide {
+  width: 100%;
+  padding-inline: var(--space-5);
+}
+
+/* Segmented control: one chosen option out of a few. */
+.segmented {
+  display: inline-flex;
+  padding: 3px;
+  background: var(--bg-muted);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+}
+
+.segment {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-height-sm);
+  padding: 0 var(--space-3);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+}
+
+.segment:hover {
+  color: var(--text-primary);
+}
+
+.segmentOn {
+  color: var(--accent-fg);
+  background: var(--accent-primary);
+}
+
+.segment:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Form field extras. */
+.requiredMark {
+  color: var(--danger);
+}
+
+/* Dialog, drawer and confirmation. */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  background: color-mix(in srgb, #000 45%, transparent);
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(32rem, 100%);
+  max-height: calc(100vh - 2 * var(--space-4));
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+}
+
+.dialog:focus {
+  outline: none;
+}
+
+.drawer {
+  align-self: stretch;
+  width: min(28rem, 100%);
+  max-height: none;
+  margin-left: auto;
+  border-radius: var(--radius-lg) 0 0 var(--radius-lg);
+}
+
+.backdrop:has(.drawer) {
+  justify-content: flex-end;
+  padding: 0;
+}
+
+.dialogHeader {
+  padding: var(--space-4) var(--space-5) var(--space-2);
+}
+
+.dialogTitle {
+  margin: 0;
+  font-size: var(--text-section);
+  font-weight: 600;
+}
+
+.dialogDescription {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.dialogBody {
+  flex: 1;
+  padding: var(--space-2) var(--space-5) var(--space-4);
+  overflow-y: auto;
+  font-size: var(--text-sm);
+}
+
+.dialogFooter {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-5) var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+}
+
+/* Stat card. */
+.statCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  color: var(--text-primary);
+  text-decoration: none;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-sm);
+}
+
+.statCardLink:hover {
+  border-color: var(--accent-primary);
+}
+
+.statCardLink:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.statHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+}
+
+.statLabel {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.statValue {
+  font-size: var(--text-stat);
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.statHint {
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+
+/* Accordion: the whole header row is the button. */
+.accordion {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+}
+
+.accordionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.accordionHeading {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  font-size: inherit;
+}
+
+.accordionActions {
+  flex: none;
+  padding: var(--space-1) var(--space-4) var(--space-1) 0;
+}
+
+/* A status group row inside a table: one full-width label above its rows. */
+.table .groupRow th {
+  position: static;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--text-primary);
+  background: var(--bg-hover);
+  border-top: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.accordionButton {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--control-height-md);
+  padding: var(--space-2) var(--space-4);
+  font: inherit;
+  font-size: var(--text-section);
+  font-weight: 600;
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-card);
+}
+
+.accordionButton:hover {
+  background: var(--bg-hover);
+}
+
+.accordionButton:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.accordionTitle {
+  flex: 1;
+}
+
+.accordionSummary {
+  font-size: var(--text-sm);
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.accordionBody {
+  padding: var(--space-2) var(--space-4) var(--space-4);
+  font-size: var(--text-sm);
+}
+
+/* Error state. */
+.errorState {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  color: var(--danger);
+  background: var(--danger-soft);
+  border: 1px solid var(--danger-border);
+  border-radius: var(--radius-card);
+}
+
+.errorStateTitle {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* Toasts. */
+.toastRegion {
+  position: fixed;
+  right: var(--space-4);
+  bottom: var(--space-4);
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: min(26rem, calc(100vw - 2 * var(--space-4)));
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-sm);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-left-width: 4px;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+}
+
+.toast_success {
+  color: var(--ok);
+  background: var(--ok-soft);
+  border-color: var(--ok-border);
+}
+
+.toast_info {
+  color: var(--info);
+  background: var(--info-soft);
+  border-color: var(--info-border);
+}
+
+.toast_error {
+  color: var(--danger);
+  background: var(--danger-soft);
+  border-color: var(--danger-border);
+}
+
+/* AI suggestion card. */
+.aiSuggestion {
+  padding: var(--space-3);
+  background: var(--info-soft);
+  border: 1px solid var(--info-border);
+  border-radius: var(--radius-md);
+}
+
+.aiSuggestionLabel {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--info);
+}
+
+.aiSuggestionText {
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.aiSuggestionActions {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+/* Test mode banner (warning set: sending is not real). */
+.testMode {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--warn);
+  background: var(--warn-soft);
+  border: 1px solid var(--warn-border);
+  border-radius: var(--radius-md);
+}
+
+/* Data table. */
+.tableBlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.tableCount {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+/* The scroll box fits the rows and only scrolls past 70% of the window; the header sticks inside it. */
+.tableScroll {
+  max-height: 70vh;
+  overflow: auto;
+}
+
+.table {
+  width: 100%;
+  font-size: var(--text-sm);
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-align: left;
+  text-transform: uppercase;
+  color: var(--heading-fg);
+  white-space: nowrap;
+  background: var(--heading-bg);
+}
+
+.table td {
+  max-width: 28rem;
+  padding: var(--space-2) var(--space-3);
+  vertical-align: middle;
+  /* A status tint (--row-bg from the row-tone classes) must also fill the pinned cells, so they are
+     never see-through when other columns scroll beneath them. */
+  background: var(--row-bg, var(--bg-primary));
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+/* Fixed-layout tables clip long text; cells with TruncatedText show the full value in a tooltip. */
+.table td:first-child {
+  box-shadow: inset 3px 0 0 var(--row-accent, transparent);
+}
+
+/* Pinned columns: stay at the left edge while the rest scrolls sideways. The header cells sit above
+   the body cells (z-index) so the corner stays on top both ways. */
+.table th.stickyCol,
+.table td.stickyCol {
+  position: sticky;
+  z-index: 2;
+}
+
+.table th.stickyCol {
+  z-index: 3;
+}
+
+/* A soft edge on the last pinned column shows that content scrolls beneath it. */
+.table th.stickyEdge,
+.table td.stickyEdge {
+  border-right: 1px solid var(--border-subtle);
+}
+
+.alignRight {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.sortButton {
+  padding: 0;
+  font: inherit;
+  font-weight: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+
+.sortButton:focus-visible {
+  outline: 2px solid var(--heading-fg);
+  outline-offset: 2px;
+}
+
+.rowLinked {
+  position: relative;
+}
+
+.rowLinked:hover td {
+  background: var(--bg-hover);
+}
+
+/* The link in the first cell stretches over the whole row, so a click anywhere follows it. */
+.rowLink {
+  color: var(--text-link);
+  font-weight: 600;
+}
+
+.rowLink::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.rowLink:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.pageJump {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.pageInput {
+  width: 4.5rem;
+  min-height: var(--control-height-sm);
+  padding: 0 var(--space-2);
+  font: inherit;
+  color: var(--text-primary);
+  background: var(--input-bg);
+  border: 2px solid var(--input-border);
+  border-radius: var(--radius-control);
 }

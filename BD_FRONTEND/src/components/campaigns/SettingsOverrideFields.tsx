@@ -73,7 +73,7 @@ export default function SettingsOverrideFields({
             />
           </label>
           <p className="field-hint">
-            You can generate and review email drafts right away; Admin approval
+            You can generate and review email drafts right away; admin approval
             will be required before launching. Opt-outs and the real-sending
             gate are never changed by these settings.
           </p>

@@ -7,6 +7,7 @@
  * email looks like (D-081, D-083); nothing here checks a role or a rule.
  */
 import { formatDateTimeIST } from "@/lib/datetime";
+import { toneBadgeClass } from "@/lib/status";
 import type {
   EmailStructureStep,
   OutreachMessageStatus,
@@ -17,9 +18,9 @@ export const OUTBOX_PAGE_SIZE = 50;
 
 /** Readable names of the queue statuses. */
 export const STATUS_LABELS: Record<OutreachMessageStatus, string> = {
-  planned: "Planned",
+  planned: "Queued",
   scheduled: "Scheduled",
-  held: "Held (campaign paused)",
+  held: "Paused",
   sending: "Sending",
   sent: "Sent",
   deferred: "Deferred",
@@ -90,19 +91,17 @@ export function statusLabel(status: string): string {
 export function outboxStatusBadgeClass(status: string): string {
   switch (status) {
     case "sent":
-      return "badge badge-ok";
+      return toneBadgeClass("success");
     case "deferred":
     case "held":
-      return "badge badge-warn";
-    case "planned":
-    case "scheduled":
+      return toneBadgeClass("warning");
     case "sending":
-      return "badge badge-info";
+      return toneBadgeClass("info");
     case "failed":
-    case "cancelled":
-      return "badge badge-danger";
+      return toneBadgeClass("danger");
     default:
-      return "badge";
+      // planned (Queued), scheduled and cancelled
+      return toneBadgeClass("neutral");
   }
 }
 

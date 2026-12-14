@@ -11,7 +11,7 @@ import {
   badgeText,
   bellLabel,
   buildTiles,
-  dashboardTitle,
+  dashboardSubtitle,
   describeDashboardFailure,
   replyLabel,
   totalReplies,
@@ -51,9 +51,30 @@ describe("buildTiles", () => {
     expect(byKey.leads_awaiting_review.href).toBe("/review");
   });
 
-  it("mentions how many reviews need attention", () => {
-    const tile = buildTiles(figures()).find((item) => item.key === "leads_awaiting_review");
-    expect(tile?.hint).toContain("1 of them need attention");
+  it("uses the short labels and one-line descriptions of the brief", () => {
+    const tiles = buildTiles(figures());
+    expect(tiles.map((tile) => [tile.label, tile.hint])).toEqual([
+      ["Sent today", "Since midnight"],
+      ["Sent in last 7 days", "Including today"],
+      ["Leads to review", "1 needs individual review"],
+      ["Failed sends", "No retries left"],
+      ["Overdue follow-ups", "Past their planned date"],
+    ]);
+  });
+
+  it("adds warning badges only while a count is above zero", () => {
+    const badges = (data: DashboardResponse) =>
+      buildTiles(data).map((tile) => [tile.key, tile.badge, tile.badgeIcon ?? false]);
+    expect(badges(figures({ follow_ups_past_due: 2 }))).toEqual([
+      ["sent_today", undefined, false],
+      ["sent_last_7_days", undefined, false],
+      ["leads_awaiting_review", "Needs review", false],
+      ["failed_sends", "Needs attention", true],
+      ["follow_ups_past_due", "Overdue", true],
+    ]);
+    expect(
+      buildTiles(figures({ failed_sends: 0, leads_awaiting_review: 0 })).every((tile) => !tile.badge),
+    ).toBe(true);
   });
 
   it("flags figures that ask for action only while they are above zero", () => {
@@ -69,9 +90,9 @@ describe("buildTiles", () => {
 });
 
 describe("labels and totals", () => {
-  it("names the scope", () => {
-    expect(dashboardTitle("own")).toBe("Your activity");
-    expect(dashboardTitle("team")).toBe("Team activity");
+  it("words the subtitle for the scope", () => {
+    expect(dashboardSubtitle("own")).toBe("Your activity across your campaigns");
+    expect(dashboardSubtitle("team")).toBe("Team activity across all campaigns");
   });
 
   it("names reply categories and falls back to the raw value", () => {

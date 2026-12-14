@@ -23,6 +23,7 @@ const mocks = vi.hoisted(() => ({
   list: vi.fn(),
   download: vi.fn(),
   save: vi.fn(),
+  mode: vi.fn(),
 }));
 
 vi.mock("@/lib/auth-context", () => ({
@@ -35,6 +36,7 @@ vi.mock("@/lib/outbox/api", () => ({
   getEstimateCampaignsCampaignIdEstimateGet: mocks.estimate,
   getSendingStatusCampaignsCampaignIdSendingStatusGet: mocks.status,
   listOutboxOutboxGet: mocks.list,
+  getSendingModeComplianceSendingModeGet: mocks.mode,
   downloadResultsCampaignsCampaignIdResultsCsvGet: mocks.download,
 }));
 // The real file save is replaced: it needs a browser download.
@@ -68,6 +70,7 @@ const cell = (status: string, reason: string | null = null) => ({
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.role.current = "rep";
+  mocks.mode.mockResolvedValue({ data: { real_sending_enabled: false } });
   mocks.estimate.mockResolvedValue({ data: estimate });
   mocks.status.mockResolvedValue({
     data: {
@@ -120,6 +123,37 @@ describe("visibility", () => {
   });
 });
 
+describe("Sending mode wording", () => {
+  async function openStartDialog() {
+    panel("approved");
+    await userEvent.click(screen.getByRole("button", { name: "Start sending" }));
+    return screen.getByRole("alertdialog");
+  }
+
+  it("real sending on: no test-mode banner and no test Outbox claim", async () => {
+    mocks.mode.mockResolvedValue({ data: { real_sending_enabled: true } });
+    const dialog = await openStartDialog();
+    await waitFor(() => expect(dialog).toHaveTextContent(/sent to the leads/i));
+    expect(dialog).not.toHaveTextContent(/test Outbox/i);
+    expect(screen.queryByText(/Test mode:/)).not.toBeInTheDocument();
+  });
+
+  it("mode unreadable: the dialog and page claim neither on nor off", async () => {
+    mocks.mode.mockRejectedValue(new Error("network"));
+    const dialog = await openStartDialog();
+    await waitFor(() => expect(mocks.mode).toHaveBeenCalled());
+    expect(dialog).not.toHaveTextContent(/test Outbox|sent to the leads/i);
+    expect(screen.queryByText(/Test mode:/)).not.toBeInTheDocument();
+  });
+
+  it("mode null from the server: claims neither", async () => {
+    mocks.mode.mockResolvedValue({ data: { real_sending_enabled: null } });
+    const dialog = await openStartDialog();
+    await waitFor(() => expect(mocks.mode).toHaveBeenCalled());
+    expect(dialog).not.toHaveTextContent(/test Outbox|sent to the leads/i);
+  });
+});
+
 describe("Start", () => {
   it("asks for confirmation first and sends nothing until confirmed", async () => {
     panel("approved");
@@ -129,7 +163,10 @@ describe("Start", () => {
     expect(screen.getByRole("alertdialog")).toHaveTextContent(
       /cannot be undone/i,
     );
-    expect(screen.getByRole("alertdialog")).toHaveTextContent(/mock Outbox/i);
+    // The server says real sending is off: the dialog says test Outbox, from the read-only endpoint.
+    await waitFor(() =>
+      expect(screen.getByRole("alertdialog")).toHaveTextContent(/test Outbox/i),
+    );
     expect(mocks.start).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(mocks.start).not.toHaveBeenCalled();
@@ -154,8 +191,12 @@ describe("Start", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Yes, start sending" }),
     );
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Sending started: 3 leads planned, 9 emails queued. Skipped: 1 with no usable work email.",
+    // Two status regions now: the test-mode banner and the result notice; the notice is the one named here.
+    expect(
+      (await screen.findAllByRole("status")).find((el) => !el.textContent?.startsWith("Test mode")),
+    ).toHaveTextContent(
+      // 9 queued emails for 3 leads: 3 first emails plus 6 follow-ups (efa358c wording).
+      "Sending started: 3 leads sending, 6 follow-ups planned. Skipped: 1 with no usable work email.",
     );
     expect(mocks.start).toHaveBeenCalledWith({ path: { campaign_id: "c1" } });
     expect(onChanged).toHaveBeenCalledOnce();
@@ -238,7 +279,8 @@ describe("estimate and status", () => {
     expect(await screen.findByText("Ada Ready")).toBeInTheDocument();
     expect(screen.getByText("Sent: 1")).toBeInTheDocument();
     expect(screen.getByText("Deferred: 1")).toHaveClass("badge-warn");
-    expect(screen.getByText("Planned: 1")).toHaveClass("badge-info");
+    // Queued (the server's "planned") is neutral: the plain badge, not info.
+    expect(screen.getByText("Queued: 1")).toHaveAttribute("class", "badge");
     expect(screen.getByText("Mailbox daily limit")).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Open in Outbox" }),

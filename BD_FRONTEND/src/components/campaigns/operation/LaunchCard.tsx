@@ -14,6 +14,7 @@ import { useState } from "react";
 
 import { useStartSlots } from "@/lib/campaigns/operation/use-start-slots";
 import type { AvailableSlotsResponse } from "@/lib/outbox/api";
+import Button from "@/components/ui/Button";
 
 /** The selection value of the "start now" chip (a slot is selected by its ISO instant). */
 const NOW = "now";
@@ -195,13 +196,11 @@ export default function LaunchCard({
             {noSlotAtAll && (
               <div className="launch-empty" role="status">
                 <p>{answer.unavailable_reason}</p>
-                <button
-                  type="button"
-                  className="button button-secondary"
+                <Button
                   onClick={() => changeDate(answer.next_available_date)}
                 >
                   Switch to next available day
-                </button>
+                </Button>
               </div>
             )}
           </div>
@@ -211,21 +210,19 @@ export default function LaunchCard({
           <ScheduleSummary answer={answer} eligibleCount={eligibleCount} selection={selection} />
           <p className="launch-note">
             {isStart
-              ? "Once started, approved sequences cannot be un-approved."
+              ? "Once started, approved email sequences cannot be un-approved."
               : "The held emails are planned again from the time you choose."}
           </p>
           <div className="launch-actions">
-            <button className="button button-secondary" type="button" onClick={onCancel}>
+            <Button onClick={onCancel}>
               Cancel
-            </button>
-            <button
-              className="button"
-              type="button"
+            </Button>
+            <Button variant="primary"
               disabled={!canConfirm}
               onClick={() => onConfirm(selection === null || selection === NOW ? null : selection)}
             >
-              {isStart ? "Start Sending Campaign" : "Resume Campaign"}
-            </button>
+              {isStart ? "Start sending campaign" : "Resume campaign"}
+            </Button>
           </div>
         </div>
       </div>

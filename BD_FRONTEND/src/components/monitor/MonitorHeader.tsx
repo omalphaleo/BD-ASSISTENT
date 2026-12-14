@@ -4,7 +4,7 @@
  * Control bar of the campaign execution monitor.
  *
  * Needed so a rep sees at a glance what the campaign is doing (status badge, live countdown to
- * the next send) and can act at once: Pause (one click), Edit Unsent Emails, Approve Changes
+ * the next send) and can act at once: Pause (one click), Edit unsent emails, Approve changes
  * (admin) and Resume. Which buttons are enabled comes from the server (`actions`); this component
  * holds no role or state rule, it only disables a button the server did not allow.
  */
@@ -17,6 +17,7 @@ import {
   monitorStatusLabel,
   secondsUntilNext,
 } from "@/lib/monitor/monitor";
+import Button from "@/components/ui/Button";
 
 type Props = Readonly<{
   monitor: MonitorResponse;
@@ -87,17 +88,15 @@ export default function MonitorHeader({
           disabled={busy || !actions.can_pause}
           onClick={onPause}
         >
-          Pause Campaign
+          Pause campaign
         </button>
-        <button
-          className="button button-secondary"
-          type="button"
+        <Button
           aria-pressed={editing}
           disabled={busy || !actions.can_edit}
           onClick={onToggleEdit}
         >
-          Edit Unsent Emails
-        </button>
+          Edit unsent emails
+        </Button>
         {actions.can_approve && (
           <button
             className="button monitor-approve"
@@ -105,12 +104,10 @@ export default function MonitorHeader({
             disabled={busy}
             onClick={onApprove}
           >
-            Approve Changes
+            Approve changes
           </button>
         )}
-        <button
-          className="button"
-          type="button"
+        <Button variant="primary"
           disabled={busy || !actions.can_resume}
           title={
             status === "pending_admin_approval"
@@ -119,8 +116,8 @@ export default function MonitorHeader({
           }
           onClick={onResume}
         >
-          Resume Campaign
-        </button>
+          Resume campaign
+        </Button>
       </div>
 
       {status === "pending_admin_approval" && (

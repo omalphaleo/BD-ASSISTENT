@@ -12,13 +12,16 @@ import { useCallback, useEffect, useState } from "react";
 
 import { describeDashboardFailure } from "@/lib/dashboard/dashboard";
 
-type Loaded<T> = Readonly<{ data: T | null; error: string | null }>;
+/** `forReload` is the reload counter value the answer belongs to, so a newer request shows as refreshing. */
+type Loaded<T> = Readonly<{ data: T | null; error: string | null; forReload: number }>;
 
 /** A data result for the screens: `loading` is true until the first answer or failure. */
 export type DashboardView<T> = Readonly<{
   data: T | null;
   error: string | null;
   loading: boolean;
+  /** True while a reload is in flight; the previous `data` stays available meanwhile. */
+  refreshing: boolean;
   reload: () => void;
 }>;
 
@@ -32,6 +35,7 @@ export function useDashboardLoaded<T>(
 
   useEffect(() => {
     let cancelled = false;
+    const requested = reloadCount;
     async function load() {
       try {
         const result = await fetcher();
@@ -39,10 +43,11 @@ export function useDashboardLoaded<T>(
         setLoaded({
           data: result.data ?? null,
           error: result.data ? null : describeDashboardFailure(result.response?.status),
+          forReload: requested,
         });
       } catch {
         // No answer at all: a fixed message, no details.
-        if (!cancelled) setLoaded({ data: null, error: describeDashboardFailure(undefined) });
+        if (!cancelled) setLoaded({ data: null, error: describeDashboardFailure(undefined), forReload: requested });
       }
     }
     void load();
@@ -58,6 +63,7 @@ export function useDashboardLoaded<T>(
     data: loaded?.data ?? null,
     error: loaded?.error ?? null,
     loading: loaded === null,
+    refreshing: loaded !== null && loaded.forReload !== reloadCount,
     reload,
   };
 }

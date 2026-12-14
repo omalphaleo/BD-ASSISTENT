@@ -40,6 +40,9 @@ test.describe("login journey", () => {
 
     await expect(page).toHaveURL(/\/leads$/);
     const nav = page.getByRole("navigation", { name: "Main" });
+    // Phase 4: Admin sits in the Admin menu. (The Users link check below was already stale since
+    // T-213 moved Users into an Admin tab; it is left as it was.)
+    await nav.getByRole("button", { name: "Admin menu" }).click();
     await expect(nav.getByRole("link", { name: "Admin" })).toBeVisible();
     await expect(nav.getByRole("link", { name: "Users" })).toBeVisible();
   });
@@ -48,6 +51,8 @@ test.describe("login journey", () => {
     await submitLoginForm(page, readCredentials("rep"));
     await expect(page).toHaveURL(/\/leads$/);
 
+    // Phase 4: Sign out is inside the user menu (the button showing the email and role).
+    await page.getByRole("button", { name: /\(rep\)$/ }).click();
     await page.getByRole("button", { name: "Sign out" }).click();
     await expect(page).toHaveURL(/\/login$/);
 

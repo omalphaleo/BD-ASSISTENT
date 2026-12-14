@@ -35,6 +35,10 @@ export const REASON_LABELS: Record<EligibilityReason, string> = {
   contact_limit: "Contact limit reached",
 };
 
+/** One sentence on why a lead is cooling off (tooltip of the badge and legend wording). */
+export const COOLING_EXPLANATION = (until?: string): string =>
+  `Contacted recently, so no new email is planned${until && until !== EMPTY_CELL ? ` until ${until}` : " for now"}.`;
+
 /** Reasons the status badges do not already show, so the Status cell can add them as text. */
 export const REASONS_WITHOUT_BADGE: readonly EligibilityReason[] = [
   "no_usable_email",
@@ -118,4 +122,26 @@ export function describeSearchFailure(status: number | undefined): string {
   if (status === 403) return MESSAGE_FORBIDDEN;
   if (status === 422) return MESSAGE_INVALID;
   return MESSAGE_GENERIC;
+}
+
+/**
+ * What the green and amber row tints mean, for the info icon beside the lead count.
+ *
+ * Only the colours present in `rows` are explained (colour is never the only signal), and null
+ * means no row is tinted so there is nothing to explain.
+ */
+export function rowColourLegend(
+  rows: readonly { in_cooling_period?: boolean; active_campaign_name?: string | null }[],
+): string | null {
+  const hasRunning = rows.some((row) => !row.in_cooling_period && row.active_campaign_name);
+  const hasCooling = rows.some((row) => row.in_cooling_period);
+  if (!hasRunning && !hasCooling) return null;
+  return [
+    hasRunning ? "Green rows are in a running campaign." : "",
+    hasCooling
+      ? "Amber rows are cooling off after a recent contact: no new email is planned until the cooling period ends."
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 }

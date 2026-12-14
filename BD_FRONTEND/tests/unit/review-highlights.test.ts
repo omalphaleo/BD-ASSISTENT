@@ -40,8 +40,9 @@ const CHECKS: CheckResultResponse[] = [
     spans: [
       {
         field: "body",
-        start: 40,
-        end: 43,
+        // "WOW" sits at 41..44 in BODY (the character at 40 is a space).
+        start: 41,
+        end: 44,
         matched_text: "WOW",
         severity: "warning",
       },

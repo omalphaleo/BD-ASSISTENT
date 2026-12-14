@@ -47,6 +47,14 @@ export function togglePage(selection: Selection, pageIds: readonly string[]): Se
   return { kind: "rows", ids };
 }
 
+/** Adds every row on the page to the selection; unlike togglePage it never unselects (T-203). */
+export function selectPage(selection: Selection, pageIds: readonly string[]): Selection {
+  if (selection.kind === "all") return selection;
+  const ids = new Set(selection.ids);
+  pageIds.forEach((id) => ids.add(id));
+  return { kind: "rows", ids };
+}
+
 /** Selects every lead matching the filters, by keeping the filters themselves. */
 export function selectAllMatching(filters: FilterSet): Selection {
   return { kind: "all", filters };

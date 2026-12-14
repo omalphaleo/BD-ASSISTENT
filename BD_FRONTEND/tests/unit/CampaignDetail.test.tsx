@@ -137,14 +137,15 @@ describe("CampaignDetail", () => {
     // There is no per-lead button in the table; the one button is in the top action row (T-249).
     const button = await screen.findByRole("button", { name: "Request approval for full campaign" });
     expect(screen.queryByRole("button", { name: /Request approval for all/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Request Approval" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Request approval" })).toBeNull();
     expect(button.textContent).not.toMatch(/\d/);
     const review = screen.getByRole("link", { name: "Review the drafts" });
     expect(button.parentElement).toBe(review.parentElement);
     expect(button.parentElement).toHaveClass("campaign-header-actions");
     expect(review.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(button).toHaveClass("button");
-    expect(button).not.toHaveClass("button-secondary");
+    // T-261: it is the shared primary Button (CSS-module classes), not the global `.button` class.
+    expect(button).toHaveClass(/primary/);
+    expect(button).not.toHaveClass(/secondary/);
     await user.click(button);
 
     expect(mocks.requestAll).toHaveBeenCalledWith({ path: { campaign_id: "c1" } });
@@ -165,20 +166,20 @@ describe("CampaignDetail", () => {
     expect(screen.queryByRole("button", { name: "Request approval for full campaign" })).toBeNull();
   });
 
-  it("rep: a waiting lead shows Waiting for Approval and no Request Approval button; the other lead is unaffected", async () => {
+  it("rep: a waiting lead shows Waiting for approval and no Request approval button; the other lead is unaffected", async () => {
     mocks.get.mockResolvedValue({ data: { ...campaign, status: "waiting_for_approval" } });
     mocks.leads.mockResolvedValue({ data: approvalPage("requested") });
     render(<CampaignDetail campaignId="c1" />);
 
     const rowOf = async (name: string) => (await screen.findByText(name)).closest("tr")!;
     const waitingRow = await rowOf("Ada Ready");
-    expect(within(waitingRow).getByText("Waiting for Approval")).toBeInTheDocument();
-    expect(within(waitingRow).queryByRole("button", { name: "Request Approval" })).toBeNull();
+    expect(within(waitingRow).getByText("Waiting for approval")).toBeInTheDocument();
+    expect(within(waitingRow).queryByRole("button", { name: "Request approval" })).toBeNull();
     const otherRow = await rowOf("Bob Ready");
     expect(within(otherRow).getByText("Ready")).toBeInTheDocument();
-    expect(within(otherRow).queryByText("Waiting for Approval")).toBeNull();
-    expect(within(otherRow).queryByRole("button", { name: "Request Approval" })).toBeNull();
-    expect(screen.getAllByText("Waiting for Approval").length).toBeGreaterThan(1); // header badge too
+    expect(within(otherRow).queryByText("Waiting for approval")).toBeNull();
+    expect(within(otherRow).queryByRole("button", { name: "Request approval" })).toBeNull();
+    expect(screen.getAllByText("Waiting for approval").length).toBeGreaterThan(1); // header badge too
   });
 
   it("rep: a rejected lead shows Rejected with the admin's feedback", async () => {
@@ -193,7 +194,7 @@ describe("CampaignDetail", () => {
     expect(within(row).getByText("Shorten the opening")).toBeInTheDocument();
   });
 
-  it("rep: an approved lead has no Request Approval button; the campaign shows Start sending", async () => {
+  it("rep: an approved lead has no Request approval button; the campaign shows Start sending", async () => {
     mocks.get.mockResolvedValue({ data: { ...campaign, status: "approved", approved_count: 1 } });
     mocks.leads.mockResolvedValue({
       data: {
@@ -213,7 +214,7 @@ describe("CampaignDetail", () => {
     render(<CampaignDetail campaignId="c1" />);
 
     expect(await screen.findByRole("button", { name: "Start sending" })).toBeEnabled();
-    expect(screen.queryByRole("button", { name: "Request Approval" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Request approval" })).toBeNull();
   });
 
   it("admin: Status shows the request wording by scope; Approve all comes before Review the drafts only for a whole-campaign request", async () => {
@@ -244,11 +245,11 @@ describe("CampaignDetail", () => {
     const rowOf = async (name: string) => (await screen.findByText(name)).closest("tr")!;
     expect(screen.queryByRole("columnheader", { name: "Approval" })).toBeNull();
     expect(within(await rowOf("Ada Ready")).getByText("Special approval needed")).toBeInTheDocument();
-    expect(within(await rowOf("Bob Ready")).getByText("Asking for Approval")).toBeInTheDocument();
+    expect(within(await rowOf("Bob Ready")).getByText("Asking for approval")).toBeInTheDocument();
     const plain = await rowOf("Dee Draft");
     expect(within(plain).getByText("Ready")).toBeInTheDocument();
     expect(within(plain).queryByText(/approval/i)).toBeNull();
-    expect(screen.queryByRole("button", { name: "Request Approval" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Request approval" })).toBeNull();
 
     // "Approve all" sits right before "Review the drafts" in the header action bar.
     const approveAll = screen.getByRole("button", { name: "Approve all" });
@@ -437,7 +438,7 @@ describe("CampaignDetail lead table: failed-check highlight and status filter", 
   it("the dropdown shows All, Ready and Needs attention rows strictly by their own status", async () => {
     const user = userEvent.setup();
     render(<CampaignDetail campaignId="c1" />);
-    const filter = await screen.findByRole("combobox", { name: "Filter leads by sequence status" });
+    const filter = await screen.findByRole("combobox", { name: "Filter leads by email sequence status" });
     expect(within(screen.getByRole("region", { name: "Leads" })).getAllByRole("row")).toHaveLength(5); // header + 4 leads
 
     await user.selectOptions(filter, screen.getByRole("option", { name: "Ready" }));
@@ -454,14 +455,14 @@ describe("CampaignDetail lead table: failed-check highlight and status filter", 
     expect(screen.getByText("Cy Busy")).toBeInTheDocument();
     expect(screen.queryByText("Ada Clean")).not.toBeInTheDocument();
 
-    await user.selectOptions(filter, screen.getByRole("option", { name: "All sequences" }));
+    await user.selectOptions(filter, screen.getByRole("option", { name: "All email sequences" }));
     expect(within(screen.getByRole("region", { name: "Leads" })).getAllByRole("row")).toHaveLength(5);
   });
 
   it("a filter with no matches keeps the table headers and shows one full-width message row", async () => {
     const user = userEvent.setup();
     render(<CampaignDetail campaignId="c1" />);
-    const filter = await screen.findByRole("combobox", { name: "Filter leads by sequence status" });
+    const filter = await screen.findByRole("combobox", { name: "Filter leads by email sequence status" });
 
     await user.selectOptions(filter, screen.getByRole("option", { name: "Approved" }));
 

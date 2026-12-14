@@ -98,7 +98,7 @@ describe("list, tabs and filters", () => {
     mocks.list.mockResolvedValue(listOf([]));
     render(<KnowledgeScreen />);
 
-    expect(await screen.findByText("No knowledge items match.")).toBeInTheDocument();
+    expect(await screen.findByText("No knowledge base items match these filters.")).toBeInTheDocument();
   });
 
   it("shows the server's refusal when the list cannot load", async () => {
@@ -118,15 +118,8 @@ describe("embedding status", () => {
     expect(screen.getByText(/edited and approved again/)).toBeInTheDocument();
   });
 
-  it("reloads the list when Refresh is pressed", async () => {
-    const user = userEvent.setup();
-    render(<KnowledgeScreen />);
-    await screen.findByText("Implementation");
-
-    await user.click(screen.getByRole("button", { name: "Refresh" }));
-
-    await waitFor(() => expect(mocks.list).toHaveBeenCalledTimes(2));
-  });
+  // The Refresh button was removed in 0263642; reloading after a write is covered by the admin
+  // action tests below ("... and reloads the list").
 });
 
 describe("admin actions", () => {
@@ -243,6 +236,8 @@ describe("read-only view", () => {
     expect(screen.queryByRole("button", { name: "New item" })).not.toBeInTheDocument();
     expect(screen.queryByRole("columnheader", { name: "Actions" })).not.toBeInTheDocument();
     const table = screen.getByRole("table");
-    expect(within(table).queryByRole("button")).not.toBeInTheDocument();
+    // The only buttons a rep gets are the read-only "Show text" toggles: no Edit, Approve or Retire.
+    const names = within(table).queryAllByRole("button").map((button) => button.textContent ?? "");
+    expect(names.every((name) => /Show text|Hide text/.test(name))).toBe(true);
   });
 });

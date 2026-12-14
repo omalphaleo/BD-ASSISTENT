@@ -26,7 +26,7 @@ export const POLL_INTERVAL_MS = 5000;
 export const APPROVAL_POLL_INTERVAL_MS = 10_000;
 export const ADMIN_LIST_REFRESH_MS = 20_000;
 
-/** Tooltip on the rep's disabled "Request Approval" button until the admin decides (T-224). */
+/** Tooltip on the rep's disabled "Request approval" button until the admin decides (T-224). */
 export const WAITING_FOR_ADMIN_TEXT = "Waiting for the admin to approve or reject this lead";
 
 /** Leads shown per page on the detail screen. */
@@ -39,9 +39,9 @@ export const PLANNED_NOTE = "planned: the completion estimate arrives with sendi
 export const STATUS_LABELS: Record<CampaignStatus, string> = {
   draft: "Draft",
   generating: "Generating",
-  // Drafted and with the rep; "Waiting for Approval" is the state with an open request (T-224).
+  // Drafted and with the rep; "Waiting for approval" is the state with an open request (T-224).
   awaiting_review: "In review",
-  waiting_for_approval: "Waiting for Approval",
+  waiting_for_approval: "Waiting for approval",
   approved: "Approved",
   running: "Running",
   paused: "Paused",
@@ -55,7 +55,7 @@ export const SEQUENCE_LABELS: Record<SequenceStatus, string> = {
   generating: "Generating",
   ready: "Ready",
   needs_attention: "Needs attention",
-  waiting_for_approval: "Waiting for Approval",
+  waiting_for_approval: "Waiting for approval",
   approved: "Approved",
   // The API value stays "rejected"; the rep cancelling a lead shows as "Cancelled" (T-272).
   rejected: "Cancelled",
@@ -68,7 +68,7 @@ export const REASON_LABELS: Record<EligibilityReason, string> = {
   replied: "Replied",
   qualified_or_handed_off: "Qualified or handed off",
   possible_duplicate: "Possible duplicate",
-  cooling_off: "Cooling off after a recent contact",
+  cooling_off: "Cooling off",
   contact_limit: "Contact limit reached",
 };
 
@@ -79,43 +79,61 @@ export function statusLabel(status: string): string {
 
 /** Maps a campaign status onto semantic badge classes in globals.css. */
 export function campaignStatusBadgeClass(status: string): string {
+  return toneBadgeClass(campaignStatusTone(status));
+}
+
+/**
+ * The colour family of a campaign status (lib/status.ts): Running and Approved are success,
+ * Waiting for approval and Paused are warning, Draft and Cancelled are neutral. Values the design
+ * brief does not name keep their meaning: Completed is success (finished), In review and Pending
+ * admin approval are warning (a person must act), Generating is info (the system is working).
+ */
+export function campaignStatusTone(status: string): StatusTone {
   switch (status) {
     case "running":
     case "approved":
     case "completed":
-      return "badge badge-ok";
+      return "success";
     case "awaiting_review":
     case "waiting_for_approval":
-    case "generating":
-    case "paused":
-      return "badge badge-warn";
     case "pending_admin_approval":
-      return "badge badge-pending";
-    case "cancelled":
-      return "badge badge-danger";
+    case "paused":
+      return "warning";
+    case "generating":
+      return "info";
     default:
-      return "badge";
+      // draft, cancelled and anything this build does not know
+      return "neutral";
   }
 }
 
 /** Maps a lead's eligibility/sequence status onto semantic badge classes in globals.css. */
 export function leadProgressBadgeClass(lead: CampaignLeadResponse): string {
-  if (lead.eligibility_result === "excluded") return "badge badge-warn";
-  if (lead.approval_state === "changes_requested") return "badge badge-danger";
-  if (isReadyWithIssues(lead)) return "badge badge-warn";
+  return toneBadgeClass(leadProgressTone(lead));
+}
+
+/**
+ * The colour family of a lead's row status: Approved is success, Ready and Generating are info,
+ * Waiting for approval and excluded leads are warning, a cancelled lead is neutral, and a lead whose
+ * email sequence needs attention or came back with changes requested is danger.
+ */
+export function leadProgressTone(lead: CampaignLeadResponse): StatusTone {
+  if (lead.eligibility_result === "excluded") return "warning";
+  if (lead.approval_state === "changes_requested") return "danger";
+  if (isReadyWithIssues(lead)) return "warning";
   switch (lead.sequence_status) {
     case "approved":
+      return "success";
     case "ready":
-      return "badge badge-ok";
     case "generating":
-      return "badge badge-info";
+      return "info";
     case "waiting_for_approval":
-      return "badge badge-warn";
+      return "warning";
     case "needs_attention":
-    case "rejected":
-      return "badge badge-danger";
+      return "danger";
     default:
-      return "badge";
+      // rejected (shown as Cancelled) and anything unknown
+      return "neutral";
   }
 }
 
@@ -170,10 +188,10 @@ export type LeadStatusFilter =
   | "rejected";
 
 export const LEAD_STATUS_FILTERS: ReadonlyArray<{ value: LeadStatusFilter; label: string }> = [
-  { value: "all", label: "All sequences" },
+  { value: "all", label: "All email sequences" },
   { value: "ready", label: "Ready" },
   { value: "needs_attention", label: "Needs attention" },
-  { value: "waiting_for_approval", label: "Waiting for Approval" },
+  { value: "waiting_for_approval", label: "Waiting for approval" },
   { value: "generating", label: "Generating" },
   { value: "approved", label: "Approved" },
   { value: "rejected", label: "Cancelled" },
@@ -236,6 +254,7 @@ export function hasUnfinishedLead(leads: readonly CampaignLeadResponse[]): boole
 }
 
 import { formatDateIST, todayIstIso } from "@/lib/datetime";
+import { toneBadgeClass, type StatusTone } from "@/lib/status";
 /** The default timing as one sentence, read from the campaign's stored config (D-082). */
 export function describeSequenceTiming(config: CampaignResponse["sequence_config"]): string {
   const first = config.follow_up_1_business_day;
@@ -338,7 +357,7 @@ const APPROVAL_FLOW_STATUSES: readonly CampaignStatus[] = [
 
 /**
  * What the far-right cell of a lead row shows. The server's per-lead `approval_state` decides, so
- * both logins agree: the owning rep gets "Request Approval" for a Ready lead (also one the admin
+ * both logins agree: the owning rep gets "Request approval" for a Ready lead (also one the admin
  * sent back) and the same button disabled while the admin decides; the admin sees "Asking for
  * Approval" on a lead whose request is open. Every other case shows nothing; the server enforces
  * every rule again.
@@ -361,9 +380,9 @@ export function leadApprovalCell(
 /**
  * The Status wording of a lead with an open approval request, or null for any other lead (T-243).
  *
- * Admin: "Special approval needed" for a single-lead request, "Asking for Approval" for a lead
+ * Admin: "Special approval needed" for a single-lead request, "Asking for approval" for a lead
  * asked about with the whole campaign. Rep: "Special approval requested" for a single-lead request;
- * a whole-campaign request keeps the normal "Waiting for Approval" (null here).
+ * a whole-campaign request keeps the normal "Waiting for approval" (null here).
  */
 export function requestStatusLabel(
   lead: CampaignLeadResponse,
@@ -372,7 +391,7 @@ export function requestStatusLabel(
 ): string | null {
   const cell = leadApprovalCell(lead, campaignStatus, role);
   const single = lead.approval_request_scope === "lead";
-  if (cell === "asking") return single ? "Special approval needed" : "Asking for Approval";
+  if (cell === "asking") return single ? "Special approval needed" : "Asking for approval";
   if (cell === "waiting" && single) return "Special approval requested";
   return null;
 }

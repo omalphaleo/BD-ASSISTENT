@@ -15,6 +15,8 @@ type Props = Readonly<
     hideLabel?: boolean;
     helperText?: string;
     id?: string;
+    /** Class for the outer wrapper (label + select), for page-specific sizing. */
+    wrapperClassName?: string;
     children: ReactNode;
   }
 >;
@@ -26,6 +28,7 @@ export default function Select({
   helperText,
   id,
   className,
+  wrapperClassName,
   children,
   "aria-describedby": describedBy,
   ...rest
@@ -34,7 +37,7 @@ export default function Select({
   const selectId = id ?? autoId;
   const noteId = `${selectId}-note`;
   return (
-    <div className={styles.field}>
+    <div className={`${styles.field} ${wrapperClassName ?? ""}`.trim()}>
       <label className={hideLabel ? "visually-hidden" : styles.label} htmlFor={selectId}>
         {label}
       </label>
