@@ -428,7 +428,7 @@ def test_resume_with_a_slot_replans_held_emails_from_the_slot(db_session: Sessio
     owner = db_session.get(User, campaign.owner_id)
     freeze_clock_at(_at(10, 0))
     campaign_control.start_campaign(db_session, owner, campaign.id)
-    campaign_control.pause_campaign(db_session, owner, campaign.id)
+    campaign_control.pause_campaign(db_session, owner, campaign.id, pause_reason="Test pause")
     slot = _at(11, 30).astimezone(UTC)
     campaign_control.resume_campaign(db_session, owner, campaign.id, scheduled_start_at=slot)
     messages = db_session.scalars(

@@ -37,6 +37,8 @@ export function useCampaignOperation({
   const [confirming, setConfirming] = useState(false);
   // Whether the Resume dialog (with the start time picker) is open.
   const [resuming, setResuming] = useState(false);
+  // Whether the Pause dialog (mandatory reason, T-253) is open.
+  const [pausing, setPausing] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
   async function run(call: () => Promise<Result>, success: (data: unknown) => string) {
@@ -85,9 +87,14 @@ export function useCampaignOperation({
     );
   }
 
-  async function pause() {
+  async function pause(pauseReason: string) {
+    setPausing(false);
     await run(
-      () => pauseCampaignCampaignsCampaignIdPausePost({ path: { campaign_id: campaignId } }),
+      () =>
+        pauseCampaignCampaignsCampaignIdPausePost({
+          path: { campaign_id: campaignId },
+          body: { pause_reason: pauseReason },
+        }),
       (data) =>
         `Paused: ${(data as { held_messages: number }).held_messages} emails are on hold.`,
     );
@@ -130,9 +137,11 @@ export function useCampaignOperation({
     busy,
     confirming,
     resuming,
+    pausing,
     refreshKey,
     setConfirming,
     setResuming,
+    setPausing,
     start,
     pause,
     resume,

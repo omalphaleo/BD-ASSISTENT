@@ -31,7 +31,7 @@ def test_fixed_call_to_action_with_15_minute_passes_claims_check() -> None:
 
 
 def test_ai_written_15_minute_call_passes_claims_check() -> None:
-    """An AI section that offers a "15-minute call" or "15-20 minutes" is not an unsourced number."""
+    """An AI section offering a "15-minute call" or "15-20 minutes" is not an unsourced number."""
     sections = dict(CLEAN_AI_SECTIONS[1])
     sections["relevance"] += " Could we set up a 15-minute call, or 15-20 minutes next week?"
 

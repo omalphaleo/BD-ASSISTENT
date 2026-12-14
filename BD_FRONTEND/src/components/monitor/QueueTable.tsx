@@ -7,6 +7,8 @@
  * failed, and open an unsent email to inspect or edit it. The server filters and orders the rows
  * and says which are editable (`editable`); this component only displays them.
  */
+import type { ReactNode } from "react";
+
 import { formatWhen } from "@/lib/outbox/outbox";
 import type { QueueFilter, QueueResponse } from "@/lib/monitor/api";
 import {
@@ -28,6 +30,20 @@ type Props = Readonly<{
   onOpen: (messageId: string) => void;
   /** The server's clock now; a scheduled email that is due reads "Sending", not "Queued". */
   serverNowMs: number;
+  /**
+   * The pause-review tabs after the queue filters (T-367): "Pending Approval" and, once an admin
+   * approved something, "Approved Changes". They show the pause review, not a server filter.
+   */
+  reviewTabs: ReadonlyArray<
+    Readonly<{
+      label: string;
+      count: number;
+      active: boolean;
+      onSelect: () => void;
+    }>
+  >;
+  /** What the open review tab shows; null while a queue filter is open. */
+  reviewContent: ReactNode;
 }>;
 
 export default function QueueTable({
@@ -38,10 +54,17 @@ export default function QueueTable({
   onPage,
   onOpen,
   serverNowMs,
+  reviewTabs,
+  reviewContent,
 }: Props) {
+  const reviewOpen = reviewTabs.some((tab) => tab.active);
   const total = queue?.total ?? 0;
   const statuses = displayStatuses(queue?.items ?? [], serverNowMs);
-  const countdownRow = nextCountdownIndex(queue?.items ?? [], statuses, serverNowMs);
+  const countdownRow = nextCountdownIndex(
+    queue?.items ?? [],
+    statuses,
+    serverNowMs,
+  );
   return (
     <section className="card campaign-table-card" aria-label="Job queue">
       <h2 className="campaign-card-title">Job queue</h2>
@@ -52,20 +75,39 @@ export default function QueueTable({
             className="tab"
             type="button"
             role="tab"
-            aria-selected={filter === tab.value}
-            aria-current={filter === tab.value ? "page" : undefined}
+            aria-selected={!reviewOpen && filter === tab.value}
+            aria-current={
+              !reviewOpen && filter === tab.value ? "page" : undefined
+            }
             onClick={() => onFilter(tab.value)}
           >
             {tab.label}
           </button>
         ))}
+        {reviewTabs.map((tab) => (
+          <button
+            key={tab.label}
+            className="tab"
+            type="button"
+            role="tab"
+            aria-selected={tab.active}
+            aria-current={tab.active ? "page" : undefined}
+            onClick={tab.onSelect}
+          >
+            {tab.label} <span className="tab-count">{tab.count}</span>
+          </button>
+        ))}
       </div>
 
-      {queue === null && <p aria-live="polite">Loading the queue…</p>}
-      {queue !== null && queue.items.length === 0 && (
+      {reviewOpen && reviewContent}
+
+      {!reviewOpen && queue === null && (
+        <p aria-live="polite">Loading the queue…</p>
+      )}
+      {!reviewOpen && queue !== null && queue.items.length === 0 && (
         <p className="campaign-empty-note">No emails in this view.</p>
       )}
-      {queue !== null && queue.items.length > 0 && (
+      {!reviewOpen && queue !== null && queue.items.length > 0 && (
         <div className="campaign-table-scroll">
           <table className="data-table">
             <caption className="visually-hidden">
@@ -127,7 +169,7 @@ export default function QueueTable({
           </table>
         </div>
       )}
-      {total > QUEUE_PAGE_SIZE && (
+      {!reviewOpen && total > QUEUE_PAGE_SIZE && (
         <div className="pager">
           <button
             className="button button-secondary"

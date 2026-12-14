@@ -215,7 +215,8 @@ def get_available_start_slots(
     # slot (cap room and the batch plus buffer ending before the window end).
     window_start_utc = local_to_utc(target_date, window_start, zone)
     start_now = (
-        is_business_day(target_date)
+        target_date == current.astimezone(zone).date()  # never on a future day (T-373)
+        and is_business_day(target_date)
         and 0 < eligible_lead_count <= remaining_daily
         and window_start_utc <= current < window_end_utc
         and current + required <= window_end_utc

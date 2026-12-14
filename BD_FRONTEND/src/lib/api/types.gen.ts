@@ -69,6 +69,18 @@ export type AddOptOutRequest = {
 };
 
 /**
+ * AdminFinalizeRequest
+ *
+ * Optional overall note stored with an admin's one-step approval of their own edits.
+ */
+export type AdminFinalizeRequest = {
+    /**
+     * Overall Change Note
+     */
+    overall_change_note?: string | null;
+};
+
+/**
  * ApprovalBatchResponse
  *
  * Answer of the whole-campaign request and approve-all actions (T-235).
@@ -98,6 +110,18 @@ export type ApprovalRequestBody = {
      * Note
      */
     note?: string | null;
+};
+
+/**
+ * ApproveChangesRequest
+ *
+ * Optional admin feedback stored with the approval.
+ */
+export type ApproveChangesRequest = {
+    /**
+     * Admin Feedback
+     */
+    admin_feedback?: string | null;
 };
 
 /**
@@ -1822,6 +1846,10 @@ export type EditMessageRequest = {
      */
     body: string;
     /**
+     * Change Reason
+     */
+    change_reason: string;
+    /**
      * Subject
      */
     subject: string;
@@ -1855,6 +1883,10 @@ export type EditSectionsRequest = {
     ai_sections: {
         [key: string]: unknown | string;
     };
+    /**
+     * Change Reason
+     */
+    change_reason: string;
 };
 
 /**
@@ -3814,7 +3846,7 @@ export type NotificationProblemResponse = {
  *
  * The alert kinds named in the plan (section R); the list is an [ASSUMPTION] to confirm.
  */
-export type NotificationType = 'failed_send' | 'new_reply' | 'draft_needs_attention' | 'sla_reminder' | 'approval_requested' | 'override_requested' | 'override_decided';
+export type NotificationType = 'failed_send' | 'new_reply' | 'draft_needs_attention' | 'sla_reminder' | 'approval_requested' | 'override_requested' | 'override_decided' | 'changes_submitted' | 'changes_decided';
 
 /**
  * OptOutListResponse
@@ -4184,6 +4216,98 @@ export type OwnerSummary = {
 };
 
 /**
+ * PauseChangeItem
+ *
+ * One changed item: an edited email (with its section diffs) or a removed lead.
+ */
+export type PauseChangeItem = {
+    /**
+     * Admin Feedback
+     */
+    admin_feedback: string | null;
+    /**
+     * Change Reason
+     */
+    change_reason: string;
+    /**
+     * Changed At
+     */
+    changed_at: string;
+    /**
+     * Changed By Email
+     */
+    changed_by_email: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Kind
+     */
+    kind: string;
+    /**
+     * Lead Label
+     */
+    lead_label: string;
+    /**
+     * Message Id
+     */
+    message_id: string | null;
+    /**
+     * Recipient Address
+     */
+    recipient_address: string | null;
+    /**
+     * Removed Steps
+     */
+    removed_steps: Array<number>;
+    /**
+     * Reviewed At
+     */
+    reviewed_at: string | null;
+    /**
+     * Reviewed By Email
+     */
+    reviewed_by_email: string | null;
+    /**
+     * Sections
+     */
+    sections: Array<SectionDiff>;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Step
+     */
+    step: number | null;
+};
+
+/**
+ * PauseChangesResponse
+ *
+ * Campaign status after submit, approve or reject.
+ */
+export type PauseChangesResponse = {
+    /**
+     * Status
+     */
+    status: string;
+};
+
+/**
+ * PauseRequest
+ *
+ * Why the campaign is being paused (mandatory).
+ */
+export type PauseRequest = {
+    /**
+     * Pause Reason
+     */
+    pause_reason: string;
+};
+
+/**
  * PauseResponse
  *
  * Result of pausing: the new status and how many waiting messages were held.
@@ -4197,6 +4321,102 @@ export type PauseResponse = {
      * Status
      */
     status: string;
+};
+
+/**
+ * PauseReviewResponse
+ *
+ * Everything the admin (or the owning rep, for the feedback banner) sees for one pause.
+ *
+ * `session` is None when the campaign was never paused under governance (for example paused
+ * before this feature existed and not edited since).
+ */
+export type PauseReviewResponse = {
+    /**
+     * Admin Flow
+     */
+    admin_flow: boolean;
+    /**
+     * Campaign Status
+     */
+    campaign_status: string;
+    /**
+     * Can Admin Finalize
+     */
+    can_admin_finalize: boolean;
+    /**
+     * Can Approve
+     */
+    can_approve: boolean;
+    /**
+     * Can Reject
+     */
+    can_reject: boolean;
+    /**
+     * Can Submit
+     */
+    can_submit: boolean;
+    /**
+     * Changes
+     */
+    changes: Array<PauseChangeItem>;
+    session: PauseSessionView | null;
+    /**
+     * Unchanged
+     */
+    unchanged: Array<UnchangedItem>;
+};
+
+/**
+ * PauseSessionView
+ *
+ * The header of the review: why paused, the overall note and the admin's decision.
+ */
+export type PauseSessionView = {
+    /**
+     * Admin Feedback
+     */
+    admin_feedback: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Overall Change Note
+     */
+    overall_change_note: string | null;
+    /**
+     * Pause Reason
+     */
+    pause_reason: string;
+    /**
+     * Paused At
+     */
+    paused_at: string;
+    /**
+     * Paused By Email
+     */
+    paused_by_email: string | null;
+    /**
+     * Reviewed At
+     */
+    reviewed_at: string | null;
+    /**
+     * Reviewed By Email
+     */
+    reviewed_by_email: string | null;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Submitted At
+     */
+    submitted_at: string | null;
+    /**
+     * Submitted By Email
+     */
+    submitted_by_email: string | null;
 };
 
 /**
@@ -4670,6 +4890,18 @@ export type RegenerateRequest = {
 };
 
 /**
+ * RejectChangesRequest
+ *
+ * Why the admin sends the changes back (mandatory).
+ */
+export type RejectChangesRequest = {
+    /**
+     * Admin Feedback
+     */
+    admin_feedback: string;
+};
+
+/**
  * RejectDraftsRequest
  *
  * The admin's reason for sending a campaign's drafts back to the rep (T-222).
@@ -4696,6 +4928,18 @@ export type ReleaseQuarantineResponse = {
      * Released
      */
     released: boolean;
+};
+
+/**
+ * RemoveLeadRequest
+ *
+ * Why the lead is being taken out of the campaign (mandatory).
+ */
+export type RemoveLeadRequest = {
+    /**
+     * Change Reason
+     */
+    change_reason: string;
 };
 
 /**
@@ -5016,6 +5260,26 @@ export type SectionAssistResponse = {
     generated_values: {
         [key: string]: string;
     };
+};
+
+/**
+ * SectionDiff
+ *
+ * One AI section that changed: its text before the pause edits and now.
+ */
+export type SectionDiff = {
+    /**
+     * After
+     */
+    after: string;
+    /**
+     * Before
+     */
+    before: string;
+    /**
+     * Name
+     */
+    name: string;
 };
 
 /**
@@ -6014,6 +6278,18 @@ export type StructureUpdate = {
 };
 
 /**
+ * SubmitChangesRequest
+ *
+ * The overall note that goes to the admin with the paused campaign's changes.
+ */
+export type SubmitChangesRequest = {
+    /**
+     * Overall Change Note
+     */
+    overall_change_note: string;
+};
+
+/**
  * TargetFieldResponse
  *
  * One canonical field a column can be mapped to (from the registry in leads.contracts).
@@ -6183,6 +6459,22 @@ export type UnassignedListResponse = {
      * Total
      */
     total: number;
+};
+
+/**
+ * UnchangedItem
+ *
+ * An unsent email nobody touched while paused (shown only on request).
+ */
+export type UnchangedItem = {
+    /**
+     * Lead Label
+     */
+    lead_label: string;
+    /**
+     * Step
+     */
+    step: number;
 };
 
 /**
@@ -6979,7 +7271,10 @@ export type ApproveAllLeadsCampaignsCampaignIdApproveAllPostResponses = {
 export type ApproveAllLeadsCampaignsCampaignIdApproveAllPostResponse = ApproveAllLeadsCampaignsCampaignIdApproveAllPostResponses[keyof ApproveAllLeadsCampaignsCampaignIdApproveAllPostResponses];
 
 export type ApproveChangesCampaignsCampaignIdApproveChangesPostData = {
-    body?: never;
+    /**
+     * Body
+     */
+    body?: ApproveChangesRequest | null;
     path: {
         /**
          * Campaign Id
@@ -7625,7 +7920,7 @@ export type InspectMessageCampaignsCampaignIdMessagesMessageIdInspectGetResponse
 export type InspectMessageCampaignsCampaignIdMessagesMessageIdInspectGetResponse = InspectMessageCampaignsCampaignIdMessagesMessageIdInspectGetResponses[keyof InspectMessageCampaignsCampaignIdMessagesMessageIdInspectGetResponses];
 
 export type RemoveLeadCampaignsCampaignIdMessagesMessageIdRemoveLeadPostData = {
-    body?: never;
+    body: RemoveLeadRequest;
     path: {
         /**
          * Campaign Id
@@ -7771,7 +8066,7 @@ export type GetMonitorCampaignsCampaignIdMonitorGetResponses = {
 export type GetMonitorCampaignsCampaignIdMonitorGetResponse = GetMonitorCampaignsCampaignIdMonitorGetResponses[keyof GetMonitorCampaignsCampaignIdMonitorGetResponses];
 
 export type PauseCampaignCampaignsCampaignIdPausePostData = {
-    body?: never;
+    body: PauseRequest;
     path: {
         /**
          * Campaign Id
@@ -7815,6 +8110,255 @@ export type PauseCampaignCampaignsCampaignIdPausePostResponses = {
 };
 
 export type PauseCampaignCampaignsCampaignIdPausePostResponse = PauseCampaignCampaignsCampaignIdPausePostResponses[keyof PauseCampaignCampaignsCampaignIdPausePostResponses];
+
+export type GetPauseReviewCampaignsCampaignIdPauseReviewGetData = {
+    body?: never;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+    };
+    query?: {
+        /**
+         * Include Unchanged
+         */
+        include_unchanged?: boolean;
+    };
+    url: '/campaigns/{campaign_id}/pause-review';
+};
+
+export type GetPauseReviewCampaignsCampaignIdPauseReviewGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign, or another rep's.
+     */
+    404: ControlProblemResponse;
+    /**
+     * Wrong state, or nothing to plan.
+     */
+    409: ControlProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type GetPauseReviewCampaignsCampaignIdPauseReviewGetError = GetPauseReviewCampaignsCampaignIdPauseReviewGetErrors[keyof GetPauseReviewCampaignsCampaignIdPauseReviewGetErrors];
+
+export type GetPauseReviewCampaignsCampaignIdPauseReviewGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: PauseReviewResponse;
+};
+
+export type GetPauseReviewCampaignsCampaignIdPauseReviewGetResponse = GetPauseReviewCampaignsCampaignIdPauseReviewGetResponses[keyof GetPauseReviewCampaignsCampaignIdPauseReviewGetResponses];
+
+export type AdminFinalizeChangesCampaignsCampaignIdPauseReviewAdminFinalizePostData = {
+    /**
+     * Body
+     */
+    body?: AdminFinalizeRequest | null;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+    };
+    query?: never;
+    url: '/campaigns/{campaign_id}/pause-review/admin-finalize';
+};
+
+export type AdminFinalizeChangesCampaignsCampaignIdPauseReviewAdminFinalizePostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign, or another rep's.
+     */
+    404: ControlProblemResponse;
+    /**
+     * Wrong state, or nothing to plan.
+     */
+    409: ControlProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type AdminFinalizeChangesCampaignsCampaignIdPauseReviewAdminFinalizePostError = AdminFinalizeChangesCampaignsCampaignIdPauseReviewAdminFinalizePostErrors[keyof AdminFinalizeChangesCampaignsCampaignIdPauseReviewAdminFinalizePostErrors];
+
+export type AdminFinalizeChangesCampaignsCampaignIdPauseReviewAdminFinalizePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: PauseChangesResponse;
+};
+
+export type AdminFinalizeChangesCampaignsCampaignIdPauseReviewAdminFinalizePostResponse = AdminFinalizeChangesCampaignsCampaignIdPauseReviewAdminFinalizePostResponses[keyof AdminFinalizeChangesCampaignsCampaignIdPauseReviewAdminFinalizePostResponses];
+
+export type ApproveChangeCampaignsCampaignIdPauseReviewChangesChangeIdApprovePostData = {
+    /**
+     * Body
+     */
+    body?: ApproveChangesRequest | null;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+        /**
+         * Change Id
+         */
+        change_id: string;
+    };
+    query?: never;
+    url: '/campaigns/{campaign_id}/pause-review/changes/{change_id}/approve';
+};
+
+export type ApproveChangeCampaignsCampaignIdPauseReviewChangesChangeIdApprovePostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign, or another rep's.
+     */
+    404: ControlProblemResponse;
+    /**
+     * Wrong state, or nothing to plan.
+     */
+    409: ControlProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type ApproveChangeCampaignsCampaignIdPauseReviewChangesChangeIdApprovePostError = ApproveChangeCampaignsCampaignIdPauseReviewChangesChangeIdApprovePostErrors[keyof ApproveChangeCampaignsCampaignIdPauseReviewChangesChangeIdApprovePostErrors];
+
+export type ApproveChangeCampaignsCampaignIdPauseReviewChangesChangeIdApprovePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: ApproveChangesResponse;
+};
+
+export type ApproveChangeCampaignsCampaignIdPauseReviewChangesChangeIdApprovePostResponse = ApproveChangeCampaignsCampaignIdPauseReviewChangesChangeIdApprovePostResponses[keyof ApproveChangeCampaignsCampaignIdPauseReviewChangesChangeIdApprovePostResponses];
+
+export type RejectChangeCampaignsCampaignIdPauseReviewChangesChangeIdRejectPostData = {
+    body: RejectChangesRequest;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+        /**
+         * Change Id
+         */
+        change_id: string;
+    };
+    query?: never;
+    url: '/campaigns/{campaign_id}/pause-review/changes/{change_id}/reject';
+};
+
+export type RejectChangeCampaignsCampaignIdPauseReviewChangesChangeIdRejectPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign, or another rep's.
+     */
+    404: ControlProblemResponse;
+    /**
+     * Wrong state, or nothing to plan.
+     */
+    409: ControlProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type RejectChangeCampaignsCampaignIdPauseReviewChangesChangeIdRejectPostError = RejectChangeCampaignsCampaignIdPauseReviewChangesChangeIdRejectPostErrors[keyof RejectChangeCampaignsCampaignIdPauseReviewChangesChangeIdRejectPostErrors];
+
+export type RejectChangeCampaignsCampaignIdPauseReviewChangesChangeIdRejectPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: PauseChangesResponse;
+};
+
+export type RejectChangeCampaignsCampaignIdPauseReviewChangesChangeIdRejectPostResponse = RejectChangeCampaignsCampaignIdPauseReviewChangesChangeIdRejectPostResponses[keyof RejectChangeCampaignsCampaignIdPauseReviewChangesChangeIdRejectPostResponses];
+
+export type SubmitChangesCampaignsCampaignIdPauseReviewSubmitPostData = {
+    body: SubmitChangesRequest;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+    };
+    query?: never;
+    url: '/campaigns/{campaign_id}/pause-review/submit';
+};
+
+export type SubmitChangesCampaignsCampaignIdPauseReviewSubmitPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign, or another rep's.
+     */
+    404: ControlProblemResponse;
+    /**
+     * Wrong state, or nothing to plan.
+     */
+    409: ControlProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type SubmitChangesCampaignsCampaignIdPauseReviewSubmitPostError = SubmitChangesCampaignsCampaignIdPauseReviewSubmitPostErrors[keyof SubmitChangesCampaignsCampaignIdPauseReviewSubmitPostErrors];
+
+export type SubmitChangesCampaignsCampaignIdPauseReviewSubmitPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: PauseChangesResponse;
+};
+
+export type SubmitChangesCampaignsCampaignIdPauseReviewSubmitPostResponse = SubmitChangesCampaignsCampaignIdPauseReviewSubmitPostResponses[keyof SubmitChangesCampaignsCampaignIdPauseReviewSubmitPostResponses];
 
 export type GetQueueCampaignsCampaignIdQueueGetData = {
     body?: never;
@@ -7871,6 +8415,52 @@ export type GetQueueCampaignsCampaignIdQueueGetResponses = {
 };
 
 export type GetQueueCampaignsCampaignIdQueueGetResponse = GetQueueCampaignsCampaignIdQueueGetResponses[keyof GetQueueCampaignsCampaignIdQueueGetResponses];
+
+export type RejectChangesCampaignsCampaignIdRejectChangesPostData = {
+    body: RejectChangesRequest;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+    };
+    query?: never;
+    url: '/campaigns/{campaign_id}/reject-changes';
+};
+
+export type RejectChangesCampaignsCampaignIdRejectChangesPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign, or another rep's.
+     */
+    404: ControlProblemResponse;
+    /**
+     * Wrong state, or nothing to plan.
+     */
+    409: ControlProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type RejectChangesCampaignsCampaignIdRejectChangesPostError = RejectChangesCampaignsCampaignIdRejectChangesPostErrors[keyof RejectChangesCampaignsCampaignIdRejectChangesPostErrors];
+
+export type RejectChangesCampaignsCampaignIdRejectChangesPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: PauseChangesResponse;
+};
+
+export type RejectChangesCampaignsCampaignIdRejectChangesPostResponse = RejectChangesCampaignsCampaignIdRejectChangesPostResponses[keyof RejectChangesCampaignsCampaignIdRejectChangesPostResponses];
 
 export type RequestCampaignApprovalCampaignsCampaignIdRequestApprovalPostData = {
     body?: never;

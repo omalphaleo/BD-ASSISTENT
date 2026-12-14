@@ -215,12 +215,15 @@ describe("override draft", () => {
     expect(three.errors.sequence_day_gaps).toBe(
       "The Admin's global limit is 3 emails per contact in 30 days, so the follow-up schedule must have exactly 3 steps (e.g., 0,3,7).",
     );
+    // The schedule is compared with the draft's own contact limit, so a global limit of 4
+    // only applies once the draft carries 4 too.
     const four = { minGapDays: 1, maxEmails: 4 };
+    const fourDraft = { ...draft, max_emails_per_contact_30d: "4" };
     expect(
-      validateOverrideDraft({ ...draft, sequence_day_gaps: "0,3,7,9" }, four).hasErrors,
+      validateOverrideDraft({ ...fourDraft, sequence_day_gaps: "0,3,7,9" }, four).hasErrors,
     ).toBe(false);
     expect(
-      validateOverrideDraft({ ...draft, sequence_day_gaps: "0,3,7" }, four).errors
+      validateOverrideDraft({ ...fourDraft, sequence_day_gaps: "0,3,7" }, four).errors
         .sequence_day_gaps,
     ).toContain("exactly 4 steps");
   });

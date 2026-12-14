@@ -161,7 +161,7 @@ def test_an_admin_edit_of_the_word_limit_changes_the_length_verdict(db_session: 
 
 
 def test_banned_words_come_from_the_voice(db_session: Session) -> None:
-    """A word the admin adds to the voice fails check 6; the seeded default word is replaced."""
+    """A word the admin adds to the voice warns check 6; the seeded default word is replaced."""
     seed_defaults(db_session)
     person = make_eligible_person(db_session)
     voice = db_session.scalars(select(VoiceSetting)).one()
@@ -177,7 +177,7 @@ def test_banned_words_come_from_the_voice(db_session: Session) -> None:
         db_session, make_validation_request(person.id, email=make_email(1, ai_sections=guarantee))
     )
 
-    assert _statuses(synergy)[ValidatorCheck.OFFERINGS_AND_BANNED_PHRASES] == CheckStatus.FAILED
+    assert _statuses(synergy)[ValidatorCheck.OFFERINGS_AND_BANNED_PHRASES] == CheckStatus.WARNING
     assert (
         _statuses(default_word)[ValidatorCheck.OFFERINGS_AND_BANNED_PHRASES] == CheckStatus.PASSED
     )
@@ -218,7 +218,7 @@ def test_only_approved_knowledge_items_are_claim_sources(db_session: Session) ->
     )
 
     assert _statuses(with_approved)[ValidatorCheck.SUPPORTED_CLAIMS] == CheckStatus.PASSED
-    assert _statuses(with_retired)[ValidatorCheck.SUPPORTED_CLAIMS] == CheckStatus.FAILED
+    assert _statuses(with_retired)[ValidatorCheck.SUPPORTED_CLAIMS] == CheckStatus.WARNING
 
 
 def test_missing_structure_is_a_setup_error(db_session: Session) -> None:

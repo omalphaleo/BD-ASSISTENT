@@ -14,7 +14,12 @@ APP_DIR = Path(__file__).resolve().parent.parent / "app"
 # W2 may import these from W1's area: the contract and the adapter's error classes (m4.md 18.2),
 # plus the content data classes campaigns/models.py already uses (a downward, read-only import).
 # Only campaigns/wiring.py may also import app.ai.engine (m4.md 18.3).
-W2_MAY_IMPORT = {"app.ai.contracts", "app.ai.adapter", "app.content.models"}
+W2_MAY_IMPORT = {
+    "app.ai.contracts",
+    "app.ai.adapter",
+    "app.ai.validators",  # campaigns/review.py re-runs the nine checks on edited drafts
+    "app.content.models",
+}
 WIRING_FILE = APP_DIR / "campaigns" / "wiring.py"
 WIRING_EXTRA_ALLOWED = {"app.ai.engine"}
 W1_PACKAGES = ("content", "ai")

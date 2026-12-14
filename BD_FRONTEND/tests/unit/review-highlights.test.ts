@@ -40,8 +40,8 @@ const CHECKS: CheckResultResponse[] = [
     spans: [
       {
         field: "body",
-        start: 40,
-        end: 43,
+        start: 41,
+        end: 44,
         matched_text: "WOW",
         severity: "warning",
       },

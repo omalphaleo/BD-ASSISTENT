@@ -22,8 +22,34 @@ def test_tables_to_empty_keeps_users_and_alembic_history() -> None:
     assert reset_data.tables_to_empty(names) == ["campaigns", "people"]
 
 
+# Tables whose rows are inserted by a migration (not by tests) and that later tests on the shared
+# test database rely on; the reset empties them, so the test below puts them back.
+MIGRATION_SEEDED_TABLES = ("compliance_gate_status", "compliance_checklist_items")
+
+
 def test_reset_empties_other_tables_but_keeps_users(migrated_engine: Engine) -> None:
     """After a reset the company is gone, the user survives and the migration history is intact."""
+    # Kept in Python, not in helper tables: the reset empties every table, helpers included.
+    seeds: dict[str, list[dict[str, object]]] = {}
+    with migrated_engine.connect() as connection:
+        for table in MIGRATION_SEEDED_TABLES:
+            rows = connection.execute(text(f"SELECT * FROM {table}")).mappings()  # noqa: S608
+            seeds[table] = [dict(row) for row in rows]
+    try:
+        _reset_and_check(migrated_engine)
+    finally:
+        # Put the seed rows back so the shared database is as the migrations left it.
+        with migrated_engine.begin() as connection:
+            for table, rows in seeds.items():
+                for row in rows:
+                    columns = ", ".join(row)
+                    values = ", ".join(f":{column}" for column in row)
+                    insert = f"INSERT INTO {table} ({columns}) VALUES ({values})"  # noqa: S608
+                    connection.execute(text(insert), row)
+
+
+def _reset_and_check(migrated_engine: Engine) -> None:
+    """Run the reset on a company and a user, then assert what was emptied and what was kept."""
     with Session(migrated_engine) as session:
         user = make_user(session)
         make_company(session)

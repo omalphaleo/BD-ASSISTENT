@@ -5464,3 +5464,256 @@ button.tab {
     grid-template-columns: 1fr;
   }
 }
+
+/* Pause review (T-253, T-255): summary strip, callouts, diff cards, Pending Approval tab. */
+.pause-strip {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.pause-strip-callouts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-3);
+}
+
+.pause-strip > .button {
+  justify-self: start;
+}
+
+/* One callout: a small title on top, readable body, muted author and time at the bottom. */
+.pause-callout,
+.pause-reason-callout {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: var(--field-border-width, 2px) solid var(--border-subtle);
+  border-left-width: 6px;
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+}
+
+.pause-callout-info {
+  border-color: var(--info);
+  background: var(--info-soft);
+}
+
+.pause-callout-note,
+.pause-reason-callout {
+  border-color: var(--warn);
+  background: var(--warn-soft);
+}
+
+.pause-callout-danger {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.pause-callout-ok {
+  border-color: var(--ok);
+  background: var(--ok-soft);
+}
+
+.pause-callout-title {
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.pause-callout-body {
+  margin: 0;
+  font-size: var(--text-base);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.pause-callout-footer {
+  margin: 0;
+  font-size: var(--text-xs);
+  opacity: 0.75;
+}
+
+.pause-review,
+.note-dialog {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* The note dialog is a centered modal over a dimmed page (T-369). */
+.note-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  background: rgba(20, 43, 69, 0.45);
+}
+
+.note-dialog-backdrop .note-dialog {
+  width: min(520px, 100%);
+  max-height: calc(100vh - 2 * var(--space-4));
+  overflow-y: auto;
+  box-shadow: var(--shadow-lg);
+}
+
+.note-dialog textarea {
+  width: 100%;
+}
+
+.pause-actions {
+  justify-content: flex-start;
+}
+
+/* One changed email or removed lead. */
+.pause-change {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: var(--card-border-width) solid var(--card-border);
+  border-radius: var(--radius-card);
+  background: var(--bg-surface);
+}
+
+.pause-change-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.pause-change-head > div {
+  flex: 1 1 auto;
+}
+
+.pause-change-title {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.pause-change-section {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.pause-change-name {
+  margin: 0;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  text-transform: capitalize;
+  color: var(--text-disabled);
+}
+
+.pause-removed-note {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* The word diff sits in its own bordered box; changed words get a margin so they never touch. */
+.pause-diff {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--bg-muted);
+}
+
+.pause-diff-add,
+.pause-diff-del {
+  padding: 1px 4px;
+  margin: 0 3px;
+  border-radius: 4px;
+}
+
+.pause-diff-add {
+  color: #14532d;
+  background: #dcfce7;
+  text-decoration: none;
+}
+
+.pause-diff-del {
+  color: #991b1b;
+  background: #fee2e2;
+  text-decoration: line-through;
+}
+
+.pause-unchanged-toggle {
+  font-size: var(--text-sm);
+}
+
+.pause-unchanged {
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+/* The mandatory edit reason sits right above Save in the inspect editor. */
+.monitor-edit-reason {
+  margin-top: var(--space-2);
+}
+
+.monitor-edit-reason textarea {
+  width: 100%;
+}
+
+/* Toast (T-367): a short confirmation pinned to the corner of the screen. */
+.toast {
+  position: fixed;
+  right: var(--space-5);
+  bottom: var(--space-5);
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: min(420px, calc(100vw - 2 * var(--space-5)));
+  padding: var(--space-3) var(--space-4);
+  color: var(--ok);
+  font-weight: 600;
+  background: var(--ok-soft);
+  border: 2px solid var(--ok);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-lg);
+}
+
+.toast-close {
+  padding: 0 var(--space-1);
+  font-size: var(--text-lg);
+  line-height: 1;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+/* Smooth scrolling to the job queue; the sticky header must not cover the target. */
+.monitor-page > div {
+  scroll-margin-top: calc(var(--header-height) + var(--space-3));
+}
+
+/* The change card's lead name opens the full email; it reads as a link, not plain text. */
+.pause-change-link {
+  padding: 0;
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  color: var(--accent-primary);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.pause-change-link:hover,
+.pause-change-link:focus-visible {
+  color: var(--accent-hover);
+  text-decoration: underline;
+}
+
+.pause-change-address {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-sm);
+  color: var(--text-disabled);
+  overflow-wrap: anywhere;
+}

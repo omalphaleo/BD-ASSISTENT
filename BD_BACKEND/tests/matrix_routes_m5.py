@@ -56,6 +56,25 @@ M5_EXPECTED_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/campaigns/{campaign_id}/messages/{message_id}/ai-assist"): "control_campaign_run",
     ("POST", "/campaigns/{campaign_id}/messages/{message_id}/remove-lead"): "control_campaign_run",
     ("POST", "/campaigns/{campaign_id}/approve-changes"): "approve_campaign_changes",
+    # T-253: pause governance. The review is readable like the monitor; submit is the rep or an
+    # admin; only an admin rejects (approve-changes above approves).
+    ("GET", "/campaigns/{campaign_id}/pause-review"): "view_outbox",
+    ("POST", "/campaigns/{campaign_id}/pause-review/submit"): "control_campaign_run",
+    ("POST", "/campaigns/{campaign_id}/reject-changes"): "approve_campaign_changes",
+    # An admin finalizes their own pause edits in one step (T-368): admin only.
+    (
+        "POST",
+        "/campaigns/{campaign_id}/pause-review/admin-finalize",
+    ): "approve_campaign_changes",
+    # Per-item decisions (T-367): admin only, like the whole-session ones above.
+    (
+        "POST",
+        "/campaigns/{campaign_id}/pause-review/changes/{change_id}/approve",
+    ): "approve_campaign_changes",
+    (
+        "POST",
+        "/campaigns/{campaign_id}/pause-review/changes/{change_id}/reject",
+    ): "approve_campaign_changes",
     # M5-A8: per-lead sending status (read-only for others) and the results CSV (D-087).
     ("GET", "/campaigns/{campaign_id}/sending-status"): "view_outbox",
     ("GET", "/campaigns/{campaign_id}/results.csv"): "export_csv",

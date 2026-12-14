@@ -151,10 +151,25 @@ def test_created_at_follows_the_clock_offset(session: Session) -> None:
     assert abs(user.created_at - expected) < timedelta(seconds=5)
 
 
+def _compare_object(
+    obj: object, name: str | None, type_: str, reflected: bool, compare_to: object
+) -> bool:
+    """Skip uq_campaigns_name_ci: Alembic cannot compare an expression index's SQL text.
+
+    The database stores `lower(btrim((name)::text))` while the model writes it as
+    lower(trim(name)), so autogenerate reports a false remove and add. The index itself is
+    covered by the campaign-name tests.
+    """
+    return not (type_ == "index" and name == "uq_campaigns_name_ci")
+
+
 def test_models_match_the_migrated_schema(engine: Engine) -> None:
     """Alembic autogenerate finds no differences between the models and the migrated database."""
     with engine.connect() as connection:
-        context = MigrationContext.configure(connection, opts={"compare_type": True})
+        context = MigrationContext.configure(
+            connection,
+            opts={"compare_type": True, "include_object": _compare_object},
+        )
         diff = compare_metadata(context, Base.metadata)
 
     assert diff == []

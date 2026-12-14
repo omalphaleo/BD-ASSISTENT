@@ -133,9 +133,8 @@ function gapsProblem(
   if (!GAPS_FORMAT.test(trimmed))
     return "Enter whole numbers separated by commas, like 0,3,7.";
   const gaps = trimmed.split(",").map(Number);
-  if (!ALLOWED_STEP_COUNTS.includes(gaps.length))
-    return "Enter 3 or 4 values, one per email, like 0,3,7.";
-  // The step count must equal "Maximum emails to one contact in 30 days" (3 or 4).
+  // The step count must equal "Maximum emails to one contact in 30 days" (3 or 4). Checked
+  // before the generic 3-or-4 rule so a 5-value schedule also names the limit it must match.
   if (maxEmails !== null && gaps.length !== maxEmails) {
     const example = maxEmails === 4 ? "0,3,7,9" : "0,3,7";
     // A rep cannot change the contact limit, so name who set it.
@@ -143,6 +142,8 @@ function gapsProblem(
       return `The Admin's global limit is ${maxEmails} emails per contact in 30 days, so the follow-up schedule must have exactly ${maxEmails} steps (e.g., ${example}).`;
     return `Sequence schedule must have exactly ${maxEmails} steps to match 'Maximum emails to one contact in 30 days' (e.g., ${example}).`;
   }
+  if (!ALLOWED_STEP_COUNTS.includes(gaps.length))
+    return "Enter 3 or 4 values, one per email, like 0,3,7.";
   if (gaps[0] !== 0) return "The first value must be 0 (step 1 goes out on launch day).";
   if (gaps.some((gap, index) => index > 0 && gap < 1))
     return "Follow-up gaps must be at least 1 day.";

@@ -59,6 +59,9 @@ from app.leads.models import Company, Person
 from app.outreach.models import Mailbox
 
 AUDIT_OBJECT_TYPE = "campaign"
+DUPLICATE_NAME_MESSAGE = (
+    "A campaign with the name '{name}' already exists. Please choose a unique campaign name."
+)
 
 # Queues one draft job per sequence id and returns how many it queued. A parameter (not an
 # import of the task) so tests record the calls instead of reaching the job queue.
@@ -266,7 +269,7 @@ def create_campaign(
     )
     if duplicate is not None:
         raise CampaignNameConflictError(
-            f"A campaign with the name '{name}' already exists. Please choose a unique campaign name."
+            DUPLICATE_NAME_MESSAGE.format(name=name)
         )
     if data.target_completion_date and data.target_completion_date < now().date():
         raise InvalidTargetDateError
@@ -289,7 +292,7 @@ def create_campaign(
     except IntegrityError as error:
         db.rollback()
         raise CampaignNameConflictError(
-            f"A campaign with the name '{name}' already exists. Please choose a unique campaign name."
+            DUPLICATE_NAME_MESSAGE.format(name=name)
         ) from error
     db.add_all(
         CampaignLead(

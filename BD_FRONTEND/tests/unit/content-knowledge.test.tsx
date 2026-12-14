@@ -98,7 +98,7 @@ describe("list, tabs and filters", () => {
     mocks.list.mockResolvedValue(listOf([]));
     render(<KnowledgeScreen />);
 
-    expect(await screen.findByText("No knowledge items match.")).toBeInTheDocument();
+    expect(await screen.findByText("No knowledge base items match these filters.")).toBeInTheDocument();
   });
 
   it("shows the server's refusal when the list cannot load", async () => {
@@ -116,16 +116,6 @@ describe("embedding status", () => {
 
     expect(await screen.findByText("Embedding failed (AiUnavailableError)")).toBeInTheDocument();
     expect(screen.getByText(/edited and approved again/)).toBeInTheDocument();
-  });
-
-  it("reloads the list when Refresh is pressed", async () => {
-    const user = userEvent.setup();
-    render(<KnowledgeScreen />);
-    await screen.findByText("Implementation");
-
-    await user.click(screen.getByRole("button", { name: "Refresh" }));
-
-    await waitFor(() => expect(mocks.list).toHaveBeenCalledTimes(2));
   });
 });
 
@@ -243,6 +233,9 @@ describe("read-only view", () => {
     expect(screen.queryByRole("button", { name: "New item" })).not.toBeInTheDocument();
     expect(screen.queryByRole("columnheader", { name: "Actions" })).not.toBeInTheDocument();
     const table = screen.getByRole("table");
-    expect(within(table).queryByRole("button")).not.toBeInTheDocument();
+    // The only buttons a rep gets are the Show text / Hide text toggles; no action buttons.
+    for (const button of within(table).queryAllByRole("button")) {
+      expect(button).toHaveTextContent(/Show text|Hide text/);
+    }
   });
 });

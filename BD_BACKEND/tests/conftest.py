@@ -8,7 +8,7 @@ fresh test database through the test_database_url fixture.
 
 import os
 from collections.abc import Callable, Iterator
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -20,7 +20,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.clock import set_admin_offset
+from app.core.clock import real_now, set_admin_offset
 from app.core.models import User, UserRole
 from app.leads.models import Company, Person
 
@@ -37,6 +37,20 @@ def _reset_admin_clock_offset() -> Iterator[None]:
     set_admin_offset(timedelta(0))
     yield
     set_admin_offset(timedelta(0))
+
+
+@pytest.fixture
+def on_a_wednesday() -> None:
+    """Move core.clock to Wednesday 03:00 UTC for a weekday-dependent estimate.
+
+    03:00 UTC is still before or inside Wednesday's send window in the zones the app uses.
+
+    Follow-up due dates roll weekends to Monday, so the calendar span of a "0,3,7" sequence is
+    10 or 12 days depending on the weekday the test happens to run on. The autouse reset above
+    clears the shift after the test.
+    """
+    wednesday = datetime(2026, 12, 16, 3, 0, tzinfo=UTC)
+    set_admin_offset(wednesday - real_now())
 
 
 @pytest.fixture(autouse=True)

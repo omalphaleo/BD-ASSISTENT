@@ -1,4 +1,4 @@
-"""Tests for migration 0034 (email_sequences.approval_request_note, T-247).
+"""Tests for migration 0036 (email_sequences.approval_request_note, T-247).
 
 Needed because the rep's optional note for the admin lives in a new column: it must exist, stay
 nullable, refuse more than 500 characters at the database level, and be removed by the
@@ -30,10 +30,10 @@ def alembic_config(url: str) -> Config:
 
 
 @pytest.fixture
-def migration_0034_url(test_database_url: str) -> Iterator[str]:
-    """Create a throwaway "<name>_m0034" database, yield its URL, then drop it."""
+def migration_0036_url(test_database_url: str) -> Iterator[str]:
+    """Create a throwaway "<name>_m0036" database, yield its URL, then drop it."""
     shared_url = make_url(test_database_url)
-    name = f"{shared_url.database}_m0034"
+    name = f"{shared_url.database}_m0036"
     drop_sql = text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
     admin = create_engine(shared_url, isolation_level="AUTOCOMMIT")
     try:
@@ -47,11 +47,11 @@ def migration_0034_url(test_database_url: str) -> Iterator[str]:
         admin.dispose()
 
 
-def test_upgrade_adds_the_column_and_downgrade_removes_it(migration_0034_url: str) -> None:
-    """Upgrade to 0034 adds the nullable column and the CHECK; downgrade to 0033 removes both."""
-    cfg = alembic_config(migration_0034_url)
-    command.upgrade(cfg, "0034")
-    engine = create_engine(migration_0034_url)
+def test_upgrade_adds_the_column_and_downgrade_removes_it(migration_0036_url: str) -> None:
+    """Upgrade to 0036 adds the nullable column and the CHECK; downgrade to 0035 removes both."""
+    cfg = alembic_config(migration_0036_url)
+    command.upgrade(cfg, "0036")
+    engine = create_engine(migration_0036_url)
     try:
         inspector = inspect(engine)
         columns = {c["name"]: c for c in inspector.get_columns("email_sequences")}
@@ -59,7 +59,7 @@ def test_upgrade_adds_the_column_and_downgrade_removes_it(migration_0034_url: st
         checks = {c["name"] for c in inspector.get_check_constraints("email_sequences")}
         assert CONSTRAINT in checks
 
-        command.downgrade(cfg, "0033")
+        command.downgrade(cfg, "0035")
         inspector = inspect(engine)
         assert "approval_request_note" not in {
             c["name"] for c in inspector.get_columns("email_sequences")

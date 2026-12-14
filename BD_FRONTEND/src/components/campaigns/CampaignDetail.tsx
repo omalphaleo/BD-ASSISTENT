@@ -8,7 +8,7 @@
  * open request shows "Special approval needed" in the admin's Status column (the rep sees "Waiting
  * for Approval"); the admin approves or rejects it on the lead's review screen. A rep requests one
  * lead from that screen ("Special approval from admin") or every Ready lead with the button above
- * the table. Start sending shows once the campaign is Approved. Statuses come from the server's
+ * the table. Schedule Sending shows once the campaign is Approved and every active lead is. Statuses come from the server's
  * per-lead approval_state only, so both logins agree; the server enforces every rule again.
  */
 import Link from "next/link";
@@ -19,6 +19,7 @@ import CampaignSummary from "@/components/campaigns/CampaignSummary";
 import EstimateCard from "@/components/campaigns/operation/EstimateCard";
 import OperationPanel from "@/components/campaigns/operation/OperationPanel";
 import LaunchCard from "@/components/campaigns/operation/LaunchCard";
+import NoteDialog from "@/components/monitor/NoteDialog";
 import SettingsOverridePanel from "@/components/campaigns/operation/SettingsOverridePanel";
 import { useCurrentUser } from "@/lib/auth-context";
 import {
@@ -35,7 +36,9 @@ import {
   campaignStatusBadgeClass,
   describeApprovalFailure,
   describeCampaignFailure,
+  allActiveLeadsApproved,
   hasUnfinishedLead,
+  SCHEDULE_WAIT_TEXT,
   filterLeadsBySearch,
   filterLeadsByStatus,
   LEAD_PAGE_SIZE,
@@ -183,6 +186,8 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
   const actionsBusy = busy || op.busy;
   // Pending or rejected custom settings block launching (the server enforces it too, T-358).
   const launchBlocked = isLaunchBlockedByOverride(campaign.setting_override_status);
+  // Scheduling waits for every active lead to be Approved (T-371); the server also checks pauses.
+  const approvalsDone = allActiveLeadsApproved(items);
   // Admin: "Approve all" shows only for a full-campaign request, not for single-lead requests.
   const fullCampaignRequested = isAdmin && (campaign.waiting_campaign_count ?? 0) > 0;
   // Rep: leads the whole-campaign request would send (the same rule as the per-lead request).
@@ -273,7 +278,7 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
                 Request approval for full campaign
               </button>
             )}
-            {showPanel && isRep && campaign.status === "approved" && !op.confirming && (
+            {showPanel && isRep && campaign.status === "approved" && !op.confirming && approvalsDone && (
               <button
                 className="button"
                 type="button"
@@ -281,7 +286,7 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
                 title={launchBlocked ? OVERRIDE_BLOCK_TEXT : undefined}
                 onClick={() => op.setConfirming(true)}
               >
-                Start sending
+                Schedule Sending
               </button>
             )}
             {showPanel && isRep && campaign.status === "running" && (
@@ -289,7 +294,7 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
                 className="button button-secondary"
                 type="button"
                 disabled={actionsBusy}
-                onClick={() => void op.pause()}
+                onClick={() => op.setPausing(true)}
               >
                 Pause
               </button>
@@ -321,6 +326,13 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
         </div>
       </header>
 
+      {/* Its own full-width notice, not squeezed between the header buttons (T-372). */}
+      {showPanel && isRep && campaign.status === "approved" && !approvalsDone && (
+        <p className="notice notice-info" role="status">
+          {SCHEDULE_WAIT_TEXT}
+        </p>
+      )}
+
       {campaign.status === "generating" && (
         <p className="notice notice-info" role="status">
           The emails are being written. This page refreshes by itself.
@@ -348,6 +360,17 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
         </p>
       )}
 
+      {showPanel && op.pausing && (
+        <NoteDialog
+          title="Pause campaign"
+          label="Why are you pausing this campaign?"
+          hint="Required. Admins see this reason if the paused campaign is changed."
+          confirmLabel="Pause campaign"
+          busy={op.busy}
+          onConfirm={(reason) => void op.pause(reason)}
+          onCancel={() => op.setPausing(false)}
+        />
+      )}
       {showPanel && op.confirming && (
         <LaunchCard
           campaignId={campaignId}

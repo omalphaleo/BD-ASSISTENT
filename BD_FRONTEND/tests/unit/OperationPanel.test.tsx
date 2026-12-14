@@ -113,7 +113,7 @@ describe("visibility", () => {
     panel("running");
     expect(await screen.findByText("Completion estimate")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Pause" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Start sending" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Schedule Sending" })).toBeNull();
     expect(
       screen.getByRole("button", { name: "Download results (CSV)" }),
     ).toBeInTheDocument();
@@ -124,7 +124,7 @@ describe("Start", () => {
   it("asks for confirmation first and sends nothing until confirmed", async () => {
     panel("approved");
     await userEvent.click(
-      screen.getByRole("button", { name: "Start sending" }),
+      screen.getByRole("button", { name: "Schedule Sending" }),
     );
     expect(screen.getByRole("alertdialog")).toHaveTextContent(
       /cannot be undone/i,
@@ -134,7 +134,7 @@ describe("Start", () => {
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(mocks.start).not.toHaveBeenCalled();
     expect(
-      screen.getByRole("button", { name: "Start sending" }),
+      screen.getByRole("button", { name: "Schedule Sending" }),
     ).toBeInTheDocument();
   });
 
@@ -149,13 +149,13 @@ describe("Start", () => {
     });
     const onChanged = panel("approved");
     await userEvent.click(
-      screen.getByRole("button", { name: "Start sending" }),
+      screen.getByRole("button", { name: "Schedule Sending" }),
     );
     await userEvent.click(
       screen.getByRole("button", { name: "Yes, start sending" }),
     );
     expect(await screen.findByRole("status")).toHaveTextContent(
-      "Sending started: 3 leads planned, 9 emails queued. Skipped: 1 with no usable work email.",
+      "Sending started: 3 leads sending, 6 follow-ups planned. Skipped: 1 with no usable work email.",
     );
     expect(mocks.start).toHaveBeenCalledWith({ path: { campaign_id: "c1" } });
     expect(onChanged).toHaveBeenCalledOnce();
@@ -168,7 +168,7 @@ describe("Start", () => {
     });
     const onChanged = panel("approved");
     await userEvent.click(
-      screen.getByRole("button", { name: "Start sending" }),
+      screen.getByRole("button", { name: "Schedule Sending" }),
     );
     await userEvent.click(
       screen.getByRole("button", { name: "Yes, start sending" }),
@@ -180,16 +180,26 @@ describe("Start", () => {
 });
 
 describe("Pause and Resume", () => {
-  it("pauses at once, without a confirmation", async () => {
+  it("pauses only after the mandatory reason is written (T-253)", async () => {
     mocks.pause.mockResolvedValue({
       data: { status: "paused", held_messages: 5 },
     });
     const onChanged = panel("running");
     await userEvent.click(screen.getByRole("button", { name: "Pause" }));
+    expect(mocks.pause).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Pause campaign" })).toBeDisabled();
+    await userEvent.type(
+      screen.getByLabelText("Why are you pausing this campaign?"),
+      "Wrong offer",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Pause campaign" }));
     expect(
       await screen.findByText("Paused: 5 emails are on hold."),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(mocks.pause).toHaveBeenCalledWith({
+      path: { campaign_id: "c1" },
+      body: { pause_reason: "Wrong offer" },
+    });
     expect(onChanged).toHaveBeenCalledOnce();
   });
 
@@ -212,6 +222,11 @@ describe("Pause and Resume", () => {
     });
     panel("running");
     await userEvent.click(screen.getByRole("button", { name: "Pause" }));
+    await userEvent.type(
+      screen.getByLabelText("Why are you pausing this campaign?"),
+      "Wrong offer",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Pause campaign" }));
     expect(
       await screen.findByText(/not in a state that allows this/i),
     ).toBeInTheDocument();

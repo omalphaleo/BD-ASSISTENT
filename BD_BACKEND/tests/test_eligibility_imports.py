@@ -10,7 +10,11 @@ from pathlib import Path
 
 APP_DIR = Path(__file__).resolve().parent.parent / "app"
 # compliance may use only these leads modules (data classes, and the cooling-off reader).
-COMPLIANCE_MAY_IMPORT_FROM_LEADS = {"app.leads.models", "app.leads.engagement"}
+COMPLIANCE_MAY_IMPORT_FROM_LEADS = {
+    "app.leads.models",
+    "app.leads.engagement",
+    "app.leads.matching",  # eligibility reuses the same-name duplicate reason constant
+}
 # leads may use only these compliance modules.
 LEADS_MAY_IMPORT_FROM_COMPLIANCE = {
     "app.compliance.models",

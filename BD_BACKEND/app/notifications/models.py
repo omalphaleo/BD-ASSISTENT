@@ -39,6 +39,9 @@ class NotificationType(enum.StrEnum):
     # Custom sending settings requested (to admins) and decided (to the rep), T-358.
     OVERRIDE_REQUESTED = "override_requested"
     OVERRIDE_DECIDED = "override_decided"
+    # Pause governance (T-253): changes sent to the admins, and the admin decision to the rep.
+    CHANGES_SUBMITTED = "changes_submitted"
+    CHANGES_DECIDED = "changes_decided"
 
 
 class Notification(Base):

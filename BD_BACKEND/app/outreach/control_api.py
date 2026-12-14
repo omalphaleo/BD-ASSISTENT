@@ -65,13 +65,19 @@ from app.outreach import (
 )
 from app.outreach.calendar import is_valid_zone_name, load_zone
 from app.outreach.campaign_changes import (
+    ChangeNotFoundError,
+    DraftValidationFailedError,
     LeadAlreadyContactedError,
     MessageNotEditableError,
     MessageNotFoundError,
+    NoChangesToSubmitError,
+    RepChangesNeedSubmissionError,
 )
 from app.outreach.campaign_control import (
     ApprovalPendingError,
+    ApprovalsIncompleteError,
     CampaignStateError,
+    ChangesNotApprovedError,
     DraftsNotApprovedError,
     NoPlannableLeadsError,
 )
@@ -93,6 +99,17 @@ from app.outreach.monitor_schemas import (
     MonitorResponse,
     QueueResponse,
     RemoveLeadResponse,
+)
+from app.outreach.pause_governance import MissingNoteError
+from app.outreach.pause_schemas import (
+    AdminFinalizeRequest,
+    ApproveChangesRequest,
+    PauseChangesResponse,
+    PauseRequest,
+    PauseReviewResponse,
+    RejectChangesRequest,
+    RemoveLeadRequest,
+    SubmitChangesRequest,
 )
 from app.outreach.planning import AmbiguousMailboxError, NoMailboxError
 from app.outreach.schemas import (
@@ -205,6 +222,8 @@ def _map_errors(handler: Callable[..., Any]) -> Callable[..., Any]:
             )
         except MessageNotFoundError:
             return _problem(NOT_FOUND, "message_not_found", "Email not found")
+        except ChangeNotFoundError:
+            return _problem(NOT_FOUND, "change_not_found", "Changed item not found")
         except LeadAlreadyContactedError:
             return _problem(
                 CONFLICT,
@@ -262,6 +281,37 @@ def _map_errors(handler: Callable[..., Any]) -> Callable[..., Any]:
                     "field_errors": error.field_errors,
                 },
             )
+        except MissingNoteError:
+            return _problem(
+                UNPROCESSABLE, "note_required", "A note explaining the action is required"
+            )
+        except RepChangesNeedSubmissionError:
+            return _problem(
+                CONFLICT,
+                "rep_changes_need_review",
+                "A rep made some of these changes; they must be submitted and reviewed",
+            )
+        except NoChangesToSubmitError:
+            return _problem(
+                CONFLICT,
+                "no_changes_to_submit",
+                "Nothing was edited or removed during this pause, so there is nothing to approve",
+            )
+        except DraftValidationFailedError as error:
+            return JSONResponse(
+                status_code=UNPROCESSABLE,
+                content={
+                    "detail": "An edited email fails the automatic checks; ask the rep to fix it",
+                    "code": "draft_validation_failed",
+                    "failing_drafts": error.failing_drafts,
+                },
+            )
+        except ChangesNotApprovedError:
+            return _problem(
+                CONFLICT,
+                "changes_not_approved",
+                "Changes made while paused must be submitted and approved by an admin first",
+            )
         except ApprovalPendingError:
             return _problem(
                 CONFLICT, "approval_pending", "An admin must approve the changes before resuming"
@@ -269,6 +319,12 @@ def _map_errors(handler: Callable[..., Any]) -> Callable[..., Any]:
         except CampaignStateError:
             return _problem(
                 CONFLICT, "campaign_state", "The campaign is not in a state that allows this"
+            )
+        except ApprovalsIncompleteError:
+            return _problem(
+                CONFLICT,
+                "approvals_incomplete",
+                "Every active lead and every pause approval must be approved before scheduling",
             )
         except DraftsNotApprovedError:
             return _problem(
@@ -602,11 +658,19 @@ def start_campaign(
 @router.post("/{campaign_id}/pause", response_model=PauseResponse, responses=RESPONSES)
 @_map_errors
 def pause_campaign(
-    campaign_id: CampaignId, request: Request, operator: RunController, db: Db
+    campaign_id: CampaignId,
+    body: PauseRequest,
+    request: Request,
+    operator: RunController,
+    db: Db,
 ) -> Any:
-    """Pause a running campaign (owner or admin): waiting messages are held until resumed."""
+    """Pause a running campaign (owner or admin) with a mandatory reason (T-253)."""
     result = campaign_control.pause_campaign(
-        db, operator, campaign_id, ip_address=_client_ip(request)
+        db,
+        operator,
+        campaign_id,
+        pause_reason=body.pause_reason,
+        ip_address=_client_ip(request),
     )
     return PauseResponse(status=result.status.value, held_messages=result.held_messages)
 
@@ -758,6 +822,7 @@ def edit_message(
         message_id,
         subject=body.subject,
         body=body.body,
+        change_reason=body.change_reason,
         ip_address=_client_ip(request),
     )
     return EditMessageResponse(status=result.status.value, changed_fields=result.changed_fields)
@@ -797,6 +862,7 @@ def edit_message_sections(
         message_id,
         body.ai_sections,
         engine,
+        change_reason=body.change_reason,
         ip_address=_client_ip(request),
     )
     return monitor.get_inspect(db, operator, campaign_id, message_id)
@@ -839,13 +905,19 @@ def set_message_check_ignored(
 def remove_lead(
     campaign_id: CampaignId,
     message_id: MessageId,
+    body: RemoveLeadRequest,
     request: Request,
     operator: RunController,
     db: Db,
 ) -> Any:
-    """Remove the email's lead and all its unsent emails (owner or admin); 409 once one was sent."""
+    """Remove the email's lead and its unsent emails (owner or admin); a reason is mandatory."""
     result = campaign_changes.remove_lead(
-        db, operator, campaign_id, message_id, ip_address=_client_ip(request)
+        db,
+        operator,
+        campaign_id,
+        message_id,
+        change_reason=body.change_reason,
+        ip_address=_client_ip(request),
     )
     return RemoveLeadResponse(status=result.status.value, removed_messages=result.removed_messages)
 
@@ -875,15 +947,160 @@ def assist_message(
     )
 
 
+@router.get("/{campaign_id}/pause-review", response_model=PauseReviewResponse, responses=RESPONSES)
+@_map_errors
+def get_pause_review(
+    campaign_id: CampaignId,
+    viewer: Viewer,
+    db: Db,
+    include_unchanged: Annotated[bool, Query()] = False,
+) -> Any:
+    """What changed during the latest pause, with notes and the admin's decision (T-253)."""
+    return campaign_changes.get_pause_review(
+        db, viewer, campaign_id, include_unchanged=include_unchanged
+    )
+
+
+@router.post(
+    "/{campaign_id}/pause-review/submit",
+    response_model=PauseChangesResponse,
+    responses=RESPONSES,
+)
+@_map_errors
+def submit_changes(
+    campaign_id: CampaignId,
+    body: SubmitChangesRequest,
+    request: Request,
+    operator: RunController,
+    db: Db,
+) -> Any:
+    """Send the recorded changes to an admin with an overall note (owner or admin)."""
+    status = campaign_changes.submit_changes(
+        db,
+        operator,
+        campaign_id,
+        body.overall_change_note,
+        ip_address=_client_ip(request),
+    )
+    return PauseChangesResponse(status=status.value)
+
+
 @router.post(
     "/{campaign_id}/approve-changes",
     response_model=ApproveChangesResponse,
     responses=RESPONSES,
 )
 @_map_errors
-def approve_changes(campaign_id: CampaignId, request: Request, approver: Approver, db: Db) -> Any:
-    """An admin approves the edits of a paused campaign; resume is then allowed."""
+def approve_changes(
+    campaign_id: CampaignId,
+    request: Request,
+    approver: Approver,
+    db: Db,
+    engine: Engine,
+    body: ApproveChangesRequest | None = None,
+) -> Any:
+    """An admin approves the changes after the nine checks re-run; the campaign stays paused."""
     status = campaign_changes.approve_changes(
-        db, approver, campaign_id, ip_address=_client_ip(request)
+        db,
+        approver,
+        campaign_id,
+        engine,
+        admin_feedback=body.admin_feedback if body else None,
+        ip_address=_client_ip(request),
     )
     return ApproveChangesResponse(status=status.value)
+
+
+@router.post(
+    "/{campaign_id}/reject-changes",
+    response_model=PauseChangesResponse,
+    responses=RESPONSES,
+)
+@_map_errors
+def reject_changes(
+    campaign_id: CampaignId,
+    body: RejectChangesRequest,
+    request: Request,
+    approver: Approver,
+    db: Db,
+) -> Any:
+    """An admin sends the changes back with feedback; the campaign stays paused."""
+    status = campaign_changes.reject_changes(
+        db, approver, campaign_id, body.admin_feedback, ip_address=_client_ip(request)
+    )
+    return PauseChangesResponse(status=status.value)
+
+
+@router.post(
+    "/{campaign_id}/pause-review/changes/{change_id}/approve",
+    response_model=ApproveChangesResponse,
+    responses=RESPONSES,
+)
+@_map_errors
+def approve_change(
+    campaign_id: CampaignId,
+    change_id: uuid.UUID,
+    request: Request,
+    approver: Approver,
+    db: Db,
+    engine: Engine,
+    body: ApproveChangesRequest | None = None,
+) -> Any:
+    """An admin approves one changed item after the nine checks re-run on it (T-367)."""
+    status = campaign_changes.approve_change(
+        db,
+        approver,
+        campaign_id,
+        change_id,
+        engine,
+        admin_feedback=body.admin_feedback if body else None,
+        ip_address=_client_ip(request),
+    )
+    return ApproveChangesResponse(status=status.value)
+
+
+@router.post(
+    "/{campaign_id}/pause-review/changes/{change_id}/reject",
+    response_model=PauseChangesResponse,
+    responses=RESPONSES,
+)
+@_map_errors
+def reject_change(
+    campaign_id: CampaignId,
+    change_id: uuid.UUID,
+    body: RejectChangesRequest,
+    request: Request,
+    approver: Approver,
+    db: Db,
+) -> Any:
+    """An admin sends one changed item back with mandatory feedback (T-367)."""
+    status = campaign_changes.reject_change(
+        db, approver, campaign_id, change_id, body.admin_feedback, ip_address=_client_ip(request)
+    )
+    return PauseChangesResponse(status=status.value)
+
+
+@router.post(
+    "/{campaign_id}/pause-review/admin-finalize",
+    response_model=PauseChangesResponse,
+    responses=RESPONSES,
+)
+@_map_errors
+def admin_finalize_changes(
+    campaign_id: CampaignId,
+    request: Request,
+    approver: Approver,
+    db: Db,
+    engine: Engine,
+    body: AdminFinalizeRequest | None = None,
+) -> Any:
+    """An admin approves and finalizes their own pause changes in one step (T-368)."""
+    status = campaign_changes.admin_finalize_changes(
+        db,
+        approver,
+        campaign_id,
+        engine,
+        overall_change_note=body.overall_change_note if body else None,
+        ip_address=_client_ip(request),
+    )
+    return PauseChangesResponse(status=status.value)

@@ -10,10 +10,13 @@ Risks:
   column that is all NULL, so the validating scan is quick (brief ACCESS EXCLUSIVE lock).
 - Data: no backfill. downgrade() drops the column, so any stored notes are lost (the requests
   themselves stay open, only their notes disappear). Nothing else is touched.
+- Renumbered from 0034 to 0036 (T-251) because two branches both created a 0034, which left
+  Alembic with two heads. A database that already ran this migration as 0034 (the main branch)
+  must be re-stamped to 0036 before upgrading, or this migration fails on the existing column.
 - Never edit this migration after it is applied; further changes need a new migration.
 
-Revision ID: 0034
-Revises: 0033
+Revision ID: 0036
+Revises: 0035
 Create Date: 2026-12-09
 """
 
@@ -22,8 +25,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0034"
-down_revision: str | None = "0033"
+revision: str = "0036"
+down_revision: str | None = "0035"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

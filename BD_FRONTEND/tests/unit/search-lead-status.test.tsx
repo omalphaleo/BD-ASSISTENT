@@ -35,6 +35,9 @@ vi.mock("@/lib/api/sdk.gen", () => ({
     response: { status: 200 },
   }),
   listSegmentsSegmentsGet: vi.fn().mockResolvedValue({ data: { items: [] }, response: { status: 200 } }),
+  // The screen loads the import picker list on mount; an empty history is enough here.
+  // A plain function, not vi.fn(): the suite resets mocks between tests.
+  listImportsImportsGet: async () => ({ data: { items: [] }, response: { status: 200 } }),
   createSegmentSegmentsPost: vi.fn(),
   updateSegmentSegmentsSegmentIdPatch: vi.fn(),
   deleteSegmentSegmentsSegmentIdDelete: vi.fn(),
@@ -59,7 +62,7 @@ describe("lead status tabs", () => {
     }
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Leads");
     await waitFor(() => expect(searchMock).toHaveBeenCalled());
-    expect(searchMock.mock.calls[0][0].body.lead_status ?? null).toBeNull();
+    expect(searchMock.mock.calls[0][0].body.filters.lead_status ?? null).toBeNull();
   });
 
   it.each([
@@ -74,7 +77,10 @@ describe("lead status tabs", () => {
 
     await waitFor(() =>
       expect(searchMock).toHaveBeenLastCalledWith({
-        body: expect.objectContaining({ lead_status: status, offset: 0 }),
+        body: expect.objectContaining({
+          filters: expect.objectContaining({ lead_status: status }),
+          offset: 0,
+        }),
       }),
     );
     expect(tab(label)).toHaveAttribute("aria-current", "page");
@@ -87,7 +93,7 @@ describe("lead status tabs", () => {
     await userEvent.click(tab("Eligible"));
     await userEvent.click(tab("All"));
 
-    await waitFor(() => expect(searchMock.mock.lastCall?.[0].body.lead_status ?? null).toBeNull());
+    await waitFor(() => expect(searchMock.mock.lastCall?.[0].body.filters.lead_status ?? null).toBeNull());
     expect(window.location.search).toBe("");
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Leads");
   });
@@ -98,12 +104,14 @@ describe("lead status tabs", () => {
 
     await waitFor(() =>
       expect(searchMock).toHaveBeenLastCalledWith({
-        body: expect.objectContaining({ lead_status: "not_eligible" }),
+        body: expect.objectContaining({
+          filters: expect.objectContaining({ lead_status: "not_eligible" }),
+        }),
       }),
     );
     expect(tab("Not Eligible")).toHaveAttribute("aria-current", "page");
     // The tab is part of the initial state: no unfiltered search runs first.
-    expect(searchMock.mock.calls[0][0].body.lead_status).toBe("not_eligible");
+    expect(searchMock.mock.calls[0][0].body.filters.lead_status).toBe("not_eligible");
   });
 
   it("no longer renders the Lead status panel", () => {

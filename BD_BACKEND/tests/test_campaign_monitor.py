@@ -11,6 +11,7 @@ from datetime import timedelta
 
 import pytest
 from csrf_client import CsrfTestClient
+from factories.campaigns import FakeDraftingEngine
 from factories.core import make_user
 from factories.outreach import make_startable_campaign
 from fastapi import FastAPI
@@ -25,6 +26,7 @@ from app.core.clock import now
 from app.core.models import User, UserRole
 from app.db import get_session
 from app.main import app as real_app
+from app.outreach.control_api import get_monitor_engine
 from app.outreach.models import OutreachMessage, OutreachMessageStatus
 from app.outreach.throttle import (
     SEND_GAP_MAX_SECONDS,
@@ -45,6 +47,9 @@ def app(db_session: Session) -> Iterator[FastAPI]:
         yield db_session
 
     real_app.dependency_overrides[get_session] = session_override
+    # The approval re-runs the nine checks; the fake engine stands in for the validators, which
+    # need configured email structures that these queue-focused tests do not seed.
+    real_app.dependency_overrides[get_monitor_engine] = lambda: FakeDraftingEngine()
     yield real_app
     real_app.dependency_overrides.clear()
 
@@ -141,18 +146,28 @@ def test_edit_forces_admin_approval_and_resume_stays_blocked(
     """Paused -> edit -> pending approval: resume answers 409 approval_pending until an admin
     approves, then resume works and the campaign is running again."""
     campaign, client = _running(db_session, app)
-    assert client.post(f"/campaigns/{campaign.id}/pause").json()["held_messages"] == 3
+    assert (
+        client.post(f"/campaigns/{campaign.id}/pause", json={"pause_reason": "Test pause"}).json()[
+            "held_messages"
+        ]
+        == 3
+    )
     target = _messages(db_session, campaign)[0]
 
     edited = client.patch(
-        f"/campaigns/{campaign.id}/messages/{target.id}", json={"subject": SUBJECT, "body": BODY}
+        f"/campaigns/{campaign.id}/messages/{target.id}",
+        json={"subject": SUBJECT, "body": BODY, "change_reason": "Test edit"},
     )
     assert edited.status_code == 200
-    assert edited.json() == {
-        "status": "pending_admin_approval",
-        "changed_fields": ["subject", "body"],
-    }
+    assert edited.json() == {"status": "paused", "changed_fields": ["subject", "body"]}
 
+    # Recorded but not submitted: resume is refused until an admin approves (T-253).
+    unsubmitted = client.post(f"/campaigns/{campaign.id}/resume")
+    assert (unsubmitted.status_code, unsubmitted.json()["code"]) == (409, "changes_not_approved")
+    submitted = client.post(
+        f"/campaigns/{campaign.id}/pause-review/submit", json={"overall_change_note": "Fix"}
+    )
+    assert submitted.json() == {"status": "pending_admin_approval"}
     blocked = client.post(f"/campaigns/{campaign.id}/resume")
     assert (blocked.status_code, blocked.json()["code"]) == (409, "approval_pending")
 
@@ -170,7 +185,12 @@ def test_resume_never_touches_an_email_that_was_already_sent(
     campaign, client = _running(db_session, app)
     sent, *_ = _messages(db_session, campaign)
     _mark_sent(db_session, sent, now())
-    assert client.post(f"/campaigns/{campaign.id}/pause").json()["held_messages"] == 2
+    assert (
+        client.post(f"/campaigns/{campaign.id}/pause", json={"pause_reason": "Test pause"}).json()[
+            "held_messages"
+        ]
+        == 2
+    )
     resumed = client.post(f"/campaigns/{campaign.id}/resume")
     assert resumed.json()["resumed_messages"] == 2
     db_session.refresh(sent)
@@ -182,9 +202,10 @@ def test_only_held_emails_can_be_edited(db_session: Session, app: FastAPI) -> No
     campaign, client = _running(db_session, app)
     sent, *_ = _messages(db_session, campaign)
     _mark_sent(db_session, sent, now())
-    client.post(f"/campaigns/{campaign.id}/pause")
+    client.post(f"/campaigns/{campaign.id}/pause", json={"pause_reason": "Test pause"})
     response = client.patch(
-        f"/campaigns/{campaign.id}/messages/{sent.id}", json={"subject": SUBJECT, "body": BODY}
+        f"/campaigns/{campaign.id}/messages/{sent.id}",
+        json={"subject": SUBJECT, "body": BODY, "change_reason": "Test edit"},
     )
     assert (response.status_code, response.json()["code"]) == (409, "message_not_editable")
     db_session.refresh(campaign)
@@ -196,7 +217,8 @@ def test_edit_needs_a_paused_campaign(db_session: Session, app: FastAPI) -> None
     campaign, client = _running(db_session, app)
     target = _messages(db_session, campaign)[0]
     response = client.patch(
-        f"/campaigns/{campaign.id}/messages/{target.id}", json={"subject": SUBJECT, "body": BODY}
+        f"/campaigns/{campaign.id}/messages/{target.id}",
+        json={"subject": SUBJECT, "body": BODY, "change_reason": "Test edit"},
     )
     assert (response.status_code, response.json()["code"]) == (409, "campaign_state")
 
@@ -206,12 +228,16 @@ def test_an_edit_that_changes_nothing_does_not_trigger_approval(
 ) -> None:
     """Saving the unchanged subject and body leaves the campaign paused."""
     campaign, client = _running(db_session, app)
-    client.post(f"/campaigns/{campaign.id}/pause")
+    client.post(f"/campaigns/{campaign.id}/pause", json={"pause_reason": "Test pause"})
     target = _messages(db_session, campaign)[0]
     detail = client.get(f"/campaigns/{campaign.id}/messages/{target.id}").json()
     response = client.patch(
         f"/campaigns/{campaign.id}/messages/{target.id}",
-        json={"subject": detail["subject"] or "x", "body": detail["body"] or "x"},
+        json={
+            "subject": detail["subject"] or "x",
+            "body": detail["body"] or "x",
+            "change_reason": "Test edit",
+        },
     )
     if detail["subject"] and detail["body"]:
         assert response.json() == {"status": "paused", "changed_fields": []}
@@ -231,12 +257,12 @@ def test_approve_needs_pending_changes_and_an_admin(db_session: Session, app: Fa
 def test_manager_cannot_edit_unsent_emails(db_session: Session, app: FastAPI) -> None:
     """A manager is read-only in the monitor: editing answers 403."""
     campaign, client = _running(db_session, app)
-    client.post(f"/campaigns/{campaign.id}/pause")
+    client.post(f"/campaigns/{campaign.id}/pause", json={"pause_reason": "Test pause"})
     target = _messages(db_session, campaign)[0]
     other = _client(db_session, app, make_user(db_session, role=UserRole.MANAGER))
     response = other.patch(
         f"/campaigns/{campaign.id}/messages/{target.id}",
-        json={"subject": SUBJECT, "body": BODY},
+        json={"subject": SUBJECT, "body": BODY, "change_reason": "Test edit"},
     )
     assert response.status_code == 403
 
@@ -247,13 +273,19 @@ def test_admin_can_pause_edit_and_resume_another_reps_campaign(
     """An admin pauses and edits a rep's campaign (T-337); the edit still needs approval."""
     campaign, _ = _running(db_session, app)
     admin = _client(db_session, app, make_user(db_session, role=UserRole.ADMIN))
-    assert admin.post(f"/campaigns/{campaign.id}/pause").status_code == 200
+    assert (
+        admin.post(
+            f"/campaigns/{campaign.id}/pause", json={"pause_reason": "Test pause"}
+        ).status_code
+        == 200
+    )
     target = _messages(db_session, campaign)[0]
     response = admin.patch(
         f"/campaigns/{campaign.id}/messages/{target.id}",
-        json={"subject": SUBJECT, "body": BODY},
+        json={"subject": SUBJECT, "body": BODY, "change_reason": "Test edit"},
     )
     assert response.status_code == 200
+    admin.post(f"/campaigns/{campaign.id}/pause-review/submit", json={"overall_change_note": "Fix"})
     assert admin.get(f"/campaigns/{campaign.id}/monitor").json()["status"] == (
         "pending_admin_approval"
     )
@@ -280,7 +312,7 @@ def test_monitor_counts_filters_and_actions_follow_the_state(
         "can_resume": False,
     }
 
-    client.post(f"/campaigns/{campaign.id}/pause")
+    client.post(f"/campaigns/{campaign.id}/pause", json={"pause_reason": "Test pause"})
     paused = client.get(f"/campaigns/{campaign.id}/monitor").json()
     assert (paused["counts"]["held"], paused["counts"]["queued"]) == (3, 0)
     assert paused["actions"]["can_edit"] and paused["actions"]["can_resume"]
@@ -297,10 +329,14 @@ def test_admin_sees_the_approve_button_only_while_changes_are_pending(
 ) -> None:
     """can_approve is true for an admin only in pending_admin_approval, never for the rep."""
     campaign, client = _running(db_session, app)
-    client.post(f"/campaigns/{campaign.id}/pause")
+    client.post(f"/campaigns/{campaign.id}/pause", json={"pause_reason": "Test pause"})
     target = _messages(db_session, campaign)[0]
     client.patch(
-        f"/campaigns/{campaign.id}/messages/{target.id}", json={"subject": SUBJECT, "body": BODY}
+        f"/campaigns/{campaign.id}/messages/{target.id}",
+        json={"subject": SUBJECT, "body": BODY, "change_reason": "Test edit"},
+    )
+    client.post(
+        f"/campaigns/{campaign.id}/pause-review/submit", json={"overall_change_note": "Fix"}
     )
     admin = _client(db_session, app, make_user(db_session, role=UserRole.ADMIN))
     admin_view = admin.get(f"/campaigns/{campaign.id}/monitor").json()
@@ -321,10 +357,14 @@ def test_activity_log_lists_start_pause_edit_and_approval_with_actors(
 ) -> None:
     """The log names who started, paused, edited and approved, newest first, without email text."""
     campaign, client = _running(db_session, app)
-    client.post(f"/campaigns/{campaign.id}/pause")
+    client.post(f"/campaigns/{campaign.id}/pause", json={"pause_reason": "Test pause"})
     target = _messages(db_session, campaign)[0]
     client.patch(
-        f"/campaigns/{campaign.id}/messages/{target.id}", json={"subject": SUBJECT, "body": BODY}
+        f"/campaigns/{campaign.id}/messages/{target.id}",
+        json={"subject": SUBJECT, "body": BODY, "change_reason": "Test edit"},
+    )
+    client.post(
+        f"/campaigns/{campaign.id}/pause-review/submit", json={"overall_change_note": "Fix"}
     )
     admin_user = make_user(db_session, role=UserRole.ADMIN)
     _client(db_session, app, admin_user).post(f"/campaigns/{campaign.id}/approve-changes")
@@ -332,6 +372,7 @@ def test_activity_log_lists_start_pause_edit_and_approval_with_actors(
     items = client.get(f"/campaigns/{campaign.id}/activity").json()["items"]
     assert [item["action"] for item in items] == [
         "campaign.changes_approved",
+        "campaign.changes_submitted",
         "campaign.message_edited",
         "campaign.paused",
         "campaign.started",

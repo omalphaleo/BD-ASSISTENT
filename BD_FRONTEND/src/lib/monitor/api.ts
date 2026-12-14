@@ -9,7 +9,10 @@
 import "@/lib/api-client";
 
 export {
+  adminFinalizeChangesCampaignsCampaignIdPauseReviewAdminFinalizePost,
+  approveChangeCampaignsCampaignIdPauseReviewChangesChangeIdApprovePost,
   approveChangesCampaignsCampaignIdApproveChangesPost,
+  rejectChangeCampaignsCampaignIdPauseReviewChangesChangeIdRejectPost,
   assistMessageCampaignsCampaignIdMessagesMessageIdAiAssistPost,
   editMessageSectionsCampaignsCampaignIdMessagesMessageIdSectionsPatch,
   setMessageCheckIgnoredCampaignsCampaignIdMessagesMessageIdChecksCheckIgnorePut,
@@ -18,10 +21,13 @@ export {
   getActivityCampaignsCampaignIdActivityGet,
   getMessageCampaignsCampaignIdMessagesMessageIdGet,
   getMonitorCampaignsCampaignIdMonitorGet,
+  getPauseReviewCampaignsCampaignIdPauseReviewGet,
   getQueueCampaignsCampaignIdQueueGet,
   pauseCampaignCampaignsCampaignIdPausePost,
+  rejectChangesCampaignsCampaignIdRejectChangesPost,
   removeLeadCampaignsCampaignIdMessagesMessageIdRemoveLeadPost,
   resumeCampaignCampaignsCampaignIdResumePost,
+  submitChangesCampaignsCampaignIdPauseReviewSubmitPost,
 } from "@/lib/api/sdk.gen";
 export type {
   ActivityEntry,
@@ -30,6 +36,8 @@ export type {
   InspectStep,
   MessageDetail,
   MonitorResponse,
+  PauseChangeItem,
+  PauseReviewResponse,
   QueueFilter,
   QueueResponse,
   QueueRow,

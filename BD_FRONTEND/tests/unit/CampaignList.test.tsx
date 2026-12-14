@@ -104,13 +104,13 @@ describe("CampaignList", () => {
     expect(screen.queryByText(/boom/)).not.toBeInTheDocument();
   });
 
-  it("admin: a campaign with a waiting lead shows Waiting for Approval on a green row; others do not", async () => {
+  it("admin: a campaign with a waiting lead shows Approval Requested on a green row; others do not", async () => {
     mocks.role.current = "admin";
     const waiting = { ...campaign, id: "c2", name: "Asking push", status: "waiting_for_approval" };
     mocks.list.mockResolvedValue({ data: { items: [campaign, waiting] } });
     render(<CampaignList />);
 
-    const badge = await screen.findByText("Waiting for Approval");
+    const badge = await screen.findByText("Approval Requested");
     expect(badge).toHaveClass("badge-warn");
     expect(badge.closest("tr")).toHaveClass("campaign-row-awaiting-approval");
     expect(screen.getByRole("link", { name: "Q1 push" }).closest("tr")).not.toHaveClass(
