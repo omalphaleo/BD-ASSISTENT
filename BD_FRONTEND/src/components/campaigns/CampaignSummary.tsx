@@ -14,6 +14,7 @@ import {
   PLANNED_NOTE,
   reasonLabel,
 } from "@/lib/campaigns/campaigns";
+import { BANDED_TABLE_CLASS } from "@/components/ui/bandedTable";
 
 /** Renders the counts, the exclusion breakdown and the read-only settings of a campaign. */
 export default function CampaignSummary({
@@ -63,7 +64,7 @@ export default function CampaignSummary({
           </dd>
         </div>
         <div className="campaign-meta-item campaign-meta-item-wide">
-          <dt>Sequence</dt>
+          <dt>Email sequence</dt>
           <dd>{describeSequenceTiming(campaign.sequence_config)}</dd>
         </div>
       </dl>
@@ -72,7 +73,7 @@ export default function CampaignSummary({
         <div className="campaign-exclusions">
           <h3 className="campaign-subsection-title">Excluded leads by reason</h3>
           <div className="campaign-table-scroll">
-            <table className="data-table">
+            <table className={`data-table ${BANDED_TABLE_CLASS}`}>
               <caption className="visually-hidden">Excluded leads by reason</caption>
               <thead>
                 <tr>

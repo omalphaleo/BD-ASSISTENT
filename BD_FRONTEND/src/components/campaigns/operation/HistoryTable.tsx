@@ -24,6 +24,9 @@ import {
   stepLabel,
 } from "@/lib/outbox/outbox";
 import { useAutoRefresh, useLoaded } from "@/lib/outbox/use-outbox";
+import Button from "@/components/ui/Button";
+import ButtonLink from "@/components/ui/ButtonLink";
+import { BANDED_TABLE_CLASS } from "@/components/ui/bandedTable";
 
 /** The status shown for a queue row: a due first email reads "sending" (see displayStepStatus). */
 function shownStatus(item: {
@@ -77,12 +80,11 @@ export default function HistoryTable({
     <section className="card campaign-table-card" aria-label="Sending history">
       <div className="campaign-card-head">
         <h3 className="campaign-card-title">Sending history</h3>
-        <Link
-          className="button button-secondary"
+        <ButtonLink
           href={`/outbox?campaign=${campaignId}`}
         >
           Open in Outbox
-        </Link>
+        </ButtonLink>
       </div>
 
       {data.items.length === 0 && (
@@ -90,7 +92,7 @@ export default function HistoryTable({
       )}
       {data.items.length > 0 && (
         <div className="campaign-table-scroll">
-          <table className="data-table">
+          <table className={`data-table ${BANDED_TABLE_CLASS}`}>
             <caption className="visually-hidden">
               Queue rows of this campaign
             </caption>
@@ -144,26 +146,22 @@ export default function HistoryTable({
       )}
       {data.total > PANEL_PAGE_SIZE && (
         <div className="pager">
-          <button
-            className="button button-secondary"
-            type="button"
+          <Button
             disabled={offset === 0}
             onClick={() => setOffset(Math.max(0, offset - PANEL_PAGE_SIZE))}
           >
             Previous
-          </button>
+          </Button>
           <span>
             {offset + 1}–{Math.min(offset + PANEL_PAGE_SIZE, data.total)} of{" "}
             {data.total}
           </span>
-          <button
-            className="button button-secondary"
-            type="button"
+          <Button
             disabled={offset + PANEL_PAGE_SIZE >= data.total}
             onClick={() => setOffset(offset + PANEL_PAGE_SIZE)}
           >
             Next
-          </button>
+          </Button>
         </div>
       )}
     </section>

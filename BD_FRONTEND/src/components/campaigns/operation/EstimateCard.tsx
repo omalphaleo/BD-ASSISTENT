@@ -63,7 +63,7 @@ export default function EstimateCard({
           <dd>{formatDate(data.estimated_first_email_end)}</dd>
         </div>
         <div className="campaign-stat-tile">
-          <dt>Whole sequence finishes</dt>
+          <dt>Whole email sequence finishes</dt>
           <dd>{formatDate(data.estimated_end_date)}</dd>
         </div>
         <div className="campaign-stat-tile">

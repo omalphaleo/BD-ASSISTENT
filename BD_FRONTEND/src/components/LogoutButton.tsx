@@ -16,8 +16,11 @@ import { clearCsrfToken } from "@/lib/csrf";
 
 const LOGIN_PATH = "/login";
 
-/** Signs the user out and navigates to the login page. */
-export default function LogoutButton() {
+/**
+ * Signs the user out and navigates to the login page. `inMenu` styles it as a menu entry (user
+ * menu and drawer) instead of a stand-alone button.
+ */
+export default function LogoutButton({ inMenu = false }: Readonly<{ inMenu?: boolean }>) {
   const router = useRouter();
   const [failed, setFailed] = useState(false);
 
@@ -39,7 +42,11 @@ export default function LogoutButton() {
 
   return (
     <>
-      <button className="button button-secondary" type="button" onClick={handleLogout}>
+      <button
+        className={inMenu ? "nav-menu-action" : "button button-secondary"}
+        type="button"
+        onClick={handleLogout}
+      >
         Sign out
       </button>
       {failed && (

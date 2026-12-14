@@ -17,6 +17,10 @@ import {
   PANEL_STATUSES,
 } from "@/lib/campaigns/operation/helpers";
 import { useCampaignOperation } from "@/lib/campaigns/operation/use-operation";
+import Button from "@/components/ui/Button";
+import ConfirmDialog from "@/components/ui/ConfirmDialog";
+import TestModeBanner from "@/components/ui/TestModeBanner";
+import { useRealSendingEnabled } from "@/lib/use-sending-mode";
 
 /** Renders the operation panel for a campaign in the given state; `onChanged` reloads the page. */
 export default function OperationPanel({
@@ -36,6 +40,7 @@ export default function OperationPanel({
 }>) {
   const isRep = useCurrentUser().role === "rep";
   const op = useCampaignOperation({ campaignId, onChanged });
+  const realSending = useRealSendingEnabled();
 
   if (!PANEL_STATUSES.includes(status)) return null;
 
@@ -43,6 +48,7 @@ export default function OperationPanel({
 
   return (
     <section className="campaign-operation-stack" aria-label="Sending">
+      <TestModeBanner testMode={realSending === null ? null : !realSending} />
       {!hideHeaderActions && (
         <>
           <h2>Sending</h2>
@@ -57,44 +63,36 @@ export default function OperationPanel({
 
           <div className="row-actions">
             {isRep && status === "approved" && !op.confirming && (
-              <button
-                className="button"
-                type="button"
+              <Button variant="primary"
                 disabled={op.busy}
                 onClick={() => op.setConfirming(true)}
               >
                 Schedule Sending
-              </button>
+              </Button>
             )}
             {isRep && status === "running" && (
-              <button
-                className="button button-secondary"
-                type="button"
+              <Button
                 disabled={op.busy}
                 onClick={() => op.setPausing(true)}
               >
                 Pause
-              </button>
+              </Button>
             )}
             {isRep && status === "paused" && (
-              <button
-                className="button"
-                type="button"
+              <Button variant="primary"
                 disabled={op.busy}
                 onClick={() => void op.resume()}
               >
                 Resume
-              </button>
+              </Button>
             )}
             {status !== "approved" && (
-              <button
-                className="button button-secondary"
-                type="button"
+              <Button
                 disabled={op.busy}
                 onClick={() => void op.download()}
               >
                 Download results (CSV)
-              </button>
+              </Button>
             )}
           </div>
 
@@ -110,33 +108,21 @@ export default function OperationPanel({
             />
           )}
           {op.confirming && (
-            <div
-              className="notice notice-info"
-              role="alertdialog"
-              aria-label="Confirm start"
+            <ConfirmDialog
+              title="Schedule sending?"
+              tone="warning"
+              confirmLabel="Yes, start sending"
+              busy={op.busy}
+              onConfirm={() => void op.start()}
+              onCancel={() => op.setConfirming(false)}
             >
-              <p>
-                Schedule sending? Emails will be queued for every eligible lead with
-                an approved sequence. This cannot be undone: an approved campaign
-                can no longer be un-approved. In this version emails go only to
-                the mock Outbox; nothing leaves the machine.
-              </p>
-              <button
-                className="button"
-                type="button"
-                disabled={op.busy}
-                onClick={() => void op.start()}
-              >
-                Yes, start sending
-              </button>{" "}
-              <button
-                className="button button-secondary"
-                type="button"
-                onClick={() => op.setConfirming(false)}
-              >
-                Cancel
-              </button>
-            </div>
+              Emails will be queued for every eligible lead with
+              an approved email sequence. This cannot be undone: an approved campaign
+              can no longer be un-approved.
+              {realSending === true && " Emails will be sent to the leads."}
+              {realSending === false &&
+                " Test mode: emails go only to the test Outbox and nothing is delivered to leads."}
+            </ConfirmDialog>
           )}
         </>
       )}

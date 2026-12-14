@@ -51,7 +51,7 @@ describe("labels", () => {
 
   it("falls back to the raw value for an unknown status or reason", () => {
     expect(statusLabel("awaiting_review")).toBe("In review");
-    expect(statusLabel("waiting_for_approval")).toBe("Waiting for Approval");
+    expect(statusLabel("waiting_for_approval")).toBe("Waiting for approval");
     expect(statusLabel("brand_new")).toBe("brand_new");
     expect(reasonLabel("brand_new")).toBe("brand_new");
   });
@@ -77,7 +77,8 @@ describe("leadProgressLabel", () => {
     expect(leadProgressBadgeClass(warned)).toBe("badge badge-warn");
     const clean = { ...lead, sequence_status: "ready" as const, warning_count: 0 };
     expect(leadProgressLabel(clean)).toBe("Ready");
-    expect(leadProgressBadgeClass(clean)).toBe("badge badge-ok");
+    // Ready is the info family in the status design (Approved and Running are success).
+    expect(leadProgressBadgeClass(clean)).toBe("badge badge-info");
   });
 });
 
@@ -110,7 +111,7 @@ describe("describeSequenceTiming", () => {
 
 describe("dates", () => {
   it("formats timestamps as an IST date and shows a dash for nothing or nonsense", () => {
-    expect(formatDate("2026-11-29T23:30:00Z")).toBe("2026-11-30");
+    expect(formatDate("2026-11-29T23:30:00Z")).toBe("30 Nov 2026");
     expect(formatDate(null)).toBe("—");
     expect(formatDate("not a date")).toBe("—");
   });
@@ -211,7 +212,7 @@ describe("approval helpers (T-224)", () => {
     expect(cell({}, "generating")).toBe("none");
   });
 
-  it("leadApprovalCell (admin and manager): Asking for Approval only for an open request", () => {
+  it("leadApprovalCell (admin and manager): Asking for approval only for an open request", () => {
     const waiting = approvalLead({ sequence_status: "waiting_for_approval", approval_state: "requested" });
     expect(leadApprovalCell(waiting, "waiting_for_approval", "admin")).toBe("asking");
     expect(leadApprovalCell(approvalLead({}), "awaiting_review", "admin")).toBe("none");

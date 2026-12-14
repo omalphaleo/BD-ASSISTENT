@@ -48,6 +48,10 @@ import {
 } from "@/lib/campaigns/setting-override";
 import { SAVE_BLOCKED_MESSAGE } from "@/lib/campaigns/setting-rules";
 import { useSendingDefaults } from "@/lib/campaigns/use-sending-defaults";
+import Button from "@/components/ui/Button";
+import PageHeader from "@/components/ui/PageHeader";
+import Select from "@/components/ui/Select";
+import TextField from "@/components/ui/TextField";
 
 /** Renders step 1 (leads) until a draft exists, then step 2 (review and submit). */
 export default function CampaignWizard() {
@@ -236,12 +240,16 @@ export default function CampaignWizard() {
   if (draft) {
     return (
       <section>
-        <h1>New campaign: review</h1>
-        <p>
-          <strong>{draft.name}</strong> is saved as a draft. Check the leads below, then submit it
-          to start writing the emails. Nothing is sent until you have reviewed and approved the
-          drafts.
-        </p>
+        <PageHeader
+          title="New campaign: review"
+          description={
+            <>
+              <strong>{draft.name}</strong> is saved as a draft. Check the leads below, then submit
+              it to start writing the emails. Nothing is sent until you have reviewed and approved
+              the drafts.
+            </>
+          }
+        />
         <CampaignSummary
           campaign={draft}
           mailboxLabel={ownMailboxes?.find((m) => m.id === draft.mailbox_id)?.address}
@@ -258,14 +266,12 @@ export default function CampaignWizard() {
           </p>
         )}
         <div className="row-actions campaign-review-actions">
-          <button
-            className="button"
-            type="button"
+          <Button variant="primary"
             disabled={busy || draft.eligible_count === 0}
             onClick={() => void submit(draft)}
           >
             Submit for drafting
-          </button>
+          </Button>
         </div>
       </section>
     );
@@ -273,49 +279,33 @@ export default function CampaignWizard() {
 
   return (
     <section>
-      <h1>New campaign</h1>
-      <p>
-        Step 1 of 2: choose the leads. Opted-out and other ineligible leads are kept out
-        automatically and counted in the next step.
-      </p>
+      <PageHeader
+        title="New campaign"
+        description="Step 1 of 2: choose the leads. Opted-out and other ineligible leads are kept out automatically and counted in the next step."
+      />
       <form className="campaign-form" onSubmit={(e) => void createDraft(e)} aria-label="New campaign">
-        <div className="campaign-name-group">
-          <label className="field">
-            <span>Campaign name</span>
-            <input
-              type="text"
-              value={name}
-              maxLength={MAX_CAMPAIGN_NAME_LENGTH}
-              onChange={(e) => setName(e.target.value)}
-              onBlur={() => setNameTouched(true)}
-              className={showNameError ? "input-invalid" : undefined}
-              aria-invalid={showNameError ? true : undefined}
-              aria-describedby={showNameError ? "campaign-name-error" : undefined}
-            />
-          </label>
-          {showNameError && (
-            <div id="campaign-name-error" className="field-error-callout" role="alert">
-              <span aria-hidden="true">⚠</span>
-              <span className="field-error-callout-text">{nameError}</span>
-            </div>
-          )}
-        </div>
+        <TextField
+          label="Campaign name"
+          value={name}
+          maxLength={MAX_CAMPAIGN_NAME_LENGTH}
+          onChange={(e) => setName(e.target.value)}
+          onBlur={() => setNameTouched(true)}
+          error={showNameError ? nameError : null}
+        />
         {handoff ? (
           <div className="field campaign-handoff">
             <p>
               <strong>{handoff.count}</strong> lead{handoff.count === 1 ? "" : "s"} selected on the
               Leads page.
             </p>
-            <button
-              className="button button-secondary"
-              type="button"
+            <Button
               onClick={() => {
                 clearHandoff();
                 setHandoff(null);
               }}
             >
               Use a saved segment instead
-            </button>
+            </Button>
           </div>
         ) : (
           <SegmentPicker value={segmentId} onChange={setSegmentId} />
@@ -327,35 +317,30 @@ export default function CampaignWizard() {
           </p>
         )}
         {ownMailboxes !== null && ownMailboxes.length > 0 && (
-          <label className="field">
-            <span>Send from mailbox</span>
-            <select value={mailboxId} onChange={(e) => setMailboxId(e.target.value)}>
-              {ownMailboxes.length > 1 && <option value="">Choose a mailbox</option>}
-              {ownMailboxes.map((mailbox) => (
-                <option key={mailbox.id} value={mailbox.id}>
-                  {mailbox.display_name ? `${mailbox.display_name} (${mailbox.address})` : mailbox.address}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Select label="Send from mailbox" value={mailboxId} onChange={(e) => setMailboxId(e.target.value)}>
+            {ownMailboxes.length > 1 && <option value="">Choose a mailbox</option>}
+            {ownMailboxes.map((mailbox) => (
+              <option key={mailbox.id} value={mailbox.id}>
+                {mailbox.display_name ? `${mailbox.display_name} (${mailbox.address})` : mailbox.address}
+              </option>
+            ))}
+          </Select>
         )}
-        <label className="field">
-          <span>Target date (optional, {PLANNED_NOTE})</span>
-          {/* A click anywhere in the box opens the calendar, not only the small icon (T-274). */}
-          <input
-            type="date"
-            value={targetDate}
-            onChange={(e) => setTargetDate(e.target.value)}
-            onClick={(e) => openDatePicker(e.currentTarget)}
-          />
-        </label>
+        {/* A click anywhere in the box opens the calendar, not only the small icon (T-274). */}
+        <TextField
+          label={`Target date (optional, ${PLANNED_NOTE})`}
+          type="date"
+          value={targetDate}
+          onChange={(e) => setTargetDate(e.target.value)}
+          onClick={(e) => openDatePicker(e.currentTarget)}
+        />
         {dateError && (
           <p className="notice notice-error" role="alert">
             {dateError}
           </p>
         )}
         <fieldset className="card settings-override-card">
-          <legend>Campaign Sending Settings (Default: Global)</legend>
+          <legend>Campaign sending settings (default: global)</legend>
           <label className="field field-checkbox">
             <input
               type="checkbox"
@@ -390,9 +375,9 @@ export default function CampaignWizard() {
           </p>
         )}
         <div className="campaign-submit-row">
-          <button className="button" type="submit" disabled={!canCreate}>
+          <Button variant="primary" type="submit" disabled={!canCreate}>
             Create draft and see the leads
-          </button>
+          </Button>
           {disabledReason && (
             <p className="campaign-submit-hint" role="status">
               {disabledReason}

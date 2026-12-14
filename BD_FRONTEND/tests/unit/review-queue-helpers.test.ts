@@ -14,6 +14,9 @@ import {
   describeReviewFailure,
   groupByCampaign,
   groupSequences,
+  actionStatusesFor,
+  matchesQuery,
+  summarizeSequenceChecks,
   resultLabel,
   sectionLabel,
   statusLabel,
@@ -122,5 +125,50 @@ describe("describeReviewFailure", () => {
     expect(describeReviewFailure(undefined)).toMatch(/Cannot reach/);
     expect(describeReviewFailure(401)).toMatch(/Sign in/);
     expect(describeReviewFailure(403)).toMatch(/rep or an admin/);
+  });
+});
+
+describe("review list helpers (T-211)", () => {
+  it("counts the statuses that wait for a rep versus a manager or admin", () => {
+    expect(actionStatusesFor("rep")).toEqual(["ready", "needs_attention"]);
+    expect(actionStatusesFor("admin")).toContain("waiting_for_approval");
+  });
+
+  it("sorts campaigns with the most waiting items first, then by name", () => {
+    const items = [
+      summary({ id: "1", campaign_id: "a", campaign_name: "Alpha", status: "approved" }),
+      summary({ id: "2", campaign_id: "b", campaign_name: "Beta", status: "ready" }),
+      summary({ id: "3", campaign_id: "c", campaign_name: "Gamma", status: "ready" }),
+      summary({ id: "4", campaign_id: "c", campaign_name: "Gamma", status: "needs_attention" }),
+    ];
+    expect(groupByCampaign(items, ["ready", "needs_attention"]).map((c) => c.campaignName)).toEqual([
+      "Gamma",
+      "Beta",
+      "Alpha",
+    ]);
+  });
+
+  it("matches campaign, lead and company text, ignoring case and blanks", () => {
+    const item = summary({ campaign_name: "Q1 push", lead_name: "Ada Doe", company_name: "Acme" });
+    expect(matchesQuery(item, "")).toBe(true);
+    expect(matchesQuery(item, "  ada ")).toBe(true);
+    expect(matchesQuery(item, "ACME")).toBe(true);
+    expect(matchesQuery(item, "q1")).toBe(true);
+    expect(matchesQuery(item, "zzz")).toBe(false);
+  });
+
+  it("summarises checks: pass, issues with detail, or not checked yet", () => {
+    expect(summarizeSequenceChecks(summary())).toEqual({ text: "All checks passed", tone: "success" });
+    expect(summarizeSequenceChecks(summary({ warning_count: 1 }))).toEqual({
+      text: "1 issue",
+      detail: "1 warning",
+      tone: "warning",
+    });
+    expect(summarizeSequenceChecks(summary({ failure_count: 2, warning_count: 1, ignored_count: 1 }))).toEqual({
+      text: "3 issues",
+      detail: "2 failed · 1 warning · 1 ignored",
+      tone: "danger",
+    });
+    expect(summarizeSequenceChecks(summary({ status: "generating" })).text).toBe("Not checked yet");
   });
 });

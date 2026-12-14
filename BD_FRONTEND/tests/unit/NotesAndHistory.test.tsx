@@ -54,7 +54,7 @@ describe("NotesPanel", () => {
     render(<NotesPanel personId="p1" />);
 
     expect(await screen.findByText("Call back in March.")).toBeInTheDocument();
-    expect(screen.getByText("rep@x.example · 2026-11-26")).toBeInTheDocument();
+    expect(screen.getByText("rep@x.example · 26 Nov 2026")).toBeInTheDocument();
     expect(mocks.listNotes).toHaveBeenCalledWith({
       path: { person_id: "p1" },
       query: { limit: 50, offset: 0 },
@@ -139,7 +139,7 @@ describe("ContactHistoryPanel", () => {
     render(<ContactHistoryPanel personId="p1" />);
 
     expect(
-      await screen.findByText("2026-11-20 · Email sent by colleague@x.example"),
+      await screen.findByText("20 Nov 2026 · Email sent by colleague@x.example"),
     ).toBeInTheDocument();
     expect(screen.queryByRole("status")).toBeNull();
   });

@@ -23,7 +23,7 @@ export default function StructuresScreen() {
     <section>
       <h1>Structures</h1>
       <p>
-        Every email in a sequence is built from these sections. The app inserts the fixed ones;
+        Every email in an email sequence is built from these sections. The app inserts the fixed ones;
         the AI writes the others. Reps can edit only the AI-written parts of a draft.{" "}
         {isAdmin ? "You can edit the values here." : "Only an admin can change them."} See also
         the <Link href="/content/voice">voice</Link>.

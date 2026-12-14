@@ -13,6 +13,7 @@ from app.campaigns.review_api import router as sequences_router
 from app.compliance.eligibility_api import router as eligibility_router
 from app.compliance.erasure_api import router as erasure_router
 from app.compliance.opt_outs_api import router as opt_outs_router
+from app.compliance.sending_mode_api import router as sending_mode_router
 from app.config import get_settings
 from app.content.config_api import router as content_config_router
 from app.content.knowledge_api import router as knowledge_router
@@ -73,6 +74,8 @@ app.include_router(companies_router)
 app.include_router(opt_outs_router)
 app.include_router(erasure_router)
 app.include_router(eligibility_router)
+# T-205: read-only sending mode (is real sending on?) for every signed-in user.
+app.include_router(sending_mode_router)
 # M4 routers are mounted empty here once (M4-0) so neither workstream edits main.py again.
 # W1: knowledge items and content configuration. W2: campaigns and sequence review.
 app.include_router(knowledge_router)

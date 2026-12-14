@@ -27,6 +27,8 @@ import {
   statusLabel,
 } from "@/lib/outbox/outbox";
 import { useAutoRefresh, useLoaded } from "@/lib/outbox/use-outbox";
+import Button from "@/components/ui/Button";
+import { BANDED_TABLE_CLASS } from "@/components/ui/bandedTable";
 
 /** One step cell: status badge, time and the reason it waits, or a dash when not queued. */
 function Cell({
@@ -132,7 +134,7 @@ export default function LeadStatusTable({
 
       {data.items.length > 0 && (
         <div className="campaign-table-scroll">
-          <table className="data-table">
+          <table className={`data-table ${BANDED_TABLE_CLASS}`}>
             <caption className="visually-hidden">
               Sending status of each lead
             </caption>
@@ -167,26 +169,22 @@ export default function LeadStatusTable({
 
       {data.total > PANEL_PAGE_SIZE && (
         <div className="pager">
-          <button
-            className="button button-secondary"
-            type="button"
+          <Button
             disabled={offset === 0}
             onClick={() => setOffset(Math.max(0, offset - PANEL_PAGE_SIZE))}
           >
             Previous
-          </button>
+          </Button>
           <span>
             {offset + 1}–{Math.min(offset + PANEL_PAGE_SIZE, data.total)} of{" "}
             {data.total}
           </span>
-          <button
-            className="button button-secondary"
-            type="button"
+          <Button
             disabled={offset + PANEL_PAGE_SIZE >= data.total}
             onClick={() => setOffset(offset + PANEL_PAGE_SIZE)}
           >
             Next
-          </button>
+          </Button>
         </div>
       )}
     </section>

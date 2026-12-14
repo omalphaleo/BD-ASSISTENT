@@ -1,5 +1,5 @@
 /**
- * Tests for the Leads lead-status tabs (All, Eligible, Not Eligible, Running Campaign).
+ * Tests for the Leads lead-status tabs (All, Eligible, Not eligible, Running campaign).
  *
  * Needed so the tabs cannot regress: each tab sends the right lead_status (All sends none), the
  * page heading follows the tab, the page address keeps it (?status=), a refresh restores it, the
@@ -57,18 +57,30 @@ describe("lead status tabs", () => {
     render(<SearchScreen />);
 
     expect(tab("All")).toHaveAttribute("aria-current", "page");
-    for (const name of ["Eligible", "Not Eligible", "Running Campaign"]) {
+    for (const name of ["Eligible", "Not eligible", "Running campaign"]) {
       expect(tab(name)).not.toHaveAttribute("aria-current");
     }
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Leads");
     await waitFor(() => expect(searchMock).toHaveBeenCalled());
+    // lead_status is a filter: it lives inside body.filters, never at the top of the request.
     expect(searchMock.mock.calls[0][0].body.filters.lead_status ?? null).toBeNull();
+    expect(searchMock.mock.calls[0][0].body).not.toHaveProperty("lead_status");
+  });
+
+  it("the tab bar sits below the page title and description (T-207, replaces T-262)", async () => {
+    render(<SearchScreen />);
+    await waitFor(() => expect(searchMock).toHaveBeenCalled());
+
+    const bar = screen.getByRole("navigation", { name: "Lead status" });
+    const title = screen.getByRole("heading", { level: 1 });
+
+    expect(title.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it.each([
     ["Eligible", "eligible", "Eligible leads"],
-    ["Not Eligible", "not_eligible", "Not eligible leads"],
-    ["Running Campaign", "running_campaign", "Leads in running campaigns"],
+    ["Not eligible", "not_eligible", "Not eligible leads"],
+    ["Running campaign", "running_campaign", "Leads in running campaigns"],
   ])("%s tab sends lead_status, updates the heading and the address", async (label, status, heading) => {
     render(<SearchScreen />);
     await waitFor(() => expect(searchMock).toHaveBeenCalled());
@@ -83,6 +95,7 @@ describe("lead status tabs", () => {
         }),
       }),
     );
+    expect(searchMock.mock.lastCall?.[0].body).not.toHaveProperty("lead_status");
     expect(tab(label)).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(heading);
     expect(window.location.search).toBe(`?status=${status}`);
@@ -109,7 +122,7 @@ describe("lead status tabs", () => {
         }),
       }),
     );
-    expect(tab("Not Eligible")).toHaveAttribute("aria-current", "page");
+    expect(tab("Not eligible")).toHaveAttribute("aria-current", "page");
     // The tab is part of the initial state: no unfiltered search runs first.
     expect(searchMock.mock.calls[0][0].body.filters.lead_status).toBe("not_eligible");
   });
@@ -118,7 +131,7 @@ describe("lead status tabs", () => {
     render(<SearchScreen />);
 
     expect(screen.queryByRole("radiogroup", { name: "Lead status" })).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("Running campaign")).not.toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: "Running campaign" })).not.toBeInTheDocument();
   });
 });
 

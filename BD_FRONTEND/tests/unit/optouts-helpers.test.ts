@@ -22,7 +22,7 @@ describe("sourceLabel", () => {
 
 describe("formatDate", () => {
   it("shows the IST calendar date of a timestamp", () => {
-    expect(formatDate("2026-11-27T23:30:00Z")).toBe("2026-11-28");
+    expect(formatDate("2026-11-27T23:30:00Z")).toBe("28 Nov 2026");
   });
 
   it("shows a dash for a missing or unreadable value", () => {

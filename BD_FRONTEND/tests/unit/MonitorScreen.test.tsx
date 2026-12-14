@@ -143,18 +143,20 @@ describe("MonitorScreen", () => {
     );
     render(<MonitorScreen campaignId="c1" />);
 
-    expect(await screen.findByRole("status", { name: "" })).toHaveTextContent(
-      "Running",
+    // The loading skeleton is also role="status", so wait for the badge text, not just any status.
+    expect(await screen.findByText("Running", { selector: ".monitor-status" })).toHaveAttribute(
+      "role",
+      "status",
     );
     expect(screen.getByText(/Next email sending in \d+s/)).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Pause Campaign" }),
+      screen.getByRole("button", { name: "Pause campaign" }),
     ).toBeEnabled();
     expect(
-      screen.getByRole("button", { name: "Edit Unsent Emails" }),
+      screen.getByRole("button", { name: "Edit unsent emails" }),
     ).toBeDisabled();
     expect(
-      screen.getByRole("button", { name: "Resume Campaign" }),
+      screen.getByRole("button", { name: "Resume campaign" }),
     ).toBeDisabled();
     expect(
       screen.queryByRole("button", { name: /^Approve/ }),
@@ -172,10 +174,13 @@ describe("MonitorScreen", () => {
     mocks.monitor.mockResolvedValue(monitorOf("running", { can_pause: true }));
     render(<MonitorScreen campaignId="c1" />);
     await userEvent.click(
-      await screen.findByRole("button", { name: "Pause Campaign" }),
+      await screen.findByRole("button", { name: "Pause campaign" }),
     );
     // Nothing is sent until a reason is written (T-253).
-    const confirm = screen.getByRole("button", { name: "Pause campaign" });
+    // The header button has the same name, so take the confirm button from inside the dialog.
+    const confirm = within(screen.getByRole("dialog")).getByRole("button", {
+      name: "Pause campaign",
+    });
     expect(confirm).toBeDisabled();
     expect(mocks.pause).not.toHaveBeenCalled();
     await userEvent.type(
@@ -201,10 +206,10 @@ describe("MonitorScreen", () => {
       await screen.findByText(/Resume stays disabled until an admin approves/),
     ).toBeVisible();
     expect(
-      screen.getByRole("button", { name: "Resume Campaign" }),
+      screen.getByRole("button", { name: "Resume campaign" }),
     ).toBeDisabled();
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Waiting for Admin Approval",
+      "Waiting for admin approval",
     );
   });
 
@@ -527,13 +532,13 @@ describe("MonitorScreen", () => {
     );
     render(<MonitorScreen campaignId="c1" />);
     expect(
-      await screen.findByRole("button", { name: "Resume Campaign" }),
+      await screen.findByRole("button", { name: "Resume campaign" }),
     ).toBeEnabled();
     expect(
-      screen.getByRole("button", { name: "Edit Unsent Emails" }),
+      screen.getByRole("button", { name: "Edit unsent emails" }),
     ).toBeEnabled();
     expect(
-      screen.getByRole("button", { name: "Pause Campaign" }),
+      screen.getByRole("button", { name: "Pause campaign" }),
     ).toBeDisabled();
   });
 

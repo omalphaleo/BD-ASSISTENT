@@ -15,15 +15,15 @@
  * "Add to campaign" (M4-B2 follow-up) stores selected row IDs in Assigned view so it cannot widen
  * beyond the Rep's current results; the server re-applies eligibility rules there.
  */
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import ActiveFilterChips from "@/components/search/ActiveFilterChips";
 import ExportButton from "@/components/search/ExportButton";
 import FilterPanel from "@/components/search/FilterPanel";
 import NlSearchBox from "@/components/search/NlSearchBox";
 import OwnershipConflictModal from "@/components/search/OwnershipConflictModal";
-import Pagination from "@/components/search/Pagination";
 import ResultsTable from "@/components/search/ResultsTable";
 import LeadStatusTabs, {
   headingForStatus,
@@ -33,6 +33,13 @@ import LeadStatusTabs, {
 import SegmentPanel from "@/components/search/SegmentPanel";
 import SelectionBar from "@/components/search/SelectionBar";
 import styles from "@/components/search/search.module.css";
+import Button, { buttonClass } from "@/components/ui/Button";
+import EmptyState from "@/components/ui/EmptyState";
+import ErrorState from "@/components/ui/ErrorState";
+import FilterSection from "@/components/ui/FilterSection";
+import PageHeader from "@/components/ui/PageHeader";
+import Select from "@/components/ui/Select";
+import Skeleton from "@/components/ui/Skeleton";
 import {
   assignOwnerInBulkPeopleOwnerPost,
   getAssignableUsersImportsAssignableUsersGet,
@@ -44,7 +51,13 @@ import type { SortDirection, SortField } from "@/lib/api/types.gen";
 import { useCurrentUser } from "@/lib/auth-context";
 import { saveHandoff } from "@/lib/campaigns/handoff";
 import { EMPTY_FILTERS, setLeadStatus, type FilterSet, type LeadStatus } from "@/lib/search/filters";
-import { describeSearchFailure, nextSort } from "@/lib/search/format";
+import {
+  PAGE_SIZE,
+  PAGE_SIZE_OPTIONS,
+  describeSearchFailure,
+  nextSort,
+  rowColourLegend,
+} from "@/lib/search/format";
 import {
   analyzeAssignConflicts,
   analyzeCampaignConflicts,
@@ -56,6 +69,8 @@ import {
   NO_SELECTION,
   selectAllMatching,
   toggleRow,
+  isPageSelected,
+  selectPage,
   togglePage,
   type Selection,
 } from "@/lib/search/selection";
@@ -100,6 +115,22 @@ type ConflictDialogState =
       conflicts: readonly ConflictingLead[];
     }>;
 
+const WIDE_SCREEN_QUERY = "(min-width: 1000px)";
+
+/** True on screens wide enough for the filter panel beside the table; true where media queries are missing. */
+function useIsWideScreen(): boolean {
+  return useSyncExternalStore(
+    (notify) => {
+      if (typeof window.matchMedia !== "function") return () => {};
+      const query = window.matchMedia(WIDE_SCREEN_QUERY);
+      query.addEventListener("change", notify);
+      return () => query.removeEventListener("change", notify);
+    },
+    () => (typeof window.matchMedia === "function" ? window.matchMedia(WIDE_SCREEN_QUERY).matches : true),
+    () => true,
+  );
+}
+
 /** The filters a fresh page starts with: none, or just the status tab named in the address. */
 function startingFilters(params: Pick<URLSearchParams, "get">): FilterSet {
   const status = statusFromQuery(params.get(STATUS_QUERY_PARAM));
@@ -109,6 +140,7 @@ function startingFilters(params: Pick<URLSearchParams, "get">): FilterSet {
   const outcome = params.get("outcome");
   return { ...base, import_id: importId, ...(outcome ? { import_outcome: outcome } : {}) };
 }
+
 /** Renders the whole search screen. */
 export default function SearchScreen() {
   const router = useRouter();
@@ -122,11 +154,10 @@ export default function SearchScreen() {
   const [assignedStatus, setAssignedStatus] = useState<AssignedStatusFilter>("all");
   const showingAssigned = role === "rep" && assignedView;
   const options = useFilterOptions();
-  
+  // The tab and the import in the page address (?status=..., ?import_id=...) are part of the initial
+  // state, so the first render and the first search already use them (no hydration gap).
   const [draft, setDraft] = useState<FilterSet>(() => startingFilters(searchParams));
   const [applied, setApplied] = useState<FilterSet>(() => startingFilters(searchParams));
-  
-  
   // True when any filter is applied; picks the hint under the empty-result message.
   const filtersActive = JSON.stringify(applied) !== JSON.stringify(EMPTY_FILTERS);
   const [sort, setSort] = useState<{ field: SortField; direction: SortDirection }>({
@@ -134,6 +165,13 @@ export default function SearchScreen() {
     direction: "asc",
   });
   const [offset, setOffset] = useState(0);
+  // Rows per page, chosen in the pager's "Per page" dropdown (T-260).
+  const [pageSize, setPageSize] = useState(PAGE_SIZE);
+  // The filter panel is shown by default on wide screens and hidden on narrow ones; the "Hide
+  // filters" / "Show filters" button overrides that for the rest of the visit.
+  const isWide = useIsWideScreen();
+  const [sidebarChoice, setSidebarChoice] = useState<boolean | null>(null);
+  const sidebarShown = sidebarChoice ?? isWide;
   const [reloadCount, setReloadCount] = useState(0);
   const [imports, setImports] = useState<ReadonlyArray<{ id: string; filename: string; created_at: string; imported?: number | null }>>([]);
   useEffect(() => {
@@ -176,6 +214,7 @@ export default function SearchScreen() {
     sort: sort.field,
     direction: sort.direction,
     offset,
+    pageSize,
     reloadCount,
   });
 
@@ -218,6 +257,15 @@ export default function SearchScreen() {
 
   const rows = useMemo(() => data?.items ?? [], [data?.items]);
   const total = data?.total ?? 0;
+  const hideFiltersButton = (
+    <Button
+      aria-expanded={sidebarShown}
+      aria-controls="leads-sidebar"
+      onClick={() => setSidebarChoice(!sidebarShown)}
+    >
+      {sidebarShown ? "Hide filters" : "Show filters"}
+    </Button>
+  );
   const pageIds = rows.map((row) => row.person_id);
   const rowInfoById = new Map(rows.map((row) => [row.person_id, toLeadOwnershipInfo(row)]));
 
@@ -571,103 +619,139 @@ export default function SearchScreen() {
     setFiltersOpen(true); // show the interpreted filters so the user can review them
   }
 
+  const clearAllFilters = () => applyFilters(setLeadStatus(EMPTY_FILTERS, applied.lead_status ?? null));
+
   return (
-    <section className={`${styles.page} fit-page`} data-fullwidth>
-      <header className={styles.header}>
-        <div>
-          <LeadStatusTabs active={applied.lead_status ?? null} onSelect={selectStatusTab} />
-          <div className={styles.titleRow}>
-            <h1 className={styles.title}>{headingForStatus(applied.lead_status ?? null)}</h1>
-            {role === "rep" && (
-              <div className={styles.leadViews} role="group" aria-label="Lead views">
-                <button
-                  className={`${styles.viewButton} ${showingAssigned ? "" : styles.viewButtonActive}`}
-                  type="button"
-                  aria-pressed={!showingAssigned}
-                  onClick={() => changeLeadView(false)}
-                >
-                  All leads
-                </button>
-                <button
-                  className={`${styles.viewButton} ${showingAssigned ? styles.viewButtonActive : ""}`}
-                  type="button"
-                  aria-pressed={showingAssigned}
-                  onClick={() => changeLeadView(true)}
-                >
-                  Assigned
-                </button>
-              </div>
-            )}
-          </div>
-          <p className={styles.subtitle}>
-            Find leads, then tick the ones you want. Opted-out leads are hidden unless you ask for
-            them.
-          </p>
-        </div>
-        {data && (
-          <div className={styles.headerActions}>
-            <span className={styles.total}>
-              {total} {showingAssigned ? "assigned leads" : "leads"} match
-            </span>
-            {!showingAssigned && (
-              <ExportButton
-                filters={applied}
-                sort={sort.field}
-                direction={sort.direction}
-                disabled={total === 0}
-              />
-            )}
-          </div>
-        )}
-      </header>
-
-      <div className={styles.layout}>
-        <aside className={styles.sidebar}>
-          <div className={styles.importFilter}>
-            <label className={styles.fieldLabel} htmlFor="import-file-filter">
-              Uploaded file
-            </label>
-            <select
-              id="import-file-filter"
-              className={styles.select}
-              value={applied.import_id ?? ""}
-              onChange={(event) => changeImport(event.target.value)}
-            >
-              <option value="">All imports</option>
-              {imports.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.filename} ({new Date(item.created_at).toLocaleDateString()})
-                  {item.imported != null ? ` — ${item.imported.toLocaleString()} new` : ""}
-                </option>
-              ))}
-            </select>
-          </div>
-          {/* Sentence search (M3-A6): fills the draft filters below; the user still presses Apply. */}
-          <NlSearchBox onInterpreted={loadInterpretedDraft} />
-
-      {/* Remounted when an applied revenue changes, so its typed text follows a removed chip. */}
-          <FilterPanel
-            key={`${applied.revenue_min ?? ""}|${applied.revenue_max ?? ""}|${draftVersion}`}
-            draft={draft}
-            options={options}
-            onChange={setDraft}
-            open={filtersOpen}
-            onToggleOpen={() => setFiltersOpen((current) => !current)}
-            onApply={applyFilters}
-            onClear={() => applyFilters(setLeadStatus(EMPTY_FILTERS, applied.lead_status ?? null))}
+    <section className={styles.page} data-fullwidth>
+      {/* T-207: title with Export CSV on the right, the description, then the view tabs. */}
+      <PageHeader
+        title={headingForStatus(applied.lead_status ?? null)}
+        description="Find leads, then tick the ones you want. Opted-out leads are hidden unless you ask for them."
+        titleExtra={
+          role === "rep" && (
+            <div className={styles.leadViews} role="group" aria-label="Lead views">
+              <button
+                className={`${styles.viewButton} ${showingAssigned ? "" : styles.viewButtonActive}`}
+                type="button"
+                aria-pressed={!showingAssigned}
+                onClick={() => changeLeadView(false)}
+              >
+                All leads
+              </button>
+              <button
+                className={`${styles.viewButton} ${showingAssigned ? styles.viewButtonActive : ""}`}
+                type="button"
+                aria-pressed={showingAssigned}
+                onClick={() => changeLeadView(true)}
+              >
+                Assigned
+              </button>
+            </div>
+          )
+        }
+        actions={
+          data &&
+          !showingAssigned && (
+            <ExportButton
+              filters={applied}
+              sort={sort.field}
+              direction={sort.direction}
+              disabled={total === 0}
+            />
+          )
+        }
+        tabs={
+          <LeadStatusTabs
+            className={styles.statusTabs}
+            active={applied.lead_status ?? null}
+            onSelect={selectStatusTab}
+            activeCount={data && !loading ? total : null}
           />
+        }
+      />
 
-          {/* Last box of the sidebar for every role (T-259). Saves the applied filters; applying a
-              segment is the same as pressing Apply (page 1, no selection). */}
-          <SegmentPanel filters={applied} onApply={applyFilters} />
-        </aside>
+      <div className={styles.layout} data-sidebar={sidebarShown ? "open" : "closed"}>
+        {sidebarShown && (
+          <aside id="leads-sidebar" className={styles.sidebar} aria-label="Search and filters">
+            {/* One panel for every way to narrow the list; Saved segments stay a separate panel. */}
+            <FilterSection title="Filters" regionLabel="Filters">
+              {/* Limits the list to the leads of one uploaded file (main's import filter). */}
+              <Select
+                label="Uploaded file"
+                id="import-file-filter"
+                value={applied.import_id ?? ""}
+                onChange={(event) => changeImport(event.target.value)}
+              >
+                <option value="">All imports</option>
+                {imports.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.filename} ({new Date(item.created_at).toLocaleDateString()})
+                    {item.imported != null ? ` — ${item.imported.toLocaleString()} new` : ""}
+                  </option>
+                ))}
+              </Select>
+
+              {/* Sentence search (M3-A6): fills the draft filters below and applies them. */}
+              <NlSearchBox onInterpreted={loadInterpretedDraft} />
+
+              {/* Remounted when an applied revenue changes, so its typed text follows a removed chip. */}
+              <FilterPanel
+                key={`${applied.revenue_min ?? ""}|${applied.revenue_max ?? ""}|${draftVersion}`}
+                draft={draft}
+                options={options}
+                onChange={setDraft}
+                open={filtersOpen}
+                onToggleOpen={() => setFiltersOpen((current) => !current)}
+                onApply={applyFilters}
+                onClear={clearAllFilters}
+              />
+            </FilterSection>
+
+            {/* Saves the applied filters; applying a segment is the same as pressing Apply. */}
+            <SegmentPanel filters={applied} onApply={applyFilters} />
+          </aside>
+        )}
 
         <div className={styles.results}>
-          <ActiveFilterChips
-            filters={applied}
-            onChange={applyFilters}
-            importName={imports.find((item) => item.id === applied.import_id)?.filename}
-          />
+          {/* With a result, the toolbar row (Hide filters, count, actions) sits first so its top lines
+              up with the Filters panel; before that, the button and the chips stand alone. */}
+          {data && (
+            <SelectionBar
+              leading={hideFiltersButton}
+              rowLegend={rowColourLegend(rows)}
+              selection={selection}
+              total={total}
+              onSelectAllMatching={() =>
+                setSelection(
+                  showingAssigned ? selectPage(selection, pageIds) : selectAllMatching(applied),
+                )
+              }
+              onClear={clearSelection}
+              onAddToCampaign={() => void addToCampaign()}
+              canAddToCampaign={canAddToCampaign}
+              canAssignLeads={canAssignLeads}
+              assignableUsers={assignableUsers}
+              assignableUsersStatus={assignableUsersStatus}
+              assigning={assigning}
+              onAssign={(ownerId) => void assignSelectedLeads(ownerId)}
+              showSelectAllMatching
+              allSelected={showingAssigned ? isPageSelected(selection, pageIds) : undefined}
+              selectAllTitle={
+                showingAssigned
+                  ? `Select all ${pageIds.length} assigned leads on this page`
+                  : undefined
+              }
+            />
+          )}
+          <div className={styles.toolbar}>
+            {!data && hideFiltersButton}
+            <ActiveFilterChips
+              filters={applied}
+              onChange={applyFilters}
+              onClearAll={clearAllFilters}
+              importName={imports.find((item) => item.id === applied.import_id)?.filename}
+            />
+          </div>
           {showingAssigned && (
             <div
               className={styles.assignedStatusFilters}
@@ -676,64 +760,42 @@ export default function SearchScreen() {
             >
               <span className={styles.assignedStatusLabel}>Status</span>
               {ASSIGNED_STATUS_OPTIONS.map((option) => (
-                <button
+                <Button
                   key={option.value}
-                  className={`${assignedStatus === option.value ? styles.primary : styles.secondary} ${styles.assignedFilterButton}`}
-                  type="button"
+                  variant={assignedStatus === option.value ? "primary" : "secondary"}
+                  size="sm"
                   aria-pressed={assignedStatus === option.value}
                   onClick={() => changeAssignedStatus(option.value)}
                 >
                   {option.label}
-                </button>
+                </Button>
               ))}
             </div>
           )}
 
           {error && (
-            <p className={styles.notice} role="alert">
-              {error}
-              <button
-                className={styles.secondary}
-                type="button"
-                onClick={() => setReloadCount((count) => count + 1)}
-              >
-                Retry
-              </button>
-            </p>
+            <ErrorState
+              title="Could not load leads"
+              message={error}
+              onRetry={() => setReloadCount((count) => count + 1)}
+            />
           )}
-          {loading && (
-            <p className={styles.state} aria-live="polite">
-              Loading…
-            </p>
-          )}
+          {/* First load: a skeleton keeps the page shape; a reload keeps the old rows and shows a line. */}
+          {loading &&
+            (data ? (
+              <p className={styles.state} aria-live="polite">
+                Loading…
+              </p>
+            ) : (
+              <div className={styles.skeletonCard}>
+                <Skeleton label="Loading…" lines={8} />
+              </div>
+            ))}
 
-          {/* Toolbar, table and pager are always shown once a result exists, so an empty result
-              has the same card, header row and footer as a full one (T-270). */}
+          {/* The table and pager show once a result exists, so an empty result keeps the same
+              header row and footer as a full one (T-270). */}
           {data && (
             <>
-              <SelectionBar
-                selection={selection}
-                total={total}
-                onSelectAllMatching={() =>
-                  setSelection(
-                    showingAssigned ? togglePage(selection, pageIds) : selectAllMatching(applied),
-                  )
-                }
-                onClear={clearSelection}
-                onAddToCampaign={() => void addToCampaign()}
-                canAddToCampaign={canAddToCampaign}
-                canAssignLeads={canAssignLeads}
-                assignableUsers={assignableUsers}
-                assignableUsersStatus={assignableUsersStatus}
-                assigning={assigning}
-                onAssign={(ownerId) => void assignSelectedLeads(ownerId)}
-                showSelectAllMatching
-                selectAllTitle={
-                  showingAssigned
-                    ? `Select all ${pageIds.length} assigned leads on this page`
-                    : undefined
-                }
-              />
               {assignmentNotice && (
                 <p
                   className={`notice ${assignmentNotice.kind === "error" ? "notice-error" : "notice-success"} ${styles.assignmentToast}`}
@@ -753,19 +815,33 @@ export default function SearchScreen() {
                 currentUser={currentUser}
                 showOtherOwnerCue={!showingAssigned}
                 empty={
-                  loading ? null : ( // the "Loading…" line above already covers this moment
-                    <div className={styles.emptyBody}>
-                      <p className={styles.emptyTitle}>
-                        {showingAssigned
-                          ? "No assigned leads match these filters."
-                          : "No leads match these filters."}
-                      </p>
-                      <p className={styles.emptyHint}>
-                        {filtersActive
-                          ? "Try removing a filter or widening your search."
-                          : "There are no leads yet. Import a lead file and they will show up here."}
-                      </p>
-                    </div>
+                  loading ? null : ( // the loading skeleton or line above already covers this moment
+                    filtersActive ? (
+                      <EmptyState
+                        title="No leads match your filters"
+                        description="Try removing a filter or widening your search."
+                        action={
+                          <Button variant="secondary" onClick={clearAllFilters}>
+                            Clear all
+                          </Button>
+                        }
+                      />
+                    ) : showingAssigned ? (
+                      <EmptyState
+                        title="No assigned leads yet"
+                        description="Leads assigned to you will show up here."
+                      />
+                    ) : (
+                      <EmptyState
+                        title="No leads yet"
+                        description="Import a lead file and the leads will show up here."
+                        action={
+                          <Link href="/leads/import" className={buttonClass("primary")}>
+                            Import leads
+                          </Link>
+                        }
+                      />
+                    )
                   )
                 }
                 selection={selection}
@@ -797,8 +873,18 @@ export default function SearchScreen() {
                   setSort((current) => nextSort(current, field));
                   setOffset(0);
                 }}
+                pagination={{
+                  page: Math.floor(offset / pageSize) + 1,
+                  pageSize,
+                  total,
+                  onPageChange: (page) => setOffset((page - 1) * pageSize),
+                  pageSizeOptions: PAGE_SIZE_OPTIONS,
+                  onPageSizeChange: (size) => {
+                    setPageSize(size);
+                    setOffset(0); // the old offset may not exist at the new page size
+                  },
+                }}
               />
-              <Pagination offset={offset} total={total} onOffsetChange={setOffset} />
             </>
           )}
         </div>

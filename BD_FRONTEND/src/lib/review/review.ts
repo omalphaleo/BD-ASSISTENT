@@ -8,6 +8,7 @@
  * T-224: the rep requests approval per lead and the admin approves each lead); nothing here
  * enforces a rule.
  */
+import type { StatusTone } from "@/lib/status";
 import type {
   CheckResultResponse,
   CheckStatus,
@@ -37,7 +38,7 @@ export const GROUP_ORDER: readonly SequenceStatus[] = [
 export const STATUS_LABELS: Record<SequenceStatus, string> = {
   ready: "Ready",
   needs_attention: "Needs attention",
-  waiting_for_approval: "Waiting for Approval",
+  waiting_for_approval: "Waiting for approval",
   generating: "Generating",
   approved: "Approved",
   // The API value stays "rejected"; the screen calls it "Cancelled" (T-272).
@@ -147,7 +148,7 @@ export function describeEmailAiFailure(status: number | undefined, error?: unkno
     case 404:
       return readDetail(error) ?? "This email draft no longer exists.";
     case 409:
-      return readDetail(error) ?? "This sequence cannot be edited in its current state.";
+      return readDetail(error) ?? "This email sequence cannot be edited in its current state.";
     case 422:
       return readDetail(error) ?? "Only AI-written fields of this email can be targeted.";
     case 502:
@@ -191,16 +192,31 @@ export type CampaignGroup = Readonly<{
   /** How many sequences the campaign has in a status (0 when none). */
   count: (status: SequenceStatus) => number;
   hasReady: boolean;
+  /** How many sequences wait for the signed-in person (see `actionStatusesFor`). */
+  actionCount: number;
 }>;
 
 /**
- * Groups the queue rows by campaign, then by status inside each campaign (T-275).
- *
- * Campaigns with Ready sequences come first (that is where the rep has work), then the others;
- * each half is sorted by campaign name. Only campaigns that have at least one sequence in `items`
- * appear, because the queue endpoint returns sequences, not campaigns.
+ * Which sequence states wait for the person's action (T-211). Display ordering only; the server
+ * still decides who may do what. A rep acts on Ready and Needs attention sequences; a manager or
+ * admin also acts on those waiting for approval.
  */
-export function groupByCampaign(items: readonly SequenceSummary[]): CampaignGroup[] {
+export function actionStatusesFor(role: string): readonly SequenceStatus[] {
+  return role === "rep" ? ["ready", "needs_attention"] : ["waiting_for_approval", "ready", "needs_attention"];
+}
+
+/**
+ * Groups the queue rows by campaign, then by status inside each campaign (T-275, T-211).
+ *
+ * Campaigns with sequences waiting for the person (`actionStatuses`, default Ready) come first,
+ * the one with most waiting first; ties and the rest are sorted by campaign name. Only campaigns
+ * that have at least one sequence in `items` appear, because the queue endpoint returns
+ * sequences, not campaigns.
+ */
+export function groupByCampaign(
+  items: readonly SequenceSummary[],
+  actionStatuses: readonly SequenceStatus[] = ["ready"],
+): CampaignGroup[] {
   const byCampaign = new Map<string, SequenceSummary[]>();
   for (const item of items) {
     const list = byCampaign.get(item.campaign_id);
@@ -216,12 +232,57 @@ export function groupByCampaign(items: readonly SequenceSummary[]): CampaignGrou
       groups,
       count: (status) => rows.filter((row) => row.status === status).length,
       hasReady: rows.some((row) => row.status === "ready"),
+      actionCount: rows.filter((row) => actionStatuses.includes(row.status)).length,
     };
   });
   return campaigns.sort(
     (a, b) =>
-      Number(b.hasReady) - Number(a.hasReady) || a.campaignName.localeCompare(b.campaignName),
+      Number(b.actionCount > 0) - Number(a.actionCount > 0) ||
+      b.actionCount - a.actionCount ||
+      a.campaignName.localeCompare(b.campaignName),
   );
+}
+
+/** The shared colour family of a sequence status (see lib/status.ts); display only. */
+export const SEQUENCE_TONES: Record<SequenceStatus, StatusTone> = {
+  ready: "info",
+  needs_attention: "danger",
+  waiting_for_approval: "warning",
+  generating: "neutral",
+  approved: "success",
+  rejected: "neutral",
+};
+
+/** True when the row matches the search text in its campaign name, lead name or company (case-insensitive). */
+export function matchesQuery(item: SequenceSummary, query: string): boolean {
+  const needle = query.trim().toLowerCase();
+  if (needle === "") return true;
+  return [item.campaign_name, item.lead_name, item.company_name ?? ""].some((text) =>
+    text.toLowerCase().includes(needle),
+  );
+}
+
+/** What the Checks cell shows: a headline, optional details and the colour family. */
+export type ChecksSummary = Readonly<{ text: string; detail?: string; tone: StatusTone }>;
+
+/**
+ * The Checks cell of a sequence row: "All checks passed", or the number of issues (failed
+ * checks plus warnings) with the split as the detail. A sequence still being written has not been
+ * checked yet, so it never claims a pass.
+ */
+export function summarizeSequenceChecks(item: SequenceSummary): ChecksSummary {
+  if (item.status === "generating") return { text: "Not checked yet", tone: "neutral" };
+  const issues = item.failure_count + item.warning_count;
+  if (issues === 0) return { text: "All checks passed", tone: "success" };
+  const parts: string[] = [];
+  if (item.failure_count > 0) parts.push(`${item.failure_count} failed`);
+  if (item.warning_count > 0) parts.push(`${item.warning_count} warning${item.warning_count === 1 ? "" : "s"}`);
+  if ((item.ignored_count ?? 0) > 0) parts.push(`${item.ignored_count} ignored`);
+  return {
+    text: `${issues} issue${issues === 1 ? "" : "s"}`,
+    detail: parts.join(" · "),
+    tone: item.failure_count > 0 ? "danger" : "warning",
+  };
 }
 
 /**
@@ -267,9 +328,9 @@ export function describeReviewFailure(status: number | undefined, error?: unknow
     case 403:
       return "Not permitted: only the campaign's rep or an admin can change its emails.";
     case 404:
-      return readDetail(error) ?? "This sequence no longer exists.";
+      return readDetail(error) ?? "This email sequence no longer exists.";
     case 409:
-      return readDetail(error) ?? "The sequence is not in the right state for this action.";
+      return readDetail(error) ?? "The email sequence is not in the right state for this action.";
     case 422:
       return readDetail(error) ?? "Some values are not acceptable. Check the text and try again.";
     default:

@@ -2,7 +2,7 @@
  * Component tests for the search box in the campaign detail Leads card (T-250).
  *
  * Needed so the box keeps filtering only what is shown: it matches name, title and company
- * (case-insensitive, extra spaces ignored), combines with the "All sequences" filter, makes the
+ * (case-insensitive, extra spaces ignored), combines with the "All email sequences" filter, makes the
  * lead count read "1 of 2 leads", shows one "No leads match your search" row under the kept
  * header, clears with the x button, and never changes what the approval buttons act on. The
  * generated API client is faked; every lead is synthetic.
@@ -105,6 +105,7 @@ describe("campaign Leads card search", () => {
   });
 
   it.each([
+    // Runs of spaces collapse to one, so "  ADA   LOVELACE " finds "Ada Lovelace".
     ["name", "  ADA   LOVELACE ", "Ada Lovelace", "Bob Builder"],
     ["title", "foreman", "Bob Builder", "Ada Lovelace"],
     ["company", "analytical", "Ada Lovelace", "Bob Builder"],
@@ -126,7 +127,7 @@ describe("campaign Leads card search", () => {
     await screen.findByText("Ada Lovelace");
 
     await user.type(box(), "acme"); // matches Bob only (company "Acme Works")
-    await user.selectOptions(screen.getByLabelText("Filter leads by sequence status"), "ready");
+    await user.selectOptions(screen.getByLabelText("Filter leads by email sequence status"), "ready");
 
     expect(screen.queryByText("Bob Builder")).not.toBeInTheDocument();
     expect(screen.getByText("No leads match your search")).toBeInTheDocument();

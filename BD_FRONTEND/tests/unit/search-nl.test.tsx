@@ -7,7 +7,7 @@
  * shows a plain message while normal search keeps working. The generated client is faked, so no
  * request is sent; the sentences and leads are synthetic.
  */
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -144,13 +144,34 @@ describe("nl-search helpers", () => {
 });
 
 describe("NlSearchBox", () => {
-  it("keeps Interpret disabled until there is a sentence", async () => {
+  it("has no Interpret button and shows the example sentence as a placeholder", () => {
     render(<NlSearchBox onInterpreted={vi.fn()} />);
-    const button = screen.getByRole("button", { name: "Interpret" });
 
-    expect(button).toBeDisabled();
-    await userEvent.type(screen.getByLabelText(/Describe who you are looking for/), SENTENCE);
-    expect(button).toBeEnabled();
+    expect(screen.queryByRole("button", { name: /Interpret/ })).not.toBeInTheDocument();
+    expect(screen.getByPlaceholderText("CFOs at pharma companies in Karnataka")).toBeInTheDocument();
+    expect(screen.getByText("Press Enter to interpret.")).toHaveClass("visually-hidden");
+  });
+
+  it("Enter on an empty or whitespace-only box does nothing", async () => {
+    const onInterpreted = vi.fn();
+    render(<NlSearchBox onInterpreted={onInterpreted} />);
+    const box = screen.getByLabelText(/Describe who you are looking for/);
+
+    await userEvent.type(box, "{Enter}");
+    await userEvent.type(box, "   {Enter}");
+
+    expect(interpretMock).not.toHaveBeenCalled();
+    expect(onInterpreted).not.toHaveBeenCalled();
+  });
+
+  it("Enter while an IME composition is in progress does not interpret", () => {
+    render(<NlSearchBox onInterpreted={vi.fn()} />);
+    const box = screen.getByLabelText(/Describe who you are looking for/);
+    fireEvent.change(box, { target: { value: SENTENCE } });
+
+    fireEvent.keyDown(box, { key: "Enter", isComposing: true });
+
+    expect(interpretMock).not.toHaveBeenCalled();
   });
 
   it("hands over interpreted filters without listing unmatched words", async () => {
@@ -160,8 +181,7 @@ describe("NlSearchBox", () => {
     const onInterpreted = vi.fn();
     render(<NlSearchBox onInterpreted={onInterpreted} />);
 
-    await userEvent.type(screen.getByLabelText(/Describe who you are looking for/), SENTENCE);
-    await userEvent.click(screen.getByRole("button", { name: "Interpret" }));
+    await userEvent.type(screen.getByLabelText(/Describe who you are looking for/), SENTENCE + "{Enter}");
 
     await waitFor(() =>
       expect(onInterpreted).toHaveBeenCalledWith({ titles: ["CFO"], industries: ["Pharma"] }),
@@ -176,8 +196,7 @@ describe("NlSearchBox", () => {
     const onInterpreted = vi.fn();
     render(<NlSearchBox onInterpreted={onInterpreted} />);
 
-    await userEvent.type(screen.getByLabelText(/Describe who you are looking for/), SENTENCE);
-    await userEvent.click(screen.getByRole("button", { name: "Interpret" }));
+    await userEvent.type(screen.getByLabelText(/Describe who you are looking for/), SENTENCE + "{Enter}");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/unavailable/);
     expect(onInterpreted).not.toHaveBeenCalled();
@@ -189,8 +208,7 @@ describe("NlSearchBox", () => {
     );
     render(<NlSearchBox onInterpreted={vi.fn()} />);
 
-    await userEvent.type(screen.getByLabelText(/Describe who you are looking for/), SENTENCE);
-    await userEvent.click(screen.getByRole("button", { name: "Interpret" }));
+    await userEvent.type(screen.getByLabelText(/Describe who you are looking for/), SENTENCE + "{Enter}");
 
     expect(await screen.findByText(/<img src=x onerror=alert\(1\)>/)).toBeInTheDocument();
     expect(document.querySelector("img")).toBeNull();
@@ -204,8 +222,7 @@ describe("NL box on the Leads screen", () => {
     await waitFor(() => expect(searchMock).toHaveBeenCalled());
     const callsBefore = searchMock.mock.calls.length;
 
-    await userEvent.type(screen.getByLabelText(/Describe who you are looking for/), SENTENCE);
-    await userEvent.click(screen.getByRole("button", { name: "Interpret" }));
+    await userEvent.type(screen.getByLabelText(/Describe who you are looking for/), SENTENCE + "{Enter}");
     await screen.findByText(/Filters applied/);
 
     await waitFor(() =>
@@ -223,8 +240,7 @@ describe("NL box on the Leads screen", () => {
     render(<SearchScreen />);
     await waitFor(() => expect(searchMock).toHaveBeenCalled());
 
-    await userEvent.type(screen.getByLabelText(/Describe who you are looking for/), SENTENCE);
-    await userEvent.click(screen.getByRole("button", { name: "Interpret" }));
+    await userEvent.type(screen.getByLabelText(/Describe who you are looking for/), SENTENCE + "{Enter}");
     expect(await screen.findByRole("alert")).toHaveTextContent(/unavailable/);
 
     const callsBefore = searchMock.mock.calls.length;

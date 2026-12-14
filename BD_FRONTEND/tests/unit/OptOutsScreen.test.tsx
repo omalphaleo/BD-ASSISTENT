@@ -108,7 +108,7 @@ describe("list and filters", () => {
     mocks.list.mockResolvedValue(page([removed]));
     render(<OptOutsScreen />);
 
-    expect(await screen.findByText("Removed 2026-11-27: agreed by phone")).toBeInTheDocument();
+    expect(await screen.findByText("Removed 27 Nov 2026: agreed by phone")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull();
   });
 

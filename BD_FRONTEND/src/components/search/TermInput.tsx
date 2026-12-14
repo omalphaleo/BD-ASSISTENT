@@ -5,32 +5,39 @@
  *
  * Needed for the free-text filters (job title, company name), which the server matches by
  * "contains" and which have no list of values to tick. Added terms appear as removable chips.
- * Folds like the other filter sections (T-195); inside, the box, Add button and chips are unchanged.
- * Holds no rule; the parent decides what to do with the list.
+ * Folds like the other filter sections (T-195). T-258: there is no Add button; Enter in the box adds
+ * the term (the same add() the button used), clears the box and keeps focus there. Holds no rule;
+ * the parent decides what to do with the list.
  */
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import FoldSection from "@/components/search/FoldSection";
 import styles from "@/components/search/search.module.css";
 
-/** Renders the box with an Add button and the terms added so far. */
+/** Renders the box (Enter adds a term) and the terms added so far. */
 export default function TermInput({
   label,
+  placeholder,
   terms,
   onAdd,
   onRemove,
 }: Readonly<{
   label: string;
+  /** Example value shown greyed inside the empty box (never mentions Enter). */
+  placeholder: string;
   terms: readonly string[];
   onAdd: (term: string) => void;
   onRemove: (term: string) => void;
 }>) {
   const [text, setText] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+  const hintId = useId();
 
   function add() {
     if (text.trim() === "") return;
     onAdd(text);
     setText("");
+    inputRef.current?.focus(); // ready for the next term
   }
 
   return (
@@ -39,22 +46,29 @@ export default function TermInput({
         <span>{label}</span>
         <span className={styles.termRow}>
           <input
+            ref={inputRef}
             type="text"
             className={styles.input}
+            placeholder={placeholder}
+            aria-describedby={hintId}
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault(); // Enter adds the term; it must not submit the surrounding form
-                add();
+              if (e.key === "Escape") {
+                setText(""); // Esc clears the focused field (T-260)
+                return;
               }
+              if (e.key !== "Enter") return;
+              e.preventDefault(); // Enter adds the term; it must not submit the surrounding form
+              if (e.nativeEvent.isComposing) return; // Enter confirming an IME candidate is not "add"
+              add();
             }}
           />
-          <button type="button" className={styles.secondary} onClick={add}>
-            Add {label.toLowerCase()}
-          </button>
         </span>
       </label>
+      <span id={hintId} className="visually-hidden">
+        Press Enter to add.
+      </span>
       {terms.length > 0 && (
         <div className={styles.chipRow}>
           {terms.map((term) => (

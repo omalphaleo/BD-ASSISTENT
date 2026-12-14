@@ -10,6 +10,9 @@ import type { Badge, EligibilityReason, SearchRow, SortField } from "@/lib/api/t
 /** Results per page (T-207). Must stay at or below the API's `MAX_PAGE_SIZE` (200). */
 export const PAGE_SIZE = 100;
 
+/** Page sizes offered by the pager's "Per page" dropdown (T-260); the largest is the API maximum. */
+export const PAGE_SIZE_OPTIONS: readonly number[] = [25, 50, 100, 200];
+
 /** Shown where a value is missing. */
 export const EMPTY_CELL = "—";
 
@@ -31,6 +34,10 @@ export const REASON_LABELS: Record<EligibilityReason, string> = {
   cooling_off: "Cooling off",
   contact_limit: "Contact limit reached",
 };
+
+/** One sentence on why a lead is cooling off (tooltip of the badge and legend wording). */
+export const COOLING_EXPLANATION = (until?: string): string =>
+  `Contacted recently, so no new email is planned${until && until !== EMPTY_CELL ? ` until ${until}` : " for now"}.`;
 
 /** Reasons the status badges do not already show, so the Status cell can add them as text. */
 export const REASONS_WITHOUT_BADGE: readonly EligibilityReason[] = [
@@ -100,8 +107,8 @@ export function nextSort(
 }
 
 /** Number of pages for `total` results (at least 1, so "page 1 of 1" shows when empty). */
-export function pageCount(total: number): number {
-  return Math.max(1, Math.ceil(total / PAGE_SIZE));
+export function pageCount(total: number, pageSize: number = PAGE_SIZE): number {
+  return Math.max(1, Math.ceil(total / pageSize));
 }
 
 const MESSAGE_UNREACHABLE = "The server could not be reached. Check your connection and try again.";
@@ -115,4 +122,26 @@ export function describeSearchFailure(status: number | undefined): string {
   if (status === 403) return MESSAGE_FORBIDDEN;
   if (status === 422) return MESSAGE_INVALID;
   return MESSAGE_GENERIC;
+}
+
+/**
+ * What the green and amber row tints mean, for the info icon beside the lead count.
+ *
+ * Only the colours present in `rows` are explained (colour is never the only signal), and null
+ * means no row is tinted so there is nothing to explain.
+ */
+export function rowColourLegend(
+  rows: readonly { in_cooling_period?: boolean; active_campaign_name?: string | null }[],
+): string | null {
+  const hasRunning = rows.some((row) => !row.in_cooling_period && row.active_campaign_name);
+  const hasCooling = rows.some((row) => row.in_cooling_period);
+  if (!hasRunning && !hasCooling) return null;
+  return [
+    hasRunning ? "Green rows are in a running campaign." : "",
+    hasCooling
+      ? "Amber rows are cooling off after a recent contact: no new email is planned until the cooling period ends."
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 }

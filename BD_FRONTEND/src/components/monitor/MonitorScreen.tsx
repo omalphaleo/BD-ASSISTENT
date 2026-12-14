@@ -23,6 +23,7 @@ import Toast from "@/components/monitor/Toast";
 import type { PauseReviewResponse } from "@/lib/monitor/api";
 import { approvedChanges, unapprovedChanges } from "@/lib/monitor/monitor";
 import { useMonitor } from "@/lib/monitor/use-monitor";
+import Skeleton from "@/components/ui/Skeleton";
 
 export default function MonitorScreen({
   campaignId,
@@ -102,7 +103,7 @@ export default function MonitorScreen({
     setQueueScroll((n) => n + 1);
   }
 
-  if (state.loading) return <p aria-live="polite">Loading…</p>;
+  if (state.loading) return <Skeleton label="Loading…" lines={6} />;
   if (!state.monitor) {
     return (
       <p className="notice notice-error" role="alert">
@@ -213,6 +214,7 @@ export default function MonitorScreen({
           serverNowMs={state.serverNowMs}
           reviewTabs={[
             {
+              id: "review-pending",
               // An admin's own edits need no approval request, so the tab reads differently.
               label: state.review?.admin_flow
                 ? "Admin Changes"
@@ -225,6 +227,7 @@ export default function MonitorScreen({
             ...(approvedChanges(state.review).length > 0
               ? [
                   {
+                    id: "review-approved",
                     label: "Approved Changes",
                     count: approvedChanges(state.review).length,
                     active: reviewTab === "approved",

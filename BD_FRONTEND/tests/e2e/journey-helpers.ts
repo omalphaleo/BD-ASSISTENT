@@ -98,7 +98,7 @@ export async function createCampaignFromLeads(
   await page.goto("/leads");
   await expect(page.getByRole("heading", { name: "Leads", level: 1 })).toBeVisible();
   await page.getByRole("textbox", { name: /^Job title/ }).fill(leads.title);
-  await page.getByRole("button", { name: "Add job title" }).click();
+  await page.getByRole("textbox", { name: /^Job title/ }).press("Enter"); // T-258: no Add button
   await page.getByRole("button", { name: "Apply filters" }).click();
   await expect(page.getByRole("link", { name: leads.fullNames[0] })).toBeVisible();
   await page.getByLabel("Select all leads on this page").check();
@@ -127,7 +127,7 @@ export async function waitForDrafts(page: Page, campaignId: string): Promise<voi
 /**
  * Requests approval for every lead of the campaign from its Leads table, as the rep (T-224).
  *
- * Approval is per lead: the rep opens the campaign page and presses "Request Approval" on each
+ * Approval is per lead: the rep opens the campaign page and presses "Request approval" on each
  * Ready lead row (the button then stays disabled until the admin decides). The admin approves each
  * lead on its review page (not driven here). A sequence stuck in "Needs attention" fails the step
  * with a clear message instead of hanging.
@@ -136,11 +136,11 @@ export async function requestCampaignApproval(page: Page, campaignId: string): P
   await page.goto(`/review?campaign=${campaignId}`);
   await expect(page.getByRole("region", { name: "Needs attention" })).toHaveCount(0);
   await page.goto(`/campaigns/${campaignId}`);
-  const buttons = page.getByRole("button", { name: "Request Approval" });
+  const buttons = page.getByRole("button", { name: "Request approval" });
   await expect(buttons).toHaveCount(LEAD_COUNT);
   // Each click disables that row's button and reloads, so the next enabled one is always first.
   for (let sent = 0; sent < LEAD_COUNT; sent += 1) {
-    await page.getByRole("button", { name: "Request Approval", disabled: false }).first().click();
+    await page.getByRole("button", { name: "Request approval", disabled: false }).first().click();
     await expect(page.getByText("Approval requested.")).toBeVisible();
   }
 }

@@ -30,6 +30,10 @@ export type Tile = Readonly<{
   href?: string;
   /** True for figures that ask for action (shown with a warning accent when above zero). */
   attention?: boolean;
+  /** Warning text shown with the card (only when the count is above zero), never colour alone. */
+  badge?: string;
+  /** True when the badge also carries a warning icon (failures and overdue work). */
+  badgeIcon?: boolean;
 }>;
 
 /** The label of a reply category, or the raw value if this build does not know it. */
@@ -44,49 +48,56 @@ export function buildTiles(data: DashboardResponse): Tile[] {
       key: "sent_today",
       label: "Sent today",
       value: data.sent_today,
-      hint: "Emails sent since local midnight.",
+      hint: "Since midnight",
       href: "/outbox?status=sent",
     },
     {
       key: "sent_last_7_days",
-      label: "Sent in the last 7 days",
+      label: "Sent in last 7 days",
       value: data.sent_last_7_days,
-      hint: "Today and the six days before it.",
+      hint: "Including today",
       href: "/outbox?status=sent",
     },
     {
       key: "leads_awaiting_review",
       label: "Leads to review",
       value: data.leads_awaiting_review,
-      hint: `${data.leads_needing_attention} of them need attention and must be opened one by one.`,
+      hint: `${data.leads_needing_attention} ${data.leads_needing_attention === 1 ? "needs" : "need"} individual review`,
       href: "/review",
       attention: data.leads_awaiting_review > 0,
+      badge: data.leads_awaiting_review > 0 ? "Needs review" : undefined,
     },
     {
       key: "failed_sends",
       label: "Failed sends",
       value: data.failed_sends,
-      hint: "Emails that used up their retries.",
+      hint: "No retries left",
       href: "/outbox?status=failed",
       attention: data.failed_sends > 0,
+      badge: data.failed_sends > 0 ? "Needs attention" : undefined,
+      badgeIcon: data.failed_sends > 0,
     },
     {
       key: "follow_ups_past_due",
-      label: "Follow-ups past their due day",
+      label: "Overdue follow-ups",
       value: data.follow_ups_past_due,
-      hint: "Follow-ups still waiting after their planned day.",
+      hint: "Past their planned date",
       href: "/outbox",
       attention: data.follow_ups_past_due > 0,
+      badge: data.follow_ups_past_due > 0 ? "Overdue" : undefined,
+      badgeIcon: data.follow_ups_past_due > 0,
     },
   ];
 }
 
-/** The heading of the page for the scope the server applied. */
-export function dashboardTitle(scope: DashboardResponse["scope"]): string {
-  return scope === "team" ? "Team activity" : "Your activity";
+/** The one-line subtitle of the page for the scope the server applied. */
+export function dashboardSubtitle(scope: DashboardResponse["scope"]): string {
+  return scope === "team"
+    ? "Team activity across all campaigns"
+    : "Your activity across your campaigns";
 }
 
-/** Total replies across categories (the page shows a note while this is zero). */
+/** Total replies across categories (the page shows an empty state instead of the table while this is zero). */
 export function totalReplies(data: DashboardResponse): number {
   return data.replies.reduce((sum, item) => sum + item.count, 0);
 }

@@ -236,7 +236,7 @@ function LimitsEditor({
         </label>
         <RuleError id="window-start-error" message={rules.errors.windowStart} />
         <p className="field-hint" id="window-start-hint">
-          Use 24-hour format, for example 09:00. Applied in the contact&apos;s local time.
+          Use 24-hour format, for example 09:00. Applied in the lead&apos;s local time.
         </p>
       </div>
       <div className="field-with-hint">
@@ -258,7 +258,7 @@ function LimitsEditor({
       </div>
       <div className="field-with-hint">
         <label className="field">
-          <span>Sequence Follow-Up Schedule (Days)</span>
+          <span>Email sequence follow-up schedule (days)</span>
           <input
             type="text"
             placeholder="0,3,7"
@@ -276,7 +276,7 @@ function LimitsEditor({
         </p>
       </div>
       <p className="field-hint">
-        Contacts who opted out are never emailed, whatever is set on this page.
+        Leads who opted out are never emailed, whatever is set on this page.
       </p>
 
       {warnings.length > 0 && (

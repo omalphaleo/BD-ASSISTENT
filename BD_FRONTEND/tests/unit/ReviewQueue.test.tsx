@@ -1,10 +1,12 @@
 /**
- * Component tests for the review queue (task M4-B5).
+ * Component tests for the review list (tasks M4-B5, T-211).
  *
- * Needed so the grouping by campaign, the status pills, the links to each sequence and to the
- * campaign page (available in collapsed and expanded cards, where approval is requested per lead,
- * T-224), and the absence of any bulk approval cannot regress unnoticed. The generated client,
- * signed-in user and navigation are faked, so no request is sent; every row is synthetic.
+ * Needed so the campaign panels (status badges that add up, Open campaign in the header and
+ * reachable in collapsed and expanded panels without toggling them, one table with a group row
+ * per status), the action-first order, the status tabs with counts, the search, the checks
+ * wording, the remembered view and the loading, empty, no-match and error states cannot regress
+ * unnoticed. The generated client, the signed-in user and navigation are faked, so no request is
+ * sent; every row is synthetic.
  */
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -15,12 +17,18 @@ import ReviewQueue from "@/components/review/ReviewQueue";
 
 const mocks = vi.hoisted(() => ({
   list: vi.fn(),
+  role: { current: "rep" },
 }));
 
+// The signed-in role decides which statuses count as "waiting for me" (display order only).
+vi.mock("@/lib/auth-context", () => ({
+  useCurrentUser: () => ({ role: mocks.role.current }),
+}));
 vi.mock("@/lib/review/api", () => ({
   listSequencesSequencesGet: mocks.list,
 }));
 
+// next/link needs the Next.js router at runtime; a plain anchor is enough to check the targets.
 // Keep link clicks in the rendered test DOM while preserving bubbling to detect accidental toggles.
 vi.mock("next/link", () => ({
   default: ({ href, onClick, ...props }: ComponentProps<"a">) => (
@@ -58,178 +66,255 @@ function row(id: string, name: string, overrides: Record<string, unknown> = {}) 
 const ROWS = [
   row("s1", "Ada Clean"),
   row("s2", "Bob Warned", { warning_count: 2 }),
-  row("s3", "Cy Failed", { status: "needs_attention", failure_count: 1 }),
+  row("s3", "Cy Failed", { status: "needs_attention", failure_count: 1, warning_count: 1, ignored_count: 1 }),
   row("s4", "Di Done", { status: "approved" }),
+  row("s5", "Ed Writing", { status: "generating" }),
+];
+
+/** A campaign whose only sequences wait for approval: the old header showed 0 for every count. */
+const WAITING_ONLY = [
+  row("w1", "Wes Waiting", { campaign_id: "c2", campaign_name: "Beta push", status: "waiting_for_approval" }),
+  row("w2", "Wil Waiting", { campaign_id: "c2", campaign_name: "Beta push", status: "waiting_for_approval" }),
 ];
 
 describe("ReviewQueue", () => {
   beforeEach(() => {
-    Object.values(mocks).forEach((mock) => "mockReset" in mock && mock.mockReset());
+    mocks.list.mockReset();
+    mocks.role.current = "rep";
+    window.sessionStorage.clear();
     mocks.list.mockResolvedValue({ data: { items: ROWS, total: ROWS.length } });
   });
 
-  it("groups sequences by status and links each to its page", async () => {
+  it("shows the title with the number of sequences and a tab with a count for every status", async () => {
     render(<ReviewQueue />);
 
-    expect(await screen.findByRole("heading", { name: "Ready (2)" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Needs attention (1)" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Approved (1)" })).toBeInTheDocument();
-    const ready = screen.getByRole("region", { name: "Ready" });
-    expect(within(ready).getAllByRole("link", { name: "Open" })[0]).toHaveAttribute("href", "/review/s1");
-    expect(screen.getByText("2 warnings")).toBeInTheDocument();
-    expect(screen.getByText("1 failed")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Review", level: 1 })).toBeInTheDocument();
+    expect(screen.getByText(/5 email sequences/)).toBeInTheDocument();
+    const tabs = within(screen.getByRole("navigation", { name: "Sequence status" }));
+    for (const [name, count] of [
+      ["All", "5"],
+      ["Ready", "2"],
+      ["Needs attention", "1"],
+      ["Waiting for approval", "0"],
+      ["Generating", "1"],
+      ["Approved", "1"],
+      ["Cancelled", "0"],
+    ]) {
+      expect(tabs.getByRole("button", { name: `${name}${count}` })).toBeInTheDocument();
+    }
   });
 
-  it("uses the same page shell as /campaigns: ui-page, a card header, card campaigns (T-276)", async () => {
-    // Same container, header card and table classes as the Campaigns page, so switching feels seamless.
-    const { container } = render(<ReviewQueue />);
-    await screen.findByRole("heading", { name: "Ready (2)" });
+  it("one table per campaign with a group row per status, clickable rows and a Review action", async () => {
+    render(<ReviewQueue />);
+    const table = await screen.findByRole("table", { name: "Q1 push: email sequences" });
 
-    const page = container.querySelector(".ui-page.review-queue-page");
-    expect(page).toBeInTheDocument();
-    expect(page).not.toHaveClass("fit-page"); // scrolls in the shared centred area, no own scroller
-    const header = page?.querySelector("header.card.ui-page-header");
-    expect(header?.querySelector("h1.ui-page-title")).toHaveTextContent("Review");
-    expect(header?.querySelector("p.ui-page-subtitle")).toHaveTextContent("4 sequences");
-    expect(page?.querySelector("section.card.review-campaign")).toBeInTheDocument();
-    expect(page?.querySelectorAll("table.data-table.ui-data-table")).toHaveLength(3);
+    for (const group of ["Ready (2)", "Needs attention (1)", "Generating (1)", "Approved (1)"]) {
+      expect(within(table).getByRole("rowheader", { name: group })).toBeInTheDocument();
+    }
+    expect(within(table).getByRole("link", { name: "Ada Clean" })).toHaveAttribute("href", "/review/s1");
+    expect(within(table).getByRole("link", { name: "Review Ada Clean" })).toHaveAttribute("href", "/review/s1");
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Approve( all)?$|Select all/ })).not.toBeInTheDocument();
   });
 
-  it("colours the count pills like the Campaigns badges, and greys a zero count (T-276)", async () => {
+  it("the header has one badge per status with sequences, adding up to the panel, plus Open campaign", async () => {
     render(<ReviewQueue />);
     const toggle = await screen.findByRole("button", { name: /Q1 push/ });
 
-    // ROWS: 2 Ready, 1 Needs attention, 1 Approved, 0 Cancelled.
-    expect(within(toggle).getByText("2 Ready")).toHaveClass("badge-warn");
-    expect(within(toggle).getByText("1 Approved")).toHaveClass("badge-ok");
-    expect(within(toggle).getByText("1 Needs attention")).toHaveClass("badge-danger");
-    const zero = within(toggle).getByText("0 Cancelled");
-    expect(zero).toHaveClass("badge");
-    expect(zero).not.toHaveClass("badge-danger");
+    expect(within(toggle).getByText("2 Ready")).toBeInTheDocument();
+    expect(within(toggle).getByText("1 Needs attention")).toBeInTheDocument();
+    expect(within(toggle).getByText("1 Generating")).toBeInTheDocument();
+    expect(within(toggle).getByText("1 Approved")).toBeInTheDocument();
+    // No badge for an empty status, so a zero never appears.
+    expect(within(toggle).queryByText(/^0 /)).not.toBeInTheDocument();
+    expect(toggle.textContent).not.toContain("Cancelled");
+    // The link sits beside the toggle, not inside the button.
+    expect(within(toggle).queryByRole("link")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open campaign" })).toHaveAttribute("href", "/campaigns/c1");
   });
 
-  describe("campaign accordions (T-275)", () => {
-    const TWO_CAMPAIGNS = [
-      row("a1", "Ada Clean", { campaign_id: "c2", campaign_name: "Beta push" }),
-      row("a2", "Al Approved", { campaign_id: "c2", campaign_name: "Beta push", status: "approved" }),
-      row("a3", "Amy Cancelled", { campaign_id: "c2", campaign_name: "Beta push", status: "rejected" }),
-      row("z1", "Zed Done", { campaign_id: "c1", campaign_name: "Alpha push", status: "approved" }),
-      row("z2", "Zoe Clean", { campaign_id: "c3", campaign_name: "Gamma push" }),
-    ];
+  it("a campaign whose sequences are all waiting for approval shows that count, not zeros", async () => {
+    mocks.list.mockResolvedValue({ data: { items: WAITING_ONLY, total: 2 } });
+    render(<ReviewQueue />);
 
-    beforeEach(() => {
-      mocks.list.mockResolvedValue({ data: { items: TWO_CAMPAIGNS, total: TWO_CAMPAIGNS.length } });
-    });
-
-    it("lists one collapsible card per campaign, those with Ready sequences first and open", async () => {
-      render(<ReviewQueue />);
-      await screen.findByRole("button", { name: /Beta push/ });
-
-      const buttons = screen.getAllByRole("button", { name: /push/ }).filter((b) => b.hasAttribute("aria-expanded"));
-      // Beta and Gamma have Ready rows (sorted by name), Alpha has none so it comes last.
-      expect(buttons.map((b) => b.textContent)).toEqual([
-        expect.stringContaining("Beta push"),
-        expect.stringContaining("Gamma push"),
-        expect.stringContaining("Alpha push"),
-      ]);
-      expect(buttons[0]).toHaveAttribute("aria-expanded", "true");
-      expect(buttons[1]).toHaveAttribute("aria-expanded", "true");
-      expect(buttons[2]).toHaveAttribute("aria-expanded", "false");
-      // The pills count Ready, Approved and Cancelled, even when a count is 0.
-      expect(buttons[0]).toHaveTextContent("1 Ready");
-      expect(buttons[0]).toHaveTextContent("1 Approved");
-      expect(buttons[0]).toHaveTextContent("1 Cancelled");
-      expect(buttons[2]).toHaveTextContent("0 Ready");
-      expect(screen.queryByText("Zed Done")).not.toBeInTheDocument();
-    });
-
-    it("opens and closes a campaign when its header is pressed", async () => {
-      const user = userEvent.setup();
-      render(<ReviewQueue />);
-      const alpha = await screen.findByRole("button", { name: /Alpha push/ });
-
-      await user.click(alpha);
-      expect(await screen.findByText("Zed Done")).toBeInTheDocument();
-      await user.click(alpha);
-      expect(screen.queryByText("Zed Done")).not.toBeInTheDocument();
-    });
-
-    it("keeps the separate chevron control working", async () => {
-      const user = userEvent.setup();
-      render(<ReviewQueue />);
-      const alpha = await screen.findByRole("region", { name: "Campaign Alpha push" });
-      const toggle = within(alpha).getByRole("button", { name: /Alpha push/ });
-      const chevron = within(alpha).getByRole("button", { name: "Expand campaign" });
-
-      await user.click(chevron);
-      expect(toggle).toHaveAttribute("aria-expanded", "true");
-      expect(within(alpha).getByRole("button", { name: "Collapse campaign" })).toBeInTheDocument();
-
-      await user.click(chevron);
-      expect(toggle).toHaveAttribute("aria-expanded", "false");
-    });
-
-    it("shows Ready, Approved and Cancelled sub-sections whose columns line up", async () => {
-      const { container } = render(<ReviewQueue />);
-      const beta = await screen.findByRole("region", { name: "Campaign Beta push" });
-
-      expect(within(beta).getByRole("heading", { name: "Ready (1)" })).toBeInTheDocument();
-      expect(within(beta).getByRole("heading", { name: "Approved (1)" })).toBeInTheDocument();
-      expect(within(beta).getByRole("heading", { name: "Cancelled (1)" })).toBeInTheDocument();
-      // Every table has the same fixed column set (Lead, Company, Checks, Open).
-      const tables = beta.querySelectorAll("table.review-table");
-      expect(tables).toHaveLength(3);
-      const columns = [...tables].map((t) => [...t.querySelectorAll("col")].map((c) => c.className));
-      expect(columns[0]).toHaveLength(4);
-      expect(columns[1]).toEqual(columns[0]);
-      expect(columns[2]).toEqual(columns[0]);
-      expect(container.querySelectorAll("table.review-table thead th")).toHaveLength(4 * 4);
-    });
-
-    it("keeps the campaign link available in collapsed and expanded cards without toggling", async () => {
-      const user = userEvent.setup();
-      render(<ReviewQueue />);
-      const beta = await screen.findByRole("region", { name: "Campaign Beta push" });
-      const alpha = screen.getByRole("region", { name: "Campaign Alpha push" });
-      const alphaToggle = within(alpha).getByRole("button", { name: /Alpha push/ });
-      const alphaLink = within(alpha).getByRole("link", { name: "Open campaign" });
-
-      expect(within(beta).getByRole("link", { name: "Open campaign" })).toHaveAttribute(
-        "href",
-        "/campaigns/c2",
-      );
-      expect(alphaLink).toHaveAttribute("href", "/campaigns/c1");
-      expect(alphaToggle).toHaveAttribute("aria-expanded", "false");
-
-      await user.click(alphaLink);
-      expect(alphaToggle).toHaveAttribute("aria-expanded", "false");
-    });
+    const toggle = await screen.findByRole("button", { name: /Beta push/ });
+    expect(within(toggle).getByText("2 Waiting for approval")).toBeInTheDocument();
+    expect(toggle.textContent).not.toMatch(/\b0 /);
   });
 
-  it("asks for one campaign's sequences when a campaign id is given", async () => {
+  it("keeps Open campaign available in a collapsed and an expanded panel without toggling it", async () => {
+    const user = userEvent.setup();
+    render(<ReviewQueue />);
+    const toggle = await screen.findByRole("button", { name: /Q1 push/ });
+    const link = screen.getByRole("link", { name: "Open campaign" });
+
+    // Expanded (or collapsed) as rendered: clicking the link must not change the panel state.
+    const before = toggle.getAttribute("aria-expanded");
+    await user.click(link);
+    expect(toggle).toHaveAttribute("aria-expanded", before ?? "");
+
+    // Flip the panel, then check the link is still there and still does not toggle it.
+    await user.click(toggle);
+    const flipped = toggle.getAttribute("aria-expanded");
+    expect(flipped).not.toBe(before);
+    expect(screen.getByRole("link", { name: "Open campaign" })).toHaveAttribute("href", "/campaigns/c1");
+    await user.click(screen.getByRole("link", { name: "Open campaign" }));
+    expect(toggle).toHaveAttribute("aria-expanded", flipped ?? "");
+  });
+
+  it("shows 'All checks passed' or the number of issues with the split", async () => {
+    render(<ReviewQueue />);
+    await screen.findByRole("table");
+
+    expect(screen.getAllByText(/All checks passed/)).toHaveLength(2); // s1 and the approved s4
+    // Bob has two warnings and Cy one failure plus one warning: two issues each.
+    expect(screen.getAllByText(/2 issues/)).toHaveLength(2);
+    expect(screen.getByText("2 warnings")).toBeInTheDocument();
+    expect(screen.getByText("1 failed · 1 warning · 1 ignored")).toBeInTheDocument();
+    expect(screen.getByText("Not checked yet")).toBeInTheDocument(); // still generating: never a pass
+  });
+
+  it("puts campaigns waiting for a rep first (Ready or Needs attention), the rest by name", async () => {
+    mocks.list.mockResolvedValue({
+      data: {
+        items: [
+          row("a1", "Zed", { campaign_id: "c9", campaign_name: "Alpha push", status: "approved" }),
+          ...WAITING_ONLY,
+          row("r1", "Rae Ready", { campaign_id: "c5", campaign_name: "Zulu push" }),
+        ],
+        total: 4,
+      },
+    });
+    render(<ReviewQueue />);
+    await screen.findByRole("button", { name: /Zulu push/ });
+
+    const names = screen.getAllByRole("button", { expanded: undefined }).map((b) => b.textContent ?? "");
+    const order = ["Zulu push", "Alpha push", "Beta push"].map((n) => names.findIndex((t) => t.includes(n)));
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+
+  it("puts campaigns waiting for approval first for an admin", async () => {
+    mocks.role.current = "admin";
+    mocks.list.mockResolvedValue({
+      data: {
+        items: [
+          row("a1", "Zed", { campaign_id: "c9", campaign_name: "Alpha push", status: "approved" }),
+          ...WAITING_ONLY,
+        ],
+        total: 3,
+      },
+    });
+    render(<ReviewQueue />);
+    await screen.findByRole("button", { name: /Beta push/ });
+
+    const toggles = screen.getAllByRole("button").filter((b) => b.hasAttribute("aria-expanded"));
+    expect(toggles[0]).toHaveTextContent("Beta push");
+    expect(toggles[0]).toHaveAttribute("aria-expanded", "true");
+    expect(toggles[1]).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("a status tab keeps only that status, and the badges add up to the visible rows", async () => {
+    const user = userEvent.setup();
+    render(<ReviewQueue />);
+    await screen.findByRole("table");
+
+    await user.click(screen.getByRole("button", { name: "Ready2" }));
+
+    const toggle = screen.getByRole("button", { name: /Q1 push/ });
+    expect(within(toggle).getByText("2 Ready")).toBeInTheDocument();
+    expect(toggle.textContent).not.toContain("Approved");
+    expect(screen.queryByText("Di Done")).not.toBeInTheDocument();
+  });
+
+  it("searches by campaign, lead or company and updates the tab counts", async () => {
+    const user = userEvent.setup();
+    render(<ReviewQueue />);
+    await screen.findByRole("table");
+    const box = screen.getByLabelText("Search by campaign, lead or company");
+
+    await user.type(box, "cy fail");
+    expect(screen.getByRole("link", { name: "Cy Failed" })).toBeInTheDocument();
+    expect(screen.queryByText("Ada Clean")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "All1" })).toBeInTheDocument();
+
+    await user.clear(box);
+    await user.type(box, "ed writing corp");
+    expect(screen.getByRole("link", { name: "Ed Writing" })).toBeInTheDocument();
+    await user.clear(box);
+    await user.type(box, "q1 push");
+    expect(screen.getByRole("button", { name: "All5" })).toBeInTheDocument();
+  });
+
+  it("no match: says so and Clear filters restores the list", async () => {
+    const user = userEvent.setup();
+    render(<ReviewQueue />);
+    await screen.findByRole("table");
+
+    await user.type(screen.getByLabelText("Search by campaign, lead or company"), "nobody");
+    expect(await screen.findByText("No sequences match")).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+
+    expect(await screen.findByRole("table")).toBeInTheDocument();
+    expect(screen.getByLabelText("Search by campaign, lead or company")).toHaveValue("");
+  });
+
+  it("keeps the open panels, the tab and the search when the list is shown again", async () => {
+    const user = userEvent.setup();
+    const first = render(<ReviewQueue />);
+    await screen.findByRole("table");
+    await user.click(screen.getByRole("button", { name: /Q1 push/ })); // close the open panel
+    await user.type(screen.getByLabelText("Search by campaign, lead or company"), "ada");
+    await user.click(screen.getByRole("button", { name: "All1" }));
+    first.unmount(); // like opening a draft and pressing Back
+
+    render(<ReviewQueue />);
+    expect(await screen.findByLabelText("Search by campaign, lead or company")).toHaveValue("ada");
+    expect(screen.getByRole("button", { name: /Q1 push/ })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+
+  it("asks for one campaign's sequences when a campaign id is given, with its panel open", async () => {
     render(<ReviewQueue campaignId="c1" />);
-    await screen.findByRole("heading", { name: "Ready (2)" });
+    await screen.findByRole("table");
 
     expect(mocks.list).toHaveBeenCalledWith({ query: { campaign_id: "c1", limit: 200, offset: 0 } });
+    expect(screen.getByRole("link", { name: "Back to the campaign" })).toHaveAttribute("href", "/campaigns/c1");
   });
 
-  it("has no checkboxes and no approval buttons: the queue only lists and links", async () => {
+  it("shows a skeleton while loading", () => {
+    mocks.list.mockReturnValue(new Promise(() => {}));
     render(<ReviewQueue />);
-    await screen.findByRole("heading", { name: "Ready (2)" });
 
-    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^Approve|Select all/ })).not.toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: "Open" }).length).toBe(4);
+    expect(screen.getByRole("heading", { name: "Review", level: 1 })).toBeInTheDocument();
+    expect(screen.getByText("Loading…")).toBeInTheDocument();
   });
 
-  it("says so when there is nothing to review, and shows a failed load", async () => {
+  it("says so when there is nothing to review", async () => {
     mocks.list.mockResolvedValueOnce({ data: { items: [], total: 0 } });
-    const { unmount } = render(<ReviewQueue />);
-    expect(await screen.findByText(/Nothing to review yet/)).toBeInTheDocument();
-    unmount();
+    render(<ReviewQueue />);
 
+    expect(await screen.findByText("Nothing to review yet")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Go to campaigns" })).toHaveAttribute("href", "/campaigns");
+    expect(screen.queryByRole("navigation", { name: "Sequence status" })).not.toBeInTheDocument();
+  });
+
+  it("shows a failed load with Retry, and Retry loads again", async () => {
+    const user = userEvent.setup();
     mocks.list.mockResolvedValueOnce({ data: undefined, response: { status: 500 }, error: {} });
     render(<ReviewQueue />);
-    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong");
+
+    expect(await screen.findByText("Couldn't load the review list")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+
+    expect(await screen.findByRole("table")).toBeInTheDocument();
+  });
+
+  it("says when the list is cut at the server's limit", async () => {
+    mocks.list.mockResolvedValue({ data: { items: ROWS, total: 450 } });
+    render(<ReviewQueue />);
+
+    expect(await screen.findByText(/Showing the first 5 of 450 sequences/)).toBeInTheDocument();
   });
 });

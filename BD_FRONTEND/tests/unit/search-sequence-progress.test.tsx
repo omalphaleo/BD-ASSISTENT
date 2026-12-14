@@ -1,8 +1,8 @@
 /**
- * Tests for the sequence progress in the "Active Campaign" column of the Leads table (T-248).
+ * Tests for the sequence progress in the "Active campaign" column of the Leads table (T-248).
  *
  * Needed so the column keeps telling the truth: the campaign chip names the lead's progress
- * (Not started, First email sent, Follow-up 1 of 2 sent, Sequence complete, Sequence ended early),
+ * (Not started, First email sent, Follow-up 1 of 2 sent, Email sequence complete, Email sequence ended early),
  * the campaign end date moves into the tooltip, and the "Cooling period" chip shows only once the
  * sequence is over (never while it is still running). The table is rendered with synthetic rows;
  * the generated client is not involved.
@@ -60,7 +60,7 @@ function renderRow(overrides: Record<string, unknown>) {
 
 const COOLING = { in_cooling_period: true, cooling_until: "2027-01-20T10:00:00Z" };
 
-describe("Active Campaign column progress", () => {
+describe("Active campaign column progress", () => {
   it("shows Not started before anything is sent, with the end date as the tooltip", () => {
     renderRow({});
 
@@ -83,24 +83,24 @@ describe("Active Campaign column progress", () => {
     expect(screen.queryByText(/Cooling period/)).not.toBeInTheDocument();
   });
 
-  it("shows Sequence complete with the cooling chip once all three are sent", () => {
+  it("shows Email sequence complete with the cooling chip once all three are sent", () => {
     renderRow({ active_campaign_steps_sent: 3, active_campaign_sequence_finished: true, ...COOLING });
 
-    expect(screen.getByRole("link", { name: "Q1 push · Sequence complete" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Q1 push · Email sequence complete" })).toBeInTheDocument();
     expect(screen.getByText(/Cooling period · until/)).toBeInTheDocument();
   });
 
-  it("shows Sequence ended early when the rest was cancelled, with the cooling chip only if cooling", () => {
+  it("shows Email sequence ended early when the rest was cancelled, with the cooling chip only if cooling", () => {
     renderRow({ active_campaign_steps_sent: 1, active_campaign_sequence_finished: true, ...COOLING });
 
-    expect(screen.getByRole("link", { name: "Q1 push · Sequence ended early" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Q1 push · Email sequence ended early" })).toBeInTheDocument();
     expect(screen.getByText(/Cooling period · until/)).toBeInTheDocument();
   });
 
   it("ended early without a cooling period shows no cooling chip", () => {
     renderRow({ active_campaign_steps_sent: 1, active_campaign_sequence_finished: true });
 
-    expect(screen.getByRole("link", { name: "Q1 push · Sequence ended early" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Q1 push · Email sequence ended early" })).toBeInTheDocument();
     expect(screen.queryByText(/Cooling period/)).not.toBeInTheDocument();
   });
 

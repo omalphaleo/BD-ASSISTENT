@@ -45,8 +45,8 @@ const WARNING_LABELS: Record<string, string> = {
   target_not_met:
     "The target completion date cannot be met under the current limits.",
   one_week_target_unreachable:
-    "The sequence spans more than 7 calendar days after the first email, so a one-week " +
-    "campaign (D-029) cannot be reached.",
+    "The email sequence spans more than 7 calendar days after the first email, so a one-week " +
+    "campaign cannot be reached.",
 };
 
 /** Readable texts of the estimate assumption codes; they are always shown beside the dates. */
@@ -101,7 +101,7 @@ export function describeControlFailure(
     case "campaign_state":
       return "The campaign is not in a state that allows this. Reload the page to see its current state.";
     case "settings_override_blocked":
-      return "Waiting for Admin approval on custom campaign settings.";
+      return "Waiting for admin approval on custom campaign settings.";
     case "no_mailbox":
       return "The campaign has no active mailbox to send from. Ask an admin to set one up.";
     case "ambiguous_mailbox":

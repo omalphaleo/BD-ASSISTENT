@@ -48,7 +48,7 @@ describe("display", () => {
     const box = await screen.findByRole("checkbox", { name: /Qualified/ });
     await waitFor(() => expect(box).toBeChecked());
     expect(screen.getByRole("checkbox", { name: /Partner/ })).not.toBeChecked();
-    expect(screen.getByText(/since 2026-11-26/)).toBeInTheDocument();
+    expect(screen.getByText(/since 26 Nov 2026/)).toBeInTheDocument();
     expect(mocks.list).toHaveBeenCalledWith({ path: { person_id: "p1" } });
   });
 

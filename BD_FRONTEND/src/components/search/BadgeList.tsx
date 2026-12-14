@@ -1,47 +1,54 @@
 /**
- * The status badges and flags of one result row (task M3-A3).
+ * The status badges and flags of one result row (task M3-A3, shared Badge since T-207).
  *
  * Needed so each lead shows the five approved badges (cooling off, replied, possible duplicate,
- * unverified email, opted out; D-067, D-106) and its status flags in one consistent, colour-coded
- * way: red for opted out, amber for cautions, blue for cooling off, green for flags.
- * The server decides which apply; this only turns them into words and colours.
+ * unverified email, opted out; D-067, D-106) and its status flags in the shared status colours:
+ * danger for opted out, warning for cooling off, replied and possible duplicate (a person should
+ * look), neutral for an unverified email, success for the flags. The server decides which apply;
+ * this only turns them into words and colours. A lead with none shows nothing (no dash).
  */
-import styles from "@/components/search/search.module.css";
-import type { Badge, LeadStatusFlagType } from "@/lib/api/types.gen";
+import Badge, { type BadgeTone } from "@/components/ui/Badge";
+import type { Badge as LeadBadge, LeadStatusFlagType } from "@/lib/api/types.gen";
 import { FLAG_LABELS } from "@/lib/search/filters";
-import { BADGE_LABELS, BADGE_TITLES, EMPTY_CELL } from "@/lib/search/format";
+import { BADGE_LABELS, BADGE_TITLES, COOLING_EXPLANATION } from "@/lib/search/format";
 
-/** Extra colour class per badge (how serious it is for outreach); a neutral badge adds none. */
-const BADGE_TONE: Record<Badge, string> = {
-  opted_out: styles.badgeDanger,
-  replied: styles.badgeWarn,
-  possible_duplicate: styles.badgeWarn,
-  unverified_email: "",
-  cooling_off: styles.badgeInfo,
+/** Status colour family per badge (lib/status.ts tones). */
+const BADGE_TONE: Record<LeadBadge, BadgeTone> = {
+  opted_out: "danger",
+  replied: "warning",
+  possible_duplicate: "warning",
+  unverified_email: "neutral",
+  cooling_off: "warning",
 };
 
-/** Renders the flags and badges, or a dash when there are none. */
+/** Renders the flags and badges; renders nothing when there are none. */
 export default function BadgeList({
   badges,
   flags,
-}: Readonly<{ badges: readonly Badge[]; flags: readonly LeadStatusFlagType[] }>) {
-  if (badges.length === 0 && flags.length === 0) return <span className={styles.dim}>{EMPTY_CELL}</span>;
+  coolingUntil,
+}: Readonly<{
+  badges: readonly LeadBadge[];
+  flags: readonly LeadStatusFlagType[];
+  /** Formatted end of the cooling period, for the Cooling off explanation. */
+  coolingUntil?: string;
+}>) {
+  if (badges.length === 0 && flags.length === 0) return null;
   return (
-    <div className={styles.badges}>
+    <>
       {flags.map((flag) => (
-        <span className={`${styles.badge} ${styles.badgeOk}`} key={flag}>
+        <Badge tone="success" key={flag}>
           {FLAG_LABELS[flag]}
-        </span>
+        </Badge>
       ))}
       {badges.map((badge) => (
-        <span
-          className={`${styles.badge} ${BADGE_TONE[badge]}`}
+        <Badge
+          tone={BADGE_TONE[badge]}
           key={badge}
-          title={BADGE_TITLES[badge]}
+          title={badge === "cooling_off" ? COOLING_EXPLANATION(coolingUntil) : BADGE_TITLES[badge]}
         >
           {BADGE_LABELS[badge]}
-        </span>
+        </Badge>
       ))}
-    </div>
+    </>
   );
 }

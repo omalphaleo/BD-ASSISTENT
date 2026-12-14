@@ -12,6 +12,7 @@ import type {
   PauseReviewResponse,
   QueueFilter,
 } from "@/lib/monitor/api";
+import { toneBadgeClass } from "@/lib/status";
 
 /** Polling interval while the campaign is running (the 25-30 s gap makes 3 s plenty live). */
 export const RUNNING_POLL_MS = 3000;
@@ -53,7 +54,7 @@ export const QUEUE_TABS: ReadonlyArray<
 const STATUS_LABELS: Record<string, string> = {
   running: "Running",
   paused: "Paused",
-  pending_admin_approval: "Waiting for Admin Approval",
+  pending_admin_approval: "Waiting for admin approval",
   completed: "Completed",
   cancelled: "Cancelled",
   approved: "Approved",
@@ -72,7 +73,7 @@ export function monitorStatusClass(status: string): string {
     case "paused":
       return "monitor-state-paused";
     case "pending_admin_approval":
-      return "monitor-state-pending";
+      return "monitor-state-pending"; // warning colours: a person must act
     case "completed":
       return "monitor-state-completed";
     default:
@@ -201,17 +202,17 @@ export function messageStatusLabel(status: string): string {
 export function messageBadgeClass(status: string): string {
   switch (status) {
     case "sent":
-      return "badge badge-ok";
+      return toneBadgeClass("success");
     case "held":
     case "deferred":
-      return "badge badge-warn";
+      return toneBadgeClass("warning");
     case "failed":
-      return "badge badge-danger";
+      return toneBadgeClass("danger");
     case "sending":
-    case "scheduled":
-      return "badge badge-info";
+      return toneBadgeClass("info");
     default:
-      return "badge";
+      // planned and scheduled both read "Queued"; cancelled is neutral too
+      return toneBadgeClass("neutral");
   }
 }
 
@@ -226,15 +227,15 @@ export function stepBadge(
   status: string | null,
   checkStatus: string,
 ): Readonly<{ label: string; className: string }> {
-  if (status === "sent") return { label: "Sent", className: "badge badge-ok" };
+  if (status === "sent") return { label: "Sent", className: toneBadgeClass("success") };
   if (checkStatus === "failed" || checkStatus === "warning")
-    return { label: "Needs attention", className: "badge badge-warn" };
+    return { label: "Needs attention", className: toneBadgeClass("warning") };
   if (status === "held")
-    return { label: "Paused", className: "badge badge-warn" };
+    return { label: "Paused", className: toneBadgeClass("warning") };
   if (status === "failed")
-    return { label: "Failed", className: "badge badge-danger" };
-  if (status === null) return { label: "Not queued", className: "badge" };
-  return { label: "Ready", className: "badge badge-info" };
+    return { label: "Failed", className: toneBadgeClass("danger") };
+  if (status === null) return { label: "Not queued", className: toneBadgeClass("neutral") };
+  return { label: "Ready", className: toneBadgeClass("info") };
 }
 
 /** Readable names of the audit actions in the activity log. */
@@ -281,7 +282,7 @@ export function countdownText(
   warmingUp = false,
 ): string {
   if (status !== "running") return "Sending is not active.";
-  if (seconds === null) return "Waiting for the next scheduler pass…";
+  if (seconds === null) return "Waiting to send the next email…";
   if (seconds === 0) return "Sending the next email now…";
   if (warmingUp)
     return `Starting sending window — first email sends in ${seconds}s…`;

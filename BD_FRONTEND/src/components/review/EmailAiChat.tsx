@@ -15,6 +15,7 @@ import {
   type EmailAiAssistResponse,
 } from "@/lib/review/api";
 import { describeEmailAiFailure, sectionLabel } from "@/lib/review/review";
+import Button from "@/components/ui/Button";
 
 export type EmailChatMessage = Readonly<{
   id: string;
@@ -332,9 +333,7 @@ export default function EmailAiChat({
           }}
           onKeyDown={handleKeyDown}
         />
-        <button
-          type="button"
-          className="button"
+        <Button variant="primary"
           disabled={
             chatState.busy || disabled || chatState.prompt.trim() === ""
           }
@@ -347,7 +346,7 @@ export default function EmailAiChat({
           ) : (
             "Ask AI"
           )}
-        </button>
+        </Button>
       </div>
     </aside>
   );

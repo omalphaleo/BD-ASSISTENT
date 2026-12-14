@@ -117,6 +117,9 @@ describe("embedding status", () => {
     expect(await screen.findByText("Embedding failed (AiUnavailableError)")).toBeInTheDocument();
     expect(screen.getByText(/edited and approved again/)).toBeInTheDocument();
   });
+
+  // The Refresh button was removed in 0263642; reloading after a write is covered by the admin
+  // action tests below ("... and reloads the list").
 });
 
 describe("admin actions", () => {
@@ -233,9 +236,8 @@ describe("read-only view", () => {
     expect(screen.queryByRole("button", { name: "New item" })).not.toBeInTheDocument();
     expect(screen.queryByRole("columnheader", { name: "Actions" })).not.toBeInTheDocument();
     const table = screen.getByRole("table");
-    // The only buttons a rep gets are the Show text / Hide text toggles; no action buttons.
-    for (const button of within(table).queryAllByRole("button")) {
-      expect(button).toHaveTextContent(/Show text|Hide text/);
-    }
+    // The only buttons a rep gets are the read-only "Show text" toggles: no Edit, Approve or Retire.
+    const names = within(table).queryAllByRole("button").map((button) => button.textContent ?? "");
+    expect(names.every((name) => /Show text|Hide text/.test(name))).toBe(true);
   });
 });

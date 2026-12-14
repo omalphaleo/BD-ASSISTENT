@@ -274,7 +274,7 @@ describe("TimelinePanel", () => {
     render(<TimelinePanel personId="p1" />);
 
     expect(
-      await screen.findByText("2026-11-25 · Flag set: Qualified · rep@x.example"),
+      await screen.findByText("25 Nov 2026 · Flag set: Qualified · rep@x.example"),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
   });

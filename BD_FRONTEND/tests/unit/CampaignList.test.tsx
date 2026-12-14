@@ -45,7 +45,7 @@ describe("CampaignList", () => {
     expect(screen.getByText("In review")).toHaveClass("badge-warn");
     expect(screen.getByText("rep1@example.com")).toBeInTheDocument();
     expect(screen.getByText("31 / 40")).toBeInTheDocument();
-    expect(screen.getByText("2026-12-15")).toBeInTheDocument();
+    expect(screen.getByText("15 Dec 2026")).toBeInTheDocument();
   });
 
   it("shows the sender mailbox after the owner, with the display name on hover, or a dash (T-245)", async () => {
@@ -104,29 +104,32 @@ describe("CampaignList", () => {
     expect(screen.queryByText(/boom/)).not.toBeInTheDocument();
   });
 
-  it("admin: a campaign with a waiting lead shows Approval Requested on a green row; others do not", async () => {
+  it("admin: a campaign with a waiting lead shows Waiting for approval on an amber row with a legend; others do not", async () => {
     mocks.role.current = "admin";
     const waiting = { ...campaign, id: "c2", name: "Asking push", status: "waiting_for_approval" };
     mocks.list.mockResolvedValue({ data: { items: [campaign, waiting] } });
     render(<CampaignList />);
 
-    const badge = await screen.findByText("Approval Requested");
+    const badge = await screen.findByText("Waiting for approval");
     expect(badge).toHaveClass("badge-warn");
     expect(badge.closest("tr")).toHaveClass("campaign-row-awaiting-approval");
     expect(screen.getByRole("link", { name: "Q1 push" }).closest("tr")).not.toHaveClass(
       "campaign-row-awaiting-approval",
     );
     expect(screen.queryByRole("columnheader", { name: "Approval" })).not.toBeInTheDocument();
+    // The tint states its meaning in words, and it is the colour family of the badge (warning).
+    expect(screen.getByText("Highlighted rows have leads waiting for your approval.")).toBeInTheDocument();
   });
 
-  it("a rep sees the Waiting for Approval status but no green row", async () => {
+  it("a rep sees the Waiting for approval status but no highlighted row or legend", async () => {
     mocks.list.mockResolvedValue({
       data: { items: [{ ...campaign, status: "waiting_for_approval" }] },
     });
     render(<CampaignList />);
 
-    const badge = await screen.findByText("Waiting for Approval");
+    const badge = await screen.findByText("Waiting for approval");
     expect(badge.closest("tr")).not.toHaveClass("campaign-row-awaiting-approval");
+    expect(screen.queryByText(/Highlighted rows/)).not.toBeInTheDocument();
   });
 
   it("admin: the list reloads every 20 seconds and when the tab gets focus", async () => {

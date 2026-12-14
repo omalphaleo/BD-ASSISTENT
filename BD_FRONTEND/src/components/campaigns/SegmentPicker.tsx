@@ -55,7 +55,7 @@ export default function SegmentPicker({
       {segments === null && !error && <p aria-live="polite">Loading segments…</p>}
       {segments !== null && rows.length === 0 && (
         <p>
-          You have no saved segments yet. <Link href="/leads">Open Leads</Link>, search, and save
+          You have no saved segments yet. <Link href="/leads">Open leads</Link>, search, and save
           the filters as a segment, then come back.
         </p>
       )}

@@ -88,6 +88,18 @@ describe("list", () => {
     expect(listMock).toHaveBeenCalledWith({ query: { status: "all", limit: 25, offset: 0 } });
   });
 
+  it("offers All possible duplicates and asks the server for every pair when chosen", async () => {
+    const user = userEvent.setup();
+    render(<DuplicatesScreen />);
+    await screen.findByText(/old@acme.example/);
+
+    await user.selectOptions(screen.getByLabelText("Show"), "all");
+
+    await waitFor(() =>
+      expect(listMock).toHaveBeenLastCalledWith({ query: { status: "all", limit: 25, offset: 0 } }),
+    );
+  });
+
   it("choosing the other filter asks the server again with that status", async () => {
     const user = userEvent.setup();
     render(<DuplicatesScreen />);

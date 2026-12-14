@@ -5502,6 +5502,18 @@ export type SendingDefaultsResponse = {
 };
 
 /**
+ * SendingModeResponse
+ *
+ * Whether real sending is on. Null means unknown: show neither test mode nor real mode.
+ */
+export type SendingModeResponse = {
+    /**
+     * Real Sending Enabled
+     */
+    real_sending_enabled: boolean | null;
+};
+
+/**
  * SendingProblemResponse
  *
  * Body of a 409 or 422 answer. `code` tells the screen which case it is.
@@ -9118,6 +9130,35 @@ export type ListCompanyPeopleCompaniesCompanyIdPeopleGetResponses = {
 };
 
 export type ListCompanyPeopleCompaniesCompanyIdPeopleGetResponse = ListCompanyPeopleCompaniesCompanyIdPeopleGetResponses[keyof ListCompanyPeopleCompaniesCompanyIdPeopleGetResponses];
+
+export type GetSendingModeComplianceSendingModeGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/compliance/sending-mode';
+};
+
+export type GetSendingModeComplianceSendingModeGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+};
+
+export type GetSendingModeComplianceSendingModeGetError = GetSendingModeComplianceSendingModeGetErrors[keyof GetSendingModeComplianceSendingModeGetErrors];
+
+export type GetSendingModeComplianceSendingModeGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: SendingModeResponse;
+};
+
+export type GetSendingModeComplianceSendingModeGetResponse = GetSendingModeComplianceSendingModeGetResponses[keyof GetSendingModeComplianceSendingModeGetResponses];
 
 export type AiAssistSectionContentAiAssistSectionPostData = {
     body: SectionAssistRequest;

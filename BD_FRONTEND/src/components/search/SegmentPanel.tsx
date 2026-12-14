@@ -14,6 +14,8 @@
 import { useState } from "react";
 
 import styles from "@/components/search/search.module.css";
+import Button from "@/components/ui/Button";
+import FilterSection from "@/components/ui/FilterSection";
 import type { SegmentResponse } from "@/lib/api/types.gen";
 import type { FilterSet } from "@/lib/search/filters";
 import {
@@ -64,21 +66,16 @@ function SegmentRow({
             value={draftName}
             onChange={(e) => setDraftName(e.target.value)}
           />
-          <button
-            type="button"
-            className={styles.secondary}
+          <Button
+            size="sm"
             disabled={busy || !isSaveableName(draftName)}
             onClick={() => void saveRename()}
           >
             Save name
-          </button>
-          <button
-            type="button"
-            className={styles.secondary}
-            onClick={() => setRenaming(false)}
-          >
+          </Button>
+          <Button size="sm" onClick={() => setRenaming(false)}>
             Cancel
-          </button>
+          </Button>
         </span>
       ) : (
         <span className={styles.segmentTop}>
@@ -102,15 +99,16 @@ function SegmentRow({
       )}
 
       <span className={styles.segmentActions}>
-        <button
-          type="button"
-          className={`${styles.primary} ${styles.apply}`}
+        <Button
+          variant="primary"
+          size="sm"
+          className={styles.apply}
           disabled={!segment.filters_valid || busy}
           onClick={() => segment.filters && onApply(segment.filters)}
           aria-label={`Apply segment ${segment.name}`}
         >
           Apply
-        </button>
+        </Button>
         {segment.can_edit && !renaming && !confirmingDelete && (
           // Rename, share and delete live in a "•••" menu so every card keeps one tidy row.
           <details className={styles.menu}>
@@ -160,22 +158,18 @@ function SegmentRow({
         {segment.can_edit && confirmingDelete && (
           <span className={styles.confirmDelete}>
             <span className={styles.hint}>Delete this segment?</span>
-            <button
-              type="button"
-              className={styles.secondary}
+            <Button
+              variant="danger"
+              size="sm"
               disabled={busy}
               onClick={() => void onDelete(segment.id)}
               aria-label={`Confirm delete of ${segment.name}`}
             >
               Yes, delete
-            </button>
-            <button
-              type="button"
-              className={styles.secondary}
-              onClick={() => setConfirmingDelete(false)}
-            >
+            </Button>
+            <Button size="sm" onClick={() => setConfirmingDelete(false)}>
               Keep
-            </button>
+            </Button>
           </span>
         )}
       </span>
@@ -208,10 +202,7 @@ export default function SegmentPanel({
   const groups = groupSegments(segments ?? []);
 
   return (
-    <section className={styles.panel} aria-label="Saved segments">
-      <div className={styles.panelHead}>
-        <strong>Saved segments</strong>
-      </div>
+    <FilterSection title="Saved segments" regionLabel="Saved segments">
       <div className={styles.cardBody}>
         <form
           className={styles.stack}
@@ -241,13 +232,14 @@ export default function SegmentPanel({
           <p className={styles.hint}>
             Segments are private unless you share them.
           </p>
-          <button
+          <Button
             type="submit"
-            className={`${styles.secondary} ${styles.fullWidth}`}
+            className={styles.fullWidth}
             disabled={busy || !isSaveableName(name)}
+            disabledReason="Type a segment name first"
           >
             Save current filters
-          </button>
+          </Button>
         </form>
 
         {error && (
@@ -326,6 +318,6 @@ export default function SegmentPanel({
             ),
         )}
       </div>
-    </section>
+    </FilterSection>
   );
 }

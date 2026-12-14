@@ -263,7 +263,7 @@ export default function VoiceScreen() {
         The voice is how Alphaleo sounds in every email the AI writes.{" "}
         {isAdmin ? "You can edit it here." : "Only an admin can change it."} Segment guidance is on
         the segment profiles below; the email layouts are on the{" "}
-        <Link href="/content/structures">Email Structures tab</Link>.
+        <Link href="/content/structures">Email structures tab</Link>.
       </p>
       {loading && <p aria-live="polite">Loading…</p>}
       {error && (

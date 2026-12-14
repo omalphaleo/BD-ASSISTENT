@@ -20,6 +20,9 @@ import {
   QUEUE_PAGE_SIZE,
   QUEUE_TABS,
 } from "@/lib/monitor/monitor";
+import Button from "@/components/ui/Button";
+import { BANDED_TABLE_CLASS } from "@/components/ui/bandedTable";
+import Tabs from "@/components/ui/Tabs";
 
 type Props = Readonly<{
   queue: QueueResponse | null;
@@ -36,6 +39,8 @@ type Props = Readonly<{
    */
   reviewTabs: ReadonlyArray<
     Readonly<{
+      /** Stable id for the shared Tabs bar. */
+      id: string;
       label: string;
       count: number;
       active: boolean;
@@ -68,36 +73,21 @@ export default function QueueTable({
   return (
     <section className="card campaign-table-card" aria-label="Job queue">
       <h2 className="campaign-card-title">Job queue</h2>
-      <div className="tabs" role="tablist" aria-label="Filter the job queue">
-        {QUEUE_TABS.map((tab) => (
-          <button
-            key={tab.value}
-            className="tab"
-            type="button"
-            role="tab"
-            aria-selected={!reviewOpen && filter === tab.value}
-            aria-current={
-              !reviewOpen && filter === tab.value ? "page" : undefined
-            }
-            onClick={() => onFilter(tab.value)}
-          >
-            {tab.label}
-          </button>
-        ))}
-        {reviewTabs.map((tab) => (
-          <button
-            key={tab.label}
-            className="tab"
-            type="button"
-            role="tab"
-            aria-selected={tab.active}
-            aria-current={tab.active ? "page" : undefined}
-            onClick={tab.onSelect}
-          >
-            {tab.label} <span className="tab-count">{tab.count}</span>
-          </button>
-        ))}
-      </div>
+      <Tabs
+        variant="tablist"
+        label="Filter the job queue"
+        activeId={reviewTabs.find((tab) => tab.active)?.id ?? filter}
+        tabs={[
+          ...QUEUE_TABS.map((tab) => ({ id: tab.value, label: tab.label })),
+          // The pause-review tabs (T-367) show a count badge and are not a server filter.
+          ...reviewTabs.map((tab) => ({ id: tab.id, label: tab.label, badge: tab.count })),
+        ]}
+        onSelect={(id) => {
+          const review = reviewTabs.find((tab) => tab.id === id);
+          if (review) review.onSelect();
+          else onFilter(QUEUE_TABS.find((tab) => tab.value === id)!.value);
+        }}
+      />
 
       {reviewOpen && reviewContent}
 
@@ -109,7 +99,7 @@ export default function QueueTable({
       )}
       {!reviewOpen && queue !== null && queue.items.length > 0 && (
         <div className="campaign-table-scroll">
-          <table className="data-table">
+          <table className={`data-table ${BANDED_TABLE_CLASS}`}>
             <caption className="visually-hidden">
               Emails of this campaign
             </caption>
@@ -171,26 +161,22 @@ export default function QueueTable({
       )}
       {!reviewOpen && total > QUEUE_PAGE_SIZE && (
         <div className="pager">
-          <button
-            className="button button-secondary"
-            type="button"
+          <Button
             disabled={page === 0}
             onClick={() => onPage(page - 1)}
           >
             Previous
-          </button>
+          </Button>
           <span>
             {page * QUEUE_PAGE_SIZE + 1}–
             {Math.min((page + 1) * QUEUE_PAGE_SIZE, total)} of {total}
           </span>
-          <button
-            className="button button-secondary"
-            type="button"
+          <Button
             disabled={(page + 1) * QUEUE_PAGE_SIZE >= total}
             onClick={() => onPage(page + 1)}
           >
             Next
-          </button>
+          </Button>
         </div>
       )}
     </section>

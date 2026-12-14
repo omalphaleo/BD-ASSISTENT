@@ -9,10 +9,15 @@ import { describe, expect, it } from "vitest";
 import { formatDateIST, formatDateTimeIST, todayIstIso } from "@/lib/datetime";
 
 describe("formatDateTimeIST", () => {
-  it("converts UTC timestamps to Asia/Kolkata (IST) with YYYY-MM-DD HH:MM IST format", () => {
-    expect(formatDateTimeIST("2026-12-03T05:21:00Z")).toBe("2026-12-03 10:51 IST");
-    expect(formatDateTimeIST("2026-12-06T18:30:00Z")).toBe("2026-12-07 00:00 IST");
-    expect(formatDateTimeIST("2031-03-05T09:04:59Z")).toBe("2031-03-05 14:34 IST");
+  it("converts UTC timestamps to Asia/Kolkata (IST) as 11 Dec 2026, 9:52 AM IST", () => {
+    expect(formatDateTimeIST("2026-12-03T05:21:00Z")).toBe("3 Dec 2026, 10:51 AM IST");
+    expect(formatDateTimeIST("2026-12-06T18:30:00Z")).toBe("7 Dec 2026, 12:00 AM IST");
+    expect(formatDateTimeIST("2031-03-05T09:04:59Z")).toBe("5 Mar 2031, 2:34 PM IST");
+  });
+
+  it("uses 12 AM, 12 PM and single-digit hours without a leading zero", () => {
+    expect(formatDateTimeIST("2026-12-11T04:22:00Z")).toBe("11 Dec 2026, 9:52 AM IST");
+    expect(formatDateTimeIST("2026-12-11T06:30:00Z")).toBe("11 Dec 2026, 12:00 PM IST");
   });
 
   it("returns a dash for missing or invalid inputs", () => {
@@ -24,10 +29,10 @@ describe("formatDateTimeIST", () => {
 });
 
 describe("formatDateIST", () => {
-  it("converts UTC timestamps to IST calendar dates and preserves bare YYYY-MM-DD dates", () => {
-    expect(formatDateIST("2026-11-27T23:30:00Z")).toBe("2026-11-28");
-    expect(formatDateIST("2026-12-15")).toBe("2026-12-15");
-    expect(formatDateIST("2026-12-03T05:21:00Z")).toBe("2026-12-03");
+  it("converts UTC timestamps to IST calendar dates like 28 Nov 2026 and keeps bare YYYY-MM-DD dates on the same day", () => {
+    expect(formatDateIST("2026-11-27T23:30:00Z")).toBe("28 Nov 2026");
+    expect(formatDateIST("2026-12-15")).toBe("15 Dec 2026");
+    expect(formatDateIST("2026-12-03T05:21:00Z")).toBe("3 Dec 2026");
   });
 
   it("returns a dash for missing or invalid inputs", () => {

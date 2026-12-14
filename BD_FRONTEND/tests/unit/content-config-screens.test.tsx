@@ -290,7 +290,7 @@ describe("Voice screen", () => {
     await user.click(screen.getByRole("button", { name: "Show history" }));
 
     expect(await screen.findByText("v2")).toBeInTheDocument();
-    expect(screen.getByText(/2026-11-29 19:32 IST/)).toBeInTheDocument();
+    expect(screen.getByText(/29 Nov 2026, 7:32 PM IST/)).toBeInTheDocument();
     expect(screen.getByText("warm")).toBeInTheDocument();
   });
 
@@ -442,6 +442,15 @@ describe("Profiles screen", () => {
   });
 });
 
+/** Opens one section row of an opened structure card (rows start collapsed, T-279). */
+async function openSection(
+  user: ReturnType<typeof userEvent.setup>,
+  form: HTMLElement,
+  name: string,
+) {
+  await user.click(within(form).getByRole("button", { name: new RegExp(`^${name}`, "i") }));
+}
+
 describe("Structures screen", () => {
   it("lists each section with who writes it", async () => {
     const user = userEvent.setup();
@@ -449,10 +458,25 @@ describe("Structures screen", () => {
 
     expect(await screen.findByText("First email")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /First email/ })); // cards start closed
-    // Sections start collapsed; an admin sees the instruction as an editable box.
-    await user.click(screen.getByRole("button", { name: /^subject/i }));
-    expect(screen.getByRole("textbox", { name: /Instruction to the AI for subject/i })).toHaveValue("Write a subject.");
+    const form = await screen.findByRole("form", { name: "Edit First email" });
+    await openSection(user, form, "subject");
+    // An admin edits the instruction in an always-editable box (T-279), not as plain text.
+    expect(within(form).getByLabelText("Instruction to the AI for subject")).toHaveValue(
+      "Write a subject.",
+    );
     expect(screen.getAllByText("Default").length).toBe(2);
+  });
+
+  it("shows a rep the instruction to the AI as plain text", async () => {
+    mocks.role = "rep";
+    const user = userEvent.setup();
+    render(<StructuresScreen />);
+
+    await user.click(await screen.findByRole("button", { name: /First email/ }));
+    const form = await screen.findByRole("form", { name: "Edit First email" });
+    await openSection(user, form, "subject");
+    expect(screen.getByText(/Instruction to the AI: Write a subject\./)).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   });
 
   it("sends only the changed word limit, fixed text and AI limit", async () => {
@@ -461,13 +485,13 @@ describe("Structures screen", () => {
     render(<StructuresScreen />);
     await user.click(await screen.findByRole("button", { name: /First email/ })); // cards start closed
     const form = await screen.findByRole("form", { name: "Edit First email" });
+    // No Edit button: the fields are editable as soon as the card is open (T-279).
 
     const max = within(form).getByLabelText("Maximum words");
     await user.clear(max);
     await user.type(max, "110");
-    // Sections start collapsed (T-279): open the two whose fields change.
-    await user.click(within(form).getByRole("button", { name: /^greeting/i }));
-    await user.click(within(form).getByRole("button", { name: /^subject/i }));
+    await openSection(user, form, "greeting");
+    await openSection(user, form, "subject");
     const greeting = within(form).getByLabelText("Text of greeting");
     await user.clear(greeting);
     await user.type(greeting, "Hello there,");
@@ -498,8 +522,7 @@ describe("Structures screen", () => {
     render(<StructuresScreen />);
     await user.click(await screen.findByRole("button", { name: /First email/ })); // cards start closed
     const form = await screen.findByRole("form", { name: "Edit First email" });
-
-    await user.click(within(form).getByRole("button", { name: /^footer/i }));
+    await openSection(user, form, "footer");
     const footer = within(form).getByLabelText("Text of footer");
     await user.clear(footer);
     await user.type(footer, "Goodbye");
@@ -515,7 +538,6 @@ describe("Structures screen", () => {
     render(<StructuresScreen />);
     await user.click(await screen.findByRole("button", { name: /First email/ })); // cards start closed
     const form = await screen.findByRole("form", { name: "Edit First email" });
-
     const max = within(form).getByLabelText("Maximum words");
     await user.clear(max);
     await user.type(max, "many");

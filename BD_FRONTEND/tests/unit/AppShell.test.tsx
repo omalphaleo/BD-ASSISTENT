@@ -6,6 +6,7 @@
  * server enforces access. The router and API client are faked, and the users are synthetic.
  */
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -47,13 +48,16 @@ const REP: UserResponse = { id: "1", email: "rep@example.test", role: "rep" };
 const ADMIN: UserResponse = { id: "2", email: "admin@example.test", role: "admin" };
 
 describe("AppShell", () => {
-  it("rep: shows the title, email and role, the page body and a Sign out button", () => {
+  it("rep: shows the title, email and role, the page body and Sign out inside the user menu", async () => {
     renderShell(REP);
 
     expect(screen.getByText("Alphaleo BD")).toBeInTheDocument();
-    expect(screen.getByText("rep@example.test (rep)")).toBeInTheDocument();
     expect(screen.getByText("Page body")).toBeInTheDocument();
+    // Phase 4: Sign out lives in the user menu, opened by the button showing email and role.
+    expect(screen.queryByRole("button", { name: "Sign out" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "rep@example.test (rep)" }));
     expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "My profile" })).toHaveAttribute("href", "/profile");
   });
 
   it("rep: the main navigation has no Admin or Users link", () => {
@@ -65,11 +69,18 @@ describe("AppShell", () => {
     expect(within(nav).queryByRole("link", { name: "Users" })).not.toBeInTheDocument();
   });
 
-  it("admin: the main navigation shows one Admin link; Users is an Admin tab (T-213)", () => {
+  it("admin: Admin and Dev testing sit in the Admin menu; Users stays an Admin tab (T-213)", async () => {
     renderShell(ADMIN);
 
     const nav = screen.getByRole("navigation", { name: "Main" });
-    expect(within(nav).getByRole("link", { name: "Admin" })).toBeInTheDocument();
+    expect(within(nav).queryByRole("link", { name: "Admin" })).not.toBeInTheDocument();
+    await userEvent.click(within(nav).getByRole("button", { name: "Admin menu" }));
+    expect(within(nav).getByRole("link", { name: "Settings" })).toBeInTheDocument();
+    expect(within(nav).getByRole("link", { name: "Admin" })).toHaveAttribute("href", "/admin");
+    expect(within(nav).getByRole("link", { name: "Dev testing" })).toHaveAttribute(
+      "href",
+      "/dev-testing",
+    );
     expect(within(nav).queryByRole("link", { name: "Users" })).not.toBeInTheDocument();
   });
 });

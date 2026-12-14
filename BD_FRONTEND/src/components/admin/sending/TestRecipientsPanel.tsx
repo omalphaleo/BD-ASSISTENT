@@ -100,7 +100,7 @@ function RecipientsEditor({
       <div className="admin-panel-head">
         <h2 className="admin-panel-title">Test recipients</h2>
         <p className="admin-panel-subtitle">
-          Until real sending is switched on, emails are only valid for these exact addresses (D-081).
+          Until real sending is switched on, emails are only valid for these exact addresses.
         </p>
       </div>
 

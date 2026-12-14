@@ -24,8 +24,8 @@ import { describeReviewFailure, personSummary } from "@/lib/quality/review";
 
 const PAGE_SIZE = 25;
 const STATUS_OPTIONS: ReadonlyArray<{ value: DuplicateStatusFilter; label: string }> = [
-  { value: "all", label: "All possible duplicates" },
   { value: "open", label: "Waiting for a decision" },
+  { value: "all", label: "All possible duplicates" },
   { value: "not_duplicate", label: "Marked not a duplicate" },
 ];
 
@@ -43,7 +43,7 @@ type Props = Readonly<{
 }>;
 
 export default function DuplicatesScreen({ importId, heading, onChanged }: Props = {}) {
-  const [status, setStatus] = useState<DuplicateStatusFilter>("all");
+  const [status, setStatus] = useState<DuplicateStatusFilter>("open");
   const [offset, setOffset] = useState(0);
   const [reloadCount, setReloadCount] = useState(0);
   const [loaded, setLoaded] = useState<Loaded | null>(null);

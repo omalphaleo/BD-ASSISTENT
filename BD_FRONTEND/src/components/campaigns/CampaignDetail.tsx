@@ -8,8 +8,9 @@
  * open request shows "Special approval needed" in the admin's Status column (the rep sees "Waiting
  * for Approval"); the admin approves or rejects it on the lead's review screen. A rep requests one
  * lead from that screen ("Special approval from admin") or every Ready lead with the button above
- * the table. Schedule Sending shows once the campaign is Approved and every active lead is. Statuses come from the server's
- * per-lead approval_state only, so both logins agree; the server enforces every rule again.
+ * the table. Schedule Sending shows once the campaign is Approved and every active lead is.
+ * Statuses come from the server's per-lead approval_state only, so both logins agree; the server
+ * enforces every rule again.
  */
 import Link from "next/link";
 import { useState } from "react";
@@ -21,6 +22,7 @@ import OperationPanel from "@/components/campaigns/operation/OperationPanel";
 import LaunchCard from "@/components/campaigns/operation/LaunchCard";
 import NoteDialog from "@/components/monitor/NoteDialog";
 import SettingsOverridePanel from "@/components/campaigns/operation/SettingsOverridePanel";
+import { toneRowClass } from "@/lib/status";
 import { useCurrentUser } from "@/lib/auth-context";
 import {
   isLaunchBlockedByOverride,
@@ -46,6 +48,7 @@ import {
   leadApprovalCell,
   type LeadStatusFilter,
   leadNeedsAttention,
+  leadProgressTone,
   leadProgressBadgeClass,
   leadProgressLabel,
   requestStatusLabel,
@@ -57,6 +60,11 @@ import {
 } from "@/lib/campaigns/operation/helpers";
 import { useCampaignOperation } from "@/lib/campaigns/operation/use-operation";
 import { useCampaign } from "@/lib/campaigns/use-campaign";
+import Button from "@/components/ui/Button";
+import ButtonLink from "@/components/ui/ButtonLink";
+import { BANDED_TABLE_CLASS } from "@/components/ui/bandedTable";
+import Skeleton from "@/components/ui/Skeleton";
+import PageHeader from "@/components/ui/PageHeader";
 
 type Notice = Readonly<{ kind: "success" | "error"; text: string }>;
 
@@ -165,7 +173,7 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
     setBusy(false);
   }
 
-  if (loading) return <p aria-live="polite">Loading…</p>;
+  if (loading) return <Skeleton label="Loading…" lines={6} />;
   if (!campaign) {
     return (
       <p className="notice notice-error" role="alert">
@@ -200,131 +208,115 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
 
   return (
     <section className="campaign-detail-page">
-      <header className="card campaign-header-card">
-        <div className="campaign-header-row">
-          <div className="campaign-header-info">
-            <h1 className="campaign-header-title">{campaign.name}</h1>
-            <p className="campaign-header-meta">
-              <span className="campaign-header-status">
-                Status:{" "}
-                <span className={campaignStatusBadgeClass(campaign.status)}>
-                  {statusLabel(campaign.status)}
-                </span>
+      <PageHeader
+        title={campaign.name}
+        description={
+          <span className="campaign-header-meta">
+            <span className="campaign-header-status">
+              Status:{" "}
+              <span className={campaignStatusBadgeClass(campaign.status)}>
+                {statusLabel(campaign.status)}
               </span>
-              <span aria-hidden="true">·</span>
-              <span>Owner: {campaign.owner.email}</span>
-            </p>
-          </div>
-
-          <div className="row-actions campaign-header-actions">
-            {MONITOR_STATUSES.includes(campaign.status) && (
-              <Link className="button button-secondary" href={`/campaigns/${campaignId}/monitor`}>
-                Open execution monitor
-              </Link>
-            )}
-            {isRep && campaign.status === "draft" && (
-              <button
-                className="button"
-                type="button"
-                disabled={actionsBusy || campaign.eligible_count === 0}
-                onClick={() => void act(submitCampaignCampaignsCampaignIdSubmitPost, "Submitted.")}
-              >
-                Submit for drafting
-              </button>
-            )}
-            {isRep && campaign.status === "generating" && unfinished && (
-              <button
-                className="button button-secondary"
-                type="button"
-                disabled={actionsBusy}
-                onClick={() =>
-                  void act(retryCampaignCampaignsCampaignIdRetryPost, "Drafting was queued again.")
-                }
-              >
-                Retry drafting
-              </button>
-            )}
-            {fullCampaignRequested && (
-              <button
-                className="button"
-                type="button"
-                disabled={actionsBusy}
-                onClick={() => void approveAll()}
-              >
-                Approve all
-              </button>
-            )}
-            {(campaign.status === "awaiting_review" ||
-              campaign.status === "waiting_for_approval" ||
-              campaign.status === "approved") && (
-              <Link className="button" href={`/review?campaign=${campaign.id}`}>
-                Review the drafts
-              </Link>
-            )}
-            {/* Rep's whole-campaign request, beside "Review the drafts" (T-249). The count only decides
-                whether to show it; it is never in the label. */}
-            {campaignRequestPending && (
-              <button className="button" type="button" disabled>
-                Approval requested
-              </button>
-            )}
-            {!campaignRequestPending && requestableCount > 0 && (
-              <button
-                className="button"
-                type="button"
-                disabled={actionsBusy}
-                onClick={() => void requestApprovalForAll()}
-              >
-                Request approval for full campaign
-              </button>
-            )}
-            {showPanel && isRep && campaign.status === "approved" && !op.confirming && approvalsDone && (
-              <button
-                className="button"
-                type="button"
-                disabled={actionsBusy || launchBlocked}
-                title={launchBlocked ? OVERRIDE_BLOCK_TEXT : undefined}
-                onClick={() => op.setConfirming(true)}
-              >
-                Schedule Sending
-              </button>
-            )}
-            {showPanel && isRep && campaign.status === "running" && (
-              <button
-                className="button button-secondary"
-                type="button"
-                disabled={actionsBusy}
-                onClick={() => op.setPausing(true)}
-              >
-                Pause
-              </button>
-            )}
-            {showPanel && isRep && campaign.status === "paused" && (
-              <button
-                className="button"
-                type="button"
-                disabled={actionsBusy}
-                onClick={() => op.setResuming(true)}
-              >
-                Resume
-              </button>
-            )}
-            {showPanel && campaign.status !== "approved" && (
-              <button
-                className="button button-secondary"
-                type="button"
-                disabled={actionsBusy}
-                onClick={() => void op.download()}
-              >
-                Download results (CSV)
-              </button>
-            )}
-            <Link className="button button-secondary" href="/campaigns">
-              Back to campaigns
-            </Link>
-          </div>
-        </div>
-      </header>
+            </span>
+            <span aria-hidden="true"> · </span>
+            <span>Owner: {campaign.owner.email}</span>
+          </span>
+        }
+        actionsClassName="campaign-header-actions"
+        actions={
+          <>
+        {MONITOR_STATUSES.includes(campaign.status) && (
+          <ButtonLink href={`/campaigns/${campaignId}/monitor`}>
+            Open execution monitor
+          </ButtonLink>
+        )}
+        {isRep && campaign.status === "draft" && (
+          <Button variant="primary"
+            disabled={actionsBusy || campaign.eligible_count === 0}
+            onClick={() => void act(submitCampaignCampaignsCampaignIdSubmitPost, "Submitted.")}
+          >
+            Submit for drafting
+          </Button>
+        )}
+        {isRep && campaign.status === "generating" && unfinished && (
+          <Button
+            disabled={actionsBusy}
+            onClick={() =>
+              void act(retryCampaignCampaignsCampaignIdRetryPost, "Drafting was queued again.")
+            }
+          >
+            Retry drafting
+          </Button>
+        )}
+        {fullCampaignRequested && (
+          <Button variant="primary"
+            disabled={actionsBusy}
+            onClick={() => void approveAll()}
+          >
+            Approve all
+          </Button>
+        )}
+        {(campaign.status === "awaiting_review" ||
+          campaign.status === "waiting_for_approval" ||
+          campaign.status === "approved") && (
+          <ButtonLink variant="primary" href={`/review?campaign=${campaign.id}`}>
+            Review the drafts
+          </ButtonLink>
+        )}
+        {/* Rep's whole-campaign request, beside "Review the drafts" (T-249). The count only decides
+            whether to show it; it is never in the label. */}
+        {campaignRequestPending && (
+          <Button variant="primary" disabled>
+            Approval requested
+          </Button>
+        )}
+        {!campaignRequestPending && requestableCount > 0 && (
+          <Button variant="primary"
+            disabled={actionsBusy}
+            onClick={() => void requestApprovalForAll()}
+          >
+            Request approval for full campaign
+          </Button>
+        )}
+        {showPanel && isRep && campaign.status === "approved" && !op.confirming && approvalsDone && (
+          <Button variant="primary"
+            disabled={actionsBusy || launchBlocked}
+            title={launchBlocked ? OVERRIDE_BLOCK_TEXT : undefined}
+            onClick={() => op.setConfirming(true)}
+          >
+            Schedule Sending
+          </Button>
+        )}
+        {showPanel && isRep && campaign.status === "running" && (
+          <Button
+            disabled={actionsBusy}
+            onClick={() => op.setPausing(true)}
+          >
+            Pause
+          </Button>
+        )}
+        {showPanel && isRep && campaign.status === "paused" && (
+          <Button variant="primary"
+            disabled={actionsBusy}
+            onClick={() => op.setResuming(true)}
+          >
+            Resume
+          </Button>
+        )}
+        {showPanel && campaign.status !== "approved" && (
+          <Button
+            disabled={actionsBusy}
+            onClick={() => void op.download()}
+          >
+            Download results (CSV)
+          </Button>
+        )}
+        <ButtonLink href="/campaigns">
+          Back to campaigns
+        </ButtonLink>
+          </>
+        }
+      />
 
       {/* Its own full-width notice, not squeezed between the header buttons (T-372). */}
       {showPanel && isRep && campaign.status === "approved" && !approvalsDone && (
@@ -487,7 +479,7 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
             </button>
             <select
               className="campaign-status-filter"
-              aria-label="Filter leads by sequence status"
+              aria-label="Filter leads by email sequence status"
               value={statusFilter}
               onChange={(event) => setStatusFilter(event.target.value as LeadStatusFilter)}
             >
@@ -503,9 +495,15 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
         {items.length === 0 && (
           <p className="campaign-empty-note">No leads in this campaign.</p>
         )}
+        {visibleItems.some(leadNeedsAttention) && (
+          <p className="table-legend">
+            Highlighted rows need a look: the email sequence needs attention, or a draft check warned
+            or failed. The colour matches the status.
+          </p>
+        )}
         {items.length > 0 && (
           <div className="campaign-table-scroll">
-            <table className="data-table">
+            <table className={`data-table ${BANDED_TABLE_CLASS}`}>
               <caption className="visually-hidden">Leads of this campaign</caption>
               <thead>
                 <tr>
@@ -513,7 +511,7 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
                   <th scope="col">Title</th>
                   <th scope="col">Company</th>
                   <th scope="col">Status</th>
-                  <th scope="col">Sequence</th>
+                  <th scope="col">Email sequence</th>
                 </tr>
               </thead>
               <tbody>
@@ -533,7 +531,11 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
                 {visibleItems.map((lead) => (
                   <tr
                     key={lead.person_id}
-                    className={leadNeedsAttention(lead) ? "campaign-row-attention" : undefined}
+                    className={
+                      leadNeedsAttention(lead)
+                        ? `campaign-row-attention ${toneRowClass(leadProgressTone(lead))}`
+                        : undefined
+                    }
                   >
                     <td className="campaign-cell-primary">{lead.name}</td>
                     <td>{lead.title ?? "—"}</td>
@@ -574,25 +576,21 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
         )}
         {total > LEAD_PAGE_SIZE && (
           <div className="pager">
-            <button
-              className="button button-secondary"
-              type="button"
+            <Button
               disabled={offset === 0}
               onClick={() => setOffset(Math.max(0, offset - LEAD_PAGE_SIZE))}
             >
               Previous
-            </button>
+            </Button>
             <span>
               {offset + 1}–{Math.min(offset + LEAD_PAGE_SIZE, total)} of {total}
             </span>
-            <button
-              className="button button-secondary"
-              type="button"
+            <Button
               disabled={offset + LEAD_PAGE_SIZE >= total}
               onClick={() => setOffset(offset + LEAD_PAGE_SIZE)}
             >
               Next
-            </button>
+            </Button>
           </div>
         )}
       </section>

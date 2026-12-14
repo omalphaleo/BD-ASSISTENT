@@ -9346,6 +9346,27 @@
         "title": "SendingDefaultsResponse",
         "type": "object"
       },
+      "SendingModeResponse": {
+        "description": "Whether real sending is on. Null means unknown: show neither test mode nor real mode.",
+        "properties": {
+          "real_sending_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Real Sending Enabled"
+          }
+        },
+        "required": [
+          "real_sending_enabled"
+        ],
+        "title": "SendingModeResponse",
+        "type": "object"
+      },
       "SendingProblemResponse": {
         "description": "Body of a 409 or 422 answer. `code` tells the screen which case it is.",
         "properties": {
@@ -15737,6 +15758,48 @@
         "summary": "List Company People",
         "tags": [
           "companies"
+        ]
+      }
+    },
+    "/compliance/sending-mode": {
+      "get": {
+        "description": "Return only whether real sending is switched on (false means test mode).",
+        "operationId": "get_sending_mode_compliance_sending_mode_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendingModeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          }
+        },
+        "summary": "Get Sending Mode",
+        "tags": [
+          "compliance"
         ]
       }
     },
