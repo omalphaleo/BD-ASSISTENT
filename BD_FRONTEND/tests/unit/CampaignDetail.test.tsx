@@ -193,7 +193,7 @@ describe("CampaignDetail", () => {
     expect(within(row).getByText("Shorten the opening")).toBeInTheDocument();
   });
 
-  it("rep: an approved lead has no Request Approval button; the campaign shows Start sending", async () => {
+  it("rep: an approved lead has no Request Approval button; the campaign shows Schedule Sending", async () => {
     mocks.get.mockResolvedValue({ data: { ...campaign, status: "approved", approved_count: 1 } });
     mocks.leads.mockResolvedValue({
       data: {
@@ -212,8 +212,28 @@ describe("CampaignDetail", () => {
     });
     render(<CampaignDetail campaignId="c1" />);
 
-    expect(await screen.findByRole("button", { name: "Start sending" })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: "Schedule Sending" })).toBeEnabled();
     expect(screen.queryByRole("button", { name: "Request Approval" })).toBeNull();
+  });
+
+  it("rep: one approved and one Ready lead hide Schedule Sending and show the waiting text (T-371)", async () => {
+    mocks.get.mockResolvedValue({ data: { ...campaign, status: "approved", approved_count: 1 } });
+    mocks.leads.mockResolvedValue({
+      data: {
+        ...leadPage,
+        items: [
+          lead({ person_id: "p1", name: "Ada Ready", sequence_id: "q1", sequence_status: "approved" }),
+          lead({ person_id: "p2", name: "Bob Ready", sequence_id: "q2", sequence_status: "ready" }),
+        ],
+        total: 2,
+      },
+    });
+    render(<CampaignDetail campaignId="c1" />);
+
+    expect(
+      await screen.findByText("Waiting for all lead and special approvals before scheduling"),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Schedule Sending" })).toBeNull();
   });
 
   it("admin: Status shows the request wording by scope; Approve all comes before Review the drafts only for a whole-campaign request", async () => {

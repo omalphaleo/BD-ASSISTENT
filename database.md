@@ -88,6 +88,8 @@ This file explains every database table ("model") that exists in the code today:
 | 57 | [SlaReminder](#57-slareminder) | `sla_reminders` | `app/notifications/models.py` |
 | 58 | [CampaignAttachment](#58-campaignattachment) | `campaign_attachments` | `app/campaigns/models.py` |
 | 60 | [BouncedEmail](#60-bouncedemail) | `bounced_emails` | `app/compliance/models.py` |
+| 61 | [CampaignPauseSession](#61-campaignpausesession) | `campaign_pause_sessions` | `app/campaigns/pause_models.py` |
+| 62 | [CampaignPauseChange](#62-campaignpausechange) | `campaign_pause_changes` | `app/campaigns/pause_models.py` |
 
 All paths above are relative to `BD_BACKEND/`. The registry `BD_BACKEND/app/models.py` imports every module's `models.py` so Alembic and the tests see the whole schema.
 
@@ -1252,7 +1254,7 @@ Added by migration 0008 (task A5). Tables only: the eligibility service, opt-out
 |---|---|---|
 | `id` | UUID (primary key) | Unique id. |
 | `user_id` | UUID, required, foreign key to `users.id` (CASCADE) | Who the alert is for. |
-| `type` | Text, required, one of `failed_send`, `new_reply`, `draft_needs_attention`, `sla_reminder`, `approval_requested`, `override_requested`, `override_decided` | Alert kind (CHECK, `NotificationType`; `approval_requested` added by migration 0025, T-222; the two override kinds by migration 0033, T-358: sent to admins when a rep requests custom sending settings, and to the rep when an admin decides). The list is an assumption. |
+| `type` | Text, required, one of `failed_send`, `new_reply`, `draft_needs_attention`, `sla_reminder`, `approval_requested`, `override_requested`, `override_decided`, `changes_submitted`, `changes_decided` | Alert kind (`changes_submitted` and `changes_decided` added by migration 0037, T-253) (CHECK, `NotificationType`; `approval_requested` added by migration 0025, T-222; the two override kinds by migration 0033, T-358: sent to admins when a rep requests custom sending settings, and to the rep when an admin decides). The list is an assumption. |
 | `title` | Text (255), required | What the bell shows. |
 | `link` | Text (512), optional | Where the bell takes the user. |
 | `campaign_id` | UUID, optional, foreign key to `campaigns.id` (SET NULL) | What the alert is about. Indexed. |
@@ -1349,6 +1351,62 @@ A check constraint forbids `viewer_id = target_id`. The pair as primary key stop
 | `created_at` | DateTime (timezone), required | When the row was created. |
 
 When any of these are added, add their sections here in the same task.
+
+## 61. CampaignPauseSession
+
+**Model Overview:** One pause of a campaign: why it was paused and what the admin decided about the changes made meanwhile.
+
+**File Location:** `BD_BACKEND/app/campaigns/pause_models.py` (class `CampaignPauseSession`, table `campaign_pause_sessions`; migration 0037, T-253).
+
+**Purpose:** Pausing needs a written reason. While the campaign stays paused, the rep's email edits and lead removals are recorded against this session (see `CampaignPauseChange`). The rep submits them with an overall note, then an admin approves or sends them back with feedback. A campaign has at most one live session (open, submitted or rejected). Example: reason "Wrong offer in the emails", note "Reworded step 2, removed one lead", status `submitted`.
+
+| Field Name | Type | Description |
+|---|---|---|
+| `id` | UUID (primary key) | Unique id. |
+| `campaign_id` | UUID, required, foreign key to `campaigns.id` (CASCADE) | The paused campaign. Indexed; a partial unique index allows one session in `open`, `submitted` or `rejected` per campaign. |
+| `pause_reason` | Text, required | The mandatory reason typed when pausing (a campaign paused before migration 0037 gets a stock text when first edited). |
+| `paused_by_id` | UUID, required, foreign key to `users.id` (RESTRICT) | Who paused. |
+| `paused_at` | DateTime (timezone), required | When, from `core.clock.now()`. |
+| `status` | Text (10), required, default `open`, one of `open`, `submitted`, `approved`, `rejected`, `no_changes` | Where the flow stands (CHECK, `PauseSessionStatus`). `no_changes` = resumed with nothing edited. |
+| `overall_change_note` | Text, optional | The rep's summary, required when submitting. |
+| `submitted_by_id` | UUID, optional, foreign key to `users.id` (SET NULL) | Who submitted. |
+| `submitted_at` | DateTime (timezone), optional | When submitted. |
+| `reviewed_by_id` | UUID, optional, foreign key to `users.id` (SET NULL) | The admin who decided. |
+| `reviewed_at` | DateTime (timezone), optional | When decided. |
+| `admin_feedback` | Text, optional | The admin's note; required on a rejection, optional on approval. |
+| `closed_at` | DateTime (timezone), optional | When the session ended (approved or no changes). |
+| `created_at` | DateTime (timezone), required | From `TimestampMixin`. |
+| `updated_at` | DateTime (timezone), required | From `TimestampMixin`. |
+
+## 62. CampaignPauseChange
+
+**Model Overview:** One edited email or one removed lead of a pause, with the rep's reason.
+
+**File Location:** `BD_BACKEND/app/campaigns/pause_models.py` (class `CampaignPauseChange`, table `campaign_pause_changes`; migration 0037, T-253).
+
+**Purpose:** Lets the admin review only what changed. An email edit keeps the AI-section text from before the first edit of this pause (`baseline_json`) and the latest text (`current_json`), so the review shows the net difference; editing back to the original deletes the row. A lead removal keeps a frozen "Name, Company" label and the steps that were deleted, because the lead itself is gone. Example: step 2 `opening` changed, reason "Opening was off-brand".
+
+| Field Name | Type | Description |
+|---|---|---|
+| `id` | UUID (primary key) | Unique id. |
+| `session_id` | UUID, required, foreign key to `campaign_pause_sessions.id` (CASCADE) | The pause this belongs to. Indexed. |
+| `kind` | Text (12), required, one of `email_edit`, `lead_removed` | What changed (CHECK, `PauseChangeKind`). |
+| `draft_id` | UUID, optional, foreign key to `email_drafts.id` (SET NULL) | The edited email. Unique together with `session_id` (partial index) so one email has one row per pause. |
+| `campaign_lead_id` | UUID, optional, no foreign key | The lead's campaign row; kept after the lead is deleted. |
+| `person_id` | UUID, optional, no foreign key | The person; kept after deletion. |
+| `lead_label` | Text (512), required | "Name, Company" frozen when the change was made. |
+| `step` | Integer, optional | 1 to 3 for an email edit; empty for a removal. |
+| `baseline_json` | JSONB, optional | AI-section texts before the first edit of this pause (email edits). |
+| `current_json` | JSONB, optional | The same sections now. |
+| `removed_steps` | JSONB, optional | Steps deleted with the lead, for example `[1, 2, 3]` (removals). |
+| `change_reason` | Text, required | The mandatory reason for this edit or removal; a later edit replaces it. |
+| `changed_by_id` | UUID, required, foreign key to `users.id` (RESTRICT) | Who made the change. |
+| `status` | text, required, default `pending`, CHECK `pending` / `approved` / `rejected` (migration 0038, T-367) | The admin's decision on this item. A new edit of the item, or a resubmission of a rejected item, resets it to `pending`. |
+| `admin_feedback` | text, optional (0038) | The admin's feedback; mandatory on a rejection, optional on approval. |
+| `reviewed_by_id` | UUID, optional, foreign key to `users.id` (SET NULL) (0038) | The admin who decided this item. |
+| `reviewed_at` | timestamp with time zone, optional (0038) | When it was decided. |
+| `created_at` | DateTime (timezone), required | From `TimestampMixin`. |
+| `updated_at` | DateTime (timezone), required | From `TimestampMixin`. |
 
 # Keeping this file current
 

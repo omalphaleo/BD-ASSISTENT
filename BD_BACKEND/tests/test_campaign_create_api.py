@@ -359,7 +359,8 @@ def test_create_from_segment_uses_its_saved_filters(
 
     for segment in (own, shared):
         response = client.post(
-            CAMPAIGNS_URL, json={"name": "From segment", "segment_id": str(segment.id)}
+            CAMPAIGNS_URL,
+            json={"name": f"From segment {segment.id}", "segment_id": str(segment.id)},
         )
         assert response.status_code == 201
         assert response.json()["lead_count"] == 4

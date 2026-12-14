@@ -22,7 +22,8 @@ MAIN_MAY_IMPORT = {"app.ai.field_assist_api"}
 # The campaigns package (workstream W2) may use the engine contract and the adapter's errors;
 # only wiring.py may also use the real engine.
 CAMPAIGNS_DIR = APP_DIR / "campaigns"
-CAMPAIGNS_MAY_IMPORT = {"app.ai.contracts", "app.ai.adapter"}
+# validators: campaigns/review.py re-runs the nine checks on edited drafts.
+CAMPAIGNS_MAY_IMPORT = {"app.ai.contracts", "app.ai.adapter", "app.ai.validators"}
 CAMPAIGNS_WIRING_FILE = CAMPAIGNS_DIR / "wiring.py"
 CAMPAIGNS_WIRING_EXTRA = {"app.ai.engine"}
 # The only file that may import the Groq SDK.

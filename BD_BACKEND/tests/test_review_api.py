@@ -157,7 +157,7 @@ def test_manager_reads_everything_but_changes_nothing(db_session: Session, app: 
 def test_admin_edits_and_regenerates_but_never_rejects_a_sequence(
     db_session: Session, app: FastAPI
 ) -> None:
-    """T-206: an admin edits and regenerates any rep's sequence; rejecting stays owner-only (403)."""
+    """T-206: an admin edits and regenerates any rep's sequence; rejecting stays owner-only."""
     sequence = make_reviewable_sequence(db_session)
     client = _client(db_session, app, make_user(db_session, role=UserRole.ADMIN))
 

@@ -20,11 +20,11 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
-    func,
     Index,
     String,
     Text,
     UniqueConstraint,
+    func,
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -325,7 +325,8 @@ class EmailSequence(TimestampMixin, Base):
             "ck_email_sequences_approval_request_scope_valid",
         ),
         CheckConstraint(
-            f"approval_request_note IS NULL OR char_length(approval_request_note) <= {MAX_APPROVAL_NOTE_CHARS}",
+            "approval_request_note IS NULL OR "
+            f"char_length(approval_request_note) <= {MAX_APPROVAL_NOTE_CHARS}",
             name="ck_email_sequences_approval_request_note_length",
         ),
         UniqueConstraint("campaign_lead_id", name="uq_email_sequences_campaign_lead_id"),

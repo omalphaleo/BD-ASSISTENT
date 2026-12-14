@@ -59,7 +59,7 @@ describe("countdownText", () => {
 describe("status wording", () => {
   it("names each campaign state and gives each its own style", () => {
     expect(monitorStatusLabel("pending_admin_approval")).toBe(
-      "Pending Admin Approval",
+      "Waiting for Admin Approval",
     );
     const classes = [
       "running",

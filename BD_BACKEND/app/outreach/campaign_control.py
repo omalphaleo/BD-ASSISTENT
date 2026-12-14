@@ -11,9 +11,11 @@ second start, pause or resume on the wrong state is refused and changes nothing.
 Rules (M5-A4 plan, decisions 1 to 8):
 - Start: approved -> running. Plans three messages per eligible lead (planning.py), stores the
   resolved mailbox on the campaign, and refuses when no lead can be planned.
-- Pause: running -> paused. Planned, scheduled and deferred messages become held and lose their
-  slot and defer reason; a message already being sent finishes (A7 must not send held rows).
-- Resume: paused -> running. Held messages become planned again, never earlier than now.
+- Pause: running -> paused. Needs a reason (stored in a pause session, T-253). Planned, scheduled
+  and deferred messages become held and lose their slot and defer reason; a message already
+  being sent finishes (A7 must not send held rows).
+- Resume: paused -> running. Held messages become planned again, never earlier than now. Refused
+  while edits or removals of this pause are not yet approved by an admin (T-253).
 - Estimate: a pure approximation that ignores other campaigns' load (decision 8).
 """
 
@@ -33,9 +35,15 @@ from app.campaigns.models import (
     Campaign,
     CampaignLead,
     CampaignStatus,
+    EligibilityResult,
     EmailDraft,
     EmailSequence,
     SequenceStatus,
+)
+from app.campaigns.pause_models import (
+    LIVE_SESSION_STATUSES,
+    CampaignPauseSession,
+    PauseSessionStatus,
 )
 from app.campaigns.services import CampaignNotFoundError, can_view_campaign
 from app.campaigns.setting_override import parse_sequence_day_gaps
@@ -45,6 +53,7 @@ from app.core.models import User, UserRole
 from app.core.permissions import Permission, PermissionDeniedError, has_permission, is_owner
 from app.leads.matching import person_identity_key
 from app.leads.models import Person
+from app.outreach import pause_governance
 from app.outreach.calendar import (
     add_business_days,
     add_calendar_days_skip_weekend,
@@ -106,8 +115,16 @@ class DraftsNotApprovedError(Exception):
     """Start or resume refused: no admin sign-off of the drafts and attachments (T-218)."""
 
 
+class ApprovalsIncompleteError(Exception):
+    """Schedule refused: an active lead is not Approved, or a pause approval is open (T-371)."""
+
+
 class ApprovalPendingError(CampaignStateError):
     """Resume refused: unsent emails were edited and no admin has approved the changes yet."""
+
+
+class ChangesNotApprovedError(ApprovalPendingError):
+    """Resume refused: edits or removals made while paused still need an admin's approval."""
 
 
 class NoPlannableLeadsError(Exception):
@@ -240,6 +257,40 @@ def _record(
     )
 
 
+def count_unapproved_leads(db: Session, campaign_id: uuid.UUID) -> int:
+    """Eligible leads whose sequence is not Approved (Ready, Needs Attention, Waiting, Rejected).
+
+    Excluded leads are never sent, so they do not count; a removed lead has no row any more.
+    """
+    return (
+        db.scalar(
+            select(func.count(EmailSequence.id))
+            .join(CampaignLead, CampaignLead.id == EmailSequence.campaign_lead_id)
+            .where(
+                CampaignLead.campaign_id == campaign_id,
+                CampaignLead.eligibility_result != EligibilityResult.EXCLUDED,
+                EmailSequence.status != SequenceStatus.APPROVED,
+            )
+        )
+        or 0
+    )
+
+
+def has_open_pause_approval(db: Session, campaign_id: uuid.UUID) -> bool:
+    """Whether a pause session is still open, submitted or sent back for this campaign (T-371)."""
+    return (
+        db.scalar(
+            select(CampaignPauseSession.id)
+            .where(
+                CampaignPauseSession.campaign_id == campaign_id,
+                CampaignPauseSession.status.in_(LIVE_SESSION_STATUSES),
+            )
+            .limit(1)
+        )
+        is not None
+    )
+
+
 def has_approved_lead(db: Session, campaign_id: uuid.UUID) -> bool:
     """Whether at least one lead of the campaign is approved by the admin (T-224).
 
@@ -282,6 +333,7 @@ def start_campaign(
         DraftsNotApprovedError: no lead is approved by the admin (T-218, T-224).
         NoMailboxError / AmbiguousMailboxError: no single usable mailbox (decision 5).
         SettingOverrideBlockedError: custom sending settings are pending approval or rejected.
+        ApprovalsIncompleteError: an active lead is not Approved or a pause approval is open.
         NoPlannableLeadsError: every lead was skipped; nothing is changed.
     """
     campaign = _load_for_operation(db, actor, campaign_id)
@@ -292,6 +344,9 @@ def start_campaign(
     # Drafting and review were never blocked, but launching waits for the admin's decision on
     # custom sending settings (T-358).
     assert_launchable(campaign)
+    # Scheduling waits for every active lead and every pause approval (T-371).
+    if count_unapproved_leads(db, campaign.id) or has_open_pause_approval(db, campaign.id):
+        raise ApprovalsIncompleteError
     mailbox = resolve_campaign_mailbox(db, campaign)
     if scheduled_start_at is not None:
         # Checked on the server against the same list the screen showed, so a past, off-grid or
@@ -336,18 +391,29 @@ def start_campaign(
 
 
 def pause_campaign(
-    db: Session, actor: User, campaign_id: uuid.UUID, *, ip_address: str | None = None
+    db: Session,
+    actor: User,
+    campaign_id: uuid.UUID,
+    *,
+    pause_reason: str,
+    ip_address: str | None = None,
 ) -> PauseResult:
     """Pause a running campaign: waiting messages become held and lose slot and defer reason.
 
+    Opens the pause session that stores the mandatory reason (T-253); the audit event carries
+    only the reason's length, never its text.
+
     Raises:
+        MissingNoteError: the pause reason is blank.
         PermissionDeniedError: a manager may not pause a campaign.
         CampaignNotFoundError: no such campaign, or it is another rep's (admins see all).
         CampaignStateError: the campaign is not running.
     """
+    pause_governance.require_note(pause_reason)
     campaign = _load_for_run_control(db, actor, campaign_id)
     if campaign.status is not CampaignStatus.RUNNING:
         raise CampaignStateError
+    session = pause_governance.open_session(db, campaign, actor, pause_reason)
     held = db.execute(
         update(OutreachMessage)
         .where(
@@ -357,7 +423,14 @@ def pause_campaign(
         .values(status=OutreachMessageStatus.HELD, scheduled_for=None, defer_reason=None)
     ).rowcount
     campaign.status = CampaignStatus.PAUSED
-    _record(db, AuditAction.CAMPAIGN_PAUSED, actor, campaign, {"held_messages": held}, ip_address)
+    _record(
+        db,
+        AuditAction.CAMPAIGN_PAUSED,
+        actor,
+        campaign,
+        {"held_messages": held, "reason_chars": len(session.pause_reason)},
+        ip_address,
+    )
     db.commit()
     return PauseResult(status=campaign.status, held_messages=held)
 
@@ -437,6 +510,7 @@ def resume_campaign(
         PermissionDeniedError: a manager may not resume a campaign.
         CampaignNotFoundError: no such campaign, or it is another rep's (admins see all).
         CampaignStateError: the campaign is not paused.
+        ChangesNotApprovedError: edits or removals made while paused are not approved yet.
         DraftsNotApprovedError: no lead is approved by the admin (T-218, T-224).
     """
     campaign = _load_for_run_control(db, actor, campaign_id)
@@ -445,6 +519,14 @@ def resume_campaign(
         raise ApprovalPendingError
     if campaign.status is not CampaignStatus.PAUSED:
         raise CampaignStateError
+    pause = pause_governance.live_session(db, campaign.id, lock=True)
+    if pause is not None:
+        if pause_governance.count_changes(db, pause) > 0:
+            # Recorded edits or removals that no admin approved (never submitted, or sent back).
+            raise ChangesNotApprovedError
+        # Nothing changed during this pause: the plain resume flow applies (T-253).
+        pause.status = PauseSessionStatus.NO_CHANGES
+        pause.closed_at = now()
     if not has_approved_lead(db, campaign.id):  # files changed while paused: approve again
         raise DraftsNotApprovedError
     current = now()

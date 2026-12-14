@@ -97,6 +97,14 @@ class AuditAction(StrEnum):
     # unlocks resume. Ids, step and field names only, never email text.
     CAMPAIGN_MESSAGE_EDITED = "campaign.message_edited"
     CAMPAIGN_CHANGES_APPROVED = "campaign.changes_approved"
+    # Pause governance (T-253): ids, counts and lengths only, never the reasons or email text.
+    CAMPAIGN_CHANGES_SUBMITTED = "campaign.changes_submitted"
+    CAMPAIGN_CHANGES_REJECTED = "campaign.changes_rejected"
+    # One changed item decided on its own (T-367); ids and counts only.
+    CAMPAIGN_CHANGE_ITEM_APPROVED = "campaign.change_item_approved"
+    CAMPAIGN_CHANGE_ITEM_REJECTED = "campaign.change_item_rejected"
+    # An admin approved and finalized their own pause edits in one step (T-368); ids/counts only.
+    CAMPAIGN_CHANGES_SELF_APPROVED = "campaign.changes_self_approved"
     # A lead whose emails were all still unsent was removed from a running or paused campaign.
     # Ids and counts only: the campaign id is the object, the person id and email count go in
     # the summary, never a name or address.

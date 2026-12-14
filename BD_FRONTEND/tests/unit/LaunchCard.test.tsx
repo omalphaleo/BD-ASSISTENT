@@ -139,13 +139,28 @@ describe("the inline Launch card", () => {
       "aria-checked",
       "true",
     );
-    await userEvent.click(screen.getByRole("button", { name: "Start Sending Campaign" }));
+    await userEvent.click(screen.getByRole("button", { name: "Start Sending Now" }));
     expect(onConfirm).toHaveBeenCalledWith(null);
+  });
+
+  it("a future day never shows Start now and pre-selects its 09:00 slot (T-373)", async () => {
+    // Even if the server said start_now_available for the day, only today may offer it.
+    mocks.slots.mockResolvedValue({
+      data: { ...withSlots, start_now_available: true, start_now_finish_at: SLOT_0900 },
+    });
+    const onConfirm = card();
+    await screen.findByRole("radio", { name: "Start now" });
+    await userEvent.click(screen.getByRole("button", { name: "Next business day" }));
+    const first = await screen.findByRole("radio", { name: "09:00" });
+    await waitFor(() => expect(screen.queryByRole("radio", { name: "Start now" })).toBeNull());
+    expect(first).toHaveAttribute("aria-checked", "true");
+    await userEvent.click(screen.getByRole("button", { name: "Schedule Sending" }));
+    expect(onConfirm).toHaveBeenCalledWith(SLOT_0900);
   });
 
   it("submits the chosen slot's timestamp, and stays disabled until one is chosen", async () => {
     const onConfirm = card();
-    const submit = screen.getByRole("button", { name: "Start Sending Campaign" });
+    const submit = screen.getByRole("button", { name: "Schedule Sending" });
     await screen.findByRole("radio", { name: "09:15" });
     expect(submit).toBeDisabled(); // nothing chosen and "start now" does not fit
     await userEvent.click(screen.getByRole("radio", { name: "09:15" }));

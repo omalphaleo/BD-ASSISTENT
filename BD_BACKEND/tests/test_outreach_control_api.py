@@ -62,7 +62,7 @@ def test_start_pause_resume_round_trip(db_session: Session, app: FastAPI) -> Non
         "created_messages": 3,
         "skipped": {},
     }
-    paused = client.post(f"/campaigns/{campaign.id}/pause")
+    paused = client.post(f"/campaigns/{campaign.id}/pause", json={"pause_reason": "Test pause"})
     assert (paused.status_code, paused.json()) == (200, {"status": "paused", "held_messages": 3})
     resumed = client.post(f"/campaigns/{campaign.id}/resume")
     assert (resumed.status_code, resumed.json()) == (
@@ -96,7 +96,8 @@ def test_admin_cannot_start_but_may_pause_and_resume(db_session: Session, app: F
     client = _client(db_session, app, make_user(db_session, role=UserRole.ADMIN))
     assert client.post(f"/campaigns/{campaign.id}/start").status_code == 403
     for action in ("pause", "resume"):
-        response = client.post(f"/campaigns/{campaign.id}/{action}")
+        body = {"pause_reason": "Test pause"} if action == "pause" else None
+        response = client.post(f"/campaigns/{campaign.id}/{action}", json=body)
         assert (response.status_code, response.json()["code"]) == (409, "campaign_state")
     assert client.get(f"/campaigns/{campaign.id}/estimate").status_code == 200
 
@@ -115,7 +116,12 @@ def test_wrong_state_is_409_campaign_state(db_session: Session, app: FastAPI) ->
     """Pausing an approved campaign and starting twice both answer 409 campaign_state."""
     campaign = make_startable_campaign(db_session)
     client = _client(db_session, app, _owner(db_session, campaign))
-    assert client.post(f"/campaigns/{campaign.id}/pause").json()["code"] == "campaign_state"
+    assert (
+        client.post(f"/campaigns/{campaign.id}/pause", json={"pause_reason": "Test pause"}).json()[
+            "code"
+        ]
+        == "campaign_state"
+    )
     client.post(f"/campaigns/{campaign.id}/start")
     second = client.post(f"/campaigns/{campaign.id}/start")
     assert (second.status_code, second.json()["code"]) == (409, "campaign_state")
@@ -151,6 +157,7 @@ def test_nothing_to_plan_is_409_with_the_skip_counts(db_session: Session, app: F
     assert response.json()["skipped"] == {"no_usable_email": 1}
 
 
+@pytest.mark.usefixtures("on_a_wednesday")
 def test_estimate_body_has_the_dates_warnings_and_assumptions(
     db_session: Session, app: FastAPI
 ) -> None:

@@ -126,9 +126,7 @@ def test_audit_event_does_not_contain_the_note(db_session: Session, app: FastAPI
     _client(db_session, app, rep).post(REQUEST_URL.format(id=sequence.id), json={"note": NOTE})
 
     events = list(
-        db_session.scalars(
-            select(AuditLog).where(AuditLog.action == "sequence.approval_requested")
-        )
+        db_session.scalars(select(AuditLog).where(AuditLog.action == "sequence.approval_requested"))
     )
     assert len(events) == 1
     assert NOTE not in str(events[0].__dict__)
@@ -158,13 +156,13 @@ def test_send_back_clears_the_note(db_session: Session, app: FastAPI) -> None:
     assert _stored_note(db_session, sequence) is None
 
 
-def test_cancel_clears_the_note(db_session: Session, app: FastAPI) -> None:
-    """When the rep cancels the lead while it waits, the note is gone."""
+def test_cancel_while_waiting_is_refused_keeps_note(db_session: Session, app: FastAPI) -> None:
+    """A lead waiting for approval is locked for the rep: cancel answers 409 and the note stays."""
     rep, _, sequence = _ready(db_session)
     client = _client(db_session, app, rep)
     client.post(REQUEST_URL.format(id=sequence.id), json={"note": NOTE})
 
     answer = client.post(f"{SEQUENCES_URL}/{sequence.id}/reject")
 
-    assert answer.status_code == 200
-    assert _stored_note(db_session, sequence) is None
+    assert answer.status_code == 409
+    assert _stored_note(db_session, sequence) == NOTE

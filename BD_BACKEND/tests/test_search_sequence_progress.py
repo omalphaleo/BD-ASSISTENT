@@ -10,7 +10,12 @@ active campaigns however many leads it holds. Synthetic data on a real PostgreSQ
 
 from datetime import timedelta
 
-from factories.campaigns import make_campaign, make_campaign_lead, make_email_draft, make_email_sequence
+from factories.campaigns import (
+    make_campaign,
+    make_campaign_lead,
+    make_email_draft,
+    make_email_sequence,
+)
 from factories.outreach import make_mailbox, make_outreach_message
 from factories.search import make_eligible_person
 from sqlalchemy import event
@@ -120,9 +125,16 @@ def test_messages_of_another_campaign_do_not_count(db_session: Session) -> None:
     person = _lead_with_messages(db_session, [SENT])
     other = make_campaign(db_session, status=CampaignStatus.COMPLETED)
     other_lead = make_campaign_lead(db_session, campaign=other, person=person)
-    draft = make_email_draft(db_session, sequence=make_email_sequence(db_session, campaign_lead=other_lead))
+    draft = make_email_draft(
+        db_session, sequence=make_email_sequence(db_session, campaign_lead=other_lead)
+    )
     make_outreach_message(
-        db_session, draft=draft, status=SENT, scheduled_for=now(), sent_at=now(), campaign_id=other.id
+        db_session,
+        draft=draft,
+        status=SENT,
+        scheduled_for=now(),
+        sent_at=now(),
+        campaign_id=other.id,
     )
 
     assert _row(db_session, person).active_campaign_steps_sent == 1

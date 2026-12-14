@@ -23,6 +23,11 @@ function todayText(): string {
   return new Date().toLocaleDateString("en-CA");
 }
 
+/** Today's date as YYYY-MM-DD in the sending zone (what the server calls "today"). */
+function todayIn(zone: string): string {
+  return new Date().toLocaleDateString("en-CA", { timeZone: zone });
+}
+
 /** "Today by 10:17" or "Mon, 15 Dec by 10:17" for an instant, in the sending zone. */
 function completionText(zone: string, instant: string): string {
   const moment = new Date(instant);
@@ -114,11 +119,20 @@ export default function LaunchCard({
   const isStart = mode === "start";
   const [date, setDate] = useState(todayText);
   const [picked, setPicked] = useState<string | null>(null);
-  const { answer, loading, problem } = useStartSlots({ mailboxId, eligibleCount, date, campaignId });
+  const loaded = useStartSlots({ mailboxId, eligibleCount, date, campaignId });
+  const { loading, problem } = loaded;
+  // The previous day's answer stays in the hook while the next one loads; never show it for the
+  // new date, or "Start now" would flash on a future day (T-373).
+  const answer = loading ? null : loaded.answer;
+  // "Start now" only exists for today, in the sending zone (the server also checks this).
+  const isToday = answer !== null && date === todayIn(answer.timezone);
+  const showStartNow = isToday && answer.start_now_available;
 
-  // "Start now" is the default whenever the server says it fits; otherwise nothing is chosen yet.
-  const selection = picked ?? (answer?.start_now_available ? NOW : null);
-  const noSlotAtAll = answer !== null && answer.slots.length === 0 && !answer.start_now_available;
+  // Today: "Start now" is the default when it fits, otherwise nothing is chosen yet. A later day
+  // pre-selects its first slot (09:00 when the window opens then).
+  const selection =
+    picked ?? (showStartNow ? NOW : !isToday && answer ? (answer.slots[0]?.start_at ?? null) : null);
+  const noSlotAtAll = answer !== null && answer.slots.length === 0 && !showStartNow;
 
   function changeDate(next: string) {
     setDate(next);
@@ -165,9 +179,9 @@ export default function LaunchCard({
             </span>
             {loading && <p role="status">Loading the available start times…</p>}
             {problem && <p role="status">{problem}</p>}
-            {answer && (answer.start_now_available || answer.slots.length > 0) && (
+            {answer && (showStartNow || answer.slots.length > 0) && (
               <div className="launch-slots" role="radiogroup" aria-labelledby="launch-slots-label">
-                {answer.start_now_available && (
+                {showStartNow && (
                   <button
                     type="button"
                     role="radio"
@@ -224,7 +238,7 @@ export default function LaunchCard({
               disabled={!canConfirm}
               onClick={() => onConfirm(selection === null || selection === NOW ? null : selection)}
             >
-              {isStart ? "Start Sending Campaign" : "Resume Campaign"}
+              {!isStart ? "Resume Campaign" : selection === NOW ? "Start Sending Now" : "Schedule Sending"}
             </button>
           </div>
         </div>

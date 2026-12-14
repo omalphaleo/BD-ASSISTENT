@@ -58,7 +58,9 @@ ACTIVITY_ACTIONS: Final = (
     AuditAction.CAMPAIGN_RESUMED,
     AuditAction.CAMPAIGN_MESSAGE_EDITED,
     AuditAction.CAMPAIGN_LEAD_REMOVED,
+    AuditAction.CAMPAIGN_CHANGES_SUBMITTED,
     AuditAction.CAMPAIGN_CHANGES_APPROVED,
+    AuditAction.CAMPAIGN_CHANGES_REJECTED,
 )
 
 
@@ -259,6 +261,10 @@ def _detail(action: str, summary: dict[str, object] | None) -> str | None:
         return "edited " + ", ".join(fields) if isinstance(fields, list) else "edited an email"
     if action == AuditAction.CAMPAIGN_LEAD_REMOVED:
         return f"removed a lead and {data.get('removed_messages', 0)} unsent emails"
+    if action == AuditAction.CAMPAIGN_CHANGES_SUBMITTED:
+        return f"{data.get('changes', 0)} changes sent for approval"
+    if action == AuditAction.CAMPAIGN_CHANGES_REJECTED:
+        return "changes sent back by an admin"
     return None
 
 

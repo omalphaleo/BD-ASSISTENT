@@ -479,7 +479,7 @@ def test_a_changed_attachment_list_clears_every_approval(db_session: Session, ap
 
 
 def test_the_old_campaign_level_approval_routes_are_gone(db_session: Session, app: FastAPI) -> None:
-    """The campaign-wide approve-drafts, reject-drafts, undo-approval and bulk-approve routes no longer exist.
+    """The campaign-wide approve, reject, undo-approval and bulk-approve routes no longer exist.
 
     The campaign-wide request-approval route is deliberately back (whole-campaign request), so it is
     not listed here.

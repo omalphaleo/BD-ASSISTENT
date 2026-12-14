@@ -97,7 +97,7 @@ def test_resume_waits_25_to_30_seconds_before_the_first_email(
     """Resume: every held email is planned at least 25 s ahead, and the monitor shows warm-up."""
     campaign, client = _owner_client(db_session, app)
     client.post(f"/campaigns/{campaign.id}/start")
-    client.post(f"/campaigns/{campaign.id}/pause")
+    client.post(f"/campaigns/{campaign.id}/pause", json={"pause_reason": "Test pause"})
     before = now()
     assert client.post(f"/campaigns/{campaign.id}/resume").status_code == 200
     offsets = _planned_offsets(db_session, campaign, before)
@@ -111,7 +111,9 @@ def test_pause_during_the_warm_up_stops_everything(db_session: Session, app: Fas
     """Pausing inside the warm-up holds every email, so none is left to send."""
     campaign, client = _owner_client(db_session, app)
     client.post(f"/campaigns/{campaign.id}/start")
-    paused = client.post(f"/campaigns/{campaign.id}/pause").json()
+    paused = client.post(
+        f"/campaigns/{campaign.id}/pause", json={"pause_reason": "Test pause"}
+    ).json()
     assert paused["held_messages"] == 3
     body = client.get(f"/campaigns/{campaign.id}/monitor").json()
     assert (body["warming_up"], body["next_send_at"]) == (False, None)

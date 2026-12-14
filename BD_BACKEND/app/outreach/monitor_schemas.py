@@ -17,6 +17,7 @@ from app.campaigns.review_schemas import (
     EmailDetail,
     SectionName,
 )
+from app.outreach.pause_schemas import Note
 
 MAX_SUBJECT_LENGTH = 255  # matches email_drafts.subject
 MAX_BODY_LENGTH = 20_000
@@ -101,6 +102,7 @@ class EditMessageRequest(BaseModel):
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_SUBJECT_LENGTH)
     ]
     body: Annotated[str, StringConstraints(min_length=1, max_length=MAX_BODY_LENGTH)]
+    change_reason: Note  # mandatory reason for the edit (T-253)
 
 
 class EditMessageResponse(BaseModel):
@@ -155,6 +157,7 @@ class EditSectionsRequest(BaseModel):
         dict[SectionName, Annotated[str, Field(max_length=MAX_SECTION_CHARS)]],
         Field(min_length=1, max_length=MAX_SECTIONS_PER_EDIT),
     ]
+    change_reason: Note  # mandatory reason for the edit (T-253)
 
 
 class ApproveChangesResponse(BaseModel):

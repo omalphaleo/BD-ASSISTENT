@@ -52,6 +52,9 @@ vi.mock("@/lib/api/sdk.gen", () => ({
   assignOwnerInBulkPeopleOwnerPost: assignOwnerMock,
   getFilterOptionsSearchFilterOptionsGet: optionsMock,
   listSegmentsSegmentsGet: listSegmentsMock,
+  // The screen loads the import picker list on mount; an empty history is enough here.
+  // A plain function, not vi.fn(): the suite resets mocks between tests.
+  listImportsImportsGet: async () => ({ data: { items: [] }, response: { status: 200 } }),
   createSegmentSegmentsPost: vi.fn(),
   updateSegmentSegmentsSegmentIdPatch: vi.fn(),
   deleteSegmentSegmentsSegmentIdDelete: vi.fn(),
@@ -168,7 +171,7 @@ describe("SearchScreen", () => {
     const message = await screen.findByText("No leads match these filters.");
     const table = screen.getByRole("table");
     expect(table).toContainElement(message);
-    expect(message.closest("td")).toHaveAttribute("colspan", "9");
+    expect(message.closest("td")).toHaveAttribute("colspan", "10");
     for (const name of ["Name", "Title", "Company", "Location", "Email", "Owner", "Last contacted", "Status"]) {
       expect(within(table).getByRole("columnheader", { name: new RegExp(name) })).toBeInTheDocument();
     }
@@ -281,11 +284,15 @@ describe("SearchScreen", () => {
     expect(screen.getByRole("status").lastElementChild).toBe(selectAll);
     await userEvent.click(screen.getByRole("checkbox", { name: "Select all leads on this page" }));
     expect(screen.getByRole("status")).toHaveTextContent("2 selected");
-    await userEvent.click(selectAll);
+    // With a selection the same button turns into "Clear selection".
+    expect(screen.queryByRole("button", { name: "Select all" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Clear selection" }));
+    expect(screen.getByRole("status")).toHaveTextContent("0 selected");
+
+    await userEvent.click(screen.getByRole("button", { name: "Select all" }));
     expect(screen.getByRole("status")).toHaveTextContent("120 selected");
     expect(screen.getByRole("checkbox", { name: "Select First1 Last" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Add to campaign" })).toBeEnabled();
-    expect(selectAll).toBeDisabled();
 
     await userEvent.click(screen.getByRole("button", { name: "Clear selection" }));
     expect(screen.getByRole("status")).toHaveTextContent("0 selected");
@@ -323,7 +330,11 @@ describe("SearchScreen", () => {
       },
     });
     expect(screen.queryByRole("button", { name: "Export CSV" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Select all" })).not.toBeInTheDocument();
+    // Select all is offered here too, but scoped to the assigned rows on this page.
+    expect(screen.getByRole("button", { name: "Select all" })).toHaveAttribute(
+      "title",
+      "Select all 2 assigned leads on this page",
+    );
     expect(screen.queryByRole("button", { name: "Assign to" })).not.toBeInTheDocument();
     expect(assignableUsersMock).not.toHaveBeenCalled();
 
@@ -400,7 +411,8 @@ describe("SearchScreen", () => {
     searchMock
       .mockResolvedValueOnce(
         answer([
-          row("1", { owner: { id: "old-rep", name: "old@example.com" } }),
+          // Unassigned, so no overwrite-confirmation dialog interrupts the plain assignment.
+          row("1"),
           row("2", { owner: { id: "rep-1", name: "rep@example.com" } }),
         ], 2),
       )
@@ -565,7 +577,6 @@ describe("SearchScreen", () => {
     window.sessionStorage.clear();
     render(<SearchScreen />);
     await screen.findByRole("link", { name: "First1 Last" });
-    await userEvent.click(screen.getByRole("checkbox", { name: "Select all leads on this page" }));
     await userEvent.click(screen.getByRole("button", { name: "Select all" }));
     await userEvent.click(screen.getByRole("button", { name: "Add to campaign" }));
 

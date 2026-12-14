@@ -108,6 +108,27 @@
         "title": "AddOptOutRequest",
         "type": "object"
       },
+      "AdminFinalizeRequest": {
+        "additionalProperties": false,
+        "description": "Optional overall note stored with an admin's one-step approval of their own edits.",
+        "properties": {
+          "overall_change_note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overall Change Note"
+          }
+        },
+        "title": "AdminFinalizeRequest",
+        "type": "object"
+      },
       "ApprovalBatchResponse": {
         "description": "Answer of the whole-campaign request and approve-all actions (T-235).",
         "properties": {
@@ -149,6 +170,27 @@
           }
         },
         "title": "ApprovalRequestBody",
+        "type": "object"
+      },
+      "ApproveChangesRequest": {
+        "additionalProperties": false,
+        "description": "Optional admin feedback stored with the approval.",
+        "properties": {
+          "admin_feedback": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Admin Feedback"
+          }
+        },
+        "title": "ApproveChangesRequest",
         "type": "object"
       },
       "ApproveChangesResponse": {
@@ -3056,6 +3098,12 @@
             "title": "Body",
             "type": "string"
           },
+          "change_reason": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Change Reason",
+            "type": "string"
+          },
           "subject": {
             "maxLength": 255,
             "minLength": 1,
@@ -3065,7 +3113,8 @@
         },
         "required": [
           "subject",
-          "body"
+          "body",
+          "change_reason"
         ],
         "title": "EditMessageRequest",
         "type": "object"
@@ -3107,10 +3156,17 @@
             },
             "title": "Ai Sections",
             "type": "object"
+          },
+          "change_reason": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Change Reason",
+            "type": "string"
           }
         },
         "required": [
-          "ai_sections"
+          "ai_sections",
+          "change_reason"
         ],
         "title": "EditSectionsRequest",
         "type": "object"
@@ -6347,7 +6403,9 @@
           "sla_reminder",
           "approval_requested",
           "override_requested",
-          "override_decided"
+          "override_decided",
+          "changes_submitted",
+          "changes_decided"
         ],
         "title": "NotificationType",
         "type": "string"
@@ -6933,6 +6991,180 @@
         "title": "OwnerSummary",
         "type": "object"
       },
+      "PauseChangeItem": {
+        "description": "One changed item: an edited email (with its section diffs) or a removed lead.",
+        "properties": {
+          "admin_feedback": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Admin Feedback"
+          },
+          "change_reason": {
+            "title": "Change Reason",
+            "type": "string"
+          },
+          "changed_at": {
+            "format": "date-time",
+            "title": "Changed At",
+            "type": "string"
+          },
+          "changed_by_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed By Email"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "lead_label": {
+            "title": "Lead Label",
+            "type": "string"
+          },
+          "message_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message Id"
+          },
+          "recipient_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recipient Address"
+          },
+          "removed_steps": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Removed Steps",
+            "type": "array"
+          },
+          "reviewed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed At"
+          },
+          "reviewed_by_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed By Email"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/SectionDiff"
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "lead_label",
+          "step",
+          "message_id",
+          "recipient_address",
+          "sections",
+          "removed_steps",
+          "change_reason",
+          "changed_by_email",
+          "changed_at",
+          "status",
+          "admin_feedback",
+          "reviewed_by_email",
+          "reviewed_at"
+        ],
+        "title": "PauseChangeItem",
+        "type": "object"
+      },
+      "PauseChangesResponse": {
+        "description": "Campaign status after submit, approve or reject.",
+        "properties": {
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "PauseChangesResponse",
+        "type": "object"
+      },
+      "PauseRequest": {
+        "additionalProperties": false,
+        "description": "Why the campaign is being paused (mandatory).",
+        "properties": {
+          "pause_reason": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Pause Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pause_reason"
+        ],
+        "title": "PauseRequest",
+        "type": "object"
+      },
       "PauseResponse": {
         "description": "Result of pausing: the new status and how many waiting messages were held.",
         "properties": {
@@ -6950,6 +7182,189 @@
           "held_messages"
         ],
         "title": "PauseResponse",
+        "type": "object"
+      },
+      "PauseReviewResponse": {
+        "description": "Everything the admin (or the owning rep, for the feedback banner) sees for one pause.\n\n`session` is None when the campaign was never paused under governance (for example paused\nbefore this feature existed and not edited since).",
+        "properties": {
+          "admin_flow": {
+            "title": "Admin Flow",
+            "type": "boolean"
+          },
+          "campaign_status": {
+            "title": "Campaign Status",
+            "type": "string"
+          },
+          "can_admin_finalize": {
+            "title": "Can Admin Finalize",
+            "type": "boolean"
+          },
+          "can_approve": {
+            "title": "Can Approve",
+            "type": "boolean"
+          },
+          "can_reject": {
+            "title": "Can Reject",
+            "type": "boolean"
+          },
+          "can_submit": {
+            "title": "Can Submit",
+            "type": "boolean"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/PauseChangeItem"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "session": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PauseSessionView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unchanged": {
+            "items": {
+              "$ref": "#/components/schemas/UnchangedItem"
+            },
+            "title": "Unchanged",
+            "type": "array"
+          }
+        },
+        "required": [
+          "campaign_status",
+          "session",
+          "changes",
+          "unchanged",
+          "can_submit",
+          "can_approve",
+          "can_reject",
+          "admin_flow",
+          "can_admin_finalize"
+        ],
+        "title": "PauseReviewResponse",
+        "type": "object"
+      },
+      "PauseSessionView": {
+        "description": "The header of the review: why paused, the overall note and the admin's decision.",
+        "properties": {
+          "admin_feedback": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Admin Feedback"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "overall_change_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overall Change Note"
+          },
+          "pause_reason": {
+            "title": "Pause Reason",
+            "type": "string"
+          },
+          "paused_at": {
+            "format": "date-time",
+            "title": "Paused At",
+            "type": "string"
+          },
+          "paused_by_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused By Email"
+          },
+          "reviewed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed At"
+          },
+          "reviewed_by_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed By Email"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "submitted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted At"
+          },
+          "submitted_by_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted By Email"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "pause_reason",
+          "paused_by_email",
+          "paused_at",
+          "overall_change_note",
+          "submitted_by_email",
+          "submitted_at",
+          "reviewed_by_email",
+          "reviewed_at",
+          "admin_feedback"
+        ],
+        "title": "PauseSessionView",
         "type": "object"
       },
       "PersonCardResponse": {
@@ -7867,6 +8282,23 @@
         "title": "RegenerateRequest",
         "type": "object"
       },
+      "RejectChangesRequest": {
+        "additionalProperties": false,
+        "description": "Why the admin sends the changes back (mandatory).",
+        "properties": {
+          "admin_feedback": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Admin Feedback",
+            "type": "string"
+          }
+        },
+        "required": [
+          "admin_feedback"
+        ],
+        "title": "RejectChangesRequest",
+        "type": "object"
+      },
       "RejectDraftsRequest": {
         "additionalProperties": false,
         "description": "The admin's reason for sending a campaign's drafts back to the rep (T-222).",
@@ -7912,6 +8344,23 @@
           "record"
         ],
         "title": "ReleaseQuarantineResponse",
+        "type": "object"
+      },
+      "RemoveLeadRequest": {
+        "additionalProperties": false,
+        "description": "Why the lead is being taken out of the campaign (mandatory).",
+        "properties": {
+          "change_reason": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Change Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "change_reason"
+        ],
+        "title": "RemoveLeadRequest",
         "type": "object"
       },
       "RemoveLeadResponse": {
@@ -8519,6 +8968,30 @@
           "generated_values"
         ],
         "title": "SectionAssistResponse",
+        "type": "object"
+      },
+      "SectionDiff": {
+        "description": "One AI section that changed: its text before the pause edits and now.",
+        "properties": {
+          "after": {
+            "title": "After",
+            "type": "string"
+          },
+          "before": {
+            "title": "Before",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "before",
+          "after"
+        ],
+        "title": "SectionDiff",
         "type": "object"
       },
       "SectionKind": {
@@ -10067,6 +10540,23 @@
         "title": "StructureUpdate",
         "type": "object"
       },
+      "SubmitChangesRequest": {
+        "additionalProperties": false,
+        "description": "The overall note that goes to the admin with the paused campaign's changes.",
+        "properties": {
+          "overall_change_note": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Overall Change Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "overall_change_note"
+        ],
+        "title": "SubmitChangesRequest",
+        "type": "object"
+      },
       "TargetFieldResponse": {
         "description": "One canonical field a column can be mapped to (from the registry in leads.contracts).",
         "properties": {
@@ -10325,6 +10815,25 @@
           "offset"
         ],
         "title": "UnassignedListResponse",
+        "type": "object"
+      },
+      "UnchangedItem": {
+        "description": "An unsent email nobody touched while paused (shown only on request).",
+        "properties": {
+          "lead_label": {
+            "title": "Lead Label",
+            "type": "string"
+          },
+          "step": {
+            "title": "Step",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "lead_label",
+          "step"
+        ],
+        "title": "UnchangedItem",
         "type": "object"
       },
       "UnmappedColumnResponse": {
@@ -11717,7 +12226,7 @@
     },
     "/campaigns/{campaign_id}/approve-changes": {
       "post": {
-        "description": "An admin approves the edits of a paused campaign; resume is then allowed.",
+        "description": "An admin approves the changes after the nine checks re-run; the campaign stays paused.",
         "operationId": "approve_changes_campaigns__campaign_id__approve_changes_post",
         "parameters": [
           {
@@ -11731,6 +12240,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ApproveChangesRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {
@@ -12903,7 +13429,7 @@
     },
     "/campaigns/{campaign_id}/messages/{message_id}/remove-lead": {
       "post": {
-        "description": "Remove the email's lead and all its unsent emails (owner or admin); 409 once one was sent.",
+        "description": "Remove the email's lead and its unsent emails (owner or admin); a reason is mandatory.",
         "operationId": "remove_lead_campaigns__campaign_id__messages__message_id__remove_lead_post",
         "parameters": [
           {
@@ -12927,6 +13453,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveLeadRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -13185,7 +13721,7 @@
     },
     "/campaigns/{campaign_id}/pause": {
       "post": {
-        "description": "Pause a running campaign (owner or admin): waiting messages are held until resumed.",
+        "description": "Pause a running campaign (owner or admin) with a mandatory reason (T-253).",
         "operationId": "pause_campaign_campaigns__campaign_id__pause_post",
         "parameters": [
           {
@@ -13199,6 +13735,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PauseRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -13262,6 +13808,510 @@
           }
         },
         "summary": "Pause Campaign",
+        "tags": [
+          "campaign-control"
+        ]
+      }
+    },
+    "/campaigns/{campaign_id}/pause-review": {
+      "get": {
+        "description": "What changed during the latest pause, with notes and the admin's decision (T-253).",
+        "operationId": "get_pause_review_campaigns__campaign_id__pause_review_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_unchanged",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Unchanged",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PauseReviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "No such campaign, or another rep's."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "Wrong state, or nothing to plan."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Get Pause Review",
+        "tags": [
+          "campaign-control"
+        ]
+      }
+    },
+    "/campaigns/{campaign_id}/pause-review/admin-finalize": {
+      "post": {
+        "description": "An admin approves and finalizes their own pause changes in one step (T-368).",
+        "operationId": "admin_finalize_changes_campaigns__campaign_id__pause_review_admin_finalize_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/AdminFinalizeRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PauseChangesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "No such campaign, or another rep's."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "Wrong state, or nothing to plan."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Admin Finalize Changes",
+        "tags": [
+          "campaign-control"
+        ]
+      }
+    },
+    "/campaigns/{campaign_id}/pause-review/changes/{change_id}/approve": {
+      "post": {
+        "description": "An admin approves one changed item after the nine checks re-run on it (T-367).",
+        "operationId": "approve_change_campaigns__campaign_id__pause_review_changes__change_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "change_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Change Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ApproveChangesRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApproveChangesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "No such campaign, or another rep's."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "Wrong state, or nothing to plan."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Approve Change",
+        "tags": [
+          "campaign-control"
+        ]
+      }
+    },
+    "/campaigns/{campaign_id}/pause-review/changes/{change_id}/reject": {
+      "post": {
+        "description": "An admin sends one changed item back with mandatory feedback (T-367).",
+        "operationId": "reject_change_campaigns__campaign_id__pause_review_changes__change_id__reject_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "change_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Change Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectChangesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PauseChangesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "No such campaign, or another rep's."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "Wrong state, or nothing to plan."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Reject Change",
+        "tags": [
+          "campaign-control"
+        ]
+      }
+    },
+    "/campaigns/{campaign_id}/pause-review/submit": {
+      "post": {
+        "description": "Send the recorded changes to an admin with an overall note (owner or admin).",
+        "operationId": "submit_changes_campaigns__campaign_id__pause_review_submit_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitChangesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PauseChangesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "No such campaign, or another rep's."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "Wrong state, or nothing to plan."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Submit Changes",
         "tags": [
           "campaign-control"
         ]
@@ -13378,6 +14428,100 @@
           }
         },
         "summary": "Get Queue",
+        "tags": [
+          "campaign-control"
+        ]
+      }
+    },
+    "/campaigns/{campaign_id}/reject-changes": {
+      "post": {
+        "description": "An admin sends the changes back with feedback; the campaign stays paused.",
+        "operationId": "reject_changes_campaigns__campaign_id__reject_changes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectChangesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PauseChangesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "No such campaign, or another rep's."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProblemResponse"
+                }
+              }
+            },
+            "description": "Wrong state, or nothing to plan."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Reject Changes",
         "tags": [
           "campaign-control"
         ]

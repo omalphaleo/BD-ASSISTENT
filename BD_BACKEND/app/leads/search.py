@@ -41,6 +41,7 @@ from app.compliance.eligibility import (
 from app.core.clock import now as clock_now
 from app.core.models import User, UserRole
 from app.core.visibility import viewable_owner_ids
+from app.imports.models import RawRow
 from app.leads.engagement import cooling_off_until
 from app.leads.filters import (
     SIZE_BAND_RANGES,
@@ -60,7 +61,6 @@ from app.leads.models import (
     PersonEmail,
     Touch,
 )
-from app.imports.models import RawRow
 from app.leads.search_schemas import (
     AssignedSearchResponse,
     AssignedSearchRow,
@@ -72,6 +72,7 @@ from app.leads.search_schemas import (
     SearchResponse,
     SearchRow,
 )
+
 # Narrow, read-only use of the send queue to show sequence progress (T-248); models only.
 from app.outreach.models import OutreachMessage, OutreachMessageStatus
 

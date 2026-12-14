@@ -83,9 +83,7 @@ def test_upgrade_backfills_waiting_leads_and_downgrade_drops_the_column(
 
         with engine.connect() as conn:
             rows = dict(
-                conn.execute(
-                    text("SELECT id, approval_request_scope FROM email_sequences")
-                ).all()
+                conn.execute(text("SELECT id, approval_request_scope FROM email_sequences")).all()
             )
         assert rows[waiting] == "lead"
         assert rows[ready] is None

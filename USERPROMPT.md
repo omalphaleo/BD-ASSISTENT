@@ -5903,3 +5903,196 @@ Status: Completed
 Summary: Removed the effect; the status tab is now read with useSearchParams in lazy useState initializers (startingFilters), and the Leads page wraps SearchScreen in a Suspense boundary. The five search tests that mock next/navigation gained useSearchParams. Not run.
 
 Status update: Completed (2026-12-09)
+
+## T-250: Docker containers running but the app does not open (2026-12-10)
+
+Prompt (verbatim):
+docker image is built container is running still app is not open why
+
+Status: Needs input
+
+Summary: The api container exits because Alembic finds two migrations both numbered 0034 (0034_approval_request_note and 0034_campaign_name_ci_unique, from the merged branches), so upgrade head fails with multiple heads; the frontend is up but the API is down. Diagnosed only; no files changed.
+
+Status update: Needs input (2026-12-10)
+Status: Needs input
+
+## T-251: Fix duplicate Alembic revision 0034 by giving one migration a different id (2026-12-10)
+
+Prompt (verbatim):
+fix alembi issue give differe id and remove error
+
+Status: Completed
+
+Summary: Renumbered the approval-request-note migration from 0034 to 0036 (revises 0035) so Alembic has a single head; rebuilt the API, which now starts, migrates the dev database to 0036 and answers /health with 200.
+
+One unrelated test, test_approval_request_note.py::test_cancel_clears_the_note, fails with 409 and was not investigated. A database that already ran the old 0034 approval-note migration needs re-stamping.
+Status update: Completed (2026-12-10)
+
+Status: Completed
+
+
+
+
+
+## T-252: Mid-campaign pause governance, granular diff tracking and mandatory change notes: Gate 1 design (2026-12-10)
+
+Prompt (verbatim):
+Task: Mid-Campaign Pause Governance, Granular Diff Tracking & Mandatory Change Notes. Implement a mid-campaign pause governance workflow across BD_BACKEND and BD_FRONTEND so that when a campaign is paused and modified (email edits, field edits, or lead/message deletions), every exact change is tracked, diff-highlighted for the Admin, explained with mandatory notes from the Rep, and explicitly approved by an Admin before resuming. (Full requirements: mandatory pause_reason; granular change tracking of draft edits, campaign/lead field edits and deletions; per-change change_reason and overall_change_note; Admin resume review UI with highlighted diffs, approve/reject; RBAC, 9-validator revalidation, migration, audit, OpenAPI client regen.) Gated plan: Gate 1 = inspect and present design, no code, stop and wait for approval; Gate 2 = implement and verify after approval.
+
+Status: Needs input
+
+Summary: Inspected pause/resume (outreach/campaign_control.py), paused-edit, lead removal and approval (outreach/campaign_changes.py), permissions, audit actions and the monitor UI. Presented a Gate 1 design; no code written.
+Gate 2 waits for approval; open decisions are listed in the design reply.
+Status update: Needs input (2026-12-10)
+
+
+
+## T-253: Mid-campaign pause governance, Gate 2 implementation (2026-12-10)
+
+Prompt (verbatim):
+1. yes 2.yeah admin can still edit and pause and he can resume but admin should also write a note why he changes in field guide notes which help to know what he want to right 3.Only email AI-section text edits and lead/message removals exist in the current app—there are no extra campaign/lead field editors to build. Track and diff only those two mutation types. 4. Keep existing M5 behavior (D-015 / T-222): Admin approval approves the pending changes and returns the campaign to Paused (ready to resume), so the owning Rep explicitly clicks Resume when ready—do not auto-resume sending on Admin approval. 5.Since M6 email notifications are not built yet, use the existing in-app notifications table plus displaying the Admin's rejection/approval feedback banner directly in the campaign/review view—no outbound notification email.
+
+Status: Needs input
+
+Summary: Built pause governance: migration 0037 and two tables, mandatory pause/edit/removal/overall/feedback notes, baseline diffs, submit, admin approve (re-runs the nine checks) and reject, in-app alerts, new routes, regenerated client, review UI with word diff, backend and frontend tests, docs. Backend: 3198 tests pass, 18 fail (all in areas this change does not touch; not compared with a clean baseline because HEAD has two Alembic heads); ruff clean on touched files; `tsc` and ESLint clean; Vitest not run (local Node 22.13 is below the required 22.18).
+Blocked on one thing: I ran Prettier by mistake on about 100 frontend files; undoing it needs `git checkout`, which the permission settings block, so the user must restore them (then `reapply_frontend.py` re-applies my 9 edited files).
+Status update: Needs input (2026-12-10)
+
+
+## T-254: Pause governance wrap-up: remove duplicate Approve button, run Vitest, apply migration 0037 (2026-12-10)
+
+Prompt (verbatim):
+Great, the frontend git diff is clean. Now complete the final three steps to wrap up this task: 1. Remove Duplicate Approve Button (MonitorHeader.tsx): remove the legacy "Approve Changes" button from MonitorHeader.tsx when PauseReviewPanel is rendered so the Admin only sees the single Approve / Reject buttons inside PauseReviewPanel. Re-verify tsc --noEmit and eslint after this edit. 2. Run Vitest with Node >= 22.18: check if a newer Node binary is installed locally and run vitest on pause-review.test.tsx, InspectEditor, MonitorScreen and OperationPanel tests; if none, tell me the exact command to run after upgrading Node. 3. Apply Migration 0037 & check backend tests: check alembic heads in BD_BACKEND; if a single head, apply 0037 to the local dev database; if two heads, show the IDs and ask before creating a merge revision. Run pytest on the new pause-governance and approval test files and confirm they pass.
+
+Status: Needs input
+
+Summary: Removed the legacy header "Approve Changes" button (the review panel holds Approve and Request revision); `tsc` and ESLint clean. Alembic has a single head (0037) in the source tree; applied 0037 to the dev database; 265 backend tests in the governance, monitor, approval, matrix, OpenAPI and heads files pass.
+Vitest not run: no Node 22.18 or newer is installed (only 22.13.1); the command to run after upgrading is in the reply.
+Status update: Needs input (2026-12-10)
+
+
+## T-366: Pending Approval tab in the Job Queue and monitor UI polish (2026-12-10)
+
+Prompt (verbatim):
+Task: Move Pause-Edit Approval into a "Pending Approval" Tab in Job Queue & Polish UI Structure. Update the campaign monitor UI (BD_FRONTEND) to move the pause-edit change review out of the standalone top card and integrate it as a "Pending Approval" tab inside the Job Queue section (All | Sent | Queued | Paused | Pending Approval | Failed), while fixing the visual layout of all notes, diffs, and editor inputs. (1) Tab with count badge; compact context banner above the Job Queue showing Pause Reason, Overall Change Note, Admin Rejection feedback and a "Review N pending changes" link that switches to the tab; inside the tab list only the modified or removed items, each with recipient and step badge, a bordered word diff with spacing, the rep's per-item reason note with author and timestamp, and actions (Rep: Edit, Submit All for Approval via NoteDialog; Admin: Approve Changes and Reject with Feedback). (2) InspectEditor: "Reason for edit (required)" label above the textarea, styled like globals.css, right above Save, shown only while editing; distinct padded callouts for Pause Reason, Overall Change Note and Admin Rejection banner; padding and gaps in diff cards and between del/ins spans; remove the legacy header Approve Changes button. Verification: inspect components and globals.css first; tsc and eslint clean; update MonitorScreen, PauseReviewPanel and InspectEditor tests.
+
+Status: Completed
+
+Summary: Review moved into a "Pending Approval" tab (count badge) of the job queue, with a compact summary strip above it; reason field, callouts and diff cards restyled; backend now returns `message_id` per change. `tsc`, ESLint and 27 backend tests pass; Vitest not run (Node 22.13.1 < 22.18).
+Status update: Completed (2026-12-10). Numbered T-366 because T-255 was already taken by an older entry.
+
+
+## T-367: Per-item admin approve/reject, post-approval view, smooth scroll, rep save flow (2026-12-10)
+
+Prompt (verbatim): Task: Per-Item Admin Approve/Reject, Post-Approval State Separation, Smooth Scroll Navigation & Rep Save-to-Review Flow. (1) Per-item status (pending|approved|rejected, admin_feedback, reviewed_by, reviewed_at) on CampaignPauseChange; endpoints to approve one item (re-run the 9 validators, 422 on failure) and reject one with mandatory feedback; session resolves automatically when no item is pending (all approved -> approved/paused; any rejected -> changes requested so the rep fixes only those); per-card status badge and Approve/Reject buttons for admins. (2) After approval the tab badge counts only pending items, approved items shown as Approved Changes, banner turns green with "View approved changes". (3) "Review N pending changes" switches to the tab and smooth-scrolls to the Job Queue. (4) Rep Save in InspectEditor: toast "Changes saved and added to Pending Approval", close the editor, switch to the tab and scroll. Gate 1: confirm the plan first, wait if schema is ambiguous. Gate 2: migration, services, endpoints, audit, pytest, OpenAPI client regen, tsc, eslint, ruff.
+
+Status: Completed
+
+Summary: Migration 0038 (per-item status, feedback, reviewer, time), per-item approve/reject endpoints with session resolution and audit, 10 new backend tests; frontend per-card Approve/Reject, Approved Changes tab, green banner, smooth scroll, toast and close-and-jump after a rep save. `ruff`, `tsc` and ESLint clean; backend tests pass except two estimate-date tests that were already failing; Vitest not run (Node 22.13.1 < 22.18).
+Status update: Completed (2026-12-10)
+
+
+## T-368: Admin single-step finalize and separate Approved Changes tab (2026-12-10)
+
+Prompt (verbatim):
+Task: Streamlined Admin Pause-Edit Self-Approval & Separate "Approved Changes" Tab. (1) Job Queue tabs: Pending Approval (N) (or Admin Changes (N) while an admin drafts their own edits) shows only unapproved items; a read-only Approved Changes (M) tab appears once items are approved. After any approval (an admin approving a rep, or an admin finalizing their own edits) approved items leave Pending, the active tab switches to Approved Changes (green Approved badge, who approved, timestamp, diffs, reasons, no buttons) and the banner says "All pause changes approved. Ready to resume campaign." with a link to Approved Changes. (2) Rep flow unchanged (pause, edit, submit with overall note, admin reviews per item or all). Admin flow: no Submit for Approval, never pending_admin_approval; all admin edits (mandatory per-item reasons) collected with diffs in Admin Changes (N); after saving in InspectEditor show the toast, close the editor and scroll to that tab; one "Approve & Finalize Changes" button (optional overall note) = one API call that re-runs the 9 validators (422 on failure), marks all items and the session approved, audits it, moves items to Approved Changes, switches the tab and unlocks Resume; when an admin reviews a rep's submission keep per-item Approve/Reject in Pending Approval. (3) Backend: admin-finalize endpoint, API returns item status for both tabs, server-side RBAC and AuditLog, pytest for admin finalize and the pending/approved split. Frontend: regenerate client, tabs and PauseReviewPanel, auto-switch; ruff, pytest, tsc, eslint.
+
+Status: Completed
+
+Summary: Added `POST /campaigns/{id}/pause-review/admin-finalize` (admin only, nine checks re-run, all items and the session approved, audited as `campaign.changes_self_approved`), `admin_flow` / `can_admin_finalize` on the review, 8 backend tests; frontend "Approve & Finalize Changes", "Admin Changes" tab label and automatic switch to "Approved Changes" after any approval. `ruff`, `tsc`, ESLint clean; backend tests pass; Vitest not run (Node 22.13.1 < 22.18).
+Status update: Completed (2026-12-10)
+
+
+## T-369: Scroll to InspectEditor, 5-second toast, clear next step after Submit All for Approval (2026-12-10)
+
+Prompt (verbatim):
+Task: Fix Smooth Scroll on Inspect/Edit, 5-Second Toast Auto-Dismiss, and Clear Next-Step Navigation on "Submit All for Approval". (1) Clicking Inspect / Edit in a queue row, or Edit in a Pending Approval card, opens InspectEditor and smooth-scrolls to it (scrollIntoView smooth, block start), focusing the editable area. (2) The save confirmation toast auto-dismisses after 5000 ms (timer cleaned up on unmount or re-trigger), manual close kept. (3) Submit All for Approval opens a centered modal NoteDialog with autofocus on "Overall Change Note (required)" and a primary "Submit to Admin" button; after submitting show a 5-second toast "Changes submitted for Admin approval", the status badge "Waiting for Admin Approval" and a banner "Submitted to Admin. Once approved, you can resume the campaign." Verification: attach ref scroll targets for InspectEditor and the note modal; tsc and eslint clean.
+
+Status: Completed
+
+Summary: Inspect / Edit and Edit now scroll to the editor and focus its first field; the toast dismisses after 5 s (the old timer was reset by every polling re-render); Submit All for Approval opens a centered modal with autofocus ("Submit to Admin"), then a toast, a scroll to the banner "Submitted to Admin. Once approved, you can resume the campaign." and the badge "Waiting for Admin Approval". `tsc` and ESLint clean; Vitest not run (Node 22.13.1 < 22.18).
+Status update: Completed (2026-12-10)
+
+
+## T-370: Primary teal review button and clickable lead/email on change cards (2026-12-10)
+
+Prompt (verbatim):
+Task: Style "Review Pending Changes" Button to Primary Teal Theme & Enable Clicking Lead/Email in Pending Approval Cards to View/Edit. (1) The "Review N pending changes →" button uses the primary teal button style like Resume Campaign and Submit All for Approval, with contrast, hover and consistent padding. (2) On Pending Approval, Admin Changes and Approved Changes cards show the lead's email next to the name and company; the lead name/email is clickable (link styling, hover underline) and an "Inspect / Edit" (or "View / Edit Email") button is kept for Admin and Rep, except a removed lead (no editable email). Clicking either opens InspectEditor pre-selected to that lead and step and smooth-scrolls to it. An admin who edits and saves is tracked in the active pause session through the admin single-step flow (never a rep self-approval loop), honouring the nine checks and fixed sections (D-084, D-086); an admin who only views sees the full rendered email and all nine check results. Verification: reuse the primary button class and the InspectEditor open handler; tsc and eslint clean.
+
+Status: Completed
+
+Summary: The review link in the summary strip is now a primary (teal) `button`. Change cards show the lead's address (new `recipient_address` on each change, from the queue row or the person's primary address), the name opens that exact email step in the editor (link styling), and every non-removed card has "Inspect / Edit" ("Inspect" when the viewer cannot edit) in all three tabs. `ruff`, `tsc`, ESLint clean; 45 backend tests pass; Vitest not run (Node 22.13.1 < 22.18).
+Status update: Completed (2026-12-10)
+
+---
+
+## T-371: Gate Schedule Sending behind all approvals and rename the button (2026-12-10)
+
+Prompt (verbatim):
+Task: Gate Campaign Start Behind All Approvals (Normal + Special) & Rename "Start sending" to "Schedule Sending". Hide/disable the start action until every active lead is Approved and no special/pause approval is pending (show "Waiting for all lead and special approvals before scheduling" and keep "Request approval for full campaign"); enforce the same server-side with 409/422; rename the button to "Schedule Sending" everywhere (dialog, tooltip, tests); update tests; run ruff, pytest, tsc, eslint.
+
+Status: Completed
+Summary: "Start sending" is now "Schedule Sending" and appears only when every active lead is Approved; otherwise the page shows "Waiting for all lead and special approvals before scheduling". The server refuses start with 409 `approvals_incomplete` when an active lead is unapproved or a pause session is open. New backend and frontend tests; ruff on touched files (one pre-existing E501), tsc and ESLint clean; Vitest not run (Node 22.13.1 < 22.18).
+Status update: Completed (2026-12-10)
+
+---
+
+## T-372: Fix layout of the scheduling wait message (2026-12-10)
+
+Prompt (verbatim):
+[Screenshot of Campaign 4 header showing the "Waiting for all lead and special approvals before scheduling" text wedged between the buttons] GIVE PROPER STRUCTURE IT MAKE IT WORSE
+
+Status: Completed
+Summary: The "Waiting for all lead and special approvals before scheduling" text no longer sits inline between the header buttons; it is a full-width info notice directly under the campaign header card. tsc and ESLint clean.
+Status update: Completed (2026-12-10)
+
+---
+
+## T-373: Launch time picker: Start now only for today, slots from 09:00 on future dates (2026-12-10)
+
+Prompt (verbatim):
+Task: Fix Launch Campaign Time Picker ("Start now" Shown on Future Dates & Missing 09:00-09:45 Slots). Show "Start now" only when the selected date is today; on a future date list 15-minute slots from 09:00 and preselect 09:00. Rename the submit button to "Schedule Sending" (or "Start Sending Now" when Start now is selected). Run tsc and eslint; update launch scheduler unit tests.
+
+Status: Completed
+Summary: The launch card no longer shows the previous day's chips (incl. Start now) while a new date loads, shows Start now only for today, and pre-selects the first slot (09:00) on a future day. Submit reads "Start Sending Now" or "Schedule Sending". The server also refuses start_now_available for non-today dates. tsc, ESLint, ruff clean; slot tests pass; Vitest not run.
+Status update: Completed (2026-12-10)
+
+## T-374: Backend image build error (2026-12-11)
+
+Prompt (verbatim):
+while building images i got error in backedn imagae
+
+Status: Needs input
+Summary: Built BD_BACKEND/Dockerfile with INSTALL_DEV=true locally and it succeeded, so the error was not reproduced. The user's actual error text is needed.
+Status update: Needs input (2026-12-11)
+
+Follow-up prompt (verbatim, trimmed): docker compose up -d --build db api worker -> "Error pull access denied for alphaleo-bd-backend, repository does not exist or may require 'docker login'"
+Summary: Cause is the worker service reusing image alphaleo-bd-backend with no build section, so compose tries to pull it on a fresh machine. Workaround given: docker compose build api, then up. Proposed pull_policy: never on worker; awaiting approval, no files changed.
+Status update: Needs input (2026-12-11)
+
+## T-375: Microsoft Graph setup guide for Entra (2026-12-11)
+
+Prompt (verbatim):
+give me step by step guide to integrate microsoft integration graph which i need to do on entra.microsoft
+
+Status: Completed
+Summary: Answered with a step-by-step Entra admin guide (app registration, Mail.Send/Mail.ReadWrite application permissions, admin consent, secret, mailbox restriction via security group and Exchange RBAC, verification). No files changed besides this log.
+Status update: Completed (2026-12-11)
+
+## T-376: Is Entra/Graph free or paid, company has Teams licence (2026-12-11)
+
+Prompt (verbatim):
+this is free or paid my compant has teams licence
+
+Status: Completed
+Summary: Explained that app registration and Graph calls are free, but sending needs an Exchange Online mailbox licence, which a Teams-only licence does not include. No files changed besides this log.
+Status update: Completed (2026-12-11)
+
+## T-377: Run pytest and vitest in Docker, fix errors (2026-12-12)
+
+Prompt (verbatim):
+run all pytest and vitest in docker container if any error comes please fix it
+
+Status: Completed
+Summary: Ran pytest and ruff in the Docker backend image and Vitest, tsc and ESLint in a node:22 container, then fixed every failure. Real bug fixed: approving a lead now keeps earlier Ignore decisions (T-347) in `campaigns/review.py`; the rest were stale tests (check downgrade to warning, admin-only approve, unique campaign names, UI changes), a weekday-dependent estimate test, a reset test that wiped seed rows, and two lint items.
+Status update: Completed (2026-12-12)

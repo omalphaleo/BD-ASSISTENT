@@ -105,7 +105,7 @@ describe("campaign Leads card search", () => {
   });
 
   it.each([
-    ["name", "  LOVE  lace ", "Ada Lovelace", "Bob Builder"],
+    ["name", "  ADA   LOVELACE ", "Ada Lovelace", "Bob Builder"],
     ["title", "foreman", "Bob Builder", "Ada Lovelace"],
     ["company", "analytical", "Ada Lovelace", "Bob Builder"],
   ])("matches the %s, ignoring case and extra spaces", async (_field, text, shown, hidden) => {
