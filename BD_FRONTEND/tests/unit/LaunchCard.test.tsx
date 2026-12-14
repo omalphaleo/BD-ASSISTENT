@@ -172,7 +172,7 @@ describe("the inline Launch card", () => {
   it("the Resume card uses Resume wording", async () => {
     card(vi.fn(), "resume");
     expect(screen.getByRole("region", { name: "Resume campaign" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Resume campaign" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Resume Campaign" })).toBeInTheDocument();
     await screen.findByRole("radio", { name: "09:00" });
   });
 });

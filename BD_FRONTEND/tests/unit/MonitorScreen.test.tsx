@@ -177,7 +177,10 @@ describe("MonitorScreen", () => {
       await screen.findByRole("button", { name: "Pause campaign" }),
     );
     // Nothing is sent until a reason is written (T-253).
-    const confirm = screen.getByRole("button", { name: "Pause campaign" });
+    // The header button has the same name, so take the confirm button from inside the dialog.
+    const confirm = within(screen.getByRole("dialog")).getByRole("button", {
+      name: "Pause campaign",
+    });
     expect(confirm).toBeDisabled();
     expect(mocks.pause).not.toHaveBeenCalled();
     await userEvent.type(

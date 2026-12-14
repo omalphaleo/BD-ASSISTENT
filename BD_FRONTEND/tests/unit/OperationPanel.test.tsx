@@ -126,7 +126,7 @@ describe("visibility", () => {
 describe("Sending mode wording", () => {
   async function openStartDialog() {
     panel("approved");
-    await userEvent.click(screen.getByRole("button", { name: "Start sending" }));
+    await userEvent.click(screen.getByRole("button", { name: "Schedule Sending" }));
     return screen.getByRole("alertdialog");
   }
 

@@ -6389,3 +6389,11 @@ Note: main's migration numbering was adopted (0034 campaign_name_ci_unique, 0035
 
 Summary: Corrected migration numbers in FILE_STRUCTURE.md (2 lines), database.md (3 lines) and filedescription.md (1 line) to main's numbering; ARCHITECTURE.md was already right.
 Status update: Completed (2026-12-14)
+
+## T-207: Test-only fixes: LaunchCard Resume name, OperationPanel Schedule Sending, MonitorScreen pause dialog button (2026-12-14)
+Status: Completed
+
+Prompt: Test-only fix in three files (LaunchCard.test.tsx Resume card test uses "Resume Campaign"; OperationPanel.test.tsx helper openStartDialog and other queries use "Schedule Sending", keep "Yes, start sending"; MonitorScreen.test.tsx pause test queries the dialog's "Pause campaign" confirm button inside the dialog). No source, no tests run, no git writes. Also search other tests and e2e specs for the same names and report what else would break.
+
+Summary: LaunchCard.test.tsx line 175 now queries "Resume Campaign"; OperationPanel.test.tsx line 129 (openStartDialog) now clicks "Schedule Sending"; MonitorScreen.test.tsx pause test takes the confirm button from within the dialog. No other test or e2e spec uses the three old names in a way that breaks.
+Status update: Completed (2026-12-14)
