@@ -203,6 +203,9 @@ def test_every_reply_category_is_listed_with_zero_by_default(db_session: Session
 
     assert {item.category for item in figures.replies} == set(ReplyCategory)
     assert all(item.count == 0 for item in figures.replies)
+    assert figures.replies_awaiting_handling == 0
+    assert figures.unclear_replies == 0
+    assert figures.missed_reply_follow_ups == 0
 
 
 def test_replies_are_counted_per_category_in_the_visible_campaigns(db_session: Session) -> None:

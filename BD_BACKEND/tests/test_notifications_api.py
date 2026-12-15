@@ -117,6 +117,24 @@ def test_the_list_limit_cuts_the_items_but_not_the_unread_count(
     assert (len(body["items"]), body["unread_count"]) == (1, 3)
 
 
+def test_type_filter_limits_items_and_unread_count(
+    db_session: Session, app: FastAPI
+) -> None:
+    """A notification type filter scopes both the bell items and unread badge."""
+    me = make_user(db_session)
+    make_notification(db_session, user=me, type=NotificationType.NEW_REPLY)
+    make_notification(db_session, user=me, type=NotificationType.FAILED_SEND)
+
+    response = _client(db_session, app, me).get(
+        "/notifications", params={"type": NotificationType.NEW_REPLY.value}
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert [item["type"] for item in body["items"]] == [NotificationType.NEW_REPLY.value]
+    assert body["unread_count"] == 1
+
+
 def test_marking_one_alert_read_sets_its_time_once(db_session: Session, app: FastAPI) -> None:
     """Marking read stamps read_at; a second call keeps the first time (idempotent)."""
     me = make_user(db_session)

@@ -14,6 +14,8 @@ from csrf_client import CsrfTestClient
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 from matrix_routes_m5 import M5_EXPECTED_ROUTES
+from matrix_routes_m6_a import M6_A_EXPECTED_ROUTES
+from matrix_routes_m6_b import M6_B_EXPECTED_ROUTES
 from matrix_routes_w1 import W1_EXPECTED_ROUTES
 from matrix_routes_w2 import W2_EXPECTED_ROUTES
 from sqlalchemy import update
@@ -85,6 +87,10 @@ EXPECTED_MATRIX: dict[str, set[str]] = {
     "manage_sending_limits": {ADMIN},
     "manage_mailboxes": {ADMIN},
     "manage_test_clock": {ADMIN},
+    "view_replies": ALL,  # M6-A0; a rep sees own, others read-only (object-level, not here)
+    "handle_reply": {REP},  # M6-A0, D-105; sending rep or lead owner is object-level
+    "simulate_reply": {ADMIN},  # M6-A0 decision 2: mock sender only, under Dev testing
+    "manage_reply_settings": {ADMIN},  # M6-A0, D-094
 }
 
 # What each M1 to M3 route must declare today: "public" or the capability value. M4 routes are
@@ -201,6 +207,8 @@ EXPECTED_REAL_ROUTES = {
     **W1_EXPECTED_ROUTES,
     **W2_EXPECTED_ROUTES,
     **M5_EXPECTED_ROUTES,
+    **M6_A_EXPECTED_ROUTES,
+    **M6_B_EXPECTED_ROUTES,
 }
 
 
@@ -326,7 +334,14 @@ def test_real_routes_declare_what_the_matrix_expects() -> None:
 
 def test_no_route_is_claimed_by_two_expected_sets() -> None:
     """The M1-M3 set and the two M4 lane sets never list the same (method, path) twice."""
-    sets = [M1_TO_M3_REAL_ROUTES, W1_EXPECTED_ROUTES, W2_EXPECTED_ROUTES, M5_EXPECTED_ROUTES]
+    sets = [
+        M1_TO_M3_REAL_ROUTES,
+        W1_EXPECTED_ROUTES,
+        W2_EXPECTED_ROUTES,
+        M5_EXPECTED_ROUTES,
+        M6_A_EXPECTED_ROUTES,
+        M6_B_EXPECTED_ROUTES,
+    ]
     total = sum(len(route_set) for route_set in sets)
     assert len(EXPECTED_REAL_ROUTES) == total
 

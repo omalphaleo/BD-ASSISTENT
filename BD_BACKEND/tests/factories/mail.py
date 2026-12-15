@@ -6,16 +6,17 @@ none is passed, accepts overrides for any column, and gives every call unique de
 tokens, Message-IDs). All data is synthetic; times come only from core.clock.now().
 """
 
+from dataclasses import dataclass
 from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.campaigns.models import Campaign, EmailDraft
+from app.campaigns.models import Campaign, CampaignStatus, EmailDraft
 from app.content.models import EmailStructureStep
 from app.core.clock import now
 from app.core.models import User
-from app.leads.models import Person
+from app.leads.models import Person, PersonEmail
 from app.mail.models import (
     BounceKind,
     BounceRecord,
@@ -27,7 +28,7 @@ from app.mail.models import (
     ReplyCategory,
     ReplyClassification,
 )
-from app.outreach.models import Mailbox, OutreachMessage
+from app.outreach.models import Mailbox, OutreachMessage, OutreachMessageStatus
 from app.outreach.planning import plan_messages, resolve_campaign_mailbox
 from factories.campaigns import make_campaign
 from factories.common import next_number, persist
@@ -139,3 +140,33 @@ def make_planned_messages(
     order = {step: index for index, step in enumerate(EmailStructureStep)}
     messages = [message for message, _ in sorted(rows, key=lambda row: order[row[1]])]
     return campaign, mailbox, messages
+
+
+@dataclass(frozen=True)
+class SentSequence:
+    """A lead whose first email was sent and whose two follow-ups still wait (M6-A5 tests)."""
+
+    campaign: Campaign
+    person: Person
+    thread: MailThread
+    messages: list[OutreachMessage]  # step 1 (sent), follow-up 1 and 2 (planned)
+    address: str  # the address the first email went to
+
+
+def make_sent_sequence(session: Session, *, owner: User | None = None) -> SentSequence:
+    """Plan a real three-step sequence, mark step 1 sent and give it a thread.
+
+    The campaign is running, so cancelling the follow-ups can complete it.
+    """
+    campaign, _, messages = make_planned_messages(session, owner=owner)
+    first = messages[0]
+    first.status = OutreachMessageStatus.SENT
+    first.sent_at = first.scheduled_for = now()
+    campaign.status = CampaignStatus.RUNNING
+    person = session.get(Person, first.person_id)
+    address = session.get(PersonEmail, first.person_email_id)
+    assert person is not None and address is not None
+    thread = make_mail_thread(session, person=person, campaign=campaign)
+    first.thread_id = thread.id
+    session.flush()
+    return SentSequence(campaign, person, thread, messages, address.normalized_address)

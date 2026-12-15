@@ -123,6 +123,14 @@ class AuditAction(StrEnum):
     TEST_RECIPIENTS_UPDATED = "test_recipients.updated"  # D-081
     CLOCK_OFFSET_CHANGED = "clock.offset_changed"
     EXPORT_CAMPAIGN_RESULTS_DOWNLOADED = "export.campaign_results_downloaded"  # D-087
+    # M6 (m6.md, M6-A0 decision 3; added once so the enum is not edited again). Ids, counts and
+    # kinds only: never reply text or addresses. A reply-driven opt-out reuses opt_out.added
+    # with the source in the summary.
+    REPLY_HANDLED = "reply.handled"  # the rep answered in Outlook and marked it done (D-105)
+    REPLY_RELABELED = "reply.relabeled"  # a rep labelled an unclear or unclassified reply
+    REPLY_SIMULATED = "reply.simulated"  # a fake reply injected under the mock sender
+    REPLY_SEQUENCE_STOPPED = "reply.sequence_stopped"  # a reply or bounce cancelled later steps
+    SETTINGS_REPLY_UPDATED = "settings.reply_updated"  # confidence threshold changed (D-094)
 
 
 # Lower-case names that must never appear as a summary key: secrets do not belong in a

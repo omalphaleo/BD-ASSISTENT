@@ -185,6 +185,20 @@ def cancel_sequence(db: Session, message: OutreachMessage) -> None:
     _cancel_open_siblings(db, message)
 
 
+def cancel_remaining_steps(db: Session, sent_message: OutreachMessage) -> None:
+    """Cancel every other open step of a sequence and leave `sent_message` itself untouched.
+
+    Needed by the reply pipeline (M6-A5): when a prospect answers a step that was already sent,
+    only the later steps may be cancelled; `cancel_sequence` would also overwrite the sent
+    row's status. A step being sent by another worker is never touched (CANCELLABLE_STATUSES).
+
+    Args:
+        db: Session of the caller's transaction; the caller commits.
+        sent_message: A queue row of the sequence, normally the step the prospect replied to.
+    """
+    _cancel_open_siblings(db, sent_message)
+
+
 def _hold(message: OutreachMessage) -> None:
     """Put the row back on hold with no slot; a resume re-plans it (D-015)."""
     message.status = OutreachMessageStatus.HELD

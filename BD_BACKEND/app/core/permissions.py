@@ -82,6 +82,11 @@ class Permission(enum.StrEnum):
     REVIEW_SETTING_OVERRIDE = "review_setting_override"
     VIEW_OUTBOX = "view_outbox"
     VIEW_DASHBOARD = "view_dashboard"
+    # Replies (M6-A0). Who may act on a reply (sending rep or lead owner) is object-level.
+    VIEW_REPLIES = "view_replies"
+    HANDLE_REPLY = "handle_reply"  # mark handled, relabel an unclear reply (D-105)
+    SIMULATE_REPLY = "simulate_reply"  # mock sender only; lives under Dev testing
+    MANAGE_REPLY_SETTINGS = "manage_reply_settings"  # confidence threshold (D-094)
     # Compliance (planned: M3, M8).
     ADD_OPT_OUT = "add_opt_out"  # D-066
     VIEW_OPT_OUTS = "view_opt_outs"  # D-067
@@ -136,6 +141,10 @@ PERMISSION_ROLES: dict[Permission, frozenset[UserRole]] = {
     Permission.REVIEW_SETTING_OVERRIDE: _ADMIN_ONLY,  # T-358
     Permission.VIEW_OUTBOX: _ALL_ROLES,  # a rep sees own (object-level); others read-only
     Permission.VIEW_DASHBOARD: _ALL_ROLES,  # D-102; figures are scoped by role in the service
+    Permission.VIEW_REPLIES: _ALL_ROLES,  # a rep sees own (object-level); others read-only
+    Permission.HANDLE_REPLY: _REP_ONLY,  # D-105; sending rep or lead owner is object-level
+    Permission.SIMULATE_REPLY: _ADMIN_ONLY,  # M6-A0 decision 2: admin only, mock sender only
+    Permission.MANAGE_REPLY_SETTINGS: _ADMIN_ONLY,  # D-094: the 0.7 threshold is adjustable
     Permission.ADD_OPT_OUT: _ALL_ROLES,  # D-066
     Permission.VIEW_OPT_OUTS: _ALL_ROLES,  # D-067
     Permission.ADD_NOTE: _ALL_ROLES,

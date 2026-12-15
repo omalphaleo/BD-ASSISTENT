@@ -195,6 +195,22 @@ def test_an_opt_out_cancels_every_step_and_completes_the_campaign(db_session: Se
     assert campaign.status is CampaignStatus.COMPLETED
 
 
+def test_cancel_remaining_steps_keeps_the_sent_row_and_cancels_the_open_ones(
+    db_session: Session,
+) -> None:
+    """M6-A5: after a reply, the sent step stays `sent` and only the later steps are cancelled."""
+    _, rows = _scheduled(db_session)
+    rows[FIRST].status = Status.SENT
+    rows[FIRST].sent_at = rows[FIRST].scheduled_for  # a sent row always carries its send time
+    db_session.flush()
+
+    sending.cancel_remaining_steps(db_session, rows[FIRST])
+
+    assert rows[FIRST].status is Status.SENT
+    assert rows[SECOND].status is Status.CANCELLED
+    assert rows[THIRD].status is Status.CANCELLED
+
+
 def test_an_opt_out_on_another_address_of_the_person_also_cancels(db_session: Session) -> None:
     """M5-A7 decision 5: an opt-out on any address of the person stops the sequence."""
     from factories.leads import make_person_email

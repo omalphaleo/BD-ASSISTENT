@@ -268,9 +268,7 @@ def create_campaign(
         select(Campaign.id).where(func.lower(func.trim(Campaign.name)) == name.lower()).limit(1)
     )
     if duplicate is not None:
-        raise CampaignNameConflictError(
-            DUPLICATE_NAME_MESSAGE.format(name=name)
-        )
+        raise CampaignNameConflictError(DUPLICATE_NAME_MESSAGE.format(name=name))
     if data.target_completion_date and data.target_completion_date < now().date():
         raise InvalidTargetDateError
     if data.person_ids is not None:
@@ -291,9 +289,7 @@ def create_campaign(
         db.flush()
     except IntegrityError as error:
         db.rollback()
-        raise CampaignNameConflictError(
-            DUPLICATE_NAME_MESSAGE.format(name=name)
-        ) from error
+        raise CampaignNameConflictError(DUPLICATE_NAME_MESSAGE.format(name=name)) from error
     db.add_all(
         CampaignLead(
             campaign_id=campaign.id,

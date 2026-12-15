@@ -45,6 +45,9 @@ class DashboardResponse(BaseModel):
     # Follow-ups whose planned day has passed while the first email was already sent.
     follow_ups_past_due: int
     replies: list[ReplyCount]
+    replies_awaiting_handling: int
+    unclear_replies: int
+    missed_reply_follow_ups: int
 
 
 class NotificationItem(BaseModel):
@@ -78,3 +81,32 @@ class NotificationProblemResponse(BaseModel):
 
     detail: str
     code: str
+
+
+class ReplySettingsVersions(BaseModel):
+    """The settings-row version loaded by the admin form for each reply setting."""
+
+    confidence_threshold: int
+    sla_business_hours_end: int
+    sla_reminder_interval_minutes: int
+
+
+class ReplySettingsUpdate(BaseModel):
+    """The complete versioned reply-settings form submission."""
+
+    confidence_threshold: float
+    sla_business_hours_end: str
+    sla_reminder_interval_minutes: int
+    versions: ReplySettingsVersions
+    confirm_warnings: bool = False
+
+
+class ReplySettingsResponse(BaseModel):
+    """Effective reply settings, versions, timezone context, and server-owned bounds."""
+
+    confidence_threshold: float
+    sla_business_hours_end: str
+    sla_reminder_interval_minutes: int
+    sla_timezone: str
+    versions: ReplySettingsVersions
+    bounds: dict[str, dict[str, float | int | str]]

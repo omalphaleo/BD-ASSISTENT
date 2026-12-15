@@ -4,7 +4,7 @@
  * Main navigation of the signed-in shell (task B3, reorganised in Phase 4).
  *
  * Shows the primary links (Dashboard, Leads with Import and Opt-outs, Campaigns, Review, Outbox,
- * Knowledge base) and, at the end, the admin menu (Settings, Admin, Dev testing). Each entry is
+ * Replies, Knowledge base) and, at the end, the admin menu (Settings, Admin, Dev testing). Each entry is
  * shown to the roles that saw it before; hiding a link is cosmetic, the server enforces access.
  * Below about 900px CSS hides this bar and the drawer (`MobileNav`) takes over.
  */
