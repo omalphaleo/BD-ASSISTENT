@@ -1,6 +1,7 @@
 """SQLAlchemy models for the mail module: threads, mock outbox, inbound replies, cursors, bounces.
 
-Needed so M5 can store the mock Outbox copy of every sent email, M6 can keep matched replies,
+Needed so M5 can store the mock Outbox copy of every sent email, A7 can store the mock copy of
+each staff invite email (SystemEmail, migration 0039), M6 can keep matched replies,
 their classification and bounces (D-016, D-030, D-094, D-096) and M7 can keep one Microsoft
 Graph delta cursor per mailbox. Migration 0012 creates the same schema. Tables only in M1 task
 B9: no sender, poller or classifier exists yet and nothing is seeded. Fixed-value columns are
@@ -139,6 +140,56 @@ class OutboxMessage(Base):
     __table_args__ = (
         UniqueConstraint("outreach_message_id", name="uq_outbox_messages_outreach_message_id"),
         UniqueConstraint("internet_message_id", name="uq_outbox_messages_internet_message_id"),
+    )
+
+
+class SystemEmailKind(enum.StrEnum):
+    """What a staff-facing system email is for. Only the A7 user invite exists so far."""
+
+    USER_INVITE = "user_invite"
+
+
+class SystemEmail(Base):
+    """The InviteSender's stored copy of an email to a staff member (A7, migration 0039).
+
+    Separate from OutboxMessage on purpose: an outbox row belongs to a prospect queue row and
+    carries thread headers and an unsubscribe footer, none of which apply to mail between the
+    app and its own users. Until Microsoft Graph is connected (M7) the mock InviteSender only
+    stores the email here; in M7 the Graph-backed InviteSender sends it and keeps this row as
+    the record. The body must never contain the temporary password (security rule 1).
+    """
+
+    __tablename__ = "system_emails"
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    kind: Mapped[SystemEmailKind] = mapped_column(enum_column(SystemEmailKind), nullable=False)
+    to_address: Mapped[str] = mapped_column(String(320), nullable=False)
+    # The From address as sent, kept as text so the record survives a mailbox change.
+    from_address: Mapped[str] = mapped_column(String(320), nullable=False)
+    # The mailbox the email was sent from (the admin's own, or the system notification mailbox).
+    # SET NULL keeps this record if the mailbox row is ever removed.
+    mailbox_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("mailboxes.id", ondelete="SET NULL", name="fk_system_emails_mailbox_id"),
+        nullable=True,
+    )
+    subject: Mapped[str] = mapped_column(String(255), nullable=False)
+    body_html: Mapped[str] = mapped_column(Text, nullable=False)
+    body_text: Mapped[str] = mapped_column(Text, nullable=False)
+    internet_message_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    # The admin who triggered the email; SET NULL keeps the record if that admin is deleted.
+    created_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL", name="fk_system_emails_created_by_id_users"),
+        nullable=True,
+    )
+    # Time comes only from core.clock.now(), so no server-side default.
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=now
+    )
+
+    __table_args__ = (
+        in_check("kind", SystemEmailKind, "ck_system_emails_kind"),
+        UniqueConstraint("internet_message_id", name="uq_system_emails_internet_message_id"),
+        Index("ix_system_emails_created_at", "created_at"),
     )
 
 

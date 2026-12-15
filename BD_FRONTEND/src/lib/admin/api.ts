@@ -11,6 +11,8 @@ import "@/lib/api-client";
 export {
   advanceClockTestClockAdvancePost,
   createMailboxSendingMailboxesPost,
+  createUserUsersPost,
+  deactivateUserUsersUserIdDeactivatePost,
   getClockTestClockGet,
   getDefaultTimezoneSendingDefaultTimezoneGet,
   getLimitsSendingLimitsGet,
@@ -20,8 +22,11 @@ export {
   putDefaultTimezoneSendingDefaultTimezonePut,
   putLimitsSendingLimitsPut,
   putTestRecipientsSendingTestRecipientsPut,
+  reactivateUserUsersUserIdReactivatePost,
+  resendInviteUsersUserIdResendInvitePost,
   resetClockTestClockResetPost,
   updateMailboxSendingMailboxesMailboxIdPatch,
+  updateUserUsersUserIdPatch,
 } from "@/lib/api/sdk.gen";
 export type {
   ClockAdvanceRequest,
@@ -32,4 +37,6 @@ export type {
   MailboxResponse,
   TestRecipientsResponse,
   UserDetailResponse,
+  UserListItemResponse,
+  UserRole,
 } from "@/lib/api/types.gen";

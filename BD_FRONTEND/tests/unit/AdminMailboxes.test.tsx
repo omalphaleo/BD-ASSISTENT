@@ -1,7 +1,7 @@
 /**
  * Component tests for the mailbox administration (task M5-A9).
  *
- * Needed so the owner picker (active reps only, D-013), adding a mailbox, switching one off and
+ * Needed so the owner picker (active reps and admins; D-013, T-470), adding a mailbox, switching one off and
  * the server's refusals (address taken, in use by a campaign) cannot regress unnoticed. The
  * generated client is faked, so no request is sent. All users and addresses are synthetic.
  */
@@ -35,6 +35,8 @@ const USERS = [
   user("u-rep", "rep@example.test", "rep"),
   user("u-old", "gone@example.test", "rep", false),
   user("u-mgr", "mgr@example.test", "manager"),
+  user("u-adm", "adm@example.test", "admin"),
+  user("u-adm-old", "oldadm@example.test", "admin", false),
 ];
 const MAILBOX = {
   id: "m-1",
@@ -58,13 +60,13 @@ describe("MailboxesPanel", () => {
     expect(screen.getByText("rep@example.test", { selector: "td" })).toBeInTheDocument();
   });
 
-  it("owner picker offers active reps only, plus no owner", async () => {
+  it("owner picker offers active reps and admins only, plus no owner", async () => {
     render(<MailboxesPanel />);
     const form = await screen.findByRole("form", { name: "Add a mailbox" });
     const options = within(form)
       .getAllByRole("option")
       .map((option) => option.textContent);
-    expect(options).toEqual(["No owner", "rep@example.test"]);
+    expect(options).toEqual(["No owner", "rep@example.test", "adm@example.test"]);
   });
 
   it("adds a mailbox with the typed values and clears the form", async () => {

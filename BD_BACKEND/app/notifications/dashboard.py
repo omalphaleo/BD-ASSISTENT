@@ -173,47 +173,56 @@ def _reply_counts(db: Session, owner: ColumnElement[bool]) -> list[ReplyCount]:
 
 def _replies_awaiting_handling(db: Session, owner: ColumnElement[bool]) -> int:
     """Count unhandled actionable replies in the campaigns visible to the actor."""
-    return db.scalar(
-        select(func.count())
-        .select_from(ReplyClassification)
-        .join(InboundMessage, InboundMessage.id == ReplyClassification.inbound_message_id)
-        .join(MailThread, MailThread.id == InboundMessage.thread_id)
-        .join(Campaign, Campaign.id == MailThread.campaign_id)
-        .where(
-            owner,
-            ReplyClassification.handled_at.is_(None),
-            ReplyClassification.category != ReplyCategory.OUT_OF_OFFICE,
+    return (
+        db.scalar(
+            select(func.count())
+            .select_from(ReplyClassification)
+            .join(InboundMessage, InboundMessage.id == ReplyClassification.inbound_message_id)
+            .join(MailThread, MailThread.id == InboundMessage.thread_id)
+            .join(Campaign, Campaign.id == MailThread.campaign_id)
+            .where(
+                owner,
+                ReplyClassification.handled_at.is_(None),
+                ReplyClassification.category != ReplyCategory.OUT_OF_OFFICE,
+            )
         )
-    ) or 0
+        or 0
+    )
 
 
 def _unclear_replies(db: Session, owner: ColumnElement[bool]) -> int:
     """Count unclear and unclassified replies in the campaigns visible to the actor."""
-    return db.scalar(
-        select(func.count())
-        .select_from(ReplyClassification)
-        .join(InboundMessage, InboundMessage.id == ReplyClassification.inbound_message_id)
-        .join(MailThread, MailThread.id == InboundMessage.thread_id)
-        .join(Campaign, Campaign.id == MailThread.campaign_id)
-        .where(
-            owner,
-            ReplyClassification.category.in_((ReplyCategory.UNCLEAR, ReplyCategory.UNCLASSIFIED)),
+    return (
+        db.scalar(
+            select(func.count())
+            .select_from(ReplyClassification)
+            .join(InboundMessage, InboundMessage.id == ReplyClassification.inbound_message_id)
+            .join(MailThread, MailThread.id == InboundMessage.thread_id)
+            .join(Campaign, Campaign.id == MailThread.campaign_id)
+            .where(
+                owner,
+                ReplyClassification.category.in_(
+                    (ReplyCategory.UNCLEAR, ReplyCategory.UNCLASSIFIED)
+                ),
+            )
         )
-    ) or 0
+        or 0
+    )
 
 
-def _missed_reply_follow_ups(
-    db: Session, owner: ColumnElement[bool], current: datetime
-) -> int:
+def _missed_reply_follow_ups(db: Session, owner: ColumnElement[bool], current: datetime) -> int:
     """Count open SLA clocks past due for replies in visible campaigns."""
-    return db.scalar(
-        select(func.count())
-        .select_from(SlaReminder)
-        .join(InboundMessage, InboundMessage.id == SlaReminder.inbound_message_id)
-        .join(MailThread, MailThread.id == InboundMessage.thread_id)
-        .join(Campaign, Campaign.id == MailThread.campaign_id)
-        .where(owner, SlaReminder.handled_at.is_(None), SlaReminder.due_at < current)
-    ) or 0
+    return (
+        db.scalar(
+            select(func.count())
+            .select_from(SlaReminder)
+            .join(InboundMessage, InboundMessage.id == SlaReminder.inbound_message_id)
+            .join(MailThread, MailThread.id == InboundMessage.thread_id)
+            .join(Campaign, Campaign.id == MailThread.campaign_id)
+            .where(owner, SlaReminder.handled_at.is_(None), SlaReminder.due_at < current)
+        )
+        or 0
+    )
 
 
 def get_dashboard(db: Session, actor: User) -> DashboardResponse:

@@ -969,12 +969,22 @@ export type CellWarningResponse = {
 };
 
 /**
- * ChangeRoleRequest
+ * ChangePasswordRequest
  *
- * Body of PATCH /users/{id}: the user's new role.
+ * Body of POST /auth/change-password: the current password and the one to replace it (D8).
+ *
+ * The new password must be 12 to 1024 characters; the "must differ from the current one" rule
+ * needs the stored password, so core.services.change_password enforces it.
  */
-export type ChangeRoleRequest = {
-    role: UserRole;
+export type ChangePasswordRequest = {
+    /**
+     * Current Password
+     */
+    current_password: string;
+    /**
+     * New Password
+     */
+    new_password: string;
 };
 
 /**
@@ -1614,7 +1624,11 @@ export type CreateStateMappingRequest = {
 /**
  * CreateUserRequest
  *
- * Body of POST /users: the new user's email, role and the admin-set initial password.
+ * Body of POST /users (A7, D5): the new user's name, email and role.
+ *
+ * There is deliberately no password field: the server generates a temporary password and
+ * emails it, so no admin ever chooses or sees a user's password. There is no mailbox field
+ * either (T-470): a new user starts with no linked mailbox and extra fields are rejected.
  */
 export type CreateUserRequest = {
     /**
@@ -1622,9 +1636,9 @@ export type CreateUserRequest = {
      */
     email: string;
     /**
-     * Password
+     * Name
      */
-    password: string;
+    name: string;
     role: UserRole;
 };
 
@@ -5992,6 +6006,10 @@ export type SessionUserResponse = {
      * Id
      */
     id: string;
+    /**
+     * Must Change Password
+     */
+    must_change_password: boolean;
     role: UserRole;
 };
 
@@ -6952,6 +6970,19 @@ export type UpdateStateMappingRequest = {
 };
 
 /**
+ * UpdateUserRequest
+ *
+ * Body of PATCH /users/{id} (A7, D10): the user's new name and/or role; at least one.
+ */
+export type UpdateUserRequest = {
+    /**
+     * Name
+     */
+    name?: string | null;
+    role?: UserRole | null;
+};
+
+/**
  * UploadErrorResponse
  *
  * Body of a refused upload: a fixed message and a stable machine-readable code.
@@ -7029,7 +7060,7 @@ export type UploadResponse = {
  *
  * A user as shown on the admin user list and "my profile": adds status and timestamps.
  *
- * Never includes the password hash.
+ * Never includes the password hash or any temporary password.
  */
 export type UserDetailResponse = {
     /**
@@ -7048,7 +7079,72 @@ export type UserDetailResponse = {
      * Is Active
      */
     is_active: boolean;
+    /**
+     * Must Change Password
+     */
+    must_change_password: boolean;
+    /**
+     * Name
+     */
+    name: string | null;
     role: UserRole;
+    /**
+     * Status
+     */
+    status: 'active' | 'pending' | 'expired' | 'inactive';
+    /**
+     * Temp Password Expires At
+     */
+    temp_password_expires_at: string | null;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+};
+
+/**
+ * UserListItemResponse
+ *
+ * One row of the admin user list: the detail plus the addresses of the mailboxes they own.
+ */
+export type UserListItemResponse = {
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Email
+     */
+    email: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Is Active
+     */
+    is_active: boolean;
+    /**
+     * Mailboxes
+     */
+    mailboxes: Array<string>;
+    /**
+     * Must Change Password
+     */
+    must_change_password: boolean;
+    /**
+     * Name
+     */
+    name: string | null;
+    role: UserRole;
+    /**
+     * Status
+     */
+    status: 'active' | 'pending' | 'expired' | 'inactive';
+    /**
+     * Temp Password Expires At
+     */
+    temp_password_expires_at: string | null;
     /**
      * Updated At
      */
@@ -7282,6 +7378,39 @@ export type PutReplySettingsAdminReplySettingsPutResponses = {
 };
 
 export type PutReplySettingsAdminReplySettingsPutResponse = PutReplySettingsAdminReplySettingsPutResponses[keyof PutReplySettingsAdminReplySettingsPutResponses];
+
+export type ChangePasswordAuthChangePasswordPostData = {
+    body: ChangePasswordRequest;
+    path?: never;
+    query?: never;
+    url: '/auth/change-password';
+};
+
+export type ChangePasswordAuthChangePasswordPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type ChangePasswordAuthChangePasswordPostError = ChangePasswordAuthChangePasswordPostErrors[keyof ChangePasswordAuthChangePasswordPostErrors];
+
+export type ChangePasswordAuthChangePasswordPostResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type ChangePasswordAuthChangePasswordPostResponse = ChangePasswordAuthChangePasswordPostResponses[keyof ChangePasswordAuthChangePasswordPostResponses];
 
 export type LoginAuthLoginPostData = {
     body: LoginRequest;
@@ -15161,7 +15290,7 @@ export type ListUsersUsersGetResponses = {
      *
      * Successful Response
      */
-    200: Array<UserDetailResponse>;
+    200: Array<UserListItemResponse>;
 };
 
 export type ListUsersUsersGetResponse = ListUsersUsersGetResponses[keyof ListUsersUsersGetResponses];
@@ -15194,7 +15323,7 @@ export type CreateUserUsersPostResponses = {
     /**
      * Successful Response
      */
-    201: UserDetailResponse;
+    201: UserListItemResponse;
 };
 
 export type CreateUserUsersPostResponse = CreateUserUsersPostResponses[keyof CreateUserUsersPostResponses];
@@ -15325,8 +15454,8 @@ export type GrantViewAccessUsersViewAccessPutResponses = {
 
 export type GrantViewAccessUsersViewAccessPutResponse = GrantViewAccessUsersViewAccessPutResponses[keyof GrantViewAccessUsersViewAccessPutResponses];
 
-export type ChangeUserRoleUsersUserIdPatchData = {
-    body: ChangeRoleRequest;
+export type UpdateUserUsersUserIdPatchData = {
+    body: UpdateUserRequest;
     path: {
         /**
          * User Id
@@ -15337,7 +15466,7 @@ export type ChangeUserRoleUsersUserIdPatchData = {
     url: '/users/{user_id}';
 };
 
-export type ChangeUserRoleUsersUserIdPatchErrors = {
+export type UpdateUserUsersUserIdPatchErrors = {
     /**
      * Not authenticated
      */
@@ -15352,16 +15481,16 @@ export type ChangeUserRoleUsersUserIdPatchErrors = {
     422: ValidationErrorResponse;
 };
 
-export type ChangeUserRoleUsersUserIdPatchError = ChangeUserRoleUsersUserIdPatchErrors[keyof ChangeUserRoleUsersUserIdPatchErrors];
+export type UpdateUserUsersUserIdPatchError = UpdateUserUsersUserIdPatchErrors[keyof UpdateUserUsersUserIdPatchErrors];
 
-export type ChangeUserRoleUsersUserIdPatchResponses = {
+export type UpdateUserUsersUserIdPatchResponses = {
     /**
      * Successful Response
      */
     200: UserDetailResponse;
 };
 
-export type ChangeUserRoleUsersUserIdPatchResponse = ChangeUserRoleUsersUserIdPatchResponses[keyof ChangeUserRoleUsersUserIdPatchResponses];
+export type UpdateUserUsersUserIdPatchResponse = UpdateUserUsersUserIdPatchResponses[keyof UpdateUserUsersUserIdPatchResponses];
 
 export type DeactivateUserUsersUserIdDeactivatePostData = {
     body?: never;
@@ -15438,3 +15567,41 @@ export type ReactivateUserUsersUserIdReactivatePostResponses = {
 };
 
 export type ReactivateUserUsersUserIdReactivatePostResponse = ReactivateUserUsersUserIdReactivatePostResponses[keyof ReactivateUserUsersUserIdReactivatePostResponses];
+
+export type ResendInviteUsersUserIdResendInvitePostData = {
+    body?: never;
+    path: {
+        /**
+         * User Id
+         */
+        user_id: string;
+    };
+    query?: never;
+    url: '/users/{user_id}/resend-invite';
+};
+
+export type ResendInviteUsersUserIdResendInvitePostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type ResendInviteUsersUserIdResendInvitePostError = ResendInviteUsersUserIdResendInvitePostErrors[keyof ResendInviteUsersUserIdResendInvitePostErrors];
+
+export type ResendInviteUsersUserIdResendInvitePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: UserListItemResponse;
+};
+
+export type ResendInviteUsersUserIdResendInvitePostResponse = ResendInviteUsersUserIdResendInvitePostResponses[keyof ResendInviteUsersUserIdResendInvitePostResponses];

@@ -48,9 +48,7 @@ def list_notifications(
     viewer: Viewer,
     db: Db,
     limit: Annotated[int, Query(ge=1, le=MAX_LIST_LIMIT)] = services.DEFAULT_LIST_LIMIT,
-    notification_type: Annotated[
-        NotificationType | None, Query(alias="type")
-    ] = None,
+    notification_type: Annotated[NotificationType | None, Query(alias="type")] = None,
 ) -> Any:
     """The caller's newest alerts and the number still unread."""
     items, unread_count = services.list_notifications(

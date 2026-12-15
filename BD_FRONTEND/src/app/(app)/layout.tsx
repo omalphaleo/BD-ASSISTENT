@@ -33,6 +33,11 @@ export default async function AppLayout({ children }: Readonly<{ children: React
     );
   }
 
+  if (session.user.must_change_password) {
+    // First login with a temporary password: only the change-password page may be used (A7).
+    redirect("/change-password");
+  }
+
   // The token is split off so only AuthProvider ever sees it; the shell gets the plain user.
   const { csrf_token: csrfToken, ...user } = session.user;
 

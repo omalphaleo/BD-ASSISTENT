@@ -3,8 +3,11 @@
 Needed as the persisted identity for sign-in and permissions, plus the shared configuration
 and coordination tables later milestones build on. Alembic reads these tables through
 Base.metadata (migrations/env.py); migrations 0002 (users), 0003 (sessions) and 0005
-(settings, clock_offsets, job_locks) create the same schema. Setting, ClockOffset and JobLock
-are tables only in M1 task A2: no service reads or writes them yet (decision record 0002).
+(settings, clock_offsets, job_locks) create the same schema; migration 0039 adds the A7
+onboarding columns to users (must_change_password, temp_password_expires_at, invited_by_id) and
+0040 adds users.name.
+Setting, ClockOffset and JobLock are tables only in M1 task A2: no service reads or writes them
+yet (decision record 0002).
 """
 
 import enum
@@ -50,11 +53,32 @@ class User(Base):
     )
     email: Mapped[str] = mapped_column(String(320), nullable=False)
     password_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    # Display name for the user list and the invite greeting (A7, migration 0040, decision D3).
+    # Optional in the database so seeded and older users keep working; the create-user API
+    # requires it, and screens fall back to the email when it is empty.
+    name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     role: Mapped[UserRole] = mapped_column(
         Enum(UserRole, name="user_role", values_callable=lambda e: [m.value for m in e]),
         nullable=False,
     )
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    # A7 onboarding (migration 0039). True while the user still holds an admin-issued temporary
+    # password; the server then blocks every route except logout, /auth/me and change-password.
+    # False for seeded and existing users, so nothing changes for them.
+    must_change_password: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    # When the temporary password stops working (UTC, from core.clock.now()). Only set while
+    # must_change_password is true; cleared when the user chooses their own password.
+    temp_password_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    # The admin who created or last re-invited this user. SET NULL keeps the user if that
+    # admin is ever deleted; the audit log holds the full history.
+    invited_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL", name="fk_users_invited_by_id_users"),
+        nullable=True,
+    )
     # Time comes only from core.clock.now(), so no server-side defaults.
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=now
@@ -68,6 +92,12 @@ class User(Base):
         # the unique index on lower(email) blocks duplicates that differ only by case.
         CheckConstraint("email = lower(email)", name="ck_users_email_lowercase"),
         Index("uq_users_email_lower", text("lower(email)"), unique=True),
+        # An expiry only makes sense for a temporary password that is still pending.
+        CheckConstraint(
+            "temp_password_expires_at IS NULL OR must_change_password",
+            name="ck_users_temp_expiry_needs_pending_change",
+        ),
+        Index("ix_users_invited_by_id", "invited_by_id"),
     )
 
 

@@ -243,9 +243,7 @@ def list_notifications(
     notification_type: NotificationType | None = None,
 ) -> tuple[list[Notification], int]:
     """The actor's newest alerts and unread count, optionally limited by type."""
-    type_filter = (
-        Notification.type == notification_type if notification_type is not None else True
-    )
+    type_filter = Notification.type == notification_type if notification_type is not None else True
     items = list(
         db.scalars(
             select(Notification)

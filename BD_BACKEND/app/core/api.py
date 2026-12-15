@@ -1,7 +1,8 @@
-"""Core routes: /health, the /auth routes (login, logout, me) and the /users routes. Thin handlers.
+"""Core routes: /health, the /auth routes (login, logout, me, change-password) and /users. Thin.
 
 Needed so operators can tell whether the API and its database are up, users can sign in and
-out, and admins can manage users; app.main mounts the combined router. All logic lives in
+out and replace a temporary password (A7), and admins can manage users; app.main mounts the
+combined router. All logic lives in
 core.services and core.user_services. Every route declares its access here: public_route, or
 require_permission (core.permissions).
 """
@@ -20,19 +21,21 @@ from app.config import Settings, get_settings
 from app.core import services, user_services
 from app.core.cookies import clear_session_cookie, set_session_cookie
 from app.core.csrf import csrf_token_for_session_token
+from app.core.dependencies import get_current_session
 from app.core.login_throttle import LoginThrottleLimits
 from app.core.models import User
 from app.core.permissions import Permission, public_route, require_permission
 from app.core.schemas import (
-    ChangeRoleRequest,
-    CreateUserRequest,
+    ChangePasswordRequest,
     LoginRequest,
     SessionUserResponse,
+    UpdateUserRequest,
     UserDetailResponse,
     UserResponse,
     ViewAccessRequest,
     ViewAccessResponse,
 )
+from app.core.services import AuthenticatedSession
 from app.db import get_session
 
 router = APIRouter()
@@ -41,6 +44,14 @@ users_router = APIRouter(prefix="/users", tags=["users"])
 
 # One message for every login failure, so the response never says which part was wrong.
 INVALID_CREDENTIALS_DETAIL = "Invalid email or password"
+# Returned only when the temporary password was correct but has expired (A7, D7).
+TEMP_PASSWORD_EXPIRED_DETAIL = (
+    "Your temporary password has expired. Ask an admin to resend your invite."
+)
+# Fixed messages for change-password failures (400; not 401, which the frontend treats as
+# "signed out").
+WRONG_CURRENT_PASSWORD_DETAIL = "Current password is incorrect"
+PASSWORD_UNCHANGED_DETAIL = "The new password must be different from the current password"
 
 # Fixed client-facing messages for expected user-management failures (status, detail).
 USER_ERROR_RESPONSES: dict[type[user_services.UserManagementError], tuple[int, str]] = {
@@ -58,13 +69,47 @@ USER_ERROR_RESPONSES: dict[type[user_services.UserManagementError], tuple[int, s
         status.HTTP_409_CONFLICT,
         "The last active admin cannot be deactivated or demoted",
     ),
+    user_services.SelfResetError: (
+        status.HTTP_409_CONFLICT,
+        "You cannot reset your own password here; use Change password",
+    ),
+    user_services.InactiveTargetError: (
+        status.HTTP_409_CONFLICT,
+        "Reactivate this user before sending a new invite",
+    ),
 }
 
 
-def _http_error(error: user_services.UserManagementError) -> HTTPException:
-    """Translate an expected user-management failure into its fixed HTTP error."""
-    status_code, detail = USER_ERROR_RESPONSES[type(error)]
+def user_http_error(
+    error: user_services.UserManagementError,
+    extra_responses: dict[type[user_services.UserManagementError], tuple[int, str]] | None = None,
+) -> HTTPException:
+    """Translate an expected user-management failure into its fixed HTTP error.
+
+    Args:
+        error: The failure raised by a user-management service.
+        extra_responses: More (status, message) pairs for errors owned by a higher module
+            (mail.user_invites), so this table does not import them.
+    """
+    status_code, detail = {**USER_ERROR_RESPONSES, **(extra_responses or {})}[type(error)]
     return HTTPException(status_code, detail)
+
+
+def detail_response(user: User) -> UserDetailResponse:
+    """Build the API shape of a user, including the server-decided onboarding status.
+
+    Never includes the password hash. Shared with mail.user_invites_api so every user response
+    carries the same fields.
+    """
+    return UserDetailResponse(
+        **UserResponse.model_validate(user).model_dump(),
+        name=user.name,
+        is_active=user.is_active,
+        status=user_services.onboarding_status(user),
+        temp_password_expires_at=user.temp_password_expires_at,
+        created_at=user.created_at,
+        updated_at=user.updated_at,
+    )
 
 
 @router.get("/health", tags=["core"], dependencies=[Depends(public_route)])
@@ -112,6 +157,9 @@ def login(
         )
     except services.InvalidCredentialsError:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, INVALID_CREDENTIALS_DETAIL) from None
+    except services.TemporaryPasswordExpiredError:
+        # Only raised after the password verified (A7, D7), so this message leaks nothing.
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, TEMP_PASSWORD_EXPIRED_DETAIL) from None
     set_session_cookie(response, token, settings)
     return SessionUserResponse(
         **UserResponse.model_validate(user).model_dump(),
@@ -138,7 +186,12 @@ def logout(
 
 @auth_router.get("/me", response_model=SessionUserResponse)
 def me(
-    current_user: Annotated[User, Depends(require_permission(Permission.VIEW_OWN_PROFILE))],
+    current_user: Annotated[
+        User,
+        Depends(
+            require_permission(Permission.VIEW_OWN_PROFILE, allow_pending_password_change=True)
+        ),
+    ],
     request: Request,
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> SessionUserResponse:
@@ -157,69 +210,74 @@ def _client_ip(request: Request) -> str | None:
     return request.client.host if request.client else None
 
 
+@auth_router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
+def change_password(
+    body: ChangePasswordRequest,
+    request: Request,
+    current_user: Annotated[
+        User,
+        Depends(
+            # Open to a user with a pending first-login reset: it is how they end it (A7).
+            require_permission(Permission.VIEW_OWN_PROFILE, allow_pending_password_change=True)
+        ),
+    ],
+    auth: Annotated[AuthenticatedSession, Depends(get_current_session)],
+    db: Annotated[Session, Depends(get_session)],
+) -> Response:
+    """Replace the signed-in user's password; their current session stays signed in.
+
+    Raises:
+        HTTPException: 400 if the current password is wrong or the new one is the same.
+    """
+    try:
+        services.change_password(
+            db,
+            current_user,
+            current_password=body.current_password,
+            new_password=body.new_password,
+            keep_session_id=auth.session.id,
+            ip_address=_client_ip(request),
+        )
+    except services.WrongCurrentPasswordError:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, WRONG_CURRENT_PASSWORD_DETAIL) from None
+    except services.PasswordUnchangedError:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, PASSWORD_UNCHANGED_DETAIL) from None
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @users_router.get("/me", response_model=UserDetailResponse)
 def my_profile(
     current_user: Annotated[User, Depends(require_permission(Permission.VIEW_OWN_PROFILE))],
 ) -> UserDetailResponse:
     """Return the signed-in user's own profile (every role may view itself)."""
-    return UserDetailResponse.model_validate(current_user)
+    return detail_response(current_user)
 
 
-@users_router.get("", response_model=list[UserDetailResponse])
-def list_users(
-    actor: Annotated[User, Depends(require_permission(Permission.MANAGE_USERS))],
-    db: Annotated[Session, Depends(get_session)],
-) -> list[UserDetailResponse]:
-    """List all users, ordered by email (admin only)."""
-    return [UserDetailResponse.model_validate(u) for u in user_services.list_users(db, actor)]
-
-
-@users_router.post("", response_model=UserDetailResponse, status_code=status.HTTP_201_CREATED)
-def create_user(
-    body: CreateUserRequest,
-    request: Request,
-    actor: Annotated[User, Depends(require_permission(Permission.MANAGE_USERS))],
-    db: Annotated[Session, Depends(get_session)],
-) -> UserDetailResponse:
-    """Create a user with an initial password (admin only).
-
-    Raises:
-        HTTPException: 409 if the email is already registered.
-    """
-    try:
-        user = user_services.create_user(
-            db,
-            actor,
-            email=body.email,
-            password=body.password,
-            role=body.role,
-            ip_address=_client_ip(request),
-        )
-    except user_services.UserManagementError as error:
-        raise _http_error(error) from None
-    return UserDetailResponse.model_validate(user)
+# The admin user list, POST /users (create and invite) and POST /users/{id}/resend-invite need
+# mailboxes and email, which core may not import, so those three routes live in
+# app/mail/user_invites_api.py and share this router's prefix (ARCHITECTURE.md, A7).
 
 
 @users_router.patch("/{user_id}", response_model=UserDetailResponse)
-def change_user_role(
+def update_user(
     user_id: UUID,
-    body: ChangeRoleRequest,
+    body: UpdateUserRequest,
     request: Request,
     actor: Annotated[User, Depends(require_permission(Permission.MANAGE_USERS))],
     db: Annotated[Session, Depends(get_session)],
 ) -> UserDetailResponse:
-    """Change a user's role (admin only).
+    """Change a user's name and/or role (admin only).
 
     Raises:
         HTTPException: 404 if the user does not exist; 409 if an admin safeguard applies.
     """
     try:
-        user = user_services.change_role(
-            db, actor, user_id, role=body.role, ip_address=_client_ip(request)
+        user = user_services.update_user(
+            db, actor, user_id, name=body.name, role=body.role, ip_address=_client_ip(request)
         )
     except user_services.UserManagementError as error:
-        raise _http_error(error) from None
-    return UserDetailResponse.model_validate(user)
+        raise user_http_error(error) from None
+    return detail_response(user)
 
 
 @users_router.post("/{user_id}/deactivate", response_model=UserDetailResponse)
@@ -237,8 +295,8 @@ def deactivate_user(
     try:
         user = user_services.deactivate_user(db, actor, user_id, ip_address=_client_ip(request))
     except user_services.UserManagementError as error:
-        raise _http_error(error) from None
-    return UserDetailResponse.model_validate(user)
+        raise user_http_error(error) from None
+    return detail_response(user)
 
 
 @users_router.post("/{user_id}/reactivate", response_model=UserDetailResponse)
@@ -256,8 +314,8 @@ def reactivate_user(
     try:
         user = user_services.reactivate_user(db, actor, user_id, ip_address=_client_ip(request))
     except user_services.UserManagementError as error:
-        raise _http_error(error) from None
-    return UserDetailResponse.model_validate(user)
+        raise user_http_error(error) from None
+    return detail_response(user)
 
 
 @users_router.get("/view-access", response_model=list[ViewAccessResponse])
@@ -291,7 +349,7 @@ def grant_view_access(
             ip_address=_client_ip(request),
         )
     except user_services.UserManagementError as error:
-        raise _http_error(error) from None
+        raise user_http_error(error) from None
     return ViewAccessResponse.model_validate(link)
 
 
