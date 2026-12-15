@@ -304,10 +304,16 @@ describe("SearchScreen", () => {
     await screen.findByRole("link", { name: "First1 Last" });
     expect(screen.getByRole("button", { name: "Add to campaign" })).toBeDisabled();
 
-    // Offered with nothing ticked, at the far right of the bar (after the campaign button).
+    // Offered with nothing ticked. Order in the bar: Assign to (not shown to a rep), Select all,
+    // then Export CSV.
     const selectAll = screen.getByRole("button", { name: /^Select all( [\d,]+ leads)?$/ });
     expect(selectAll).toBeEnabled();
-    expect(selectAll.parentElement?.lastElementChild).toBe(selectAll);
+    const exportCsv = screen.getByRole("button", { name: "Export CSV" });
+    expect(selectAll.compareDocumentPosition(exportCsv) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const assignTo = screen.queryByRole("button", { name: "Assign to" });
+    if (assignTo) {
+      expect(assignTo.compareDocumentPosition(selectAll) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
     // Nothing ticked yet: there is nothing to clear.
     expect(screen.queryByRole("button", { name: "Clear selection" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("checkbox", { name: "Select all leads on this page" }));

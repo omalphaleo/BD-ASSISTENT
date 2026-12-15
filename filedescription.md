@@ -1949,3 +1949,21 @@ Files edited while resolving the merge; no file was added, moved or deleted by t
 | `BD_FRONTEND/tests/unit/AdminReplySettings.test.tsx` (M6-B8) | Component tests of `ReplySettingsPanel`: loads values and time zone, saves a usual value in one click with the loaded versions, asks a second click for an unusual threshold, shows the fixed text on a 409 conflict, shows a retry on a load failure. | Closes the gap that only the helpers were tested. |
 | `BD_FRONTEND/tests/unit/ReplyList.test.tsx`, `nav-items.test.ts`, `src/lib/nav-items.ts` (edited, M6-B8) | ReplyList test picks the badge `<span>` (the category names also appear as filter options); the admin menu expectation lists "Reply settings"; the comment in `nav-items.ts` now says Reply settings has its own admin entry. | Both tests failed when Vitest first ran. |
 | `BD_FRONTEND/tests/unit/SimulateReply.test.tsx` (M6-B7); edits to `dashboard-helpers.test.ts`, `DashboardScreen.test.tsx`, `NotificationBell.test.tsx`, `admin-tabs.test.tsx` | Form and helper tests; eight-tile expectations and reply-tile links; a reply alert marks read and opens `/replies/<id>` (the bell itself is unchanged); the new Dev testing tab id. | One test per B7 rule. |
+
+## T-450 Vitest fixes (2026-12-15)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/tests/unit/AdminLimits.test.tsx` | Label lookups use anchored regexes because the unit suffix is now inside the label. |
+| `BD_FRONTEND/tests/unit/search-screen.test.tsx` | Select all test checks the bar order (Assign to, Select all, Export CSV) by document position. |
+| `BD_FRONTEND/src/components/ShellFrame.tsx` | `SidebarResizer` calls `setPointerCapture?.()` so jsdom does not throw. |
+
+## T-452 Unit tests aligned with the UI changes (2026-12-15)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/tests/unit/CampaignDetail.test.tsx`, `CampaignDetailSearch.test.tsx` | Mock `next/navigation` with useRouter, usePathname and useSearchParams (the detail page keeps its tab in `?tab=`). |
+| `BD_FRONTEND/tests/unit/CampaignList.test.tsx` | Section-tab and Activity tests became "the list has no section tabs"; status button text is label then count. |
+| `BD_FRONTEND/tests/unit/NavMenus.test.tsx` | Sidebar behaviour: Leads tile link plus "Leads menu" toggle, groups open while a child page is current, collapse on leaving. |
+| `BD_FRONTEND/tests/unit/OutboxScreens.test.tsx` | Mocks the sending-mode call; preview button instead of Open link; page calls told apart from the tab-count calls. |
+| `BD_FRONTEND/tests/unit/AdminLimits.test.tsx` | Daily and hourly limit lookups use the current labels. |

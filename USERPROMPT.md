@@ -7517,3 +7517,27 @@ Prompt: Resolve the conflict markers in NavBar.tsx, FILE_STRUCTURE.md, USERPROMP
 
 Summary: Kept the sidebar NavBar and added main's "Replies" to its header list; merged both sides of the three docs (no renumbering needed). No markers remain.
 Status update: Completed (2026-12-15)
+
+## T-450: Fix 3 vitest failures (AdminLimits labels, search-screen order, setPointerCapture guard) (2026-12-15)
+Status: Completed
+
+Prompt: Fix 3 problems found by `npx vitest run`: (1) tests/unit/AdminLimits.test.tsx label lookups now include a unit suffix, use anchored regex/helper; (2) tests/unit/search-screen.test.tsx Select all order is now Assign to, Select all, Export CSV; (3) ShellFrame.tsx call setPointerCapture/releasePointerCapture defensively. Test-only edits plus the guard; no behaviour or wording changes; check by reading for other tests with old label strings and other unguarded pointer-capture calls; no running tests; no git writes; update USERPROMPT.md and filedescription.md if needed; report.
+
+Summary: Anchored the AdminLimits label lookups, updated the Select all order assertion, and made setPointerCapture an optional call in ShellFrame. Not run.
+Status update: Completed (2026-12-15)
+
+## T-451: Fix remaining AdminLimits placeholder lookups (2026-12-15)
+Status: Completed
+
+Prompt: Fix the 3 remaining failures in tests/unit/AdminLimits.test.tsx: the Follow-up Intervals input placeholder is now "0, 3, 7" while tests use findByPlaceholderText("0,3,7"). Test-only: look it up by label /^Follow-up Intervals/ (or /0,\s*3,\s*7/); replace every placeholder lookup in the file; do not change assertions or the component. Also search other tests (unit and e2e) for the "0,3,7" placeholder and other old Sending limits labels ("Maximum emails per mailbox in one day", "Daily sending start time", "Sending limits" heading), report them, fix plain label strings. No running tests; no git writes; update USERPROMPT.md; report.
+
+Summary: AdminLimits test finds Follow-up Intervals by label; stale sending-window labels in the e2e helper updated to "Start Time" / "End Time". Not run.
+Status update: Completed (2026-12-15)
+
+## T-452: Fix remaining vitest failures after UI changes (2026-12-15)
+Status: Completed
+
+Prompt: ADDITIONAL INFO from the full test run (all caused by our UI changes): CampaignDetail.test.tsx 22/22 and CampaignDetailSearch.test.tsx 8/9 fail (look for one shared cause first: next/navigation mocks, new data hooks/API calls, changed export); CampaignList.test.tsx 3 fail (Activity tab, section tabs, status strip: tabs were moved into the detail page, the status strip is now separate buttons with a count pill; rewrite to new behaviour, do not silently delete tests, move intent to the detail tab tests or tell which were removed and why); NavMenus.test.tsx 4 fail (update to the new sidebar: Leads tile link plus chevron toggle aria-label "Leads menu", group expanded when a child route is active); OutboxScreens.test.tsx 4 fail (mock of "@/lib/outbox/api" lacks getSendingModeComplianceSendingModeGet); AdminLimits.test.tsx 2 fail (daily limit above 960 as you type; hourly pace hint and hourly cap block). Work file by file. Full output at C:\Users\srustib\reference\vitest-full.txt (or vitest-full.txt in the project root). Test-only edits; no running tests; no git writes.
+
+Summary: Aligned CampaignDetail*, CampaignList, NavMenus, OutboxScreens and AdminLimits tests with the new UI (router mocks, no list tabs, sidebar behaviour, preview button, sending-mode mock, current labels). Not run.
+Status update: Completed (2026-12-15)

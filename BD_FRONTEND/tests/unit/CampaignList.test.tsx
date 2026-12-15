@@ -156,39 +156,18 @@ describe("CampaignList", () => {
     }
   });
 
-  it("section tabs: Campaigns is selected, Contacts and Emails link to existing pages, no Reports or Settings", async () => {
+  it("the list has no section tabs: Contacts, Emails and Activity moved into the campaign detail page (T-236)", async () => {
     mocks.list.mockResolvedValue({ data: { items: [campaign] } });
     render(<CampaignList />);
     await screen.findByRole("link", { name: "Q1 push" });
 
-    const nav = screen.getByRole("navigation", { name: "Campaign sections" });
-    expect(within(nav).getByRole("button", { name: "Campaigns" })).toHaveAttribute("aria-current", "page");
-    expect(within(nav).getByRole("link", { name: "Contacts" })).toHaveAttribute("href", "/leads");
-    expect(within(nav).getByRole("link", { name: "Emails" })).toHaveAttribute("href", "/outbox");
-    expect(within(nav).queryByText("Reports")).not.toBeInTheDocument();
-    expect(within(nav).queryByText("Settings")).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Campaign sections" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Activity" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Contacts" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Emails" })).not.toBeInTheDocument();
   });
 
-  it("Activity tab lists the same campaigns newest first with a Monitor link for sending ones", async () => {
-    mocks.list.mockResolvedValue({
-      data: {
-        items: [
-          campaign,
-          { ...campaign, id: "c9", name: "Live push", status: "running", created_at: "2026-12-01T10:00:00Z" },
-        ],
-      },
-    });
-    render(<CampaignList />);
-    await screen.findByRole("link", { name: "Q1 push" });
-    await userEvent.click(screen.getByRole("button", { name: "Activity" }));
-
-    const body = within(screen.getByRole("table")).getAllByRole("row").slice(1);
-    expect(within(body[0]).getByRole("link", { name: "Live push" })).toBeInTheDocument();
-    expect(within(body[0]).getByRole("link", { name: "Monitor" })).toHaveAttribute("href", "/campaigns/c9/monitor");
-    expect(within(body[1]).queryByRole("link", { name: "Monitor" })).not.toBeInTheDocument();
-  });
-
-  it("status strip: All campaigns first with counts, a status chip filters the table", async () => {
+  it("status buttons: All campaigns first with label and count pill, a status button filters the table", async () => {
     mocks.list.mockResolvedValue({
       data: {
         items: [
@@ -203,7 +182,7 @@ describe("CampaignList", () => {
 
     const strip = screen.getByRole("group", { name: "Filter by campaign status" });
     const chips = within(strip).getAllByRole("button");
-    expect(chips[0]).toHaveTextContent("3All campaigns");
+    expect(chips[0]).toHaveTextContent("All campaigns3");
     expect(within(strip).getByRole("button", { name: /Running/ })).toHaveTextContent("2");
     // Contact-engagement names are not campaign statuses, so they are not offered.
     expect(within(strip).queryByText("Cold")).not.toBeInTheDocument();

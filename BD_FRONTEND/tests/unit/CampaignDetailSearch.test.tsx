@@ -31,7 +31,12 @@ vi.mock("@/lib/campaigns/api", () => ({
   approveAllLeadsCampaignsCampaignIdApproveAllPost: vi.fn(),
   getSettingsOverrideCampaignsCampaignIdSettingsOverrideGet: () => Promise.resolve({}),
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+// The detail page keeps its tab in the address (?tab=), so it needs the router hooks; no tab = Overview.
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  usePathname: () => "/campaigns/c1",
+  useSearchParams: () => new URLSearchParams(),
+}));
 
 const campaign = {
   id: "c1",

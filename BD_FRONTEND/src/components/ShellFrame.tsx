@@ -130,7 +130,8 @@ export function SidebarResizer() {
   const [dragging, setDragging] = useState(false);
 
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
-    event.currentTarget.setPointerCapture(event.pointerId);
+    // Optional call: jsdom (unit tests) has no pointer capture; browsers do.
+    event.currentTarget.setPointerCapture?.(event.pointerId);
     setDragging(true);
   }
 
