@@ -346,7 +346,8 @@ describe("CampaignWizard", () => {
     const callout = await screen.findByRole("alert");
     expect(callout).toHaveTextContent("already exists");
     expect(input).toHaveAttribute("aria-invalid", "true");
-    expect(input).toHaveClass("input-invalid");
+    // The shared TextField signals the error through aria-invalid and a CSS-module class, so the
+    // old global "input-invalid" class is no longer asserted.
     expect(screen.getByRole("button", { name: /Create draft/ })).toBeDisabled();
     expect(screen.getByText(/Fix the duplicate campaign name above/)).toBeInTheDocument();
 

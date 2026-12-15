@@ -18,6 +18,7 @@ from app.core.models import User
 from app.core.permissions import Permission, require_permission
 from app.db import get_session
 from app.notifications import dashboard, services
+from app.notifications.models import NotificationType
 from app.notifications.schemas import (
     DashboardResponse,
     MarkAllReadResponse,
@@ -47,9 +48,14 @@ def list_notifications(
     viewer: Viewer,
     db: Db,
     limit: Annotated[int, Query(ge=1, le=MAX_LIST_LIMIT)] = services.DEFAULT_LIST_LIMIT,
+    notification_type: Annotated[
+        NotificationType | None, Query(alias="type")
+    ] = None,
 ) -> Any:
     """The caller's newest alerts and the number still unread."""
-    items, unread_count = services.list_notifications(db, viewer, limit=limit)
+    items, unread_count = services.list_notifications(
+        db, viewer, limit=limit, notification_type=notification_type
+    )
     return NotificationListResponse(
         items=[NotificationItem.model_validate(item) for item in items],
         unread_count=unread_count,

@@ -2805,12 +2805,20 @@
             "title": "Leads Needing Attention",
             "type": "integer"
           },
+          "missed_reply_follow_ups": {
+            "title": "Missed Reply Follow Ups",
+            "type": "integer"
+          },
           "replies": {
             "items": {
               "$ref": "#/components/schemas/ReplyCount"
             },
             "title": "Replies",
             "type": "array"
+          },
+          "replies_awaiting_handling": {
+            "title": "Replies Awaiting Handling",
+            "type": "integer"
           },
           "scope": {
             "$ref": "#/components/schemas/DashboardScope"
@@ -2821,6 +2829,10 @@
           },
           "sent_today": {
             "title": "Sent Today",
+            "type": "integer"
+          },
+          "unclear_replies": {
+            "title": "Unclear Replies",
             "type": "integer"
           }
         },
@@ -2833,7 +2845,10 @@
           "leads_awaiting_review",
           "leads_needing_attention",
           "follow_ups_past_due",
-          "replies"
+          "replies",
+          "replies_awaiting_handling",
+          "unclear_replies",
+          "missed_reply_follow_ups"
         ],
         "title": "DashboardResponse",
         "type": "object"
@@ -5326,6 +5341,20 @@
           }
         },
         "title": "KnowledgeItemUpdate",
+        "type": "object"
+      },
+      "LabelRequest": {
+        "description": "The category a rep picks for an unclear or unclassified reply.",
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/ReplyCategory",
+            "description": "One of the six real categories; unclear and unclassified are refused (422)."
+          }
+        },
+        "required": [
+          "category"
+        ],
+        "title": "LabelRequest",
         "type": "object"
       },
       "LeadChangeResponse": {
@@ -8452,6 +8481,372 @@
         "title": "ReplyCount",
         "type": "object"
       },
+      "ReplyDetail": {
+        "description": "A reply with the whole conversation, oldest first.",
+        "properties": {
+          "campaign_id": {
+            "format": "uuid",
+            "title": "Campaign Id",
+            "type": "string"
+          },
+          "campaign_name": {
+            "title": "Campaign Name",
+            "type": "string"
+          },
+          "can_act": {
+            "description": "The caller may mark it handled or relabel it (campaign owner or lead owner).",
+            "title": "Can Act",
+            "type": "boolean"
+          },
+          "category": {
+            "$ref": "#/components/schemas/ReplyCategory"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "0 to 1; empty for rule and manual results.",
+            "title": "Confidence"
+          },
+          "from_address": {
+            "title": "From Address",
+            "type": "string"
+          },
+          "handled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handled At"
+          },
+          "is_simulated": {
+            "title": "Is Simulated",
+            "type": "boolean"
+          },
+          "lead_name": {
+            "title": "Lead Name",
+            "type": "string"
+          },
+          "method": {
+            "description": "rule, ai or manual.",
+            "title": "Method",
+            "type": "string"
+          },
+          "needs_attention": {
+            "description": "Unclear or unclassified: the rep must label it.",
+            "title": "Needs Attention",
+            "type": "boolean"
+          },
+          "received_at": {
+            "format": "date-time",
+            "title": "Received At",
+            "type": "string"
+          },
+          "reply_id": {
+            "description": "The stored inbound message id.",
+            "format": "uuid",
+            "title": "Reply Id",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          },
+          "thread": {
+            "items": {
+              "$ref": "#/components/schemas/ThreadEntry"
+            },
+            "title": "Thread",
+            "type": "array"
+          }
+        },
+        "required": [
+          "reply_id",
+          "campaign_id",
+          "campaign_name",
+          "lead_name",
+          "from_address",
+          "subject",
+          "category",
+          "method",
+          "confidence",
+          "received_at",
+          "handled_at",
+          "needs_attention",
+          "is_simulated",
+          "can_act",
+          "thread"
+        ],
+        "title": "ReplyDetail",
+        "type": "object"
+      },
+      "ReplyListItem": {
+        "description": "One classified reply as the Replies list shows it.",
+        "properties": {
+          "campaign_id": {
+            "format": "uuid",
+            "title": "Campaign Id",
+            "type": "string"
+          },
+          "campaign_name": {
+            "title": "Campaign Name",
+            "type": "string"
+          },
+          "category": {
+            "$ref": "#/components/schemas/ReplyCategory"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "0 to 1; empty for rule and manual results.",
+            "title": "Confidence"
+          },
+          "from_address": {
+            "title": "From Address",
+            "type": "string"
+          },
+          "handled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handled At"
+          },
+          "is_simulated": {
+            "title": "Is Simulated",
+            "type": "boolean"
+          },
+          "lead_name": {
+            "title": "Lead Name",
+            "type": "string"
+          },
+          "method": {
+            "description": "rule, ai or manual.",
+            "title": "Method",
+            "type": "string"
+          },
+          "needs_attention": {
+            "description": "Unclear or unclassified: the rep must label it.",
+            "title": "Needs Attention",
+            "type": "boolean"
+          },
+          "received_at": {
+            "format": "date-time",
+            "title": "Received At",
+            "type": "string"
+          },
+          "reply_id": {
+            "description": "The stored inbound message id.",
+            "format": "uuid",
+            "title": "Reply Id",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reply_id",
+          "campaign_id",
+          "campaign_name",
+          "lead_name",
+          "from_address",
+          "subject",
+          "category",
+          "method",
+          "confidence",
+          "received_at",
+          "handled_at",
+          "needs_attention",
+          "is_simulated"
+        ],
+        "title": "ReplyListItem",
+        "type": "object"
+      },
+      "ReplyListResponse": {
+        "description": "One page of replies and the total number of matching rows.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReplyListItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "ReplyListResponse",
+        "type": "object"
+      },
+      "ReplyProblemResponse": {
+        "description": "Body of a 404, 409 or 422 answer; `code` tells the screen which case it is.",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail",
+          "code"
+        ],
+        "title": "ReplyProblemResponse",
+        "type": "object"
+      },
+      "ReplySettingsResponse": {
+        "description": "Effective reply settings, versions, timezone context, and server-owned bounds.",
+        "properties": {
+          "bounds": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "type": "object"
+            },
+            "title": "Bounds",
+            "type": "object"
+          },
+          "confidence_threshold": {
+            "title": "Confidence Threshold",
+            "type": "number"
+          },
+          "sla_business_hours_end": {
+            "title": "Sla Business Hours End",
+            "type": "string"
+          },
+          "sla_reminder_interval_minutes": {
+            "title": "Sla Reminder Interval Minutes",
+            "type": "integer"
+          },
+          "sla_timezone": {
+            "title": "Sla Timezone",
+            "type": "string"
+          },
+          "versions": {
+            "$ref": "#/components/schemas/ReplySettingsVersions"
+          }
+        },
+        "required": [
+          "confidence_threshold",
+          "sla_business_hours_end",
+          "sla_reminder_interval_minutes",
+          "sla_timezone",
+          "versions",
+          "bounds"
+        ],
+        "title": "ReplySettingsResponse",
+        "type": "object"
+      },
+      "ReplySettingsUpdate": {
+        "description": "The complete versioned reply-settings form submission.",
+        "properties": {
+          "confidence_threshold": {
+            "title": "Confidence Threshold",
+            "type": "number"
+          },
+          "confirm_warnings": {
+            "default": false,
+            "title": "Confirm Warnings",
+            "type": "boolean"
+          },
+          "sla_business_hours_end": {
+            "title": "Sla Business Hours End",
+            "type": "string"
+          },
+          "sla_reminder_interval_minutes": {
+            "title": "Sla Reminder Interval Minutes",
+            "type": "integer"
+          },
+          "versions": {
+            "$ref": "#/components/schemas/ReplySettingsVersions"
+          }
+        },
+        "required": [
+          "confidence_threshold",
+          "sla_business_hours_end",
+          "sla_reminder_interval_minutes",
+          "versions"
+        ],
+        "title": "ReplySettingsUpdate",
+        "type": "object"
+      },
+      "ReplySettingsVersions": {
+        "description": "The settings-row version loaded by the admin form for each reply setting.",
+        "properties": {
+          "confidence_threshold": {
+            "title": "Confidence Threshold",
+            "type": "integer"
+          },
+          "sla_business_hours_end": {
+            "title": "Sla Business Hours End",
+            "type": "integer"
+          },
+          "sla_reminder_interval_minutes": {
+            "title": "Sla Reminder Interval Minutes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "confidence_threshold",
+          "sla_business_hours_end",
+          "sla_reminder_interval_minutes"
+        ],
+        "title": "ReplySettingsVersions",
+        "type": "object"
+      },
       "ResumeResponse": {
         "description": "Result of resuming: the new status and how many held messages were planned again.",
         "properties": {
@@ -9959,6 +10354,63 @@
         "title": "SettingOverrideStatus",
         "type": "string"
       },
+      "SimulateAccepted": {
+        "description": "The stored fake reply; triage runs in the worker, so its result appears shortly.",
+        "properties": {
+          "reply_id": {
+            "description": "The inbound message id; open it in /replies/{id}.",
+            "format": "uuid",
+            "title": "Reply Id",
+            "type": "string"
+          },
+          "triage_queued": {
+            "description": "False when a triage job for it was already waiting.",
+            "title": "Triage Queued",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "reply_id",
+          "triage_queued"
+        ],
+        "title": "SimulateAccepted",
+        "type": "object"
+      },
+      "SimulateRequest": {
+        "description": "A fake reply to one sent email, for the mock environment (admin only).",
+        "properties": {
+          "body": {
+            "maxLength": 10000,
+            "minLength": 1,
+            "title": "Body",
+            "type": "string"
+          },
+          "message_id": {
+            "description": "The Outbox queue row (as in /outbox) to answer.",
+            "format": "uuid",
+            "title": "Message Id",
+            "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          }
+        },
+        "required": [
+          "message_id",
+          "body"
+        ],
+        "title": "SimulateRequest",
+        "type": "object"
+      },
       "SizeBand": {
         "description": "Company size profile by employee count (D-085).",
         "enum": [
@@ -10655,6 +11107,48 @@
           "version"
         ],
         "title": "TestRecipientsUpdate",
+        "type": "object"
+      },
+      "ThreadEntry": {
+        "description": "One email of the conversation, ours or the prospect's, as plain text.",
+        "properties": {
+          "direction": {
+            "enum": [
+              "outbound",
+              "inbound"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "is_selected": {
+            "description": "True for the reply this detail was opened for.",
+            "title": "Is Selected",
+            "type": "boolean"
+          },
+          "occurred_at": {
+            "description": "Sent time (ours) or received time (theirs).",
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          },
+          "text_body": {
+            "description": "Plain text: show it escaped, never as HTML.",
+            "title": "Text Body",
+            "type": "string"
+          }
+        },
+        "required": [
+          "direction",
+          "subject",
+          "text_body",
+          "occurred_at",
+          "is_selected"
+        ],
+        "title": "ThreadEntry",
         "type": "object"
       },
       "TimelineEntryResponse": {
@@ -11520,6 +12014,108 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/admin/reply-settings": {
+      "get": {
+        "description": "Return effective reply settings, versions, bounds, and timezone context.",
+        "operationId": "get_reply_settings_admin_reply_settings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplySettingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          }
+        },
+        "summary": "Get Reply Settings",
+        "tags": [
+          "reply-settings"
+        ]
+      },
+      "put": {
+        "description": "Validate and atomically save the complete reply-settings form.",
+        "operationId": "put_reply_settings_admin_reply_settings_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplySettingsUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplySettingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Put Reply Settings",
+        "tags": [
+          "reply-settings"
+        ]
+      }
+    },
     "/auth/login": {
       "post": {
         "description": "Sign in with email and password; sets the session cookie and returns the CSRF token.\n\nRaises:\n    HTTPException: 401 with one fixed body for any credential failure; no cookie is set.",
@@ -19732,6 +20328,22 @@
               "title": "Limit",
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/NotificationType"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Type"
+            }
           }
         ],
         "responses": {
@@ -22487,6 +23099,474 @@
         "summary": "Update State Mapping",
         "tags": [
           "reference-mappings"
+        ]
+      }
+    },
+    "/replies": {
+      "get": {
+        "description": "Classified replies, newest first: a rep sees own, managers and admins see all.",
+        "operationId": "list_replies_replies_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "campaign_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ReplyCategory"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          },
+          {
+            "in": "query",
+            "name": "handled",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Handled"
+            }
+          },
+          {
+            "description": "True: unclear or unclassified replies only.",
+            "in": "query",
+            "name": "needs_attention",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "True: unclear or unclassified replies only.",
+              "title": "Needs Attention"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplyListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "List Replies",
+        "tags": [
+          "replies"
+        ]
+      }
+    },
+    "/replies/simulate": {
+      "post": {
+        "description": "Admin only, mock sender only: store a fake reply and queue its triage like a polled one.",
+        "operationId": "simulate_reply_replies_simulate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SimulateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulateAccepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplyProblemResponse"
+                }
+              }
+            },
+            "description": "No such Outbox message."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplyProblemResponse"
+                }
+              }
+            },
+            "description": "Not sent yet, or the mock sender is not active."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Simulate Reply",
+        "tags": [
+          "replies"
+        ]
+      }
+    },
+    "/replies/{reply_id}": {
+      "get": {
+        "description": "One reply with the whole conversation as plain text (show it escaped, never as HTML).",
+        "operationId": "get_reply_replies__reply_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reply_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Reply Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplyDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplyProblemResponse"
+                }
+              }
+            },
+            "description": "No such reply, or the caller may not see or act on it."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Get Reply",
+        "tags": [
+          "replies"
+        ]
+      }
+    },
+    "/replies/{reply_id}/handled": {
+      "post": {
+        "description": "The campaign owner or lead owner marks the reply handled; its SLA reminders stop.",
+        "operationId": "mark_reply_handled_replies__reply_id__handled_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reply_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Reply Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplyDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplyProblemResponse"
+                }
+              }
+            },
+            "description": "No such reply, or the caller may not see or act on it."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Mark Reply Handled",
+        "tags": [
+          "replies"
+        ]
+      }
+    },
+    "/replies/{reply_id}/label": {
+      "post": {
+        "description": "Label an unclear or unclassified reply; the stop and opt-out effects re-run safely.",
+        "operationId": "label_reply_replies__reply_id__label_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reply_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Reply Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LabelRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplyDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplyProblemResponse"
+                }
+              }
+            },
+            "description": "No such reply, or the caller may not see or act on it."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplyProblemResponse"
+                }
+              }
+            },
+            "description": "Only an unclear or unclassified reply can be relabeled."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Label Reply",
+        "tags": [
+          "replies"
         ]
       }
     },

@@ -29,7 +29,15 @@ export type NavModel = Readonly<{
 
 const LEADS_PATH = "/leads";
 const LEADS_GROUP_PATHS = ["/leads/import", "/opt-outs"] as const;
-const PRIMARY_PATHS = ["/dashboard", LEADS_PATH, "/campaigns", "/review", "/outbox", "/content/knowledge"] as const;
+const PRIMARY_PATHS = [
+  "/dashboard",
+  LEADS_PATH,
+  "/campaigns",
+  "/review",
+  "/outbox",
+  "/replies",
+  "/content/knowledge",
+] as const;
 const ADMIN_MENU_PATHS = [SETTINGS_PATH, ADMIN_PATH, DEV_TESTING_PATH] as const;
 const USER_MENU_PATHS = ["/profile"] as const;
 

@@ -79,7 +79,7 @@ describe("LimitsForm", () => {
 
   it("flags a daily limit above 960 as you type and clears the error when fixed", async () => {
     render(<LimitsForm />);
-    const daily = await screen.findByLabelText("Maximum emails per sending account in one day");
+    const daily = await screen.findByLabelText("Maximum emails per mailbox in one day");
     await userEvent.clear(daily);
     await userEvent.type(daily, "961");
     expect(screen.getByText("Maximum emails per day must be between 1 and 960.")).toBeInTheDocument();
@@ -93,8 +93,8 @@ describe("LimitsForm", () => {
 
   it("shows the hourly pace hint and blocks an hourly cap above the window ceiling", async () => {
     render(<LimitsForm />);
-    const daily = await screen.findByLabelText("Maximum emails per sending account in one day");
-    const hourly = screen.getByLabelText("Maximum emails per sending account in one hour");
+    const daily = await screen.findByLabelText("Maximum emails per mailbox in one day");
+    const hourly = screen.getByLabelText("Maximum emails per mailbox in one hour");
     expect(
       screen.getByText("Recommended pace for 30/day over 8h: 4 emails/hr (max allowed: 30/hr)."),
     ).toBeInTheDocument();

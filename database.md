@@ -1261,7 +1261,7 @@ Added by migration 0008 (task A5). Tables only: the eligibility service, opt-out
 | `outreach_message_id` | UUID, optional, foreign key to `outreach_messages.id` (SET NULL) | The queue row (failed send). Indexed. |
 | `inbound_message_id` | UUID, optional, foreign key to `inbound_messages.id` (SET NULL) | The reply. Indexed. |
 | `read_at` | DateTime (timezone), optional | Empty while unread; never before `created_at`. Partial index on unread rows per user. |
-| `emailed_at` | DateTime (timezone), optional | When the email copy was sent (D-017, D-095). |
+| `emailed_at` | DateTime (timezone), optional | When the email copy was handed to the mailer (D-017, D-095, M6-B2). Under the M6 mock mailer nothing is delivered; empty if not emailed or the mailer failed. |
 | `created_at` | DateTime (timezone), required | When it was created (application clock). |
 
 ## 57. SlaReminder

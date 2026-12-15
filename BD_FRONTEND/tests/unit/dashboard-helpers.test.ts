@@ -26,6 +26,10 @@ const figures = (overrides: Partial<DashboardResponse> = {}): DashboardResponse 
   leads_awaiting_review: 5,
   leads_needing_attention: 1,
   follow_ups_past_due: 0,
+  // Reply-handling figures that B4's backend added (M6); used by the reply tiles (M6-B7).
+  replies_awaiting_handling: 0,
+  unclear_replies: 0,
+  missed_reply_follow_ups: 0,
   replies: [
     { category: "interested", count: 0 },
     { category: "not_now", count: 3 },
@@ -34,15 +38,27 @@ const figures = (overrides: Partial<DashboardResponse> = {}): DashboardResponse 
 });
 
 describe("buildTiles", () => {
-  it("lists the five figures in reading order with their values", () => {
-    const tiles = buildTiles(figures());
+  it("lists the eight figures in reading order, the three reply tiles last (M6-B7)", () => {
+    const tiles = buildTiles(
+      figures({ replies_awaiting_handling: 7, unclear_replies: 2, missed_reply_follow_ups: 1 }),
+    );
     expect(tiles.map((tile) => [tile.key, tile.value])).toEqual([
       ["sent_today", 4],
       ["sent_last_7_days", 20],
       ["leads_awaiting_review", 5],
       ["failed_sends", 2],
       ["follow_ups_past_due", 0],
+      ["replies_awaiting_handling", 7],
+      ["unclear_replies", 2],
+      ["missed_reply_follow_ups", 1],
     ]);
+  });
+
+  it("links the reply tiles to the matching Replies views", () => {
+    const byKey = Object.fromEntries(buildTiles(figures()).map((tile) => [tile.key, tile]));
+    expect(byKey.replies_awaiting_handling.href).toBe("/replies?status=open");
+    expect(byKey.unclear_replies.href).toBe("/replies?needs_label=1");
+    expect(byKey.missed_reply_follow_ups.href).toBe("/replies?status=open");
   });
 
   it("links failed sends to the failed Outbox and review to the review queue", () => {
@@ -59,6 +75,9 @@ describe("buildTiles", () => {
       ["Leads to review", "1 needs individual review"],
       ["Failed sends", "No retries left"],
       ["Overdue follow-ups", "Past their planned date"],
+      ["Replies to handle", "Answer in Outlook, then mark handled"],
+      ["Unclear replies", "Need a label from you"],
+      ["Replies overdue", "Past the same-business-day follow-up"],
     ]);
   });
 
@@ -71,6 +90,18 @@ describe("buildTiles", () => {
       ["leads_awaiting_review", "Needs review", false],
       ["failed_sends", "Needs attention", true],
       ["follow_ups_past_due", "Overdue", true],
+      ["replies_awaiting_handling", undefined, false],
+      ["unclear_replies", undefined, false],
+      ["missed_reply_follow_ups", undefined, false],
+    ]);
+    expect(
+      badges(figures({ replies_awaiting_handling: 1, unclear_replies: 1, missed_reply_follow_ups: 1 })).slice(
+        5,
+      ),
+    ).toEqual([
+      ["replies_awaiting_handling", "Needs attention", false],
+      ["unclear_replies", "Needs a label", false],
+      ["missed_reply_follow_ups", "Overdue", true],
     ]);
     expect(
       buildTiles(figures({ failed_sends: 0, leads_awaiting_review: 0 })).every((tile) => !tile.badge),
@@ -83,6 +114,7 @@ describe("buildTiles", () => {
         .filter((tile) => tile.attention)
         .map((tile) => tile.key);
     expect(flagged(figures())).toEqual(["leads_awaiting_review", "failed_sends"]);
+    expect(flagged(figures({ unclear_replies: 3 }))).toContain("unclear_replies");
     expect(
       flagged(figures({ failed_sends: 0, leads_awaiting_review: 0, follow_ups_past_due: 0 })),
     ).toEqual([]);

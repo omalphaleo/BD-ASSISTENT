@@ -26,6 +26,7 @@ from app.content.models import EmailStructureStep
 from app.core.clock import now
 from app.core.models import User, UserRole
 from app.mail.models import InboundMessage, MailThread, ReplyCategory, ReplyClassification
+from app.notifications.models import SlaReminder
 from app.notifications.schemas import DashboardResponse, DashboardScope, ReplyCount
 from app.outreach.calendar import load_zone, local_to_utc
 from app.outreach.limits import MIDNIGHT
@@ -170,6 +171,51 @@ def _reply_counts(db: Session, owner: ColumnElement[bool]) -> list[ReplyCount]:
     ]
 
 
+def _replies_awaiting_handling(db: Session, owner: ColumnElement[bool]) -> int:
+    """Count unhandled actionable replies in the campaigns visible to the actor."""
+    return db.scalar(
+        select(func.count())
+        .select_from(ReplyClassification)
+        .join(InboundMessage, InboundMessage.id == ReplyClassification.inbound_message_id)
+        .join(MailThread, MailThread.id == InboundMessage.thread_id)
+        .join(Campaign, Campaign.id == MailThread.campaign_id)
+        .where(
+            owner,
+            ReplyClassification.handled_at.is_(None),
+            ReplyClassification.category != ReplyCategory.OUT_OF_OFFICE,
+        )
+    ) or 0
+
+
+def _unclear_replies(db: Session, owner: ColumnElement[bool]) -> int:
+    """Count unclear and unclassified replies in the campaigns visible to the actor."""
+    return db.scalar(
+        select(func.count())
+        .select_from(ReplyClassification)
+        .join(InboundMessage, InboundMessage.id == ReplyClassification.inbound_message_id)
+        .join(MailThread, MailThread.id == InboundMessage.thread_id)
+        .join(Campaign, Campaign.id == MailThread.campaign_id)
+        .where(
+            owner,
+            ReplyClassification.category.in_((ReplyCategory.UNCLEAR, ReplyCategory.UNCLASSIFIED)),
+        )
+    ) or 0
+
+
+def _missed_reply_follow_ups(
+    db: Session, owner: ColumnElement[bool], current: datetime
+) -> int:
+    """Count open SLA clocks past due for replies in visible campaigns."""
+    return db.scalar(
+        select(func.count())
+        .select_from(SlaReminder)
+        .join(InboundMessage, InboundMessage.id == SlaReminder.inbound_message_id)
+        .join(MailThread, MailThread.id == InboundMessage.thread_id)
+        .join(Campaign, Campaign.id == MailThread.campaign_id)
+        .where(owner, SlaReminder.handled_at.is_(None), SlaReminder.due_at < current)
+    ) or 0
+
+
 def get_dashboard(db: Session, actor: User) -> DashboardResponse:
     """The activity figures for the actor: own campaigns for a rep, all for a manager or admin.
 
@@ -199,4 +245,7 @@ def get_dashboard(db: Session, actor: User) -> DashboardResponse:
         leads_needing_attention=_count_sequences(db, owner, (SequenceStatus.NEEDS_ATTENTION,)),
         follow_ups_past_due=_count_follow_ups_past_due(db, owner, today_start),
         replies=_reply_counts(db, owner),
+        replies_awaiting_handling=_replies_awaiting_handling(db, owner),
+        unclear_replies=_unclear_replies(db, owner),
+        missed_reply_follow_ups=_missed_reply_follow_ups(db, owner, current),
     )

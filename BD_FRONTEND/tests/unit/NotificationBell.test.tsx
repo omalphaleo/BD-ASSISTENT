@@ -98,6 +98,24 @@ describe("NotificationBell", () => {
     expect(mocks.markOne).toHaveBeenCalledWith({ path: { notification_id: "n1" } });
   });
 
+  it("opens the reply for a reply alert: marks it read and goes to /replies/<id> (M6-B7)", async () => {
+    const reply = alert({
+      id: "n9",
+      type: "new_reply",
+      title: "New reply in campaign Q1 push: Interested",
+      link: "/replies/r1",
+    });
+    mocks.list.mockResolvedValue({ data: { items: [reply], unread_count: 1 } });
+    mocks.markOne.mockResolvedValue({ data: { ...reply, read_at: "2031-03-05T09:05:00Z" } });
+    render(<NotificationBell />);
+    await userEvent.click(await screen.findByRole("button", { name: /Notifications/ }));
+
+    await userEvent.click(await screen.findByRole("button", { name: /New reply in campaign/ }));
+
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/replies/r1"));
+    expect(mocks.markOne).toHaveBeenCalledWith({ path: { notification_id: "n9" } });
+  });
+
   it("does not mark an already read alert again but still follows its link", async () => {
     mocks.list.mockResolvedValue({
       data: { items: [alert({ read_at: "2031-03-05T09:01:00Z" })], unread_count: 0 },

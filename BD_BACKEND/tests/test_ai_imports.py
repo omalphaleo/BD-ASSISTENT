@@ -26,6 +26,11 @@ CAMPAIGNS_DIR = APP_DIR / "campaigns"
 CAMPAIGNS_MAY_IMPORT = {"app.ai.contracts", "app.ai.adapter", "app.ai.validators"}
 CAMPAIGNS_WIRING_FILE = CAMPAIGNS_DIR / "wiring.py"
 CAMPAIGNS_WIRING_EXTRA = {"app.ai.engine"}
+# M6-A4 exception (approved 2026-12-14): mail triage (M6-A5) calls the reply classifier, so that
+# one file may import it and its labels plus the adapter's error classes. ai itself never imports
+# mail; the labels are mirrored in ai/classify_schema.py and the threshold is passed in.
+MAIL_TRIAGE_FILE = APP_DIR / "mail" / "triage.py"
+MAIL_TRIAGE_MAY_IMPORT = {"app.ai.classify", "app.ai.classify_schema", "app.ai.adapter"}
 # The only file that may import the Groq SDK.
 SDK_FILE = APP_DIR / "ai" / "groq.py"
 SDK_PACKAGES = ("groq",)
@@ -49,6 +54,8 @@ def _allowed_ai_modules(path: Path) -> set[str]:
         return ROUTE_MAY_IMPORT
     if path == MAIN_FILE:
         return MAIN_MAY_IMPORT
+    if path == MAIL_TRIAGE_FILE:
+        return MAIL_TRIAGE_MAY_IMPORT
     if path.is_relative_to(CAMPAIGNS_DIR):
         extra = CAMPAIGNS_WIRING_EXTRA if path == CAMPAIGNS_WIRING_FILE else set()
         return CAMPAIGNS_MAY_IMPORT | extra
