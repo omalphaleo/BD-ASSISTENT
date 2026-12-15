@@ -95,6 +95,7 @@ describe("Dev testing tabs", () => {
   it("maps each dev-testing URL to its tab and anything else to null", () => {
     expect(activeDevTestingTab("/dev-testing/test-recipients")).toBe("recipients");
     expect(activeDevTestingTab("/dev-testing/test-clock")).toBe("clock");
+    expect(activeDevTestingTab("/dev-testing/simulate-reply")).toBe("simulate-reply"); // M6-B7
     expect(activeDevTestingTab("/dev-testing")).toBeNull(); // redirects to Test recipients
     expect(activeDevTestingTab("/admin/limits")).toBeNull();
   });

@@ -441,8 +441,8 @@ describe("SearchScreen", () => {
     searchMock
       .mockResolvedValueOnce(
         answer([
-          // Unassigned, so no overwrite-confirmation dialog interrupts the plain assignment.
-          row("1"),
+          // Owned by a different rep, so assigning to rep-1 must ask before overwriting.
+          row("1", { owner: { id: "rep-2", name: "other@example.com" } }),
           row("2", { owner: { id: "rep-1", name: "rep@example.com" } }),
         ], 2),
       )

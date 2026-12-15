@@ -1655,9 +1655,17 @@ export type DashboardResponse = {
      */
     leads_needing_attention: number;
     /**
+     * Missed Reply Follow Ups
+     */
+    missed_reply_follow_ups: number;
+    /**
      * Replies
      */
     replies: Array<ReplyCount>;
+    /**
+     * Replies Awaiting Handling
+     */
+    replies_awaiting_handling: number;
     scope: DashboardScope;
     /**
      * Sent Last 7 Days
@@ -1667,6 +1675,10 @@ export type DashboardResponse = {
      * Sent Today
      */
     sent_today: number;
+    /**
+     * Unclear Replies
+     */
+    unclear_replies: number;
 };
 
 /**
@@ -3138,6 +3150,18 @@ export type KnowledgeItemUpdate = {
      * Title
      */
     title?: string | null;
+};
+
+/**
+ * LabelRequest
+ *
+ * The category a rep picks for an unclear or unclassified reply.
+ */
+export type LabelRequest = {
+    /**
+     * One of the six real categories; unclear and unclassified are refused (422).
+     */
+    category: ReplyCategory;
 };
 
 /**
@@ -5003,6 +5027,264 @@ export type ReplyCount = {
 };
 
 /**
+ * ReplyDetail
+ *
+ * A reply with the whole conversation, oldest first.
+ */
+export type ReplyDetail = {
+    /**
+     * Campaign Id
+     */
+    campaign_id: string;
+    /**
+     * Campaign Name
+     */
+    campaign_name: string;
+    /**
+     * Can Act
+     *
+     * The caller may mark it handled or relabel it (campaign owner or lead owner).
+     */
+    can_act: boolean;
+    category: ReplyCategory;
+    /**
+     * Confidence
+     *
+     * 0 to 1; empty for rule and manual results.
+     */
+    confidence: number | null;
+    /**
+     * From Address
+     */
+    from_address: string;
+    /**
+     * Handled At
+     */
+    handled_at: string | null;
+    /**
+     * Is Simulated
+     */
+    is_simulated: boolean;
+    /**
+     * Lead Name
+     */
+    lead_name: string;
+    /**
+     * Method
+     *
+     * rule, ai or manual.
+     */
+    method: string;
+    /**
+     * Needs Attention
+     *
+     * Unclear or unclassified: the rep must label it.
+     */
+    needs_attention: boolean;
+    /**
+     * Received At
+     */
+    received_at: string;
+    /**
+     * Reply Id
+     *
+     * The stored inbound message id.
+     */
+    reply_id: string;
+    /**
+     * Subject
+     */
+    subject: string;
+    /**
+     * Thread
+     */
+    thread: Array<ThreadEntry>;
+};
+
+/**
+ * ReplyListItem
+ *
+ * One classified reply as the Replies list shows it.
+ */
+export type ReplyListItem = {
+    /**
+     * Campaign Id
+     */
+    campaign_id: string;
+    /**
+     * Campaign Name
+     */
+    campaign_name: string;
+    category: ReplyCategory;
+    /**
+     * Confidence
+     *
+     * 0 to 1; empty for rule and manual results.
+     */
+    confidence: number | null;
+    /**
+     * From Address
+     */
+    from_address: string;
+    /**
+     * Handled At
+     */
+    handled_at: string | null;
+    /**
+     * Is Simulated
+     */
+    is_simulated: boolean;
+    /**
+     * Lead Name
+     */
+    lead_name: string;
+    /**
+     * Method
+     *
+     * rule, ai or manual.
+     */
+    method: string;
+    /**
+     * Needs Attention
+     *
+     * Unclear or unclassified: the rep must label it.
+     */
+    needs_attention: boolean;
+    /**
+     * Received At
+     */
+    received_at: string;
+    /**
+     * Reply Id
+     *
+     * The stored inbound message id.
+     */
+    reply_id: string;
+    /**
+     * Subject
+     */
+    subject: string;
+};
+
+/**
+ * ReplyListResponse
+ *
+ * One page of replies and the total number of matching rows.
+ */
+export type ReplyListResponse = {
+    /**
+     * Items
+     */
+    items: Array<ReplyListItem>;
+    /**
+     * Limit
+     */
+    limit: number;
+    /**
+     * Offset
+     */
+    offset: number;
+    /**
+     * Total
+     */
+    total: number;
+};
+
+/**
+ * ReplyProblemResponse
+ *
+ * Body of a 404, 409 or 422 answer; `code` tells the screen which case it is.
+ */
+export type ReplyProblemResponse = {
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Detail
+     */
+    detail: string;
+};
+
+/**
+ * ReplySettingsResponse
+ *
+ * Effective reply settings, versions, timezone context, and server-owned bounds.
+ */
+export type ReplySettingsResponse = {
+    /**
+     * Bounds
+     */
+    bounds: {
+        [key: string]: {
+            [key: string]: number | number | string;
+        };
+    };
+    /**
+     * Confidence Threshold
+     */
+    confidence_threshold: number;
+    /**
+     * Sla Business Hours End
+     */
+    sla_business_hours_end: string;
+    /**
+     * Sla Reminder Interval Minutes
+     */
+    sla_reminder_interval_minutes: number;
+    /**
+     * Sla Timezone
+     */
+    sla_timezone: string;
+    versions: ReplySettingsVersions;
+};
+
+/**
+ * ReplySettingsUpdate
+ *
+ * The complete versioned reply-settings form submission.
+ */
+export type ReplySettingsUpdate = {
+    /**
+     * Confidence Threshold
+     */
+    confidence_threshold: number;
+    /**
+     * Confirm Warnings
+     */
+    confirm_warnings?: boolean;
+    /**
+     * Sla Business Hours End
+     */
+    sla_business_hours_end: string;
+    /**
+     * Sla Reminder Interval Minutes
+     */
+    sla_reminder_interval_minutes: number;
+    versions: ReplySettingsVersions;
+};
+
+/**
+ * ReplySettingsVersions
+ *
+ * The settings-row version loaded by the admin form for each reply setting.
+ */
+export type ReplySettingsVersions = {
+    /**
+     * Confidence Threshold
+     */
+    confidence_threshold: number;
+    /**
+     * Sla Business Hours End
+     */
+    sla_business_hours_end: number;
+    /**
+     * Sla Reminder Interval Minutes
+     */
+    sla_reminder_interval_minutes: number;
+};
+
+/**
  * ResumeResponse
  *
  * Result of resuming: the new status and how many held messages were planned again.
@@ -5868,6 +6150,48 @@ export type SettingOverrideResponse = {
 export type SettingOverrideStatus = 'pending_approval' | 'approved' | 'rejected';
 
 /**
+ * SimulateAccepted
+ *
+ * The stored fake reply; triage runs in the worker, so its result appears shortly.
+ */
+export type SimulateAccepted = {
+    /**
+     * Reply Id
+     *
+     * The inbound message id; open it in /replies/{id}.
+     */
+    reply_id: string;
+    /**
+     * Triage Queued
+     *
+     * False when a triage job for it was already waiting.
+     */
+    triage_queued: boolean;
+};
+
+/**
+ * SimulateRequest
+ *
+ * A fake reply to one sent email, for the mock environment (admin only).
+ */
+export type SimulateRequest = {
+    /**
+     * Body
+     */
+    body: string;
+    /**
+     * Message Id
+     *
+     * The Outbox queue row (as in /outbox) to answer.
+     */
+    message_id: string;
+    /**
+     * Subject
+     */
+    subject?: string | null;
+};
+
+/**
  * SizeBand
  *
  * Company size profile by employee count (D-085).
@@ -6359,6 +6683,40 @@ export type TestRecipientsUpdate = {
      * Version
      */
     version: number;
+};
+
+/**
+ * ThreadEntry
+ *
+ * One email of the conversation, ours or the prospect's, as plain text.
+ */
+export type ThreadEntry = {
+    /**
+     * Direction
+     */
+    direction: 'outbound' | 'inbound';
+    /**
+     * Is Selected
+     *
+     * True for the reply this detail was opened for.
+     */
+    is_selected: boolean;
+    /**
+     * Occurred At
+     *
+     * Sent time (ours) or received time (theirs).
+     */
+    occurred_at: string;
+    /**
+     * Subject
+     */
+    subject: string;
+    /**
+     * Text Body
+     *
+     * Plain text: show it escaped, never as HTML.
+     */
+    text_body: string;
 };
 
 /**
@@ -6862,6 +7220,68 @@ export type WorksheetResponse = {
      */
     selectable: boolean;
 };
+
+export type GetReplySettingsAdminReplySettingsGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/admin/reply-settings';
+};
+
+export type GetReplySettingsAdminReplySettingsGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+};
+
+export type GetReplySettingsAdminReplySettingsGetError = GetReplySettingsAdminReplySettingsGetErrors[keyof GetReplySettingsAdminReplySettingsGetErrors];
+
+export type GetReplySettingsAdminReplySettingsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ReplySettingsResponse;
+};
+
+export type GetReplySettingsAdminReplySettingsGetResponse = GetReplySettingsAdminReplySettingsGetResponses[keyof GetReplySettingsAdminReplySettingsGetResponses];
+
+export type PutReplySettingsAdminReplySettingsPutData = {
+    body: ReplySettingsUpdate;
+    path?: never;
+    query?: never;
+    url: '/admin/reply-settings';
+};
+
+export type PutReplySettingsAdminReplySettingsPutErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type PutReplySettingsAdminReplySettingsPutError = PutReplySettingsAdminReplySettingsPutErrors[keyof PutReplySettingsAdminReplySettingsPutErrors];
+
+export type PutReplySettingsAdminReplySettingsPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: ReplySettingsResponse;
+};
+
+export type PutReplySettingsAdminReplySettingsPutResponse = PutReplySettingsAdminReplySettingsPutResponses[keyof PutReplySettingsAdminReplySettingsPutResponses];
 
 export type LoginAuthLoginPostData = {
     body: LoginRequest;
@@ -11456,6 +11876,10 @@ export type ListNotificationsNotificationsGetData = {
          * Limit
          */
         limit?: number;
+        /**
+         * Type
+         */
+        type?: NotificationType | null;
     };
     url: '/notifications';
 };
@@ -12989,6 +13413,237 @@ export type UpdateStateMappingReferenceMappingsStatesMappingIdPatchResponses = {
 };
 
 export type UpdateStateMappingReferenceMappingsStatesMappingIdPatchResponse = UpdateStateMappingReferenceMappingsStatesMappingIdPatchResponses[keyof UpdateStateMappingReferenceMappingsStatesMappingIdPatchResponses];
+
+export type ListRepliesRepliesGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Campaign Id
+         */
+        campaign_id?: string | null;
+        /**
+         * Category
+         */
+        category?: ReplyCategory | null;
+        /**
+         * Handled
+         */
+        handled?: boolean | null;
+        /**
+         * Needs Attention
+         *
+         * True: unclear or unclassified replies only.
+         */
+        needs_attention?: boolean | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+    };
+    url: '/replies';
+};
+
+export type ListRepliesRepliesGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type ListRepliesRepliesGetError = ListRepliesRepliesGetErrors[keyof ListRepliesRepliesGetErrors];
+
+export type ListRepliesRepliesGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ReplyListResponse;
+};
+
+export type ListRepliesRepliesGetResponse = ListRepliesRepliesGetResponses[keyof ListRepliesRepliesGetResponses];
+
+export type SimulateReplyRepliesSimulatePostData = {
+    body: SimulateRequest;
+    path?: never;
+    query?: never;
+    url: '/replies/simulate';
+};
+
+export type SimulateReplyRepliesSimulatePostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such Outbox message.
+     */
+    404: ReplyProblemResponse;
+    /**
+     * Not sent yet, or the mock sender is not active.
+     */
+    409: ReplyProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type SimulateReplyRepliesSimulatePostError = SimulateReplyRepliesSimulatePostErrors[keyof SimulateReplyRepliesSimulatePostErrors];
+
+export type SimulateReplyRepliesSimulatePostResponses = {
+    /**
+     * Successful Response
+     */
+    202: SimulateAccepted;
+};
+
+export type SimulateReplyRepliesSimulatePostResponse = SimulateReplyRepliesSimulatePostResponses[keyof SimulateReplyRepliesSimulatePostResponses];
+
+export type GetReplyRepliesReplyIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Reply Id
+         */
+        reply_id: string;
+    };
+    query?: never;
+    url: '/replies/{reply_id}';
+};
+
+export type GetReplyRepliesReplyIdGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * No such reply, or the caller may not see or act on it.
+     */
+    404: ReplyProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type GetReplyRepliesReplyIdGetError = GetReplyRepliesReplyIdGetErrors[keyof GetReplyRepliesReplyIdGetErrors];
+
+export type GetReplyRepliesReplyIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ReplyDetail;
+};
+
+export type GetReplyRepliesReplyIdGetResponse = GetReplyRepliesReplyIdGetResponses[keyof GetReplyRepliesReplyIdGetResponses];
+
+export type MarkReplyHandledRepliesReplyIdHandledPostData = {
+    body?: never;
+    path: {
+        /**
+         * Reply Id
+         */
+        reply_id: string;
+    };
+    query?: never;
+    url: '/replies/{reply_id}/handled';
+};
+
+export type MarkReplyHandledRepliesReplyIdHandledPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such reply, or the caller may not see or act on it.
+     */
+    404: ReplyProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type MarkReplyHandledRepliesReplyIdHandledPostError = MarkReplyHandledRepliesReplyIdHandledPostErrors[keyof MarkReplyHandledRepliesReplyIdHandledPostErrors];
+
+export type MarkReplyHandledRepliesReplyIdHandledPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: ReplyDetail;
+};
+
+export type MarkReplyHandledRepliesReplyIdHandledPostResponse = MarkReplyHandledRepliesReplyIdHandledPostResponses[keyof MarkReplyHandledRepliesReplyIdHandledPostResponses];
+
+export type LabelReplyRepliesReplyIdLabelPostData = {
+    body: LabelRequest;
+    path: {
+        /**
+         * Reply Id
+         */
+        reply_id: string;
+    };
+    query?: never;
+    url: '/replies/{reply_id}/label';
+};
+
+export type LabelReplyRepliesReplyIdLabelPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such reply, or the caller may not see or act on it.
+     */
+    404: ReplyProblemResponse;
+    /**
+     * Only an unclear or unclassified reply can be relabeled.
+     */
+    409: ReplyProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type LabelReplyRepliesReplyIdLabelPostError = LabelReplyRepliesReplyIdLabelPostErrors[keyof LabelReplyRepliesReplyIdLabelPostErrors];
+
+export type LabelReplyRepliesReplyIdLabelPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: ReplyDetail;
+};
+
+export type LabelReplyRepliesReplyIdLabelPostResponse = LabelReplyRepliesReplyIdLabelPostResponses[keyof LabelReplyRepliesReplyIdLabelPostResponses];
 
 export type SearchAssignedLeadsSearchAssignedPostData = {
     body: AssignedSearchRequest;

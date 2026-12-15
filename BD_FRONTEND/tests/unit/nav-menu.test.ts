@@ -12,7 +12,7 @@ import { buildNavModel } from "@/lib/nav-menu";
 const paths = (entries: readonly { path: string }[]) => entries.map((entry) => entry.path);
 
 describe("buildNavModel", () => {
-  it("rep: six primary entries, Leads groups Import and Opt-outs, Settings only, My profile", () => {
+  it("rep: seven primary entries, Leads groups Import and Opt-outs, Settings only, My profile", () => {
     const model = buildNavModel("rep");
 
     expect(paths(model.primary)).toEqual([
@@ -21,6 +21,7 @@ describe("buildNavModel", () => {
       "/campaigns",
       "/review",
       "/outbox",
+      "/replies",
       "/content/knowledge",
     ]);
     const leads = model.primary.find((entry) => entry.path === "/leads");

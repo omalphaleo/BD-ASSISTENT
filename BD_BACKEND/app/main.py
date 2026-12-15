@@ -32,7 +32,9 @@ from app.leads.quarantine_api import router as quarantine_router
 from app.leads.search_api import router as search_router
 from app.leads.segments_api import router as segments_router
 from app.mail.outbox_api import router as outbox_router
+from app.mail.replies_api import router as replies_router
 from app.notifications.notifications_api import router as notifications_router
+from app.notifications.reply_settings_api import router as reply_settings_router
 from app.outreach.control_api import router as campaign_control_router
 from app.outreach.control_api import slots_router as campaign_slots_router
 from app.outreach.settings_api import router as sending_settings_router
@@ -97,6 +99,10 @@ app.include_router(sending_settings_router)
 app.include_router(outbox_router)
 app.include_router(test_clock_router)
 app.include_router(notifications_router)
+# M6 routers are mounted empty here once (M6-A0) so neither developer edits main.py again.
+# A: replies (list, detail, handled, relabel, simulate). B: reply settings (admin).
+app.include_router(replies_router)
+app.include_router(reply_settings_router)
 # Adds the 401/403 responses of permission-guarded routes to the OpenAPI schema; runs after
 # the routers are mounted because it reads each route's declared guard.
 install_permission_openapi(app)

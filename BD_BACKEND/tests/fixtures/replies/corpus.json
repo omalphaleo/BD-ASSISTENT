@@ -1,0 +1,60 @@
+{
+  "_about": "Synthetic reply corpus for tests/test_m6_flow_backend.py (M6-A8). Needed so the end-to-end flow test reads realistic reply text from one reviewable place. The classifier is a fake in every test, so 'ai_categories' texts only prove the AI path and redaction; 'unsubscribe_rule' and 'bounces' texts are read by the fixed rules in app/mail/detection.py. All names, addresses and numbers are invented. In bounce texts, {original_message_id} and {address} are filled in by the test.",
+  "ai_categories": [
+    {
+      "id": "interested",
+      "category": "interested",
+      "text": "Thanks for reaching out, this looks relevant. Can we talk next week?\n\nBest,\nSam Example\nCall me on +1 415 555 0132 or write to sam.example@acme.example"
+    },
+    {
+      "id": "not_now",
+      "category": "not_now",
+      "text": "Interesting, but we are in a freeze until Q3. Please check back in July."
+    },
+    {
+      "id": "not_interested",
+      "category": "not_interested",
+      "text": "Thanks, but this is not a fit for us and we have no plans to look at it."
+    },
+    {
+      "id": "out_of_office",
+      "category": "out_of_office",
+      "text": "I am out of the office until the 5th with limited access to email. I will reply when I am back."
+    },
+    {
+      "id": "wrong_person",
+      "category": "wrong_person",
+      "text": "I do not handle this. You want our head of operations, someone else on the team."
+    },
+    {
+      "id": "unsubscribe",
+      "category": "unsubscribe",
+      "text": "Please take us off your list, we do not want further messages."
+    }
+  ],
+  "unsubscribe_rule": [
+    {"id": "unsubscribe_word", "subject": "Re: hello", "text": "Unsubscribe"},
+    {"id": "remove_me", "subject": "Re: hello", "text": "Please remove me from this thread and any future mail."},
+    {"id": "stop_emailing", "subject": "Re: hello", "text": "Stop emailing me."},
+    {"id": "opt_out", "subject": "Re: hello", "text": "I would like to opt out of these emails."}
+  ],
+  "not_an_unsubscribe": [
+    {"id": "negated", "text": "Please don't unsubscribe me, I want to hear more about the pricing."}
+  ],
+  "bounces": [
+    {
+      "id": "permanent_user_unknown",
+      "kind": "permanent",
+      "from": "mailer-daemon@mx.example",
+      "subject": "Undelivered Mail Returned to Sender",
+      "text": "Delivery has failed to these recipients.\n\nFinal-Recipient: rfc822; {address}\nAction: failed\nStatus: 5.1.1\nDiagnostic-Code: smtp; 550 5.1.1 user unknown\n\nOriginal Message-ID: {original_message_id}\nMessage-ID: {original_message_id}"
+    },
+    {
+      "id": "temporary_mailbox_full",
+      "kind": "temporary",
+      "from": "mailer-daemon@mx.example",
+      "subject": "Delivery Status Notification (Delay)",
+      "text": "Your message could not be delivered yet.\n\nFinal-Recipient: rfc822; {address}\nAction: delayed\nStatus: 4.2.2\nDiagnostic-Code: smtp; 452 4.2.2 mailbox full\n\nMessage-ID: {original_message_id}"
+    }
+  ]
+}

@@ -236,13 +236,20 @@ def notify_setting_override_decided(db: Session, campaign: Campaign, *, approved
 
 
 def list_notifications(
-    db: Session, actor: User, *, limit: int = DEFAULT_LIST_LIMIT
+    db: Session,
+    actor: User,
+    *,
+    limit: int = DEFAULT_LIST_LIMIT,
+    notification_type: NotificationType | None = None,
 ) -> tuple[list[Notification], int]:
-    """The actor's newest alerts (read or not) and how many of all their alerts are unread."""
+    """The actor's newest alerts and unread count, optionally limited by type."""
+    type_filter = (
+        Notification.type == notification_type if notification_type is not None else True
+    )
     items = list(
         db.scalars(
             select(Notification)
-            .where(Notification.user_id == actor.id)
+            .where(Notification.user_id == actor.id, type_filter)
             .order_by(desc(Notification.created_at), desc(Notification.id))
             .limit(limit)
         )
@@ -250,7 +257,11 @@ def list_notifications(
     unread = db.scalar(
         select(func.count())
         .select_from(Notification)
-        .where(Notification.user_id == actor.id, Notification.read_at.is_(None))
+        .where(
+            Notification.user_id == actor.id,
+            Notification.read_at.is_(None),
+            type_filter,
+        )
     )
     return items, unread or 0
 

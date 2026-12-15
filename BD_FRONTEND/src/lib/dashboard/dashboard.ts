@@ -87,6 +87,36 @@ export function buildTiles(data: DashboardResponse): Tile[] {
       badge: data.follow_ups_past_due > 0 ? "Overdue" : undefined,
       badgeIcon: data.follow_ups_past_due > 0,
     },
+    // Reply tiles (M6-B7, D-102): the server counts them; the list filters below only open the
+    // matching Replies view (the list has no overdue-only filter, so that tile shows open replies).
+    {
+      key: "replies_awaiting_handling",
+      label: "Replies to handle",
+      value: data.replies_awaiting_handling,
+      hint: "Answer in Outlook, then mark handled",
+      href: "/replies?status=open",
+      attention: data.replies_awaiting_handling > 0,
+      badge: data.replies_awaiting_handling > 0 ? "Needs attention" : undefined,
+    },
+    {
+      key: "unclear_replies",
+      label: "Unclear replies",
+      value: data.unclear_replies,
+      hint: "Need a label from you",
+      href: "/replies?needs_label=1",
+      attention: data.unclear_replies > 0,
+      badge: data.unclear_replies > 0 ? "Needs a label" : undefined,
+    },
+    {
+      key: "missed_reply_follow_ups",
+      label: "Replies overdue",
+      value: data.missed_reply_follow_ups,
+      hint: "Past the same-business-day follow-up",
+      href: "/replies?status=open",
+      attention: data.missed_reply_follow_ups > 0,
+      badge: data.missed_reply_follow_ups > 0 ? "Overdue" : undefined,
+      badgeIcon: data.missed_reply_follow_ups > 0,
+    },
   ];
 }
 

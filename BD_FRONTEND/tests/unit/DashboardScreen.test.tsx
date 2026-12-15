@@ -39,6 +39,10 @@ const figures = (overrides: Record<string, unknown> = {}) => ({
   leads_awaiting_review: 5,
   leads_needing_attention: 1,
   follow_ups_past_due: 3,
+  // Reply figures (M6-B4); zero here so the existing badge assertions stay unambiguous.
+  replies_awaiting_handling: 0,
+  unclear_replies: 0,
+  missed_reply_follow_ups: 0,
   replies: [
     { category: "interested", count: 0 },
     { category: "not_now", count: 0 },
@@ -84,7 +88,26 @@ describe("Dashboard", () => {
       "/outbox?status=sent",
     );
     expect(screen.getByRole("link", { name: /Overdue follow-ups/ })).toHaveAttribute("href", "/outbox");
-    expect(screen.getAllByRole("link")).toHaveLength(5);
+    expect(screen.getAllByRole("link")).toHaveLength(8);
+  });
+
+  it("shows the three reply tiles linking to the matching Replies views (M6-B7)", async () => {
+    mocks.dashboard.mockResolvedValue({
+      data: figures({ replies_awaiting_handling: 7, unclear_replies: 2, missed_reply_follow_ups: 1 }),
+    });
+    render(<Dashboard />);
+
+    const toHandle = await screen.findByRole("link", { name: /Replies to handle/ });
+    expect(toHandle).toHaveAttribute("href", "/replies?status=open");
+    expect(within(toHandle).getByText("7")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Unclear replies/ })).toHaveAttribute(
+      "href",
+      "/replies?needs_label=1",
+    );
+    expect(screen.getByRole("link", { name: /Replies overdue/ })).toHaveAttribute(
+      "href",
+      "/replies?status=open",
+    );
   });
 
   it("flags cards with text badges only when the count is above zero", async () => {

@@ -820,7 +820,7 @@ Pull a **minimal Gemini adapter and fake provider** forward to M3 (already inclu
 | U10 | Footer wording, postal address, signature rules | Open: Q-COMP-05 and Q-COMP-06. Mailto Unsubscribe mechanism settled (D-079) | M5/M8 |
 | U11 | Time-zone derivation, holidays, business days | Closed: prospect zone with rep fallback, no holidays, counted from step 1 (D-014, D-082, D-083) | M5 |
 | U12 | Compliance gate contents | Closed: D-081. Sign-off owner still to be named | M8 |
-| U13 | SLA edge cases (after hours, weekends) | Open: only "same business day" is defined (D-032) | M6 |
+| U13 | SLA edge cases (after hours, weekends) | Decided in M6-B3 (not yet a D-number): due end of the same business day, late and weekend replies end of the next business day, in the default zone; hourly reminders on business days only (milestone/M6.md) | M6 |
 | U14 | Opt-out page vs public unsubscribe page | Closed: no public web page in the MVP; Opt-outs page for staff (D-079, D-067) | M3 |
 | U15 | Notification email delivery channel (which mailbox) | Open | M6 |
 | U16 | Microsoft 365 tenant, app registration, security group, test mailboxes | Partly closed: you are the M365 admin; registration happens at M7 (D-057). Group and test mailboxes still to be named | M7 |
@@ -829,6 +829,7 @@ Pull a **minimal Gemini adapter and fake provider** forward to M3 (already inclu
 | U19 | What is sent to Gemini; reply redaction | Mostly closed: first name, company and reply text are sent; paid key before real data (D-062). Open: redaction of reply text | M4/M6 |
 | U20 | Apollo terms of service on exporting data (Q-COMP-03), Apollo cost baseline (Q-REPORT-02), 800–1,000 per day per mailbox validation (D-029) | Parked or flagged in Q-A | Pre-go-live |
 | U21 | Can a manager or admin author and approve their own campaigns and drafts? Section 4 says only reps edit and approve (so `EDIT_DRAFT` and `APPROVE_DRAFT` are rep-only in `core/permissions.py`, M1 A6); Q-ROLES-03 only says a manager cannot edit another rep's drafts | Open: confirm with the BD team before M4 if managers should also run outreach (a one-line change to the capability table) | M4 |
+| U22 | Relabeling an unclear or unclassified reply to out-of-office after the sequence was stopped | Open [ASSUMPTION]: M6-A5 records the label and a timeline event only; cancelled steps are not restored. Restoring them needs new scheduling rules (contact limits, send slots). M6-A7 decision 3 (2026-12-14): the reply API only relabels unclear or unclassified replies; correcting a real category (for example interested to not interested) is out of scope and would need rules for undoing an opt-out or a stopped sequence | M6 |
 
 ---# Alphaleo BD: Implementation Plan
 
@@ -1651,7 +1652,7 @@ Pull a **minimal Gemini adapter and fake provider** forward to M3 (already inclu
 | U10 | Footer wording, postal address, signature rules | Open: Q-COMP-05 and Q-COMP-06. Mailto Unsubscribe mechanism settled (D-079) | M5/M8 |
 | U11 | Time-zone derivation, holidays, business days | Closed: prospect zone with rep fallback, no holidays, counted from step 1 (D-014, D-082, D-083) | M5 |
 | U12 | Compliance gate contents | Closed: D-081. Sign-off owner still to be named | M8 |
-| U13 | SLA edge cases (after hours, weekends) | Open: only "same business day" is defined (D-032) | M6 |
+| U13 | SLA edge cases (after hours, weekends) | Decided in M6-B3 (not yet a D-number): due end of the same business day, late and weekend replies end of the next business day, in the default zone; hourly reminders on business days only (milestone/M6.md) | M6 |
 | U14 | Opt-out page vs public unsubscribe page | Closed: no public web page in the MVP; Opt-outs page for staff (D-079, D-067) | M3 |
 | U15 | Notification email delivery channel (which mailbox) | Open | M6 |
 | U16 | Microsoft 365 tenant, app registration, security group, test mailboxes | Partly closed: you are the M365 admin; registration happens at M7 (D-057). Group and test mailboxes still to be named | M7 |
