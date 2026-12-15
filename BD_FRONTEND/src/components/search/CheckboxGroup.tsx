@@ -8,6 +8,7 @@
  * small search box that narrows what is shown without changing what is ticked. When the server cut
  * the list off (`truncated`), a note says so, because values missing here cannot be picked.
  * A "Clear" button inside the open section unticks that section only. Holds no rule.
+ * T-220: the list itself is `CheckboxList`, also shown inside the cascading Filter by flyouts.
  */
 import { useState } from "react";
 
@@ -16,16 +17,7 @@ import styles from "@/components/search/search.module.css";
 
 type Option = Readonly<{ value: string; label: string }>;
 
-/** Renders one foldable section (see FoldSection) holding the search box and the checkboxes. */
-export default function CheckboxGroup({
-  title,
-  options,
-  selected,
-  onToggle,
-  onClear,
-  truncated = false,
-  defaultOpen = false,
-}: Readonly<{
+type ListProps = Readonly<{
   title: string;
   options: readonly Option[];
   selected: readonly string[];
@@ -33,22 +25,18 @@ export default function CheckboxGroup({
   /** Unticks every value of this section at once. */
   onClear: () => void;
   truncated?: boolean;
-  defaultOpen?: boolean;
-}>) {
-  const [query, setQuery] = useState("");
-  if (options.length === 0) return null;
+}>;
 
+/** The search box, the "N selected / Clear" line and the checkboxes (no folding wrapper). */
+export function CheckboxList({ title, options, selected, onToggle, onClear, truncated = false }: ListProps) {
+  const [query, setQuery] = useState("");
   const needle = query.trim().toLowerCase();
   const shown = needle
     ? options.filter((o) => o.label.toLowerCase().includes(needle))
     : options;
 
   return (
-    <FoldSection
-      title={title}
-      count={selected.length}
-      defaultOpen={defaultOpen}
-    >
+    <>
       {options.length > 8 && (
         <input
           type="search"
@@ -80,7 +68,9 @@ export default function CheckboxGroup({
               checked={selected.includes(option.value)}
               onChange={() => onToggle(option.value)}
             />
-            <span>{option.label}</span>
+            <span className={styles.optionText} title={option.label}>
+              {option.label}
+            </span>
           </label>
         ))}
         {shown.length === 0 && <span className={styles.hint}>No match.</span>}
@@ -90,6 +80,19 @@ export default function CheckboxGroup({
           Showing the first {options.length} values only; some are not listed.
         </p>
       )}
+    </>
+  );
+}
+
+/** Renders one foldable section (see FoldSection) holding the search box and the checkboxes. */
+export default function CheckboxGroup({
+  defaultOpen = false,
+  ...list
+}: ListProps & Readonly<{ defaultOpen?: boolean }>) {
+  if (list.options.length === 0) return null;
+  return (
+    <FoldSection title={list.title} count={list.selected.length} defaultOpen={defaultOpen}>
+      <CheckboxList {...list} />
     </FoldSection>
   );
 }

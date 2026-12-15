@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   detail: vi.fn(),
   campaigns: vi.fn(),
   replace: vi.fn(),
+  sendingMode: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -27,7 +28,12 @@ vi.mock("@/lib/outbox/api", () => ({
   listOutboxOutboxGet: mocks.list,
   getOutboxMessageOutboxMessageIdGet: mocks.detail,
   listCampaignsCampaignsGet: mocks.campaigns,
+  // Read by the test-mode banner (T-253); real sending on = no banner.
+  getSendingModeComplianceSendingModeGet: mocks.sendingMode,
 }));
+
+/** The calls that load the table page (limit 50); the status tabs make extra calls with limit 1. */
+const pageCalls = () => mocks.list.mock.calls.filter((call) => call[0].query.limit === 50);
 
 const item = (overrides: Record<string, unknown>) => ({
   message_id: "m1",
@@ -51,13 +57,14 @@ const item = (overrides: Record<string, unknown>) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.sendingMode.mockResolvedValue({ data: { real_sending_enabled: true } });
   mocks.campaigns.mockResolvedValue({
     data: { items: [{ id: "c1", name: "Q1 push" }] },
   });
 });
 
 describe("OutboxList", () => {
-  it("shows queue rows with status, defer reason, badge and an Open link only for sent copies", async () => {
+  it("shows queue rows with status, defer reason, badge and a Preview button only for sent copies", async () => {
     mocks.list.mockResolvedValue({
       data: {
         items: [
@@ -81,7 +88,7 @@ describe("OutboxList", () => {
     });
     render(<OutboxList filters={{ page: 0 }} />);
     expect(
-      await screen.findByText("Ada Ready", { selector: "td" }),
+      await screen.findByText("Ada Ready", { selector: "span" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Sent", { selector: "span.badge" })).toHaveClass("badge-ok");
     expect(screen.getByText("Deferred", { selector: "span.badge" })).toHaveClass("badge-warn");
@@ -89,9 +96,10 @@ describe("OutboxList", () => {
     expect(
       screen.getByText("Would be blocked in real mode"),
     ).toBeInTheDocument();
-    const links = screen.getAllByRole("link", { name: "Open" });
-    expect(links).toHaveLength(1);
-    expect(links[0]).toHaveAttribute("href", "/outbox/m1");
+    // Only the sent copy has a preview button (it opens the right-hand preview, T-253).
+    const previews = screen.getAllByRole("button", { name: /^Preview email to/ });
+    expect(previews).toHaveLength(1);
+    expect(previews[0]).toHaveAccessibleName("Preview email to Ada Ready");
   });
 
   it("asks the server with the filters it was given", async () => {
@@ -101,8 +109,8 @@ describe("OutboxList", () => {
     render(
       <OutboxList filters={{ campaign: "c1", status: "held", page: 2 }} />,
     );
-    await waitFor(() => expect(mocks.list).toHaveBeenCalled());
-    expect(mocks.list.mock.calls[0][0].query).toMatchObject({
+    await waitFor(() => expect(pageCalls().length).toBeGreaterThan(0));
+    expect(pageCalls()[0][0].query).toMatchObject({
       campaign_id: "c1",
       status: "held",
       limit: 50,
@@ -130,7 +138,7 @@ describe("OutboxList", () => {
     render(<OutboxList filters={{ page: 0 }} />);
     expect(await screen.findByRole("alert")).toHaveTextContent(/not allowed/i);
     await userEvent.click(screen.getByRole("button", { name: "Refresh" }));
-    await waitFor(() => expect(mocks.list).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(pageCalls()).toHaveLength(2));
   });
 });
 

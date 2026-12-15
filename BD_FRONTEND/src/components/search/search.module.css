@@ -19,7 +19,7 @@
   /* Full width: the shell's 24px padding is the only margin (the 1200px cap is lifted by data-fullwidth). */
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-3); /* T-225: 12px between the header, the control row and the layout */
   width: 100%;
   min-width: 0;
 }
@@ -89,27 +89,245 @@
 /* Side by side only when the panel is shown and the screen is wide enough for both. */
 @media (min-width: 1000px) {
   .layout[data-sidebar="open"] {
-    grid-template-columns: 260px minmax(0, 1fr);
+    grid-template-columns: 320px minmax(0, 1fr);
   }
 }
 
-/* The panel stacks its cards with an even gap and sticks while the long table scrolls past it. */
+/* T-220: the left column is ONE outer card holding four panels with a small gap between them. */
 .sidebar {
+  min-width: 0;
+  background: var(--bg-surface);
+  border: var(--card-border-width) solid var(--card-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-sm);
+}
+
+.sidebarScroll {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
-  min-width: 0;
+  gap: var(--space-3);
+  padding: var(--space-3);
 }
 
+/* Side by side: the card is stretched to the height of the results column (its top is the toolbar
+   row, its bottom the results card footer). Its content scrolls inside an absolutely placed box,
+   so a tall panel stack never makes the row taller than the results; the minimum height keeps the
+   card usable while the results are short. Stacked (below 1000px) it is plain flow. */
 @media (min-width: 1000px) {
+  .layout[data-sidebar="open"] {
+    align-items: stretch;
+  }
+
   .sidebar {
-    position: sticky;
-    top: calc(var(--header-height) + var(--space-4));
-    max-height: calc(100vh - var(--header-height) - var(--space-5));
+    position: relative;
+    min-height: 480px;
+  }
+
+  .sidebarScroll {
+    position: absolute;
+    inset: 0;
     overflow-y: auto;
-    padding-right: 4px; /* keeps the card shadows clear of the scrollbar */
     scrollbar-width: thin;
   }
+}
+
+/* T-232: the Leads page is a window-fit page (`fit-page`): the control row keeps its height and the
+   layout takes the rest of the window, so the filter card and the table card end at the bottom of
+   the window and only the rows scroll (no empty band under the table, at any browser zoom). */
+@media (min-width: 1000px) and (min-height: 560px) {
+  .page > .layout {
+    flex: 1 1 0;
+    grid-template-rows: minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .sidebar {
+    min-height: 0;
+  }
+
+  .results {
+    min-height: 0;
+  }
+
+  .results > .tableCard {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+}
+
+/* ---------- cascading Filter by (T-220) ---------- */
+.cascadeBox {
+  padding: var(--space-3) var(--space-3) 0;
+}
+
+.cascadeTrigger,
+.cascadeItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 12px;
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+}
+
+.cascadeTrigger:hover,
+.cascadeItem:hover,
+.cascadeItemActive {
+  background: var(--accent-soft);
+  border-color: var(--accent-primary);
+}
+
+.cascadeTrigger[aria-expanded="true"] {
+  border-color: var(--accent-primary);
+}
+
+.cascadeTrigger:focus-visible,
+.cascadeItem:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.cascadeChevron {
+  flex: none;
+  color: var(--text-secondary);
+}
+
+.cascadeChevronDown {
+  display: inline-flex;
+  transform: rotate(90deg);
+}
+
+.cascadeCount {
+  margin-left: auto;
+  min-width: 20px;
+  padding: 0 6px;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+  color: var(--accent-fg);
+  background: var(--accent-primary);
+  border-radius: var(--radius-pill);
+}
+
+/* Flyouts: white cards, rendered in a portal with position: fixed (never clipped by the card's
+   scroller). */
+.cascadeFlyout {
+  position: fixed;
+  z-index: 60;
+  margin: 0;
+  padding: var(--space-2);
+  overflow-y: auto;
+  list-style: none;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-md);
+}
+
+.cascadeFlyout li {
+  margin: 0;
+}
+
+.cascadeFlyout .cascadeItem {
+  border-color: transparent;
+}
+
+.cascadeFlyout .cascadeItem:hover,
+.cascadeFlyout .cascadeItemActive {
+  border-color: transparent;
+}
+
+/* T-242: the option-list flyout fits its longest option between 300 and 420 screen px (sizes are
+   divided by the page zoom; the 420 maximum is also set inline so it never passes the window
+   edge). The list inside scrolls vertically only; the flyout itself never scrolls. */
+.cascadeChild {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: max-content;
+  min-width: calc(300px / var(--app-zoom));
+  max-width: calc(420px / var(--app-zoom));
+  overflow: hidden;
+}
+
+.cascadeChild .optionList,
+.cascadeInline .optionList {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: calc(400px / var(--app-zoom));
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.cascadeInline .optionList {
+  max-height: calc(300px / var(--app-zoom));
+}
+
+/* One line per option, about 36 screen px high; a name past the maximum ends in an ellipsis. */
+.cascadeChild .option,
+.cascadeInline .option {
+  min-height: calc(36px / var(--app-zoom));
+  padding: 0 var(--space-3);
+  font-size: var(--text-input);
+}
+
+.optionText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The search box of a flyout: full width, about 40 screen px high, with a gap above the list. */
+.cascadeChild .searchInput,
+.cascadeInline .searchInput {
+  width: 100%;
+  min-height: calc(40px / var(--app-zoom));
+  font-size: var(--text-input);
+  box-sizing: border-box;
+}
+
+/* First-level list: same row height, one line per label. */
+.cascadeFlyout .cascadeItem {
+  min-height: calc(36px / var(--app-zoom));
+  white-space: nowrap;
+}
+
+.cascadeAccordion {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cascadeInline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-1);
+}
+
+/* The body of a flyout that holds a text box or a range (Job title, Company name, Annual revenue). */
+.flyoutBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-1);
 }
 
 .results {
@@ -322,12 +540,37 @@
   bottom: 0;
   z-index: 1;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
   gap: 8px;
   padding: 12px;
   background: var(--bg-surface);
   border-top: 1px solid var(--border-subtle);
   border-radius: 0 0 var(--radius-card) var(--radius-card);
+}
+
+/* Apply filters: full-width accent button with a filter icon; Clear all: outlined in the accent. */
+.applyButton {
+  width: 100%;
+  justify-content: center;
+}
+
+.clearButton {
+  width: 100%;
+  justify-content: center;
+  color: var(--accent-primary);
+  background: var(--bg-surface);
+  border-color: var(--accent-primary);
+}
+
+.clearButton:hover:not(:disabled) {
+  color: var(--accent-hover);
+  background: var(--bg-hover);
+  border-color: var(--accent-hover);
+}
+
+.buttonIcon {
+  flex: none;
 }
 
 /*
@@ -581,20 +824,46 @@
 /* ---------- list toolbar (T-212) ----------
  * One slim row, no card or border: the count and selection on the left, the actions at the right
  * edge of the table. Both halves wrap, so on a narrow screen the buttons drop to a second line. */
-.listBar {
+/* T-226: the control row. Below 1000px the three parts wrap in order (Hide filters and count, the
+   tabs, then the buttons); from 1000px up it is a grid with the same columns as .layout, so the
+   Hide filters button sits over the filter card and the tabs start at the table card's left edge. */
+.controlRow {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-2) var(--space-3);
 }
 
-.listBarInfo {
+.controlLeft {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2) var(--space-3);
+  gap: var(--space-3);
   min-width: 0;
+}
+
+.controlMain {
+  display: contents;
+}
+
+@media (min-width: 1000px) {
+  .controlRow {
+    display: grid;
+    grid-template-columns: 320px minmax(0, 1fr);
+    column-gap: var(--space-5); /* the same as .layout */
+  }
+
+  /* T-237: Hide filters removes only the filter box. The row keeps the same two columns (the
+     Hide filters button and the count on the left, the tabs and actions on the right), so nothing
+     in it moves. */
+
+  .controlMain {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-3);
+    min-width: 0;
+  }
 }
 
 .listBarActions {
@@ -607,6 +876,10 @@
 }
 
 .selectionText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: var(--text-sm);
   font-weight: 600;
   color: var(--text-primary);
@@ -720,37 +993,37 @@ tr.rowSelected {
   align-items: center;
   gap: 6px;
   min-width: 0;
-  font-size: calc(var(--text-sm) * 1.02);
+  font-size: calc(var(--text-sm) * 1.02 * var(--leads-scale, 1));
 }
 
 .campaignCell .badge {
-  flex: 0 1 auto;
+  flex: none; /* T-241: the chip is never shortened */
   min-width: 4em;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: calc(var(--text-xs) * 1.02);
+  max-width: none;
+  overflow: visible;
+  white-space: nowrap;
+  font-size: calc(var(--text-xs) * 1.02 * var(--leads-scale, 1));
 }
 
 /* Status cell (T-263): "Assigned to ...", the Done/Pending badge, the flag and reason badges, all
    on one line. The text shrinks first (high shrink factor); a badge only shrinks afterwards. */
 .statusCell {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap; /* T-241: one line */
   align-items: center;
   gap: 6px;
   min-width: 0;
-  font-size: calc(var(--text-sm) * 1.02);
+  font-size: calc(var(--text-sm) * 1.02 * var(--leads-scale, 1));
 }
 
 .statusCell .badge,
 .statusCell :global(.badge) {
-  flex: 0 1 auto;
+  flex: none; /* T-241: a badge is never shortened */
   min-width: 4em;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow: visible;
+  text-overflow: clip;
   white-space: nowrap;
-  font-size: calc(var(--text-xs) * 1.02);
+  font-size: calc(var(--text-xs) * 1.02 * var(--leads-scale, 1));
 }
 
 .badgeCampaign {
@@ -881,12 +1154,11 @@ tr.rowSelected {
 /* ---------- subtle cue for leads owned by another rep ---------- */
 .ownerOtherBadge {
   display: inline-block;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  max-width: none; /* T-241: the whole owner is shown */
+  overflow: visible;
   white-space: nowrap;
-  padding: 2px 8px;
-  font-size: var(--text-xs);
+  padding: calc(2px * var(--leads-scale, 1)) calc(8px * var(--leads-scale, 1));
+  font-size: calc(var(--text-xs) * var(--leads-scale, 1));
   font-weight: 500;
   color: var(--text-secondary);
   background: var(--surface);
@@ -926,5 +1198,93 @@ tr.rowSelected {
 /* T-262: the lead status tabs are drawn by components/ui/Tabs; spacing for the bar above the page header. */
 .page .statusTabs {
   flex: none;
-  margin-bottom: 12px;
+  margin: 0;
+}
+
+/* The page header sits 12px above the control row (the .page gap), so its own bottom margin goes. */
+.page > :first-child {
+  margin-bottom: 0;
+}
+
+/* The chips row is empty when no filter is applied; it must not leave a gap above the table. */
+.toolbar:not(:has(*)) {
+  display: none;
+}
+
+.sentenceSearch {
+  flex: 1 1 280px;
+  max-width: 460px;
+  min-width: 0;
+}
+
+/* In the left column (a column-direction card) the 280px flex-basis above would become a HEIGHT and
+   leave empty space under the box (T-223), so there it is just full width and as tall as its content. */
+.cardBody > .sentenceSearch {
+  flex: none;
+  max-width: none;
+}
+
+.exportBox {
+  flex: none;
+}
+
+/* The results table is one rounded card; the shared pager is its footer. */
+.tableCard {
+  /* T-237: the one place to change the size of the lead rows. 1.1 = 10% bigger than the shared
+     table; it scales the body cells' text, padding, checkbox and the owner, status and campaign
+     chips. The header row does not use it. */
+  --leads-scale: 1.1;
+  overflow: hidden;
+  background: var(--bg-surface);
+  border: var(--card-border-width) solid var(--card-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Lead rows (T-237): body cells only, scaled by --leads-scale. `table td` out-ranks the shared
+   `.table td` rule. */
+.tableCard table td {
+  padding: calc(var(--space-2) * var(--leads-scale)) calc(var(--space-3) * var(--leads-scale));
+  font-size: calc(var(--text-sm) * var(--leads-scale));
+}
+
+/* T-241: one line everywhere; the widths in ResultsTable.tsx decide where a text column ends. */
+.tableCard table td {
+  max-width: none;
+  white-space: nowrap;
+}
+
+.tableCard table th {
+  white-space: nowrap;
+}
+
+/* A value that must always show in full (the Owner chip): no ellipsis, no clipping. */
+.tableCard .noClip {
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.tableCard table td input[type="checkbox"] {
+  width: calc(var(--check-size) * var(--leads-scale));
+  height: calc(var(--check-size) * var(--leads-scale));
+}
+
+/* The Action column's eye icon: a quiet icon button in the accent colour. */
+.actionIcon {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: var(--accent-primary);
+  border-radius: var(--radius-control);
+}
+
+.actionIcon:hover {
+  color: var(--accent-hover);
+  background: var(--bg-hover);
+}
+
+.actionIcon:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }

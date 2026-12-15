@@ -6,7 +6,8 @@
  * Needed so lists share a header style, a sticky header, numbers right-aligned, whole-row links
  * that work by keyboard (the first cell holds a real link; the row is clickable through it),
  * truncated cells with a tooltip that also opens on focus, sortable headers (`aria-sort`), a count
- * and pagination (count, First, Previous, a page-number box, Next, Last and rows per page). It has
+ * and pagination (count, First, Previous, a page-number box, Next, Last and rows per page; or, with
+ * `variant: "numbered"`, "Showing X–Y of N", Rows per page and numbered page buttons). It has
  * no card around it and its height follows its rows (it scrolls only past 70% of the window). A
  * column can be pinned to the left while the table scrolls sideways (`stickyLeft`), a row can take a
  * status tint (`rowClassName`) and the header cell can hold a control such as a select-all
@@ -53,7 +54,24 @@ export type Pagination = Readonly<{
   /** With `onPageSizeChange`, adds a "Per page" dropdown. */
   pageSizeOptions?: readonly number[];
   onPageSizeChange?: (pageSize: number) => void;
+  /**
+   * "numbered" draws the footer as "Showing X–Y of N", a "Rows per page" select and numbered page
+   * buttons (previous, 1 … 4 5 6 … last, next) instead of First / Previous / page box / Next / Last.
+   */
+  variant?: "numbered";
 }>;
+
+/** The page numbers to show: first, last and the current page with one neighbour; null is a gap. */
+export function pageWindow(page: number, pageCount: number): (number | null)[] {
+  const wanted = new Set([1, pageCount, page - 1, page, page + 1]);
+  const pages = [...wanted].filter((n) => n >= 1 && n <= pageCount).sort((a, b) => a - b);
+  const out: (number | null)[] = [];
+  pages.forEach((n, index) => {
+    if (index > 0 && n - pages[index - 1] > 1) out.push(null);
+    out.push(n);
+  });
+  return out;
+}
 
 type Props<Row> = Readonly<{
   /** Names the table for screen readers (not shown). */
@@ -76,6 +94,8 @@ type Props<Row> = Readonly<{
   /** Inserts a group row before each run of rows with the same key; `label` gets the key and run size. */
   /** Hides the count line when the page shows the count itself (for example in its toolbar). */
   hideCount?: boolean;
+  /** Fills the height its parent gives it (the rows scroll, the header and pager stay put) on window-fit screens. */
+  fill?: boolean;
   groupBy?: Readonly<{ key: (row: Row) => string; label: (key: string, count: number) => ReactNode }>;
 }>;
 
@@ -144,6 +164,7 @@ export default function DataTable<Row>({
   rowClassName,
   groupBy,
   hideCount = false,
+  fill = false,
 }: Props<Row>) {
   // A new page, filter or sort starts at the top left of the table.
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -169,7 +190,7 @@ export default function DataTable<Row>({
   const lastPinned = [...columns].reverse().find((column) => column.stickyLeft)?.key;
 
   return (
-    <div className={styles.tableBlock}>
+    <div className={fill ? `${styles.tableBlock} ${styles.tableBlockFill}` : styles.tableBlock}>
       {!hideCount && (
         <p className={styles.tableCount} aria-live="polite">
           {total.toLocaleString("en-US")} {total === 1 ? noun[0] : noun[1]}
@@ -289,7 +310,70 @@ export default function DataTable<Row>({
           </table>
         </div>
       )}
-      {pagination && pagination.total > 0 && (
+      {pagination && pagination.total > 0 && pagination.variant === "numbered" && (
+        <nav className={styles.pagerNumbered} aria-label="Pagination">
+          <span className={styles.pagerShowing}>
+            Showing {((pagination.page - 1) * pagination.pageSize + 1).toLocaleString("en-US")}–
+            {Math.min(pagination.page * pagination.pageSize, pagination.total).toLocaleString("en-US")} of{" "}
+            {pagination.total.toLocaleString("en-US")} {pagination.total === 1 ? noun[0] : noun[1]}
+          </span>
+          <div className={styles.pagerControls}>
+            {pagination.pageSizeOptions && pagination.onPageSizeChange && (
+              <Select
+                label="Rows per page"
+                wrapperClassName={styles.pagerRows}
+                value={pagination.pageSize}
+                onChange={(event) => pagination.onPageSizeChange?.(Number(event.target.value))}
+              >
+                {pagination.pageSizeOptions.map((size) => (
+                  <option key={size} value={size}>
+                    {size}
+                  </option>
+                ))}
+              </Select>
+            )}
+            <div className={styles.pageNumbers}>
+              <button
+                type="button"
+                className={styles.pageNumber}
+                disabled={pagination.page <= 1}
+                title={pagination.page <= 1 ? "You are on the first page" : undefined}
+                onClick={() => pagination.onPageChange(pagination.page - 1)}
+              >
+                Previous
+              </button>
+              {pageWindow(pagination.page, pageCount).map((entry, index) =>
+                entry === null ? (
+                  <span key={`gap-${index}`} className={styles.pageGap} aria-hidden="true">
+                    …
+                  </span>
+                ) : (
+                  <button
+                    key={entry}
+                    type="button"
+                    className={entry === pagination.page ? styles.pageNumberActive : styles.pageNumber}
+                    aria-label={`Page ${entry}`}
+                    aria-current={entry === pagination.page ? "page" : undefined}
+                    onClick={() => entry !== pagination.page && pagination.onPageChange(entry)}
+                  >
+                    {entry.toLocaleString("en-US")}
+                  </button>
+                ),
+              )}
+              <button
+                type="button"
+                className={styles.pageNumber}
+                disabled={pagination.page >= pageCount}
+                title={pagination.page >= pageCount ? "You are on the last page" : undefined}
+                onClick={() => pagination.onPageChange(pagination.page + 1)}
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        </nav>
+      )}
+      {pagination && pagination.total > 0 && pagination.variant !== "numbered" && (
         <nav className={styles.pager} aria-label="Pagination">
           <span>
             {((pagination.page - 1) * pagination.pageSize + 1).toLocaleString("en-US")}–

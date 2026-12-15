@@ -449,6 +449,12 @@
 }
 
 /* The heading band: navy token, white bold uppercase 12px (the look chosen in T-255/T-256). */
+.headTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .head {
   display: flex;
   align-items: center;
@@ -575,7 +581,24 @@ table.bandTable thead th {
   margin: 0;
 }
 
+/*
+ * Page-level tabs (T-250): the same separate-button look as every other tab bar (the Settings
+ * tabs): each tab its own bordered, rounded button with a small gap, no line under the row.
+ * The only difference from the filter look is that the row never wraps: when the tabs do not
+ * fit, the row scrolls sideways inside itself, and each label stays on one line.
+ */
+.tabsPage {
+  flex-wrap: nowrap;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.tabsPage .tab {
+  white-space: nowrap;
+}
+
 .tab {
+  white-space: nowrap; /* the label and its count pill stay on one line */
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -602,7 +625,8 @@ table.bandTable thead th {
 }
 
 .tab[aria-current="page"],
-.tab[aria-selected="true"] {
+.tab[aria-selected="true"],
+.tab[aria-pressed="true"] {
   padding: 7px 14px;
   color: var(--accent-fg);
   background: var(--accent-primary);
@@ -610,7 +634,8 @@ table.bandTable thead th {
 }
 
 .tab[aria-current="page"]:hover,
-.tab[aria-selected="true"]:hover {
+.tab[aria-selected="true"]:hover,
+.tab[aria-pressed="true"]:hover {
   background: var(--accent-hover);
   border-color: var(--accent-hover);
 }
@@ -622,6 +647,7 @@ table.bandTable thead th {
 
 /* A count next to a tab label: a small pill that stays readable on both tab colours. */
 .tabCount {
+  white-space: nowrap;
   min-width: 22px;
   padding: 0 7px;
   font-size: var(--text-xs);
@@ -634,7 +660,8 @@ table.bandTable thead th {
 }
 
 .tab[aria-current="page"] .tabCount,
-.tab[aria-selected="true"] .tabCount {
+.tab[aria-selected="true"] .tabCount,
+.tab[aria-pressed="true"] .tabCount {
   background: var(--bg-surface);
 }
 
@@ -703,15 +730,15 @@ table.bandTable thead th {
   color: var(--text-link);
 }
 
+/* T-233: the shell (.app-main) already pads the page and caps it only for ultra-wide screens, so
+   both containers simply fill it; the old 1200px centred column and the second 24px of padding on
+   "wide" are gone. */
 .containerContent {
   width: 100%;
-  max-width: 1200px;
-  margin-inline: auto;
 }
 
 .containerWide {
   width: 100%;
-  padding-inline: var(--space-5);
 }
 
 /* Segmented control: one chosen option out of a few. */
@@ -774,7 +801,7 @@ table.bandTable thead th {
   display: flex;
   flex-direction: column;
   width: min(32rem, 100%);
-  max-height: calc(100vh - 2 * var(--space-4));
+  max-height: calc(100vh / var(--app-zoom) - 2 * var(--space-4));
   background: var(--bg-surface);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
@@ -799,7 +826,61 @@ table.bandTable thead th {
 }
 
 .dialogHeader {
+  position: relative;
   padding: var(--space-4) var(--space-5) var(--space-2);
+}
+
+/* T-234: the wider edit-form panel and its close (X) button. */
+.dialogForm {
+  width: min(35rem, 90vw);
+}
+
+/* T-239: the segment profile dialog: 40% wider than "form" (35rem x 1.4), at most 85% of the window
+   high with a tighter 16px padding; the body scrolls while the header and footer stay in view. */
+.dialogWide {
+  width: min(58.8rem, 90vw); /* T-243: 49rem x 1.2 */
+  /* T-243: base height about 660 screen px (575 x 1.15), never more than 90% of the window. */
+  min-height: min(calc(660px / var(--app-zoom)), calc(90vh / var(--app-zoom)));
+  max-height: calc(90vh / var(--app-zoom));
+}
+
+.dialogWide .dialogHeader {
+  padding: var(--space-4) var(--space-4) var(--space-1);
+}
+
+.dialogWide .dialogBody {
+  padding: var(--space-1) var(--space-4) var(--space-3);
+}
+
+.dialogWide .dialogFooter {
+  padding: var(--space-2) var(--space-4) var(--space-3);
+}
+
+.dialogClose {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  width: 2rem;
+  height: 2rem;
+  font-size: var(--text-2xl);
+  line-height: 1;
+  color: var(--text-secondary);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-control);
+}
+
+.dialogClose:hover {
+  color: var(--text-primary);
+  background: var(--bg-hover);
+}
+
+@media (max-width: 720px) {
+  .dialogForm,
+  .dialogWide {
+    width: 100%;
+  }
 }
 
 .dialogTitle {
@@ -1074,8 +1155,23 @@ table.bandTable thead th {
 
 /* The scroll box fits the rows and only scrolls past 70% of the window; the header sticks inside it. */
 .tableScroll {
-  max-height: 70vh;
+  max-height: calc(70vh / var(--app-zoom)); /* viewport height in page pixels (T-230) */
   overflow: auto;
+}
+
+/* T-232: with `fill` (the Leads table) the block takes the height its card has, the rows scroll in
+   it and the pager stays at the bottom; below the window-fit size it flows normally. */
+@media (min-width: 1000px) and (min-height: 560px) {
+  .tableBlockFill {
+    flex: 1 1 0;
+    min-height: 0;
+  }
+
+  .tableBlockFill .tableScroll {
+    flex: 1 1 0;
+    min-height: 0;
+    max-height: none;
+  }
 }
 
 .table {
@@ -1186,6 +1282,86 @@ table.bandTable thead th {
   align-items: center;
   gap: var(--space-3);
   font-size: var(--text-sm);
+}
+
+/* Numbered footer (Leads): count on the left, rows per page and page buttons on the right. */
+.pagerNumbered {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-sm);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.pagerShowing {
+  color: var(--text-secondary);
+}
+
+.pagerControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+/* "Rows per page" label beside its select instead of above it. */
+.pagerRows {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.pageNumbers {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.pageNumber,
+.pageNumberActive {
+  min-width: var(--control-height-sm);
+  min-height: var(--control-height-sm);
+  padding: 0 var(--space-2);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: var(--radius-control);
+}
+
+.pageNumber {
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+}
+
+.pageNumber:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+
+.pageNumber:disabled {
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+
+.pageNumberActive {
+  color: var(--accent-fg, #fff);
+  background: var(--accent);
+  border: 1px solid var(--accent);
+}
+
+.pageNumber:focus-visible,
+.pageNumberActive:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.pageGap {
+  padding: 0 var(--space-1);
+  color: var(--text-secondary);
 }
 
 .pageJump {

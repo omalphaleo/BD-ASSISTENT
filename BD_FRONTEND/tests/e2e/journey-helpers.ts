@@ -224,7 +224,7 @@ export async function resetClock(adminPage: Page): Promise<void> {
 // --- Steps added for the M6 reply journey (task M6-B8) ---------------------------------------
 
 /** The two sending-window fields the M6 journey opens all day, by their visible label. */
-const WINDOW_LABELS = ["Daily sending start time (HH:MM)", "Daily sending end time (HH:MM)"] as const;
+const WINDOW_LABELS = ["Start Time", "End Time"] as const;
 
 /** The sending window as the Sending limits form shows it: [start, end] as "HH:MM" text. */
 export type SendingWindow = readonly [string, string];

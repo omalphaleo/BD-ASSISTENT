@@ -6,12 +6,16 @@
  */
 import DefaultTimezoneField from "@/components/admin/sending/DefaultTimezoneField";
 import LimitsForm from "@/components/admin/sending/LimitsForm";
+import PageHeader from "@/components/ui/PageHeader";
 
 /** Renders the sending limits and the default time zone. */
 export default function SendingLimitsPage() {
   return (
     <section>
-      <h1>Sending limits</h1>
+      <PageHeader
+        title="Email Sending Settings"
+        description="Configure mailbox limits, contact frequency, and email delivery schedules."
+      />
       <LimitsForm />
       <h2>Default time zone</h2>
       <DefaultTimezoneField />

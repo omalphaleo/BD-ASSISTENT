@@ -7,9 +7,13 @@
  * profile and industry profile are combined), and so an admin can edit each one, restore its
  * built-in default and read its history. The size ranges and profile names are fixed. The
  * role only chooses the layout; the server enforces who may save or restore.
+ * T-228: each group (Company size, Industry) is a card in a two-column grid with an icon tile, its
+ * title and a collapse chevron (the shared Accordion); its profiles are rows inside it.
  */
 
 import ProfileCard from "@/components/content/ProfileCard";
+import NavIcon from "@/components/NavIcons";
+import Accordion from "@/components/ui/Accordion";
 import { useCurrentUser } from "@/lib/auth-context";
 import {
   getIndustryProfileVersionsContentProfilesIndustryKeyVersionsGet,
@@ -25,6 +29,18 @@ import {
   type SizeProfileResponse,
 } from "@/lib/content/api";
 import { useLoad } from "@/lib/content/useLoad";
+
+/** The icon tile and title in a group card's header (the icons are the sidebar's inline SVGs). */
+function GroupTitle({ icon, children }: Readonly<{ icon: string; children: string }>) {
+  return (
+    <span className="profile-group-title">
+      <span className="profile-tile" aria-hidden="true">
+        <NavIcon iconKey={icon} />
+      </span>
+      <span>{children}</span>
+    </span>
+  );
+}
 
 /** Words for a size profile's employee range ("1 to 200 employees", "more than 1,000"). */
 function rangeText(profile: SizeProfileResponse): string {
@@ -54,8 +70,8 @@ export default function ProfilesScreen() {
         ranges and names are fixed.
       </p>
 
-      <div className="profile-list">
-        <div className="profile-group">Company size</div>
+      <div className="profile-groups">
+        <Accordion title={<GroupTitle icon="/leads">Company size</GroupTitle>} headingLevel={3} defaultOpen>
         {sizes.loading && <p aria-live="polite">Loading…</p>}
         {sizes.error && (
           <p className="notice notice-error" role="alert">
@@ -67,6 +83,7 @@ export default function ProfilesScreen() {
             key={profile.id}
             profile={profile}
             subtitle={rangeText(profile)}
+            groupName="Company size"
             isAdmin={isAdmin}
             calls={{
               update: (body) =>
@@ -86,8 +103,9 @@ export default function ProfilesScreen() {
             }}
           />
         ))}
+        </Accordion>
 
-        <div className="profile-group">Industry</div>
+        <Accordion title={<GroupTitle icon="/dashboard">Industry</GroupTitle>} headingLevel={3} defaultOpen>
         {industries.loading && <p aria-live="polite">Loading…</p>}
         {industries.error && (
           <p className="notice notice-error" role="alert">
@@ -98,6 +116,7 @@ export default function ProfilesScreen() {
           <ProfileCard
             key={profile.id}
             profile={profile}
+            groupName="Industry"
             subtitle={
               profile.key === "general"
                 ? "Used when a lead's industry has no profile of its own."
@@ -125,6 +144,7 @@ export default function ProfilesScreen() {
             }}
           />
         ))}
+        </Accordion>
       </div>
     </section>
   );

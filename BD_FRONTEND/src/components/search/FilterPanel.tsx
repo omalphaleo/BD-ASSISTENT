@@ -12,14 +12,21 @@
  * sections: Industry to Company size, Job title, Company name and Annual revenue (T-192, T-193,
  * T-195). Uses Salesforce (under its own always-open heading, T-196, renamed from "Prospects Uses Salesforce" in T-260), the two toggles and Apply/Clear stay visible. Each section also folds
  * on its own.
+ * T-220: "Filter by" is a cascading menu (FilterCascade): its flyout lists the categories that have
+ * options (Industry, Country, State, City, Technology, Funding stage, Company size), each opening
+ * its option list in a second flyout. There is no parent-child data (a country does not own its
+ * states), so the cascade has two levels only. Job title, Company name and Annual revenue have no
+ * option list, so they stay as plain controls in the panel, as before.
+ * T-227: those three are now rows of the same menu (after Company size); their flyout holds the
+ * unchanged control. Nothing collapsible is left under "Filter by" except Uses Salesforce.
  * The status-flag controls were removed from the panel (UI only); a flag filter that is
  * still applied (for example from a saved segment) keeps showing as a chip, so none is invisible.
  */
 import { useState } from "react";
 
-import CheckboxGroup from "@/components/search/CheckboxGroup";
+import { CheckboxList } from "@/components/search/CheckboxGroup";
+import FilterCascade, { type CascadeCategory } from "@/components/search/FilterCascade";
 import styles from "@/components/search/search.module.css";
-import FoldSection from "@/components/search/FoldSection";
 import TermInput from "@/components/search/TermInput";
 import Button from "@/components/ui/Button";
 import FilterSection from "@/components/ui/FilterSection";
@@ -112,6 +119,112 @@ export default function FilterPanel({
 
   const truncated = options?.truncated ?? [];
 
+  // The categories that have an option list, in the order the folding sections had (T-220); a
+  // category whose list is empty is left out, as its folding section was.
+  const categories: CascadeCategory[] = [];
+  for (const { field, title, optionsKey } of CHECKBOX_FILTERS) {
+    const list = options?.[optionsKey] ?? [];
+    if (list.length === 0) continue;
+    categories.push({
+      id: field,
+      title,
+      selectedCount: listValues(draft, field).length,
+      content: (
+        <CheckboxList
+          title={title}
+          options={asOptions(list)}
+          selected={listValues(draft, field)}
+          onToggle={(value) => onChange(toggleListValue(draft, field, value))}
+          onClear={() => onChange({ ...draft, [field]: [] })}
+          truncated={truncated.includes(optionsKey)}
+        />
+      ),
+    });
+  }
+  const sizeBands = options?.size_bands ?? [];
+  if (sizeBands.length > 0) {
+    categories.push({
+      id: "size_bands",
+      title: "Company size",
+      selectedCount: (draft.size_bands ?? []).length,
+      content: (
+        <CheckboxList
+          title="Company size"
+          options={sizeBands.map((band) => ({ value: band, label: SIZE_BAND_LABELS[band] }))}
+          selected={draft.size_bands ?? []}
+          onToggle={(value) => onChange(toggleSizeBand(draft, value as SizeBand))}
+          onClear={() => onChange({ ...draft, size_bands: [] })}
+        />
+      ),
+    });
+  }
+
+  // T-227: the free-text and range filters have no option list, but they are categories of the same
+  // menu; their flyout holds the same control as before (the row already names it).
+  categories.push(
+    {
+      id: "titles",
+      title: "Job title",
+      selectedCount: listValues(draft, "titles").length,
+      content: (
+        <TermInput
+          bare
+          label="Job title"
+          placeholder="e.g. Sales Manager"
+          terms={listValues(draft, "titles")}
+          onAdd={(term) => onChange(addTerm(draft, "titles", term))}
+          onRemove={(term) => onChange(toggleListValue(draft, "titles", term))}
+        />
+      ),
+    },
+    {
+      id: "company_names",
+      title: "Company name",
+      selectedCount: listValues(draft, "company_names").length,
+      content: (
+        <TermInput
+          bare
+          label="Company name"
+          placeholder="e.g. Infosys"
+          terms={listValues(draft, "company_names")}
+          onAdd={(term) => onChange(addTerm(draft, "company_names", term))}
+          onRemove={(term) => onChange(toggleListValue(draft, "company_names", term))}
+        />
+      ),
+    },
+    {
+      id: "revenue",
+      title: "Annual revenue",
+      selectedCount: [revenueMin, revenueMax].filter((v) => v.trim() !== "").length,
+      content: (
+        <div className={`${styles.fieldRow} ${styles.flyoutBody}`}>
+          <label className={styles.fieldLabel}>
+            <span>Minimum revenue</span>
+            <input
+              type="text"
+              inputMode="decimal"
+              className={styles.input}
+              value={revenueMin}
+              onChange={(e) => setRevenueMin(e.target.value)}
+              onKeyDown={(e) => e.key === "Escape" && setRevenueMin("")}
+            />
+          </label>
+          <label className={styles.fieldLabel}>
+            <span>Maximum revenue</span>
+            <input
+              type="text"
+              inputMode="decimal"
+              className={styles.input}
+              value={revenueMax}
+              onChange={(e) => setRevenueMax(e.target.value)}
+              onKeyDown={(e) => e.key === "Escape" && setRevenueMax("")}
+            />
+          </label>
+        </div>
+      ),
+    },
+  );
+
   return (
     <form
       className={styles.filterForm}
@@ -121,94 +234,10 @@ export default function FilterPanel({
         apply();
       }}
     >
-      <FilterSection
-        inline
-        title="Filter by"
-        regionLabel="Filter options"
-        headingLabel="Filter by"
-        collapsible
-        open={open}
-        onToggle={onToggleOpen}
-        bodyId={BODY_ID}
-      >
-        <div>
-            {CHECKBOX_FILTERS.map(({ field, title, optionsKey }) => (
-              <CheckboxGroup
-                key={field}
-                title={title}
-                options={asOptions(options?.[optionsKey] ?? [])}
-                selected={listValues(draft, field)}
-                onToggle={(value) =>
-                  onChange(toggleListValue(draft, field, value))
-                }
-                onClear={() => onChange({ ...draft, [field]: [] })}
-                truncated={truncated.includes(optionsKey)}
-              />
-            ))}
-            <CheckboxGroup
-              title="Company size"
-              options={(options?.size_bands ?? []).map((band) => ({
-                value: band,
-                label: SIZE_BAND_LABELS[band],
-              }))}
-              selected={draft.size_bands ?? []}
-              onToggle={(value) =>
-                onChange(toggleSizeBand(draft, value as SizeBand))
-              }
-              onClear={() => onChange({ ...draft, size_bands: [] })}
-            />
-            <TermInput
-              label="Job title"
-              placeholder="e.g. Sales Manager"
-              terms={listValues(draft, "titles")}
-              onAdd={(term) => onChange(addTerm(draft, "titles", term))}
-              onRemove={(term) =>
-                onChange(toggleListValue(draft, "titles", term))
-              }
-            />
-            <TermInput
-              label="Company name"
-              placeholder="e.g. Infosys"
-              terms={listValues(draft, "company_names")}
-              onAdd={(term) => onChange(addTerm(draft, "company_names", term))}
-              onRemove={(term) =>
-                onChange(toggleListValue(draft, "company_names", term))
-              }
-            />
-
-            <FoldSection
-              title="Annual revenue"
-              count={
-                [revenueMin, revenueMax].filter((v) => v.trim() !== "").length
-              }
-            >
-              <div className={styles.fieldRow}>
-                <label className={styles.fieldLabel}>
-                  <span>Minimum revenue</span>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    className={styles.input}
-                    value={revenueMin}
-                    onChange={(e) => setRevenueMin(e.target.value)}
-                    onKeyDown={(e) => e.key === "Escape" && setRevenueMin("")}
-                  />
-                </label>
-                <label className={styles.fieldLabel}>
-                  <span>Maximum revenue</span>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    className={styles.input}
-                    value={revenueMax}
-                    onChange={(e) => setRevenueMax(e.target.value)}
-                    onKeyDown={(e) => e.key === "Escape" && setRevenueMax("")}
-                  />
-                </label>
-              </div>
-            </FoldSection>
-        </div>
-      </FilterSection>
+      {/* The cascading menu: categories with options open their lists in flyouts (or an accordion). */}
+      <section className={styles.cascadeBox} aria-label="Filter options">
+        <FilterCascade label="Filter by" open={open} onToggleOpen={onToggleOpen} categories={categories} bodyId={BODY_ID} />
+      </section>
 
       {/* Its own card (T-197): Salesforce use, apart from the foldable Filter by card. The Eligible only and Show opted-out boxes were taken off the screen (T-207); their state and defaults live on in lib/search/filters.ts. */}
       <FilterSection inline title="Uses Salesforce" regionLabel="Prospect filters">
@@ -251,10 +280,24 @@ export default function FilterPanel({
         </p>
       )}
       <div className={styles.actions}>
-        <Button variant="primary" type="submit">
+        <Button variant="primary" type="submit" className={styles.applyButton}>
+          <svg
+            className={styles.buttonIcon}
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M4 5h16l-6 7.5V19l-4-2v-4.5L4 5Z" />
+          </svg>
           Apply filters
         </Button>
-        <Button variant="tertiary" onClick={onClear}>
+        <Button variant="secondary" onClick={onClear} className={styles.clearButton}>
           Clear all
         </Button>
       </div>

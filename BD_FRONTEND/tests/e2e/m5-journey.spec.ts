@@ -48,14 +48,14 @@ const TIGHT_DAILY_CAP = "2";
 
 /** The limit fields the journey edits or restores, by their visible label. */
 const LIMIT_LABELS = [
-  "Maximum emails per mailbox in one day",
-  "Maximum emails per mailbox in one hour",
-  "Maximum emails to one contact in 30 days",
-  "Minimum days between emails to the same lead",
-  "Maximum contacts emailed per company in one day",
-  "Waiting period before a company can be in a new campaign (days)",
-  "Daily sending start time (HH:MM)",
-  "Daily sending end time (HH:MM)",
+  "Daily Limit per Mailbox",
+  "Hourly Limit per Mailbox",
+  "Emails per Contact (30 Days)",
+  "Minimum Gap Between Emails (Days)",
+  "Daily Contact Limit per Company",
+  "Company Re-enrollment Wait (Days)",
+  "Start Time",
+  "End Time",
 ] as const;
 
 type LimitValues = Record<(typeof LIMIT_LABELS)[number], string>;
@@ -147,9 +147,9 @@ test.describe("M5 demo journey", () => {
 
       originalLimits = await readLimits(adminPage);
       await saveLimits(adminPage, {
-        "Maximum emails per mailbox in one day": TIGHT_DAILY_CAP,
-        "Daily sending start time (HH:MM)": "00:00",
-        "Daily sending end time (HH:MM)": "23:59",
+        "Daily Limit per Mailbox": TIGHT_DAILY_CAP,
+        "Start Time": "00:00",
+        "End Time": "23:59",
       });
 
       // 2. Rep: leads, campaign, drafts, approval of every sequence.
@@ -212,7 +212,7 @@ test.describe("M5 demo journey", () => {
 
       // 6. Admin puts the daily cap back; the rep pauses and explicitly resumes (D-015).
       await saveLimits(adminPage, {
-        "Maximum emails per mailbox in one day": originalLimits["Maximum emails per mailbox in one day"],
+        "Daily Limit per Mailbox": originalLimits["Daily Limit per Mailbox"],
       });
       await repPage.goto(`/campaigns/${campaignId}`);
       await repPage.getByRole("button", { name: "Pause" }).click();
