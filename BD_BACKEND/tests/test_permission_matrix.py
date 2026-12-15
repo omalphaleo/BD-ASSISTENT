@@ -16,6 +16,8 @@ from fastapi.testclient import TestClient
 from matrix_routes_m5 import M5_EXPECTED_ROUTES
 from matrix_routes_m6_a import M6_A_EXPECTED_ROUTES
 from matrix_routes_m6_b import M6_B_EXPECTED_ROUTES
+from matrix_routes_m7_a import M7_A_EXPECTED_ROUTES
+from matrix_routes_m7_b import M7_B_EXPECTED_ROUTES
 from matrix_routes_w1 import W1_EXPECTED_ROUTES
 from matrix_routes_w2 import W2_EXPECTED_ROUTES
 from sqlalchemy import update
@@ -86,6 +88,7 @@ EXPECTED_MATRIX: dict[str, set[str]] = {
     "manage_users": {ADMIN},
     "manage_sending_limits": {ADMIN},
     "manage_mailboxes": {ADMIN},
+    "connect_own_mailbox": {REP, ADMIN},  # M7 (T-471 decision 6): managers never send
     "manage_test_clock": {ADMIN},
     "view_replies": ALL,  # M6-A0; a rep sees own, others read-only (object-level, not here)
     "handle_reply": {REP},  # M6-A0, D-105; sending rep or lead owner is object-level
@@ -211,6 +214,8 @@ EXPECTED_REAL_ROUTES = {
     **M5_EXPECTED_ROUTES,
     **M6_A_EXPECTED_ROUTES,
     **M6_B_EXPECTED_ROUTES,
+    **M7_A_EXPECTED_ROUTES,
+    **M7_B_EXPECTED_ROUTES,
 }
 
 
@@ -343,6 +348,8 @@ def test_no_route_is_claimed_by_two_expected_sets() -> None:
         M5_EXPECTED_ROUTES,
         M6_A_EXPECTED_ROUTES,
         M6_B_EXPECTED_ROUTES,
+        M7_A_EXPECTED_ROUTES,
+        M7_B_EXPECTED_ROUTES,
     ]
     total = sum(len(route_set) for route_set in sets)
     assert len(EXPECTED_REAL_ROUTES) == total

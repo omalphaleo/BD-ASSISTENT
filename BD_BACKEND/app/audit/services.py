@@ -116,6 +116,14 @@ class AuditAction(StrEnum):
     SETTINGS_SENDING_LIMITS_UPDATED = "settings.sending_limits_updated"  # D-083
     MAILBOX_CREATED = "mailbox.created"
     MAILBOX_UPDATED = "mailbox.updated"  # also activate, deactivate and owner change
+    # Microsoft connection and Mailbox Approval Gate (M7, T-470). Ids and status only: never an
+    # address, token, authorization code or state value.
+    MAILBOX_CONNECTED = "mailbox.connected"
+    MAILBOX_APPROVED = "mailbox.approved"
+    MAILBOX_REJECTED = "mailbox.rejected"
+    MAILBOX_REVOKED = "mailbox.revoked"
+    MAILBOX_DISCONNECTED = "mailbox.disconnected"
+    MAILBOX_TOKEN_REFRESH_FAILED = "mailbox.token_refresh_failed"
     # A rep picked which of their own mailboxes sends a campaign. Ids only, never addresses.
     CAMPAIGN_MAILBOX_ASSIGNED = "campaign.mailbox_assigned"
     # Per-campaign sending-settings override (T-358). The summary lists the overridden keys and

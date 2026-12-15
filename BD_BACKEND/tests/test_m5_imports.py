@@ -15,7 +15,18 @@ M5_PACKAGES = ("outreach", "mail", "notifications")
 # The only mail module outreach may import (m5.md section 12, rule 2): the Sender contract.
 # M5-A7 (approved 2026-12-01): also app.mail.senders, the one module that picks the sender and
 # builds the email, so outreach never knows which sender (mock now, Graph in M7) is in use.
-OUTREACH_MAY_IMPORT_FROM_MAIL = {"app.mail.contracts", "app.mail.senders"}
+# M7-A0 (T-471): also app.mail.connection_contracts, the frozen M7 seam (provider switch, gate
+# status check and typed Graph errors) so the gate and the send path never import Graph code.
+OUTREACH_MAY_IMPORT_FROM_MAIL = {
+    "app.mail.contracts",
+    "app.mail.senders",
+    "app.mail.connection_contracts",
+}
+# M7-A0 (T-471 decision 2): the only files that may import an HTTP client. The Graph client makes
+# the Graph calls and the OAuth module calls Microsoft's token endpoint; every other file under
+# outreach, mail and notifications still fails the network guard.
+HTTP_CLIENT_MODULES = {"httpx"}
+MAY_IMPORT_HTTP_CLIENT = {"mail/graph_client.py", "mail/oauth.py"}
 # M5-A7 decision 8: the only notifications module outreach may import (the failed-send alert).
 OUTREACH_MAY_IMPORT_FROM_NOTIFICATIONS = {"app.notifications.services"}
 # T-245 (approved 2026-12-10): the only outreach module campaigns may import, and only from
@@ -135,5 +146,18 @@ def test_m5_packages_import_no_network_library() -> None:
                     names = [node.module]
                 for name in names:
                     if name in NETWORK_MODULES or name.split(".")[0] in NETWORK_MODULES:
-                        offenders.append(f"{path.relative_to(APP_DIR)} imports {name}")
+                        relative = path.relative_to(APP_DIR).as_posix()
+                        # M7: only the two named files may use the HTTP client, nothing else.
+                        if name.split(".")[0] in HTTP_CLIENT_MODULES and (
+                            relative in MAY_IMPORT_HTTP_CLIENT
+                        ):
+                            continue
+                        offenders.append(f"{relative} imports {name}")
     assert not offenders, offenders
+
+
+def test_http_client_exemption_covers_only_the_graph_client_and_oauth_files() -> None:
+    """The M7 exemption names exactly two files and only for httpx; sockets stay forbidden."""
+    assert MAY_IMPORT_HTTP_CLIENT == {"mail/graph_client.py", "mail/oauth.py"}
+    assert HTTP_CLIENT_MODULES == {"httpx"}
+    assert {"socket", "requests", "msal", "msgraph"} <= NETWORK_MODULES

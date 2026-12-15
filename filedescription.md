@@ -79,6 +79,10 @@ Writes or checks `BD_BACKEND/openapi.json` so the frontend has one stable contra
 |---|---|---|
 | `Settings` (class) | Typed settings: `database_url` (required), `app_env`, `session_lifetime_hours` (default 12), `session_cookie_name` (default `bd_session`), `session_cookie_secure` (default true), `frontend_origin`. | Single, validated source of configuration; no config lives in code. |
 | `Settings._validate_session_and_origin()` | On construction, checks `frontend_origin` is a bare http(s) origin (no path, credentials, query) and, in production, requires secure cookies and https. | Fails fast on unsafe production settings. |
+| `MailProvider` (enum, M7-A0) | `mock` or `graph`. | The one switch between offline mail and Microsoft 365; re-exported by `mail/connection_contracts.py`. |
+| `Settings.mail_provider`, `ms_client_id`, `ms_client_secret`, `ms_tenant_id`, `ms_redirect_uri`, `mail_token_encryption_key`, `mail_token_encryption_key_previous` (M7-A0) | Provider (default `mock`) and the Microsoft app and token-key settings; secrets are `SecretStr`; blank means unset. | Configuration for Graph without any value in code. |
+| `Settings._validate_graph_settings()` (M7-A0) | With `MAIL_PROVIDER=graph`, requires every Microsoft setting, an http(s) redirect URI (https in production) and valid Fernet keys; names missing variables, never prints a value. | Fails fast at startup; mock mode needs none of them. |
+| `GRAPH_REQUIRED_SETTINGS` (constant, M7-A0) | The names checked above. | One list for the check and its message. |
 | `Settings.psycopg_conninfo` (property) | Returns `database_url` without the `+psycopg` driver suffix. | Procrastinate needs a plain libpq URL (used by `worker.py`). |
 | `get_settings()` | Builds `Settings` once and caches it. | Everyone shares one settings object; raises if `DATABASE_URL` is missing. |
 | Constants `PRODUCTION_ENV`, `DEFAULT_SESSION_LIFETIME_HOURS`, `DEFAULT_SESSION_COOKIE_NAME`, `DEFAULT_FRONTEND_ORIGIN`, `ALLOWED_ORIGIN_SCHEMES` | Named defaults and allowed values. | No magic numbers or strings. |

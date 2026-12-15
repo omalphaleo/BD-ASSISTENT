@@ -106,7 +106,11 @@ class Permission(enum.StrEnum):
     EDIT_CONTENT_CONFIG = "edit_content_config"  # voice, profiles, KB, structures
     MANAGE_USERS = "manage_users"
     MANAGE_SENDING_LIMITS = "manage_sending_limits"
+    # Admin: create and edit mailboxes and, since M7, approve, reject or revoke a Microsoft
+    # connection (T-471 decision 5: no separate approval permission).
     MANAGE_MAILBOXES = "manage_mailboxes"
+    # Connect or disconnect the caller's own Microsoft mailbox (M7). Object-level: only one's own.
+    CONNECT_OWN_MAILBOX = "connect_own_mailbox"
     MANAGE_TEST_CLOCK = "manage_test_clock"
 
 
@@ -162,6 +166,8 @@ PERMISSION_ROLES: dict[Permission, frozenset[UserRole]] = {
     Permission.MANAGE_USERS: _ADMIN_ONLY,
     Permission.MANAGE_SENDING_LIMITS: _ADMIN_ONLY,
     Permission.MANAGE_MAILBOXES: _ADMIN_ONLY,
+    # M7 (T-471 decision 6): reps and admins connect; managers never send, so they do not.
+    Permission.CONNECT_OWN_MAILBOX: frozenset({UserRole.REP, UserRole.ADMIN}),
     Permission.MANAGE_TEST_CLOCK: _ADMIN_ONLY,
 }
 
