@@ -69,6 +69,18 @@ export type AddOptOutRequest = {
 };
 
 /**
+ * AddedLead
+ *
+ * One person attached to the campaign.
+ */
+export type AddedLead = {
+    /**
+     * Person Id
+     */
+    person_id: string;
+};
+
+/**
  * AdminFinalizeRequest
  *
  * Optional overall note stored with an admin's one-step approval of their own edits.
@@ -790,6 +802,37 @@ export type CampaignLeadResponse = {
      * Warning Count
      */
     warning_count?: number;
+};
+
+/**
+ * CampaignLeadsAdd
+ *
+ * The people to add to an existing draft campaign (T-459).
+ *
+ * The ids are never trusted: the server looks each one up and runs it through the same
+ * eligibility reasons as campaign creation. A repeated id in one request is refused (422).
+ */
+export type CampaignLeadsAdd = {
+    /**
+     * Person Ids
+     */
+    person_ids: Array<string>;
+};
+
+/**
+ * CampaignLeadsAddResponse
+ *
+ * What an "add leads" request did: who was attached and who was skipped.
+ */
+export type CampaignLeadsAddResponse = {
+    /**
+     * Added
+     */
+    added: Array<AddedLead>;
+    /**
+     * Skipped
+     */
+    skipped: Array<SkippedLead>;
 };
 
 /**
@@ -6289,6 +6332,26 @@ export type SizeProfileResponse = {
 };
 
 /**
+ * SkippedLead
+ *
+ * One person that was not attached, and why.
+ *
+ * `reason` is an EligibilityReason value (opted_out, no_usable_email, replied,
+ * qualified_or_handed_off, possible_duplicate, cooling_off, contact_limit), or
+ * "already_in_campaign", or "not_found" (no such person).
+ */
+export type SkippedLead = {
+    /**
+     * Person Id
+     */
+    person_id: string;
+    /**
+     * Reason
+     */
+    reason: string;
+};
+
+/**
  * SocialProfileResponse
  *
  * One social profile link of a lead.
@@ -8174,6 +8237,52 @@ export type ListCampaignLeadsCampaignsCampaignIdLeadsGetResponses = {
 };
 
 export type ListCampaignLeadsCampaignsCampaignIdLeadsGetResponse = ListCampaignLeadsCampaignsCampaignIdLeadsGetResponses[keyof ListCampaignLeadsCampaignsCampaignIdLeadsGetResponses];
+
+export type AddCampaignLeadsCampaignsCampaignIdLeadsPostData = {
+    body: CampaignLeadsAdd;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+    };
+    query?: never;
+    url: '/campaigns/{campaign_id}/leads';
+};
+
+export type AddCampaignLeadsCampaignsCampaignIdLeadsPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign, or another rep's.
+     */
+    404: unknown;
+    /**
+     * The campaign is no longer a draft.
+     */
+    409: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type AddCampaignLeadsCampaignsCampaignIdLeadsPostError = AddCampaignLeadsCampaignsCampaignIdLeadsPostErrors[keyof AddCampaignLeadsCampaignsCampaignIdLeadsPostErrors];
+
+export type AddCampaignLeadsCampaignsCampaignIdLeadsPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: CampaignLeadsAddResponse;
+};
+
+export type AddCampaignLeadsCampaignsCampaignIdLeadsPostResponse = AddCampaignLeadsCampaignsCampaignIdLeadsPostResponses[keyof AddCampaignLeadsCampaignsCampaignIdLeadsPostResponses];
 
 export type AssignCampaignMailboxCampaignsCampaignIdMailboxPutData = {
     body: CampaignMailboxUpdate;

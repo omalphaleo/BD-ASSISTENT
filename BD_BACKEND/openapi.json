@@ -108,6 +108,22 @@
         "title": "AddOptOutRequest",
         "type": "object"
       },
+      "AddedLead": {
+        "additionalProperties": false,
+        "description": "One person attached to the campaign.",
+        "properties": {
+          "person_id": {
+            "format": "uuid",
+            "title": "Person Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id"
+        ],
+        "title": "AddedLead",
+        "type": "object"
+      },
       "AdminFinalizeRequest": {
         "additionalProperties": false,
         "description": "Optional overall note stored with an admin's one-step approval of their own edits.",
@@ -1382,6 +1398,53 @@
           "sequence_status"
         ],
         "title": "CampaignLeadResponse",
+        "type": "object"
+      },
+      "CampaignLeadsAdd": {
+        "additionalProperties": false,
+        "description": "The people to add to an existing draft campaign (T-459).\n\nThe ids are never trusted: the server looks each one up and runs it through the same\neligibility reasons as campaign creation. A repeated id in one request is refused (422).",
+        "properties": {
+          "person_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Person Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "person_ids"
+        ],
+        "title": "CampaignLeadsAdd",
+        "type": "object"
+      },
+      "CampaignLeadsAddResponse": {
+        "additionalProperties": false,
+        "description": "What an \"add leads\" request did: who was attached and who was skipped.",
+        "properties": {
+          "added": {
+            "items": {
+              "$ref": "#/components/schemas/AddedLead"
+            },
+            "title": "Added",
+            "type": "array"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/SkippedLead"
+            },
+            "title": "Skipped",
+            "type": "array"
+          }
+        },
+        "required": [
+          "added",
+          "skipped"
+        ],
+        "title": "CampaignLeadsAddResponse",
         "type": "object"
       },
       "CampaignListResponse": {
@@ -10544,6 +10607,27 @@
         "title": "SizeProfileResponse",
         "type": "object"
       },
+      "SkippedLead": {
+        "additionalProperties": false,
+        "description": "One person that was not attached, and why.\n\n`reason` is an EligibilityReason value (opted_out, no_usable_email, replied,\nqualified_or_handed_off, possible_duplicate, cooling_off, contact_limit), or\n\"already_in_campaign\", or \"not_found\" (no such person).",
+        "properties": {
+          "person_id": {
+            "format": "uuid",
+            "title": "Person Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id",
+          "reason"
+        ],
+        "title": "SkippedLead",
+        "type": "object"
+      },
       "SocialProfileResponse": {
         "description": "One social profile link of a lead.",
         "properties": {
@@ -13669,6 +13753,84 @@
           }
         },
         "summary": "List Campaign Leads",
+        "tags": [
+          "campaigns"
+        ]
+      },
+      "post": {
+        "description": "Add leads to the caller's draft campaign; ineligible ones are skipped with a reason.",
+        "operationId": "add_campaign_leads_campaigns__campaign_id__leads_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignLeadsAdd"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignLeadsAddResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "No such campaign, or another rep's."
+          },
+          "409": {
+            "description": "The campaign is no longer a draft."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Add Campaign Leads",
         "tags": [
           "campaigns"
         ]

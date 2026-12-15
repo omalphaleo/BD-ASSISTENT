@@ -415,7 +415,13 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
         activeId={tab}
         onSelect={selectTab}
       />
-      {tab === "contacts" && <CampaignContactsTab campaignId={campaignId} />}
+      {tab === "contacts" && (
+        <CampaignContactsTab
+          campaignId={campaignId}
+          canAdd={isRep && campaign.status === "draft" && campaign.owner.id === user.id}
+          onAdded={reload}
+        />
+      )}
       {tab === "emails" && <CampaignEmailsTab campaignId={campaignId} />}
       {tab === "activity" && <CampaignActivityTab campaignId={campaignId} />}
       {tab === "overview" && (

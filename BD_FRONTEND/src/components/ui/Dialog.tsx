@@ -38,7 +38,7 @@ export type DialogProps = Readonly<{
   /** False keeps a backdrop click from closing it, e.g. while a form has unsaved changes (T-234). */
   dismissOnBackdrop?: boolean;
   /** "form" is a wider panel (about 560px) for edit forms (T-234); "wide" is 40% wider and tighter (T-239). */
-  size?: "default" | "form" | "wide" | "drawerWide";
+  size?: "default" | "form" | "wide" | "drawerWide" | "list";
 }>;
 
 /** Renders the overlay; mount it only while it is open (`open && <Dialog …/>`). */
@@ -110,7 +110,7 @@ export default function Dialog({
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
-        className={[styles.dialog, placement === "right" ? styles.drawer : "", size === "form" ? styles.dialogForm : "", size === "wide" ? styles.dialogWide : "", size === "drawerWide" ? styles.drawerWide : ""]
+        className={[styles.dialog, placement === "right" ? styles.drawer : "", size === "form" ? styles.dialogForm : "", size === "wide" ? styles.dialogWide : "", size === "drawerWide" ? styles.drawerWide : "", size === "list" ? styles.dialogList : ""]
           .filter(Boolean)
           .join(" ")}
         onKeyDown={onKeyDown}

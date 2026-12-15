@@ -2063,3 +2063,17 @@ Files edited while resolving the merge; no file was added, moved or deleted by t
 | `BD_FRONTEND/src/components/outbox/OutboxList.tsx` | Filter bar rebuilt with the Knowledge base markup (`form.toolbar`, `label.field`, native input and selects); Search got a visible "Search recipient" label; shared Select, TextField and SearchField imports removed. |
 | `BD_FRONTEND/src/components/replies/ReplyList.tsx` | Same markup for Campaign, Category, Status; Checkbox and Refresh kept; shared Select import removed. |
 | `BD_FRONTEND/src/app/globals.css` | `.outbox-toolbar` now only sets minimum widths (on-screen px divided by zoom: search 280, campaign 200, selects 160, dates 150) and button height; the T-253 card toolbar rules and T-255/T-256 fixed widths are removed. |
+
+## T-467 Lint fix and Add contact (2026-12-15)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/outbox/SandboxedEmail.tsx` | The zoom is read with `useSyncExternalStore` (server snapshot 1) instead of state set in an effect (react-hooks/set-state-in-effect). |
+| `BD_FRONTEND/src/lib/campaigns/add-leads.ts` | New: lead search for the dialog (title and company matches merged), member ids, candidate state, skipped-reason wording, confirmation text. |
+| `BD_FRONTEND/src/components/campaigns/detail/AddContactsDialog.tsx` | New: the Add contacts dialog; sends the ticked ids to `addCampaignLeadsCampaignsCampaignIdLeadsPost`. |
+| `BD_FRONTEND/src/components/campaigns/detail/CampaignContactsTab.tsx` | Count on the left, search and the Add contact button on the right (`canAdd`, `onAdded`); reloads after an add. |
+| `BD_FRONTEND/src/components/campaigns/CampaignDetail.tsx` | Passes `canAdd` (rep, owner, draft) and `reload` to the Contacts tab. |
+| `BD_FRONTEND/src/lib/campaigns/api.ts` | Re-exports the add route, the lead search and their types. |
+| `BD_FRONTEND/src/components/ui/Dialog.tsx`, `ui/ui.module.css` | New `size="list"` (720px on screen, max 90vw). |
+| `BD_FRONTEND/src/app/globals.css` | Contacts row and dialog layout classes. |
+| `BD_FRONTEND/tests/unit/AddContactsDialog.test.tsx` | New: button visibility, ticked ids, toast with skipped reasons, 409 shown in the dialog. |

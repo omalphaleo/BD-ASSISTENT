@@ -6293,7 +6293,37 @@ form.profile-dialog-form .history-toggle {
 
 .camp-detail-toolbar {
   display: flex;
-  justify-content: flex-end;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+/* T-467: the Contacts tab row: the count on the left, search and Add contact on the right. */
+.camp-contact-count {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.camp-contact-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: var(--space-3);
+  margin-left: auto;
+}
+
+/* 340px on screen (divided by the page zoom) so the whole placeholder shows. */
+.camp-contact-search {
+  flex: 1 1 calc(340px / var(--app-zoom));
+  min-width: 0;
+}
+
+.add-contacts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
 }
 
 .camp-timeline {

@@ -18,7 +18,7 @@
  * plus 16px, 120px minimum): a document is never shorter than its frame, so measuring it could not
  * shrink the frame again.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { appZoom } from "@/lib/app-zoom";
 
@@ -40,6 +40,16 @@ const EMAIL_PADDING_CSS = "24px 32px";
 /** Id of the block that wraps the email on the full page; it is what gets measured. */
 const EMAIL_ROOT_ID = "email-root";
 
+/** No subscription: the zoom is fixed for the life of the page. */
+function subscribeToNothing(): () => void {
+  return () => undefined;
+}
+
+/** The zoom the server renders with (it cannot read the browser's). */
+function serverZoom(): number {
+  return 1;
+}
+
 /** Renders the HTML as the recipient would see it, isolated from the application. */
 export default function SandboxedEmail({
   html,
@@ -47,10 +57,11 @@ export default function SandboxedEmail({
 }: Readonly<{ html: string; fullPage?: boolean }>) {
   const frame = useRef<HTMLIFrameElement>(null);
   const observer = useRef<ResizeObserver | null>(null);
-  const [zoom, setZoom] = useState(1);
+  // The app zoom never changes while the page is open, so there is nothing to subscribe to; the
+  // server snapshot is 1, which keeps hydration matching (the frame then re-renders once with the
+  // real zoom). No effect sets state for it.
+  const zoom = useSyncExternalStore(subscribeToNothing, appZoom, serverZoom);
   const [height, setHeight] = useState(fullPage ? MIN_FULL_PAGE_HEIGHT_PX : MIN_FRAME_HEIGHT_PX);
-
-  useEffect(() => setZoom(appZoom()), []);
 
   /** Sets the frame height to the email's own height (frame pixels), within the minimum and cap. */
   const fit = useCallback(() => {

@@ -182,3 +182,6 @@ Names inside `BD_BACKEND/app/` and `BD_FRONTEND/src/` are proposals from the pla
 - `BD_FRONTEND/src/lib/outbox/outbox-export.ts` (exists, T-253): CSV export of the Outbox rows on screen.
 - `BD_FRONTEND/tests/unit/CampaignEmailsTab.test.tsx` (exists, T-454): Emails tab row links.
 - `BD_BACKEND/tests/test_campaign_add_leads.py` (exists, T-459): tests for adding leads to a draft campaign.
+- `BD_FRONTEND/src/lib/campaigns/add-leads.ts` (exists, T-467): data and wording for adding contacts to a draft campaign.
+- `BD_FRONTEND/src/components/campaigns/detail/AddContactsDialog.tsx` (exists, T-467): the Add contacts dialog.
+- `BD_FRONTEND/tests/unit/AddContactsDialog.test.tsx` (exists, T-467): tests for the button and dialog.
