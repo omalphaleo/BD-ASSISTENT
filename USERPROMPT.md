@@ -7634,3 +7634,99 @@ Prompt: On the campaign detail page, Emails tab: the "View" / "Edit" button on e
 
 Summary: Emails tab Edit/View is now a link to the Monitor page deep-linked to the email (?inspect, ?from=campaign-emails), Back returns to ?tab=emails; popup removed; link test added. Not run.
 Status update: Completed (2026-12-15)
+
+## T-455: Outbox preview panel 20% wider; detail page shows only the recipient's view (2026-12-15)
+Status: Completed
+
+Prompt: Outbox: two presentation changes, frontend only. 1) OutboxPreviewPanel 20% wider (x 1.2), capped at 90vw / content width, no horizontal scroll; keep height behaviour and content; comfortable layout inside. 2) Outbox detail page (/outbox/[id]) shows only: title (subject) and meta line, the test-mode notice if it applies, the "As the recipient sees it" rendered email, and "Back to the Outbox". Do NOT render "Plain text" or "Headers"; remove their rendering code if nothing else uses it; do not remove data from the API call. Make the email frame normal reading size: width of the content area with a sensible maximum, height fits the email content (scroll inside only if longer than about 70vh); no change to HTML or sanitising. 3) Update tests that check Plain text/Headers to assert the new content; list any removed. Rules: no other text changes; no tests/lint/build/docker/alembic; no git writes; update USERPROMPT.md, filedescription.md, FILE_STRUCTURE.md if files change; report files, old/new width, removals, other screens using Plain text/Headers, doubts.
+
+Summary: Outbox preview drawer 28rem to 33.6rem (max 90vw); detail page drops Plain text and Headers; email frame sized to width/70vh; detail test updated. Not run.
+Status update: Completed (2026-12-15)
+
+## T-456: Outbox preview 20% wider and detail page only the recipient's view (repeat of T-455) (2026-12-15)
+Status: Completed
+
+Prompt: The same prompt as T-455 was sent again, word for word (Outbox preview panel 20% wider; detail page shows only the title and meta line, the test-mode notice, "As the recipient sees it" and "Back to the Outbox"; email frame at normal reading size; update the Plain text and Headers tests; no test/lint/build runs; no git writes; update the docs; report).
+
+Summary: Identical to T-455, so nothing was redone. Verified by reading that the T-455 changes are in place.
+Status update: Completed (2026-12-15)
+
+## T-457: Outbox detail email frame: readable size, wider, height fits content (2026-12-15)
+Status: Completed
+
+Prompt: Outbox detail page: the rendered email is too small and narrow (tiny text, box about 530px wide, much taller than its content). Frontend presentation only; no backend/API/permission/wording changes, no change to the email's HTML or sanitising; existing tokens only. 1) Find why the text is tiny (scaled frame, small base font in the frame's document, or the email's own sizes) and tell me. 2) Fix so the email reads at the normal app size (about 14-15px, normal line height): remove scaling if any; else base style (font size, line height, app font family) via the wrapper/srcdoc, not the email HTML; if the email sets small sizes leave it and say so. 3) Box full content width up to about 900px, left-aligned. 4) Height fits the email: measure after load and on resize, minimum about 200px, no empty area; cap at about 75vh and scroll inside. 5) "Back to the Outbox" right below with a normal gap; check the same frame in OutboxPreviewPanel and report. Rules: no text changes; no tests/lint/build/docker/alembic; no git writes; update USERPROMPT.md and filedescription.md; report files, cause, new width and sizing rule, doubts.
+
+Summary: Cause of the tiny text is the app's CSS zoom (0.6) applied to the frame, acting on the email's own 14px text; cancelled via a style tag before the email. Frame is up to 900px wide, height measured from the email, sandbox allow-same-origin. Not viewed.
+Status update: Completed (2026-12-15)
+
+## T-458: Add contact button on the campaign Contacts tab (repeat of T-453) (2026-12-15)
+Status: Needs input
+
+Prompt: On the campaign detail page, Contacts tab: add an "Add contact" button beside the search box and make it work (frontend, existing endpoints only; no backend, migrations or rule changes; shared components only). STEP 1 (read only): check which existing endpoint adds leads to an existing campaign, states and roles allowed, response (added, skipped reasons), what happens to drafts and approvals for a lead added after start; if NO endpoint exists, STOP and report exactly what is missing. STEP 2 build: row with "N contacts" left, search + primary "Add contact" right (search widened to show its placeholder, wraps); visible only where allowed; dialog "Add contacts" (~720px, scrolls inside) using the Leads search API, checkbox/name/title/company/email/eligibility note, "Already in this campaign" disabled, API reasons, footer Cancel and "Add N contacts" with loading; after save close, refresh, toast with skipped reasons, server refusal in the dialog; no pre-filtering; accessibility. Rules: no text changes; no tests/lint/build/docker/alembic/generator; no *.gen.ts or openapi.json edits; no git writes; update USERPROMPT.md, filedescription.md, FILE_STRUCTURE.md; add a dialog unit test (not run); report STEP 1, files, behaviour of a late lead, doubts.
+
+Summary: STEP 1 re-checked: still no endpoint adds leads to an existing campaign (CampaignLead rows are created only in campaigns/services.py create_campaign; client has only list, remove and approve-all). Stopped, nothing built.
+Status update: Needs input (2026-12-15)
+
+## T-459: Backend route to add leads to a draft campaign (2026-12-15)
+Status: Completed
+
+Prompt: Add the missing backend route to add leads to an EXISTING campaign, restricted to draft campaigns. Backend plus tests and docs; do not touch the frontend, do not edit *.gen.ts or openapi.json by hand, no migration (if one is needed, STOP and say why); do not change any existing eligibility, approval, opt-out, cooling-off, permission or campaign-state rule; apply the SAME rules create_campaign applies. 1) POST /campaigns/{campaign_id}/leads, body { person_ids: [uuid] } (1 to about 500, reject duplicates). 2) Service next to create_campaign, REUSE its eligibility and attach logic (shared helper, create_campaign unchanged); per person attach or skip with the project's reason vocabulary (already in campaign, opted out, cooling-off, in another running campaign, ineligible/missing email, not found or not visible); validate first, attach all eligible in one transaction. 3) Only while the campaign is a draft (use the real status meaning "draft, not yet submitted"); otherwise 409 with a fixed message, nothing changed. 4) Late-lead behaviour must match a lead selected at creation (check when drafts are generated); STOP and tell me if it cannot safely run; do not alter other leads' approvals. 5) Permissions as other campaign edit actions (owner, admins as today), others get the neighbouring routes' 403/404; register in the permission matrix tests (tests/matrix_routes_*.py, tests/test_permission_matrix.py). 6) One audit entry per request (e.g. campaign.leads_added): actor, campaign id (object_id as other campaign actions), added person ids, skipped count; no emails or personal text. 7) Response { added: [{ person_id }], skipped: [{ person_id, reason }] }, Pydantic, no extra fields. 8) Tests (not run): new test file covering adds, each skip reason, 409 on non-draft, no rights, duplicate ids, empty list, audit, create_campaign unchanged; update the matrix tests. 9) Docs: USERPROMPT.md, filedescription.md, FILE_STRUCTURE.md, any docs listing campaign routes; database.md only if the schema is touched. Rules: no tests/lint/build/docker/alembic/OpenAPI export; no git writes; report route and body, state check, late-lead handling, audit action, files, new test files and commands, doubts.
+
+Summary: Added POST /campaigns/{id}/leads (draft only, owner rep), service add_leads with a shared row helper, new schemas, audit action campaign.leads_added, matrix entry and a new test file. Not run; OpenAPI and client not regenerated.
+Status update: Completed (2026-12-15)
+
+## T-460: Outbox detail recipient view: centred, wider, full email visible (2026-12-15)
+Status: Completed
+
+Prompt: Outbox detail page ("As the recipient sees it" box): the box is left-aligned, about 540px wide, and scrolls inside itself. Frontend presentation only; no backend/API/permission/wording changes, no change to the email's HTML or sanitising; existing tokens only. 1) Centre the box (margin-inline: auto); the heading "As the recipient sees it" and the "Back to the Outbox" button align with the box (one centred column); title, meta line and test-mode notice stay as they are. 2) About 50% wider (540 to about 820px), never wider than the content area minus padding, no horizontal scroll. 3) Remove the inner scrollbar and height cap: size the frame to the full email height (measure after load, on resize, when fonts/images finish), minimum about 240px; if very long the PAGE scrolls. 4) Keep font size (14-15px), white background, subtle border and radius. 5) The same frame is used by OutboxPreviewPanel: do not change the panel; apply this only on the full page via a prop; report how. Rules: no text changes; no tests/lint/build/docker/alembic; no git writes; update USERPROMPT.md and filedescription.md; report files, width and height rule, doubts.
+
+Summary: Recipient view on the Outbox detail page is a centred 820px column (heading, email, button), the frame shows the whole email without its own scrollbar via a fullPage prop; the preview panel is unchanged. Not viewed.
+Status update: Completed (2026-12-15)
+
+## T-461: Fix TS2339 ResizeObserver on Window in SandboxedEmail (2026-12-15)
+Status: Completed
+
+Prompt: The frontend build fails: src/components/outbox/SandboxedEmail.tsx(66,14): error TS2339: Property 'ResizeObserver' does not exist on type 'Window'. Fix only this type error; no behaviour, layout, sandbox or other file changes. Preferred: use the parent's global `new ResizeObserver(cb)` and observe the element inside the iframe document; or cast the iframe window. Keep a guard for environments without ResizeObserver (jsdom): feature-detect and fall back to measuring on load and window resize. Disconnect the observer in the effect cleanup. Then search the same file and BD_FRONTEND/src for other unknown Window properties (win.ResizeObserver, win.MutationObserver, contentWindow.<x>) and fix them the same way; list what was found. Rules: no tests/lint/build/docker/alembic; no git writes; update USERPROMPT.md (one ticket line); report the exact line changed and doubts.
+
+Summary: SandboxedEmail now uses the page's own ResizeObserver (feature-detected, kept in a ref, disconnected on unmount and before re-creating) instead of the iframe window's, fixing TS2339. No other Window-property use found in src.
+Status update: Completed (2026-12-15)
+
+## T-462: Outbox recipient view: 10% wider, 30% taller minimum, never cut or scrolled (2026-12-15)
+Status: Completed
+
+Prompt: Outbox detail page, "As the recipient sees it" box (SandboxedEmail on the full page only): 1) 10% wider (about 820 to about 900px), capped at the content area minus padding, centred. 2) Minimum height 30% taller (about 375 to about 490px). 3) No scrollbar and never hide text: height = max(minimum, the content's full height) measured from the iframe document (largest of documentElement.scrollHeight, body.scrollHeight, body.getBoundingClientRect().height, plus body margins and padding, plus a safety buffer of about 24px); re-measure after load, images and fonts (document.fonts.ready, img load), on window resize and whenever the content size changes (ResizeObserver on the document element, with the jsdom guard), overflow hidden on the frame, no maximum height cap; html and body overflow hidden in the iframe base style; re-measure when the frame width changes. 4) Full page only; the preview panel keeps its sizing (report if impossible). Rules: no text changes; no tests/lint/build/docker/alembic; no git writes; update USERPROMPT.md and filedescription.md; report files, width and minimum height, how the height is measured, doubts.
+
+Summary: Recipient view widened to 900px on screen, minimum height 490px on screen, height always content height plus a 24px buffer (measured from root, body and body box with margins), no scrollbars, re-measured on load, fonts, images, resize and size changes. Panel untouched. Not viewed.
+Status update: Completed (2026-12-15)
+
+## T-463: Outbox recipient view: height exactly the content plus 16px (2026-12-15)
+Status: Completed
+
+Prompt: Outbox detail page, SandboxedEmail on the full page: the box is far too tall with a large empty area below the last line. It must be exactly as tall as the email content plus a small padding. Fix the height logic; frontend presentation only; no backend/API/permission/wording changes, no change to the email's HTML or sanitising. Likely cause: documentElement.scrollHeight is never smaller than the iframe's current height, so it never shrinks, and minimum and buffer keep adding. 1) REMOVE the 490px minimum from the previous prompt; no minimum beyond about 120px. 2) MEASURE THE CONTENT, NOT THE FRAME: base style html, body { height: auto; min-height: 0; margin: 0; overflow: hidden } and wrap the email in one block wrapper (#email-root, display: flow-root) measured with getBoundingClientRect().height rounded up plus body padding; if the email is injected as a full document and wrapping is not possible, set the iframe height to 0 or 1px before each measurement, read scrollHeight, then set the final height. 3) Frame height = measured + 16px only; overflow hidden; no maximum. 4) Re-measure after load, fonts, images, window resize, ResizeObserver on the wrapper (jsdom guard); avoid feedback loops (only update when the new height differs by more than 1px). 5) Keep the width (about 900px, centred); preview panel unchanged. Rules: no text changes; no tests/lint/build/docker/alembic; no git writes; update USERPROMPT.md and filedescription.md; report the cause, files, doubts.
+
+Summary: Cause: the height came from the document, which is never shorter than its frame, plus a 490px minimum and a 24px buffer. Now the email is wrapped in #email-root and that block is measured, plus 16px, minimum 120px, with a 1px change tolerance. Panel untouched. Not viewed.
+Status update: Completed (2026-12-15)
+
+## T-464: Fix TS2304 MAX_HEIGHT_WINDOW_SHARE in SandboxedEmail (2026-12-15)
+Status: Completed
+
+Prompt: The frontend build fails: src/components/outbox/SandboxedEmail.tsx(67,39): error TS2304: Cannot find name 'MAX_HEIGHT_WINDOW_SHARE' (a leftover from removing the height cap). Fix only this. The full page has NO max height, NO minimum above about 120px, height = measured content + 16px, no inner scrollbar. Remove code using MAX_HEIGHT_WINDOW_SHARE instead of re-adding it, unless the preview panel still needs a cap or fill behaviour through a prop: then keep it only for that prop with its own clearly named constant, not used on the full page. Then search the file and BD_FRONTEND/src for other referenced-but-undefined identifiers and defined-but-unused constants (remove unused ones), and list them. Rules: do not change layout, width, sandbox attributes or other files; no tests/lint/build/docker/alembic; no git writes; update USERPROMPT.md (one ticket line); report exact lines and doubts.
+
+Summary: Restored the panel's height cap under its own name PANEL_MAX_HEIGHT_WINDOW_SHARE (used only outside the full page); fixes TS2304. No other undefined or unused identifier found in the file.
+Status update: Completed (2026-12-15)
+
+## T-465: Outbox recipient view: 10% wider and inner padding (2026-12-15)
+Status: Completed
+
+Prompt: Outbox detail page, SandboxedEmail frame on the full page: two small presentation changes, frontend only; no backend/API/permission/wording changes, no change to the email's HTML or sanitising; existing tokens only. 1) 10% wider (about 900px to about 990px), still capped at the content area minus padding, centred. 2) Inner padding: about 32px left and right and 24px top and bottom, in the iframe document's base style as padding on the email wrapper (not by editing the email HTML); the height measurement must include this padding so the box ends right below the content with no inner scrollbar and no extra empty area. 3) Keep everything else (font size, centred, height equal to content, Back button below); preview panel keeps its sizing. Rules: no text changes; no tests/lint/build/docker/alembic; no git writes; update USERPROMPT.md and filedescription.md; report files, width, padding, doubts.
+
+Summary: Recipient view widened to 990px on screen; the email wrapper has 24px/32px inner padding in the frame's base style and is measured with it. Panel untouched. Not viewed.
+Status update: Completed (2026-12-15)
+
+## T-466: Outbox and Replies filter bars match the Knowledge base standard (2026-12-15)
+Status: Completed
+
+Prompt: Make the filter bars on the Outbox page and the Replies page match the Knowledge base filter bar (reference, do not change it). Layout and styling only; no behaviour/data/API/permission/wording changes; existing tokens and shared components only. Reference: every control same height (about 34px), 14px text, normal padding, same border and radius, label above in the same style, full value visible. Problems: Outbox Search, Campaign and Status boxes smaller and lower than the date boxes, tiny text, values cut off; replace the earlier narrower widths. 1) Find how Knowledge base styles its filter controls (shared Select, TextField, SearchField, FormField and classes); use exactly the same on Outbox and Replies; switch hand-written inputs or local CSS with smaller heights/fonts to the shared components and remove the overrides. 2) Every control (search, selects, dates, Refresh, Export, other Replies controls) same height, font size, padding, radius, border, focus ring; labels in the Knowledge base style; the search box gets a label (visually hidden if the project does that) so it aligns on the same baseline; bottom-aligned on one line. 3) Minimum widths: Search about 280px, Campaign about 200px (ellipsis only beyond), Status about 160px, From and To about 150px each, other selects about 160px; Refresh and Export natural size; left-aligned, current order, wraps on narrow screens; no horizontal scroll at 1280px and above. 4) Check Replies and other list pages (Monitor, Review, Campaigns, Contacts/Emails) and report which deviate; fix Outbox and Replies only. Rules: no text changes; no tests/lint/build/docker/alembic; no git writes; update USERPROMPT.md and filedescription.md; report files, shared components/classes reused, widths, deviating pages, doubts.
+
+Summary: Outbox and Replies filter bars now use the Knowledge base markup and global field styles with zoom-aware minimum widths; search has a visible label. Reported other pages using the shared (smaller-font) controls. Not viewed.
+Status update: Completed (2026-12-15)

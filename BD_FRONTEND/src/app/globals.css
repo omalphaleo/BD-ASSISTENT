@@ -6537,19 +6537,6 @@ form.profile-dialog-form .history-toggle {
 
 
 /* ---------- Outbox redesign (T-253) ---------- */
-.outbox-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-}
-
-.outbox-toolbar-search {
-  flex: 1 1 260px;
-  min-width: 220px;
-}
-
 .outbox-toolbar-actions {
   display: flex;
   gap: var(--space-2);
@@ -6602,46 +6589,51 @@ form.profile-dialog-form .history-toggle {
   background: var(--bg-hover);
 }
 
-/* T-255: explicit widths for the Outbox filter bar so the controls never grow to fill the row;
-   the free space stays at the right end. Search/Campaign/Status are 10% under their old base
-   (260/160/160px) and the dates are wide enough for dd-mm-yyyy plus the calendar icon. */
+/* T-466: the Outbox and Replies filter bars use the Knowledge base markup (form.toolbar with
+   label.field), so controls, labels, heights and focus rings come from the same global rules.
+   Only minimum widths are set here, in on-screen pixels (divided by the page zoom) so each whole
+   value shows; the bars wrap on narrow screens. */
 .outbox-toolbar {
-  --outbox-search-width: 370px; /* T-256: 234px x 0.8 = 187px would cut the placeholder, so this is the estimated width that fits it on one line */
-  --outbox-select-width: 144px;
-  --outbox-date-width: 200px;
-  align-items: flex-end;
+  --filter-search-min: calc(280px / var(--app-zoom));
+  --filter-campaign-min: calc(200px / var(--app-zoom));
+  --filter-select-min: calc(160px / var(--app-zoom));
+  --filter-date-min: calc(150px / var(--app-zoom));
+  margin-top: 0;
 }
 
-.outbox-toolbar .outbox-toolbar-search {
-  flex: none;
-  width: var(--outbox-search-width);
-  min-width: 0;
+.outbox-toolbar .filter-search {
+  min-width: var(--filter-search-min);
 }
 
-.outbox-toolbar .outbox-filter-field {
-  flex: none;
-  width: var(--outbox-select-width);
+.outbox-toolbar .filter-campaign {
+  min-width: var(--filter-campaign-min);
 }
 
-.outbox-toolbar .outbox-filter-date {
-  flex: none;
-  width: var(--outbox-date-width);
+.outbox-toolbar .filter-select {
+  min-width: var(--filter-select-min);
 }
 
-.outbox-toolbar .outbox-toolbar-search input {
-  height: var(--field-height);
+.outbox-toolbar .filter-date {
+  min-width: var(--filter-date-min);
+}
+
+.outbox-toolbar .field select {
+  text-overflow: ellipsis;
+}
+
+/* Refresh and Export: natural width, the same height as the fields beside them. */
+.outbox-toolbar .outbox-toolbar-actions button {
   min-height: var(--field-height);
 }
 
-.outbox-toolbar-actions {
+.outbox-toolbar .outbox-toolbar-actions {
   margin-left: 0;
 }
 
-@media (max-width: 720px) {
-  .outbox-toolbar .outbox-toolbar-search,
-  .outbox-toolbar .outbox-filter-field,
-  .outbox-toolbar .outbox-filter-date {
-    flex: 1 1 100%;
-    width: auto;
-  }
+/* T-460: the Outbox detail page's recipient view is one centred column: heading, email and button.
+   990px on screen = 990 / zoom page pixels (T-465), never wider than the content area. */
+.outbox-recipient-view {
+  width: 100%;
+  max-width: calc(990px / var(--app-zoom));
+  margin-inline: auto;
 }

@@ -820,6 +820,11 @@ table.bandTable thead th {
   border-radius: var(--radius-lg) 0 0 var(--radius-lg);
 }
 
+/* T-455: a drawer 20% wider than the default one (28rem x 1.2), never wider than 90vw. */
+.drawer.drawerWide {
+  width: min(33.6rem, 90vw);
+}
+
 .backdrop:has(.drawer) {
   justify-content: flex-end;
   padding: 0;

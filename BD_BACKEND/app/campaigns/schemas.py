@@ -72,6 +72,66 @@ class CampaignCreate(BaseModel):
         return self
 
 
+# Most people one "add leads" request may name (T-459); the whole campaign cap is MAX_CAMPAIGN_LEADS.
+MAX_ADD_LEADS_PER_REQUEST = 500
+
+
+class CampaignLeadsAdd(BaseModel):
+    """The people to add to an existing draft campaign (T-459).
+
+    The ids are never trusted: the server looks each one up and runs it through the same
+    eligibility reasons as campaign creation. A repeated id in one request is refused (422).
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    person_ids: Annotated[
+        list[uuid.UUID], Field(min_length=1, max_length=MAX_ADD_LEADS_PER_REQUEST)
+    ]
+
+    @model_validator(mode="after")
+    def _reject_duplicates(self) -> Self:
+        """Reject a request that names the same person twice.
+
+        Raises:
+            ValueError: `person_ids` holds a repeated id.
+        """
+        if len(set(self.person_ids)) != len(self.person_ids):
+            raise ValueError("person_ids must not repeat an id")
+        return self
+
+
+class AddedLead(BaseModel):
+    """One person attached to the campaign."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    person_id: uuid.UUID
+
+
+class SkippedLead(BaseModel):
+    """One person that was not attached, and why.
+
+    `reason` is an EligibilityReason value (opted_out, no_usable_email, replied,
+    qualified_or_handed_off, possible_duplicate, cooling_off, contact_limit), or
+    "already_in_campaign", or "not_found" (no such person).
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    person_id: uuid.UUID
+    reason: str
+
+
+class CampaignLeadsAddResponse(BaseModel):
+    """What an "add leads" request did: who was attached and who was skipped."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    added: list[AddedLead]
+    skipped: list[SkippedLead]
+
+
 class CampaignOwner(BaseModel):
     """The rep who owns the campaign; the sign-in email is the only display name stored."""
 

@@ -4,12 +4,12 @@
  * One sent email as the recipient would see it (task M5-A8).
  *
  * Needed so a rep, manager or admin can check the exact email: the HTML in a sandboxed iframe
- * (never injected raw), the plain-text copy, the headers and the Message-ID. A message that was
- * not sent yet has no copy; the server answers 409 and the screen says so.
+ * (never injected raw). T-455: the plain-text copy and the headers are no longer shown here (the
+ * API still returns them). A message that was not sent yet has no copy; the server answers 409
+ * and the screen says so.
  */
 import ButtonLink from "@/components/ui/ButtonLink";
 import Skeleton from "@/components/ui/Skeleton";
-import { BANDED_TABLE_CLASS } from "@/components/ui/bandedTable";
 import SandboxedEmail from "@/components/outbox/SandboxedEmail";
 import { formatWhen, statusLabel, stepLabel } from "@/lib/outbox/outbox";
 import { useOutboxDetail } from "@/lib/outbox/use-outbox";
@@ -45,27 +45,13 @@ export default function OutboxDetail({
           be blocked.
         </p>
       )}
-      <h2>As the recipient sees it</h2>
-      <SandboxedEmail html={data.html_body} />
-      <h2>Plain text</h2>
-      <pre>{data.text_body}</pre>
-      <h2>Headers</h2>
-      <table className="data-table">
-        <tbody>
-          <tr>
-            <th scope="row">Message-ID</th>
-            <td>{data.internet_message_id}</td>
-          </tr>
-          {Object.entries(data.headers).map(([name, value]) => (
-            <tr key={name}>
-              <th scope="row">{name}</th>
-              <td>{value}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <div className="row-actions">
-        <ButtonLink href="/outbox">Back to the Outbox</ButtonLink>
+      {/* T-460: heading, email and button share one centred column. */}
+      <div className="outbox-recipient-view">
+        <h2>As the recipient sees it</h2>
+        <SandboxedEmail html={data.html_body} fullPage />
+        <div className="row-actions">
+          <ButtonLink href="/outbox">Back to the Outbox</ButtonLink>
+        </div>
       </div>
     </section>
   );

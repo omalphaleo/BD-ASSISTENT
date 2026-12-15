@@ -31,14 +31,18 @@ from app.campaigns.models import (
 )
 from app.campaigns.schemas import (
     CampaignCreate,
+    AddedLead,
     CampaignLeadListResponse,
     CampaignLeadResponse,
+    CampaignLeadsAddResponse,
     CampaignListResponse,
     CampaignOwner,
     CampaignResponse,
     ExclusionCount,
+    SkippedLead,
 )
 from app.campaigns.selection import (
+    NoSelectedLeadsFoundError,
     SelectedLead,
     resolve_filters,
     select_leads,
@@ -240,6 +244,21 @@ def _to_response(
     )
 
 
+def _campaign_lead_row(campaign_id: uuid.UUID, lead: SelectedLead) -> CampaignLead:
+    """The stored row for one selected person, with the eligibility result recorded (D-067).
+
+    Shared by create_campaign and add_leads so both attach a lead in exactly the same way.
+    """
+    return CampaignLead(
+        campaign_id=campaign_id,
+        person_id=lead.person_id,
+        eligibility_result=(
+            EligibilityResult.ELIGIBLE if lead.reason is None else EligibilityResult.EXCLUDED
+        ),
+        exclusion_reason=lead.reason.value if lead.reason else None,
+    )
+
+
 def create_campaign(
     db: Session, actor: User, data: CampaignCreate, *, ip_address: str | None = None
 ) -> CampaignResponse:
@@ -290,17 +309,7 @@ def create_campaign(
     except IntegrityError as error:
         db.rollback()
         raise CampaignNameConflictError(DUPLICATE_NAME_MESSAGE.format(name=name)) from error
-    db.add_all(
-        CampaignLead(
-            campaign_id=campaign.id,
-            person_id=lead.person_id,
-            eligibility_result=(
-                EligibilityResult.ELIGIBLE if lead.reason is None else EligibilityResult.EXCLUDED
-            ),
-            exclusion_reason=lead.reason.value if lead.reason else None,
-        )
-        for lead in leads
-    )
+    db.add_all(_campaign_lead_row(campaign.id, lead) for lead in leads)
     db.flush()
     if data.custom_settings is not None:
         # Stored as "pending approval" and the admins are told, but drafting is not blocked: the
@@ -331,6 +340,90 @@ def create_campaign(
         actor,
         _stored_counts(db, [campaign.id])[campaign.id],
         _approval_counts(db, [campaign.id])[campaign.id],
+    )
+
+
+# Skip reasons of add_leads that are not eligibility reasons (the others are EligibilityReason values).
+SKIP_ALREADY_IN_CAMPAIGN = "already_in_campaign"
+SKIP_NOT_FOUND = "not_found"
+
+
+def add_leads(
+    db: Session,
+    actor: User,
+    campaign_id: uuid.UUID,
+    person_ids: Sequence[uuid.UUID],
+    *,
+    ip_address: str | None = None,
+) -> CampaignLeadsAddResponse:
+    """Attach the eligible people among `person_ids` to the actor's DRAFT campaign (T-459).
+
+    Eligibility comes from the same code as create_campaign (`select_leads_by_ids`), so every
+    reason is the one a search or a new campaign would give. Unlike creation, which keeps excluded
+    leads as "excluded" rows for its counts (D-067), a person who is not eligible is skipped with
+    the reason and nothing is stored for them. A lead added here needs no extra step: draft
+    sequences are created for every eligible lead of the campaign when it is submitted, so a lead
+    added now is drafted with the others. No other lead's sequence or approval is touched.
+
+    Args:
+        db: Open session; committed on success.
+        actor: The campaign's owner.
+        campaign_id: The draft campaign to add to.
+        person_ids: The people to add (the schema caps and de-duplicates the list).
+        ip_address: Client address for the audit event, if known.
+
+    Raises:
+        CampaignNotFoundError: No such campaign, or it is another rep's.
+        PermissionDeniedError: A manager or admin can see it but may not edit it (read-only).
+        CampaignNotDraftError: The campaign was already submitted; nothing is changed.
+    """
+    campaign = _load_visible(db, actor, campaign_id)
+    require_owner(actor, campaign.owner_id)
+    # Lock the row so a submit that runs at the same moment cannot miss the new leads.
+    db.refresh(campaign, with_for_update=True)
+    if campaign.status is not CampaignStatus.DRAFT:
+        raise CampaignNotDraftError
+    try:
+        selected = {lead.person_id: lead for lead in select_leads_by_ids(db, person_ids)}
+    except NoSelectedLeadsFoundError:
+        selected = {}
+    already = set(
+        db.scalars(
+            select(CampaignLead.person_id).where(
+                CampaignLead.campaign_id == campaign.id, CampaignLead.person_id.in_(person_ids)
+            )
+        )
+    )
+    added: list[SelectedLead] = []
+    skipped: list[SkippedLead] = []
+    for person_id in person_ids:  # the request's order, so the answer is easy to match
+        lead = selected.get(person_id)
+        if lead is None:
+            skipped.append(SkippedLead(person_id=person_id, reason=SKIP_NOT_FOUND))
+        elif person_id in already:
+            skipped.append(SkippedLead(person_id=person_id, reason=SKIP_ALREADY_IN_CAMPAIGN))
+        elif lead.reason is not None:
+            skipped.append(SkippedLead(person_id=person_id, reason=lead.reason.value))
+        else:
+            added.append(lead)
+    db.add_all(_campaign_lead_row(campaign.id, lead) for lead in added)
+    # Ids and counts only: never an address or a name (the campaign id is the object id, so the
+    # entry can be found by campaign like the other campaign events).
+    record(
+        db,
+        action=AuditAction.CAMPAIGN_LEADS_ADDED,
+        actor_user_id=actor.id,
+        object_type=AUDIT_OBJECT_TYPE,
+        object_id=str(campaign.id),
+        summary={
+            "added_person_ids": [str(lead.person_id) for lead in added],
+            "skipped_count": len(skipped),
+        },
+        ip_address=ip_address,
+    )
+    db.commit()
+    return CampaignLeadsAddResponse(
+        added=[AddedLead(person_id=lead.person_id) for lead in added], skipped=skipped
     )
 
 

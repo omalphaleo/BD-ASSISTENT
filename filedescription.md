@@ -1995,3 +1995,67 @@ Files edited while resolving the merge; no file was added, moved or deleted by t
 | `BD_FRONTEND/src/app/(app)/campaigns/[campaignId]/monitor/page.tsx` | Reads `inspect` and `from` search params and passes them on. |
 | `BD_FRONTEND/src/components/monitor/MonitorScreen.tsx` | New optional props `initialMessageId` (opens that email's editor on arrival) and `backToEmailsTab` ("Back to campaign" goes to `?tab=emails`). |
 | `BD_FRONTEND/tests/unit/CampaignEmailsTab.test.tsx` | New: checks the link hrefs and labels and that no dialog opens. |
+
+## T-455 Outbox preview width and detail page (2026-12-15)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/ui/Dialog.tsx`, `ui/ui.module.css` | New `size="drawerWide"`: a drawer 20% wider (28rem to 33.6rem, max 90vw). |
+| `BD_FRONTEND/src/components/outbox/OutboxPreviewPanel.tsx` | Uses `size="drawerWide"`. |
+| `BD_FRONTEND/src/components/outbox/OutboxDetail.tsx` | Plain text and Headers sections no longer rendered (data still fetched). |
+| `BD_FRONTEND/src/components/outbox/SandboxedEmail.tsx` | Frame: full content width up to 880px, height 70vh (zoom-adjusted), scrolls inside. |
+| `BD_FRONTEND/tests/unit/OutboxScreens.test.tsx` | Detail test asserts no Plain text or Headers and the heading and Back link. |
+
+## T-457 Readable, fitted email frame (2026-12-15)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/outbox/SandboxedEmail.tsx` | Now a client component: cancels the app zoom inside the frame with a style tag before the email, up to 900px wide, height measured from the email (200px minimum, 75vh cap), sandbox `allow-same-origin` only. |
+| `BD_FRONTEND/tests/unit/OutboxScreens.test.tsx` | Sandbox assertion updated to `allow-same-origin`. |
+
+## T-459 Add leads to a draft campaign (backend, 2026-12-15)
+
+| File | What changed and why |
+|---|---|
+| `BD_BACKEND/app/campaigns/api.py` | New route `POST /campaigns/{campaign_id}/leads` (`add_campaign_leads`): owner rep only (CREATE_CAMPAIGN, then owner re-checked), 404 / 403 / 409 (fixed text "Leads can only be added while the campaign is a draft.") / 422. |
+| `BD_BACKEND/app/campaigns/services.py` | `add_leads` (draft check under a row lock, eligibility from `select_leads_by_ids`, attach eligible ones, skip the rest with a reason, one audit entry) and the shared `_campaign_lead_row` that `create_campaign` now also uses (behaviour unchanged). |
+| `BD_BACKEND/app/campaigns/schemas.py` | `CampaignLeadsAdd` (1 to 500 ids, no repeats), `AddedLead`, `SkippedLead`, `CampaignLeadsAddResponse`. |
+| `BD_BACKEND/app/audit/services.py` | New action `campaign.leads_added`. |
+| `BD_BACKEND/tests/matrix_routes_w2.py` | Registers the route as `create_campaign`. |
+| `BD_BACKEND/tests/test_campaign_add_leads.py` | New tests for the route (adds, skip reasons, non-draft 409, owner only, bad bodies, audit, create unchanged). |
+
+## T-460 Outbox detail recipient view (2026-12-15)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/outbox/SandboxedEmail.tsx` | New `fullPage` prop: no height cap and no inner scroll (240px minimum), re-measured on load, resize, fonts, images and layout change; the panel keeps its capped, scrolling frame. Rounded corners with `--radius-control`. |
+| `BD_FRONTEND/src/components/outbox/OutboxDetail.tsx` | Heading, email and Back button sit in one `.outbox-recipient-view` column and the frame uses `fullPage`. |
+| `BD_FRONTEND/src/app/globals.css` | `.outbox-recipient-view`: centred, 820px on screen (820 / zoom page pixels), never wider than the content area. |
+
+## T-462 Recipient view sizing (2026-12-15)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/outbox/SandboxedEmail.tsx` | Full-page height = max(490 on-screen px / zoom, full content height + 24px); content height from `fullContentHeight` (root and body scroll heights, body box plus margins and padding); also watches the body and the frame itself; html and body overflow hidden inside the frame (full page only). |
+| `BD_FRONTEND/src/app/globals.css` | `.outbox-recipient-view` max width 820px to 900px on screen. |
+
+## T-463 Recipient view height (2026-12-15)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/outbox/SandboxedEmail.tsx` | Full page: the email is wrapped in `#email-root` (`display: flow-root`) and that block is measured (rounded up, plus 16px, minimum 120px) instead of the document, so the frame can shrink; updates only when the height changes by more than 1px; the 490px minimum and 24px buffer are gone. |
+
+## T-465 Recipient view width and padding (2026-12-15)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/app/globals.css` | `.outbox-recipient-view` max width 900px to 990px on screen. |
+| `BD_FRONTEND/src/components/outbox/SandboxedEmail.tsx` | Full-page `#email-root` gets `padding: 24px 32px` (border-box) in the frame's base style, so the measured height includes it. |
+
+## T-466 Outbox and Replies filter bars (2026-12-15)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/outbox/OutboxList.tsx` | Filter bar rebuilt with the Knowledge base markup (`form.toolbar`, `label.field`, native input and selects); Search got a visible "Search recipient" label; shared Select, TextField and SearchField imports removed. |
+| `BD_FRONTEND/src/components/replies/ReplyList.tsx` | Same markup for Campaign, Category, Status; Checkbox and Refresh kept; shared Select import removed. |
+| `BD_FRONTEND/src/app/globals.css` | `.outbox-toolbar` now only sets minimum widths (on-screen px divided by zoom: search 280, campaign 200, selects 160, dates 150) and button height; the T-253 card toolbar rules and T-255/T-256 fixed widths are removed. |

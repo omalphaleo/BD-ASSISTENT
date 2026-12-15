@@ -26,6 +26,7 @@ export default function OutboxPreviewPanel({
       title={data?.subject ?? "Email preview"}
       description={data ? `To ${data.recipient_name} (${data.recipient_address})` : undefined}
       placement="right"
+      size="drawerWide"
       closeLabel="Close preview"
       onClose={onClose}
       footer={<ButtonLink href={`/outbox/${messageId}`}>Open full page</ButtonLink>}

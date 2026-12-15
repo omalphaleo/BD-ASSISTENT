@@ -73,6 +73,7 @@ class AuditAction(StrEnum):
     CONTENT_CONFIG_UPDATED = "content_config.updated"
     CONTENT_CONFIG_RESTORED = "content_config.restored"
     CAMPAIGN_CREATED = "campaign.created"
+    CAMPAIGN_LEADS_ADDED = "campaign.leads_added"  # T-459: leads added to a draft campaign
     SEQUENCE_EDITED = "sequence.edited"
     SEQUENCE_REGENERATED = "sequence.regenerated"
     CHECK_IGNORED = "sequence.check_ignored"  # T-347

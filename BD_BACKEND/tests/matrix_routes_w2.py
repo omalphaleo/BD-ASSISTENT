@@ -11,6 +11,7 @@ W2_EXPECTED_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/campaigns"): "create_campaign",
     ("POST", "/campaigns/{campaign_id}/submit"): "create_campaign",
     ("POST", "/campaigns/{campaign_id}/retry"): "create_campaign",  # M4-B3
+    ("POST", "/campaigns/{campaign_id}/leads"): "create_campaign",  # T-459: owner rep, draft only
     # T-222: the owning rep requests, the admin approves or sends back; approve-ready is gone.
     # Per-lead approval (T-224): the rep requests, the admin approves or sends back one lead.
     ("POST", "/campaigns/sequences/{sequence_id}/request-approval"): "request_campaign_approval",
