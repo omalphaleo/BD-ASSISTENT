@@ -75,7 +75,7 @@ export default function QueueTable({
       <h2 className="campaign-card-title">Job queue</h2>
       <Tabs
         variant="tablist"
-        label="Filter the job queue"
+        label="Filter the job queue" look="filter"
         activeId={reviewTabs.find((tab) => tab.active)?.id ?? filter}
         tabs={[
           ...QUEUE_TABS.map((tab) => ({ id: tab.value, label: tab.label })),

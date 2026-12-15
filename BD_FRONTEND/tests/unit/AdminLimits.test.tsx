@@ -51,7 +51,7 @@ describe("LimitsForm", () => {
   it("loads the values and saves the whole form with the loaded versions", async () => {
     mocks.putLimits.mockResolvedValue({ data: limits });
     render(<LimitsForm />);
-    const daily = await screen.findByLabelText("Maximum emails per mailbox in one day");
+    const daily = await screen.findByLabelText("Daily Limit per Mailbox");
     expect(daily).toHaveValue("30");
     await userEvent.clear(daily);
     await userEvent.type(daily, "40");
@@ -66,7 +66,7 @@ describe("LimitsForm", () => {
 
   it("blocks a non-numeric value live: red field, inline error, Save disabled, no server call", async () => {
     render(<LimitsForm />);
-    const daily = await screen.findByLabelText("Maximum emails per mailbox in one day");
+    const daily = await screen.findByLabelText("Daily Limit per Mailbox");
     await userEvent.clear(daily);
     await userEvent.type(daily, "abc");
     expect(daily).toHaveAttribute("aria-invalid", "true");
@@ -124,7 +124,7 @@ describe("LimitsForm", () => {
       )
       .mockResolvedValueOnce({ data: limits });
     render(<LimitsForm />);
-    await screen.findByLabelText("Maximum emails per mailbox in one day");
+    await screen.findByLabelText("Daily Limit per Mailbox");
     await userEvent.click(screen.getByRole("button", { name: "Save limits" }));
     expect(await screen.findByText(/lower than the 3-email sequence/)).toBeInTheDocument();
     expect(mocks.putLimits).toHaveBeenCalledTimes(1);
@@ -136,7 +136,7 @@ describe("LimitsForm", () => {
   it("stale version: tells the admin to reload and reloading refetches the limits", async () => {
     mocks.putLimits.mockResolvedValue(fail(409, { code: "version_conflict" }));
     render(<LimitsForm />);
-    await screen.findByLabelText("Maximum emails per mailbox in one day");
+    await screen.findByLabelText("Daily Limit per Mailbox");
     await userEvent.click(screen.getByRole("button", { name: "Save limits" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Someone else changed this");
     await userEvent.click(screen.getByRole("button", { name: "Reload the current values" }));
@@ -148,7 +148,7 @@ describe("LimitsForm", () => {
       fail(422, { code: "invalid_value", problems: ["mailbox_hourly_cap must not be above mailbox_daily_cap"] }),
     );
     render(<LimitsForm />);
-    await screen.findByLabelText("Maximum emails per mailbox in one day");
+    await screen.findByLabelText("Daily Limit per Mailbox");
     await userEvent.click(screen.getByRole("button", { name: "Save limits" }));
     expect(await screen.findByText(/must not be above/)).toBeInTheDocument();
   });

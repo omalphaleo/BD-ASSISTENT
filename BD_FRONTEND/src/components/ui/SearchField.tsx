@@ -11,6 +11,8 @@ import styles from "@/components/ui/ui.module.css";
 type Props = Readonly<
   Omit<InputHTMLAttributes<HTMLInputElement>, "id" | "type"> & {
     label: string;
+    /** Hides the label visually (it stays for screen readers) when the context already names the box. */
+    hideLabel?: boolean;
     helperText?: string;
     id?: string;
   }
@@ -19,6 +21,7 @@ type Props = Readonly<
 /** Renders label, icon and input; `type="search"` is avoided so the browser adds no extra clear button. */
 export default function SearchField({
   label,
+  hideLabel = false,
   helperText,
   id,
   className,
@@ -30,7 +33,7 @@ export default function SearchField({
   const noteId = `${inputId}-note`;
   return (
     <div className={styles.field}>
-      <label className={styles.label} htmlFor={inputId}>
+      <label className={hideLabel ? "visually-hidden" : styles.label} htmlFor={inputId}>
         {label}
       </label>
       <div className={styles.searchWrap}>

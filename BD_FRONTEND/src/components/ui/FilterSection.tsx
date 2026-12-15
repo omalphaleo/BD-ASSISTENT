@@ -25,6 +25,8 @@ type Props = Readonly<{
   headingLabel?: string;
   /** A sub-section inside another panel: a plain heading and a top rule instead of its own card and band. */
   inline?: boolean;
+  /** A small decorative icon shown before the title in the heading band. */
+  icon?: ReactNode;
 }>;
 
 /** Renders `<section>` with the heading band and the body. */
@@ -38,6 +40,7 @@ export default function FilterSection({
   bodyId,
   headingLabel,
   inline = false,
+  icon,
 }: Props) {
   const shown = !collapsible || open;
   return (
@@ -55,7 +58,10 @@ export default function FilterSection({
           aria-label={headingLabel}
           onClick={onToggle}
         >
-          <strong>{title}</strong>
+          <span className={styles.headTitle}>
+            {icon}
+            <strong>{title}</strong>
+          </span>
           <svg
             className={`${inline ? styles.headChevronInline : styles.headChevron} ${open ? styles.headChevronOpen : ""}`}
             width="14"
@@ -73,7 +79,10 @@ export default function FilterSection({
         </button>
       ) : (
         <div className={inline ? styles.headInline : styles.head}>
-          <strong>{title}</strong>
+          <span className={styles.headTitle}>
+            {icon}
+            <strong>{title}</strong>
+          </span>
         </div>
       )}
       {shown && <div id={bodyId}>{children}</div>}

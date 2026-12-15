@@ -12,6 +12,11 @@
  * info icon beside the count explains the green and amber rows. Assigned view uses page-scoped
  * selection so a campaign handoff cannot widen beyond the rep's explicitly selected rows. It holds
  * no rule: every handler and count comes from the screen.
+ * T-225/T-226: this is the ONE control row of the Leads page and it uses the same two columns as
+ * the content below it: above the filter column the Hide filters button (`leading`) and the count;
+ * above the table the status tabs (`tabs`) from the table's left edge, and the actions plus the
+ * Export CSV button (`trailing`) at its right edge. With the filters hidden the tabs follow the
+ * button directly. Below 1000px the parts simply wrap in that order.
  */
 import { useRef, useState, type ReactNode } from "react";
 
@@ -39,6 +44,9 @@ export default function SelectionBar({
   allSelected,
   leading,
   rowLegend,
+  tabs,
+  trailing,
+  filtersShown = true,
 }: Readonly<{
   selection: Selection;
   total: number;
@@ -63,6 +71,12 @@ export default function SelectionBar({
   leading?: ReactNode;
   /** Explanation of the row colours, or null when no row is tinted. */
   rowLegend?: string | null;
+  /** The status tabs, placed first in the row. */
+  tabs?: ReactNode;
+  /** Control placed last on the right (Export CSV). */
+  trailing?: ReactNode;
+  /** Whether the filter column is shown; the row's two columns follow it. */
+  filtersShown?: boolean;
 }>) {
   const [assignMenuOpen, setAssignMenuOpen] = useState(false);
   const assignButtonRef = useRef<HTMLButtonElement>(null);
@@ -93,6 +107,10 @@ export default function SelectionBar({
     total > 0 ? `Select all ${total.toLocaleString("en-US")} leads` : "Select all";
   const selectAllButtonTitle =
     selectAllTitle ?? `Select all ${total} leads matching the current filters`;
+  // The count is one line that never wraps (so the row never changes height); the full text is its tooltip.
+  const selectionTitle = hasSelection
+    ? `${total.toLocaleString("en-US")} ${total === 1 ? "lead" : "leads"} · ${count.toLocaleString("en-US")} selected${selection.kind === "all" ? " (every lead matching the filters)" : ""}`
+    : undefined;
   const campaignReason = count === 0 ? "Tick one or more leads to add them to a campaign" : undefined;
   const assignReason = count === 0 ? "Tick one or more leads to assign them to a rep" : assignTitle;
 
@@ -113,10 +131,10 @@ export default function SelectionBar({
   }
 
   return (
-    <div className={styles.listBar}>
-      <div className={styles.listBarInfo}>
+    <div className={styles.controlRow} data-filters={filtersShown ? "shown" : "hidden"}>
+      <div className={styles.controlLeft}>
         {leading}
-        <span className={styles.selectionText} role="status" aria-live="polite">
+        <span className={styles.selectionText} role="status" aria-live="polite" title={selectionTitle}>
           {total.toLocaleString("en-US")} {total === 1 ? "lead" : "leads"}
           {hasSelection && (
             <>
@@ -134,6 +152,8 @@ export default function SelectionBar({
           </Tooltip>
         )}
       </div>
+      <div className={styles.controlMain}>
+        {tabs}
       <div className={styles.listBarActions}>
         {canAddToCampaign &&
           withReason(
@@ -216,6 +236,8 @@ export default function SelectionBar({
             {selectAllLabel}
           </Button>
         )}
+        {trailing}
+      </div>
       </div>
     </div>
   );

@@ -8,6 +8,7 @@
  * sideways), keeps the header and the Row and first-name columns visible, shows each cell on one
  * line, and expands a long cell inline on click. It only displays what the server returned.
  */
+import Tabs from "@/components/ui/Tabs";
 import { useState } from "react";
 
 import type { PreviewRowResponse } from "@/lib/api/types.gen";
@@ -78,18 +79,16 @@ export default function PreviewTable({ rows, keys }: Props) {
 
   return (
     <>
-      <div className="segmented" role="group" aria-label="Columns shown">
-        {(Object.keys(FILTER_LABELS) as ColumnFilter[]).map((option) => (
-          <button
-            key={option}
-            type="button"
-            aria-pressed={filter === option}
-            onClick={() => setFilter(option)}
-          >
-            {FILTER_LABELS[option]}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        variant="pressed"
+        label="Columns shown"
+        activeId={filter}
+        tabs={(Object.keys(FILTER_LABELS) as ColumnFilter[]).map((option) => ({
+          id: option,
+          label: FILTER_LABELS[option],
+        }))}
+        onSelect={(id) => setFilter(id as ColumnFilter)}
+      />
       <p className="muted">
         {shown.length} of {keys.length} mapped fields shown. Columns set to Ignore are not part of
         the preview.

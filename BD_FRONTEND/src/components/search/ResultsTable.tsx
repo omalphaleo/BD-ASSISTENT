@@ -9,7 +9,8 @@
  * never as HTML. The header sticks, the checkbox and Name columns stay pinned while the table
  * scrolls sideways, and cut-off text shows its full value in a tooltip. Rows take the shared status
  * tints (amber for cooling off, green for a running campaign); the toolbar's info icon says what they mean.
- * Paging is done by the shared DataTable pager, fed by the screen.
+ * Paging is done by the shared DataTable pager, fed by the screen. The table sits in a rounded card
+ * with the pager as its footer, and an Action column holds an eye icon link to the lead page.
  */
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -17,6 +18,7 @@ import type { ReactNode } from "react";
 import BadgeList from "@/components/search/BadgeList";
 import Badge from "@/components/ui/Badge";
 import DataTable, { type Column, type Pagination } from "@/components/ui/DataTable";
+import Tooltip from "@/components/ui/Tooltip";
 import TruncatedText from "@/components/ui/TruncatedText";
 import { toneRowClass } from "@/lib/status";
 import styles from "@/components/search/search.module.css";
@@ -143,18 +145,26 @@ function ActiveCampaignCell({
   );
 }
 
-/** Pixel widths of the columns; Email and Company are the widest so addresses and names fit. */
+/**
+ * Pixel widths of the columns; Email and Company are the widest so addresses and names fit.
+ * T-237/T-241: the body text is bigger (`--leads-scale` in search.module.css) and every cell is one
+ * line, so the widths are sized for the full values (about 13px per character at this text size).
+ * Owner, Last contacted, Status and Active campaign are never cut; Name, Title, Company, Location
+ * and Email end in an ellipsis (with a tooltip) past the characters noted. The table scrolls
+ * sideways inside its card; the Action column holds only an icon.
+ */
 const WIDTHS = {
-  check: "44px",
-  name: "200px",
-  title: "200px",
-  company: "250px",
-  location: "170px",
-  email: "300px",
-  owner: "150px",
-  lastContacted: "130px",
-  status: "220px",
-  campaign: "250px",
+  check: "52px",
+  name: "320px", // about 22 characters before an ellipsis
+  title: "390px", // about 28 characters
+  company: "390px", // about 28 characters
+  location: "312px", // about 22 characters
+  email: "550px", // about 40 characters
+  owner: "440px", // the whole owner chip with a full email, never cut
+  lastContacted: "190px", // "11 Dec 2026" on one line
+  status: "360px", // every badge on one line
+  campaign: "560px", // the campaign chip with its progress text, plus a cooling chip
+  action: "84px",
 } as const;
 
 /** Renders the header and one row per lead, including Done/Pending in the Assigned view. */
@@ -246,7 +256,7 @@ export default function ResultsTable({
       cell: (row) => {
         // The API gives the owner's name only; an unowned lead says "Unassigned".
         if (!row.owner) return <span className={styles.dim}>Unassigned</span>;
-        const name = <TruncatedText text={row.owner.name} />;
+        const name = <TruncatedText text={row.owner.name} className={styles.noClip} />;
         return showOtherOwnerCue && currentUser && isOwnedByAnotherRep(row.owner, currentUser) ? (
           <span className={styles.ownerOtherBadge} title="Assigned to another rep">
             {name}
@@ -292,9 +302,40 @@ export default function ResultsTable({
       width: WIDTHS.campaign,
       cell: (row) => <ActiveCampaignCell row={row} showRunning={leadStatus === "running_campaign"} />,
     },
+    {
+      // Eye icon: opens the same lead page as the Name link (no row menu).
+      key: "action",
+      header: "Action",
+      width: WIDTHS.action,
+      cell: (row) => (
+        <Tooltip text="View lead">
+          <Link
+            href={`/leads/${row.person_id}`}
+            className={styles.actionIcon}
+            aria-label={`View lead ${displayName(row)}`}
+          >
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+          </Link>
+        </Tooltip>
+      ),
+    },
   ];
 
   return (
+    <div className={styles.tableCard}>
       <DataTable
         caption="Leads matching the filters"
         columns={columns}
@@ -305,8 +346,10 @@ export default function ResultsTable({
         onSortChange={(key) => onSort(key as SortField)}
         noun={["lead", "leads"]}
         hideCount
+        fill
         pagination={pagination}
         empty={empty}
       />
+    </div>
   );
 }

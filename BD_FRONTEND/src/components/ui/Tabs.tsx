@@ -6,7 +6,8 @@
  *
  * Needed so every sub-navigation looks and behaves the same: buttons in one wrapping row, a solid
  * accent tab for the selected one, bold labels so widths never change, a 2px focus ring. It keeps
- * each bar's existing semantics, chosen by `variant`:
+ * each bar's existing semantics, chosen by `variant` ("pressed", T-252: a `role="group"` of toggle
+ * buttons with `aria-pressed`, for filter groups that are not page navigation):
  *  - "nav": a `<nav aria-label>` whose tabs are links (when `href` is set, route tabs) or buttons
  *    (state tabs); the current one has `aria-current="page"`.
  *  - "tablist": `role="tablist"` / `role="tab"` with `aria-selected` (and `aria-current`), a roving
@@ -38,13 +39,19 @@ type Props = Readonly<{
   tabs: readonly TabItem[];
   /** The id of the selected tab; null when none is. */
   activeId: string | null;
-  variant?: "nav" | "tablist";
+  variant?: "nav" | "tablist" | "pressed";
   /** Called for a button tab when it is clicked. Not used by route tabs. */
   onSelect?: (id: string) => void;
   /** Extra class on the bar (it can only add to the bar, so use `flush` to drop the margin). */
   className?: string;
   /** No bottom margin, for a bar that sits inside a toolbar. */
   flush?: boolean;
+  /**
+   * "page" (default, T-246) is the standard page-level look: one joined segmented group sitting on
+   * a thin accent line. "filter" keeps separate buttons for tab groups that act as filters or sit
+   * inside a card (status filters with counts, the email steps).
+   */
+  look?: "page" | "filter";
 }>;
 
 /** Renders the bar. */
@@ -56,10 +63,14 @@ export default function Tabs({
   onSelect,
   className,
   flush = false,
+  look = "page",
 }: Props) {
   const barRef = useRef<HTMLDivElement>(null);
-  const barClass = `${styles.tabs} ${flush ? styles.flush : ""} ${className ?? ""}`.trim();
+  const barClass = `${styles.tabs} ${look === "page" ? styles.tabsPage : ""} ${flush ? styles.flush : ""} ${className ?? ""}`
+    .replace(/\s+/g, " ")
+    .trim();
   const tablist = variant === "tablist";
+  const pressed = variant === "pressed";
 
   /** Moves focus to another tab with the arrow keys (tablist only); selection stays manual. */
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -111,10 +122,12 @@ export default function Tabs({
         type="button"
         className={styles.tab}
         aria-label={tab.ariaLabel}
-        aria-current={active ? "page" : undefined}
+        aria-current={active && !pressed ? "page" : undefined}
         {...(tablist
           ? { role: "tab", "aria-selected": active, tabIndex: tabStop ? 0 : -1 }
-          : {})}
+          : pressed
+            ? { "aria-pressed": active }
+            : {})}
         onClick={() => onSelect?.(tab.id)}
       >
         {content}
@@ -125,6 +138,13 @@ export default function Tabs({
   if (tablist) {
     return (
       <div ref={barRef} role="tablist" aria-label={label} className={barClass} onKeyDown={handleKeyDown}>
+        {items}
+      </div>
+    );
+  }
+  if (pressed) {
+    return (
+      <div role="group" aria-label={label} className={barClass}>
         {items}
       </div>
     );

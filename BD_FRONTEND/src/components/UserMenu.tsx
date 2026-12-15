@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The user menu in the header: who is signed in, My profile and Sign out.
+ * The user menu in the top strip: who is signed in (avatar with initials, name), My profile and Sign out.
  *
  * Needed so the header stays short (Phase 4): the email and role sit on one button that opens a
  * small menu instead of a separate Sign out button. It shows what `/auth/me` returned and decides
@@ -16,7 +16,14 @@ import { buildNavModel } from "@/lib/nav-menu";
 import LogoutButton from "./LogoutButton";
 import NavDropdown from "./NavDropdown";
 
-/** Renders the account button and its menu. */
+/** Up to two capital letters from the part of the email before the "@" ("ada.lovelace" gives "AL"). */
+function initialsOf(email: string): string {
+  const parts = email.split("@")[0].split(/[._\-\s]+/).filter(Boolean);
+  const letters = parts.length > 1 ? parts[0][0] + parts[1][0] : (parts[0] ?? "?").slice(0, 2);
+  return letters.toUpperCase();
+}
+
+/** Renders the account button (avatar, name, chevron) and its menu. */
 export default function UserMenu({ user }: Readonly<{ user: UserResponse }>) {
   const pathname = usePathname() ?? "";
   const model = buildNavModel(user.role);
@@ -25,7 +32,14 @@ export default function UserMenu({ user }: Readonly<{ user: UserResponse }>) {
   return (
     <NavDropdown
       label="Account"
-      buttonContent={`${user.email} (${user.role})`}
+      buttonContent={
+        <>
+          <span className="user-avatar" aria-hidden="true">
+            {initialsOf(user.email)}
+          </span>
+          <span className="user-name">{user.email}</span> <span className="user-role">({user.role})</span>
+        </>
+      }
       items={model.userMenu}
       activePath={activePath}
       active={model.userMenu.some((item) => item.path === activePath)}

@@ -103,11 +103,16 @@ const OPTIONS = {
   truncated: [],
 };
 
-/** The seven checkbox sections start folded: opens them, then (optionally) the named section. */
+/** The categories that have an option list live in the cascading "Filter by" menu (T-220). */
+/**
+ * Opens the named filter in the cascading menu (T-227: every filter is a row of it, including Job
+ * title, Company name and Annual revenue); the second flyout then shows its control. Only one
+ * second flyout is open at a time.
+ */
 async function openFilters(section?: RegExp) {
   const toggle = screen.getByRole("button", { name: "Filter by" });
   if (toggle.getAttribute("aria-expanded") !== "true") await userEvent.click(toggle);
-  if (section) await userEvent.click(await screen.findByRole("button", { name: section }));
+  if (section) await userEvent.click(await screen.findByRole("menuitem", { name: section }));
 }
 
 beforeEach(() => {
@@ -226,41 +231,34 @@ describe("SearchScreen", () => {
     render(<SearchScreen />);
     await screen.findByRole("link", { name: "First1 Last" });
     const pager = screen.getByRole("navigation", { name: "Pagination" });
-    expect(within(pager).getByRole("spinbutton", { name: "Page" })).toHaveValue(1);
-    expect(within(pager).getByText("of 2")).toBeInTheDocument();
-    expect(within(pager).getByText(/1–100 of 120/)).toBeInTheDocument();
+    // Numbered footer: "Showing 1–100 of 120 leads", page 1 of 2 is the current numbered button.
+    expect(within(pager).getByText(/Showing 1–100 of 120 leads/)).toBeInTheDocument();
+    expect(within(pager).getByRole("button", { name: "Page 1" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("button", { name: "Previous" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "First" })).toBeDisabled();
     await userEvent.click(screen.getByRole("button", { name: "Next" }));
     await waitFor(() =>
       expect(searchMock).toHaveBeenLastCalledWith({ body: expect.objectContaining({ offset: 100 }) }),
     );
     expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Last" })).toBeDisabled();
     await userEvent.click(await screen.findByRole("button", { name: "Previous" }));
     await waitFor(() =>
       expect(searchMock).toHaveBeenLastCalledWith({ body: expect.objectContaining({ offset: 0 }) }),
     );
   });
 
-  it("Last jumps to the final page, First returns, and the page box goes to a typed page", async () => {
+  it("the numbered buttons jump to the last page and back to page 1", async () => {
     searchMock.mockResolvedValue(answer([row("1")], 250));
     render(<SearchScreen />);
     await screen.findByRole("link", { name: "First1 Last" });
 
-    await userEvent.click(screen.getByRole("button", { name: "Last" }));
+    // 250 leads at 100 per page is 3 pages: 1, 2 and the last page, 3.
+    await userEvent.click(screen.getByRole("button", { name: "Page 3" }));
     await waitFor(() =>
       expect(searchMock).toHaveBeenLastCalledWith({ body: expect.objectContaining({ offset: 200 }) }),
     );
-    await userEvent.click(await screen.findByRole("button", { name: "First" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Page 1" }));
     await waitFor(() =>
       expect(searchMock).toHaveBeenLastCalledWith({ body: expect.objectContaining({ offset: 0 }) }),
-    );
-    const box = screen.getByRole("spinbutton", { name: "Page" });
-    await userEvent.clear(box);
-    await userEvent.type(box, "2{Enter}");
-    await waitFor(() =>
-      expect(searchMock).toHaveBeenLastCalledWith({ body: expect.objectContaining({ offset: 100 }) }),
     );
   });
 
@@ -681,23 +679,28 @@ describe("SearchScreen", () => {
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ flags_exclude: [] }));
   });
 
-  it("several filter sections combine in one search; a section Clear unticks only that section", async () => {
+  it("several filter categories combine in one search; a category Clear unticks only that category", async () => {
     searchMock.mockResolvedValue(answer([row("1")]));
     render(<SearchScreen />);
     await screen.findByRole("link", { name: "First1 Last" });
     await openFilters(/^Industry/);
-    await userEvent.click(screen.getByRole("button", { name: /^Company size/ }));
     await userEvent.click(await screen.findByRole("checkbox", { name: "Pharma" }));
     await userEvent.click(screen.getByRole("checkbox", { name: "Banking" }));
-    await userEvent.click(screen.getByRole("checkbox", { name: /^SMB/ }));
     expect(screen.getByText("2 selected")).toBeInTheDocument();
+    // Opening another category replaces the second flyout; the ticks stay in the draft.
+    await userEvent.click(screen.getByRole("menuitem", { name: /^Company size/ }));
+    await userEvent.click(await screen.findByRole("checkbox", { name: /^SMB/ }));
 
+    await userEvent.click(screen.getByRole("menuitem", { name: /^Industry/ }));
+    expect(await screen.findByRole("checkbox", { name: "Pharma" })).toBeChecked();
     // Clear on Industry leaves the Company size tick alone.
     await userEvent.click(screen.getByRole("button", { name: "Clear Industry selection" }));
     expect(screen.getByRole("checkbox", { name: "Pharma" })).not.toBeChecked();
-    expect(screen.getByRole("checkbox", { name: /^SMB/ })).toBeChecked();
+    await userEvent.click(screen.getByRole("menuitem", { name: /^Company size/ }));
+    expect(await screen.findByRole("checkbox", { name: /^SMB/ })).toBeChecked();
 
-    await userEvent.click(screen.getByRole("checkbox", { name: "Pharma" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: /^Industry/ }));
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Pharma" }));
     await userEvent.click(screen.getByRole("button", { name: "Apply filters" }));
     await waitFor(() =>
       expect(searchMock).toHaveBeenLastCalledWith({
@@ -709,17 +712,18 @@ describe("SearchScreen", () => {
     expect(await screen.findByRole("button", { name: "Remove filter Industry: Pharma" })).toBeInTheDocument();
   });
 
-  it("ten sections fold behind the Filters heading; Salesforce, the toggles and Apply stay visible", async () => {
+  it("Filter by opens a cascade: every filter is a row, categories with options show checkboxes", async () => {
     searchMock.mockResolvedValue(answer([row("1")]));
     render(<SearchScreen />);
     await screen.findByRole("link", { name: "First1 Last" });
     const toggle = screen.getByRole("button", { name: "Filter by" });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
-    const folded = [/^Industry/, /^Company size/, /^Job title/, /^Company name/, /^Annual revenue/];
-    for (const name of folded) expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
-    // These are not part of the fold and are shown whether it is open or not.
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    // Nothing collapsible is left under Filter by (T-227): the three free-text/range filters are menu rows.
+    for (const name of [/^Job title/, /^Company name/, /^Annual revenue/]) {
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+    }
     expect(screen.getByLabelText("Uses Salesforce")).toBeInTheDocument();
-    // Taken off the screen (T-207); their filter logic is untouched.
     for (const label of ["Eligible only", "Show opted-out"]) {
       expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
     }
@@ -727,18 +731,27 @@ describe("SearchScreen", () => {
 
     await userEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
-    for (const name of folded) {
-      expect(await screen.findByRole("button", { name })).toHaveAttribute("aria-expanded", "false");
-    }
-    // Sections are listed folded: no option or input is shown until its own heading is clicked.
+    const menu = screen.getByRole("menu", { name: "Filter by" });
+    // Categories with options (the test data has industries and a size band), then the three that
+    // open a text box or a range.
+    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+      "Industry",
+      "Company size",
+      "Job title",
+      "Company name",
+      "Annual revenue",
+    ]);
     expect(screen.queryByRole("checkbox", { name: "Pharma" })).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("Minimum revenue")).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: /^Industry/ }));
-    expect(screen.getByRole("checkbox", { name: "Pharma" })).toBeInTheDocument();
 
-    await userEvent.click(toggle);
-    expect(screen.queryByRole("button", { name: /^Industry/ })).not.toBeInTheDocument();
-    expect(screen.getByLabelText("Uses Salesforce")).toBeInTheDocument();
+    await userEvent.click(within(menu).getByRole("menuitem", { name: "Industry" }));
+    expect(await screen.findByRole("checkbox", { name: "Pharma" })).toBeInTheDocument();
+    // Escape inside the second list closes it and keeps the first open.
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("checkbox", { name: "Pharma" })).not.toBeInTheDocument());
+    expect(screen.getByRole("menu", { name: "Filter by" })).toBeInTheDocument();
+    // A click outside closes the menu.
+    await userEvent.click(document.body);
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
   });
 
   it("job title terms and annual revenue are kept while folded and sent together on Apply", async () => {
@@ -748,7 +761,7 @@ describe("SearchScreen", () => {
     await openFilters(/^Job title/);
     await userEvent.type(screen.getByRole("textbox", { name: /^Job title/ }), "CFO{Enter}");
     expect(screen.getByRole("button", { name: "Remove job title CFO" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: /^Annual revenue/ }));
+    await openFilters(/^Annual revenue/);
     await userEvent.type(screen.getByLabelText("Minimum revenue"), "5");
     await userEvent.type(screen.getByLabelText("Maximum revenue"), "50");
 
@@ -769,7 +782,6 @@ describe("SearchScreen", () => {
     render(<SearchScreen />);
     await screen.findByRole("link", { name: "First1 Last" });
     await openFilters(/^Job title/);
-    await openFilters(/^Company name/);
 
     expect(screen.queryByRole("button", { name: "Add job title" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add company name" })).not.toBeInTheDocument();
@@ -780,6 +792,7 @@ describe("SearchScreen", () => {
     expect(title).toHaveValue("");
     expect(title).toHaveFocus();
 
+    await openFilters(/^Company name/);
     await userEvent.type(screen.getByRole("textbox", { name: /^Company name/ }), "Infosys{Enter}");
     expect(screen.getByRole("button", { name: "Remove company name Infosys" })).toBeInTheDocument();
   });
@@ -816,11 +829,10 @@ describe("SearchScreen", () => {
     render(<SearchScreen />);
     await screen.findByRole("link", { name: "First1 Last" });
     await openFilters(/^Job title/);
-    await openFilters(/^Company name/);
-
     expect(screen.getByPlaceholderText("e.g. Sales Manager")).toBe(
       screen.getByRole("textbox", { name: /^Job title/ }),
     );
+    await openFilters(/^Company name/);
     expect(screen.getByPlaceholderText("e.g. Infosys")).toBe(
       screen.getByRole("textbox", { name: /^Company name/ }),
     );
@@ -861,12 +873,12 @@ describe("SearchScreen", () => {
     );
   });
 
-  it("the Per page dropdown changes the page size and goes back to page 1", async () => {
+  it("the Rows per page dropdown changes the page size and goes back to page 1", async () => {
     searchMock.mockResolvedValue(answer([row("1")]));
     render(<SearchScreen />);
     await screen.findByRole("link", { name: "First1 Last" });
 
-    await userEvent.selectOptions(screen.getByLabelText("Per page"), "25");
+    await userEvent.selectOptions(screen.getByLabelText("Rows per page"), "25");
 
     await waitFor(() =>
       expect(searchMock).toHaveBeenLastCalledWith({
@@ -994,5 +1006,55 @@ describe("SearchScreen", () => {
 
       expect(screen.queryByRole("button", { name: "What do the row colours mean?" })).not.toBeInTheDocument();
     });
+  });
+
+  it("every row has an eye icon link to the lead page, and the footer has numbered pages", async () => {
+    searchMock.mockResolvedValue(answer([row("1")], 120));
+    render(<SearchScreen />);
+    await screen.findByRole("link", { name: "First1 Last" });
+
+    const eye = screen.getByRole("link", { name: "View lead First1 Last" });
+    expect(eye).toHaveAttribute("href", screen.getByRole("link", { name: "First1 Last" }).getAttribute("href"));
+    expect(screen.getByRole("columnheader", { name: "Action" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Page 2" })).toBeInTheDocument();
+  });
+
+  it("the sentence box has no Search button and no visible hint", async () => {
+    searchMock.mockResolvedValue(answer([row("1")]));
+    render(<SearchScreen />);
+    await screen.findByRole("link", { name: "First1 Last" });
+
+    expect(screen.getByPlaceholderText("CFOs at pharma companies in Karnataka")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Search" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/press Search or Enter/i)).not.toBeInTheDocument();
+    // The sentence box is no longer inside the Filters panel.
+    const filters = screen.getByRole("region", { name: "Filters" });
+    expect(within(filters).queryByPlaceholderText("CFOs at pharma companies in Karnataka")).not.toBeInTheDocument();
+  });
+
+  it("Apply filters and Clear all are the two footer buttons of the filter card", async () => {
+    searchMock.mockResolvedValue(answer([row("1")]));
+    render(<SearchScreen />);
+    await screen.findByRole("link", { name: "First1 Last" });
+
+    expect(screen.getByRole("button", { name: "Apply filters" })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Clear all" }).length).toBeGreaterThan(0);
+  });
+
+  it("the left column is one outer card with four panels in order: uploaded file, sentence, filters, saved segments", async () => {
+    searchMock.mockResolvedValue(answer([row("1")]));
+    render(<SearchScreen />);
+    await screen.findByRole("link", { name: "First1 Last" });
+    const sidebar = screen.getByRole("complementary", { name: "Search and filters" });
+    const names = within(sidebar)
+      .getAllByRole("region")
+      .map((region) => region.getAttribute("aria-label"))
+      .filter((name) => ["Uploaded file filter", "Search by sentence", "Filters", "Saved segments"].includes(name ?? ""));
+    expect(names).toEqual(["Uploaded file filter", "Search by sentence", "Filters", "Saved segments"]);
+    expect(
+      within(screen.getByRole("region", { name: "Search by sentence" })).getByPlaceholderText(
+        "CFOs at pharma companies in Karnataka",
+      ),
+    ).toBeInTheDocument();
   });
 });

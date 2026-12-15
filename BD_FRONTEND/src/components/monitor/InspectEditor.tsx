@@ -321,7 +321,7 @@ export default function InspectEditor({
         <>
           <Tabs
             variant="tablist"
-            label="Email steps"
+            label="Email steps" look="filter"
             activeId={activeStep === null ? null : String(activeStep)}
             tabs={view.steps.map((step) => {
               const badge = stepBadge(

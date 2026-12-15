@@ -7,6 +7,7 @@
  * change. It only switches between the two panels with a compact segmented toggle; every call and
  * every rule lives in the panels and on the server, which allows or refuses each request.
  */
+import Tabs from "@/components/ui/Tabs";
 import { useState } from "react";
 
 import IndustryMappingsPanel from "@/components/admin/IndustryMappingsPanel";
@@ -20,24 +21,16 @@ export default function MappingsScreen() {
 
   return (
     <section>
-      <div className="segmented" role="group" aria-label="Mapping type">
-        <button
-          className="segmented-item"
-          type="button"
-          aria-pressed={tab === "industries"}
-          onClick={() => setTab("industries")}
-        >
-          Industries
-        </button>
-        <button
-          className="segmented-item"
-          type="button"
-          aria-pressed={tab === "states"}
-          onClick={() => setTab("states")}
-        >
-          States
-        </button>
-      </div>
+      <Tabs
+        variant="pressed"
+        label="Mapping type"
+        activeId={tab}
+        tabs={[
+          { id: "industries", label: "Industries" },
+          { id: "states", label: "States" },
+        ]}
+        onSelect={(id) => setTab(id as Tab)}
+      />
       {tab === "industries" ? <IndustryMappingsPanel /> : <StateMappingsPanel />}
     </section>
   );

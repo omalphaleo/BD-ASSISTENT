@@ -150,7 +150,7 @@ export default function KnowledgeScreen() {
       <div className={styles.toolbar}>
         <Tabs
           variant="tablist"
-          label="Item status"
+          label="Item status" look="filter"
           flush
           activeId={tab}
           tabs={STATUS_TABS.map((option) => ({ id: option.value, label: option.label }))}

@@ -9,12 +9,13 @@
  * admin can see what changed. The server enforces who may save or restore.
  */
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import EditableField from "@/components/content/EditableField";
 import FieldAiAssist from "@/components/content/FieldAiAssist";
 import Notice, { type NoticeMessage } from "@/components/content/Notice";
 import RestoreDefaultButton from "@/components/content/RestoreDefaultButton";
+import SettingsTabs from "@/components/content/SettingsTabs";
 import VersionHistory from "@/components/content/VersionHistory";
 import { useCurrentUser } from "@/lib/auth-context";
 import {
@@ -76,6 +77,22 @@ function VoiceBody({
   const [bannedText, setBannedText] = useState(formatBannedWords(voice.banned_words));
   const [notice, setNotice] = useState<NoticeMessage | null>(null);
   const [busy, setBusy] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // T-245: the boxes show all their text. `field-sizing: content` (CSS) does it where supported;
+  // elsewhere set each box's height from its scrollHeight on mount, on a change and on resize.
+  useEffect(() => {
+    if (typeof CSS !== "undefined" && CSS.supports("field-sizing", "content")) return;
+    function fit() {
+      formRef.current?.querySelectorAll("textarea").forEach((box) => {
+        box.style.height = "auto";
+        box.style.height = `${box.scrollHeight}px`;
+      });
+    }
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [draft, bannedText]);
 
   const current: VoiceDraft = { ...draft, banned_words: parseBannedWords(bannedText) };
   const changes = changedFields(toDraft(saved), current);
@@ -197,6 +214,7 @@ function VoiceBody({
 
   return (
     <form
+      ref={formRef}
       className="card settings-form"
       onSubmit={(event: FormEvent) => event.preventDefault()}
       aria-label="Edit voice"
@@ -265,6 +283,7 @@ export default function VoiceScreen() {
         the segment profiles below; the email layouts are on the{" "}
         <Link href="/content/structures">Email structures tab</Link>.
       </p>
+      <SettingsTabs active="voice" />
       {loading && <p aria-live="polite">Loading…</p>}
       {error && (
         <p className="notice notice-error" role="alert">

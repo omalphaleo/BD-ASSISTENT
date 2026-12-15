@@ -58,12 +58,15 @@ export default function EditableField({
   return (
     <div className={`field editable-field ${className}`}>
       <div className="field-label-row editable-field-head">
-        <label htmlFor={inputId}>
-          {label}
-          {badge}
-        </label>
-        <span className="editable-field-actions">
+        {/* T-228: AI assist sits right beside the label; Edit and Save stay at the right end. */}
+        <span className="editable-field-title">
+          <label htmlFor={inputId}>
+            {label}
+            {badge}
+          </label>
           {beforeEdit}
+        </span>
+        <span className="editable-field-actions">
           <button
             type="button"
             className="button button-secondary button-small"

@@ -9,7 +9,7 @@
  * limit under the 3-email sequence) are shown as warnings that need an explicit "Save anyway".
  * The ranges and the rules live on the server; this form only collects values and shows answers.
  */
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 
 import {
   getLimitsSendingLimitsGet,
@@ -70,6 +70,31 @@ export default function LimitsForm() {
     );
   }
   return <LimitsEditor key={view.generation} initial={view.data} onReload={view.reload} />;
+}
+
+/** The unit shown at the right end of a limit input (display only; "1 day" vs "3 days"). */
+function unitFor(field: (typeof INT_LIMIT_FIELDS)[number], value: string): string {
+  if (field === "mailbox_daily_cap" || field === "mailbox_hourly_cap" || field === "person_contact_limit") {
+    return "emails";
+  }
+  if (field === "company_daily_cap") return "contacts";
+  return value.trim() === "1" ? "day" : "days";
+}
+
+/** One numbered card: "01. Name" as its heading, the fields in two columns inside. */
+function LimitsSection({
+  number,
+  title,
+  children,
+}: Readonly<{ number: string; title: string; children: ReactNode }>) {
+  return (
+    <section className="admin-form admin-section" aria-label={title}>
+      <h2 className="admin-section-title">
+        {number}. {title}
+      </h2>
+      <div className="admin-form-grid">{children}</div>
+    </section>
+  );
 }
 
 /** The form with its conflict, version and error handling. */
@@ -164,8 +189,50 @@ function LimitsEditor({
     void save(false);
   }
 
+  /** One whole-number limit field with its unit, error and hint (same markup and ids as before). */
+  function renderLimit(field: (typeof INT_LIMIT_FIELDS)[number]) {
+    const error = rules.errors[RULE_FIELD_OF[field]];
+    const value = draft[field] ?? "";
+    return (
+      <div className="field-with-hint" key={field}>
+        <label className="field">
+          <span>{LIMIT_FIELD_LABELS[field]}</span>
+          {/* The unit is a display suffix only (aria-hidden); the input is unchanged. */}
+          <span className="input-with-unit">
+            <input
+              type="text"
+              inputMode="numeric"
+              className={error ? "input-invalid" : undefined}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? `${field}-error ${field}-hint` : `${field}-hint`}
+              value={value}
+              onChange={(event) => setField(field, event.target.value)}
+            />
+            <span className="input-unit" aria-hidden="true">
+              {unitFor(field, value)}
+            </span>
+          </span>
+        </label>
+        <RuleError id={`${field}-error`} message={error} />
+        <p className="field-hint" id={`${field}-hint`}>
+          {LIMIT_FIELD_HINTS[field]}
+        </p>
+        {field === "mailbox_hourly_cap" && (
+          <>
+            {rules.hourlyHint && (
+              <p className="field-hint" aria-live="polite">
+                {rules.hourlyHint}
+              </p>
+            )}
+            <RuleWarning id="mailbox_hourly_cap-warning" message={rules.hourlyWarning} />
+          </>
+        )}
+      </div>
+    );
+  }
+
   return (
-    <form className="settings-form" onSubmit={onSubmit} aria-label="Sending limits">
+    <form className="settings-form admin-sections" onSubmit={onSubmit} aria-label="Sending limits">
       {notice && (
         <div
           className={`notice notice-${notice.kind}`}
@@ -189,42 +256,21 @@ function LimitsEditor({
         </p>
       )}
 
-      {INT_LIMIT_FIELDS.map((field) => {
-        const error = rules.errors[RULE_FIELD_OF[field]];
-        return (
-          <div className="field-with-hint" key={field}>
-            <label className="field">
-              <span>{LIMIT_FIELD_LABELS[field]}</span>
-              <input
-                type="text"
-                inputMode="numeric"
-                className={error ? "input-invalid" : undefined}
-                aria-invalid={error ? true : undefined}
-                aria-describedby={error ? `${field}-error ${field}-hint` : `${field}-hint`}
-                value={draft[field] ?? ""}
-                onChange={(event) => setField(field, event.target.value)}
-              />
-            </label>
-            <RuleError id={`${field}-error`} message={error} />
-            <p className="field-hint" id={`${field}-hint`}>
-              {LIMIT_FIELD_HINTS[field]}
-            </p>
-            {field === "mailbox_hourly_cap" && (
-              <>
-                {rules.hourlyHint && (
-                  <p className="field-hint" aria-live="polite">
-                    {rules.hourlyHint}
-                  </p>
-                )}
-                <RuleWarning id="mailbox_hourly_cap-warning" message={rules.hourlyWarning} />
-              </>
-            )}
-          </div>
-        );
-      })}
+      {/* T-247: three numbered cards; the fields, ids, hints and validation are the same as before. */}
+      <LimitsSection number="01" title="Sending Limits">
+        {renderLimit("mailbox_daily_cap")}
+        {renderLimit("mailbox_hourly_cap")}
+      </LimitsSection>
+      <LimitsSection number="02" title="Contact Frequency">
+        {renderLimit("person_contact_limit")}
+        {renderLimit("min_gap_business_days")}
+        {renderLimit("company_daily_cap")}
+        {renderLimit("cooling_off_days")}
+      </LimitsSection>
+      <LimitsSection number="03" title="Sending Schedule">
       <div className="field-with-hint">
         <label className="field">
-          <span>Daily sending start time (HH:MM)</span>
+          <span>Start Time</span>
           <input
             type="text"
             className={rules.errors.windowStart ? "input-invalid" : undefined}
@@ -241,7 +287,7 @@ function LimitsEditor({
       </div>
       <div className="field-with-hint">
         <label className="field">
-          <span>Daily sending end time (HH:MM)</span>
+          <span>End Time</span>
           <input
             type="text"
             className={rules.errors.windowEnd ? "input-invalid" : undefined}
@@ -258,10 +304,10 @@ function LimitsEditor({
       </div>
       <div className="field-with-hint">
         <label className="field">
-          <span>Email sequence follow-up schedule (days)</span>
+          <span>Follow-up Intervals (Days)</span>
           <input
             type="text"
-            placeholder="0,3,7"
+            placeholder="0, 3, 7"
             className={rules.errors.gaps ? "input-invalid" : undefined}
             aria-invalid={rules.errors.gaps ? true : undefined}
             aria-describedby="sequence-gaps-hint"
@@ -275,9 +321,10 @@ function LimitsEditor({
           previous step. Reps can ask for a different schedule per campaign; you approve it.
         </p>
       </div>
-      <p className="field-hint">
+      <p className="field-hint admin-form-span">
         Leads who opted out are never emailed, whatever is set on this page.
       </p>
+      </LimitsSection>
 
       {warnings.length > 0 && (
         <div className="notice notice-warning" role="alert">

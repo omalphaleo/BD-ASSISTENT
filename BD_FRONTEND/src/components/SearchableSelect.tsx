@@ -9,6 +9,8 @@
  */
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
+import { appZoom } from "@/lib/app-zoom";
+
 /** One choice; `group` puts it under a heading in the list. */
 export type SelectOption = Readonly<{ value: string; label: string; group?: string }>;
 
@@ -52,9 +54,14 @@ export default function SearchableSelect({ ariaLabel, value, options, onChange }
     const rect = buttonRef.current?.getBoundingClientRect();
     if (rect) {
       // Open upwards when there is no room below the button.
-      const below = window.innerHeight - rect.bottom;
-      const top = below < PANEL_MAX_HEIGHT_PX + 56 ? Math.max(8, rect.top - PANEL_MAX_HEIGHT_PX - 56) : rect.bottom + 4;
-      setPosition({ top, left: rect.left, width: rect.width });
+      // Rectangles and the window are in unzoomed pixels; the fixed panel is placed in page pixels (T-230).
+      const zoom = appZoom();
+      const below = (window.innerHeight - rect.bottom) / zoom;
+      const top =
+        below < PANEL_MAX_HEIGHT_PX + 56
+          ? Math.max(8, rect.top / zoom - PANEL_MAX_HEIGHT_PX - 56)
+          : rect.bottom / zoom + 4;
+      setPosition({ top, left: rect.left / zoom, width: rect.width / zoom });
     }
     setOpen(true);
   }
