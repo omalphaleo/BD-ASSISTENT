@@ -1967,3 +1967,12 @@ Files edited while resolving the merge; no file was added, moved or deleted by t
 | `BD_FRONTEND/tests/unit/NavMenus.test.tsx` | Sidebar behaviour: Leads tile link plus "Leads menu" toggle, groups open while a child page is current, collapse on leaving. |
 | `BD_FRONTEND/tests/unit/OutboxScreens.test.tsx` | Mocks the sending-mode call; preview button instead of Open link; page calls told apart from the tab-count calls. |
 | `BD_FRONTEND/tests/unit/AdminLimits.test.tsx` | Daily and hourly limit lookups use the current labels. |
+
+## T-454 Emails tab links to the full-page editor (2026-12-15)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/campaigns/detail/CampaignEmailsTab.tsx` | Edit/View is a `ButtonLink` to `/campaigns/<id>/monitor?inspect=<message id>&from=campaign-emails`; the popup Dialog, its state and the reload counter are removed. |
+| `BD_FRONTEND/src/app/(app)/campaigns/[campaignId]/monitor/page.tsx` | Reads `inspect` and `from` search params and passes them on. |
+| `BD_FRONTEND/src/components/monitor/MonitorScreen.tsx` | New optional props `initialMessageId` (opens that email's editor on arrival) and `backToEmailsTab` ("Back to campaign" goes to `?tab=emails`). |
+| `BD_FRONTEND/tests/unit/CampaignEmailsTab.test.tsx` | New: checks the link hrefs and labels and that no dialog opens. |
