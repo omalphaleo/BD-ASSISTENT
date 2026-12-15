@@ -4,19 +4,18 @@
  * The Emails tab of one campaign: its emails per contact, each with Edit or View.
  *
  * Needed because emails belong to ONE campaign (T-236). It reads the campaign's existing job queue
- * endpoint (recipient, step, subject, status, and `editable`, which the server decides) and opens
- * the existing Monitor editor (`InspectEditor`, built on the Review email card) inside a Dialog for
- * the chosen email, so no editor code is copied and saving works as on the Monitor page: a save
- * flags the campaign for admin approval on the server. "Edit" shows when the server says the email
- * is editable, otherwise "View" opens the same editor read-only. Drafts that are not scheduled yet
- * are not in the queue; they are reviewed at "Review the drafts".
+ * endpoint (recipient, step, subject, status, and `editable`, which the server decides). Each row
+ * links (a real link, so it opens in a new tab too) to the full-page Monitor editor for that email
+ * (`/campaigns/<id>/monitor?inspect=<message id>&from=campaign-emails`), which shows the existing
+ * `InspectEditor`; saving works as on the Monitor page: a save flags the campaign for admin
+ * approval on the server. "Edit" shows when the server says the email is editable, otherwise
+ * "View". Drafts that are not scheduled yet are not in the queue; they are reviewed at "Review
+ * the drafts".
  */
 import { useEffect, useState } from "react";
 
-import InspectEditor from "@/components/monitor/InspectEditor";
-import Button from "@/components/ui/Button";
+import ButtonLink from "@/components/ui/ButtonLink";
 import DataTable, { type Column } from "@/components/ui/DataTable";
-import Dialog from "@/components/ui/Dialog";
 import EmptyState from "@/components/ui/EmptyState";
 import Skeleton from "@/components/ui/Skeleton";
 import { describeCampaignFailure } from "@/lib/campaigns/campaigns";
@@ -27,13 +26,11 @@ import {
 } from "@/lib/monitor/api";
 import { messageBadgeClass, messageStatusLabel, QUEUE_PAGE_SIZE } from "@/lib/monitor/monitor";
 
-/** Renders the campaign's emails table and the editor dialog. */
+/** Renders the campaign's emails table; each row links to the full-page editor. */
 export default function CampaignEmailsTab({ campaignId }: Readonly<{ campaignId: string }>) {
   const [page, setPage] = useState(1);
   const [queue, setQueue] = useState<QueueResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [openId, setOpenId] = useState<string | null>(null);
-  const [reloadCount, setReloadCount] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -58,7 +55,7 @@ export default function CampaignEmailsTab({ campaignId }: Readonly<{ campaignId:
     return () => {
       cancelled = true;
     };
-  }, [campaignId, page, reloadCount]);
+  }, [campaignId, page]);
 
   const columns: readonly Column<QueueRow>[] = [
     {
@@ -85,9 +82,12 @@ export default function CampaignEmailsTab({ campaignId }: Readonly<{ campaignId:
       key: "action",
       header: "Email",
       cell: (row) => (
-        <Button size="sm" aria-haspopup="dialog" onClick={() => setOpenId(row.message_id)}>
+        <ButtonLink
+          size="sm"
+          href={`/campaigns/${campaignId}/monitor?inspect=${encodeURIComponent(row.message_id)}&from=campaign-emails`}
+        >
           {row.editable ? "Edit" : "View"}
-        </Button>
+        </ButtonLink>
       ),
     },
   ];
@@ -125,24 +125,6 @@ export default function CampaignEmailsTab({ campaignId }: Readonly<{ campaignId:
           }
         />
       </div>
-      {openId && (
-        <Dialog title="Email" size="form" closeLabel="Close" onClose={() => setOpenId(null)}>
-          <InspectEditor
-            key={openId}
-            campaignId={campaignId}
-            messageId={openId}
-            onClose={() => setOpenId(null)}
-            onSaved={() => {
-              setOpenId(null);
-              setReloadCount((count) => count + 1);
-            }}
-            onRemoved={() => {
-              setOpenId(null);
-              setReloadCount((count) => count + 1);
-            }}
-          />
-        </Dialog>
-      )}
     </section>
   );
 }
