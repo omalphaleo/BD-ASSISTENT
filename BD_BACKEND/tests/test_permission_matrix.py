@@ -101,10 +101,12 @@ M1_TO_M3_REAL_ROUTES = {
     ("POST", "/auth/login"): "public",
     ("POST", "/auth/logout"): "public",
     ("GET", "/auth/me"): "view_own_profile",
+    ("POST", "/auth/change-password"): "view_own_profile",  # A7: also open to a pending reset
     ("GET", "/users/me"): "view_own_profile",
     ("GET", "/users"): "manage_users",
     ("POST", "/users"): "manage_users",
     ("PATCH", "/users/{user_id}"): "manage_users",
+    ("POST", "/users/{user_id}/resend-invite"): "manage_users",  # A7
     ("POST", "/users/{user_id}/deactivate"): "manage_users",
     ("POST", "/users/{user_id}/reactivate"): "manage_users",
     ("GET", "/users/view-access"): "manage_users",

@@ -20,7 +20,6 @@ from app.audit.services import AuditAction
 from app.config import get_settings
 from app.core import services, user_services
 from app.core.models import User, UserRole
-from app.core.passwords import verify_password
 from app.core.permissions import PERMISSION_DENIED_DETAIL
 from app.db import get_session
 from app.main import app as real_app
@@ -72,11 +71,12 @@ def test_non_admin_is_refused_on_every_admin_endpoint(
     caller = _make_user(db_session, role)
     target = _make_user(db_session, UserRole.REP, name="target")
     client = _client(db_session, app, caller)
-    new_user = {"email": "n@example.com", "role": "rep", "password": STRONG_PASSWORD}
+    new_user = {"name": "N", "email": "n@example.com", "role": "rep"}
 
     responses = [
         client.get("/users"),
         client.post("/users", json=new_user),
+        client.post(f"/users/{target.id}/resend-invite"),
         client.patch(f"/users/{target.id}", json={"role": "manager"}),
         client.post(f"/users/{target.id}/deactivate"),
         client.post(f"/users/{target.id}/reactivate"),
@@ -104,7 +104,8 @@ def test_every_role_can_read_own_profile(app: FastAPI, db_session: Session, role
     assert body["id"] == str(user.id)
     assert body["role"] == role.value
     assert body["is_active"] is True
-    assert "password" not in response.text
+    # "password_hash" (not "password"): the A7 field must_change_password legitimately contains it.
+    assert "password_hash" not in response.text
 
 
 def test_admin_lists_users_ordered_by_email(app: FastAPI, db_session: Session) -> None:
@@ -121,65 +122,8 @@ def test_admin_lists_users_ordered_by_email(app: FastAPI, db_session: Session) -
     assert {"a-rep@example.com", "z-rep@example.com"} <= set(emails)
 
 
-def test_create_user_hashes_password_normalizes_email_and_audits(
-    app: FastAPI, db_session: Session
-) -> None:
-    """Create: 201, lower-cased email, Argon2 hash that verifies, one user.created audit row."""
-    admin = _make_user(db_session, UserRole.ADMIN)
-
-    response = _client(db_session, app, admin).post(
-        "/users",
-        json={"email": " New.Rep@Example.com ", "role": "rep", "password": STRONG_PASSWORD},
-    )
-
-    assert response.status_code == 201
-    assert response.json()["email"] == "new.rep@example.com"
-    created = db_session.get(User, uuid.UUID(response.json()["id"]))
-    assert created.password_hash != STRONG_PASSWORD
-    assert verify_password(created.password_hash, STRONG_PASSWORD)
-    assert AuditAction.USER_CREATED.value in _audit_actions(db_session)
-    audit_row = db_session.execute(
-        select(AuditLog).where(AuditLog.action == AuditAction.USER_CREATED.value)
-    ).scalar_one()
-    assert STRONG_PASSWORD not in str(audit_row.summary)
-    assert audit_row.actor_user_id == admin.id
-
-
-def test_create_user_duplicate_email_is_409_in_any_case(app: FastAPI, db_session: Session) -> None:
-    """Creating an email that exists, even in different letter case, is a 409."""
-    admin = _make_user(db_session, UserRole.ADMIN)
-    _make_user(db_session, UserRole.REP, name="taken")
-
-    response = _client(db_session, app, admin).post(
-        "/users", json={"email": "TAKEN@example.com", "role": "rep", "password": STRONG_PASSWORD}
-    )
-
-    assert response.status_code == 409
-    assert response.json() == {"detail": "Email already registered"}
-
-
-@pytest.mark.parametrize(
-    "body",
-    [
-        {"email": "no-at-sign", "role": "rep", "password": STRONG_PASSWORD},
-        {"email": "a@example.com", "role": "rep", "password": "short"},
-        {"email": "a@example.com", "role": "superuser", "password": STRONG_PASSWORD},
-        {"email": "a@example.com", "role": "rep", "password": STRONG_PASSWORD, "extra": 1},
-    ],
-    ids=["no-at", "short-password", "bad-role", "extra-field"],
-)
-def test_create_user_invalid_body_is_422_without_echoing_values(
-    app: FastAPI, db_session: Session, body: dict[str, object]
-) -> None:
-    """Invalid input is a 422 whose body never contains the submitted password."""
-    admin = _make_user(db_session, UserRole.ADMIN)
-
-    response = _client(db_session, app, admin).post("/users", json=body)
-
-    assert response.status_code == 422
-    # FastAPI's default body would echo the rejected value under "input".
-    assert '"input"' not in response.text
-    assert STRONG_PASSWORD not in response.text
+# The create-user tests moved to tests/test_user_invites.py (A7: POST /users no longer takes a
+# password; the server generates and emails a temporary one).
 
 
 def test_change_role_updates_and_audits_before_and_after(app: FastAPI, db_session: Session) -> None:

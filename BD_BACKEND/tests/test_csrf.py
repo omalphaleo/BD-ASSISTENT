@@ -24,6 +24,7 @@ from app.core.models import User, UserRole
 from app.core.passwords import hash_password
 from app.db import get_session
 from app.main import app as real_app
+from app.outreach.models import Mailbox
 
 UNUSED_DATABASE_URL = "postgresql+psycopg://user:pw@localhost:5432/unused"
 # The origin the real app's CORS middleware was built with (read once, at import time).
@@ -34,7 +35,8 @@ PASSWORD = "correct-horse-battery"
 # One slow Argon2 hash shared by the tests that log in.
 PASSWORD_HASH = hash_password(PASSWORD)
 CSRF_FAILED_BODY = {"detail": CSRF_FAILED_DETAIL}
-NEW_USER = {"email": "new@example.com", "role": "rep", "password": "initial-password-123"}
+# A7: the create body has no password (the server generates and emails a temporary one).
+NEW_USER = {"name": "New User", "email": "new@example.com", "role": "rep"}
 
 
 @pytest.fixture
@@ -74,8 +76,14 @@ def _signed_in(session: Session, app: FastAPI, user: User) -> tuple[TestClient, 
 
 @pytest.fixture
 def admin_client(app: FastAPI, db_session: Session) -> tuple[TestClient, str]:
-    """A client signed in as an admin (so a passing CSRF check reaches the real handler)."""
-    return _signed_in(db_session, app, _make_user(db_session, UserRole.ADMIN, "admin"))
+    """A client signed in as an admin (so a passing CSRF check reaches the real handler).
+
+    The admin owns a mailbox because creating a user sends the invite from it (A7, D6).
+    """
+    admin = _make_user(db_session, UserRole.ADMIN, "admin")
+    db_session.add(Mailbox(address="admin-mailbox@example.com", owner_id=admin.id))
+    db_session.flush()
+    return _signed_in(db_session, app, admin)
 
 
 def test_token_is_sha256_of_prefixed_session_token() -> None:
@@ -289,7 +297,13 @@ def test_login_and_me_return_the_same_session_bound_token(
     expected = csrf_token_for_session_token(cookie_token)
     assert login_response.json()["csrf_token"] == expected
     assert me_response.json()["csrf_token"] == expected
-    assert set(me_response.json()) == {"id", "email", "role", "csrf_token"}
+    assert set(me_response.json()) == {
+        "id",
+        "email",
+        "role",
+        "must_change_password",  # A7
+        "csrf_token",
+    }
 
 
 def test_two_sessions_get_different_tokens(app: FastAPI, db_session: Session) -> None:

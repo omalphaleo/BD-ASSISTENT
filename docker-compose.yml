@@ -32,6 +32,9 @@ services:
       # Optional Groq key: compose substitutes it from the root .env; empty means
       # "AI unavailable" (development then drafts with the keyless sample engine).
       GROQ_API_KEY: ${GROQ_API_KEY:-}
+      # Staff-invite sender address used when the inviting admin has no linked mailbox (A7);
+      # substituted from the root .env, empty means "no fallback sender".
+      SYSTEM_SENDER_EMAIL: ${SYSTEM_SENDER_EMAIL:-}
       UPLOAD_DIR: /srv/uploads # import files (M2-A1); the same volume is mounted in the worker
     volumes:
       - uploads:/srv/uploads # persistent import files, shared with the worker

@@ -138,3 +138,34 @@ def test_development_allows_insecure_cookie_and_http_origin(base_env: pytest.Mon
     base_env.setenv("SESSION_COOKIE_SECURE", "false")
     base_env.setenv("FRONTEND_ORIGIN", "http://localhost:3000")
     assert Settings(_env_file=None).session_cookie_secure is False
+
+
+# --- Staff-invite fallback sender (A7, T-470) ---
+
+
+def test_system_sender_email_is_unset_by_default(base_env: pytest.MonkeyPatch) -> None:
+    """No SYSTEM_SENDER_EMAIL: the setting is None (no fallback sender)."""
+    base_env.delenv("SYSTEM_SENDER_EMAIL", raising=False)
+    assert Settings(_env_file=None).system_sender_email is None
+
+
+@pytest.mark.parametrize("raw", ["", "   "])
+def test_blank_system_sender_email_is_treated_as_unset(
+    base_env: pytest.MonkeyPatch, raw: str
+) -> None:
+    """A blank value (an empty .env or compose entry) reads as unset, not as an error."""
+    base_env.setenv("SYSTEM_SENDER_EMAIL", raw)
+    assert Settings(_env_file=None).system_sender_email is None
+
+
+def test_system_sender_email_is_read_and_trimmed(base_env: pytest.MonkeyPatch) -> None:
+    """A valid address is accepted and surrounding spaces are removed."""
+    base_env.setenv("SYSTEM_SENDER_EMAIL", " no-reply@example.com ")
+    assert Settings(_env_file=None).system_sender_email == "no-reply@example.com"
+
+
+def test_system_sender_email_without_at_sign_fails_fast(base_env: pytest.MonkeyPatch) -> None:
+    """A typo (no @) stops startup instead of failing at the first invite."""
+    base_env.setenv("SYSTEM_SENDER_EMAIL", "not-an-address")
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)

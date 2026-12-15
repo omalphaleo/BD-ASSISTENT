@@ -46,7 +46,10 @@ export default function MailboxesPanel() {
     );
   }
   const allUsers: UserDetailResponse[] = users.data;
-  const reps = allUsers.filter((user) => user.role === "rep" && user.is_active);
+  // Reps own mailboxes (D-013); admins may too, so they can send staff invites (T-470).
+  const reps = allUsers.filter(
+    (user) => (user.role === "rep" || user.role === "admin") && user.is_active,
+  );
   const ownerEmail = (id: string | null) =>
     id ? (allUsers.find((user) => user.id === id)?.email ?? "Unknown user") : "—";
 
@@ -131,7 +134,7 @@ export default function MailboxesPanel() {
     );
   }
 
-  /** Owner choices: active reps, plus the current owner if that user is not an active rep. */
+  /** Owner choices: active reps and admins, plus the current owner if not one of them. */
   function ownerOptions(currentId: string) {
     const extra =
       currentId !== NO_OWNER && !reps.some((rep) => rep.id === currentId)

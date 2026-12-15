@@ -33,6 +33,7 @@ from app.leads.search_api import router as search_router
 from app.leads.segments_api import router as segments_router
 from app.mail.outbox_api import router as outbox_router
 from app.mail.replies_api import router as replies_router
+from app.mail.user_invites_api import router as user_invites_router
 from app.notifications.notifications_api import router as notifications_router
 from app.notifications.reply_settings_api import router as reply_settings_router
 from app.outreach.control_api import router as campaign_control_router
@@ -103,6 +104,10 @@ app.include_router(notifications_router)
 # A: replies (list, detail, handled, relabel, simulate). B: reply settings (admin).
 app.include_router(replies_router)
 app.include_router(reply_settings_router)
+# A7 (T-467): the admin user list, create-and-invite and resend-invite routes share the /users
+# prefix with core.api but live in mail, because they need mailboxes and email (core may not
+# import them).
+app.include_router(user_invites_router)
 # Adds the 401/403 responses of permission-guarded routes to the OpenAPI schema; runs after
 # the routers are mounted because it reads each route's declared guard.
 install_permission_openapi(app)

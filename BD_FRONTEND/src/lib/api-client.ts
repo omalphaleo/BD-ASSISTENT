@@ -36,6 +36,9 @@ client.setConfig({
 
 const LOGIN_PATH = "/auth/login";
 const LOGIN_PAGE = "/login";
+const CHANGE_PASSWORD_PAGE = "/change-password";
+// The fixed 403 detail the backend sends while a first-login password change is pending (A7).
+const PASSWORD_CHANGE_REQUIRED_DETAIL = "PASSWORD_CHANGE_REQUIRED";
 
 // Browser only: the server-side session check (auth-server.ts) handles its own 401 and only
 // reads (GET /auth/me), so the shared server client must carry no browser behaviour.
@@ -54,13 +57,26 @@ if (typeof window !== "undefined") {
   // to the login page with a full page load, which also re-runs the server layout. The login call
   // itself is excluded: there a 401 means a wrong password, and the form must show its own
   // message instead of reloading.
-  client.interceptors.response.use((response, request) => {
+  client.interceptors.response.use(async (response, request) => {
     const isLoginCall = new URL(request.url).pathname.endsWith(LOGIN_PATH);
     if (response.status === 401 && !isLoginCall && window.location.pathname !== LOGIN_PAGE) {
       // A full load is intended (the server layout must re-check the session) and this code runs
       // outside React, where useRouter() is not available.
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.assign(LOGIN_PAGE);
+    }
+    // A user still on a temporary password gets 403 PASSWORD_CHANGE_REQUIRED from every call but
+    // change-password (A7); send them to that page instead of showing a vague error. The body is
+    // read from a clone so the caller still gets the response intact.
+    if (response.status === 403 && window.location.pathname !== CHANGE_PASSWORD_PAGE) {
+      const body: unknown = await response
+        .clone()
+        .json()
+        .catch(() => null);
+      if ((body as { detail?: unknown } | null)?.detail === PASSWORD_CHANGE_REQUIRED_DETAIL) {
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+        window.location.assign(CHANGE_PASSWORD_PAGE);
+      }
     }
     return response;
   });
@@ -76,6 +92,7 @@ export {
   addOptOutOptOutsPost,
   assignOwnerInBulkPeopleOwnerPost,
   assignOwnerPeoplePersonIdOwnerPost,
+  changePasswordAuthChangePasswordPost,
   createIndustryMappingReferenceMappingsIndustriesPost,
   clearFlagPeoplePersonIdFlagsFlagTypeDelete,
   createStateMappingReferenceMappingsStatesPost,
@@ -114,6 +131,7 @@ export {
 } from "./api/sdk.gen";
 export type {
   AssignableUserResponse,
+  ChangePasswordRequest,
   CompanyPeopleResponse,
   CompanyRecordResponse,
   ContactHistoryResponse,

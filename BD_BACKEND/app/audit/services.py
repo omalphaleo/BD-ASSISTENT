@@ -23,6 +23,9 @@ class AuditAction(StrEnum):
     USER_ROLE_CHANGED = "user.role_changed"
     USER_DISABLED = "user.disabled"
     USER_ENABLED = "user.enabled"
+    USER_PASSWORD_CHANGED = "user.password_changed"  # A7: own change or first-login reset
+    USER_UPDATED = "user.updated"  # A7: name change (role changes keep user.role_changed)
+    USER_INVITE_RESENT = "user.invite_resent"  # A7: new temporary password issued by an admin
     USER_VIEW_ACCESS_GRANTED = "user.view_access_granted"  # T-220
     USER_VIEW_ACCESS_REVOKED = "user.view_access_revoked"  # T-220
     ADMIN_SEEDED = "user.admin_seeded"

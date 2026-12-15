@@ -7,6 +7,9 @@ service must decide whether a signed-in user is allowed to perform an action.
 Every route should declare either that it is public or which capability it requires.
 The route tests read those declarations and compare them with the permission table,
 preventing a route from being left unprotected accidentally.
+
+It is also the one place that enforces the A7 forced first-login reset: a guard refuses a user
+who still holds a temporary password unless the route is one of the few that let them fix it.
 """
 
 import enum
@@ -15,7 +18,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, status
 from fastapi import routing as fastapi_routing
 from fastapi.dependencies.models import Dependant
 from fastapi.routing import APIRoute
@@ -27,6 +30,9 @@ from app.core.schemas import ErrorResponse
 # One fixed body for every denial, so a 403 never reveals the capability, the owner or any
 # lead data (decision A6-5).
 PERMISSION_DENIED_DETAIL = "Not permitted"
+# The 403 detail (a stable code, not prose) for a user who must replace a temporary password
+# before using anything else (A7). The frontend matches on it to redirect to /change-password.
+PASSWORD_CHANGE_REQUIRED_DETAIL = "PASSWORD_CHANGE_REQUIRED"
 
 ERROR_RESPONSE_SCHEMA_NAME = "ErrorResponse"
 _SCHEMA_REF = f"#/components/schemas/{ERROR_RESPONSE_SCHEMA_NAME}"
@@ -238,13 +244,19 @@ class PermissionGuard:
     dependency attached to an endpoint.
     """
 
-    def __init__(self, permission: Permission) -> None:
+    def __init__(
+        self, permission: Permission, *, allow_pending_password_change: bool = False
+    ) -> None:
         """Create a guard for one capability.
 
         Args:
             permission: The capability a caller must have to use the route.
+            allow_pending_password_change: True only for the few routes a user with a pending
+                first-login reset may still call (`/auth/me` and change-password; logout is
+                public). Every other guard refuses such a user (A7).
         """
         self.permission = permission
+        self.allow_pending_password_change = allow_pending_password_change
 
     def __call__(self, current_user: CurrentUser) -> User:
         """Return the user only when their role grants the capability.
@@ -257,10 +269,17 @@ class PermissionGuard:
 
         Raises:
             HTTPException: Raised with 401 by `get_current_user()` if there is no
-                valid signed-in session.
+                valid signed-in session, and with 403 and the detail
+                `PASSWORD_CHANGE_REQUIRED` if the user still holds a temporary password
+                and this route is not one of the exempt ones. Checked before the role so the
+                frontend always learns the one thing the user must do next.
             PermissionDeniedError: Raised with 403 if the user is signed in but
                 does not have this capability.
         """
+        # One central choke point (A7): every protected route goes through a guard, so a user
+        # with a pending reset cannot reach any data endpoint, however the frontend behaves.
+        if current_user.must_change_password and not self.allow_pending_password_change:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, PASSWORD_CHANGE_REQUIRED_DETAIL)
         if not has_permission(current_user, self.permission):
             raise PermissionDeniedError
         return current_user
@@ -282,7 +301,9 @@ class PublicRoute:
         """
 
 
-def require_permission(permission: Permission) -> PermissionGuard:
+def require_permission(
+    permission: Permission, *, allow_pending_password_change: bool = False
+) -> PermissionGuard:
     """Create a FastAPI dependency for a required capability.
 
     Route handlers normally use this through `Depends(...)`. For example,
@@ -291,11 +312,13 @@ def require_permission(permission: Permission) -> PermissionGuard:
 
     Args:
         permission: The capability that a caller must have.
+        allow_pending_password_change: Set only on `/auth/me` and change-password, so a user
+            who must replace a temporary password can still reach them (A7).
 
     Returns:
         A `PermissionGuard` configured for that capability.
     """
-    return PermissionGuard(permission)
+    return PermissionGuard(permission, allow_pending_password_change=allow_pending_password_change)
 
 
 # Shared public-route marker used by routes anyone may call.

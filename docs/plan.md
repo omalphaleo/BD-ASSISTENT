@@ -157,12 +157,13 @@ Design: individual accounts with the role stored on the user. Permission helpers
 | DB | PostgreSQL 17, pgvector, psycopg 3 | brief |
 | Jobs | Procrastinate 3.x (PG queue) | brief |
 | AI | Google Gemini via `google-genai`, provider-independent adapter, structured JSON output, model configurable per task | brief |
-| Mail | Microsoft Graph (app permissions `Mail.Send`, `Mail.ReadWrite`); MockSender locally | brief |
+| Mail | Microsoft Graph with **delegated** permissions (`Mail.Send`, `Mail.ReadWrite`, `offline_access`, `User.Read`), connected per user by self-service Microsoft OAuth 2.0 (T-470, replaces the app-only permissions of the brief and D-057; see 11.4 and 13); MockSender locally | brief, changed T-470 `[SUGGESTION]` until recorded in Q-A.md |
 | Excel | openpyxl | brief |
 | Tests / lint | Backend: pytest, httpx / FastAPI TestClient, ruff. Frontend: tsc, ESLint, Vitest, Playwright | pytest and ruff from brief; frontend tools `[SUGGESTION]` |
 | Config | env vars, `.env` (backend and frontend each), `DATABASE_URL` | brief |
 | Exact pins | **from `app.design`** | `[UNRESOLVED]` |
-| Auth against Graph | Likely MSAL client-credentials. Library not named in brief | `[SUGGESTION]` |
+| Auth against Graph | **Delegated Microsoft OAuth 2.0: Authorization Code with PKCE.** Reps and Admins each connect their own Outlook account from their Mailbox settings screen; the backend keeps the refresh token **encrypted at rest** and exchanges it for short-lived access tokens (scopes `Mail.Send`, `Mail.ReadWrite`, `offline_access`, `User.Read`). Replaces client-credentials (T-470). The OAuth library and the encryption library are not chosen: propose in M7, a new dependency needs approval | `[SUGGESTION]` |
+| Token encryption | Refresh tokens encrypted with a key held only in an environment variable or secret manager (`MAIL_TOKEN_ENCRYPTION_KEY`, name indicative), never in the database or git; key rotation procedure to be written in M7 | `[SUGGESTION]` |
 
 ### 5.3 System diagram
 
@@ -392,7 +393,7 @@ ai.services:        draft_sequence(), regenerate(), retrieve_knowledge(), run_va
 content.services:   approve_item(), retire_item(), resolve_profiles(), snapshot_config(), restore_default()
 outreach.services:  plan_messages(), claim_due_messages(), send_message(), defer(), schedule_retry(),
                     recover_stuck_messages(), enforce_limits()
-mail.senders:       Sender.send(), Sender.reply_in_thread(), MockSender, GraphSender
+mail.senders:       Sender.send(), Sender.reply_in_thread(), MockSender, GraphSender; InviteSender (A7, planned: mock now, Graph-backed in M7)
 mail.monitor:       poll_mailbox(), detect_unsubscribe(), detect_bounce(), match_thread(), store_inbound()
 notifications:      notify(), sla_sweep(), dashboard_stats()
 audit:              record()
@@ -512,7 +513,9 @@ Limits are global admin settings with no per-campaign override in the MVP. Savin
 ### 11.4 Senders
 - `Sender` interface: `send()`, `reply_in_thread()`.
 - `MockSender` (first): builds real final HTML and plain text, with footer and unsubscribe `mailto`, generates Message-ID and conversation ID, keeps follow-up threading, stores in Outbox, shows the email as recipients see it. **Transmits nothing.** `[AGREED]`
-- `GraphSender` (M7): app permissions `Mail.Send`, `Mail.ReadWrite`, restricted to an approved mail-enabled security group (Exchange Online RBAC for Applications, with application access policies as the fallback; configured on the Microsoft side, D-057), sends from the rep's own mailbox, replies in the original thread. `[AGREED]` Microsoft 365 code stays inside `mail/`.
+- `GraphSender` (M7): **delegated** Microsoft OAuth 2.0 (Authorization Code + PKCE, encrypted refresh tokens; scopes `Mail.Send`, `Mail.ReadWrite`, `offline_access`, `User.Read`). Each Rep or Admin connects their own Outlook account from their Mailbox settings screen, and mail is sent as that user from their own mailbox, replying in the original thread. Changed T-470: this replaces the app-only permissions and the security-group restriction of D-057 (to be recorded in `Q-A.md` as a new decision superseding D-057; until then `Q-A.md` still reads D-057). The group restriction is replaced by the Mailbox Approval Gate below. Microsoft 365 code stays inside `mail/`.
+- **Mailbox Approval Gate (M7, T-470):** a mailbox connected by a **Rep** through OAuth starts as `pending_approval`. A campaign cannot select, and the scheduler cannot send from, a mailbox that is not approved. Admins see pending connection requests in `/admin/mailboxes` and must **Approve**, **Reject** or later **Revoke** (a revoked mailbox stops sending at once and its stored token is deleted). A mailbox connected by an **Admin** is approved automatically. The gate is enforced on the server in campaign selection and again in the send path; hiding a button is not access control. Every connect, approve, reject, revoke and disconnect writes an audit event.
+- `InviteSender` (A7, approved T-454): in A7, before OAuth exists, staff invites are recorded in `system_emails` by the mock. The sender address is the creating admin's linked mailbox when one exists, otherwise the configured system sender address `SYSTEM_SENDER_EMAIL` (T-470, replaces decision D6 "no fallback"). In M7 it sends live through Graph from the admin's connected (approved) mailbox, falling back to the system sender address only if no live fallback is configured.
 - **Test clock:** an admin-only offset applied by `core.clock.now()`. All time-dependent code uses it. `[AGREED]` I suggest disabling it when real sending is active. `[SUGGESTION]`
 - **Selecting sender:** a setting, with real sending guarded by the compliance gate (M8).
 
@@ -560,7 +563,8 @@ flowchart TD
 - Central permission module. FastAPI route dependencies (for example `Depends(require_permission(...))`) call it. Services re-check object ownership so a background job or a different route cannot bypass rules. Next.js route guards are only a UX convenience; the API enforces access.
 - Tests: a role-by-endpoint matrix test that fails if a new API route is added without a declared permission. `[SUGGESTION]`
 - Session security: secure cookies, CSRF protection for cookie auth (anti-CSRF token header sent by the Next.js client, plus Origin checks), CORS limited to the frontend origin, lockout or throttling on login. `[SUGGESTION]`
-- Secrets only in environment/`.env` (git-ignored). Graph and Gemini credentials never stored in the DB in plain text. Mailbox configuration in the DB stores identifiers only. `[AGREED]`
+- Secrets only in environment/`.env` (git-ignored). Graph and Gemini credentials never stored in the DB in plain text. Mailbox configuration in the DB stores identifiers only. `[AGREED]` Exception introduced by T-470 (M7): the per-user Microsoft **refresh token** is stored in the database, but only **encrypted** with a key from the environment or secret manager; it is never logged, never returned by the API, and deleted on disconnect or revoke. Access tokens are short-lived and kept in memory only. `[SUGGESTION]`
+- Microsoft mailbox access (M7, T-470): delegated OAuth 2.0 (Authorization Code + PKCE) with a signed, single-use `state` bound to the signed-in session, an exact redirect URI, and scopes limited to `Mail.Send`, `Mail.ReadWrite`, `offline_access`, `User.Read`. A user can connect only their own mailbox. A Rep's connection needs Admin approval before use; an Admin's is auto-approved (see 11.4). `[SUGGESTION]`
 
 ---
 
@@ -668,8 +672,8 @@ See section 11. **Tests:** every limit with boundary cases, time zone and DST, f
 - **Tests:** HTML and text both rendered, footer and unsubscribe present, threading headers, nothing leaves the machine (network guard in tests).
 
 ### P. Microsoft Graph integration (M7)
-- **Integrations:** Graph auth (client credentials), send, reply in thread, delta reads, mailbox restriction.
-- **External prerequisite:** Azure app registration, admin consent, and the mail-enabled security group `[UNRESOLVED: who sets this up, and tenant details]`.
+- **Integrations:** Graph auth (delegated OAuth 2.0 Authorization Code + PKCE, encrypted refresh tokens), send, reply in thread, delta reads, the Mailbox Approval Gate.
+- **External prerequisite:** Azure app registration with delegated permissions (`Mail.Send`, `Mail.ReadWrite`, `offline_access`, `User.Read`), its redirect URI, and tenant consent settings (whether users may consent themselves or an admin must consent) `[UNRESOLVED: who sets this up, and tenant details]`. The mail-enabled security group is no longer needed.
 - **Tests:** contract tests against recorded Graph responses; a sandbox-tenant smoke test; interface parity with MockSender.
 
 ### Q. Reply monitoring and classification (M6; Graph wiring in M7)
@@ -781,10 +785,10 @@ General rules for every milestone: ruff, tsc and ESLint clean, pytest and fronte
 - **Demo:** simulate each category, watch notifications and sequence effects, see SLA reminder.
 
 ### M7: Microsoft Graph integration
-- **Tasks:** Graph auth, `GraphSender`, in-thread replies, delta polling with per-mailbox cursors, mailbox group restriction handling, error mapping to retry policy, crash-window mitigation (section 11.3), config via env, sandbox testing with test mailboxes only.
-- **Depends on:** M5, M6; Microsoft tenant setup `[external]`.
+- **Tasks (T-470 additions first):** delegated Microsoft OAuth 2.0 (Authorization Code + PKCE) connect flow with encrypted refresh-token storage and token refresh, for Reps and Admins, started from the Mailbox settings screen; the **Mailbox Approval Gate** (connection status `pending_approval`, `approved`, `rejected`, `revoked`; Reps start pending, Admins are auto-approved; the Approve, Reject and Revoke actions and the pending list in `/admin/mailboxes`; campaign selection and the send path refuse an unapproved mailbox; audit events); disconnect that deletes the stored token. Then: Graph auth, `GraphSender`, in-thread replies, delta polling with per-mailbox cursors, approval-gate handling (replaces the security-group restriction), error mapping to retry policy, crash-window mitigation (section 11.3), config via env, sandbox testing with test mailboxes only. **Invite email (A7 hand-over, approved T-454):** the same switch that makes `get_sender` return `GraphSender` also makes the A7 `InviteSender` (planned, `mail`) send staff invite emails live through Microsoft Graph from the creating admin's mailbox, instead of only recording them in `system_emails`; the `system_emails` row stays as the record. Staff invite mail is not prospect outreach, so it is not held back by the test-recipient list (D-081, rule to be confirmed in A7 Step 3).
+- **Depends on:** M5, M6; the A7 user onboarding prerequisite (`milestone/M7-prerequisite-user-onboarding.md`: `InviteSender`, `system_emails`); Microsoft tenant setup `[external]`.
 - **Output:** the same flows run against real test mailboxes (or recorded Graph fixtures if no tenant yet). The MVP is complete when Microsoft 365 sending and reply checking work end to end with test recipients (D-103); real sending to prospects follows once the go-live items are settled.
-- **Acceptance:** all MockSender-path tests pass against the `Sender` interface contract; delta fetches only new mail; a mailbox outside the approved group is refused.
+- **Acceptance:** all MockSender-path tests pass against the `Sender` interface contract; delta fetches only new mail; a Rep-connected mailbox is `pending_approval` and cannot be selected for a campaign or send until an Admin approves it, and a rejected or revoked mailbox cannot send; an Admin-connected mailbox is approved automatically; the refresh token is stored encrypted only, never logged or returned; a user created by an admin receives the invite email through Graph from the admin's connected mailbox (or the system sender address when none is connected), and the temporary password is never stored or logged.
 - **Tests:** recorded-response contract tests; failure injection (401, 429, 5xx); cursor-reset test.
 - **Demo:** send from a test mailbox, reply from a test account, see classification.
 
@@ -823,7 +827,7 @@ Pull a **minimal Gemini adapter and fake provider** forward to M3 (already inclu
 | U13 | SLA edge cases (after hours, weekends) | Decided in M6-B3 (not yet a D-number): due end of the same business day, late and weekend replies end of the next business day, in the default zone; hourly reminders on business days only (milestone/M6.md) | M6 |
 | U14 | Opt-out page vs public unsubscribe page | Closed: no public web page in the MVP; Opt-outs page for staff (D-079, D-067) | M3 |
 | U15 | Notification email delivery channel (which mailbox) | Open | M6 |
-| U16 | Microsoft 365 tenant, app registration, security group, test mailboxes | Partly closed: you are the M365 admin; registration happens at M7 (D-057). Group and test mailboxes still to be named | M7 |
+| U16 | Microsoft 365 tenant, app registration, security group, test mailboxes | Partly closed: you are the M365 admin; registration happens at M7. Changed T-470: delegated OAuth with an Admin approval gate replaces the app permissions and security group of D-057, so no group is needed; test mailboxes still to be named | M7 |
 | U17 | Login method (password vs SSO) | Open: password assumed | M1 |
 | U18 | Data retention periods and legal basis | Open: agree before go-live (D-100). Erasure behaviour settled (D-099) | M3/M8 |
 | U19 | What is sent to Gemini; reply redaction | Mostly closed: first name, company and reply text are sent; paid key before real data (D-062). Open: redaction of reply text | M4/M6 |
@@ -990,12 +994,13 @@ Design: individual accounts with the role stored on the user. Permission helpers
 | DB | PostgreSQL 17, pgvector, psycopg 3 | brief |
 | Jobs | Procrastinate 3.x (PG queue) | brief |
 | AI | Google Gemini via `google-genai`, provider-independent adapter, structured JSON output, model configurable per task | brief |
-| Mail | Microsoft Graph (app permissions `Mail.Send`, `Mail.ReadWrite`); MockSender locally | brief |
+| Mail | Microsoft Graph with **delegated** permissions (`Mail.Send`, `Mail.ReadWrite`, `offline_access`, `User.Read`), connected per user by self-service Microsoft OAuth 2.0 (T-470, replaces the app-only permissions of the brief and D-057; see 11.4 and 13); MockSender locally | brief, changed T-470 `[SUGGESTION]` until recorded in Q-A.md |
 | Excel | openpyxl | brief |
 | Tests / lint | Backend: pytest, httpx / FastAPI TestClient, ruff. Frontend: tsc, ESLint, Vitest, Playwright | pytest and ruff from brief; frontend tools `[SUGGESTION]` |
 | Config | env vars, `.env` (backend and frontend each), `DATABASE_URL` | brief |
 | Exact pins | **from `app.design`** | `[UNRESOLVED]` |
-| Auth against Graph | Likely MSAL client-credentials. Library not named in brief | `[SUGGESTION]` |
+| Auth against Graph | **Delegated Microsoft OAuth 2.0: Authorization Code with PKCE.** Reps and Admins each connect their own Outlook account from their Mailbox settings screen; the backend keeps the refresh token **encrypted at rest** and exchanges it for short-lived access tokens (scopes `Mail.Send`, `Mail.ReadWrite`, `offline_access`, `User.Read`). Replaces client-credentials (T-470). The OAuth library and the encryption library are not chosen: propose in M7, a new dependency needs approval | `[SUGGESTION]` |
+| Token encryption | Refresh tokens encrypted with a key held only in an environment variable or secret manager (`MAIL_TOKEN_ENCRYPTION_KEY`, name indicative), never in the database or git; key rotation procedure to be written in M7 | `[SUGGESTION]` |
 
 ### 5.3 System diagram
 
@@ -1225,7 +1230,7 @@ ai.services:        draft_sequence(), regenerate(), retrieve_knowledge(), run_va
 content.services:   approve_item(), retire_item(), resolve_profiles(), snapshot_config(), restore_default()
 outreach.services:  plan_messages(), claim_due_messages(), send_message(), defer(), schedule_retry(),
                     recover_stuck_messages(), enforce_limits()
-mail.senders:       Sender.send(), Sender.reply_in_thread(), MockSender, GraphSender
+mail.senders:       Sender.send(), Sender.reply_in_thread(), MockSender, GraphSender; InviteSender (A7, planned: mock now, Graph-backed in M7)
 mail.monitor:       poll_mailbox(), detect_unsubscribe(), detect_bounce(), match_thread(), store_inbound()
 notifications:      notify(), sla_sweep(), dashboard_stats()
 audit:              record()
@@ -1345,7 +1350,9 @@ Limits are global admin settings with no per-campaign override in the MVP. Savin
 ### 11.4 Senders
 - `Sender` interface: `send()`, `reply_in_thread()`.
 - `MockSender` (first): builds real final HTML and plain text, with footer and unsubscribe `mailto`, generates Message-ID and conversation ID, keeps follow-up threading, stores in Outbox, shows the email as recipients see it. **Transmits nothing.** `[AGREED]`
-- `GraphSender` (M7): app permissions `Mail.Send`, `Mail.ReadWrite`, restricted to an approved mail-enabled security group (Exchange Online RBAC for Applications, with application access policies as the fallback; configured on the Microsoft side, D-057), sends from the rep's own mailbox, replies in the original thread. `[AGREED]` Microsoft 365 code stays inside `mail/`.
+- `GraphSender` (M7): **delegated** Microsoft OAuth 2.0 (Authorization Code + PKCE, encrypted refresh tokens; scopes `Mail.Send`, `Mail.ReadWrite`, `offline_access`, `User.Read`). Each Rep or Admin connects their own Outlook account from their Mailbox settings screen, and mail is sent as that user from their own mailbox, replying in the original thread. Changed T-470: this replaces the app-only permissions and the security-group restriction of D-057 (to be recorded in `Q-A.md` as a new decision superseding D-057; until then `Q-A.md` still reads D-057). The group restriction is replaced by the Mailbox Approval Gate below. Microsoft 365 code stays inside `mail/`.
+- **Mailbox Approval Gate (M7, T-470):** a mailbox connected by a **Rep** through OAuth starts as `pending_approval`. A campaign cannot select, and the scheduler cannot send from, a mailbox that is not approved. Admins see pending connection requests in `/admin/mailboxes` and must **Approve**, **Reject** or later **Revoke** (a revoked mailbox stops sending at once and its stored token is deleted). A mailbox connected by an **Admin** is approved automatically. The gate is enforced on the server in campaign selection and again in the send path; hiding a button is not access control. Every connect, approve, reject, revoke and disconnect writes an audit event.
+- `InviteSender` (A7, approved T-454): in A7, before OAuth exists, staff invites are recorded in `system_emails` by the mock. The sender address is the creating admin's linked mailbox when one exists, otherwise the configured system sender address `SYSTEM_SENDER_EMAIL` (T-470, replaces decision D6 "no fallback"). In M7 it sends live through Graph from the admin's connected (approved) mailbox, falling back to the system sender address only if no live fallback is configured.
 - **Test clock:** an admin-only offset applied by `core.clock.now()`. All time-dependent code uses it. `[AGREED]` I suggest disabling it when real sending is active. `[SUGGESTION]`
 - **Selecting sender:** a setting, with real sending guarded by the compliance gate (M8).
 
@@ -1393,7 +1400,8 @@ flowchart TD
 - Central permission module. FastAPI route dependencies (for example `Depends(require_permission(...))`) call it. Services re-check object ownership so a background job or a different route cannot bypass rules. Next.js route guards are only a UX convenience; the API enforces access.
 - Tests: a role-by-endpoint matrix test that fails if a new API route is added without a declared permission. `[SUGGESTION]`
 - Session security: secure cookies, CSRF protection for cookie auth (anti-CSRF token header sent by the Next.js client, plus Origin checks), CORS limited to the frontend origin, lockout or throttling on login. `[SUGGESTION]`
-- Secrets only in environment/`.env` (git-ignored). Graph and Gemini credentials never stored in the DB in plain text. Mailbox configuration in the DB stores identifiers only. `[AGREED]`
+- Secrets only in environment/`.env` (git-ignored). Graph and Gemini credentials never stored in the DB in plain text. Mailbox configuration in the DB stores identifiers only. `[AGREED]` Exception introduced by T-470 (M7): the per-user Microsoft **refresh token** is stored in the database, but only **encrypted** with a key from the environment or secret manager; it is never logged, never returned by the API, and deleted on disconnect or revoke. Access tokens are short-lived and kept in memory only. `[SUGGESTION]`
+- Microsoft mailbox access (M7, T-470): delegated OAuth 2.0 (Authorization Code + PKCE) with a signed, single-use `state` bound to the signed-in session, an exact redirect URI, and scopes limited to `Mail.Send`, `Mail.ReadWrite`, `offline_access`, `User.Read`. A user can connect only their own mailbox. A Rep's connection needs Admin approval before use; an Admin's is auto-approved (see 11.4). `[SUGGESTION]`
 
 ---
 
@@ -1501,8 +1509,8 @@ See section 11. **Tests:** every limit with boundary cases, time zone and DST, f
 - **Tests:** HTML and text both rendered, footer and unsubscribe present, threading headers, nothing leaves the machine (network guard in tests).
 
 ### P. Microsoft Graph integration (M7)
-- **Integrations:** Graph auth (client credentials), send, reply in thread, delta reads, mailbox restriction.
-- **External prerequisite:** Azure app registration, admin consent, and the mail-enabled security group `[UNRESOLVED: who sets this up, and tenant details]`.
+- **Integrations:** Graph auth (delegated OAuth 2.0 Authorization Code + PKCE, encrypted refresh tokens), send, reply in thread, delta reads, the Mailbox Approval Gate.
+- **External prerequisite:** Azure app registration with delegated permissions (`Mail.Send`, `Mail.ReadWrite`, `offline_access`, `User.Read`), its redirect URI, and tenant consent settings (whether users may consent themselves or an admin must consent) `[UNRESOLVED: who sets this up, and tenant details]`. The mail-enabled security group is no longer needed.
 - **Tests:** contract tests against recorded Graph responses; a sandbox-tenant smoke test; interface parity with MockSender.
 
 ### Q. Reply monitoring and classification (M6; Graph wiring in M7)
@@ -1614,10 +1622,10 @@ General rules for every milestone: ruff, tsc and ESLint clean, pytest and fronte
 - **Demo:** simulate each category, watch notifications and sequence effects, see SLA reminder.
 
 ### M7: Microsoft Graph integration
-- **Tasks:** Graph auth, `GraphSender`, in-thread replies, delta polling with per-mailbox cursors, mailbox group restriction handling, error mapping to retry policy, crash-window mitigation (section 11.3), config via env, sandbox testing with test mailboxes only.
-- **Depends on:** M5, M6; Microsoft tenant setup `[external]`.
+- **Tasks (T-470 additions first):** delegated Microsoft OAuth 2.0 (Authorization Code + PKCE) connect flow with encrypted refresh-token storage and token refresh, for Reps and Admins, started from the Mailbox settings screen; the **Mailbox Approval Gate** (connection status `pending_approval`, `approved`, `rejected`, `revoked`; Reps start pending, Admins are auto-approved; the Approve, Reject and Revoke actions and the pending list in `/admin/mailboxes`; campaign selection and the send path refuse an unapproved mailbox; audit events); disconnect that deletes the stored token. Then: Graph auth, `GraphSender`, in-thread replies, delta polling with per-mailbox cursors, approval-gate handling (replaces the security-group restriction), error mapping to retry policy, crash-window mitigation (section 11.3), config via env, sandbox testing with test mailboxes only. **Invite email (A7 hand-over, approved T-454):** the same switch that makes `get_sender` return `GraphSender` also makes the A7 `InviteSender` (planned, `mail`) send staff invite emails live through Microsoft Graph from the creating admin's mailbox, instead of only recording them in `system_emails`; the `system_emails` row stays as the record. Staff invite mail is not prospect outreach, so it is not held back by the test-recipient list (D-081, rule to be confirmed in A7 Step 3).
+- **Depends on:** M5, M6; the A7 user onboarding prerequisite (`milestone/M7-prerequisite-user-onboarding.md`: `InviteSender`, `system_emails`); Microsoft tenant setup `[external]`.
 - **Output:** the same flows run against real test mailboxes (or recorded Graph fixtures if no tenant yet). The MVP is complete when Microsoft 365 sending and reply checking work end to end with test recipients (D-103); real sending to prospects follows once the go-live items are settled.
-- **Acceptance:** all MockSender-path tests pass against the `Sender` interface contract; delta fetches only new mail; a mailbox outside the approved group is refused.
+- **Acceptance:** all MockSender-path tests pass against the `Sender` interface contract; delta fetches only new mail; a Rep-connected mailbox is `pending_approval` and cannot be selected for a campaign or send until an Admin approves it, and a rejected or revoked mailbox cannot send; an Admin-connected mailbox is approved automatically; the refresh token is stored encrypted only, never logged or returned; a user created by an admin receives the invite email through Graph from the admin's connected mailbox (or the system sender address when none is connected), and the temporary password is never stored or logged.
 - **Tests:** recorded-response contract tests; failure injection (401, 429, 5xx); cursor-reset test.
 - **Demo:** send from a test mailbox, reply from a test account, see classification.
 
@@ -1655,7 +1663,7 @@ Pull a **minimal Gemini adapter and fake provider** forward to M3 (already inclu
 | U13 | SLA edge cases (after hours, weekends) | Decided in M6-B3 (not yet a D-number): due end of the same business day, late and weekend replies end of the next business day, in the default zone; hourly reminders on business days only (milestone/M6.md) | M6 |
 | U14 | Opt-out page vs public unsubscribe page | Closed: no public web page in the MVP; Opt-outs page for staff (D-079, D-067) | M3 |
 | U15 | Notification email delivery channel (which mailbox) | Open | M6 |
-| U16 | Microsoft 365 tenant, app registration, security group, test mailboxes | Partly closed: you are the M365 admin; registration happens at M7 (D-057). Group and test mailboxes still to be named | M7 |
+| U16 | Microsoft 365 tenant, app registration, security group, test mailboxes | Partly closed: you are the M365 admin; registration happens at M7. Changed T-470: delegated OAuth with an Admin approval gate replaces the app permissions and security group of D-057, so no group is needed; test mailboxes still to be named | M7 |
 | U17 | Login method (password vs SSO) | Open: password assumed | M1 |
 | U18 | Data retention periods and legal basis | Open: agree before go-live (D-100). Erasure behaviour settled (D-099) | M3/M8 |
 | U19 | What is sent to Gemini; reply redaction | Mostly closed: first name, company and reply text are sent; paid key before real data (D-062). Open: redaction of reply text | M4/M6 |
@@ -2087,9 +2095,9 @@ flowchart LR
 
 | Item | Notes |
 |---|---|
-| Variables | `DATABASE_URL`, session secret, allowed hosts and CORS origins, API base URL for the frontend (no secrets in `NEXT_PUBLIC_*` variables), Gemini key and model names per task, Graph tenant/client credentials, sender mode (mock or graph), log level |
+| Variables | `DATABASE_URL`, session secret, allowed hosts and CORS origins, API base URL for the frontend (no secrets in `NEXT_PUBLIC_*` variables), Gemini key and model names per task, Microsoft OAuth client id, client secret or certificate, tenant and redirect URI (delegated flow, T-470), the refresh-token encryption key (`MAIL_TOKEN_ENCRYPTION_KEY`, indicative), `SYSTEM_SENDER_EMAIL` (the staff-invite sender address used when the admin has no linked mailbox, A7), sender mode (mock or graph), log level |
 | Storage | Environment or secret manager. Never in git, images or logs |
-| Microsoft credentials | Prefer a certificate over a client secret. Record expiry date and owner `[SUGGESTION]` |
+| Microsoft credentials | Prefer a certificate over a client secret for the OAuth app registration. Record expiry date and owner. The per-user refresh tokens live in the database encrypted only; the encryption key is a secret with its own rotation step (T-470) `[SUGGESTION]` |
 | Rotation | Documented procedure and calendar reminders (see 24.5) |
 | Per-environment | Separate Gemini keys, Graph app registrations and databases for staging and production |
 
@@ -2681,9 +2689,9 @@ flowchart LR
 
 | Item | Notes |
 |---|---|
-| Variables | `DATABASE_URL`, session secret, allowed hosts and CORS origins, API base URL for the frontend (no secrets in `NEXT_PUBLIC_*` variables), Gemini key and model names per task, Graph tenant/client credentials, sender mode (mock or graph), log level |
+| Variables | `DATABASE_URL`, session secret, allowed hosts and CORS origins, API base URL for the frontend (no secrets in `NEXT_PUBLIC_*` variables), Gemini key and model names per task, Microsoft OAuth client id, client secret or certificate, tenant and redirect URI (delegated flow, T-470), the refresh-token encryption key (`MAIL_TOKEN_ENCRYPTION_KEY`, indicative), `SYSTEM_SENDER_EMAIL` (the staff-invite sender address used when the admin has no linked mailbox, A7), sender mode (mock or graph), log level |
 | Storage | Environment or secret manager. Never in git, images or logs |
-| Microsoft credentials | Prefer a certificate over a client secret. Record expiry date and owner `[SUGGESTION]` |
+| Microsoft credentials | Prefer a certificate over a client secret for the OAuth app registration. Record expiry date and owner. The per-user refresh tokens live in the database encrypted only; the encryption key is a secret with its own rotation step (T-470) `[SUGGESTION]` |
 | Rotation | Documented procedure and calendar reminders (see 24.5) |
 | Per-environment | Separate Gemini keys, Graph app registrations and databases for staging and production |
 

@@ -9,11 +9,12 @@ import { redirect } from "next/navigation";
 import LoginForm from "@/components/LoginForm";
 import { getSessionState } from "@/lib/auth-server";
 
-/** Redirects signed-in visitors to /leads; otherwise renders the login form. */
+/** Redirects signed-in visitors into the app (or change-password); otherwise renders the form. */
 export default async function LoginPage() {
   const session = await getSessionState();
   if (session.status === "signed-in") {
-    redirect("/leads");
+    // A pending first-login reset goes to the change-password page (A7), not the app.
+    redirect(session.user.must_change_password ? "/change-password" : "/leads");
   }
 
   return (
