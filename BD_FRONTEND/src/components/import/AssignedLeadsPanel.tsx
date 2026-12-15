@@ -7,6 +7,7 @@
  * section to the separately hidden unmatched-owner assignment panel. The API calculates counts
  * and enforces access; this component only presents summaries, filters and pages.
  */
+import Tabs from "@/components/ui/Tabs";
 import { useEffect, useState } from "react";
 
 import "@/lib/api-client";
@@ -125,23 +126,20 @@ export default function AssignedLeadsPanel({ importId }: Props) {
               <h4>
                 Leads assigned to {reps.find((rep) => rep.id === selectedRep)?.email ?? "rep"}
               </h4>
-              <div role="group" aria-label="Filter assigned leads">
-                {FILTERS.map((filter) => (
-                  <button
-                    key={filter}
-                    className={status === filter ? "button" : "button button-secondary"}
-                    type="button"
-                    aria-pressed={status === filter}
-                    onClick={() => {
-                      setLoading(true);
-                      setStatus(filter);
-                      setOffset(0);
-                    }}
-                  >
-                    {filter === "all" ? "All" : filter === "done" ? "Done" : "Pending"}
-                  </button>
-                ))}
-              </div>
+              <Tabs
+                variant="pressed"
+                label="Filter assigned leads"
+                activeId={status}
+                tabs={FILTERS.map((filter) => ({
+                  id: filter,
+                  label: filter === "all" ? "All" : filter === "done" ? "Done" : "Pending",
+                }))}
+                onSelect={(id) => {
+                  setLoading(true);
+                  setStatus(id as (typeof FILTERS)[number]);
+                  setOffset(0);
+                }}
+              />
               {loading ? (
                 <p>Loading leads…</p>
               ) : total === 0 ? (

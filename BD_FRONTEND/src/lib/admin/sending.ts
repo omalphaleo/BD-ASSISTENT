@@ -12,12 +12,12 @@ export const CLOCK_CHANGED_EVENT = "alphaleo:test-clock-changed";
 
 /** Readable names of the limit fields, in the order the form shows them. */
 export const LIMIT_FIELD_LABELS = {
-  mailbox_daily_cap: "Maximum emails per mailbox in one day",
-  mailbox_hourly_cap: "Maximum emails per mailbox in one hour",
-  person_contact_limit: "Maximum emails to one contact in 30 days",
-  min_gap_business_days: "Minimum days between emails to the same lead",
-  company_daily_cap: "Maximum leads emailed per company in one day",
-  cooling_off_days: "Waiting period before a company can be in a new campaign (days)",
+  mailbox_daily_cap: "Daily Limit per Mailbox",
+  mailbox_hourly_cap: "Hourly Limit per Mailbox",
+  person_contact_limit: "Emails per Contact (30 Days)",
+  min_gap_business_days: "Minimum Gap Between Emails (Days)",
+  company_daily_cap: "Daily Contact Limit per Company",
+  cooling_off_days: "Company Re-enrollment Wait (Days)",
 } as const;
 
 /** One plain sentence under each limit field saying what it does (T-260). */

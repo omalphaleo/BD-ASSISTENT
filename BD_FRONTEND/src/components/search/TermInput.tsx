@@ -5,8 +5,9 @@
  *
  * Needed for the free-text filters (job title, company name), which the server matches by
  * "contains" and which have no list of values to tick. Added terms appear as removable chips.
- * Folds like the other filter sections (T-195). T-258: there is no Add button; Enter in the box adds
- * the term (the same add() the button used), clears the box and keeps focus there. Holds no rule;
+ * Folds like the other filter sections (T-195). T-224: the inner label repeats the fold header, so it is visually hidden. T-258: there is no Add button; Enter in the box adds
+ * the term (the same add() the button used), clears the box and keeps focus there. T-227: with
+ * `bare` it renders without the fold (the cascading Filter by flyout names it already). Holds no rule;
  * the parent decides what to do with the list.
  */
 import { useId, useRef, useState } from "react";
@@ -21,6 +22,7 @@ export default function TermInput({
   terms,
   onAdd,
   onRemove,
+  bare = false,
 }: Readonly<{
   label: string;
   /** Example value shown greyed inside the empty box (never mentions Enter). */
@@ -28,6 +30,8 @@ export default function TermInput({
   terms: readonly string[];
   onAdd: (term: string) => void;
   onRemove: (term: string) => void;
+  /** No folding section around the box: used inside a flyout whose row already names the filter. */
+  bare?: boolean;
 }>) {
   const [text, setText] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
@@ -40,10 +44,11 @@ export default function TermInput({
     inputRef.current?.focus(); // ready for the next term
   }
 
-  return (
-    <FoldSection title={label} count={terms.length}>
+  const body = (
+    <>
       <label className={styles.fieldLabel}>
-        <span>{label}</span>
+        {/* The fold header above already shows this text, so the label is only visually hidden (T-224): it still names the input for screen readers. */}
+        <span className="visually-hidden">{label}</span>
         <span className={styles.termRow}>
           <input
             ref={inputRef}
@@ -84,6 +89,7 @@ export default function TermInput({
           ))}
         </div>
       )}
-    </FoldSection>
+    </>
   );
+  return bare ? <div className={styles.flyoutBody}>{body}</div> : <FoldSection title={label} count={terms.length}>{body}</FoldSection>;
 }

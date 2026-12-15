@@ -39,6 +39,7 @@ import ErrorState from "@/components/ui/ErrorState";
 import FilterSection from "@/components/ui/FilterSection";
 import PageHeader from "@/components/ui/PageHeader";
 import Select from "@/components/ui/Select";
+import Tabs from "@/components/ui/Tabs";
 import Skeleton from "@/components/ui/Skeleton";
 import {
   assignOwnerInBulkPeopleOwnerPost,
@@ -265,6 +266,14 @@ export default function SearchScreen() {
     >
       {sidebarShown ? "Hide filters" : "Show filters"}
     </Button>
+  );
+  const statusTabs = (
+    <LeadStatusTabs
+      className={styles.statusTabs}
+      active={applied.lead_status ?? null}
+      onSelect={selectStatusTab}
+      activeCount={data && !loading ? total : null}
+    />
   );
   const pageIds = rows.map((row) => row.person_id);
   const rowInfoById = new Map(rows.map((row) => [row.person_id, toLeadOwnershipInfo(row)]));
@@ -622,129 +631,153 @@ export default function SearchScreen() {
   const clearAllFilters = () => applyFilters(setLeadStatus(EMPTY_FILTERS, applied.lead_status ?? null));
 
   return (
-    <section className={styles.page} data-fullwidth>
-      {/* T-207: title with Export CSV on the right, the description, then the view tabs. */}
+    <section className={`${styles.page} fit-page`} data-fullwidth>
+      {/* Title and description (rep: All leads / Assigned switch); the tabs, sentence search and
+          Export CSV sit in the row under it. */}
       <PageHeader
         title={headingForStatus(applied.lead_status ?? null)}
         description="Find leads, then tick the ones you want. Opted-out leads are hidden unless you ask for them."
         titleExtra={
           role === "rep" && (
-            <div className={styles.leadViews} role="group" aria-label="Lead views">
-              <button
-                className={`${styles.viewButton} ${showingAssigned ? "" : styles.viewButtonActive}`}
-                type="button"
-                aria-pressed={!showingAssigned}
-                onClick={() => changeLeadView(false)}
-              >
-                All leads
-              </button>
-              <button
-                className={`${styles.viewButton} ${showingAssigned ? styles.viewButtonActive : ""}`}
-                type="button"
-                aria-pressed={showingAssigned}
-                onClick={() => changeLeadView(true)}
-              >
-                Assigned
-              </button>
-            </div>
-          )
-        }
-        actions={
-          data &&
-          !showingAssigned && (
-            <ExportButton
-              filters={applied}
-              sort={sort.field}
-              direction={sort.direction}
-              disabled={total === 0}
+            <Tabs
+              variant="pressed"
+              flush
+              label="Lead views"
+              activeId={showingAssigned ? "assigned" : "all"}
+              tabs={[
+                { id: "all", label: "All leads" },
+                { id: "assigned", label: "Assigned" },
+              ]}
+              onSelect={(id) => changeLeadView(id === "assigned")}
             />
           )
         }
-        tabs={
-          <LeadStatusTabs
-            className={styles.statusTabs}
-            active={applied.lead_status ?? null}
-            onSelect={selectStatusTab}
-            activeCount={data && !loading ? total : null}
-          />
-        }
       />
+
+      {/* T-225: one control row under the header. With a result it is the SelectionBar (tabs, Hide
+          filters, count on the left; Assign to, Select all, Export CSV on the right); before that
+          only the tabs and the Hide filters button are shown. */}
+      {data ? (
+        <SelectionBar
+          tabs={statusTabs}
+          trailing={
+            !showingAssigned && (
+              <ExportButton
+                filters={applied}
+                sort={sort.field}
+                direction={sort.direction}
+                disabled={total === 0}
+              />
+            )
+          }
+          leading={hideFiltersButton}
+          filtersShown={sidebarShown}
+          rowLegend={rowColourLegend(rows)}
+          selection={selection}
+          total={total}
+          onSelectAllMatching={() =>
+            setSelection(
+              showingAssigned ? selectPage(selection, pageIds) : selectAllMatching(applied),
+            )
+          }
+          onClear={clearSelection}
+          onAddToCampaign={() => void addToCampaign()}
+          canAddToCampaign={canAddToCampaign}
+          canAssignLeads={canAssignLeads}
+          assignableUsers={assignableUsers}
+          assignableUsersStatus={assignableUsersStatus}
+          assigning={assigning}
+          onAssign={(ownerId) => void assignSelectedLeads(ownerId)}
+          showSelectAllMatching
+          allSelected={showingAssigned ? isPageSelected(selection, pageIds) : undefined}
+          selectAllTitle={
+            showingAssigned
+              ? `Select all ${pageIds.length} assigned leads on this page`
+              : undefined
+          }
+        />
+      ) : (
+        <div className={styles.controlRow} data-filters={sidebarShown ? "shown" : "hidden"}>
+          <div className={styles.controlLeft}>{hideFiltersButton}</div>
+          <div className={styles.controlMain}>{statusTabs}</div>
+        </div>
+      )}
 
       <div className={styles.layout} data-sidebar={sidebarShown ? "open" : "closed"}>
         {sidebarShown && (
           <aside id="leads-sidebar" className={styles.sidebar} aria-label="Search and filters">
-            {/* One panel for every way to narrow the list; Saved segments stay a separate panel. */}
-            <FilterSection title="Filters" regionLabel="Filters">
-              {/* Limits the list to the leads of one uploaded file (main's import filter). */}
-              <Select
-                label="Uploaded file"
-                id="import-file-filter"
-                value={applied.import_id ?? ""}
-                onChange={(event) => changeImport(event.target.value)}
+            {/* T-220: one outer card holding four panels, each with its own heading band. The scroller
+                inside it keeps the card as tall as the results card (see search.module.css). */}
+            <div className={styles.sidebarScroll}>
+              {/* 1. Limits the list to the leads of one uploaded file (main's import filter). */}
+              <FilterSection title="Uploaded file" regionLabel="Uploaded file filter">
+                <div className={styles.cardBody}>
+                  <Select
+                    label="Uploaded file"
+                    hideLabel
+                    id="import-file-filter"
+                    value={applied.import_id ?? ""}
+                    onChange={(event) => changeImport(event.target.value)}
+                  >
+                    <option value="">All imports</option>
+                    {imports.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.filename} ({new Date(item.created_at).toLocaleDateString()})
+                        {item.imported != null ? ` — ${item.imported.toLocaleString()} new` : ""}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              </FilterSection>
+
+              {/* 2. Sentence search (M3-A6): Enter fills the draft filters and applies them. */}
+              <FilterSection title="Search by sentence" regionLabel="Search by sentence">
+                <div className={styles.cardBody}>
+                  <NlSearchBox onInterpreted={loadInterpretedDraft} />
+                </div>
+              </FilterSection>
+
+              {/* 3. Filters: the cascading Filter by, the other filters, Apply and Clear. */}
+              <FilterSection
+                title="Filters"
+                regionLabel="Filters"
+                icon={
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M4 5h16l-6 7.5V19l-4-2v-4.5L4 5Z" />
+                  </svg>
+                }
               >
-                <option value="">All imports</option>
-                {imports.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.filename} ({new Date(item.created_at).toLocaleDateString()})
-                    {item.imported != null ? ` — ${item.imported.toLocaleString()} new` : ""}
-                  </option>
-                ))}
-              </Select>
+                {/* Remounted when an applied revenue changes, so its typed text follows a removed chip. */}
+                <FilterPanel
+                  key={`${applied.revenue_min ?? ""}|${applied.revenue_max ?? ""}|${draftVersion}`}
+                  draft={draft}
+                  options={options}
+                  onChange={setDraft}
+                  open={filtersOpen}
+                  onToggleOpen={() => setFiltersOpen((current) => !current)}
+                  onApply={applyFilters}
+                  onClear={clearAllFilters}
+                />
+              </FilterSection>
 
-              {/* Sentence search (M3-A6): fills the draft filters below and applies them. */}
-              <NlSearchBox onInterpreted={loadInterpretedDraft} />
-
-              {/* Remounted when an applied revenue changes, so its typed text follows a removed chip. */}
-              <FilterPanel
-                key={`${applied.revenue_min ?? ""}|${applied.revenue_max ?? ""}|${draftVersion}`}
-                draft={draft}
-                options={options}
-                onChange={setDraft}
-                open={filtersOpen}
-                onToggleOpen={() => setFiltersOpen((current) => !current)}
-                onApply={applyFilters}
-                onClear={clearAllFilters}
-              />
-            </FilterSection>
-
-            {/* Saves the applied filters; applying a segment is the same as pressing Apply. */}
-            <SegmentPanel filters={applied} onApply={applyFilters} />
+              {/* 4. Saves the applied filters; applying a segment is the same as pressing Apply. */}
+              <SegmentPanel filters={applied} onApply={applyFilters} />
+            </div>
           </aside>
         )}
 
         <div className={styles.results}>
-          {/* With a result, the toolbar row (Hide filters, count, actions) sits first so its top lines
-              up with the Filters panel; before that, the button and the chips stand alone. */}
-          {data && (
-            <SelectionBar
-              leading={hideFiltersButton}
-              rowLegend={rowColourLegend(rows)}
-              selection={selection}
-              total={total}
-              onSelectAllMatching={() =>
-                setSelection(
-                  showingAssigned ? selectPage(selection, pageIds) : selectAllMatching(applied),
-                )
-              }
-              onClear={clearSelection}
-              onAddToCampaign={() => void addToCampaign()}
-              canAddToCampaign={canAddToCampaign}
-              canAssignLeads={canAssignLeads}
-              assignableUsers={assignableUsers}
-              assignableUsersStatus={assignableUsersStatus}
-              assigning={assigning}
-              onAssign={(ownerId) => void assignSelectedLeads(ownerId)}
-              showSelectAllMatching
-              allSelected={showingAssigned ? isPageSelected(selection, pageIds) : undefined}
-              selectAllTitle={
-                showingAssigned
-                  ? `Select all ${pageIds.length} assigned leads on this page`
-                  : undefined
-              }
-            />
-          )}
           <div className={styles.toolbar}>
-            {!data && hideFiltersButton}
             <ActiveFilterChips
               filters={applied}
               onChange={applyFilters}
@@ -759,17 +792,14 @@ export default function SearchScreen() {
               aria-label="Filter assigned leads by status"
             >
               <span className={styles.assignedStatusLabel}>Status</span>
-              {ASSIGNED_STATUS_OPTIONS.map((option) => (
-                <Button
-                  key={option.value}
-                  variant={assignedStatus === option.value ? "primary" : "secondary"}
-                  size="sm"
-                  aria-pressed={assignedStatus === option.value}
-                  onClick={() => changeAssignedStatus(option.value)}
-                >
-                  {option.label}
-                </Button>
-              ))}
+              <Tabs
+                variant="pressed"
+                flush
+                label="Assigned lead status"
+                activeId={assignedStatus}
+                tabs={ASSIGNED_STATUS_OPTIONS.map((option) => ({ id: option.value, label: option.label }))}
+                onSelect={(id) => changeAssignedStatus(id as typeof assignedStatus)}
+              />
             </div>
           )}
 
@@ -874,6 +904,7 @@ export default function SearchScreen() {
                   setOffset(0);
                 }}
                 pagination={{
+                  variant: "numbered",
                   page: Math.floor(offset / pageSize) + 1,
                   pageSize,
                   total,

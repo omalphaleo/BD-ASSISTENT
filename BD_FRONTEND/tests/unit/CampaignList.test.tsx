@@ -4,7 +4,8 @@
  * Needed so the table, the empty state and the failure message cannot regress unnoticed. The
  * generated API client is faked, so no request is sent, and every row below is synthetic.
  */
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import CampaignList from "@/components/campaigns/CampaignList";
@@ -42,7 +43,7 @@ describe("CampaignList", () => {
 
     const link = await screen.findByRole("link", { name: "Q1 push" });
     expect(link).toHaveAttribute("href", "/campaigns/c1");
-    expect(screen.getByText("In review")).toHaveClass("badge-warn");
+    expect(within(screen.getByRole("table")).getByText("In review")).toHaveClass("badge-warn");
     expect(screen.getByText("rep1@example.com")).toBeInTheDocument();
     expect(screen.getByText("31 / 40")).toBeInTheDocument();
     expect(screen.getByText("15 Dec 2026")).toBeInTheDocument();
@@ -110,7 +111,7 @@ describe("CampaignList", () => {
     mocks.list.mockResolvedValue({ data: { items: [campaign, waiting] } });
     render(<CampaignList />);
 
-    const badge = await screen.findByText("Waiting for approval");
+    const badge = await within(await screen.findByRole("table")).findByText("Waiting for approval");
     expect(badge).toHaveClass("badge-warn");
     expect(badge.closest("tr")).toHaveClass("campaign-row-awaiting-approval");
     expect(screen.getByRole("link", { name: "Q1 push" }).closest("tr")).not.toHaveClass(
@@ -127,7 +128,7 @@ describe("CampaignList", () => {
     });
     render(<CampaignList />);
 
-    const badge = await screen.findByText("Waiting for approval");
+    const badge = await within(await screen.findByRole("table")).findByText("Waiting for approval");
     expect(badge.closest("tr")).not.toHaveClass("campaign-row-awaiting-approval");
     expect(screen.queryByText(/Highlighted rows/)).not.toBeInTheDocument();
   });
@@ -153,5 +154,62 @@ describe("CampaignList", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("the list has no section tabs: Contacts, Emails and Activity moved into the campaign detail page (T-236)", async () => {
+    mocks.list.mockResolvedValue({ data: { items: [campaign] } });
+    render(<CampaignList />);
+    await screen.findByRole("link", { name: "Q1 push" });
+
+    expect(screen.queryByRole("navigation", { name: "Campaign sections" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Activity" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Contacts" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Emails" })).not.toBeInTheDocument();
+  });
+
+  it("status buttons: All campaigns first with label and count pill, a status button filters the table", async () => {
+    mocks.list.mockResolvedValue({
+      data: {
+        items: [
+          campaign,
+          { ...campaign, id: "c2", name: "Live one", status: "running" },
+          { ...campaign, id: "c3", name: "Live two", status: "running" },
+        ],
+      },
+    });
+    render(<CampaignList />);
+    await screen.findByRole("link", { name: "Q1 push" });
+
+    const strip = screen.getByRole("group", { name: "Filter by campaign status" });
+    const chips = within(strip).getAllByRole("button");
+    expect(chips[0]).toHaveTextContent("All campaigns3");
+    expect(within(strip).getByRole("button", { name: /Running/ })).toHaveTextContent("2");
+    // Contact-engagement names are not campaign statuses, so they are not offered.
+    expect(within(strip).queryByText("Cold")).not.toBeInTheDocument();
+
+    await userEvent.click(within(strip).getByRole("button", { name: /Running/ }));
+    expect(screen.queryByRole("link", { name: "Q1 push" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Live one" })).toBeInTheDocument();
+
+    await userEvent.click(chips[0]);
+    expect(screen.getByRole("link", { name: "Q1 push" })).toBeInTheDocument();
+  });
+
+  it("search narrows by name, owner or mailbox and shows a clear message with Clear filters when nothing matches", async () => {
+    mocks.list.mockResolvedValue({
+      data: { items: [campaign, { ...campaign, id: "c2", name: "Other", owner: { id: "u2", email: "rep2@example.com" } }] },
+    });
+    render(<CampaignList />);
+    await screen.findByRole("link", { name: "Q1 push" });
+
+    await userEvent.type(screen.getByRole("textbox", { name: "Search campaigns" }), "rep2");
+    expect(screen.queryByRole("link", { name: "Q1 push" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Other" })).toBeInTheDocument();
+
+    await userEvent.clear(screen.getByRole("textbox", { name: "Search campaigns" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Search campaigns" }), "zzz");
+    expect(screen.getByText("No campaigns match.")).toBeInTheDocument();
+    await userEvent.click(screen.getAllByRole("button", { name: "Clear filters" })[0]);
+    expect(screen.getByRole("link", { name: "Q1 push" })).toBeInTheDocument();
   });
 });

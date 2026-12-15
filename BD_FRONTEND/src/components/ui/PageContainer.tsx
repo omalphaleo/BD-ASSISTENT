@@ -1,9 +1,9 @@
 /**
  * The shared PageContainer: the width rule for a page.
  *
- * Needed so every page follows one of two layouts: "content" (dashboard, detail and form pages,
- * centred, at most 1200px) or "wide" (table-heavy pages, full width with 24px side padding). The
- * app shell already owns the single page scrollbar; this only sets width and padding.
+ * T-233: both widths now fill the content area (the shell supplies the page padding and an
+ * ultra-wide safety cap), so a page is never a narrow centred column; the prop is kept so existing
+ * callers do not change. The app shell already owns the single page scrollbar.
  */
 import type { ReactNode } from "react";
 

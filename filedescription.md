@@ -1638,6 +1638,249 @@ Files edited while resolving the merge; no file was added, moved or deleted by t
 
 | `BD_FRONTEND/src/components/monitor/NoteDialog.tsx`, `src/app/globals.css` (edited, T-205 merge cleanup) | `NoteDialog` is now built on the shared `ui/Dialog` and `Button` (same props and behaviour: mandatory note, Escape cancels, field focused on open); the `.note-dialog*` rules were deleted. The pause-review, edit-reason and link rules from main use design tokens only, and the monitor toast rules are scoped to `.monitor-page`. |
 
+## T-208 App shell: left sidebar (phase 1) (2026-12-14)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/NavBar.tsx` (rewritten) | The top navbar is now the vertical side navigation (`nav` named "Main"). Same entries, order, role visibility (`buildNavModel`) and active logic (`activeNavPath`). `SideGroup` is an expandable section (Leads with Import and Opt-outs; Admin menu): a toggle with `aria-expanded` that opens by itself while one of its pages is current; a manual open or close only holds for the page it was made on. A single admin entry stays a plain link. `Chevron` shows the state. |
+| `BD_FRONTEND/src/components/NavIcons.tsx` (new) | `NavIcon({iconKey})` draws a small inline line icon per page path (no icon dependency); an unknown path gets a dot. `ADMIN_MENU_ICON_KEY` is the Admin menu's icon. |
+| `BD_FRONTEND/src/components/AppShell.tsx` (edited) | Layout is now sidebar (`app-sidebar`: brand and `NavBar`) plus content column (`app-topbar` with bell, theme switch, account menu, mobile menu button; then `ClockBanner` and `main`). A compact brand shows in the strip below 1024px. |
+| `BD_FRONTEND/src/components/UserMenu.tsx` (edited) | Account button shows an avatar with initials (`initialsOf`), the email and role, and a chevron; the accessible name stays "email (role)". Menu (My profile, Sign out) unchanged. |
+| `BD_FRONTEND/src/app/globals.css` (edited) | New `--sidebar-width` (116px) and `--topbar-height` tokens; `.app-sidebar`, `.side-*`, `.app-topbar`, `.user-*` rules; the old `.app-header` and `.app-nav` rules are gone; below 1023px the sidebar is hidden and the drawer (`MobileNav`) is used; the window-fit layout now fits the content column; the bell uses the light-strip colours. |
+| `BD_FRONTEND/tests/unit/AppShell.test.tsx` (edited) | Brand check allows the compact copy; new tests for the current page and open Leads section, the section toggle (`aria-expanded`), the closed Admin menu, and the account button initials. |
+
+## T-209 Leads page restyle to the reference layout (phase 2) and wider sidebar (2026-12-14)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/app/globals.css` | `--sidebar-width` is now 128px (was 116px, 10% wider). |
+| `BD_FRONTEND/src/components/search/SearchScreen.tsx` | Header is title, description and the rep's All leads / Assigned switch. A new row under it (`topRow`) holds the status tabs (left) and, on the right, the sentence search and Export CSV. The sentence box is no longer inside the Filters card; the Filters card gets a filter icon. The pager is the numbered variant. |
+| `BD_FRONTEND/src/components/search/NlSearchBox.tsx` | Toolbar search: no section wrapper, no Search button and no visible hint (Enter interprets; the "Press Enter to interpret." text stays for screen readers only); same behaviour, placeholder and messages. |
+| `BD_FRONTEND/src/components/ui/SearchField.tsx` | New `hideLabel` prop (label kept for screen readers). |
+| `BD_FRONTEND/src/components/search/ExportButton.tsx` | Download icon before "Export CSV"; same behaviour. |
+| `BD_FRONTEND/src/components/ui/FilterSection.tsx` | New optional `icon` shown before the heading title (`headTitle` wrapper). |
+| `BD_FRONTEND/src/components/search/FilterPanel.tsx` | Footer: "Apply filters" (full width, filter icon) and "Clear all" (outlined, accent) stacked. |
+| `BD_FRONTEND/src/components/search/ResultsTable.tsx` | Table sits in a rounded card (`tableCard`); new Action column with an eye icon link (tooltip "View lead") to the lead page, no row menu. |
+| `BD_FRONTEND/src/components/ui/DataTable.tsx`, `ui.module.css` | `Pagination.variant: "numbered"` draws the footer as "Showing X–Y of N", a "Rows per page" select and Previous, numbered buttons, Next (active page filled with the accent). New exported `pageWindow(page, pageCount)` lists first, last, current and neighbours with gaps. Other tables keep the old pager. |
+| `BD_FRONTEND/src/components/search/search.module.css` | Filter card column is 240px; joined segmented status tabs; `topRow`, `topActions`, `sentenceSearch`, `tableCard`, `actionIcon`, `applyButton`, `clearButton` rules. |
+| `BD_FRONTEND/tests/unit/search-screen.test.tsx`, `page-window.test.ts` (new) | Pager tests use the numbered buttons and "Rows per page"; new tests for the eye link and Action column, the toolbar sentence box (no Search button, no visible hint) and the filter card footer; `pageWindow` unit tests. |
+
+| `BD_FRONTEND/src/components/ShellFrame.tsx` (new, T-213), `AppShell.tsx`, `src/app/globals.css`, `tests/unit/AppShell.test.tsx` (edited) | `ShellFrame` is the shell's outer div with the sidebar show/hide state (`data-sidebar`, saved in localStorage key `alphaleo.sidebar`); `SidebarToggle` is the top-strip button ("Hide sidebar" / "Show sidebar", `aria-expanded`, shown from 1024px). When hidden the content takes the full width and the compact brand shows in the strip. New test for hide, show and the remembered choice. |
+| `BD_FRONTEND/src/components/ShellFrame.tsx`, `AppShell.tsx`, `src/app/globals.css`, `tests/unit/AppShell.test.tsx` (edited, T-214) | Default sidebar width 162px (was 147px, +10%). `SidebarResizer` is a separator on the sidebar's right edge: drag it (pointer capture), Left/Right arrows (10px), Home/End, or double-click to reset; width is clamped to 120–320px (`clampSidebarWidth`), applied through `--sidebar-width` on the frame and saved in localStorage key `alphaleo.sidebar-width`. Tests added for the keyboard, persistence, reset and clamp. |
+
+## T-216 Dashboard redesign (2026-12-14)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/dashboard/Dashboard.tsx` | Wide page container; Refresh button has an icon; each KPI card gets an icon and tone (`TILE_TONES`); Replies by category sits in a white `dash-card` section with its empty state centred (`dash-empty`). Text, links, badges, loading and error states unchanged. |
+| `BD_FRONTEND/src/components/dashboard/DashboardIcons.tsx` (new) | `DashboardIcon`: decorative line icons for the five KPI cards and Refresh. |
+| `BD_FRONTEND/src/components/ui/StatCard.tsx` | Optional `icon` and `tone` props (soft-tinted icon above the label); cards without them are unchanged. Only the Dashboard uses StatCard. |
+| `BD_FRONTEND/src/app/globals.css` | `.dash-grid` is 2 / 3 / 5 columns (mobile / 768px / 1200px); card hover shadow, `.stat-icon` tints from status tokens, `.dash-card`, `.dash-empty`. No new colour values. |
+
+| `BD_FRONTEND/src/components/campaigns/CampaignList.tsx`, `src/app/globals.css` (`camp-*` rules), `tests/unit/CampaignList.test.tsx` (edited, T-217) | Apollo-style Campaigns page: wide container; section tabs (Campaigns, Contacts to /leads, Emails to /outbox, Activity in-page view, newest first, with Monitor links); a status strip with counts (All campaigns first, then the campaign statuses present in the list); search over name, owner and mailbox; owner filter for admin and manager; no-match empty state with Clear filters. Filtering is client-side on the existing list response; table columns, amber awaiting-approval rows, badges and the 20-second admin refresh are unchanged. 4 new tests. |
+| `BD_FRONTEND/src/components/campaigns/CampaignList.tsx`, `src/app/globals.css` (edited, T-218) | Campaigns page layout fixes. Width: `.app-main:has(.camp-page)` lifts the shell's 1200px cap to 1600px, left-aligned (page-scoped, shared containers untouched); `PageContainer` removed from this page. Tabs are one joined segmented group; the status strip sizes to its content with the search box beside it at the same height (wraps on narrow screens); table columns use `camp-col-fit` (width 1%, no wrap) and `camp-col-num` (centred), Name takes the free space; awaiting-approval rows use a softer `--warn-soft` mix with the left bar kept. The shared `.badge` is now single line (nowrap, fit-content, line-height 1.2, 3px 10px padding). |
+| `BD_FRONTEND/src/app/globals.css` (edited, T-219) | Campaigns width root cause fixed: `.app-main:has(.camp-page)` now also resets `padding-inline` (the window-fit rule `.app-main { padding: 12px max(24px, (100% - 1200px) / 2) }` was re-centring the content to 1200px) and drops the max-width cap, so the page fills the area after the sidebar and follows the sidebar hide/drag. |
+
+## T-220 Leads filter column: one card, four panels, cascading Filter by (2026-12-14)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/search/FilterCascade.tsx` (new) | `FilterCascade`: the "Filter by" trigger. Opens a flyout of categories and, for the hovered or clicked one, a second flyout with its options. Flyouts are rendered in a portal with `position: fixed` so the scrolling card cannot clip them; below 1024px, or with under two flyout widths of room on the right, it becomes an inline accordion. Keyboard: Up/Down, Right/Enter open, Left/Escape close, Enter ticks, click outside closes. It receives its categories (`CascadeCategory`) from the caller and holds no filter rule. |
+| `BD_FRONTEND/src/components/search/CheckboxGroup.tsx` | The list body is now the exported `CheckboxList` (used in the flyouts); `CheckboxGroup` still wraps it in a folding section. |
+| `BD_FRONTEND/src/components/search/FilterPanel.tsx` | "Filter by" is the cascade (categories with options: Industry, Country, State, City, Technology, Funding stage, Company size). Job title, Company name and Annual revenue have no option list and stay plain folding controls; Uses Salesforce, Apply filters and Clear all are unchanged. Same draft state and handlers. |
+| `BD_FRONTEND/src/components/search/SearchScreen.tsx` | The left column is one `aside` card holding four panels in order: Uploaded file, Search by sentence (moved here from the toolbar row), Filters, Saved segments. Export CSV stays top right. |
+| `BD_FRONTEND/src/components/search/search.module.css` | `.sidebar` is the outer card; from 1000px its content scrolls inside it and the card stretches to the results column height; `cascade*` rules for the trigger, flyouts and accordion. The old sticky sidebar rules are gone. |
+| `BD_FRONTEND/tests/unit/search-screen.test.tsx`, `tests/e2e/demo-journey.spec.ts` | `openFilters` opens categories through the cascade; cascade, combine-filters and four-panel tests rewritten or added; e2e no longer clicks Filter by before Job title. Not run. |
+| `BD_FRONTEND/src/components/search/TermInput.tsx` (edited, T-224) | The label inside the Job title and Company name sections repeated the fold header, so its text now uses the `visually-hidden` class (still in the DOM, still names the input); the input sits directly under the header. Placeholders, behaviour and wording unchanged. |
+| `BD_FRONTEND/src/components/search/SearchScreen.tsx`, `SelectionBar.tsx`, `search.module.css` (edited, T-225) | One control row under the Leads header: `SelectionBar` now also takes `tabs` (first) and `trailing` (Export CSV, last), so the left side is tabs, Hide filters and the count with its info icon, and the right side is Add to campaign / Assign to / Clear selection / Select all N leads / Export CSV; before a result loads a plain row shows the tabs and Hide filters. The old second toolbar row and `topRow`/`topActions` are gone; the page gap is 12px, the header's bottom margin is removed and the empty chips row is hidden, so the filter card and table card start right under the row. No viewport-height calc existed, so the table simply gains the freed space. Behaviour, labels and permissions unchanged. |
+| `BD_FRONTEND/src/components/search/SelectionBar.tsx`, `SearchScreen.tsx`, `search.module.css` (edited, T-226) | The control row now uses the same columns as `.layout` (320px + the rest, same gap) from 1000px up: Hide filters and the count with its info icon above the filter card (`controlLeft`), the tabs from the table card's left edge and the actions plus Export CSV at its right edge (`controlMain`). With the filters hidden the grid is `auto + 1fr`, so the tabs follow the button. Below 1000px it wraps in the order button+count, tabs, buttons. The count is one non-wrapping line (full text as tooltip) so the row never changes height. New `filtersShown` prop on `SelectionBar`. Behaviour and wording unchanged. |
+| `BD_FRONTEND/src/components/search/FilterPanel.tsx`, `TermInput.tsx`, `FilterCascade.tsx`, `search.module.css`, `tests/unit/search-screen.test.tsx` (edited, T-227) | Job title, Company name and Annual revenue are now rows of the Filter by cascade (after Company size); their flyout holds the unchanged control (`TermInput` with the new `bare` prop for the two text boxes, the Minimum/Maximum revenue boxes for revenue). The three collapsible rows under Filter by are gone; Uses Salesforce stays. Escape in a non-empty text box clears it first, an empty one closes the flyout. Tests updated: `openFilters` uses the menu for every filter and one flyout is open at a time. Not run. |
+
+## T-228 Voice and profiles page restyle (2026-12-14)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/app/(app)/content/voice/page.tsx`, `structures/page.tsx` | Wrapped in `.settings-page` (page-scoped width and styles); the sub-tabs are no longer rendered here. |
+| `BD_FRONTEND/src/components/content/VoiceScreen.tsx`, `StructuresScreen.tsx`, `SettingsTabs.tsx` | The sub-tabs now render under the heading and intro text (the reference order); `SettingsTabs` passes `className="settings-tabs"`. Text and behaviour unchanged. |
+| `BD_FRONTEND/src/components/content/EditableField.tsx` | AI assist moved from the right-hand action group to sit beside the label; Edit and Save stay right-aligned. |
+| `BD_FRONTEND/src/components/content/ProfilesScreen.tsx` | Company size and Industry are two shared `Accordion` cards in a two-column grid (`profile-groups`) with an icon tile (`NavIcon`, "/leads" and "/dashboard") and an uppercase title; the profile rows and their drawers are unchanged. |
+| `BD_FRONTEND/src/app/globals.css` | `.settings-page` rules: width override (`.app-main:has(.settings-page)`, max 1600px), joined tabs on an accent line, Voice card two-column arrangement, label/AI assist/Edit/Save line, group cards and aligned profile rows; two columns collapse below 900px. |
+
+## T-230 App opens at 60% zoom (2026-12-14)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/app/globals.css` | `--app-zoom: 0.6` on `:root` and `html { zoom: var(--app-zoom) }`, so the app looks like a 60% browser zoom on open. The full-height rules (`100vh`/`100dvh`: shell, sidebar, auth page) divide by it so they still fill the window. Change the one variable to change the scale (1 = off). |
+| `BD_FRONTEND/src/lib/app-zoom.ts` (new) | `appZoom()`: reads `--app-zoom` for code that turns window or pointer pixels into page pixels. |
+| `BD_FRONTEND/src/components/ShellFrame.tsx`, `SearchableSelect.tsx`, `search/FilterCascade.tsx`, `ui/ui.module.css` | Sidebar drag width, the searchable select panel and the Filter by flyouts divide measured positions by the zoom; the dialog max-height divides the viewport height by it. |
+| `BD_FRONTEND/src/app/globals.css` (edited, T-231) | `.settings-page` (Voice & Profiles and Email structures) no longer has a 1600px cap, so both fill the width after the sidebar like Leads and Campaigns; at 60% zoom the cap made them look half-width. |
+| `BD_FRONTEND/src/components/ui/DataTable.tsx`, `ui/ui.module.css`, `search/ResultsTable.tsx`, `search/SearchScreen.tsx`, `search/search.module.css` (edited, T-232) | The Leads page is now a window-fit page (`fit-page`): the layout takes the rest of the window, the filter card and table card end at its bottom, and only the rows scroll under a sticky header with the pager fixed at the bottom (new `DataTable` `fill` prop, used by `ResultsTable`). Cause of the empty band: `.tableScroll { max-height: 70vh }` was in unzoomed viewport pixels, so at 60% zoom it was about 42% of the window; it now divides by `--app-zoom` for every other table too. Applies from 1000x560 up and follows browser zoom (Ctrl+ / Ctrl-) because the media queries and viewport heights are live. |
+
+## T-233 Full-width content across the app (2026-12-14)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/app/globals.css` | `.app-main` was `max-width: 1200px; margin: 0 auto` and, from 1000x560 up, `padding: 12px max(24px, (100% - 1200px) / 2)` (a second centring to 1200px). It is now `max-width: calc(1920px / var(--app-zoom)); margin: 0` with `padding: 12px var(--space-5)` in the window-fit layout, so every page fills the area right of the sidebar. The per-page `:has(.camp-page)`, `:has(.settings-page)` and `[data-fullwidth]` width overrides are removed (the last keeps only its 12px top/bottom padding). `.profile-fields-grid` lost its 1080px cap; the form blocks `.form-narrow`, `.profile-create`, `.profile-fields`, `.progress-card`, `.saved-columns` share a 720px readable inner width. |
+| `BD_FRONTEND/src/components/ui/ui.module.css`, `ui/PageContainer.tsx` | `containerContent` (1200px, centred) and the extra 24px padding of `containerWide` are gone; both fill the shell. Only the Dashboard uses `PageContainer`. |
+
+## T-234 Segment profile Edit opens in a dialog (2026-12-15)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/content/ProfileCard.tsx` | The row is compact (name, description, "Edit" or "View" without caret, `aria-haspopup="dialog"`); its form (same fields, Notice, version history) now renders in the shared `Dialog` titled with the profile name and the new `groupName` prop as the small description. Footer: Restore default and Cancel (Close for non-admins). Backdrop click is ignored while there are unsaved changes; Escape, X and Cancel run `cancel()` (discard). Per-field Save still keeps the dialog open and shows its message, as before. |
+| `BD_FRONTEND/src/components/content/ProfilesScreen.tsx` | Passes `groupName` ("Company size", "Industry"). |
+| `BD_FRONTEND/src/components/ui/Dialog.tsx`, `ui/ui.module.css` | Optional props `closeLabel` (header X button), `dismissOnBackdrop`, `size="form"` (about 560px, 90vw max, full width under 720px). Defaults leave other dialogs unchanged. |
+
+## T-235 Admin settings form style (2026-12-15)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/app/globals.css` | New `.admin-form`, `.admin-form-grid`, `.admin-form-span` block: white card (border, radius, soft shadow), two equal columns (20px rows, 24px columns, one column under 800px), and one label (14px, 500), input (14px, accent focus ring), helper (13px, secondary colour, line-height 1.4) and error (13px) style. Scoped to `.admin-form`, so no other form changes. |
+| `BD_FRONTEND/src/components/admin/sending/LimitsForm.tsx` | Form gets `admin-form`; the fields are wrapped in `admin-form-grid` (markup grouping only; the opt-out note spans both columns). No logic or text changes. |
+| `BD_FRONTEND/src/components/admin/sending/DefaultTimezoneField.tsx` | Form gets `admin-form` (same card and field style). |
+
+## T-236 Campaign detail tabs (2026-12-15)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/campaigns/CampaignList.tsx` | Tab row and the in-page Activity table removed (Contacts, Emails and Activity belong to one campaign); the search sits at the far right of the status strip's row (about 300px). |
+| `BD_FRONTEND/src/components/campaigns/CampaignDetail.tsx` | Shared Tabs under the header: Overview (everything it showed before), Contacts, Emails, Activity; the tab is kept in `?tab=` (`selectTab`, `useSearchParams`). |
+| `BD_FRONTEND/src/components/campaigns/detail/CampaignContactsTab.tsx` (new) | Contacts tab: this campaign's leads from `listCampaignLeads` (name linked to the lead page, job title, company, status in this campaign), search and sort on the loaded page, server paging. No Add contact button: no endpoint exists. |
+| `BD_FRONTEND/src/components/campaigns/detail/CampaignEmailsTab.tsx` (new) | Emails tab: the campaign queue (contact, step, subject, status) with Edit or View per row (the server's `editable`); opens the existing Monitor `InspectEditor` in a Dialog. |
+| `BD_FRONTEND/src/components/campaigns/detail/CampaignActivityTab.tsx` (new) | Activity tab: the campaign activity endpoint as newest-first timeline cards (icon, sentence from `activityLabel`, date and time), Load more, EmptyState. |
+| `BD_FRONTEND/src/app/globals.css` | `.camp-search` 300px and right-aligned; `.camp-detail-tab`, `.camp-detail-toolbar`, `.camp-timeline*` rules. |
+
+## T-237 Leads rows 10% bigger; Hide filters (2026-12-15)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/search/search.module.css` | `--leads-scale: 1.1` on `.tableCard` (the single place to change the lead rows' size): body cell text, padding, checkbox, and the owner, status and campaign chips are multiplied by it; the header row is unchanged. The `.controlRow[data-filters="hidden"]` column override is removed, so Hide filters no longer moves the count, tabs or actions. |
+| `BD_FRONTEND/src/components/search/ResultsTable.tsx` | `WIDTHS` raised by 10% for the text columns so the larger text is not cut. |
+| `BD_FRONTEND/src/app/globals.css` (edited, T-238) | Every type token (`--text-xs` to `--text-stat`) is 20% larger, plus the four fixed sizes of the `.admin-form` block; everything else follows because it uses the tokens. To undo or retune, edit the `--text-*` block under `:root`. |
+
+## T-239 Segment profile dialog resized (2026-12-15)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/ui/Dialog.tsx`, `ui/ui.module.css` | New optional `size="wide"` (`.dialogWide`): width min(49rem, 90vw) = 40% wider than `form`, max height 85vh, 16px padding; the body scrolls while header and footer stay. Other dialogs unchanged. |
+| `BD_FRONTEND/src/components/content/ProfileCard.tsx` | The profile dialog uses `size="wide"`; its form gets the class `profile-dialog-form`. |
+| `BD_FRONTEND/src/app/globals.css` | `form.profile-dialog-form` rules: 2-line (64px) resizable text boxes, 10px field gap, 4px label gap, one-line label row, 12px above Show history. |
+| `BD_FRONTEND/src/app/globals.css` (edited, T-240) | The `--text-*` tokens and the `.admin-form` fixed sizes are another 15% larger (1.2 x 1.15 = 1.38 of the T-237 base). Only font sizes changed; no box width, height or padding was touched. |
+
+## T-241 Leads table one line per cell (2026-12-15)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/search/ResultsTable.tsx` | `WIDTHS` resized for the larger text and one-line cells: Name 320px, Title 390px, Company 390px, Location 312px, Email 550px, Owner 440px, Last contacted 190px, Status 360px, Campaign 560px, Select 52px, Action 84px. Owner text gets `noClip`. |
+| `BD_FRONTEND/src/components/search/search.module.css` | `white-space: nowrap` on all body and header cells of the leads table; Owner chip, Status badges and campaign chips no longer shrink, clip or ellipsise (`flex: none`, no max-width); `.noClip` for the owner text. |
+
+## T-242 Filter by option flyouts (2026-12-15)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/search/FilterCascade.tsx` | The option-list flyout no longer has a fixed 240px width: it fits its longest option between 300 and 420 screen px (CSS), `place()` adds a `maxWidth` so it never passes the window edge, and the room check uses the 300px minimum. Keyboard, click-outside and the inline-accordion fallback are unchanged. |
+| `BD_FRONTEND/src/components/search/CheckboxGroup.tsx` | Each option's text is a `.optionText` span with a `title` (full name as tooltip). No wording change. |
+| `BD_FRONTEND/src/components/search/search.module.css` | `.cascadeChild`, `.optionList`, `.option`, `.searchInput` rules for the flyouts and the inline lists: one line per option with ellipsis, no horizontal scrollbar, list about 400 screen px tall, rows 36px, search box 40px, first-level rows 36px nowrap. Sizes are screen px divided by `--app-zoom`. |
+
+## T-243 Segment profile dialog adjusted (2026-12-15)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/ui/ui.module.css` | `.dialogWide`: width min(58.8rem, 90vw) (x1.2), base height about 660 screen px (x1.15), max 90vh; body still scrolls between the fixed header and footer. |
+| `BD_FRONTEND/src/app/globals.css` | `form.profile-dialog-form` text boxes: `field-sizing: content`, min 64px, no max, `overflow-y: hidden`, resizable. |
+| `BD_FRONTEND/src/components/content/ProfileCard.tsx` | `formRef` and an effect that sets each text box's height from `scrollHeight` (open, draft change, window resize) in browsers without `field-sizing: content`. |
+
+## T-245 Voice card two per row (2026-12-15)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/app/globals.css` | `.settings-page .settings-grid-single`: the full-width span of the first two fields is removed, so Company description + Differentiator and Tone + Banned words sit two per row (20px gap, grid stretch, one column under 900px as before); text boxes grow with their text (min 64px, no max, no inner scrollbar); the label row stays on one line. |
+| `BD_FRONTEND/src/components/content/VoiceScreen.tsx` | `formRef` and an effect that sets text box heights from `scrollHeight` in browsers without `field-sizing: content`. |
+
+## T-246 One look for page-level tabs (2026-12-15)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/ui/Tabs.tsx`, `ui/ui.module.css` | New `look` prop: "page" (default) = one joined segmented group on a thin accent line (`.tabsPage`: no gaps, outer-end rounding, selected = accent fill and bold white text, scrolls sideways inside its row); "filter" keeps the old separate buttons. |
+| `BD_FRONTEND/src/app/globals.css` | The page-specific tab overrides `.camp-tabs` and `.settings-page .settings-tabs` are removed (the shared component now does it). |
+| `CampaignDetail.tsx`, `SettingsTabs.tsx` | The override class names are removed. |
+| `LeadStatusTabs.tsx`, `ReviewQueue.tsx`, `QueueTable.tsx`, `InspectEditor.tsx`, `KnowledgeScreen.tsx` | Pass `look="filter"` to keep their existing look. |
+
+## T-247 Sending limits renamed and regrouped (2026-12-15)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/app/(app)/admin/limits/page.tsx` | The page heading is now the shared `PageHeader`: "Email Sending Settings" with the subtitle "Configure mailbox limits, contact frequency, and email delivery schedules." The Default time zone block below is unchanged. |
+| `BD_FRONTEND/src/lib/admin/sending.ts` | `LIMIT_FIELD_LABELS` carries the new labels (Daily Limit per Mailbox, Hourly Limit per Mailbox, Emails per Contact (30 Days), Minimum Gap Between Emails (Days), Daily Contact Limit per Company, Company Re-enrollment Wait (Days)); hints are unchanged. |
+| `BD_FRONTEND/src/components/admin/sending/LimitsForm.tsx` | The fields are grouped into three numbered cards (`LimitsSection`: 01. Sending Limits, 02. Contact Frequency, 03. Sending Schedule); `renderLimit` renders a limit field with a display-only unit suffix (`unitFor`); labels Start Time, End Time, Follow-up Intervals (Days); placeholder "0, 3, 7". Values, ids, hints, validation and Save are unchanged. |
+| `BD_FRONTEND/src/app/globals.css` | `.admin-sections`, `.admin-section`, `.admin-section-title`, `.input-with-unit`, `.input-unit`. |
+| `BD_FRONTEND/tests/unit/AdminLimits.test.tsx`, `tests/e2e/m5-journey.spec.ts` | Only the label strings for the renamed fields. |
+
+## T-248 Version history as side panels (2026-12-15)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/content/VersionHistory.tsx` | New opt-in `flyout` prop: "Show history" opens panel 1 (versions: number, date, one-line preview, chevron) and panel 2 (the chosen version's text read-only with the existing restore button) as portal siblings of the dialog, placed from its bounding box to the right (or left), 320 and 360px wide, as tall as the dialog. Escape closes the top panel first; arrows/Right/Left navigate; focus goes into panel 1 and back to the button. Below 900px wide, or with no room, it falls back to the old inline list. Without `flyout` nothing changes (Voice and Email structures). `measureFlyouts`, `VersionFlyouts`. |
+| `BD_FRONTEND/src/components/content/ProfileCard.tsx` | The profile dialog's two VersionHistory uses pass `flyout`. |
+| `BD_FRONTEND/src/app/globals.css` | `.history-flyout*` rules for the panels. |
+
+## T-249 History as three boxes in a row (2026-12-15)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/content/VersionHistory.tsx` | Flyout mode lays out three boxes in one row, centred as a group of up to 96% of the window and 85% high: the dialog slides (150ms, none for reduced motion) to the far left, the list is 320 screen px, the details box takes the remaining width (minimum 480 screen px). The old fixed 320/360 page-pixel panels and left/right modes are gone. Below 1100px wide, or when the details box would be too small, the history stays inline. The list row shows version, date and time on one line and the preview; the details show fields in the dialog's order. Dialog height and slide are reset when the history closes. |
+| `BD_FRONTEND/src/app/globals.css` | `.history-flyout-*` rules: roomier list rows, details fields as full-width blocks (uppercase label, body text, dividers). |
+
+## T-250 Page-level tabs: separate buttons (2026-12-15)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/ui/ui.module.css` | Supersedes T-246: the joined segmented group with the accent line is removed. `.tabsPage` now only keeps the row on one line and scrolls it sideways inside itself; page-level tabs use the standard separate-button `.tab` look (the Settings tabs). |
+| `BD_FRONTEND/src/components/ui/Tabs.tsx` | The `look` prop stays: "page" (default) = the separate buttons in a row that scrolls sideways; "filter" = the same buttons in a row that wraps (Leads, Review, Knowledge status, job queue, email steps). |
+
+## T-251 History layout refined (2026-12-15)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/content/VersionHistory.tsx` | The row of boxes now starts 12px right of the sidebar (`measureFlyouts` reads the `.app-sidebar` box; 12px from the window edge under 1024px) and ends 12px before the window's right edge. Opening a version hides the list box and the details box grows into its room (`soloDetail*`); an "All versions" button (left chevron) at the top left of the details box brings the list back. Focus moves to the details heading, and back to the entry on "All versions"; Left arrow also goes back. |
+| `BD_FRONTEND/src/app/globals.css` | 150ms left/width transition on `.history-flyout` (none for reduced motion); `.history-flyout-header`, `.history-flyout-back` styles. |
+
+## T-252 One tab and filter look everywhere (2026-12-15)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/ui/Tabs.tsx`, `ui/ui.module.css` | New `variant="pressed"`: a `role="group"` of toggle buttons with `aria-pressed` for filter groups; the selected style, the count pill (white on the accent fill when selected) and one-line labels apply to `aria-pressed` as to `aria-current`/`aria-selected`. |
+| `BD_FRONTEND/src/components/search/search.module.css` | The joined `.statusTabs` override of the Leads tabs is removed, so they are separate buttons. |
+| `BD_FRONTEND/src/components/campaigns/CampaignList.tsx`, `app/globals.css` | The status strip card (`.camp-status-*`) is replaced by `Tabs variant="pressed"`: label, then a count pill, no card. |
+| `BD_FRONTEND/src/components/admin/MappingsScreen.tsx`, `import/PreviewTable.tsx`, `import/AssignedLeadsPanel.tsx`, `search/SearchScreen.tsx` | Their hand-built toggle rows (Industries/States, Columns shown, assigned-lead status, Lead views, assigned status) now use `Tabs variant="pressed"`. |
+
+## T-253 Outbox redesign (2026-12-15)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/outbox/OutboxList.tsx` | Rebuilt: header, test-mode banner, status tabs with real counts, filter toolbar (recipient search, campaign, status, dates, Refresh, Export), shared DataTable with numbered paging, preview button per row. |
+| `BD_FRONTEND/src/components/outbox/OutboxPreviewPanel.tsx` | New: right-side Dialog drawer showing the sent email in the sandboxed iframe (`OutboxPreviewPanel`). |
+| `BD_FRONTEND/src/lib/outbox/outbox-export.ts` | New: `outboxCsv`, `csvCell` (formula-neutralising), `downloadOutboxCsv` for the rows on screen. |
+| `BD_FRONTEND/src/lib/outbox/use-outbox.ts` | `useOutboxCounts`: real per-status totals from the existing list endpoint (page size 1). |
+| `BD_FRONTEND/src/app/globals.css` | `.outbox-toolbar*`, `.outbox-recipient-*`, `.outbox-preview-*` styles. |
+
+## T-254 Sidebar width (2026-12-15)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/app/globals.css` | `--sidebar-width` 162px → 178px (+10%). |
+
+## T-255 Outbox filter bar widths (2026-12-15)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/app/globals.css` | Outbox toolbar: explicit widths (search 234px, Campaign/Status 144px, dates 200px, `flex: none`), controls left-aligned with free space at the right, search input height equal to the other fields. |
+
+## T-256 Outbox search width (2026-12-15)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/app/globals.css` | `--outbox-search-width` 234px → 370px: the requested 187px would cut the placeholder, so it is sized to fit it on one line. |
 ## M6 files (milestone/M6.md; M6-A0 created the two headings, each developer writes only under their own)
 
 ### M6-A files (Developer A: inbound mail pipeline, classification, reply API)
@@ -1725,3 +1968,21 @@ Files edited while resolving the merge; no file was added, moved or deleted by t
 | `BD_FRONTEND/tests/unit/AdminReplySettings.test.tsx` (M6-B8) | Component tests of `ReplySettingsPanel`: loads values and time zone, saves a usual value in one click with the loaded versions, asks a second click for an unusual threshold, shows the fixed text on a 409 conflict, shows a retry on a load failure. | Closes the gap that only the helpers were tested. |
 | `BD_FRONTEND/tests/unit/ReplyList.test.tsx`, `nav-items.test.ts`, `src/lib/nav-items.ts` (edited, M6-B8) | ReplyList test picks the badge `<span>` (the category names also appear as filter options); the admin menu expectation lists "Reply settings"; the comment in `nav-items.ts` now says Reply settings has its own admin entry. | Both tests failed when Vitest first ran. |
 | `BD_FRONTEND/tests/unit/SimulateReply.test.tsx` (M6-B7); edits to `dashboard-helpers.test.ts`, `DashboardScreen.test.tsx`, `NotificationBell.test.tsx`, `admin-tabs.test.tsx` | Form and helper tests; eight-tile expectations and reply-tile links; a reply alert marks read and opens `/replies/<id>` (the bell itself is unchanged); the new Dev testing tab id. | One test per B7 rule. |
+
+## T-450 Vitest fixes (2026-12-15)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/tests/unit/AdminLimits.test.tsx` | Label lookups use anchored regexes because the unit suffix is now inside the label. |
+| `BD_FRONTEND/tests/unit/search-screen.test.tsx` | Select all test checks the bar order (Assign to, Select all, Export CSV) by document position. |
+| `BD_FRONTEND/src/components/ShellFrame.tsx` | `SidebarResizer` calls `setPointerCapture?.()` so jsdom does not throw. |
+
+## T-452 Unit tests aligned with the UI changes (2026-12-15)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/tests/unit/CampaignDetail.test.tsx`, `CampaignDetailSearch.test.tsx` | Mock `next/navigation` with useRouter, usePathname and useSearchParams (the detail page keeps its tab in `?tab=`). |
+| `BD_FRONTEND/tests/unit/CampaignList.test.tsx` | Section-tab and Activity tests became "the list has no section tabs"; status button text is label then count. |
+| `BD_FRONTEND/tests/unit/NavMenus.test.tsx` | Sidebar behaviour: Leads tile link plus "Leads menu" toggle, groups open while a child page is current, collapse on leaving. |
+| `BD_FRONTEND/tests/unit/OutboxScreens.test.tsx` | Mocks the sending-mode call; preview button instead of Open link; page calls told apart from the tab-count calls. |
+| `BD_FRONTEND/tests/unit/AdminLimits.test.tsx` | Daily and hourly limit lookups use the current labels. |

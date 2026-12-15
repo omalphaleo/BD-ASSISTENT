@@ -56,6 +56,7 @@ export default function LeadStatusTabs({
   const idOf = (status: LeadStatus | null) => status ?? "all";
   return (
     <Tabs
+      look="filter"
       label="Lead status"
       activeId={idOf(active)}
       className={className}

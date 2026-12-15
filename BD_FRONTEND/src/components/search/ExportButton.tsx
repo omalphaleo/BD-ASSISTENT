@@ -38,13 +38,27 @@ export default function ExportButton({ filters, sort, direction, disabled }: Pro
   }
 
   return (
-    <div>
+    <div className={styles.exportBox}>
       <Button
         variant="secondary"
         disabled={disabled || busy}
         disabledReason={busy ? "Export in progress" : "There are no leads to export"}
         onClick={() => void exportFile()}
       >
+        <svg
+          className={styles.buttonIcon}
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M12 4v11M7 11l5 5 5-5M5 20h14" />
+        </svg>
         {busy ? "Exporting…" : "Export CSV"}
       </Button>
       {disabled && !busy && <p className={styles.hint}>There are no leads to export.</p>}

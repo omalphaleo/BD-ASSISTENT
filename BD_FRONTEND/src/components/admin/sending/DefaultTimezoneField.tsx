@@ -74,7 +74,7 @@ function ZoneEditor({
   }
 
   return (
-    <form className="settings-form" onSubmit={(event) => void save(event)} aria-label="Default time zone">
+    <form className="settings-form admin-form" onSubmit={(event) => void save(event)} aria-label="Default time zone">
       {notice && (
         <div
           className={`notice notice-${notice.kind}`}

@@ -24,6 +24,12 @@ const mocks = vi.hoisted(() => ({
   approveAll: vi.fn(),
 }));
 
+// The detail page keeps its tab in the address (?tab=), so it needs the router hooks; no tab = Overview.
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  usePathname: () => "/campaigns/c1",
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock("@/lib/auth-context", () => ({
   useCurrentUser: () => ({ id: "admin1", role: mocks.role.current }),
 }));

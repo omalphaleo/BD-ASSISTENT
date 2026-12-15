@@ -20,6 +20,9 @@
  * 4/8/12/16/24/32; controls 40px (32px in tables); one radius scale and one shadow scale.
  */
 :root {
+  /* T-230: the app opens like a 60% browser zoom. `html { zoom }` below applies it; viewport-height
+     rules divide by it, and lib/app-zoom.ts reads it for pointer and window measurements. */
+  --app-zoom: 0.6;
   color-scheme: light;
 
   /* Shared light palette (T-231): every page uses the same surfaces, text and accents. */
@@ -103,14 +106,14 @@
     "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
     Arial, sans-serif;
   /* Type scale in rem (1rem = 16px). Nothing is smaller than --text-xs (12px). */
-  --text-xs: 0.75rem; /* 12px: hints, counts, badges */
-  --text-sm: 0.875rem; /* 14px: body, labels, tables */
-  --text-base: 0.875rem; /* 14px: body */
-  --text-input: 1rem; /* 16px: inputs (also stops iOS zooming on focus) */
-  --text-lg: 1.125rem; /* 18px: section headings, 600 */
+  --text-xs: 1.1385rem; /* 18.2px: hints, counts, badges (+10% T-210, +20% T-238, +15% T-240) */
+  --text-sm: 1.32825rem; /* 21.3px: body, labels, tables (+20% T-238, +15% T-240) */
+  --text-base: 1.32825rem; /* 21.3px: body (+20% T-238, +15% T-240) */
+  --text-input: 1.518rem; /* 24.3px: inputs (above 16px, so no iOS zoom on focus) (+20% T-238, +15% T-240) */
+  --text-lg: 1.70775rem; /* 27.3px: section headings, 600 (+20% T-238, +15% T-240) */
   --text-xl: var(--text-lg); /* kept as an alias: one section size */
-  --text-2xl: 1.5rem; /* 24px: page title, 700 */
-  --text-stat: 2rem; /* 32px: the number on a stat card */
+  --text-2xl: 2.277rem; /* 36.4px: page title, 700 (+20% T-238, +15% T-240) */
+  --text-stat: 3.036rem; /* 48.6px: the number on a stat card (+20% T-238, +15% T-240) */
 
   /* Spacing scale 4/8/12/16/24/32 and the radius scale (small, medium, large, pill) */
   --space-1: 4px;
@@ -131,12 +134,14 @@
   --field-border-width: 1px;
   --field-border-top-width: 1px;
   --field-padding: 8px 12px;
-  --field-font-size: var(--text-input); /* 16px */
+  --field-font-size: var(--text-input); /* 17.6px (+10%) */
   --check-size: 20px;
   --radius-card: var(--radius-lg);
   --radius-pill: 999px;
   --control-height: 40px;
   --header-height: 64px; /* T-209: standard navbar height (was 56px) */
+  --topbar-height: 56px; /* slim strip at the top right of the content */
+  --sidebar-width: 178px; /* left navigation */
 
   /* T-260 shared design tokens (spacing scale 4/8/12/16/24/32 is --space-1..6 above). */
   --control-height-sm: 32px; /* Button/IconButton size="sm"; also the minimum click target */
@@ -241,6 +246,10 @@
   box-sizing: border-box;
 }
 
+html {
+  zoom: var(--app-zoom);
+}
+
 body {
   margin: 0;
   background: var(--bg-primary);
@@ -329,7 +338,7 @@ code {
   position: relative;
   overflow: hidden;
   isolation: isolate;
-  min-height: 100vh;
+  min-height: calc(100vh / var(--app-zoom));
   display: grid;
   place-items: center;
   padding: var(--space-4);
@@ -663,88 +672,223 @@ input[type="radio"]:focus-visible {
   height: 18px;
 }
 
-.app-header .icon-button {
-  color: var(--navbar-fg);
-  border-color: rgba(255, 255, 255, 0.35);
+/* ---------- Signed-in shell: left sidebar + content column with a slim top strip ---------- */
+.app-shell {
+  display: grid;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  min-height: calc(100dvh / var(--app-zoom));
 }
 
-.app-header .icon-button:hover {
-  color: var(--navbar-fg);
-  background: rgba(255, 255, 255, 0.12);
-}
-
-/* ---------- Signed-in shell ---------- */
-.app-header {
+.app-sidebar {
   position: sticky;
   top: 0;
   z-index: 20;
   display: flex;
-  align-items: center;
-  gap: var(--space-5);
-  height: var(--header-height);
-  padding: 0 var(--space-5);
+  flex-direction: column;
+  gap: var(--space-4);
+  height: calc(100dvh / var(--app-zoom));
+  padding: var(--space-4) var(--space-2);
+  overflow-y: auto;
   color: var(--navbar-fg);
   background: var(--navbar-bg);
-  border-bottom: 0;
-  box-shadow: var(--shadow-sm);
 }
 
 .app-brand {
   flex: none;
-  font-size: var(--text-lg); /* brand name: section size */
+  font-size: calc(var(--text-lg) * 1.05); /* brand name: section size, +5% (T-211) */
   font-weight: 700;
   letter-spacing: -0.02em;
+  line-height: 1.15;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
-/* One row. Not scrollable: a drop-down panel would be clipped by an overflow box. Below 900px the
-   bar is replaced by the drawer menu (Phase 4), so it never has to wrap or scroll. */
-.app-nav {
+/* The compact brand only shows where the sidebar is gone (below 1024px). */
+.app-brand-compact {
+  display: none;
+  color: var(--text-primary);
+  text-align: left;
+}
+
+/* Hidden by the user: the content takes the full width and the compact brand shows in the strip. */
+.app-shell[data-sidebar="closed"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.app-shell[data-sidebar="closed"] .app-sidebar {
+  display: none;
+}
+
+.app-shell[data-sidebar="closed"] .app-brand-compact {
+  display: block;
+  margin-right: auto;
+}
+
+/* The hide/show button only exists where the sidebar does; narrow screens use the drawer. */
+/* Drag handle on the sidebar's right edge (a thin strip that lights up on hover or focus). */
+.sidebar-resizer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+  background: transparent;
+}
+
+.sidebar-resizer:hover,
+.sidebar-resizer:focus-visible,
+.sidebar-resizer-active {
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.sidebar-resizer:focus-visible {
+  outline: 2px solid var(--navbar-fg);
+  outline-offset: -2px;
+}
+
+.sidebar-toggle {
+  display: none;
+  margin-right: auto;
+}
+
+@media (min-width: 1024px) {
+  .sidebar-toggle {
+    display: inline-grid;
+  }
+
+  .app-shell[data-sidebar="closed"] .sidebar-toggle {
+    margin-right: var(--space-3);
+  }
+}
+
+.app-content {
   display: flex;
-  flex: 1;
-  align-items: stretch;
-  gap: 8px; /* plus 6px link padding either side: about 20px between link texts (T-209) */
+  flex-direction: column;
   min-width: 0;
-  height: 100%;
 }
 
-.app-nav > a,
-.nav-dropdown-link {
-  position: relative;
-  display: inline-flex;
+.app-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 15;
+  display: flex;
   flex: none;
   align-items: center;
-  padding: 0 6px;
-  font-size: var(--text-input);
-  font-weight: 500;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  min-height: var(--topbar-height);
+  padding: 0 var(--space-5);
+  background: var(--bg-primary);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+/* Sidebar items: icon above a short label; the current page is a lighter rounded block. */
+.side-nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.side-link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 10px 4px;
+  font: inherit;
+  font-size: calc(var(--text-xs) * 1.1025); /* sidebar text +5% (T-211) and +5% again (T-212) */
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  line-height: 1.2;
   color: var(--navbar-muted);
-  white-space: nowrap;
+  text-align: center;
   text-decoration: none;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-md);
+  cursor: pointer;
 }
 
-.app-nav > a:hover,
-.nav-dropdown-link:hover {
+.side-label {
+  overflow-wrap: anywhere;
+}
+
+.side-link:hover,
+.side-toggle:hover,
+.side-sublink:hover {
   color: var(--navbar-fg);
+  background: rgba(255, 255, 255, 0.08);
 }
 
-.app-nav > a[aria-current="page"],
-.nav-dropdown-link[aria-current="page"],
-.nav-dropdown[data-active="true"] .nav-dropdown-button {
+.side-link:focus-visible,
+.side-toggle:focus-visible,
+.side-sublink:focus-visible {
+  outline: 2px solid var(--navbar-fg);
+  outline-offset: -2px;
+}
+
+.side-link[aria-current="page"],
+.side-sublink[aria-current="page"],
+.side-group[data-active="true"] > .side-link-button {
   color: var(--navbar-fg);
-  font-weight: 600;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.15);
 }
 
-/* Active underline sits on the header's bottom border (links, and the trigger of an active menu). */
-.app-nav > a[aria-current="page"]::after,
-.nav-dropdown-link[aria-current="page"]::after,
-.nav-dropdown[data-active="true"] .nav-dropdown-button::after {
-  content: "";
+.side-group-head {
+  position: relative;
+}
+
+/* The arrow that opens a section sits in the corner of its tile, so the tile stays a plain link. */
+.side-toggle {
   position: absolute;
-  right: 6px;
-  bottom: 0;
-  left: 6px;
-  height: 2px;
-  background: var(--accent-primary);
-  border-radius: 2px 2px 0 0;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  color: inherit;
+  color: var(--navbar-muted);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.side-chevron {
+  transition: transform 0.15s;
+}
+
+.side-chevron-open {
+  transform: rotate(180deg);
+}
+
+.side-sublist {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: var(--space-1) 0 var(--space-1) var(--space-2);
+  padding: 0;
+  list-style: none;
+  border-left: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.side-sublink {
+  display: block;
+  padding: 6px var(--space-2);
+  font-size: calc(var(--text-xs) * 1.1025);
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--navbar-muted);
+  text-decoration: none;
+  border-radius: var(--radius-sm);
 }
 
 /* ---------- Header drop-down menus and the narrow-screen drawer (Phase 4) ---------- */
@@ -885,19 +1029,25 @@ input[type="radio"]:focus-visible {
   display: none;
 }
 
-/* Below 900px the header keeps brand, alerts, theme and the menu button; everything else is in the drawer. */
-@media (max-width: 900px) {
-  .app-nav,
+/* Below 1024px the sidebar is gone: the top strip keeps the brand, alerts, theme and the menu
+   button, and everything else is in the drawer. */
+@media (max-width: 1023px) {
+  .app-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .app-sidebar,
   .app-user-menu {
     display: none;
   }
 
-  .app-menu-button {
-    display: inline-flex;
+  .app-brand-compact {
+    display: block;
+    margin-right: auto;
   }
 
-  .app-user {
-    margin-left: auto;
+  .app-menu-button {
+    display: inline-flex;
   }
 }
 
@@ -907,10 +1057,10 @@ input[type="radio"]:focus-visible {
   align-items: center;
   gap: var(--space-3);
   font-size: var(--text-sm); /* user email */
-  color: var(--navbar-muted);
+  color: var(--text-secondary);
 }
 
-/* Theme toggle and Sign out match each other at 40px (T-209). */
+/* Theme toggle and the menu button match the bell at 40px (T-209). */
 .app-user .icon-button {
   width: 40px;
   height: 40px;
@@ -920,19 +1070,59 @@ input[type="radio"]:focus-visible {
   min-height: 40px;
 }
 
+/* The account button: avatar with initials, name and role, chevron. */
+.app-user .nav-dropdown-button {
+  gap: var(--space-2);
+  padding: 0 var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+}
+
+.app-user .nav-dropdown-button > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.user-avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--navbar-fg);
+  background: var(--heading-bg);
+  border-radius: 50%;
+}
+
+.user-name {
+  max-width: 180px;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-role {
+  color: var(--text-secondary);
+}
+
+/* T-233: every page fills the content area (everything right of the sidebar), left-aligned. The only
+   cap is a safety one for ultra-wide monitors; it is in page pixels (divided by the app zoom, T-230)
+   so it stays about 1920 screen pixels. Forms and long text keep their own narrower inner width. */
 .app-main {
-  max-width: 1200px;
-  margin: 0 auto;
+  max-width: calc(1920px / var(--app-zoom));
+  margin: 0;
   padding: var(--space-5);
 }
 
 /*
  * Edge-to-edge pages (T-213): a page that marks its root with data-fullwidth (the Leads search
- * screen) lifts the shell's 1200px cap; the page then limits and centres itself (T-214) and the
- * shell's 24px side padding is its margin on small screens. Other pages keep the normal shell.
+ * screen) trims the shell's top and bottom padding. T-233: the width cap is shell-wide now, so
+ * nothing else is special about it.
  */
 .app-main:has([data-fullwidth]) {
-  max-width: none;
   /* T-218: only the Leads page trims the shell's 24px top and bottom padding to 12px. */
   padding-block: 12px;
   padding-inline: 24px;
@@ -958,13 +1148,16 @@ input[type="radio"]:focus-visible {
  */
 @media (min-width: 1000px) and (min-height: 560px) {
   .app-shell {
-    display: flex;
-    flex-direction: column;
-    height: 100dvh;
+    height: calc(100dvh / var(--app-zoom));
     overflow: hidden;
   }
 
-  .app-header {
+  .app-content {
+    height: calc(100dvh / var(--app-zoom));
+    min-height: 0;
+  }
+
+  .app-topbar {
     position: static;
     flex: none;
   }
@@ -974,9 +1167,9 @@ input[type="radio"]:focus-visible {
     flex: 1 1 0;
     flex-direction: column;
     min-height: 0;
-    max-width: none;
+    max-width: calc(1920px / var(--app-zoom));
     margin: 0;
-    padding: 12px max(24px, calc((100% - 1200px) / 2));
+    padding: 12px var(--space-5);
     overflow-y: auto;
   }
 
@@ -1390,11 +1583,13 @@ input[type="radio"]:focus-visible {
 .badge {
   display: inline-flex;
   align-items: center;
+  width: fit-content;
   margin: 0 var(--space-1) var(--space-1) 0;
-  padding: 2px 10px;
+  padding: 3px 10px;
   font-size: var(--text-xs);
   font-weight: 600;
-  line-height: 1.5;
+  line-height: 1.2;
+  white-space: nowrap; /* a status never wraps into a tall pill (T-218) */
   color: var(--text-secondary);
   background: var(--bg-muted);
   border: 2px solid var(--border-subtle);
@@ -1716,7 +1911,7 @@ input[type="radio"]:focus-visible {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  max-width: 480px;
+  max-width: 720px /* readable inner width of a form (T-233) */;
 }
 
 .form-narrow .field {
@@ -2121,7 +2316,6 @@ input[type="radio"]:focus-visible {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
-  max-width: 1080px;
 }
 
 /*
@@ -2158,8 +2352,158 @@ input[type="radio"]:focus-visible {
   }
 }
 
+/*
+ * Segment profile dialog (T-239): tighter than the inline form it replaced. Text boxes start at
+ * 2 lines (64px) and stay resizable by the corner handle (longer text scrolls inside); 10px between
+ * fields, 4px from label to box; the label row (label, AI assist, Edit, Save) stays on one line; a
+ * normal gap sits above Show history. Specificity (`form.` + grid) beats the T-219 box heights.
+ */
+form.profile-dialog-form .profile-fields-grid {
+  gap: 10px;
+}
+
+/* T-243: the boxes grow to show all their text (no inner scrollbar); ProfileCard sets the height
+   from scrollHeight where `field-sizing: content` is not supported. */
+form.profile-dialog-form .profile-fields-grid textarea {
+  height: auto;
+  min-height: 64px;
+  max-height: none;
+  overflow-y: hidden;
+  field-sizing: content;
+  resize: vertical;
+}
+
+form.profile-dialog-form .editable-field,
+form.profile-dialog-form .field {
+  gap: 4px;
+}
+
+form.profile-dialog-form .editable-field-head,
+form.profile-dialog-form .editable-field-title {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+form.profile-dialog-form .history-toggle {
+  margin: 12px 0 0;
+}
+
 .settings-form .card-footer {
   margin-top: var(--space-2);
+}
+
+/*
+ * Admin settings forms (T-235), used by Sending limits and Default time zone: a white card with the
+ * fields in two equal columns (one column below 800px), one label / input / helper / error style.
+ * Add `admin-form` to a form and wrap its fields in `admin-form-grid` to get it.
+ */
+.admin-form {
+  background: var(--bg-surface);
+  border: var(--card-border-width) solid var(--card-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-sm);
+  gap: var(--space-5);
+  margin-bottom: var(--space-5);
+}
+
+/* T-247: the Sending limits page is three numbered cards inside a plain form. */
+.admin-sections {
+  gap: var(--space-4);
+  padding: 0;
+}
+
+.admin-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  margin-bottom: 0;
+}
+
+.admin-section-title {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+/* A unit ("emails", "days") at the right end of an input; display only. */
+.admin-form .input-with-unit {
+  position: relative;
+  display: block;
+}
+
+.admin-form .input-with-unit input {
+  padding-right: 5.5em;
+}
+
+.admin-form .input-unit {
+  position: absolute;
+  top: 50%;
+  right: var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: 400;
+  color: var(--text-secondary);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.admin-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px var(--space-5);
+  min-width: 0;
+}
+
+.admin-form-span {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 800px) {
+  .admin-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.admin-form .field {
+  gap: 6px;
+  min-width: 0;
+  font-size: 1.2075rem; /* 14px x1.2 x1.15 (T-238, T-240) */
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--text-primary);
+  overflow-wrap: anywhere; /* a long label wraps instead of being cut off */
+}
+
+.admin-form .field input:not([type="checkbox"]):not([type="radio"]),
+.admin-form .field select {
+  width: 100%;
+  min-width: 0;
+  font-size: 1.2075rem;
+  box-sizing: border-box;
+}
+
+.admin-form .field input:focus-visible,
+.admin-form .field select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.admin-form .field-hint,
+.admin-form .field-with-hint .field-hint {
+  margin: 0;
+  font-size: 1.12125rem; /* 13px x1.2 x1.15 (T-238, T-240) */
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.admin-form .field-with-hint {
+  gap: 6px;
+  min-width: 0;
+}
+
+.admin-form .field-error,
+.admin-form .field-with-hint [role="alert"] {
+  font-size: 1.12125rem;
+  color: var(--danger);
 }
 
 /* ---------- Structures accordion (T-179) ---------- */
@@ -2448,6 +2792,184 @@ input[type="radio"]:focus-visible {
   margin-left: auto;
 }
 
+/* T-248: version history as panels beside the segment profile dialog (white cards like the dialog,
+   above its backdrop). Panel 1 lists the versions, panel 2 shows one version read-only. */
+.history-flyout {
+  position: fixed;
+  z-index: 101;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  overflow-y: auto;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+}
+
+/* The details box grows into the list box's room when a version opens (about 150ms, none when the
+   user prefers reduced motion). */
+.history-flyout {
+  transition:
+    left 150ms ease,
+    width 150ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .history-flyout {
+    transition: none;
+  }
+}
+
+.history-flyout-header {
+  display: flex;
+  align-items: center;
+}
+
+.history-flyout-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px 4px;
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--accent-primary);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-control);
+}
+
+.history-flyout-back:hover {
+  text-decoration: underline;
+}
+
+.history-flyout-back:focus-visible,
+.history-flyout-title:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.history-flyout-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history-flyout-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-3);
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  background: var(--bg-surface);
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+}
+
+.history-flyout-row:hover,
+.history-flyout-row-active {
+  background: var(--accent-soft);
+  border-color: var(--accent-primary);
+}
+
+.history-flyout-row:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.history-flyout-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* Version label and date and time on one line. */
+.history-flyout-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
+.history-flyout-date {
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+
+.history-flyout-preview {
+  overflow: hidden;
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history-flyout-title {
+  margin: 0;
+}
+
+.history-flyout-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* Version details: each field a block across the full width of the box, name above as a small
+   uppercase label, text below at body size on normal lines. */
+.history-flyout-detail .version-changes {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+}
+
+.history-flyout-detail .version-changes > div {
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.history-flyout-detail .version-changes > div:last-child {
+  border-bottom: 0;
+}
+
+.history-flyout-detail .version-changes dt {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+}
+
+.history-flyout-detail .version-changes dd {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.history-flyout-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border-subtle);
+}
+
 .history-panel {
   flex-basis: 100%;
 }
@@ -2541,7 +3063,7 @@ input[type="radio"]:focus-visible {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  max-width: 560px;
+  max-width: 720px /* readable inner width of a form (T-233) */;
   margin-bottom: var(--space-6);
   padding: var(--space-5);
   border-radius: 10px;
@@ -2600,7 +3122,7 @@ input[type="radio"]:focus-visible {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--space-4);
-  max-width: 640px;
+  max-width: 720px /* readable inner width of a form (T-233) */;
 }
 
 .expanded-row .form-actions {
@@ -2618,7 +3140,7 @@ input[type="radio"]:focus-visible {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  max-width: 640px;
+  max-width: 720px /* readable inner width of a form (T-233) */;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -2884,7 +3406,7 @@ input[type="radio"]:focus-visible {
 }
 
 .progress-card {
-  max-width: 640px;
+  max-width: 720px /* readable inner width of a form (T-233) */;
   padding: var(--space-5);
 }
 
@@ -3091,22 +3613,84 @@ input[type="radio"]:focus-visible {
   min-width: 0;
 }
 
-@media (min-width: 560px) {
+/* KPI cards: two per row on mobile, three on tablet, one row of five on desktop. */
+.dash-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (min-width: 768px) {
   .dash-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
-@media (min-width: 900px) {
+@media (min-width: 1200px) {
   .dash-grid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
 
-@media (min-width: 1280px) {
-  .dash-grid {
-    grid-template-columns: repeat(5, 1fr);
-  }
+/* Card hover: border and shadow only, nothing moves. */
+.dash-grid > a {
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.dash-grid > a:hover {
+  box-shadow: var(--shadow-md, var(--shadow-sm));
+}
+
+/* The small soft-tinted icon at the top of a KPI card (StatCard `icon` + `tone`). */
+.dash-grid .stat-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: var(--space-2);
+  color: var(--accent-primary);
+  background: var(--accent-soft);
+  border-radius: 50%;
+}
+
+.dash-grid .stat-icon[data-tone="info"] {
+  color: var(--info);
+  background: var(--info-soft);
+}
+
+.dash-grid .stat-icon[data-tone="ok"] {
+  color: var(--ok);
+  background: var(--ok-soft);
+}
+
+.dash-grid .stat-icon[data-tone="warn"] {
+  color: var(--warn);
+  background: var(--warn-soft);
+}
+
+.dash-grid .stat-icon[data-tone="danger"] {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
+/* White card for the Replies section; its empty state is centred in the card. */
+.dash-card {
+  margin-top: var(--space-4);
+  padding: var(--space-4);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-sm);
+}
+
+.dash-card > h2 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-section);
+}
+
+.dash-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 180px;
 }
 
 .dash-updated {
@@ -3125,8 +3709,8 @@ input[type="radio"]:focus-visible {
   align-items: center;
   justify-content: center;
   padding: 8px;
-  /* Bright white on the dark navbar (T-225); the SVG strokes inherit it. */
-  color: var(--navbar-fg);
+  /* Secondary text colour on the light top strip; the SVG strokes inherit it. */
+  color: var(--text-secondary);
   background: none;
   border: 1px solid transparent;
   border-radius: var(--radius-control);
@@ -3140,8 +3724,8 @@ input[type="radio"]:focus-visible {
 }
 
 .bell-button:hover {
-  color: var(--navbar-fg);
-  border-color: var(--navbar-muted);
+  color: var(--text-primary);
+  background: var(--bg-hover);
 }
 
 .bell-badge {
@@ -3223,7 +3807,7 @@ input[type="radio"]:focus-visible {
 }
 
 @media (max-width: 720px) {
-  .app-header {
+  .app-topbar {
     gap: var(--space-3);
     padding: 0 var(--space-3);
   }
@@ -5243,7 +5827,7 @@ input[type="radio"]:focus-visible {
 /* A campaign with a lead waiting for approval: the admin's Campaigns row takes the warning colours,
    the same as its "Waiting for approval" badge (T-224, T-205). */
 .ui-data-table tbody tr.campaign-row-awaiting-approval {
-  background: var(--warn-soft);
+  background: color-mix(in srgb, var(--warn-soft) 55%, var(--bg-surface));
 }
 
 .ui-data-table tbody tr.campaign-row-awaiting-approval > td:first-child {
@@ -5251,7 +5835,7 @@ input[type="radio"]:focus-visible {
 }
 
 .ui-data-table tbody tr.campaign-row-awaiting-approval:hover {
-  background: color-mix(in srgb, var(--warn-border) 18%, var(--warn-soft));
+  background: color-mix(in srgb, var(--warn-border) 10%, var(--warn-soft));
 }
 
 /* Feedback box under the admin's Reject button (T-222). */
@@ -5662,7 +6246,7 @@ input[type="radio"]:focus-visible {
 /* Scroll targets of the monitor page (pause strip, editor, job queue): keep them clear of the
    sticky header. Only the scroll offset changes, never the layout. */
 .monitor-page > div {
-  scroll-margin-top: calc(var(--header-height) + var(--space-3));
+  scroll-margin-top: calc(var(--topbar-height) + var(--space-3));
 }
 
 /* The change card's lead name opens the full email; it reads as a link, not plain text. */
@@ -5688,4 +6272,376 @@ input[type="radio"]:focus-visible {
   font-size: var(--text-sm);
   color: var(--text-secondary);
   overflow-wrap: anywhere;
+}
+
+/* ---------- Campaigns page, Apollo-style layout (T-217, fixed in T-218) ---------- */
+/* Status strip (sized to its content) and the search on one row; they wrap on narrow screens. */
+.camp-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: var(--space-3);
+}
+
+/* Search row: fills the rest of the line, the box is as tall as the strip (stretch). */
+/* Campaign detail tabs (T-236): Contacts, Emails and the Activity timeline. */
+.camp-detail-tab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.camp-detail-toolbar {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.camp-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.camp-timeline-card {
+  padding: var(--space-3) var(--space-4);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.camp-timeline-text {
+  margin: 0 0 var(--space-1);
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.camp-timeline-when {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+
+.camp-timeline-icon {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.25rem;
+}
+
+.camp-search-row {
+  display: flex;
+  flex: 1 1 auto;
+  justify-content: flex-end; /* T-236: the search sits at the far right of the strip's row */
+  margin-left: auto;
+  align-items: stretch;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.camp-search {
+  display: flex;
+  flex: 0 1 300px; /* T-236: about 300px wide, as tall as the strip */
+  max-width: 300px;
+  min-width: 0;
+}
+
+.camp-search > *,
+.camp-search > * > div {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.camp-search input {
+  height: 100%;
+}
+
+.camp-owner-filter {
+  display: flex;
+  flex: 0 1 240px;
+}
+
+.camp-owner-filter > div,
+.camp-owner-filter select {
+  height: 100%;
+}
+
+.camp-owner-filter > div {
+  flex: 1;
+}
+
+.camp-card {
+  box-shadow: var(--shadow-sm);
+}
+
+/* Campaigns table: Name takes the free space; the other columns size to their content and never
+   wrap (the status badge, emails and dates stay on one line); counts are centred with their headers. */
+.camp-page .ui-data-table {
+  width: 100%;
+}
+
+.camp-page .camp-col-fit {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.camp-page .camp-col-num {
+  text-align: center;
+}
+
+/* ---------- Voice and profiles page (T-228); everything is scoped to .settings-page ---------- */
+/* No max-width (T-231): like Leads and Campaigns the page fills everything after the sidebar. A
+   1600px cap read as half the screen once the app opened at 60% zoom (T-230). */
+.settings-page {
+  width: 100%;
+  min-width: 0;
+}
+
+.settings-page .button,
+.settings-page .link-button,
+.settings-page .ai-assist-button {
+  white-space: nowrap;
+}
+
+/* Voice card: Company description and Differentiator full width, Tone and Banned words side by side. */
+.settings-page .settings-form {
+  box-shadow: var(--shadow-sm);
+}
+
+/* T-245: all four fields two per row (Company description + Differentiator, then Tone + Banned
+   words), 20px apart; a row's two boxes share one height (grid stretch) and grow to show all their
+   text with no inner scrollbar. */
+.settings-page .settings-grid.settings-grid-single {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4) 20px;
+  align-items: stretch;
+}
+
+.settings-page .settings-grid.settings-grid-single textarea {
+  min-height: 64px;
+  max-height: none;
+  overflow-y: hidden;
+  field-sizing: content;
+}
+
+.settings-page .settings-grid.settings-grid-single .editable-field-head,
+.settings-page .settings-grid.settings-grid-single .editable-field-title {
+  flex-wrap: nowrap;
+}
+
+@media (max-width: 900px) {
+  .settings-page .settings-grid.settings-grid-single {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Label bold with AI assist beside it; Edit and Save at the right end of the same line. */
+.settings-page .editable-field-title {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+}
+
+.settings-page .editable-field-head label {
+  font-weight: 700;
+}
+
+.settings-page .ai-assist-button {
+  padding: 2px 8px;
+  color: var(--accent-primary);
+  background: transparent;
+  border-color: transparent;
+}
+
+.settings-page .ai-assist-button:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+
+/* Segment profiles: a heading with its text, then group cards in two columns. */
+.settings-page .profiles-section > .section-header h2 {
+  width: auto;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.profile-groups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .profile-groups {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.profile-group-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.profile-tile {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--accent-fg);
+  background: var(--accent-primary);
+  border-radius: var(--radius-card);
+}
+
+/* Rows: name, description and the Edit control in the same columns down the card. */
+.settings-page .profile-row {
+  border-bottom: 1px solid var(--border-subtle);
+  border-left: 0;
+}
+
+.settings-page .profile-row .accordion-header {
+  display: grid;
+  grid-template-columns: minmax(96px, 0.8fr) minmax(0, 2fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 10px var(--space-1);
+}
+
+.settings-page .profile-row .accordion-title {
+  display: contents;
+}
+
+.settings-page .profile-row .profile-name {
+  font-weight: 700;
+}
+
+.settings-page .profile-row .accordion-toggle {
+  margin: 0;
+  padding: 4px 12px;
+  color: var(--accent-primary);
+  white-space: nowrap;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+}
+
+
+/* ---------- Outbox redesign (T-253) ---------- */
+.outbox-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+
+.outbox-toolbar-search {
+  flex: 1 1 260px;
+  min-width: 220px;
+}
+
+.outbox-toolbar-actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+.outbox-recipient-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.outbox-recipient-name {
+  font-weight: 600;
+}
+
+.outbox-preview-button {
+  display: inline-grid;
+  place-items: center;
+  width: var(--control-height-sm);
+  height: var(--control-height-sm);
+  color: var(--accent-primary);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-control);
+}
+
+.outbox-preview-button:hover {
+  background: var(--bg-hover);
+}
+
+.outbox-preview-button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.outbox-preview-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.outbox-table-card tbody tr:hover td {
+  background: var(--bg-hover);
+}
+
+/* T-255: explicit widths for the Outbox filter bar so the controls never grow to fill the row;
+   the free space stays at the right end. Search/Campaign/Status are 10% under their old base
+   (260/160/160px) and the dates are wide enough for dd-mm-yyyy plus the calendar icon. */
+.outbox-toolbar {
+  --outbox-search-width: 370px; /* T-256: 234px x 0.8 = 187px would cut the placeholder, so this is the estimated width that fits it on one line */
+  --outbox-select-width: 144px;
+  --outbox-date-width: 200px;
+  align-items: flex-end;
+}
+
+.outbox-toolbar .outbox-toolbar-search {
+  flex: none;
+  width: var(--outbox-search-width);
+  min-width: 0;
+}
+
+.outbox-toolbar .outbox-filter-field {
+  flex: none;
+  width: var(--outbox-select-width);
+}
+
+.outbox-toolbar .outbox-filter-date {
+  flex: none;
+  width: var(--outbox-date-width);
+}
+
+.outbox-toolbar .outbox-toolbar-search input {
+  height: var(--field-height);
+  min-height: var(--field-height);
+}
+
+.outbox-toolbar-actions {
+  margin-left: 0;
+}
+
+@media (max-width: 720px) {
+  .outbox-toolbar .outbox-toolbar-search,
+  .outbox-toolbar .outbox-filter-field,
+  .outbox-toolbar .outbox-filter-date {
+    flex: 1 1 100%;
+    width: auto;
+  }
 }

@@ -6,15 +6,17 @@
  * Needed so the Profiles page shows nine profiles with the same behaviour (five guidance texts,
  * per-field AI assist, edit and save, restore default, history) without nine copies of the form.
  * The calls are passed in, so the same card serves size and industry profiles. The server enforces
- * who may save or restore, and a refusal appears as a message.
+ * who may save or restore, and a refusal appears as a message. T-234: the row stays compact and its
+ * form opens in the shared Dialog instead of expanding below the row.
  */
-import { useId, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import EditableField from "@/components/content/EditableField";
 import FieldAiAssist from "@/components/content/FieldAiAssist";
 import Notice, { type NoticeMessage } from "@/components/content/Notice";
 import RestoreDefaultButton from "@/components/content/RestoreDefaultButton";
 import VersionHistory from "@/components/content/VersionHistory";
+import Dialog from "@/components/ui/Dialog";
 import type { ConfigVersionListResponse, ProfileGuidanceUpdate } from "@/lib/content/api";
 import { changedFields, PROFILE_FIELDS } from "@/lib/content/config";
 import { describeContentFailure } from "@/lib/content/messages";
@@ -82,9 +84,17 @@ function assistContext(
 export default function ProfileCard<P extends ProfileTexts & { name: string }>({
   profile,
   subtitle,
+  groupName,
   isAdmin,
   calls,
-}: Readonly<{ profile: P; subtitle: string; isAdmin: boolean; calls: ProfileCalls<P> }>) {
+}: Readonly<{
+  profile: P;
+  subtitle: string;
+  /** The card's group ("Company size", "Industry"), shown above the profile name in the dialog. */
+  groupName: string;
+  isAdmin: boolean;
+  calls: ProfileCalls<P>;
+}>) {
   // The last saved values: the starting point for "what changed", updated after each save.
   const [saved, setSaved] = useState<ProfileTexts>(textsOf(profile));
   const [draft, setDraft] = useState<ProfileTexts>(textsOf(profile));
@@ -92,7 +102,23 @@ export default function ProfileCard<P extends ProfileTexts & { name: string }>({
   const [busy, setBusy] = useState(false);
   const [historyKey, setHistoryKey] = useState(0);
   const [open, setOpen] = useState(false);
-  const bodyId = useId();
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // T-243: the dialog's text boxes show all their text. Browsers with `field-sizing: content` do it
+  // in CSS; for the others set each box's height from its scrollHeight when the dialog opens, when a
+  // draft changes and when the window width changes.
+  useEffect(() => {
+    if (!open || (typeof CSS !== "undefined" && CSS.supports("field-sizing", "content"))) return;
+    function fit() {
+      formRef.current?.querySelectorAll("textarea").forEach((box) => {
+        box.style.height = "auto";
+        box.style.height = `${box.scrollHeight}px`;
+      });
+    }
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [open, draft]);
 
   const changes = changedFields(saved, draft);
 
@@ -139,122 +165,123 @@ export default function ProfileCard<P extends ProfileTexts & { name: string }>({
     return true;
   }
 
-  /** Throws away unsaved edits and closes the drawer. */
+  /** Throws away unsaved edits and closes the dialog. */
   function cancel() {
     setDraft(saved);
     setNotice(null);
     setOpen(false);
   }
 
+  const form = isAdmin ? (
+    <form
+      ref={formRef}
+      className="profile-dialog-form"
+      onSubmit={(event: FormEvent) => event.preventDefault()}
+      aria-label={`Edit ${profile.name}`}
+    >
+      <div className="profile-fields-grid">
+        {PROFILE_FIELDS.map((field) => (
+          <FieldAiAssist
+            key={field.name}
+            section="segment_profile"
+            field={field}
+            values={{ [field.name]: draft[field.name] }}
+            context={assistContext(profile.name, subtitle, draft, field.name)}
+            onApply={(text) => setDraft((current) => ({ ...current, [field.name]: text }))}
+          >
+            {(aiChanged, aiAction) => (
+              <EditableField
+                label={field.label}
+                value={draft[field.name]}
+                beforeEdit={aiAction}
+                className={[fieldSizeClass(field.name), aiChanged ? "field-ai-changed" : ""]
+                  .filter(Boolean)
+                  .join(" ")}
+                dirty={field.name in changes}
+                busy={busy}
+                onChange={(text) => setDraft((current) => ({ ...current, [field.name]: text }))}
+                onRevert={() =>
+                  setDraft((current) => ({ ...current, [field.name]: saved[field.name] }))
+                }
+                onSave={() => handleSaveField(field.name, field.label)}
+              />
+            )}
+          </FieldAiAssist>
+        ))}
+      </div>
+      <Notice message={notice} />
+      <VersionHistory
+        load={calls.versions}
+        refreshKey={String(historyKey)}
+        inline
+        flyout
+        busy={busy}
+        onRestore={(versionNumber) =>
+          void run(calls.restoreVersion(versionNumber), `${profile.name} restored to v${versionNumber}.`)
+        }
+      />
+    </form>
+  ) : (
+    <>
+      <dl className="read-only">
+        {PROFILE_FIELDS.map((field) => (
+          <div key={field.name}>
+            <dt>{field.label}</dt>
+            <dd>{saved[field.name] || <span className="empty-value">Not set</span>}</dd>
+          </div>
+        ))}
+      </dl>
+      <VersionHistory load={calls.versions} refreshKey={String(historyKey)} inline flyout />
+    </>
+  );
+
   return (
     <article className="profile-row">
-      {/* The whole row is the toggle; it shows the name and who the profile applies to. */}
+      {/* The whole row opens the dialog; it shows the name and who the profile applies to. */}
       <h3 className="accordion-heading">
         <button
           type="button"
           className="accordion-header"
-          aria-expanded={open}
-          aria-controls={bodyId}
-          onClick={() => setOpen(!open)}
+          aria-haspopup="dialog"
+          onClick={() => setOpen(true)}
         >
           <span className="accordion-title">
             <span className="profile-name">{profile.name}</span>
             <span className="muted">{subtitle}</span>
           </span>
-          <span className="accordion-toggle">
-            {open ? "Close ▴" : isAdmin ? "Edit ▾" : "View ▾"}
-          </span>
+          <span className="accordion-toggle">{isAdmin ? "Edit" : "View"}</span>
         </button>
       </h3>
       {open && (
-        <div className="profile-drawer" id={bodyId}>
-          {isAdmin ? (
-            <form onSubmit={(event: FormEvent) => event.preventDefault()} aria-label={`Edit ${profile.name}`}>
-              <div className="profile-fields-grid">
-                {PROFILE_FIELDS.map((field) => (
-                  <FieldAiAssist
-                    key={field.name}
-                    section="segment_profile"
-                    field={field}
-                    values={{ [field.name]: draft[field.name] }}
-                    context={assistContext(profile.name, subtitle, draft, field.name)}
-                    onApply={(text) =>
-                      setDraft((current) => ({ ...current, [field.name]: text }))
-                    }
-                  >
-                    {(aiChanged, aiAction) => (
-                      <EditableField
-                        label={field.label}
-                        value={draft[field.name]}
-                        beforeEdit={aiAction}
-                        className={[
-                          fieldSizeClass(field.name),
-                          aiChanged ? "field-ai-changed" : "",
-                        ]
-                          .filter(Boolean)
-                          .join(" ")}
-                        dirty={field.name in changes}
-                        busy={busy}
-                        onChange={(text) =>
-                          setDraft((current) => ({ ...current, [field.name]: text }))
-                        }
-                        onRevert={() =>
-                          setDraft((current) => ({
-                            ...current,
-                            [field.name]: saved[field.name],
-                          }))
-                        }
-                        onSave={() => handleSaveField(field.name, field.label)}
-                      />
-                    )}
-                  </FieldAiAssist>
-                ))}
-              </div>
-              <Notice message={notice} />
-              <div className="card-footer">
+        <Dialog
+          title={profile.name}
+          description={groupName}
+          size="wide"
+          closeLabel="Close"
+          // Unsaved edits must not be lost to a stray click outside; Escape, X and Cancel discard them.
+          dismissOnBackdrop={Object.keys(changes).length === 0}
+          onClose={cancel}
+          footer={
+            isAdmin ? (
+              <>
                 <RestoreDefaultButton
                   label={`Restore default for ${profile.name}`}
                   busy={busy}
-                  onConfirm={() =>
-                    void run(calls.restore(), `${profile.name} restored to the default.`)
-                  }
+                  onConfirm={() => void run(calls.restore(), `${profile.name} restored to the default.`)}
                 />
                 <button className="button button-secondary" type="button" onClick={cancel}>
                   Cancel
                 </button>
-                <VersionHistory
-                  load={calls.versions}
-                  refreshKey={String(historyKey)}
-                  inline
-                  busy={busy}
-                  onRestore={(versionNumber) =>
-                    void run(
-                      calls.restoreVersion(versionNumber),
-                      `${profile.name} restored to v${versionNumber}.`,
-                    )
-                  }
-                />
-              </div>
-            </form>
-          ) : (
-            <>
-              <dl className="read-only">
-                {PROFILE_FIELDS.map((field) => (
-                  <div key={field.name}>
-                    <dt>{field.label}</dt>
-                    <dd>{saved[field.name] || <span className="empty-value">Not set</span>}</dd>
-                  </div>
-                ))}
-              </dl>
-              <div className="card-footer">
-                <button className="button button-secondary" type="button" onClick={cancel}>
-                  Close
-                </button>
-                <VersionHistory load={calls.versions} refreshKey={String(historyKey)} inline />
-              </div>
-            </>
-          )}
-        </div>
+              </>
+            ) : (
+              <button className="button button-secondary" type="button" onClick={cancel}>
+                Close
+              </button>
+            )
+          }
+        >
+          {form}
+        </Dialog>
       )}
     </article>
   );

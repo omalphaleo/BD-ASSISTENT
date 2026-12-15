@@ -13,9 +13,13 @@
  * enforces every rule again.
  */
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 
 import AttachmentsPanel from "@/components/campaigns/AttachmentsPanel";
+import CampaignActivityTab from "@/components/campaigns/detail/CampaignActivityTab";
+import CampaignContactsTab from "@/components/campaigns/detail/CampaignContactsTab";
+import CampaignEmailsTab from "@/components/campaigns/detail/CampaignEmailsTab";
 import CampaignSummary from "@/components/campaigns/CampaignSummary";
 import EstimateCard from "@/components/campaigns/operation/EstimateCard";
 import OperationPanel from "@/components/campaigns/operation/OperationPanel";
@@ -65,8 +69,17 @@ import ButtonLink from "@/components/ui/ButtonLink";
 import { BANDED_TABLE_CLASS } from "@/components/ui/bandedTable";
 import Skeleton from "@/components/ui/Skeleton";
 import PageHeader from "@/components/ui/PageHeader";
+import Tabs, { type TabItem } from "@/components/ui/Tabs";
 
 type Notice = Readonly<{ kind: "success" | "error"; text: string }>;
+
+/** The sections of one campaign (T-236); the chosen one is kept in the address as ?tab=. */
+const DETAIL_TABS: readonly TabItem[] = [
+  { id: "overview", label: "Overview" },
+  { id: "contacts", label: "Contacts" },
+  { id: "emails", label: "Emails" },
+  { id: "activity", label: "Activity" },
+];
 
 /** Campaign states that have a live execution monitor page. */
 const MONITOR_STATUSES: readonly string[] = [
@@ -91,6 +104,16 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
   // Whether the attachments panel is open; the paperclip button in the Leads card header toggles it.
   const [showAttachments, setShowAttachments] = useState(false);
   const op = useCampaignOperation({ campaignId, onChanged: reload });
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const requestedTab = searchParams.get("tab");
+  const tab = DETAIL_TABS.some((item) => item.id === requestedTab) ? requestedTab : "overview";
+
+  /** Switches the tab by changing the address, so a refresh or a shared link opens the same tab. */
+  function selectTab(id: string) {
+    router.replace(id === "overview" ? pathname : `${pathname}?tab=${id}`, { scroll: false });
+  }
 
   async function act(
     call: typeof submitCampaignCampaignsCampaignIdSubmitPost,
@@ -386,6 +409,17 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
         />
       )}
 
+      <Tabs
+        label="Campaign sections"
+        tabs={DETAIL_TABS}
+        activeId={tab}
+        onSelect={selectTab}
+      />
+      {tab === "contacts" && <CampaignContactsTab campaignId={campaignId} />}
+      {tab === "emails" && <CampaignEmailsTab campaignId={campaignId} />}
+      {tab === "activity" && <CampaignActivityTab campaignId={campaignId} />}
+      {tab === "overview" && (
+      <>
       <div className={showEstimate ? "campaign-overview-grid" : "campaign-overview-single"}>
         <CampaignSummary campaign={campaign} />
         {showEstimate && <EstimateCard campaignId={campaignId} refreshKey={op.refreshKey} />}
@@ -594,6 +628,8 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
           </div>
         )}
       </section>
+      </>
+      )}
     </section>
   );
 }

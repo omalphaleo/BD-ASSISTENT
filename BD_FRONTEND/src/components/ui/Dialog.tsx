@@ -33,6 +33,12 @@ export type DialogProps = Readonly<{
   placement?: "center" | "right";
   /** "alertdialog" is for confirmations: a click outside does not close it. */
   role?: "dialog" | "alertdialog";
+  /** Label for a close (X) button in the header (T-234); the button is shown only when given. */
+  closeLabel?: string;
+  /** False keeps a backdrop click from closing it, e.g. while a form has unsaved changes (T-234). */
+  dismissOnBackdrop?: boolean;
+  /** "form" is a wider panel (about 560px) for edit forms (T-234); "wide" is 40% wider and tighter (T-239). */
+  size?: "default" | "form" | "wide";
 }>;
 
 /** Renders the overlay; mount it only while it is open (`open && <Dialog …/>`). */
@@ -44,6 +50,9 @@ export default function Dialog({
   onClose,
   placement = "center",
   role = "dialog",
+  closeLabel,
+  dismissOnBackdrop = true,
+  size = "default",
 }: DialogProps) {
   const titleId = useId();
   const descriptionId = useId();
@@ -91,7 +100,7 @@ export default function Dialog({
     <div
       className={styles.backdrop}
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget && role === "dialog") onClose();
+        if (event.target === event.currentTarget && role === "dialog" && dismissOnBackdrop) onClose();
       }}
     >
       <div
@@ -101,7 +110,9 @@ export default function Dialog({
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
-        className={`${styles.dialog} ${placement === "right" ? styles.drawer : ""}`.trim()}
+        className={[styles.dialog, placement === "right" ? styles.drawer : "", size === "form" ? styles.dialogForm : "", size === "wide" ? styles.dialogWide : ""]
+          .filter(Boolean)
+          .join(" ")}
         onKeyDown={onKeyDown}
       >
         <header className={styles.dialogHeader}>
@@ -112,6 +123,11 @@ export default function Dialog({
             <p id={descriptionId} className={styles.dialogDescription}>
               {description}
             </p>
+          )}
+          {closeLabel && (
+            <button type="button" className={styles.dialogClose} aria-label={closeLabel} onClick={onClose}>
+              ×
+            </button>
           )}
         </header>
         <div className={styles.dialogBody}>{children}</div>

@@ -33,14 +33,18 @@ vi.mock("next/link", () => ({
 const REP: UserResponse = { id: "1", email: "rep@example.test", role: "rep", must_change_password: false };
 const ADMIN: UserResponse = { id: "2", email: "admin@example.test", role: "admin", must_change_password: false };
 
-function renderShell(user: UserResponse) {
-  return render(
+function shellTree(user: UserResponse) {
+  return (
     <AuthProvider user={user} csrfToken="test-csrf-token">
       <AppShell user={user}>
         <p>Page body</p>
       </AppShell>
-    </AuthProvider>,
+    </AuthProvider>
   );
+}
+
+function renderShell(user: UserResponse) {
+  return render(shellTree(user));
 }
 
 const main = () => screen.getByRole("navigation", { name: "Main" });
@@ -50,7 +54,9 @@ beforeEach(() => {
 });
 
 describe("Leads group", () => {
-  it("Leads is a link; its arrow opens Import and Opt-outs, and Escape closes it and refocuses the arrow", async () => {
+  it("Leads is a tile link; its chevron toggle ('Leads menu') opens and closes Import and Opt-outs", async () => {
+    // Off the Leads pages the group starts closed (on one of its pages it opens by itself).
+    nav.pathname = "/dashboard";
     renderShell(REP);
 
     expect(within(main()).getByRole("link", { name: "Leads" })).toHaveAttribute("href", "/leads");
@@ -63,26 +69,26 @@ describe("Leads group", () => {
     expect(within(main()).getByRole("link", { name: "Import" })).toHaveAttribute("href", "/leads/import");
     expect(within(main()).getByRole("link", { name: "Opt-outs" })).toHaveAttribute("href", "/opt-outs");
 
-    await userEvent.keyboard("{Escape}");
+    await userEvent.click(arrow);
     expect(arrow).toHaveAttribute("aria-expanded", "false");
-    expect(arrow).toHaveFocus();
     expect(within(main()).queryByRole("link", { name: "Import" })).not.toBeInTheDocument();
   });
 
-  it("choosing a menu link closes the menu", async () => {
+  it("the group is expanded while one of its pages is current", () => {
+    nav.pathname = "/opt-outs";
     renderShell(REP);
 
-    await userEvent.click(within(main()).getByRole("button", { name: "Leads menu" }));
-    await userEvent.click(within(main()).getByRole("link", { name: "Opt-outs" }));
-
-    expect(within(main()).queryByRole("link", { name: "Opt-outs" })).not.toBeInTheDocument();
+    expect(within(main()).getByRole("button", { name: "Leads menu" })).toHaveAttribute("aria-expanded", "true");
+    expect(within(main()).getByRole("link", { name: "Opt-outs" })).toHaveAttribute("aria-current", "page");
   });
 
-  it("tabbing out of the menu closes it", async () => {
-    renderShell(REP);
+  it("moving to a page outside the group collapses a group that opened by itself", () => {
+    nav.pathname = "/leads";
+    const { rerender } = renderShell(REP);
+    expect(within(main()).getByRole("link", { name: "Import" })).toBeInTheDocument();
 
-    await userEvent.click(within(main()).getByRole("button", { name: "Leads menu" }));
-    await userEvent.click(screen.getByText("Page body"));
+    nav.pathname = "/dashboard";
+    rerender(shellTree(REP));
 
     expect(within(main()).queryByRole("link", { name: "Import" })).not.toBeInTheDocument();
   });
@@ -100,9 +106,9 @@ describe("active state", () => {
     nav.pathname = "/leads/quarantine";
     const { container } = renderShell(REP);
 
-    expect(container.querySelector('.nav-dropdown[data-active="true"]')).toBeInTheDocument();
+    // The group is marked active and is open by itself, so no click is needed to see Import.
+    expect(container.querySelector('.side-group[data-active="true"]')).toBeInTheDocument();
     expect(within(main()).getByRole("link", { name: "Leads" })).not.toHaveAttribute("aria-current");
-    await userEvent.click(within(main()).getByRole("button", { name: "Leads menu" }));
     expect(within(main()).getByRole("link", { name: "Import" })).toHaveAttribute("aria-current", "page");
   });
 
@@ -110,7 +116,8 @@ describe("active state", () => {
     nav.pathname = "/users";
     renderShell(ADMIN);
 
-    await userEvent.click(within(main()).getByRole("button", { name: "Admin menu" }));
+    // The Admin menu opens by itself while one of its pages is current.
+    expect(within(main()).getByRole("button", { name: "Admin menu" })).toHaveAttribute("aria-expanded", "true");
     expect(within(main()).getByRole("link", { name: "Admin" })).toHaveAttribute("aria-current", "page");
     expect(within(main()).getByRole("link", { name: "Dev testing" })).not.toHaveAttribute("aria-current");
   });

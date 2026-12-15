@@ -16,6 +16,7 @@ import {
   type CampaignListResponse,
   type OutboxDetail,
   type OutboxListResponse,
+  type OutreachMessageStatus,
 } from "@/lib/outbox/api";
 import {
   describeOutboxFailure,
@@ -142,4 +143,35 @@ export function useOutboxDetail(messageId: string): OutboxView<OutboxDetail> {
 /** The campaigns the user may see, for the filter dropdown. */
 export function useCampaignOptions(): OutboxView<CampaignListResponse> {
   return useLoaded("campaigns", () => listCampaignsCampaignsGet());
+}
+
+/**
+ * The real number of emails for each status tab (T-253), from the same list endpoint with a page
+ * size of one: the answer's `total` is the count for the campaign and dates chosen, so the tabs
+ * never show invented numbers. `null` while a count is loading or failed.
+ */
+export function useOutboxCounts(
+  filters: OutboxFilters,
+  refreshKey: number,
+): Readonly<Record<"all" | "planned" | "sent" | "failed", number | null>> {
+  const useCount = (status: OutreachMessageStatus | undefined) =>
+    useLoaded(JSON.stringify({ ...filters, status, page: 0, refreshKey }), () =>
+      listOutboxOutboxGet({
+        query: {
+          campaign_id: filters.campaign,
+          status,
+          step: filters.step,
+          date_from: filters.dateFrom,
+          date_to: filters.dateTo,
+          limit: 1,
+          offset: 0,
+        },
+      }),
+    ).data?.total ?? null;
+  return {
+    all: useCount(undefined),
+    planned: useCount("planned"),
+    sent: useCount("sent"),
+    failed: useCount("failed"),
+  };
 }

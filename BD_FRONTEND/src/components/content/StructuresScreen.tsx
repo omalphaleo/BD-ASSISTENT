@@ -13,6 +13,7 @@ import StructureCard from "@/components/content/StructureCard";
 import { useCurrentUser } from "@/lib/auth-context";
 import { listStructuresContentStructuresGet } from "@/lib/content/api";
 import { useLoad } from "@/lib/content/useLoad";
+import SettingsTabs from "@/components/content/SettingsTabs";
 
 /** Renders the first email and the two follow-ups, in sequence order. */
 export default function StructuresScreen() {
@@ -28,6 +29,7 @@ export default function StructuresScreen() {
         {isAdmin ? "You can edit the values here." : "Only an admin can change them."} See also
         the <Link href="/content/voice">voice</Link>.
       </p>
+      <SettingsTabs active="structures" />
       {loading && <p aria-live="polite">Loading…</p>}
       {error && (
         <p className="notice notice-error" role="alert">

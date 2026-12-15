@@ -91,7 +91,7 @@ export default function ReviewQueue({ campaignId }: Readonly<{ campaignId?: stri
         tabs={
           total > 0 ? (
             <Tabs
-              label="Sequence status"
+              label="Sequence status" look="filter"
               tabs={tabs}
               activeId={view.status}
               onSelect={(status) => setView({ status })}

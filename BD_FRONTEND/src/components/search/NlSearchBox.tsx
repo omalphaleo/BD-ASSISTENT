@@ -1,11 +1,13 @@
 "use client";
 
 /**
- * The natural-language search box of the Leads screen (task M3-A6, plan section 9).
+ * The natural-language search box of the Leads screen (task M3-A6, plan section 9), shown in the
+ * toolbar row beside Export CSV.
  *
- * Needed so BD can type "CFOs at pharma companies in Karnataka" instead of ticking filters. It
- * hands the interpreted filters to the screen, which shows them in the filter panel and applies
- * them at once; the user can still edit them and press "Apply filters" again. Filter fields the
+ * Needed so BD can type "CFOs at pharma companies in Karnataka" and press Enter instead of ticking
+ * filters (no button, no visible hint). It hands the interpreted filters to the screen, which shows
+ * them in the filter panel and applies them at once; the user can still edit them and press
+ * "Apply filters" again. Filter fields the
  * server could not apply are listed under the box, but unmatched words are not shown. If AI search
  * fails, a plain message appears and everything else on the screen keeps working. It holds no
  * business rule: the server proposes and validates the filters.
@@ -13,8 +15,6 @@
 import { useId, useState, type KeyboardEvent } from "react";
 
 import styles from "@/components/search/search.module.css";
-import FilterSection from "@/components/ui/FilterSection";
-import Button from "@/components/ui/Button";
 import SearchField from "@/components/ui/SearchField";
 import type { FilterSet } from "@/lib/search/filters";
 import {
@@ -65,63 +65,47 @@ export default function NlSearchBox({ onInterpreted }: Props) {
   }
 
   return (
-    <FilterSection inline title="Search by sentence" regionLabel="Search by sentence">
-      <div className={styles.cardBody}>
-        <form
-          className={styles.stack}
-          onSubmit={(e) => e.preventDefault()} // Enter is handled on the input (handleKeyDown)
-        >
-          <SearchField
-            id={inputId}
-            label="Describe who you are looking for"
-            placeholder="CFOs at pharma companies in Karnataka"
-            aria-describedby={hintId}
-            maxLength={MAX_NL_QUERY_LENGTH}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={handleKeyDown}
-          />
-          {/* The button does what Enter does; it is disabled, with the reason shown, while the box is empty. */}
-          <Button
-            variant="primary"
-            disabled={!isInterpretable(query) || busy}
-            disabledReason={busy ? "Searching…" : "Type a sentence to search"}
-            loading={busy}
-            onClick={() => void interpret()}
-          >
-            Search
-          </Button>
-          {!isInterpretable(query) && (
-            <p className={styles.hint}>Type a sentence, then press Search or Enter.</p>
-          )}
-          <span id={hintId} className="visually-hidden">
-            Press Enter to interpret.
-          </span>
-          {busy && (
-            <p className={styles.hint} role="status">
-              Interpreting…
-            </p>
-          )}
-        </form>
-
-        {failure && (
-          <p className={styles.notice} role="alert">
-            {failure}
+    <div className={styles.sentenceSearch}>
+      <form
+        onSubmit={(e) => e.preventDefault()} // Enter is handled on the input (handleKeyDown)
+      >
+        <SearchField
+          id={inputId}
+          label="Describe who you are looking for"
+          hideLabel
+          placeholder="CFOs at pharma companies in Karnataka"
+          aria-describedby={hintId}
+          maxLength={MAX_NL_QUERY_LENGTH}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={handleKeyDown}
+        />
+        <span id={hintId} className="visually-hidden">
+          Press Enter to interpret.
+        </span>
+      </form>
+      {busy && (
+        <p className={styles.hint} role="status">
+          Interpreting…
+        </p>
+      )}
+      {failure && (
+        <p className={styles.notice} role="alert">
+          {failure}
+        </p>
+      )}
+      {notices && (
+        <div aria-live="polite">
+          <p className={styles.hint}>
+            Filters applied. Edit them below if needed, then press Apply filters again.
           </p>
-        )}
-        {notices && (
-          <div aria-live="polite">
-            <p className={styles.hint}>
-              Filters applied. Edit them below if needed, then press Apply filters again.
+          {notices.map((line) => (
+            <p key={line} className={styles.hint}>
+              {line}
             </p>
-            {notices.map((line) => (
-              <p key={line} className={styles.hint}>
-                {line}
-              </p>
-            ))}
-          </div>
-        )}
-      </div>
-    </FilterSection>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
