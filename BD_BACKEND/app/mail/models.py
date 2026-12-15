@@ -3,7 +3,9 @@
 Needed so M5 can store the mock Outbox copy of every sent email, A7 can store the mock copy of
 each staff invite email (SystemEmail, migration 0039), M6 can keep matched replies,
 their classification and bounces (D-016, D-030, D-094, D-096) and M7 can keep one Microsoft
-Graph delta cursor per mailbox. Migration 0012 creates the same schema. Tables only in M1 task
+Graph delta cursor per mailbox, the encrypted refresh token of each connected mailbox
+(MailboxToken) and the pending OAuth sign-ins (OAuthState, migration 0041). Migration 0012
+creates the original schema. Tables only in M1 task
 B9: no sender, poller or classifier exists yet and nothing is seeded. Fixed-value columns are
 VARCHAR plus a named CHECK (not native enums), like the other modules.
 """
@@ -19,6 +21,8 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
+    Integer,
+    LargeBinary,
     Numeric,
     String,
     Text,
@@ -339,4 +343,78 @@ class BounceRecord(Base):
         UniqueConstraint("inbound_message_id", name="uq_bounce_records_inbound_message_id"),
         Index("ix_bounce_records_outreach_message_id", "outreach_message_id"),
         Index("ix_bounce_records_person_email_id", "person_email_id"),
+    )
+
+
+class MailboxToken(TimestampMixin, Base):
+    """The encrypted Microsoft refresh token of one connected mailbox (M7, T-470).
+
+    Needed so the worker can get short-lived access tokens without the user signing in again.
+    The token is stored only encrypted, with a key from the environment (never in the database
+    or Git); it is never logged and never returned by the API, and the row is deleted when the
+    mailbox is disconnected or revoked. Access tokens are never stored. Written and read only by
+    `mail/token_store.py` (M7-A1).
+    """
+
+    __tablename__ = "mailbox_tokens"
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    # CASCADE: removing a mailbox removes its token. One token per mailbox.
+    mailbox_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("mailboxes.id", ondelete="CASCADE", name="fk_mailbox_tokens_mailbox_id"),
+        nullable=False,
+    )
+    # Fernet ciphertext of the refresh token (bytes, not text, so nothing treats it as readable).
+    encrypted_refresh_token: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    # Which encryption key wrote the value (1 = MAIL_TOKEN_ENCRYPTION_KEY at the time), so a key
+    # rotation can re-encrypt in place without making every user reconnect (T-471 decision 7).
+    key_version: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=1, server_default=text("1")
+    )
+    # The scopes Microsoft granted, space separated (for example "Mail.Send offline_access").
+    scope: Mapped[str] = mapped_column(String(512), nullable=False)
+
+    __table_args__ = (
+        CheckConstraint("key_version >= 1", name="ck_mailbox_tokens_key_version_positive"),
+        UniqueConstraint("mailbox_id", name="uq_mailbox_tokens_mailbox_id"),
+    )
+
+
+class OAuthState(Base):
+    """One pending Microsoft sign-in: the single-use `state` and the PKCE verifier (M7, T-471).
+
+    Needed so the callback can prove the sign-in was started by this user in this session, once.
+    Only a hash of the `state` is stored; the PKCE code verifier is stored encrypted. The row is
+    marked used when the callback consumes it and expires after a short time; expired rows are
+    removed by the connect flow (M7-A2).
+    """
+
+    __tablename__ = "oauth_states"
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    # Hex SHA-256 of the state value sent to Microsoft; the raw value is never stored.
+    state_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    # CASCADE on both: signing out everywhere or removing the user discards pending sign-ins.
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE", name="fk_oauth_states_user_id_users"),
+        nullable=False,
+    )
+    session_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("sessions.id", ondelete="CASCADE", name="fk_oauth_states_session_id_sessions"),
+        nullable=False,
+    )
+    # Fernet ciphertext of the PKCE code verifier (it is a secret until the code is exchanged).
+    encrypted_code_verifier: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=now
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    # Set when the callback consumes the row; a second use of the same state is refused.
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    __table_args__ = (
+        CheckConstraint("expires_at > created_at", name="ck_oauth_states_expires_after_created"),
+        UniqueConstraint("state_hash", name="uq_oauth_states_state_hash"),
+        Index("ix_oauth_states_user_id", "user_id"),
+        Index("ix_oauth_states_expires_at", "expires_at"),
     )

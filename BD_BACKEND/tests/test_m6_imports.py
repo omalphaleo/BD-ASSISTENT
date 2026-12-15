@@ -25,6 +25,9 @@ NOTIFICATIONS_MAY_IMPORT_FROM_MAIL = {
     "app.mail.models",
     "app.mail.reply_contracts",
     "app.mail.reply_settings",
+    # M7-A0 (T-471): the frozen M7 contract (status enum, event names, task name) for the mailbox
+    # alerts built in M7-B4.
+    "app.mail.connection_contracts",
 }
 
 

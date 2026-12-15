@@ -27,12 +27,17 @@ dependencies = [
     "pgvector~=0.5",
     # Groq client, used only by app/ai/groq.py (D-056, D-060).
     "groq~=1.7.0",
+    # M7-A0 (approved 2026-12-15, T-471): the Microsoft Graph client and OAuth token call use httpx
+    # directly (no Microsoft SDK); it was already installed through groq and is now declared.
+    "httpx~=0.28",
+    # M7-A0 (approved 2026-12-15, T-471): authenticated encryption of the stored Microsoft
+    # refresh tokens (app/mail/token_crypto.py, built in M7-A1).
+    "cryptography~=51.0",
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest~=8.3",
-    "httpx~=0.28",
     "ruff~=0.8",
 ]
 

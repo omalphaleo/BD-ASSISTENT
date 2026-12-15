@@ -46,8 +46,27 @@ class OutreachMessageStatus(enum.StrEnum):
     CANCELLED = "cancelled"  # no longer needed: reply, bounce, opt-out, Qualified (D-082)
 
 
+class MailboxConnectionStatus(enum.StrEnum):
+    """Where a mailbox is in the Microsoft connection and approval flow (M7, T-470, plan 11.4).
+
+    Defined here, not in `app.mail`, because `outreach` reads it (campaign selection, scheduler
+    and send path enforce the Mailbox Approval Gate) and may not import `mail` models.
+    `app.mail.connection_contracts` re-exports it.
+    """
+
+    NOT_CONNECTED = "not_connected"  # no Microsoft connection: every pre-M7 row, mock mode
+    PENDING_APPROVAL = "pending_approval"  # a Rep connected it; an Admin must approve
+    APPROVED = "approved"  # an Admin connected it, or an Admin approved it: the only sendable state
+    REJECTED = "rejected"  # an Admin refused the connection
+    REVOKED = "revoked"  # an Admin withdrew approval; sending stops and the token is deleted
+
+
 class Mailbox(TimestampMixin, Base):
-    """A Microsoft 365 mailbox the app sends from. Identifiers only, never credentials."""
+    """A Microsoft 365 mailbox the app sends from.
+
+    Holds identifiers and the connection status only. The encrypted refresh token lives in
+    `mail.models.MailboxToken`, never on this row.
+    """
 
     __tablename__ = "mailboxes"
 
@@ -66,9 +85,39 @@ class Mailbox(TimestampMixin, Base):
         Boolean, nullable=False, default=True, server_default=text("true")
     )
 
+    # Mailbox Approval Gate state (M7-A0, T-471 decisions 3 and 4). Existing and admin-created rows
+    # start `not_connected`; the gate is only applied while MAIL_PROVIDER=graph, so mock-mode
+    # behaviour is unchanged. Written by the connect flow (mail) and the approval service.
+    connection_status: Mapped[MailboxConnectionStatus] = mapped_column(
+        enum_column(MailboxConnectionStatus),
+        nullable=False,
+        default=MailboxConnectionStatus.NOT_CONNECTED,
+        server_default=MailboxConnectionStatus.NOT_CONNECTED.value,
+    )
+    # When the owner completed the Microsoft sign-in; empty while not connected.
+    connected_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # The Admin who approved, rejected or revoked, and when. SET NULL keeps the mailbox if that
+    # user is later removed; the audit log keeps the event.
+    approved_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL", name="fk_mailboxes_approved_by_id_users"),
+        nullable=True,
+    )
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Free-text reason the Admin gave when rejecting or revoking (shown to the owner).
+    status_note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # Microsoft's stable id of the signed-in account (from /me). Unique, so one Microsoft account
+    # maps to exactly one mailbox row (T-471 decision 12).
+    microsoft_account_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
     __table_args__ = (
         CheckConstraint("address = lower(address)", name="ck_mailboxes_address_lowercase"),
+        in_check(
+            "connection_status",
+            MailboxConnectionStatus,
+            "ck_mailboxes_connection_status_valid",
+        ),
         UniqueConstraint("address", name="uq_mailboxes_address"),
+        UniqueConstraint("microsoft_account_id", name="uq_mailboxes_microsoft_account_id"),
         Index("ix_mailboxes_owner_id", "owner_id"),
     )
 
@@ -140,6 +189,11 @@ class OutreachMessage(TimestampMixin, Base):
     # Which worker holds the row and since when (set together when a worker claims it).
     claimed_by: Mapped[str | None] = mapped_column(String(100), nullable=True)
     claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Crash-window protection for Microsoft Graph (M7-A0, T-471 decision 10, spike note 03): the
+    # draft is created and its id saved (and committed) before it is sent, so recovery can ask
+    # Microsoft what happened to a row left in `sending`. Both stay empty for the mock sender.
+    graph_draft_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    graph_message_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
     __table_args__ = (
         in_check("status", OutreachMessageStatus, "ck_outreach_messages_status_valid"),

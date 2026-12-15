@@ -5,9 +5,11 @@ production setting stops the process at startup; app.db, app.worker and the Alem
 environment all read their configuration through get_settings().
 """
 
+import enum
 from functools import lru_cache
 from urllib.parse import urlsplit
 
+from cryptography.fernet import Fernet
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -42,6 +44,28 @@ DEFAULT_COOLING_OFF_DAYS = 90
 # 10 s per attempt and at most 2 retries (3 attempts) for timeouts, 429 and 5xx.
 DEFAULT_AI_TIMEOUT_SECONDS = 10
 DEFAULT_AI_MAX_RETRIES = 2
+
+
+class MailProvider(enum.StrEnum):
+    """Which mail backend the app uses: the offline mock or Microsoft Graph (M7, T-471 decision 1).
+
+    Lives here, not in `app.mail`, because `Settings` needs it and `config` imports nothing from
+    the app. `app.mail.connection_contracts` re-exports it for the mail code.
+    """
+
+    MOCK = "mock"
+    GRAPH = "graph"
+
+
+# Names of the Microsoft settings that must all be present when MAIL_PROVIDER=graph. Listed once
+# so the startup check and its error message cannot drift apart.
+GRAPH_REQUIRED_SETTINGS = (
+    "ms_client_id",
+    "ms_client_secret",
+    "ms_tenant_id",
+    "ms_redirect_uri",
+    "mail_token_encryption_key",
+)
 
 
 class Settings(BaseSettings):
@@ -117,7 +141,85 @@ class Settings(BaseSettings):
             raise ValueError("SYSTEM_SENDER_EMAIL must be an email address")
         return value.strip()
 
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    # Mail backend (env: MAIL_PROVIDER). `mock` (default) keeps everything offline, exactly as in
+    # M5/M6; `graph` sends and reads real Microsoft 365 mail and applies the Mailbox Approval
+    # Gate (plan 11.4). Real prospect sending stays blocked by the M8 compliance gate either way.
+    mail_provider: MailProvider = MailProvider.MOCK
+
+    # Microsoft app registration, a confidential web client with PKCE (T-471 decision 8). Env:
+    # MS_CLIENT_ID, MS_CLIENT_SECRET, MS_TENANT_ID, MS_REDIRECT_URI. All optional while the
+    # provider is `mock`; all required, and checked at startup, when it is `graph`.
+    ms_client_id: str | None = None
+    ms_client_secret: SecretStr | None = None
+    ms_tenant_id: str | None = None
+    ms_redirect_uri: str | None = None
+
+    # Key that encrypts the stored Microsoft refresh tokens (env: MAIL_TOKEN_ENCRYPTION_KEY), a
+    # Fernet key (32 url-safe base64 bytes). MAIL_TOKEN_ENCRYPTION_KEY_PREVIOUS is optional and
+    # only set during a key rotation so tokens written under the old key can still be read
+    # (T-471 decision 7). Never stored in the database or Git, never logged.
+    mail_token_encryption_key: SecretStr | None = None
+    mail_token_encryption_key_previous: SecretStr | None = None
+
+    @field_validator(
+        "ms_client_id",
+        "ms_client_secret",
+        "ms_tenant_id",
+        "ms_redirect_uri",
+        "mail_token_encryption_key",
+        "mail_token_encryption_key_previous",
+        mode="before",
+    )
+    @classmethod
+    def _blank_microsoft_setting_is_unset(cls, value: object) -> object:
+        """Treat a blank or whitespace-only value as unset, so an empty .env entry is harmless."""
+        if isinstance(value, str) and not value.strip():
+            return None
+        if isinstance(value, str):
+            return value.strip()
+        return value
+
+    # hide_input_in_errors: a failed startup check would otherwise print every raw input value in
+    # the error text, including the Microsoft client secret, the encryption keys and the database
+    # password. The messages still name the failing variable.
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
+
+    @model_validator(mode="after")
+    def _validate_graph_settings(self) -> "Settings":
+        """Fail fast when MAIL_PROVIDER=graph and the Microsoft settings are missing or malformed.
+
+        In `mock` mode nothing is checked, so a machine without Microsoft credentials still
+        starts. The error names the missing variables but never prints a secret value.
+
+        Raises:
+            ValueError: If a required Microsoft setting is missing, the redirect URI is not an
+                http(s) URL with a host (https in production), or an encryption key is not a
+                valid Fernet key.
+        """
+        if self.mail_provider != MailProvider.GRAPH:
+            return self
+        missing = [name.upper() for name in GRAPH_REQUIRED_SETTINGS if getattr(self, name) is None]
+        if missing:
+            raise ValueError(f"MAIL_PROVIDER=graph requires: {', '.join(missing)}")
+        assert self.ms_redirect_uri is not None  # narrowed by the missing-check above
+        parts = urlsplit(self.ms_redirect_uri)
+        if parts.scheme not in ALLOWED_ORIGIN_SCHEMES or not parts.hostname:
+            raise ValueError("MS_REDIRECT_URI must be an http(s) URL that includes a host")
+        # Microsoft allows plain http only for localhost; production must use https.
+        if self.app_env == PRODUCTION_ENV and parts.scheme != "https":
+            raise ValueError("MS_REDIRECT_URI must use https when APP_ENV=production")
+        for name in ("mail_token_encryption_key", "mail_token_encryption_key_previous"):
+            key = getattr(self, name)
+            if key is None:
+                continue
+            try:
+                Fernet(key.get_secret_value())
+            except ValueError as error:
+                # The message names the variable only; the key itself is never echoed.
+                raise ValueError(
+                    f"{name.upper()} must be a Fernet key (32 url-safe base64-encoded bytes)"
+                ) from error
+        return self
 
     @model_validator(mode="after")
     def _validate_session_and_origin(self) -> "Settings":

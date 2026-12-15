@@ -91,6 +91,8 @@ This file explains every database table ("model") that exists in the code today:
 | 61 | [CampaignPauseSession](#61-campaignpausesession) | `campaign_pause_sessions` | `app/campaigns/pause_models.py` |
 | 62 | [CampaignPauseChange](#62-campaignpausechange) | `campaign_pause_changes` | `app/campaigns/pause_models.py` |
 | 63 | [SystemEmail](#63-systememail) | `system_emails` | `app/mail/models.py` |
+| 64 | [MailboxToken](#64-mailboxtoken) | `mailbox_tokens` | `app/mail/models.py` |
+| 65 | [OAuthState](#65-oauthstate) | `oauth_states` | `app/mail/models.py` |
 
 All paths above are relative to `BD_BACKEND/`. The registry `BD_BACKEND/app/models.py` imports every module's `models.py` so Alembic and the tests see the whole schema.
 
@@ -1064,7 +1066,9 @@ Added by migration 0008 (task A5). Tables only: the eligibility service, opt-out
 
 **Model Overview:** A Microsoft 365 mailbox the app sends from.
 
-**File Location:** `BD_BACKEND/app/outreach/models.py` (class `Mailbox`, table `mailboxes`; migration 0011).
+**File Location:** `BD_BACKEND/app/outreach/models.py` (class `Mailbox`, table `mailboxes`; migration 0011; connection and approval columns and enum `MailboxConnectionStatus` added by migration 0041, M7-A0).
+
+**M7 note:** the Microsoft connection state lives on this row so `outreach` (campaign selection, scheduler, send path) can read the Mailbox Approval Gate without importing `mail`. The encrypted refresh token is NOT here: it is in `mailbox_tokens` (section 64). The gate is only applied while `MAIL_PROVIDER=graph`; in mock mode every row stays `not_connected` and behaves as before. Example: Jane connects her Outlook as a rep, her mailbox becomes `pending_approval`, an admin approves it and it becomes `approved`.
 
 **Purpose:** The sending identity. The admin picks it per campaign, defaulting to the rep's own (D-002, D-013). Daily and hourly send counts are derived from `outreach_messages`, not stored here. Identifiers only: no credentials. Example: `jane.rep@alphaleo.example`, owned by Jane.
 
@@ -1075,6 +1079,12 @@ Added by migration 0008 (task A5). Tables only: the eligibility service, opt-out
 | `display_name` | Text (255), optional | Name shown as the sender. |
 | `owner_id` | UUID, optional, foreign key to `users.id` (SET NULL) | The rep whose own mailbox it is; empty for a shared mailbox. Indexed. |
 | `is_active` | Boolean, required, default true | Inactive mailboxes get no new sends but keep their history. |
+| `connection_status` | Text (16), required, default `not_connected`, one of `not_connected`, `pending_approval`, `approved`, `rejected`, `revoked` | Mailbox Approval Gate state (CHECK `ck_mailboxes_connection_status_valid`, `MailboxConnectionStatus`, migration 0041). Only `approved` may send, and only while `MAIL_PROVIDER=graph`. Existing rows backfilled to `not_connected`. |
+| `connected_at` | DateTime (timezone), optional | When the owner completed the Microsoft sign-in; empty while not connected. |
+| `approved_by_id` | UUID, optional, foreign key to `users.id` (SET NULL) | The admin who approved, rejected or revoked. Kept empty if that user is removed; the audit log keeps the event. |
+| `approved_at` | DateTime (timezone), optional | When that decision was made. |
+| `status_note` | Text (500), optional | The reason the admin gave when rejecting or revoking, shown to the owner. |
+| `microsoft_account_id` | Text (64), optional, unique | Microsoft's stable id of the signed-in account, so one Microsoft account maps to one mailbox (many rows may be empty). |
 | `created_at` | DateTime (timezone), required | From `TimestampMixin`. |
 | `updated_at` | DateTime (timezone), required | From `TimestampMixin`. |
 
@@ -1105,6 +1115,8 @@ Added by migration 0008 (task A5). Tables only: the eligibility service, opt-out
 | `idempotency_key` | Text (128), required, unique | One key per message so a retry never sends twice. |
 | `claimed_by` | Text (100), optional | Worker holding the row; set together with `claimed_at`. |
 | `claimed_at` | DateTime (timezone), optional | When it was claimed; required when status is `sending`. |
+| `graph_draft_id` | Text (255), optional | Microsoft Graph's id of the draft created before sending (migration 0041, M7). Saved and committed before the send so crash recovery can ask Microsoft what happened; empty for the mock sender. |
+| `graph_message_id` | Text (255), optional | Graph's id of the message once sent (migration 0041, M7); empty for the mock sender. |
 | `created_at` | DateTime (timezone), required | From `TimestampMixin`. |
 | `updated_at` | DateTime (timezone), required | From `TimestampMixin`. |
 
@@ -1259,7 +1271,7 @@ Added by migration 0008 (task A5). Tables only: the eligibility service, opt-out
 |---|---|---|
 | `id` | UUID (primary key) | Unique id. |
 | `user_id` | UUID, required, foreign key to `users.id` (CASCADE) | Who the alert is for. |
-| `type` | Text, required, one of `failed_send`, `new_reply`, `draft_needs_attention`, `sla_reminder`, `approval_requested`, `override_requested`, `override_decided`, `changes_submitted`, `changes_decided` | Alert kind (`changes_submitted` and `changes_decided` added by migration 0037, T-253) (CHECK, `NotificationType`; `approval_requested` added by migration 0025, T-222; the two override kinds by migration 0033, T-358: sent to admins when a rep requests custom sending settings, and to the rep when an admin decides). The list is an assumption. |
+| `type` | Text, required, one of `failed_send`, `new_reply`, `draft_needs_attention`, `sla_reminder`, `approval_requested`, `override_requested`, `override_decided`, `changes_submitted`, `changes_decided`, `mailbox_pending_approval`, `mailbox_decided`, `mailbox_needs_reconnect` | Alert kind (the three `mailbox_*` kinds added by migration 0041, M7-A0: to admins when a rep connects a mailbox, to the owner when it is approved, rejected or revoked or needs reconnecting; the column was widened from 21 to 24 characters for them) (`changes_submitted` and `changes_decided` added by migration 0037, T-253) (CHECK, `NotificationType`; `approval_requested` added by migration 0025, T-222; the two override kinds by migration 0033, T-358: sent to admins when a rep requests custom sending settings, and to the rep when an admin decides). The list is an assumption. |
 | `title` | Text (255), required | What the bell shows. |
 | `link` | Text (512), optional | Where the bell takes the user. |
 | `campaign_id` | UUID, optional, foreign key to `campaigns.id` (SET NULL) | What the alert is about. Indexed. |
@@ -1434,6 +1446,43 @@ When any of these are added, add their sections here in the same task.
 | `internet_message_id` | Text (255), required, unique | The generated Message-ID. |
 | `created_by_id` | UUID, optional, foreign key to `users.id` (SET NULL) | The admin who triggered it. |
 | `created_at` | DateTime (timezone), required | When it was recorded (application clock). Indexed. |
+
+## 64. MailboxToken
+
+**Model Overview:** The encrypted Microsoft refresh token of one connected mailbox.
+
+**File Location:** `BD_BACKEND/app/mail/models.py` (class `MailboxToken`, table `mailbox_tokens`; migration 0041, M7-A0). Read and written only by `mail/token_store.py` (planned, M7-A1).
+
+**Purpose:** Lets the worker get short-lived Microsoft access tokens without the user signing in again. The token is stored only encrypted, with a key from the environment (`MAIL_TOKEN_ENCRYPTION_KEY`, never in the database or Git), is never logged or returned by the API, and the row is deleted when the mailbox is disconnected or revoked. Access tokens are never stored. Example: Jane's connected mailbox has one row holding her encrypted refresh token.
+
+| Field Name | Type | Description |
+|---|---|---|
+| `id` | UUID (primary key) | Unique id. |
+| `mailbox_id` | UUID, required, unique, foreign key to `mailboxes.id` (CASCADE) | The mailbox the token belongs to; one token each. |
+| `encrypted_refresh_token` | Binary, required | The refresh token as ciphertext (Fernet). Never readable without the key. |
+| `key_version` | Integer, required, default 1, at least 1 | Which encryption key wrote the value, so a key rotation can re-encrypt in place without users reconnecting. |
+| `scope` | Text (512), required | The Microsoft scopes granted, space separated. |
+| `created_at` | DateTime (timezone), required | From `TimestampMixin`. |
+| `updated_at` | DateTime (timezone), required | From `TimestampMixin`. |
+
+## 65. OAuthState
+
+**Model Overview:** One pending Microsoft sign-in: the single-use `state` and the PKCE verifier.
+
+**File Location:** `BD_BACKEND/app/mail/models.py` (class `OAuthState`, table `oauth_states`; migration 0041, M7-A0). Used by the connect flow (planned, M7-A2).
+
+**Purpose:** Proves the Microsoft callback belongs to a sign-in this user started, in this session, once. Only a hash of the `state` is stored; the PKCE code verifier is stored encrypted. The row is marked used when the callback consumes it and expires after a short time. Example: Jane clicks "Connect Outlook"; a row is created; Microsoft sends her back with the state; the row is marked used.
+
+| Field Name | Type | Description |
+|---|---|---|
+| `id` | UUID (primary key) | Unique id. |
+| `state_hash` | Text (64), required, unique | Hex SHA-256 of the state value sent to Microsoft; the raw value is never stored. |
+| `user_id` | UUID, required, foreign key to `users.id` (CASCADE) | Who started the sign-in. Indexed. |
+| `session_id` | UUID, required, foreign key to `sessions.id` (CASCADE) | The login session it is bound to; signing out discards it. |
+| `encrypted_code_verifier` | Binary, required | The PKCE verifier as ciphertext. |
+| `created_at` | DateTime (timezone), required | When it was created (application clock). |
+| `expires_at` | DateTime (timezone), required, after `created_at` | After this time the sign-in is refused. Indexed for cleanup. |
+| `used_at` | DateTime (timezone), optional | Set when the callback consumes it; a second use is refused. |
 
 # Keeping this file current
 
