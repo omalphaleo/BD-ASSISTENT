@@ -35,6 +35,16 @@ services:
       # Staff-invite sender address used when the inviting admin has no linked mailbox (A7);
       # substituted from the root .env, empty means "no fallback sender".
       SYSTEM_SENDER_EMAIL: ${SYSTEM_SENDER_EMAIL:-}
+      # Mail backend and Microsoft app settings (M7-A0). Substituted from the root .env; the
+      # default `mock` keeps everything offline and the Microsoft values may stay empty. With
+      # MAIL_PROVIDER=graph every Microsoft value below is required and checked at startup.
+      MAIL_PROVIDER: ${MAIL_PROVIDER:-mock}
+      MS_CLIENT_ID: ${MS_CLIENT_ID:-}
+      MS_CLIENT_SECRET: ${MS_CLIENT_SECRET:-}
+      MS_TENANT_ID: ${MS_TENANT_ID:-}
+      MS_REDIRECT_URI: ${MS_REDIRECT_URI:-}
+      MAIL_TOKEN_ENCRYPTION_KEY: ${MAIL_TOKEN_ENCRYPTION_KEY:-}
+      MAIL_TOKEN_ENCRYPTION_KEY_PREVIOUS: ${MAIL_TOKEN_ENCRYPTION_KEY_PREVIOUS:-}
       UPLOAD_DIR: /srv/uploads # import files (M2-A1); the same volume is mounted in the worker
     volumes:
       - uploads:/srv/uploads # persistent import files, shared with the worker
@@ -51,6 +61,14 @@ services:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       APP_ENV: development
       UPLOAD_DIR: /srv/uploads # same directory as the api, so the worker can read uploaded files
+      # Same mail settings as the api (M7-A0): the worker sends, polls and refreshes tokens.
+      MAIL_PROVIDER: ${MAIL_PROVIDER:-mock}
+      MS_CLIENT_ID: ${MS_CLIENT_ID:-}
+      MS_CLIENT_SECRET: ${MS_CLIENT_SECRET:-}
+      MS_TENANT_ID: ${MS_TENANT_ID:-}
+      MS_REDIRECT_URI: ${MS_REDIRECT_URI:-}
+      MAIL_TOKEN_ENCRYPTION_KEY: ${MAIL_TOKEN_ENCRYPTION_KEY:-}
+      MAIL_TOKEN_ENCRYPTION_KEY_PREVIOUS: ${MAIL_TOKEN_ENCRYPTION_KEY_PREVIOUS:-}
       # Optional Groq key: compose substitutes it from the root .env; empty means
       # "AI unavailable" (development then drafts with the keyless sample engine).
       GROQ_API_KEY: ${GROQ_API_KEY:-}

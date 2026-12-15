@@ -6444,7 +6444,10 @@
           "override_requested",
           "override_decided",
           "changes_submitted",
-          "changes_decided"
+          "changes_decided",
+          "mailbox_pending_approval",
+          "mailbox_decided",
+          "mailbox_needs_reconnect"
         ],
         "title": "NotificationType",
         "type": "string"

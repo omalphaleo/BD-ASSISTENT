@@ -3884,7 +3884,7 @@ export type NotificationProblemResponse = {
  *
  * The alert kinds named in the plan (section R); the list is an [ASSUMPTION] to confirm.
  */
-export type NotificationType = 'failed_send' | 'new_reply' | 'draft_needs_attention' | 'sla_reminder' | 'approval_requested' | 'override_requested' | 'override_decided' | 'changes_submitted' | 'changes_decided';
+export type NotificationType = 'failed_send' | 'new_reply' | 'draft_needs_attention' | 'sla_reminder' | 'approval_requested' | 'override_requested' | 'override_decided' | 'changes_submitted' | 'changes_decided' | 'mailbox_pending_approval' | 'mailbox_decided' | 'mailbox_needs_reconnect';
 
 /**
  * OptOutListResponse

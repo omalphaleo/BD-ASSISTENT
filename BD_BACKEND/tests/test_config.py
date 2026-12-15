@@ -6,9 +6,10 @@ Settings(_env_file=None) is used throughout so a developer's local .env cannot a
 """
 
 import pytest
+from cryptography.fernet import Fernet
 from pydantic import ValidationError
 
-from app.config import Settings
+from app.config import MailProvider, Settings
 
 
 def test_missing_database_url_fails_fast(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -168,4 +169,118 @@ def test_system_sender_email_without_at_sign_fails_fast(base_env: pytest.MonkeyP
     """A typo (no @) stops startup instead of failing at the first invite."""
     base_env.setenv("SYSTEM_SENDER_EMAIL", "not-an-address")
     with pytest.raises(ValidationError):
+        Settings(_env_file=None)
+
+
+# --- Mail provider and Microsoft settings (M7-A0, T-471) ---
+
+MICROSOFT_ENV_VARS = (
+    "MAIL_PROVIDER",
+    "MS_CLIENT_ID",
+    "MS_CLIENT_SECRET",
+    "MS_TENANT_ID",
+    "MS_REDIRECT_URI",
+    "MAIL_TOKEN_ENCRYPTION_KEY",
+    "MAIL_TOKEN_ENCRYPTION_KEY_PREVIOUS",
+)
+
+
+@pytest.fixture
+def graph_env(base_env: pytest.MonkeyPatch) -> pytest.MonkeyPatch:
+    """A complete, valid MAIL_PROVIDER=graph environment; tests then break one thing at a time.
+
+    The key is generated per run (never a real key) and the secret is a dummy string.
+    """
+    for name in MICROSOFT_ENV_VARS:
+        base_env.delenv(name, raising=False)
+    base_env.setenv("MAIL_PROVIDER", "graph")
+    base_env.setenv("MS_CLIENT_ID", "00000000-0000-0000-0000-000000000000")
+    base_env.setenv("MS_CLIENT_SECRET", "dummy-secret")
+    base_env.setenv("MS_TENANT_ID", "11111111-1111-1111-1111-111111111111")
+    base_env.setenv("MS_REDIRECT_URI", "http://localhost:8000/mailboxes/callback")
+    base_env.setenv("MAIL_TOKEN_ENCRYPTION_KEY", Fernet.generate_key().decode())
+    return base_env
+
+
+def test_mail_provider_defaults_to_mock_without_microsoft_settings(
+    base_env: pytest.MonkeyPatch,
+) -> None:
+    """No mail variables: the provider is mock and every Microsoft setting is unset."""
+    for name in MICROSOFT_ENV_VARS:
+        base_env.delenv(name, raising=False)
+    settings = Settings(_env_file=None)
+    assert settings.mail_provider == MailProvider.MOCK
+    assert settings.ms_client_id is None
+    assert settings.mail_token_encryption_key is None
+
+
+def test_blank_microsoft_settings_are_unset_in_mock_mode(base_env: pytest.MonkeyPatch) -> None:
+    """Empty .env entries (as in .env.example) are read as unset and do not break startup."""
+    for name in MICROSOFT_ENV_VARS:
+        base_env.setenv(name, "")
+    base_env.setenv("MAIL_PROVIDER", "mock")
+    settings = Settings(_env_file=None)
+    assert settings.ms_client_secret is None
+    assert settings.mail_token_encryption_key_previous is None
+
+
+def test_graph_provider_with_all_settings_starts(graph_env: pytest.MonkeyPatch) -> None:
+    """A complete graph configuration is accepted and the secret stays out of repr."""
+    settings = Settings(_env_file=None)
+    assert settings.mail_provider == MailProvider.GRAPH
+    assert "dummy-secret" not in repr(settings)
+
+
+@pytest.mark.parametrize(
+    "missing",
+    [
+        "MS_CLIENT_ID",
+        "MS_CLIENT_SECRET",
+        "MS_TENANT_ID",
+        "MS_REDIRECT_URI",
+        "MAIL_TOKEN_ENCRYPTION_KEY",
+    ],
+)
+def test_graph_provider_fails_fast_when_a_setting_is_missing(
+    graph_env: pytest.MonkeyPatch, missing: str
+) -> None:
+    """Each required Microsoft setting is checked at startup and named in the error."""
+    graph_env.delenv(missing)
+    with pytest.raises(ValidationError, match=missing):
+        Settings(_env_file=None)
+
+
+def test_graph_provider_rejects_a_malformed_redirect_uri(graph_env: pytest.MonkeyPatch) -> None:
+    """A redirect URI without a scheme and host stops startup."""
+    graph_env.setenv("MS_REDIRECT_URI", "localhost:8000/callback")
+    with pytest.raises(ValidationError, match="MS_REDIRECT_URI"):
+        Settings(_env_file=None)
+
+
+def test_graph_provider_requires_https_redirect_in_production(
+    graph_env: pytest.MonkeyPatch,
+) -> None:
+    """APP_ENV=production with an http redirect URI stops startup."""
+    graph_env.setenv("APP_ENV", "production")
+    graph_env.setenv("SESSION_COOKIE_SECURE", "true")
+    graph_env.setenv("FRONTEND_ORIGIN", "https://bd.example.com")
+    with pytest.raises(ValidationError, match="MS_REDIRECT_URI"):
+        Settings(_env_file=None)
+
+
+def test_graph_provider_rejects_an_invalid_encryption_key_without_echoing_it(
+    graph_env: pytest.MonkeyPatch,
+) -> None:
+    """A key that is not a Fernet key fails fast; the error never contains the key."""
+    graph_env.setenv("MAIL_TOKEN_ENCRYPTION_KEY", "not-a-fernet-key")
+    with pytest.raises(ValidationError) as caught:
+        Settings(_env_file=None)
+    assert "MAIL_TOKEN_ENCRYPTION_KEY" in str(caught.value)
+    assert "not-a-fernet-key" not in str(caught.value).replace("MAIL_TOKEN_ENCRYPTION_KEY", "")
+
+
+def test_graph_provider_validates_the_previous_key_too(graph_env: pytest.MonkeyPatch) -> None:
+    """The optional previous key (used during rotation) must also be a valid Fernet key."""
+    graph_env.setenv("MAIL_TOKEN_ENCRYPTION_KEY_PREVIOUS", "bad")
+    with pytest.raises(ValidationError, match="MAIL_TOKEN_ENCRYPTION_KEY_PREVIOUS"):
         Settings(_env_file=None)

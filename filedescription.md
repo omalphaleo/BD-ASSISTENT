@@ -79,6 +79,10 @@ Writes or checks `BD_BACKEND/openapi.json` so the frontend has one stable contra
 |---|---|---|
 | `Settings` (class) | Typed settings: `database_url` (required), `app_env`, `session_lifetime_hours` (default 12), `session_cookie_name` (default `bd_session`), `session_cookie_secure` (default true), `frontend_origin`. | Single, validated source of configuration; no config lives in code. |
 | `Settings._validate_session_and_origin()` | On construction, checks `frontend_origin` is a bare http(s) origin (no path, credentials, query) and, in production, requires secure cookies and https. | Fails fast on unsafe production settings. |
+| `MailProvider` (enum, M7-A0) | `mock` or `graph`. | The one switch between offline mail and Microsoft 365; re-exported by `mail/connection_contracts.py`. |
+| `Settings.mail_provider`, `ms_client_id`, `ms_client_secret`, `ms_tenant_id`, `ms_redirect_uri`, `mail_token_encryption_key`, `mail_token_encryption_key_previous` (M7-A0) | Provider (default `mock`) and the Microsoft app and token-key settings; secrets are `SecretStr`; blank means unset. | Configuration for Graph without any value in code. |
+| `Settings._validate_graph_settings()` (M7-A0) | With `MAIL_PROVIDER=graph`, requires every Microsoft setting, an http(s) redirect URI (https in production) and valid Fernet keys; names missing variables, never prints a value. | Fails fast at startup; mock mode needs none of them. |
+| `GRAPH_REQUIRED_SETTINGS` (constant, M7-A0) | The names checked above. | One list for the check and its message. |
 | `Settings.psycopg_conninfo` (property) | Returns `database_url` without the `+psycopg` driver suffix. | Procrastinate needs a plain libpq URL (used by `worker.py`). |
 | `get_settings()` | Builds `Settings` once and caches it. | Everyone shares one settings object; raises if `DATABASE_URL` is missing. |
 | Constants `PRODUCTION_ENV`, `DEFAULT_SESSION_LIFETIME_HOURS`, `DEFAULT_SESSION_COOKIE_NAME`, `DEFAULT_FRONTEND_ORIGIN`, `ALLOWED_ORIGIN_SCHEMES` | Named defaults and allowed values. | No magic numbers or strings. |
@@ -1986,3 +1990,52 @@ Files edited while resolving the merge; no file was added, moved or deleted by t
 | `BD_FRONTEND/tests/unit/NavMenus.test.tsx` | Sidebar behaviour: Leads tile link plus "Leads menu" toggle, groups open while a child page is current, collapse on leaving. |
 | `BD_FRONTEND/tests/unit/OutboxScreens.test.tsx` | Mocks the sending-mode call; preview button instead of Open link; page calls told apart from the tab-count calls. |
 | `BD_FRONTEND/tests/unit/AdminLimits.test.tsx` | Daily and hourly limit lookups use the current labels. |
+
+## M7 files (milestone/M7.md; M7-A0 created the two blocks below, each developer writes only inside their own)
+
+### M7-A0 scaffold (T-471, 2026-12-15)
+
+| File | What it contains | Why it is used |
+|---|---|---|
+| `BD_BACKEND/pyproject.toml`, `uv.lock` (edited) | `httpx~=0.28` declared as a runtime dependency (it was dev-only, and already installed through `groq`); `cryptography~=51.0` added. | The Graph client and token encryption (approved T-471 decision 2); no Microsoft SDK. |
+| `BD_BACKEND/app/config.py` (edited) | `MailProvider`, the Microsoft and token-key settings, `_validate_graph_settings`, `hide_input_in_errors=True` (see the `app/config.py` section above). | Provider switch and fail-fast Graph configuration; the last option stops a failed startup check from printing secret values. |
+| `BD_BACKEND/.env.example`, `.env.example`, `docker-compose.yml` (edited) | The new variables (all empty or `mock` by default), passed to the api and worker services. | Operators see every setting and the worker gets the same values as the API. |
+| `BD_BACKEND/app/outreach/models.py` (edited) | New `MailboxConnectionStatus` enum; `Mailbox` gains `connection_status`, `connected_at`, `approved_by_id`, `approved_at`, `status_note`, `microsoft_account_id` and two constraints; `OutreachMessage` gains `graph_draft_id`, `graph_message_id`. | The Mailbox Approval Gate state is readable by `outreach` without importing `mail`; draft ids make crash recovery possible. |
+| `BD_BACKEND/app/mail/models.py` (edited) | New `MailboxToken` (encrypted refresh token, `key_version`, scope) and `OAuthState` (hashed single-use state, encrypted PKCE verifier, expiry). | Storage for the connect flow and token refresh (M7-A1, M7-A2). |
+| `BD_BACKEND/app/notifications/models.py` (edited) | `NotificationType` gains `MAILBOX_PENDING_APPROVAL`, `MAILBOX_DECIDED`, `MAILBOX_NEEDS_RECONNECT`. | The alerts for connection and approval events (M7-B4). |
+| `BD_BACKEND/migrations/versions/0041_mailbox_connections.py` | `upgrade()` adds the mailbox columns, both tables, the queue columns, widens `notifications.type` to 24 characters and recreates its CHECK; `downgrade()` reverses it (tokens and states are lost). Helper `_in_list`. | One reviewed migration for all M7 schema (approved plan). |
+| `BD_BACKEND/app/core/permissions.py` (edited) | `Permission.CONNECT_OWN_MAILBOX` (rep and admin). Approve, reject and revoke reuse `MANAGE_MAILBOXES`. | Who may connect their own mailbox (T-471 decisions 5 and 6). |
+| `BD_BACKEND/app/audit/services.py` (edited) | Six `AuditAction` values: `mailbox.connected`, `.approved`, `.rejected`, `.revoked`, `.disconnected`, `.token_refresh_failed`. | Every connection and gate action is audited (ids and status only). |
+| `BD_BACKEND/app/mail/connection_contracts.py` | `GRAPH_SCOPES`, `NOTIFY_MAILBOX_EVENT_TASK_NAME`, `graph_enabled()`, `is_sendable(status)`, `MailboxEvent`, `MailboxEventPayload`, the `GraphError` family (`GraphAuthError`, `GraphPermanentError`, `GraphThrottledError`, `GraphTransientError`), `delete_mailbox_token(db, mailbox_id)`, and re-exports of `MailProvider` and `MailboxConnectionStatus`. | The frozen seam both developers code against; `delete_mailbox_token` needs no key, so revoke (B3) works before the token store (A1) exists. |
+| `BD_BACKEND/app/mail/connections_api.py` | Empty router `/mailbox-connections`. | Mounted once in `main.py`; A7 adds the routes. |
+| `BD_BACKEND/app/mail/mailbox_approval_api.py` | Empty router `/mailbox-approvals`. | Mounted once in `main.py`; B3 adds the routes. |
+| `BD_BACKEND/app/notifications/mailbox_tasks.py` | Docstring only. | Listed once in the worker's `import_paths`; B4 adds the task. |
+| `BD_BACKEND/app/main.py`, `app/worker.py` (edited) | `main.py` mounts the two empty routers; `worker.py` adds `app.notifications.mailbox_tasks`. | Neither file is edited again in M7. |
+| `BD_BACKEND/openapi.json`, `BD_FRONTEND/src/lib/api/types.gen.ts` (regenerated) | The `NotificationType` enum lists the three new values. Generated, never hand-edited. | The notification type is part of the API schema, so the contract test requires the regeneration. |
+| `BD_BACKEND/tests/test_m7_schema.py` | Migration round trip on a throwaway database; defaults, CHECKs, unique and cascade behaviour of the new columns and tables; every notification type accepted. | Proves the schema rules on real PostgreSQL. |
+| `BD_BACKEND/tests/test_m7_scaffold.py` | Provider switch, `is_sendable`, scopes, task name, Graph error retry classes, `delete_mailbox_token`, empty routers, worker import path, permission roles. | Proves the frozen contract and the shared wiring. |
+| `BD_BACKEND/tests/test_config.py` (edited) | Tests for the provider default, blank values, a complete graph configuration, each missing setting, bad redirect URI, bad keys, no value echoed. | Fail-fast startup. |
+| `BD_BACKEND/tests/test_m5_imports.py`, `test_m6_imports.py` (edited) | `outreach` and `notifications` may import `app.mail.connection_contracts`; only `mail/graph_client.py` and `mail/oauth.py` may import `httpx`. | Keeps the import direction and the "no network except Graph" guard. |
+| `BD_BACKEND/tests/test_permission_matrix.py`, `matrix_routes_m7_a.py`, `matrix_routes_m7_b.py` | The `connect_own_mailbox` row and two empty route sets loaded by the matrix. | Each developer lists their routes without editing the shared test. |
+
+### M7-B (Developer B) files
+<!-- M7-B begin -->
+(empty until M7-B1)
+<!-- M7-B end -->
+
+Ownership reminder, so the two blocks stay far apart and never touch the same lines:
+- Developer A writes only inside the "M7-A" block below, Developer B only inside the "M7-B" block above.
+- Each task adds one table, headed with its task id and date, and links to its branch name from `milestone/M7.md`.
+- A file appears in exactly one task's table; if a later task edits it, the row says "(edited, M7-Xn)".
+- Generated files (`openapi.json`, `src/lib/api/**`) are listed only by the task that regenerated them.
+- Nothing is listed here until it exists; anything planned stays in `milestone/M7.md`.
+- This reminder is the only text that both developers may read but neither edits during M7.
+- A0 is the only task that edits `ARCHITECTURE.md`, `database.md` and the shared wiring files.
+- The `USERPROMPT.md` entry of each task is appended by its own developer (see `milestone/M7.md` 8.1).
+- Conflicts here mean someone wrote outside their block: undo that change and ask the owner.
+- Keep each table row to one file or one closely related group, with what it contains and why.
+
+### M7-A (Developer A) files
+<!-- M7-A begin -->
+(empty until M7-A1)
+<!-- M7-A end -->

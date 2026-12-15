@@ -42,6 +42,11 @@ class NotificationType(enum.StrEnum):
     # Pause governance (T-253): changes sent to the admins, and the admin decision to the rep.
     CHANGES_SUBMITTED = "changes_submitted"
     CHANGES_DECIDED = "changes_decided"
+    # Mailbox Approval Gate (M7, T-471): a Rep connected a mailbox (to the admins), an admin
+    # approved, rejected or revoked it (to the owner), or Microsoft consent failed (to the owner).
+    MAILBOX_PENDING_APPROVAL = "mailbox_pending_approval"
+    MAILBOX_DECIDED = "mailbox_decided"
+    MAILBOX_NEEDS_RECONNECT = "mailbox_needs_reconnect"
 
 
 class Notification(Base):
