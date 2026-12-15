@@ -1,4 +1,5 @@
-"""User management business logic: list, create, change role, deactivate and reactivate users.
+"""User management business logic: list, create (invited), rename, change role, re-invite,
+deactivate and reactivate users.
 
 Needed so the admin user screens and "my profile" share one tested implementation with the
 safeguards and audit trail the plan requires (plan.md sections 4 and 14-A, module S). The
@@ -7,7 +8,10 @@ the MANAGE_USERS capability itself so no other caller can skip it.
 
 Design choices:
 - Mutating functions commit themselves, like core.services; the audit row and the change
-  are written in the same transaction, so they succeed or fail together.
+  are written in the same transaction, so they succeed or fail together. The two A7 invite
+  functions (create_invited_user, reissue_temp_password) are the exception: they do not
+  commit, because mail.user_invites commits them together with the invite email. They live
+  here, not in mail, so core never imports a higher module (ARCHITECTURE.md).
 - Admin safeguards: an admin cannot deactivate or demote themselves, and the last active
   admin can never be deactivated or demoted (the system would lock everyone out of admin).
 - Deactivating a user revokes all their sessions in the same transaction.
@@ -15,6 +19,7 @@ Design choices:
 """
 
 import uuid
+from datetime import timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -22,9 +27,11 @@ from sqlalchemy.orm import Session
 
 from app.audit import services as audit
 from app.audit.services import AuditAction
+from app.core.clock import now
 from app.core.models import RepViewAccess, User, UserRole
-from app.core.passwords import hash_password
+from app.core.passwords import TEMP_PASSWORD_LIFETIME_HOURS, hash_password
 from app.core.permissions import Permission, PermissionDeniedError, has_permission
+from app.core.schemas import OnboardingStatus
 from app.core.services import normalize_email, revoke_all_user_sessions
 
 OBJECT_TYPE_USER = "user"
@@ -54,7 +61,15 @@ class LastAdminError(UserManagementError):
     """Raised when a change would leave the system without an active admin."""
 
 
-def _require_manage_users(actor: User) -> None:
+class SelfResetError(UserManagementError):
+    """Raised when an admin tries to re-invite or reset their own account (A7)."""
+
+
+class InactiveTargetError(UserManagementError):
+    """Raised when re-inviting a deactivated user; they must be reactivated first (A7, D11)."""
+
+
+def require_manage_users(actor: User) -> None:
     """Object-level re-check that the acting user may manage users.
 
     Raises:
@@ -115,37 +130,61 @@ def list_users(db: Session, actor: User) -> list[User]:
     Raises:
         PermissionDeniedError: If the actor may not manage users.
     """
-    _require_manage_users(actor)
+    require_manage_users(actor)
     return list(db.execute(select(User).order_by(User.email)).scalars())
 
 
-def create_user(
+def onboarding_status(user: User) -> OnboardingStatus:
+    """Classify a user for the admin user list: inactive, pending, expired or active (A7).
+
+    "pending" is a user who has not yet replaced an admin-issued temporary password, "expired"
+    one whose temporary password has lapsed (an admin must re-invite them). The server decides
+    this so the frontend holds no onboarding rules. Uses core.clock.now(), like login.
+    """
+    if not user.is_active:
+        return "inactive"
+    if not user.must_change_password:
+        return "active"
+    expires_at = user.temp_password_expires_at
+    if expires_at is not None and expires_at <= now():
+        return "expired"
+    return "pending"
+
+
+def create_invited_user(
     db: Session,
     actor: User,
     *,
+    name: str,
     email: str,
-    password: str,
     role: UserRole,
+    temp_password: str,
     ip_address: str | None,
 ) -> User:
-    """Create an active user with an admin-provided initial password and audit it.
+    """Add a user holding an admin-issued temporary password that must be replaced (A7, D5).
+
+    Does NOT commit: the caller (mail.user_invites) commits together with the invite email so a
+    user is never saved without their invite, and an invite is never recorded for a missing
+    user. The audit row is written in the same transaction.
 
     Args:
-        db: Database session; committed by this function.
+        db: Database session; flushed but not committed here.
         actor: The admin creating the user.
+        name: The new user's display name (already trimmed by the API schema).
         email: The new user's email; normalized (trimmed, lower-cased) here.
-        password: The initial password; hashed with Argon2id, never stored or audited in clear.
+        temp_password: The temporary password; hashed with Argon2id, never stored, audited or
+            logged in clear.
         role: The new user's role.
         ip_address: Client IP for the audit log, or None if unknown.
 
     Returns:
-        The saved user.
+        The new (flushed) user, with must_change_password set and a 48-hour expiry.
 
     Raises:
         PermissionDeniedError: If the actor may not manage users.
         EmailAlreadyExistsError: If the email is already registered (any letter case).
     """
-    _require_manage_users(actor)
+    require_manage_users(actor)
     normalized = normalize_email(email)
     # Fast check for a friendly error; the unique index still guards the concurrent case below.
     taken = db.execute(
@@ -154,12 +193,22 @@ def create_user(
     if taken:
         raise EmailAlreadyExistsError
 
-    user = User(email=normalized, password_hash=hash_password(password), role=role)
-    db.add(user)
+    user = User(
+        name=name,
+        email=normalized,
+        password_hash=hash_password(temp_password),
+        role=role,
+        must_change_password=True,
+        temp_password_expires_at=now() + timedelta(hours=TEMP_PASSWORD_LIFETIME_HOURS),
+        invited_by_id=actor.id,
+    )
     try:
-        db.flush()
+        # A savepoint, so a lost race on the unique email undoes only this insert and leaves
+        # the caller's transaction usable.
+        with db.begin_nested():
+            db.add(user)
+            db.flush()
     except IntegrityError:
-        db.rollback()
         raise EmailAlreadyExistsError from None
     audit.record(
         db,
@@ -167,11 +216,109 @@ def create_user(
         actor_user_id=actor.id,
         object_type=OBJECT_TYPE_USER,
         object_id=str(user.id),
-        summary={"email": normalized, "role": role.value},
+        summary={"email": normalized, "role": role.value, "invited": True},
         ip_address=ip_address,
     )
-    db.commit()
     return user
+
+
+def reissue_temp_password(
+    db: Session,
+    actor: User,
+    user_id: uuid.UUID,
+    *,
+    temp_password: str,
+    ip_address: str | None,
+) -> tuple[User, bool]:
+    """Give an existing active user a fresh temporary password and end their sessions (D11).
+
+    Serves both "Resend invite" (the user never signed in) and "Reset password" (they forgot
+    it): either way the old password stops working, a new 48-hour one is set, the forced reset
+    is switched on again and every session is revoked in the same transaction. Does NOT commit;
+    the caller commits together with the invite email.
+
+    Args:
+        db: Database session; flushed but not committed here.
+        actor: The admin issuing the new password.
+        user_id: The user receiving it.
+        temp_password: The new temporary password; hashed, never stored or audited in clear.
+        ip_address: Client IP for the audit log, or None if unknown.
+
+    Returns:
+        The user, and whether they had still been pending their first password change.
+
+    Raises:
+        PermissionDeniedError: If the actor may not manage users.
+        UserNotFoundError: If the user does not exist.
+        SelfResetError: If the admin targets their own account (they would lock themselves out).
+        InactiveTargetError: If the user is deactivated (reactivate them first).
+    """
+    require_manage_users(actor)
+    target = _get_user_for_update(db, user_id)
+    if actor.id == target.id:
+        raise SelfResetError
+    if not target.is_active:
+        raise InactiveTargetError
+    was_pending = target.must_change_password
+    target.password_hash = hash_password(temp_password)
+    target.must_change_password = True
+    target.temp_password_expires_at = now() + timedelta(hours=TEMP_PASSWORD_LIFETIME_HOURS)
+    target.invited_by_id = actor.id
+    audit.record(
+        db,
+        action=AuditAction.USER_INVITE_RESENT,
+        actor_user_id=actor.id,
+        object_type=OBJECT_TYPE_USER,
+        object_id=str(target.id),
+        summary={"was_pending": was_pending},
+        ip_address=ip_address,
+    )
+    # Same transaction: the old password and every session signed in with it end together.
+    revoke_all_user_sessions(db, target.id, commit=False)
+    return target, was_pending
+
+
+def update_user(
+    db: Session,
+    actor: User,
+    user_id: uuid.UUID,
+    *,
+    name: str | None,
+    role: UserRole | None,
+    ip_address: str | None,
+) -> User:
+    """Change a user's name and/or role; each change is audited and a no-op writes nothing.
+
+    The role goes first because it can be refused by the admin safeguards (change_role); only
+    then is the name written, so a refused role change leaves the user untouched.
+
+    Raises:
+        PermissionDeniedError: If the actor may not manage users.
+        UserNotFoundError: If the user does not exist.
+        SelfModificationError: If an admin tries to change their own role.
+        LastAdminError: If a role change would demote the only active admin.
+    """
+    require_manage_users(actor)
+    if role is not None:
+        change_role(db, actor, user_id, role=role, ip_address=ip_address)
+    # change_role commits and releases its row lock, so the user is (re)loaded and locked here.
+    target = _get_user_for_update(db, user_id)
+    if name is not None and name != target.name:
+        previous = target.name
+        target.name = name
+        audit.record(
+            db,
+            action=AuditAction.USER_UPDATED,
+            actor_user_id=actor.id,
+            object_type=OBJECT_TYPE_USER,
+            object_id=str(target.id),
+            summary={"fields": ["name"], "had_name": previous is not None},
+            ip_address=ip_address,
+        )
+        db.commit()
+    else:
+        db.rollback()  # nothing to write: release the lock taken above
+    return target
 
 
 def change_role(
@@ -187,7 +334,7 @@ def change_role(
         SelfModificationError: If an admin tries to change their own role.
         LastAdminError: If this would demote the only active admin.
     """
-    _require_manage_users(actor)
+    require_manage_users(actor)
     target = _get_user_for_update(db, user_id)
     if target.role == role:
         return target
@@ -223,7 +370,7 @@ def deactivate_user(
         SelfModificationError: If an admin tries to deactivate themselves.
         LastAdminError: If the user is the only active admin.
     """
-    _require_manage_users(actor)
+    require_manage_users(actor)
     target = _get_user_for_update(db, user_id)
     if not target.is_active:
         return target
@@ -252,7 +399,7 @@ def reactivate_user(
         PermissionDeniedError: If the actor may not manage users.
         UserNotFoundError: If the user does not exist.
     """
-    _require_manage_users(actor)
+    require_manage_users(actor)
     target = _get_user_for_update(db, user_id)
     if target.is_active:
         return target
@@ -290,7 +437,7 @@ def list_view_access(db: Session, actor: User) -> list[RepViewAccess]:
     Raises:
         PermissionDeniedError: If the actor may not manage users.
     """
-    _require_manage_users(actor)
+    require_manage_users(actor)
     return list(db.scalars(select(RepViewAccess).order_by(RepViewAccess.created_at.desc())))
 
 
@@ -306,7 +453,7 @@ def grant_view_access(
         SelfViewAccessError: If viewer and target are the same user.
         UserNotFoundError: If either user is missing or not a rep.
     """
-    _require_manage_users(actor)
+    require_manage_users(actor)
     _require_rep_pair(db, viewer_id, target_id)
     link = db.get(RepViewAccess, (viewer_id, target_id))
     if link is None:
@@ -333,7 +480,7 @@ def revoke_view_access(
     Raises:
         PermissionDeniedError: If the actor may not manage users.
     """
-    _require_manage_users(actor)
+    require_manage_users(actor)
     link = db.get(RepViewAccess, (viewer_id, target_id))
     if link is not None:
         db.delete(link)

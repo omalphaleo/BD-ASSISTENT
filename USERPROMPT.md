@@ -7510,6 +7510,83 @@ Summary: Gave a one-line commit message covering both M6 lanes (A: mail intake, 
 
 Status update: Completed (2026-12-15)
 
+## T-449: Is the pasted SLA test run good (2026-12-15)
+
+Prompt: pasted output of `docker compose exec api pytest tests/test_notifications_sla.py tests/test_m6_flow_notifications.py -q` (41 passed, 1 warning), no written question.
+
+Status: Completed
+
+Summary: Confirmed the SLA and notification flow tests pass (41 passed); the one warning is the same harmless httpx deprecation notice.
+
+Status update: Completed (2026-12-15)
+
+## T-450: Pasted npm ci error from running frontend tests in Docker (2026-12-15)
+
+Prompt: pasted output of `docker run ... -v "$(pwd)/frontend:/app" node:22-alpine sh -c "npm ci && npm test -- --watchAll=false"` ending in "npm error code EUSAGE ... can only install with an existing package-lock.json", no written question.
+
+Status: Completed
+
+Summary: Explained the error (wrong folder name: the app is in BD_FRONTEND, so the mount was empty) and gave a corrected command that runs Vitest in a throwaway copy without touching the host node_modules.
+
+Status update: Completed (2026-12-15)
+
+## T-451: Pasted full-suite result with 2 failures and 1 error (2026-12-15)
+
+Prompt: pasted pytest summary: XFAIL test_import_contract (known), ERROR test_campaign_setting_override (database "alphaleo_bd_test" does not exist), FAILED test_campaign_setting_override (relation "users" does not exist), FAILED test_import_upload (assert 200 == 409); 2 failed, 3582 passed, 1 xfailed, 1 error; no written question.
+
+Status: Completed
+
+Summary: Re-ran the two failing files in isolation: 68 passed. The failures came from the shared test database being dropped and recreated while the full run was in progress (tests/conftest.py drops and creates alphaleo_bd_test at session start), so an overlapping pytest session is the likely cause; no code bug found.
+
+Status update: Completed (2026-12-15)
+
+## T-452: Save M7 prerequisite (A7) user onboarding plan to milestone file, wait for go-ahead (2026-12-15)
+
+Prompt: Create and save the implementation plan "Milestone 7 Prerequisite (A7): User Management, Admin Invite Email & Forced First-Login Password Reset" as `milestone/M7-prerequisite-user-onboarding.md` first, confirm once the file is written, and wait for go-ahead before writing any application code. (Plan covers: Step 1 DB schema and migration with must_change_password, temp_password_expires_at, invited_by_id; Step 2 core auth, temp password generation, login expiry check, forced-reset route guard, change-password endpoint; Step 3 admin user service, invite email via Sender, /api/users endpoints; Step 4 OpenAPI client and frontend /change-password and /admin/users; Step 5 tests and make check. Execution rule: one step at a time, show verification, wait for approval between steps.)
+
+Status: Needs input
+
+Summary: Saved the A7 plan verbatim to `milestone/M7-prerequisite-user-onboarding.md` (with a short header comment). No application code written; waiting for go-ahead.
+
+Status update: Needs input (2026-12-15)
+
+## T-453: Create detailed M7 Prerequisite – User Onboarding implementation plan (2026-12-15)
+
+Prompt: Create a detailed implementation plan for **M7 Prerequisite – User Onboarding** based on `milestone/M7-prerequisite-user-onboarding.md`, the existing project documentation, architecture, approved decisions, and the completed M1 through M6 implementation. Before implementation: review the milestone file and relevant docs; verify M1–M6 against actual code; identify reusable auth/authorization/user/role/invitation/account functionality; break down into tasks (backend, frontend, database, APIs, integrations); identify unresolved requirements, ambiguities, dependencies, technical decisions; for each unresolved item give options, pros/cons, recommendation; identify impacts on existing users, permissions, workflows, previous functionality; highlight extra suggestions needing approval. Important: no assumptions; no implementation or code changes; present unresolved questions one at a time; do not finalize plan until all decisions resolved and I explicitly approve; follow architecture, CLAUDE.md, conventions, approved decisions; avoid unnecessary scope/dependencies/abstractions; distinguish existing / missing / proposed; verify against the actual codebase with exact files, modules, APIs, models, components; do not start implementation until I explicitly approve the finalized plan.
+
+Status: Needs input
+
+Summary: Verified the A7 milestone file against the code: a user-management API (`/api/users`, `core/user_services.py`) already exists, the plan's assumptions about `User.name`, a user-to-mailbox link and the `Sender` seam do not match the code. No code changed; decisions are being collected one at a time before the plan is finalized.
+
+Status update: Needs input (2026-12-15)
+
+## T-454: Decision 1 = Option A (InviteSender + system_emails); proceed with A7 Step 1; update M7 in plan.md for GraphSender/InviteSender (2026-12-15)
+
+Prompt: Option A (InviteSender + system_emails table), proceed with Step 1, and update M7 in plan.md so GraphSender also switches InviteSender to live Microsoft Graph delivery in M7.
+
+Status: Needs input
+
+Follow-up (T-455): user chose Decision 2 = A (redact the temporary password in the stored mock invite).
+Follow-up (T-456): user chose Decision 3 = A (add nullable `users.name`, required by the create form; email falls back to the address when empty). Not built yet.
+Follow-up (T-457): user chose Decision 4 = A (keep `mailboxes.owner_id` as the only user-mailbox link; the create form's mailbox selector sets that mailbox's owner; the invite sender is the mailbox owned by the creating admin). Not built yet.
+Follow-up (T-458): user chose Decision 5 = A (replace `POST /api/users`: body name, email, role, optional mailbox_id; no password field; the server always generates the temporary password and sends the invite). Not built yet.
+Follow-up (T-459): user chose Decision 6 = C (no fallback sender: if the creating admin owns no active mailbox, creating a user or resending an invite is refused with a clear 409 asking them to link a mailbox first). Not built yet.
+Follow-up (T-460): user chose Decision 7 = B (a distinct "temporary password expired" login message, returned only after the password verified correctly; a wrong password stays the generic 401; throttling still applies; the 48 hours is a named constant in code, not an environment setting). Not built yet.
+Follow-up (T-461): user chose Decision 8 = A (new password: 12 to 1024 characters, must differ from the current password; no complexity rules or breach check). Not built yet.
+Follow-up (T-462): user chose Decision 9 = A (the admin user screen stays at the existing `/users` route inside the Admin tabs; milestone wording updated). Not built yet.
+Follow-up (T-463): user chose Decision 10 = A (keep the existing user routes and 409 codes; PATCH gains `name` next to `role`; deactivate and reactivate unchanged; mailbox changes stay on the Mailboxes screen). Not built yet.
+Follow-up (T-464): user chose Decision 11 = B (re-invite works for any active user: pending users get "Resend invite", users who already set a password get "Reset password"; same endpoint issues a new temporary password, sets must_change_password, revokes their sessions, audited, with a confirmation dialog). Not built yet.
+Follow-up (T-465): user approved the final A7 plan (decisions D1 to D11 plus additions 1 and 2) and the one-step-at-a-time execution; starting Step 1b (`users.name`, migration 0040) only. Done: `User.name` (nullable String 255) and migration 0040, one new test; full backend suite 3593 passed, 1 xfailed, ruff clean; database.md, filedescription.md, FILE_STRUCTURE.md and the milestone status updated. Step 2 waits for approval.
+Follow-up (T-466): user approved Step 2 (password flow: temp-password generator, login expiry rule, forced-reset guard, change-password endpoint). Done: `generate_temp_password()` (+48 h constant), login expiry rule (distinct message only after a verified password), forced-reset guard in `PermissionGuard` (403 `PASSWORD_CHANGE_REQUIRED`; exempt: `/auth/me`, `POST /auth/change-password`, public logout), `change_password` service and route (audited, revokes other sessions), `must_change_password` on user responses, `openapi.json` regenerated; 19 new tests, four older tests updated for the new field; full backend suite 3612 passed, 1 xfailed; ruff clean on touched files. Docs updated. Step 3 waits for approval.
+Follow-up (T-467): user approved Step 3 (user services, InviteSender and invite email, replaced POST /users, resend-invite, PATCH name, extended user list). Done: `create_invited_user`, `reissue_temp_password`, `update_user`, `onboarding_status` in core; `mail/invites.py`, `mail/user_invites.py`, `mail/user_invites_api.py` (routes in mail because core may not import mailboxes or email; mounted in main.py); replaced `POST /users`; `POST /users/{id}/resend-invite`; `PATCH` takes name and role; list shows status and mailboxes; 31 new tests, old create tests moved, CSRF and matrix tests updated; `openapi.json` regenerated; full backend suite 3645 passed, 1 xfailed; ruff clean. Docs updated. Step 4 waits for approval.
+Follow-up (T-468): user approved Step 4 (frontend: regenerate the typed client, /change-password page and redirect guards, /users admin screen). Done: client regenerated; `ChangePasswordForm` and `/change-password` page; `(app)` layout and login page redirects; 403 PASSWORD_CHANGE_REQUIRED handling in the API client; login shows the expired-temporary-password sentence; `/users` screen (`UsersPanel`, `CreateUserDrawer`, `EditUserDialog`, `lib/admin/users.ts`); three test fixtures updated. `tsc` clean, eslint no new findings, existing Vitest suite 970 passed (run in a container because the local node_modules has Linux binaries). No new frontend tests yet (Step 5). Docs updated. Step 5 waits for approval.
+Follow-up (T-469): user approved Step 5 (frontend tests for the new screens and the quality gate). Done: `tests/unit/AdminUsers.test.tsx` (15) and `ChangePasswordForm.test.tsx` (8). Gate: ruff clean, pytest 3645 passed 1 xfailed (image rebuilt), `export_openapi --check` in sync, tsc clean, ESLint 0 errors (1 old warning in OutboxDetail.tsx), Vitest 993 passed 1 expected fail (run in a container). Playwright not run. Docs updated. All A7 steps complete. Status: Completed (2026-12-15).
+Follow-up (T-470, 2026-12-15), user prompt verbatim: "Update our current A7 implementation and M7 plan with the following changes: 1. Remove Mailbox Assignment from User Creation (A7): remove the `Mailbox (optional)` dropdown from the Add user drawer and remove `mailbox_id` assignment from `create_user`; new users start with no linked mailbox. For `InviteSender` in A7 (before M7 OAuth is wired), use the Admin's linked mailbox if one exists, otherwise fall back to a configured system sender address (`SYSTEM_SENDER_EMAIL`) so user creation works before the Admin connects Outlook via OAuth. 2. Update `plan.md` (Sections 5.2, 11.4, 13, 16 M7, and 23.3) for Self-Service Microsoft OAuth + Admin Approval: replace app-only client-credentials Graph auth with Delegated Microsoft OAuth 2.0 (Authorization Code + PKCE with encrypted refresh tokens) (`Mail.Send`, `Mail.ReadWrite`, `offline_access`, `User.Read`) so Reps and Admins can connect their own Outlook accounts from their Mailbox settings screen. Add a Mailbox Approval Gate in M7: a Rep-connected mailbox is `pending_approval`; campaigns cannot select or send from an unapproved mailbox; Admins see pending requests in `/admin/mailboxes` and must Approve (or Reject/Revoke); Admins can connect their own Outlook via OAuth (auto-approved) to run campaigns and send user invite emails (`InviteSender`)." Done: (1) A7 code: removed the Mailbox dropdown from the Add user drawer and `mailbox_id` from `POST /users` (a mailbox_id is now a 422); `UsersPanel` no longer loads mailboxes; new optional setting `SYSTEM_SENDER_EMAIL` (config, both `.env.example`, compose) used as the invite From address when the admin has no active mailbox; 409 only when neither exists (supersedes D4 selector and D6 no-fallback); openapi and client regenerated; tests updated and added. (2) `docs/plan.md` (both copies): 5.2, 11.4, 13, M7, feature P, U16 and 23.3 now describe delegated Microsoft OAuth (Authorization Code + PKCE, encrypted refresh tokens, scopes Mail.Send, Mail.ReadWrite, offline_access, User.Read), self-service connect for Reps and Admins, and the Mailbox Approval Gate (Rep connections `pending_approval`, Admin Approve/Reject/Revoke in `/admin/mailboxes`, Admin connections auto-approved, campaign and send path refuse unapproved mailboxes). Gate: ruff clean, pytest 3651 passed 1 xfailed, openapi in sync, tsc clean, ESLint 0 errors, Vitest 992 passed. Docs updated. Open: Q-A.md D-057 still says app permissions and needs a new superseding decision. Status: Completed (2026-12-15).
+Follow-up (T-471, 2026-12-15): user asked how an admin can connect Outlook in Mailboxes (it showed only reps); answered that Outlook connect is M7 (not built) and the owner picker listed only active reps; user replied "okay" to my offer, taken as approval. Done: the Mailboxes owner picker now lists active reps and admins (`MailboxesPanel.tsx`), test updated (21 tests pass for AdminMailboxes and AdminUsers), tsc clean, eslint clean; `filedescription.md` updated. Status: Completed (2026-12-15).
+
+Summary: Built A7 Step 1 only: `users` gains `must_change_password`, `temp_password_expires_at`, `invited_by_id` (+CHECK, index) and new table `system_emails` (`SystemEmail`), migration 0039, 7 new tests; full backend suite 3592 passed, 1 xfailed, ruff clean. plan.md M7 now says the A7 InviteSender goes live with GraphSender (both duplicate copies edited); database.md, filedescription.md, FILE_STRUCTURE.md and the milestone status updated. Step 2 not started; open decisions remain.
+
+Status update: Needs input (2026-12-15)
 ## T-449: Resolve merge conflicts in 4 files (2026-12-15)
 Status: Completed
 

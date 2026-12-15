@@ -20,7 +20,9 @@ Design choices:
 Login and logout also live here. login() gives the same InvalidCredentialsError and
 similar timing for an unknown email, a wrong password and a disabled user, and records each
 failure in the audit log before raising. It also rejects attempts blocked by the failed-login
-limits (core.login_throttle) with that same error.
+limits (core.login_throttle) with that same error. The one exception (A7, D7) is a correct but
+expired temporary password, which raises TemporaryPasswordExpiredError. change_password() is
+the user's own password change and the end of the A7 forced first-login reset.
 
 run_sample_job() is the pure body of the worker sample job (A10); core.tasks wraps it.
 """
@@ -40,7 +42,7 @@ from sqlalchemy.orm import Session
 from app.audit import services as audit
 from app.audit.services import AuditAction
 from app.config import get_settings
-from app.core.clock import session_now
+from app.core.clock import now, session_now
 from app.core.login_throttle import LoginThrottleLimits, ThrottleScope, find_throttle_scope
 from app.core.models import User, UserSession
 from app.core.passwords import hash_password, password_needs_rehash, verify_password
@@ -57,6 +59,7 @@ DUMMY_PASSWORD = "not-a-real-password"
 REASON_UNKNOWN_USER = "unknown_user"
 REASON_BAD_PASSWORD = "bad_password"
 REASON_INACTIVE_USER = "inactive_user"
+REASON_TEMP_PASSWORD_EXPIRED = "expired_temp_password"
 
 
 class InactiveUserError(Exception):
@@ -65,6 +68,22 @@ class InactiveUserError(Exception):
 
 class InvalidCredentialsError(Exception):
     """Raised when login fails for any reason (unknown email, wrong password, disabled user)."""
+
+
+class TemporaryPasswordExpiredError(Exception):
+    """Raised at login when the password was correct but it is an expired temporary one (D7).
+
+    Kept apart from InvalidCredentialsError on purpose: it is raised only after the password
+    verified, so it tells nobody anything they could not already prove they know.
+    """
+
+
+class WrongCurrentPasswordError(Exception):
+    """Raised by change_password() when the submitted current password is wrong."""
+
+
+class PasswordUnchangedError(Exception):
+    """Raised by change_password() when the new password equals the current one (D8)."""
 
 
 @dataclass(frozen=True)
@@ -186,14 +205,16 @@ def revoke_session(db: Session, token: str) -> bool:
     return result.rowcount > 0
 
 
-def revoke_all_user_sessions(db: Session, user_id: UUID) -> int:
-    """Revoke every unrevoked session of one user and commit.
+def revoke_all_user_sessions(db: Session, user_id: UUID, *, commit: bool = True) -> int:
+    """Revoke every unrevoked session of one user and (by default) commit.
 
     Already revoked sessions keep their original revoked_at.
 
     Args:
-        db: Database session; committed by this function.
+        db: Database session; committed by this function unless commit is False.
         user_id: The user whose sessions are revoked.
+        commit: False when the caller commits this together with other changes (A7: a
+            re-issued temporary password and the session revocation succeed or fail together).
 
     Returns:
         The number of sessions revoked by this call.
@@ -205,7 +226,8 @@ def revoke_all_user_sessions(db: Session, user_id: UUID) -> int:
         .execution_options(synchronize_session=False)
     )
     result = cast(CursorResult, db.execute(statement))
-    db.commit()
+    if commit:
+        db.commit()
     return result.rowcount
 
 
@@ -307,6 +329,8 @@ def login(
 
     Raises:
         InvalidCredentialsError: For any failure or block, after it was audited and committed.
+        TemporaryPasswordExpiredError: Only when the password was correct for an active user
+            but it is a temporary password past its expiry (audited and committed first).
     """
     normalized = normalize_email(email)
     # Plain equality is safe: the schema guarantees lower-case storage (CHECK constraint).
@@ -344,6 +368,25 @@ def login(
         )
         raise InvalidCredentialsError("login failed")
 
+    # A7 (D7): reached only with a correct password for an active user, so saying "expired"
+    # reveals nothing to someone who does not already hold that password. The business clock
+    # (now(), including the admin test offset) is used, not session_now(), because the expiry
+    # is a business deadline like the sending windows. The failure is audited and counts toward
+    # the throttle like any other failed login.
+    if (
+        user.must_change_password
+        and user.temp_password_expires_at is not None
+        and user.temp_password_expires_at <= now()
+    ):
+        _record_login_failure(
+            db,
+            user=user,
+            reason=REASON_TEMP_PASSWORD_EXPIRED,
+            normalized_email=normalized,
+            ip_address=ip_address,
+        )
+        raise TemporaryPasswordExpiredError
+
     # Only reached with a verified password and an active user. Called after a successful
     # verify because password_needs_rehash() raises on a malformed hash.
     if password_needs_rehash(user.password_hash):
@@ -369,6 +412,66 @@ def logout(db: Session, token: str | None) -> None:
     """
     if token:
         revoke_session(db, token)
+
+
+def change_password(
+    db: Session,
+    user: User,
+    *,
+    current_password: str,
+    new_password: str,
+    keep_session_id: UUID,
+    ip_address: str | None,
+) -> None:
+    """Replace the user's own password, end the forced reset and sign out their other sessions.
+
+    Used for the A7 first-login reset (the current password is the emailed temporary one) and
+    for any later voluntary change. Length rules are enforced at the API boundary (D8); the
+    "must differ from the current password" rule needs the stored password, so it is checked here.
+
+    Args:
+        db: Database session; committed by this function.
+        user: The signed-in user whose password changes.
+        current_password: The password they sign in with now, verified against the stored hash.
+        new_password: The replacement; hashed with Argon2id, never stored or audited in clear.
+        keep_session_id: The caller's own session; every other session of this user is revoked
+            (A7 addition 2) so a leaked old session cannot outlive the change.
+        ip_address: Client IP for the audit log, or None if unknown.
+
+    Raises:
+        WrongCurrentPasswordError: If current_password does not match the stored hash.
+        PasswordUnchangedError: If new_password equals current_password.
+    """
+    if not verify_password(user.password_hash, current_password):
+        raise WrongCurrentPasswordError
+    if new_password == current_password:
+        raise PasswordUnchangedError
+
+    was_temporary = user.must_change_password
+    user.password_hash = hash_password(new_password)
+    user.must_change_password = False
+    user.temp_password_expires_at = None
+    audit.record(
+        db,
+        action=AuditAction.USER_PASSWORD_CHANGED,
+        actor_user_id=user.id,
+        object_type="user",
+        object_id=str(user.id),
+        summary={"was_temporary": was_temporary},
+        ip_address=ip_address,
+    )
+    # Same transaction as the password change, so the old sessions never outlive the old password.
+    db.execute(
+        update(UserSession)
+        .where(
+            UserSession.user_id == user.id,
+            UserSession.revoked_at.is_(None),
+            UserSession.id != keep_session_id,
+        )
+        .values(revoked_at=session_now())
+        .execution_options(synchronize_session=False)
+    )
+    db.commit()
 
 
 @dataclass(frozen=True)

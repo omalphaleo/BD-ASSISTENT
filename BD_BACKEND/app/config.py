@@ -8,7 +8,7 @@ environment all read their configuration through get_settings().
 from functools import lru_cache
 from urllib.parse import urlsplit
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PRODUCTION_ENV = "production"
@@ -95,6 +95,27 @@ class Settings(BaseSettings):
     groq_api_key: SecretStr | None = None
     ai_timeout_seconds: int = Field(default=DEFAULT_AI_TIMEOUT_SECONDS, gt=0)
     ai_max_retries: int = Field(default=DEFAULT_AI_MAX_RETRIES, ge=0)
+
+    # Fallback "From" address of staff invite emails (env: SYSTEM_SENDER_EMAIL), used when the
+    # inviting admin has no linked mailbox, so user creation works before an admin connects
+    # Outlook (A7, T-470). Optional on purpose: unset means "no fallback", and inviting then
+    # needs a linked mailbox. Blank is read as unset so an empty .env entry is harmless.
+    system_sender_email: str | None = None
+
+    @field_validator("system_sender_email", mode="before")
+    @classmethod
+    def _blank_sender_is_unset(cls, value: object) -> object:
+        """Treat a blank SYSTEM_SENDER_EMAIL as unset and require an "@" in a given one.
+
+        Raises:
+            ValueError: If a non-blank value has no "@" (a typo would otherwise only show up
+                when the first invite is sent).
+        """
+        if value is None or (isinstance(value, str) and not value.strip()):
+            return None
+        if not isinstance(value, str) or "@" not in value:
+            raise ValueError("SYSTEM_SENDER_EMAIL must be an email address")
+        return value.strip()
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

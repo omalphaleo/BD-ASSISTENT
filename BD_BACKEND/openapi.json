@@ -1676,18 +1676,28 @@
         "title": "CellWarningResponse",
         "type": "object"
       },
-      "ChangeRoleRequest": {
+      "ChangePasswordRequest": {
         "additionalProperties": false,
-        "description": "Body of PATCH /users/{id}: the user's new role.",
+        "description": "Body of POST /auth/change-password: the current password and the one to replace it (D8).\n\nThe new password must be 12 to 1024 characters; the \"must differ from the current one\" rule\nneeds the stored password, so core.services.change_password enforces it.",
         "properties": {
-          "role": {
-            "$ref": "#/components/schemas/UserRole"
+          "current_password": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Current Password",
+            "type": "string"
+          },
+          "new_password": {
+            "maxLength": 1024,
+            "minLength": 12,
+            "title": "New Password",
+            "type": "string"
           }
         },
         "required": [
-          "role"
+          "current_password",
+          "new_password"
         ],
-        "title": "ChangeRoleRequest",
+        "title": "ChangePasswordRequest",
         "type": "object"
       },
       "ChangesPageResponse": {
@@ -2755,7 +2765,7 @@
       },
       "CreateUserRequest": {
         "additionalProperties": false,
-        "description": "Body of POST /users: the new user's email, role and the admin-set initial password.",
+        "description": "Body of POST /users (A7, D5): the new user's name, email and role.\n\nThere is deliberately no password field: the server generates a temporary password and\nemails it, so no admin ever chooses or sees a user's password. There is no mailbox field\neither (T-470): a new user starts with no linked mailbox and extra fields are rejected.",
         "properties": {
           "email": {
             "maxLength": 320,
@@ -2763,10 +2773,10 @@
             "title": "Email",
             "type": "string"
           },
-          "password": {
-            "maxLength": 1024,
-            "minLength": 12,
-            "title": "Password",
+          "name": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name",
             "type": "string"
           },
           "role": {
@@ -2774,9 +2784,9 @@
           }
         },
         "required": [
+          "name",
           "email",
-          "role",
-          "password"
+          "role"
         ],
         "title": "CreateUserRequest",
         "type": "object"
@@ -10059,6 +10069,10 @@
             "title": "Id",
             "type": "string"
           },
+          "must_change_password": {
+            "title": "Must Change Password",
+            "type": "boolean"
+          },
           "role": {
             "$ref": "#/components/schemas/UserRole"
           }
@@ -10067,6 +10081,7 @@
           "id",
           "email",
           "role",
+          "must_change_password",
           "csrf_token"
         ],
         "title": "SessionUserResponse",
@@ -11549,6 +11564,37 @@
         "title": "UpdateStateMappingRequest",
         "type": "object"
       },
+      "UpdateUserRequest": {
+        "additionalProperties": false,
+        "description": "Body of PATCH /users/{id} (A7, D10): the user's new name and/or role; at least one.",
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserRole"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "UpdateUserRequest",
+        "type": "object"
+      },
       "UploadErrorResponse": {
         "description": "Body of a refused upload: a fixed message and a stable machine-readable code.",
         "properties": {
@@ -11690,7 +11736,7 @@
       },
       "UserDetailResponse": {
         "additionalProperties": false,
-        "description": "A user as shown on the admin user list and \"my profile\": adds status and timestamps.\n\nNever includes the password hash.",
+        "description": "A user as shown on the admin user list and \"my profile\": adds status and timestamps.\n\nNever includes the password hash or any temporary password.",
         "properties": {
           "created_at": {
             "format": "date-time",
@@ -11710,8 +11756,45 @@
             "title": "Is Active",
             "type": "boolean"
           },
+          "must_change_password": {
+            "title": "Must Change Password",
+            "type": "boolean"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
           "role": {
             "$ref": "#/components/schemas/UserRole"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "pending",
+              "expired",
+              "inactive"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "temp_password_expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temp Password Expires At"
           },
           "updated_at": {
             "format": "date-time",
@@ -11723,11 +11806,106 @@
           "id",
           "email",
           "role",
+          "must_change_password",
+          "name",
           "is_active",
+          "status",
+          "temp_password_expires_at",
           "created_at",
           "updated_at"
         ],
         "title": "UserDetailResponse",
+        "type": "object"
+      },
+      "UserListItemResponse": {
+        "additionalProperties": false,
+        "description": "One row of the admin user list: the detail plus the addresses of the mailboxes they own.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "mailboxes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Mailboxes",
+            "type": "array"
+          },
+          "must_change_password": {
+            "title": "Must Change Password",
+            "type": "boolean"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "role": {
+            "$ref": "#/components/schemas/UserRole"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "pending",
+              "expired",
+              "inactive"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "temp_password_expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temp Password Expires At"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "role",
+          "must_change_password",
+          "name",
+          "is_active",
+          "status",
+          "temp_password_expires_at",
+          "created_at",
+          "updated_at",
+          "mailboxes"
+        ],
+        "title": "UserListItemResponse",
         "type": "object"
       },
       "UserRole": {
@@ -12113,6 +12291,61 @@
         "summary": "Put Reply Settings",
         "tags": [
           "reply-settings"
+        ]
+      }
+    },
+    "/auth/change-password": {
+      "post": {
+        "description": "Replace the signed-in user's password; their current session stays signed in.\n\nRaises:\n    HTTPException: 400 if the current password is wrong or the new one is the same.",
+        "operationId": "change_password_auth_change_password_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Change Password",
+        "tags": [
+          "auth"
         ]
       }
     },
@@ -26164,7 +26397,7 @@
     },
     "/users": {
       "get": {
-        "description": "List all users, ordered by email (admin only).",
+        "description": "List all users with status and owned mailboxes, ordered by email (admin only).",
         "operationId": "list_users_users_get",
         "responses": {
           "200": {
@@ -26172,7 +26405,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/UserDetailResponse"
+                    "$ref": "#/components/schemas/UserListItemResponse"
                   },
                   "title": "Response List Users Users Get",
                   "type": "array"
@@ -26208,7 +26441,7 @@
         ]
       },
       "post": {
-        "description": "Create a user with an initial password (admin only).\n\nRaises:\n    HTTPException: 409 if the email is already registered.",
+        "description": "Create a user with a generated temporary password and email the invite (admin only).\n\nRaises:\n    HTTPException: 409 if the email is registered, or there is no sender (the admin has no\n        active mailbox and SYSTEM_SENDER_EMAIL is unset).",
         "operationId": "create_user_users_post",
         "requestBody": {
           "content": {
@@ -26225,7 +26458,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UserDetailResponse"
+                  "$ref": "#/components/schemas/UserListItemResponse"
                 }
               }
             },
@@ -26471,8 +26704,8 @@
     },
     "/users/{user_id}": {
       "patch": {
-        "description": "Change a user's role (admin only).\n\nRaises:\n    HTTPException: 404 if the user does not exist; 409 if an admin safeguard applies.",
-        "operationId": "change_user_role_users__user_id__patch",
+        "description": "Change a user's name and/or role (admin only).\n\nRaises:\n    HTTPException: 404 if the user does not exist; 409 if an admin safeguard applies.",
+        "operationId": "update_user_users__user_id__patch",
         "parameters": [
           {
             "in": "path",
@@ -26489,7 +26722,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ChangeRoleRequest"
+                "$ref": "#/components/schemas/UpdateUserRequest"
               }
             }
           },
@@ -26537,7 +26770,7 @@
             "description": "Validation error"
           }
         },
-        "summary": "Change User Role",
+        "summary": "Update User",
         "tags": [
           "users"
         ]
@@ -26666,6 +26899,70 @@
           }
         },
         "summary": "Reactivate User",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/users/{user_id}/resend-invite": {
+      "post": {
+        "description": "Issue a new temporary password and email it; also the \"Reset password\" action (admin only).\n\nRaises:\n    HTTPException: 404 if the user does not exist; 409 if it is the admin themselves, the\n        user is deactivated, or there is no sender.",
+        "operationId": "resend_invite_users__user_id__resend_invite_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserListItemResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Resend Invite",
         "tags": [
           "users"
         ]

@@ -188,7 +188,7 @@ def _cookie_attributes(set_cookie: str) -> list[str]:
 
 
 def test_login_returns_user_without_secrets(user: User, client: TestClient) -> None:
-    """Valid login: 200 and a body of exactly id, email, role and csrf_token, no hash anywhere."""
+    """Valid login: 200 and a body of exactly id, email, role, the reset flag and csrf_token."""
     response = _login(client)
 
     assert response.status_code == 200
@@ -196,6 +196,7 @@ def test_login_returns_user_without_secrets(user: User, client: TestClient) -> N
         "id": str(user.id),
         "email": "alice@example.com",
         "role": "rep",
+        "must_change_password": False,  # A7: no pending first-login reset
         "csrf_token": csrf_token_for_session_token(response.cookies[COOKIE_NAME]),
     }
     assert "password_hash" not in response.text
@@ -258,6 +259,7 @@ def test_me_after_login_returns_same_user_and_401_without_cookie(
         "id": str(user.id),
         "email": "alice@example.com",
         "role": "rep",
+        "must_change_password": False,  # A7
         "csrf_token": csrf_token_for_session_token(cookie_token),
     }
     assert make_client().get("/auth/me").status_code == 401

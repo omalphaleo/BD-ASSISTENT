@@ -17,6 +17,8 @@ import { setCsrfToken } from "@/lib/csrf";
 
 const AFTER_LOGIN_PATH = "/leads";
 const MESSAGE_BAD_CREDENTIALS = "Incorrect email or password.";
+// The backend's generic 401 sentence; any other 401 text is the "temporary password expired" one.
+const SERVER_GENERIC_401_DETAIL = "Invalid email or password";
 const MESSAGE_REJECTED =
   "The request was rejected. Open the app at its configured address and try again.";
 const MESSAGE_UNREACHABLE = "Cannot reach the server. Please try again later.";
@@ -49,7 +51,12 @@ export default function LoginForm() {
 
     const status = result.response?.status;
     if (status === 401) {
-      setError(MESSAGE_BAD_CREDENTIALS);
+      // One fixed message for every wrong-credentials case. The only other 401 the server sends
+      // is "temporary password expired", and it does so only after the password was correct (A7,
+      // D7), so showing its own sentence reveals nothing.
+      const detail = result.error?.detail;
+      const isExpired = typeof detail === "string" && detail !== SERVER_GENERIC_401_DETAIL;
+      setError(isExpired ? detail : MESSAGE_BAD_CREDENTIALS);
     } else if (status === 403) {
       // The backend refuses a login from a page whose origin is not the configured frontend
       // origin (A8). The body is the same for every cause, so the message stays general.
