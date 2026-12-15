@@ -27,9 +27,17 @@ import Skeleton from "@/components/ui/Skeleton";
 
 export default function MonitorScreen({
   campaignId,
-}: Readonly<{ campaignId: string }>) {
+  initialMessageId,
+  backToEmailsTab = false,
+}: Readonly<{
+  campaignId: string;
+  /** An email to open in the editor on arrival (from the campaign Emails tab link). */
+  initialMessageId?: string;
+  /** True when the user came from the campaign Emails tab: "Back to campaign" returns there. */
+  backToEmailsTab?: boolean;
+}>) {
   const state = useMonitor(campaignId);
-  const [openMessageId, setOpenMessageId] = useState<string | null>(null);
+  const [openMessageId, setOpenMessageId] = useState<string | null>(initialMessageId ?? null);
   const [editing, setEditing] = useState(false);
   // The pause reason is asked for before the campaign is paused (T-253).
   const [askingPauseReason, setAskingPauseReason] = useState(false);
@@ -116,7 +124,7 @@ export default function MonitorScreen({
   return (
     <section className="monitor-page">
       <p>
-        <Link className="campaign-table-link" href={`/campaigns/${campaignId}`}>
+        <Link className="campaign-table-link" href={`/campaigns/${campaignId}${backToEmailsTab ? "?tab=emails" : ""}`}>
           ← Back to campaign
         </Link>
       </p>

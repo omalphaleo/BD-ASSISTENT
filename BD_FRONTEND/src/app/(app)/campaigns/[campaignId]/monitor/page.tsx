@@ -10,9 +10,20 @@ import MonitorScreen from "@/components/monitor/MonitorScreen";
 /** Renders the monitor for the id in the address (route params are a promise in Next.js 16). */
 export default async function MonitorRoute({
   params,
+  searchParams,
 }: {
   params: Promise<{ campaignId: string }>;
+  searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const { campaignId } = await params;
-  return <MonitorScreen campaignId={campaignId} />;
+  const { inspect, from } = await searchParams;
+  // ?inspect=<message id> opens that email's editor at once (the campaign Emails tab links here);
+  // ?from=campaign-emails makes "Back to campaign" return to that tab. Without them: as before.
+  return (
+    <MonitorScreen
+      campaignId={campaignId}
+      initialMessageId={inspect || undefined}
+      backToEmailsTab={from === "campaign-emails"}
+    />
+  );
 }

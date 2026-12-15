@@ -180,3 +180,4 @@ Names inside `BD_BACKEND/app/` and `BD_FRONTEND/src/` are proposals from the pla
 
 - `BD_FRONTEND/src/components/outbox/OutboxPreviewPanel.tsx` (exists, T-253): right-side email preview drawer.
 - `BD_FRONTEND/src/lib/outbox/outbox-export.ts` (exists, T-253): CSV export of the Outbox rows on screen.
+- `BD_FRONTEND/tests/unit/CampaignEmailsTab.test.tsx` (exists, T-454): Emails tab row links.
