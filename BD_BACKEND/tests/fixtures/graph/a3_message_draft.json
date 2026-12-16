@@ -1,0 +1,1 @@
+{"id": "AAMkSynthDraft-1=", "internetMessageId": "<draft-1@example.com>", "conversationId": "AAQkSynthConv-1=", "isDraft": true, "subject": "Synthetic subject", "body": {"contentType": "html", "content": "<p>Synthetic body</p>"}, "from": {"emailAddress": {"address": "Rep@Example.com"}}, "sentDateTime": null, "receivedDateTime": "2026-12-15T09:00:00.1234567Z"}

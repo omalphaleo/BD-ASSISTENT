@@ -2,7 +2,9 @@
 
 Needed so the send pipeline (M5-A7) has one call, `deliver_message`, that turns an approved
 draft into a finished email and hands it to the right sender, without knowing which sender it is.
-In M5 `get_sender` always returns the MockSender; Graph is added here in M7 and real sending
+`get_sender` returns the MockSender, or the GraphSender when MAIL_PROVIDER=graph (M7-A4);
+`prepare_graph_draft` is the graph-only step that stores the draft id before sending;
+`recovery_verdict` and `record_recovered_send` answer crash recovery (M7-A5). Real sending
 stays blocked until the M8 gate (D-081). Nothing here commits or checks eligibility: the send
 pipeline rechecks everything and owns the transaction.
 """
@@ -18,15 +20,20 @@ from app.campaigns.attachments import (
 from app.campaigns.models import EmailDraft
 from app.content.models import EmailStructureStep
 from app.leads.models import PersonEmail
+from app.mail.connection_contracts import graph_enabled
 from app.mail.contracts import EmailAttachment, RenderedEmail, Sender, SendResult
+from app.mail.graph_recovery import RecoveryState, RecoveryVerdict, lookup_graph_state
+from app.mail.graph_sender import GraphSender, check_may_send, create_draft_for
+from app.mail.graph_tokens import client_for_mailbox
 from app.mail.mock import MockSender
-from app.mail.models import OutboxMessage
+from app.mail.models import MailThread, OutboxMessage
 from app.mail.rendering import build_email, message_id_for, reply_subject
 from app.mail.threads import (
     ThreadNotFoundError,
     conversation_id_of,
     earlier_message_ids,
     get_or_create_thread,
+    record_message_id,
     require_thread,
 )
 from app.outreach.models import Mailbox, OutreachMessage
@@ -39,8 +46,46 @@ class EmailNotReadyError(Exception):
 
 
 def get_sender(db: Session, message: OutreachMessage) -> Sender:
-    """The sender for this queue row: always the MockSender in M5 (nothing leaves the machine)."""
-    return MockSender(db, message)
+    """The sender for this queue row: the MockSender, or Graph when MAIL_PROVIDER=graph (M7-A4).
+
+    In mock mode nothing leaves the machine and nothing else changes. In graph mode the gates run
+    first (approved mailbox, test recipient only until M8) and a refusal is an error, never a
+    silent fall back to the mock, which would mark a row `sent` that no prospect received.
+
+    Raises:
+        GraphPermanentError: Graph mode and a gate refused the send (`mailbox_not_approved`,
+            `recipient_not_allowed`); not retryable.
+    """
+    if not graph_enabled():
+        return MockSender(db, message)
+    mailbox = db.get(Mailbox, message.mailbox_id)
+    address = db.get(PersonEmail, message.person_email_id)
+    # Both are RESTRICT or CASCADE parents of the queue row, so they exist while it does.
+    assert mailbox is not None
+    assert address is not None
+    check_may_send(db, mailbox, address.address)
+    return GraphSender(db, message, client_for_mailbox(mailbox.id))
+
+
+def prepare_graph_draft(db: Session, message: OutreachMessage) -> bool:
+    """Create the Graph draft of a queue row and store its id on the row (graph mode only).
+
+    The send pipeline calls this before `deliver_message` and commits afterwards, so the draft id
+    is durable before anything is sent (crash window, spike 03, T-497). Does nothing in mock mode
+    or when the row already has a draft (a retry or recovery re-enters here).
+
+    Returns:
+        True if a draft was created now, False if nothing was needed.
+
+    Raises:
+        EmailNotReadyError: See `prepare_email`.
+        GraphError: A gate refused the send, or Graph failed (see `graph_sender.create_draft_for`).
+    """
+    if not graph_enabled() or message.graph_draft_id is not None:
+        return False
+    email = prepare_email(db, message)
+    create_draft_for(db, message, email, client_for_mailbox(email.mailbox_id))
+    return True
 
 
 def _first_email_subject(db: Session, draft: EmailDraft) -> str:
@@ -151,6 +196,43 @@ def stored_send_result(db: Session, message: OutreachMessage) -> SendResult | No
         conversation_id=str(message.thread_id or ""),
         sent_at=copy.created_at,
     )
+
+
+def recovery_verdict(db: Session, message: OutreachMessage) -> RecoveryVerdict:
+    """What became of a row left in `sending`: the one question crash recovery asks (M7-A5).
+
+    Mock mode answers from our own Outbox copy (`stored_send_result`): a copy means `SENT`, no
+    copy means nothing was handed over (`NO_DRAFT`, safe to reset). Graph mode asks Microsoft
+    (`graph_recovery.lookup_graph_state`). Read-only: nothing is written or sent.
+    """
+    if graph_enabled():
+        return lookup_graph_state(db, message, client_for_mailbox(message.mailbox_id))
+    stored = stored_send_result(db, message)
+    if stored is None:
+        return RecoveryVerdict(RecoveryState.NO_DRAFT)
+    return RecoveryVerdict(RecoveryState.SENT, result=stored)
+
+
+def record_recovered_send(db: Session, message: OutreachMessage, verdict: RecoveryVerdict) -> None:
+    """Keep what GraphSender would have kept for a send that recovery found already done.
+
+    Stores Microsoft's message id on the row and the sent Message-ID and conversation id on the
+    thread, so the follow-up steps can reply to it and reply matching works (see
+    `GraphSender._finish`). Does nothing for a mock verdict (the stored copy is the record).
+    No commit.
+    """
+    if verdict.graph_message_id is None or verdict.result is None:
+        return
+    message.graph_message_id = verdict.graph_message_id
+    if message.thread_id is None:
+        return
+    thread = db.get(MailThread, message.thread_id)
+    if thread is None:
+        return
+    record_message_id(db, thread, verdict.result.message_id)
+    if thread.conversation_id is None and verdict.result.conversation_id:
+        thread.conversation_id = verdict.result.conversation_id
+    db.flush()
 
 
 def deliver_message(db: Session, message: OutreachMessage) -> SendResult:

@@ -5,9 +5,10 @@ wrappers over idempotent services:
 - `outreach.scheduler_tick` (periodic, every minute): runs `scheduler.scheduler_tick`, then queues
   one `outreach.send_message` job for every due `scheduled` row (M5-A7 decision 7). A lost job is
   queued again by the next minute's tick, so the flow heals itself.
-- `outreach.send_message`: sends one row with `sending.send_message`. The queueing lock on the
-  message id allows one waiting job per row; the row-level claim in the service is what really
-  stops two workers sending the same email.
+- `outreach.send_message` (async since M7-A4, so it can queue the owner's "reconnect needed" alert
+  by name when Microsoft refused the mailbox): sends one row with `sending.send_message`. The
+  queueing lock on the message id allows one waiting job per row; the row-level claim in the
+  service is what really stops two workers sending the same email.
 - `outreach.recover_stuck` (periodic, every 5 minutes): `recovery.recover_stuck`.
 app.worker already lists this module in import_paths. Only one tick may wait in the queue
 (queueing lock), and the service itself refuses to run two ticks at once (advisory lock).
@@ -31,10 +32,11 @@ import app.models  # noqa: F401
 from app.core.clock import now
 from app.core.clock_service import refresh_offset
 from app.db import get_engine
+from app.mail.connection_contracts import NOTIFY_MAILBOX_EVENT_TASK_NAME, MailboxEvent
 from app.outreach.models import OutreachMessage, OutreachMessageStatus
 from app.outreach.recovery import recover_stuck
 from app.outreach.scheduler import scheduler_tick
-from app.outreach.sending import send_message
+from app.outreach.sending import SendRunResult, send_message
 from app.outreach.throttle import SLOT_HORIZON
 from app.worker import app
 
@@ -133,16 +135,47 @@ async def scheduler_tick_task(timestamp: int) -> None:
         logger.info("scheduler tick: queued %d send jobs", queued)
 
 
+def _send_one(message_id: str) -> SendRunResult:
+    """Blocking part of the send job: one session, one `send_message` call."""
+    worker_id = f"worker-{os.getpid()}-{uuid.uuid4().hex[:8]}"
+    with _session_factory()() as session:
+        return send_message(session, uuid.UUID(message_id), worker_id)
+
+
+def reconnect_alert_lock(mailbox_id: uuid.UUID) -> str:
+    """Queueing lock that allows one waiting "reconnect needed" alert per mailbox (M7-A4)."""
+    return f"mailbox_event:{mailbox_id}:{MailboxEvent.NEEDS_RECONNECT}"
+
+
+async def queue_reconnect_alert(mailbox_id: uuid.UUID) -> None:
+    """Queue the owner's "reconnect needed" alert by task name (the B4 task registers it).
+
+    By name because `outreach` may not import `notifications`. Ids only: the alert task looks the
+    owner up itself, so no address or token travels in the job. One waiting job per mailbox, so a
+    run of failed rows does not alert twice. Until M7-B4 registers the task the job is queued but
+    cannot run; that is harmless and clears once B4 lands.
+    """
+    try:
+        await app.configure_task(
+            name=NOTIFY_MAILBOX_EVENT_TASK_NAME, queueing_lock=reconnect_alert_lock(mailbox_id)
+        ).defer_async(mailbox_id=str(mailbox_id), event=str(MailboxEvent.NEEDS_RECONNECT))
+    except AlreadyEnqueued:
+        pass
+
+
 @app.task(name=SEND_MESSAGE_TASK_NAME)
-def send_message_task(message_id: str) -> None:
+async def send_message_task(message_id: str) -> None:
     """Send one queue row (the service claims, rechecks, delivers and commits).
+
+    Async so the owner's alert can be queued on the worker's own connection when Microsoft
+    refused the mailbox (M7-A4); the blocking database work runs in a thread.
 
     Args:
         message_id: The `outreach_messages` id, as text.
     """
-    worker_id = f"worker-{os.getpid()}-{uuid.uuid4().hex[:8]}"
-    with _session_factory()() as session:
-        send_message(session, uuid.UUID(message_id), worker_id)
+    run = await asyncio.to_thread(_send_one, message_id)
+    if run.reconnect_mailbox_id is not None:
+        await queue_reconnect_alert(run.reconnect_mailbox_id)
 
 
 @app.periodic(cron=RECOVER_STUCK_CRON)

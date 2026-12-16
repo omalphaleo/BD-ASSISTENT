@@ -7649,3 +7649,498 @@ Prompt: On the campaign detail page, Emails tab: the "View" / "Edit" button on e
 
 Summary: Emails tab Edit/View is now a link to the Monitor page deep-linked to the email (?inspect, ?from=campaign-emails), Back returns to ?tab=emails; popup removed; link test added. Not run.
 Status update: Completed (2026-12-15)
+
+## T-473: Create a detailed implementation plan for M7-A1 (2026-12-15)
+
+Prompt: Create a detailed implementation plan for **M7-A1** based on the existing project documentation, architecture, approved decisions, and the completed M1 through M6 implementation, including the completed M7 Prerequisite – User Onboarding and M7-A0 work. Before implementation: (1) review relevant docs incl. `milestone/M7-prerequisite-user-onboarding.md` and existing code for M7-A1 requirements, status, dependencies; (2) verify completed M1–M6, M7 prerequisite and M7-A0 against actual code, not docs alone; (3) identify reusable authentication, authorization, user/role management, invitation and account functionality; (4) break M7-A1 into tasks and steps (backend, frontend, database, APIs, integrations); (5) identify unresolved requirements, ambiguities, dependencies, technical decisions; (6) for each unresolved item give options, pros/cons, recommendation; (7) identify impacts on existing users, permissions, workflows, prior functionality; (8) highlight extra suggestions needing approval. Important: no assumptions about unclear requirements; no implementation or code changes yet; present unresolved questions one at a time; do not finalize the plan until all decisions are resolved and I explicitly approve; follow architecture, CLAUDE.md, conventions and approved decisions; avoid unnecessary scope, dependencies, abstractions; do not break completed functionality; distinguish existing, missing and proposed functionality; verify proposed changes against the actual codebase and name exact files, modules, APIs, models, components; do not start implementation until I explicitly approve the finalized plan.
+
+Status: Needs input
+
+Summary: Reviewed M7 docs and verified A0 in code (models, migration 0041, config, contract exist; token_crypto.py and token_store.py do not). Resolved 7 decisions one by one (key version setting, scope parameter, generic crypto API, reencrypt_all service function, delete_token delegate, typed error without key, docs ownership). Presented the final M7-A1 plan; no code changed.
+Status update: Needs input, awaiting explicit plan approval (2026-12-15)
+
+## T-474: Approve the M7-A1 plan and implement it (2026-12-15)
+
+Prompt: APPROVED
+
+Status: Completed
+
+Summary: Implemented M7-A1: mail/token_crypto.py (versioned Fernet) and mail/token_store.py (save with scope, load, delete, reencrypt_all), new MAIL_TOKEN_ENCRYPTION_KEY_VERSION setting, tests, and docs. Also made test_config's base_env clear MAIL_PROVIDER (a local graph env broke one test). ruff clean; full backend suite 3740 passed in Docker. Nothing committed.
+Status update: Completed (2026-12-15)
+
+## T-475: Create a detailed implementation plan for M6-A2 (2026-12-15)
+
+Prompt: Create a detailed implementation plan for **M6-A2** based on the existing project documentation, architecture, approved decisions, and the completed M1 through M5 implementation, including any completed M6-A0 and M6-A1 work. Before implementation: review docs and code for M6-A2 requirements, status and dependencies; verify completed M1 through M6-A1 against actual code; break into backend/frontend tasks; identify unresolved requirements with options, pros/cons and a recommendation; identify reusable components; list suggestions needing approval. Important: no assumptions, no code changes yet, present unresolved questions one at a time, do not finalize until all decisions are resolved and I explicitly approve; follow CLAUDE.md and approved decisions; avoid unnecessary scope; do not break completed functionality; distinguish existing, missing and proposed functionality.
+
+Status: Needs input
+
+Summary: M6-A2 is already planned (T-386) and implemented (T-387); matching.py and inbound.py exist, are wired into poller.py and replies.py, and the repo is already at M7-A1. No plan written and no code changed; asked the user what they actually want.
+Status update: Needs input (2026-12-15)
+
+## T-476: Plan M7-A2 (correction of T-475) (2026-12-15)
+
+Prompt: SORRT I TOLD M7-A2 (i.e. the M6-A2 plan request in T-475 was meant for M7-A2: same request, create the detailed M7-A2 implementation plan, no code changes, decisions one at a time, no finalising until approved).
+
+Status: Needs input
+
+Summary: Read M7.md (A2 spec, contract, decisions M7-D2/D4/D11), the A0/A1 code (config, connection_contracts, OAuthState model, migration 0041, token_crypto/store) and the network-guard tests. Found OAuthState has no key_version column. Presented the baseline and open question 1; no code changed.
+Status update: Needs input, awaiting decision on question 1 (2026-12-15)
+
+## T-477: M7-A2 plan, decision 1 answered (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Decision 1 recorded: Option A, the key version is prefixed inside the stored `encrypted_code_verifier` bytes, no migration. Asked decision 2 (state value format). No code changed.
+Status update: Needs input, awaiting decision on question 2 (2026-12-15)
+
+## T-478: M7-A2 plan, decision 2 answered (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Decision 2 recorded: Option A, random opaque state checked by database lookup (hash, user, session, unused, unexpired), no HMAC and no new setting. Asked decision 3 (state lifetime and cleanup). No code changed.
+Status update: Needs input, awaiting decision on question 3 (2026-12-15)
+
+## T-479: M7-A2 plan, decision 3 partly answered (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Lifetime recorded as Option A (10 minutes, named constant). The reply did not say whether it also covered the cleanup choice (X or Y), so only the cleanup part was re-asked. No code changed.
+Status update: Needs input, awaiting the cleanup choice (2026-12-15)
+
+## T-480: M7-A2 plan, decision 3 cleanup answered (2026-12-15)
+
+Prompt: X
+
+Status: Needs input
+
+Summary: Cleanup recorded as Option X: `begin_connect` deletes that user's expired or used oauth_states rows in the same transaction, no scheduled task. Asked decision 4 (error types for the connect flow). No code changed.
+Status update: Needs input, awaiting decision on question 4 (2026-12-15)
+
+## T-481: M7-A2 plan, decision 4 answered (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Decision 4 recorded: Option A, a new `OAuthFlowError(reason, retryable)` defined in oauth_state.py and imported by oauth.py, with stable reasons, no change to the frozen contract. Asked decision 5 (which /me field is the verified address). No code changed.
+Status update: Needs input, awaiting decision on question 5 (2026-12-15)
+
+## T-482: M7-A2 plan, decision 5 answered (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Decision 5 recorded: Option A, the verified address is `/me` `mail` lower-cased; empty `mail` raises `OAuthFlowError("no_mailbox")`; `/me` `id` is returned for microsoft_account_id. Asked decision 6 (how granted scopes are checked). No code changed.
+Status update: Needs input, awaiting decision on question 6 (2026-12-15)
+
+## T-484: M7-A2 plan, decision 6 answered (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Decision 6 recorded: Option A, require Mail.Send, Mail.ReadWrite, User.Read and a refresh token (proves offline_access), accept extras, else OAuthFlowError("scope_mismatch") and store nothing. Asked decision 7 (how the Microsoft calls are tested). No code changed.
+Status update: Needs input, awaiting decision on question 7 (2026-12-15)
+
+## T-485: M7-A2 plan, decision 7 answered (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Decision 7 recorded: Option A, oauth.py takes an optional httpx.Client; tests use httpx.MockTransport with synthetic JSON fixtures tests/fixtures/graph/a2_*.json, no network. Asked decision 8 (the `prompt` parameter on the authorize URL). No code changed.
+Status update: Needs input, awaiting decision on question 8 (2026-12-15)
+
+## T-486: M7-A2 plan, decision 8 answered; draft plan presented (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Decision 8 recorded: Option A, authorize URL carries prompt=select_account. All eight decisions are resolved; presented the full draft M7-A2 plan (two modules, tests, docs) with three small defaults for veto. Not finalised: awaiting explicit approval. No code changed.
+Status update: Needs input, awaiting explicit plan approval (2026-12-15)
+
+## T-487: Approve the M7-A2 plan and implement it (2026-12-15)
+
+Prompt: APPROVED
+
+Status: Completed
+
+Summary: Implemented M7-A2: mail/oauth_state.py (hashed single-use state, encrypted PKCE verifier with key version prefix, 10 minute life, per-user cleanup, OAuthFlowError) and mail/oauth.py (authorize URL, code exchange, scope check, /me, VerifiedMailbox), with 25 tests, six synthetic a2_*.json fixtures and updated filedescription.md, FILE_STRUCTURE.md, ARCHITECTURE.md and the M7.md A2 row. Used httpx.URL instead of urllib so the network guard is unchanged. Ruff clean on new files; full backend suite 3775 passed, 1 pre-existing xfail. Nothing committed.
+Status update: Completed (2026-12-15)
+
+## T-483: M7-A2 plan, Azure permissions screenshot (2026-12-15)
+
+Prompt: [Image: screenshot of the Azure app registration "Microsoft Graph (7)" delegated permissions, all marked granted for the organisation: email, Mail.ReadWrite, Mail.Send, offline_access, openid, profile, User.Read] (no text)
+
+Status: Needs input
+
+Summary: The screenshot gives no A/B/C answer to decision 6. Recorded as M7-D4 evidence only (admin consent granted for seven delegated Graph permissions); re-asked decision 6 with that context. No code changed.
+Status update: Needs input, awaiting decision on question 6 (2026-12-15)
+
+## T-488: Create a detailed implementation plan for M7-A3 (2026-12-15)
+
+Prompt: Create a detailed implementation plan for M7-A3 based on the existing project documentation, architecture, approved decisions, and the completed M1 through M6 implementation, including the M7 Prerequisite (User Onboarding), M7-A0, M7-A1 and M7-A2 work. Review docs (incl. milestone/M7-prerequisite-user-onboarding.md) and code; verify completed work against the actual code; identify reusable auth/authorization/user/role/invitation functionality; break M7-A3 into tasks (backend, frontend, database, APIs, integrations); identify unresolved requirements with options, pros/cons and a recommendation; identify impacts on existing users, permissions and workflows; list extra suggestions needing approval. Do not assume, do not implement, present unresolved questions one at a time, do not finalise until I explicitly approve. (Condensed; no secrets.)
+
+Status: Needs input
+
+Summary: Reviewed milestone/M7.md (A3 section, contract, guards, decisions), the A0/A1/A2 code in the working tree, config, retries, senders and the network guard. Found that graph_tokens.py needs an HTTP call but only graph_client.py and oauth.py may import httpx; asked decision 1 (where the token-refresh HTTP call lives). Draft plan withheld until the decisions are resolved. No code changed.
+Status update: Needs input, awaiting decision on question 1 (2026-12-15)
+
+## T-489: M7-A3 plan, decision 1 answered (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Decision 1 recorded: Option A, the token-endpoint HTTP call lives in graph_client.py; graph_tokens.py stays HTTP-free and the network guard is unchanged. Asked decision 2 (how much of the six Graph calls A3 builds). No code changed.
+Status update: Needs input, awaiting decision on question 2 (2026-12-15)
+
+## T-490: M7-A3 plan, decision 2 answered (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Decision 2 recorded: Option A, per-mailbox GraphClient with all six typed calls, frozen result dataclasses, ImmutableId header, /me paths (no veto raised). Asked decision 3 (attachments over about 3 MB). No code changed.
+Status update: Needs input, awaiting decision on question 3 (2026-12-15)
+
+## T-491: M7-A3 plan, decision 3 answered (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Decision 3 recorded: Option A, plain attachment POST only; a single file over the Graph inline limit raises non-retryable GraphPermanentError (attachment_too_large); upload session deferred and noted as a risk. Asked decision 4 (Retry-After handling). No code changed.
+Status update: Needs input, awaiting decision on question 4 (2026-12-15)
+
+## T-492: M7-A3 plan, decision 4 answered (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Decision 4 recorded: Option A, the client never sleeps; it parses Retry-After (seconds or HTTP-date, injected clock) onto GraphThrottledError; wiring into the retry schedule is a flagged follow-up for A4/B2. Asked decision 5 (how revoked or invalid consent is recorded). No code changed.
+Status update: Needs input, awaiting decision on question 5 (2026-12-15)
+
+## T-493: M7-A3 plan, decision 5 answered (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Decision 5 recorded: Option A, A3 only raises GraphAuthError (reconnect_needed) with no DB write; persisting and surfacing the reconnect state is an open item for A4/A7, and B5 has no data source until then. Asked decision 6 (access-token cache and refresh-token rotation). No code changed.
+Status update: Needs input, awaiting decision on question 6 (2026-12-15)
+
+## T-494: M7-A3 plan, decision 6 answered (2026-12-15)
+
+Prompt: DO RECOMMENDED ONE
+
+Status: Needs input
+
+Summary: Decision 6 recorded: 6a in-process access-token cache (dict by mailbox id, lock, refresh 60 s before expiry); 6b a rotated refresh token is saved and committed in its own short transaction; two-worker refresh race accepted as a known limit. Asked decision 7 (error mapping: 404 lookups, expired delta token). No code changed.
+Status update: Needs input, awaiting decision on question 7 (2026-12-15)
+
+## T-495: M7-A3 plan, decision 7 answered (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Decision 7 recorded: Option A, graph_errors.py maps statuses onto the contract types with two local subclasses (GraphNotFoundError, GraphDeltaResetError); lookups return None on 404, delta raises on 410, 403 maps to GraphAuthError, other 4xx permanent, 5xx/network transient; only status and error.code are used, never bodies. Asked decision 8 (timeouts). No code changed.
+Status update: Needs input, awaiting decision on question 8 (2026-12-15)
+
+## T-496: M7-A3 plan, decision 8 answered; draft plan presented (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Decision 8 recorded: Option A, two named timeout constants (15 s reads and token refresh, 60 s draft-with-attachments and send_draft), not settings. All eight decisions resolved; presented the full draft M7-A3 plan (three modules, tests, docs, impacts, follow-ups). Not finalised: awaiting explicit approval. No code changed.
+Status update: Needs input, awaiting explicit plan approval (2026-12-15)
+
+## T-497: Approve the M7-A3 plan and implement it (2026-12-15)
+
+Prompt: APPROVED
+
+Status: Completed
+
+Summary: Implemented M7-A3: mail/graph_errors.py (status, Retry-After and safe error.code mapped to GraphError, plus GraphNotFoundError and GraphDeltaResetError), mail/graph_client.py (GraphClient with draft, reply draft, attachment, send, get, Sent Items and delta calls, plus the token-endpoint refresh; 15 s and 60 s timeouts; one 401 retry; no sleeping or logging) and mail/graph_tokens.py (in-memory access-token cache, rotated refresh token committed in its own transaction, no HTTP import). Added 77 tests, 14 a3_*.json fixtures and updated filedescription.md, FILE_STRUCTURE.md, ARCHITECTURE.md and the M7.md A3 row. Ruff clean; full backend suite 3852 passed, 1 pre-existing xfail (one unrelated AI privacy test failed once in a -x run and passed on re-run). Nothing committed.
+Status update: Completed (2026-12-15)
+
+## T-498: Create a detailed implementation plan for M7-A4 (2026-12-15)
+
+Prompt: Create a detailed implementation plan for **M7-A4** based on the existing project documentation, architecture, approved decisions, and the completed M1 through M6 implementation, including the M7 Prerequisite – User Onboarding and M7-A0 through M7-A3 work. Review the relevant docs (incl. `milestone/M7-prerequisite-user-onboarding.md`) and code; verify completed work against the actual code; identify reusable auth/authorization/user/role/invitation functionality; break M7-A4 into tasks (backend, frontend, database, APIs, integrations); identify unresolved requirements with options, pros/cons and a recommendation; identify impacts on existing users, permissions, workflows and earlier functionality; list suggestions needing approval. Do not assume anything unclear, do not implement or change code, present unresolved questions one at a time, do not finalize the plan until all decisions are resolved and I explicitly approve it. Follow the architecture, CLAUDE.md, conventions and prior decisions; avoid unnecessary scope; distinguish existing / missing / proposed; name exact files, modules, APIs, models and components.
+
+Status: Needs input
+
+Summary: Reviewed M7.md, the onboarding prerequisite and the real A0-A3 code (senders.py, mock.py, contracts, graph_client/errors/tokens, sending.py, recovery.py, retries.py, models). Found that the D-081 test-recipient list is not enforced anywhere in the send path, so GraphSender would send real mail; presented this as decision 1 of the A4 plan. No code changed.
+Status update: Needs input, awaiting decision 1 (2026-12-15)
+
+## T-499: M7-A4 plan, decision 1 answered (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Decision 1 recorded: Option A, GraphSender fails closed for any recipient not on the test-recipient list (non-retryable GraphPermanentError "recipient_not_allowed"), removed when the M8 compliance gate arrives. Presented decision 2 (how the draft id is committed before sending). No code changed.
+Status update: Needs input, awaiting decision 2 (2026-12-15)
+
+## T-500: M7-A4 plan, decision 2 answered (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Decision 2 recorded: Option A, a reviewed graph-mode-only edit to outreach/sending.py so a new senders.prepare_graph_draft() creates the draft, saves graph_draft_id and commits before _deliver sends it. Presented decision 3 (how a follow-up finds its parent's Graph message id). No code changed.
+Status update: Needs input, awaiting decision 3 (2026-12-15)
+
+## T-501: M7-A4 plan, decision 3 answered (2026-12-15)
+
+Prompt: C
+
+Status: Needs input
+
+Summary: Decision 3 recorded: Option C, a follow-up reads the parent's graph_message_id from the previous sent row and falls back to a Sent Items lookup by Message-ID; if neither finds it, raise a permanent GraphPermanentError "parent_message_not_found". Presented decision 4 (non-approved mailbox in graph mode). No code changed.
+Status update: Needs input, awaiting decision 4 (2026-12-15)
+
+## T-502: M7-A4 plan, decision 4 answered (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Decision 4 recorded: Option A, in graph mode get_sender raises a non-retryable GraphPermanentError "mailbox_not_approved" for any mailbox whose status is not approved; mock mode still returns MockSender. Presented decision 5 (reading back the real Message-ID, conversation id and sent time after sending). No code changed.
+Status update: Needs input, awaiting decision 5 (2026-12-15)
+
+## T-503: M7-A4 plan, decision 5 answered (2026-12-15)
+
+Prompt: B
+
+Status: Needs input
+
+Summary: Decision 5 recorded: Option B, after send_draft one best-effort get_message(draft_id) supplies the real Message-ID and sent time (fallback to our own values, never failing the row), and the draft response's conversation id is stored on mail_threads.conversation_id. Presented decision 6 (where A4 ends and A5 begins when a retry finds a stored draft id). No code changed.
+Status update: Needs input, awaiting decision 6 (2026-12-15)
+
+## T-504: M7-A4 plan, decision 6 answered (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Decision 6 recorded: Option A, A4 handles re-entry when graph_draft_id exists (still a draft: send it; already sent: return the result; not found: retryable GraphTransientError "draft_not_found", no new draft); A5 keeps stuck-row recovery, Sent Items lookup, safe re-create, STUCK_TIMEOUT tuning and kill tests. Presented decision 7 (attachments over 3 MB). No code changed.
+Status update: Needs input, awaiting decision 7 (2026-12-15)
+
+## T-505: M7-A4 plan, decision 7 answered (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Decision 7 recorded: Option A, keep the 3 MB per-file limit in A4 (permanent attachment_too_large, fails fast), documented as a known limitation; upload sessions not built. Found that _deliver treats every sender exception as retryable, so the permanent errors chosen in decisions 1, 3, 4 and 7 would burn three retries; presented decision 8 (who maps non-retryable GraphError to fail-fast). No code changed.
+Status update: Needs input, awaiting decision 8 (2026-12-15)
+
+## T-506: M7-A4 plan, decision 8 answered (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Decision 8 recorded: Option A, the same graph-aware edit to outreach/sending.py catches GraphError in _deliver: non-retryable calls the existing fail_immediately with the safe reason and stops the sequence; retryable keeps the D-097 schedule. Two items A3 left open for A4 remain (Retry-After wiring, persisting the reconnect state); presented decision 9 (Retry-After). No code changed.
+Status update: Needs input, awaiting decision 9 (2026-12-15)
+
+## T-507: M7-A4 plan, decision 9 answered (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Decision 9 recorded: Option A, in _deliver a GraphThrottledError pushes scheduled_for and next_retry_at later when Retry-After is longer than the D-097 delay (extend only, attempt still counted); outreach/retries.py untouched. Presented decision 10 (persisting the reconnect-needed state). No code changed.
+Status update: Needs input, awaiting decision 10 (2026-12-15)
+
+## T-508: M7-A4 plan, decision 10 answered; draft plan presented (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Decision 10 recorded: Option A, no persisted reconnect marker in A4; the row fails fast with reason reconnect_needed and a NEEDS_RECONNECT alert is queued by task name; the persisted marker is listed as a follow-up for approval with A7/B5. All ten decisions are resolved; presented the full draft M7-A4 plan (files, flow, tests, docs, impacts, follow-ups). Not finalised: awaiting explicit approval. No code changed.
+Status update: Needs input, awaiting explicit plan approval (2026-12-15)
+
+## T-509: Approve the M7-A4 plan and implement it (2026-12-15)
+
+Prompt: approved
+
+Status: Completed
+
+Summary: Implemented M7-A4: mail/graph_sender.py (GraphSender, create_draft_for, check_may_send), senders.get_sender and prepare_graph_draft, and the approved cross-lane edit to outreach/sending.py (draft id committed before sending, re-lock, fail-fast for permanent GraphErrors, Retry-After postpones only, reconnect flag) plus outreach/tasks.py (async send task queues the reconnect alert by name). Also create_reply_draft got an optional to_address and tests/conftest.py forces mock mail mode by default because the developer's .env sets MAIL_PROVIDER=graph. 25 new tests; ruff clean; full backend suite 3876 passed, 1 xfail, plus one flaky unrelated test_ai_payload_privacy failure that also passes on re-run. Docs updated; nothing committed.
+Status update: Completed (2026-12-15)
+
+## T-510: Create a detailed M7-A5 implementation plan (no implementation yet) (2026-12-15)
+
+Prompt: Create a detailed implementation plan for **M7-A5** based on the existing project documentation, architecture, approved decisions, and the completed M1 through M6 implementation, including the M7 Prerequisite – User Onboarding and M7-A0 through M7-A4 work. Review docs (incl. milestone/M7-prerequisite-user-onboarding.md) and code; verify completed work against actual code; identify reusable auth/authorization/user/role/invitation functionality; break down tasks (backend, frontend, database, APIs, integrations); identify unresolved requirements with options, pros/cons and a recommendation; identify impacts on existing users, permissions, workflows; highlight suggestions needing approval. Do not assume, do not implement, present unresolved questions one at a time, do not finalize until I explicitly approve, follow CLAUDE.md and approved decisions, avoid unnecessary scope, distinguish existing/missing/proposed, name exact files/modules/APIs/models/components.
+
+Status: Needs input
+
+Summary: Read the M7-A5 spec, spike 03 and the A4 code (graph_sender, senders, sending, recovery, graph_client). Verified the A5 starting point and found one gap A4 leaves for A5 (a stale graph_draft_id after a reset). Presented the findings and decision 1 (what recovery does with a stuck row that still holds a draft). No code changed.
+Status update: Needs input, awaiting decision 1 (2026-12-15)
+
+## T-511: M7-A5 plan, decision 1 answered (2026-12-15)
+
+Prompt: b
+
+Status: Needs input
+
+Summary: Decision 1 recorded: Option B, recovery never sends a draft itself; a stuck row whose draft is still a draft is reset to `scheduled` keeping graph_draft_id, and the normal pipeline sends that same draft after its rechecks (A4 re-entry). Presented decision 2 (what recovery does when the mailbox cannot be asked). No code changed.
+Status update: Needs input, awaiting decision 2 (2026-12-15)
+
+## T-512: M7-A5 plan, decision 2 answered (2026-12-15)
+
+Prompt: a
+
+Status: Needs input
+
+Summary: Decision 2 recorded: Option A, when recovery cannot ask Microsoft (transient or persistent failure) it skips the row, leaves it `sending`, counts it as `skipped` and retries on the next run; never guesses. Stuck-too-long alert is an optional B4 follow-up. Presented decision 3 (Sent Items delay and the wait before a safe re-create). No code changed.
+Status update: Needs input, awaiting decision 3 (2026-12-15)
+
+## T-513: M7-A5 plan, decision 3 answered (2026-12-15)
+
+Prompt: b
+
+Status: Needs input
+
+Summary: Decision 3 recorded: Option B, a Graph-only constant GRAPH_RECREATE_AFTER (default 60 minutes after the claim) in mail/graph_recovery.py; between STUCK_TIMEOUT (15 min) and that, a double "not found" is skipped and retried; after it, the draft id is cleared and the row reset for a safe re-create. STUCK_TIMEOUT unchanged for the mock path. Presented decision 4 (Microsoft calls while row locks are held). No code changed.
+Status update: Needs input, awaiting decision 4 (2026-12-15)
+
+## T-514: M7-A5 plan, decision 4 answered (2026-12-15)
+
+Prompt: c
+
+Status: Needs input
+
+Summary: Decision 4 recorded: Option C, recovery handles each stuck row in its own short transaction: read ids unlocked, ask Microsoft (read-only), then lock the row with SKIP LOCKED, re-check status `sending` and the same claimed_at, apply and commit; a changed row drops the answer. Mock path keeps its behaviour but moves to per-row commits. Noted that the send/test-recipient gate question is closed by decision 1 (recovery never sends). Presented decision 5 (how kill-point and two-worker tests are built). No code changed.
+Status update: Needs input, awaiting decision 5 (2026-12-15)
+
+## T-515: Which Developer A tasks in m1.md are undone (2026-12-15)
+
+Prompt: read m1.md and tell me in developer a which one is undone till now ?
+
+Status: Completed
+
+Summary: Read milestone/m1.md; none of Developer A's tasks A0 to A11 is undone. A0 to A2 are Completed; A3 to A11 are implemented with PRs pending review. No code changed.
+Status update: Completed (2026-12-15)
+
+## T-516: Is Developer A's M1 implementation code present in main (2026-12-15)
+
+Prompt: i am asking for implementation code is it present in current main or not ?
+
+Status: Completed
+
+Summary: Checked origin/main with git ls-tree: code and migrations for Developer A's M1 tasks A0 to A11 (migrations 0005 to 0008, permissions, users API, CSRF, login throttle, sample job, OpenAPI export, factories and tests) are all present. No code changed.
+Status update: Completed (2026-12-15)
+
+## T-517: Cannot see user profile (A7) (2026-12-15)
+
+Prompt: actually i am unable to see user profile which is done in a7
+
+Status: Needs input
+
+Summary: A7's backend GET /users/me exists (app/core/api.py my_profile), but the frontend route BD_FRONTEND/src/app/(app)/profile/page.tsx is still the B3 placeholder shell, so nothing is shown. Proposed building the screen; awaiting approval. No code changed.
+Status update: Needs input, awaiting approval to build the profile screen (2026-12-15)
+
+## T-515: M7-A5 plan, decision 5 answered (2026-12-15)
+
+Prompt: a
+
+Status: Needs input
+
+Summary: Decision 5 recorded: Option A, kill-point tests use a stateful in-memory fake Graph client and a BaseException "crash" on real PostgreSQL; the two-worker test interleaves two sessions deterministically (no threads), in tests/test_graph_recovery.py. Presented decision 6 (optional extras: orphan-draft cleanup, stuck-too-long alert). No code changed.
+Status update: Needs input, awaiting decision 6 (2026-12-15)
+
+## T-518: Is Developer B's work in m1.md complete (2026-12-15)
+
+Prompt: so tell me in m1.md is b developer task iscomplete or not ?
+
+Status: Completed
+
+Summary: Per m1.md, B1 to B12 are all marked Completed or Implemented (24 of 24 tasks done), with two caveats: B2's own line still says Pending, and the Playwright login journey (B4, B12) was never run against the real backend. The My profile screen is not built by any B task (B3 only made the empty shell). No code changed.
+Status update: Completed (2026-12-15)
+
+## T-519: Where is the user profile page, it shows blank (2026-12-15)
+
+Prompt: so where is user profile page it shows blank [screenshot of localhost:3000/profile showing the "My profile" heading and the text "This screen is a placeholder. The profile screen follows the user management API (A7)."]
+
+Status: Needs input
+
+Summary: The screenshot confirms /profile renders the B3 PlaceholderPage; the real profile screen was never built, although GET /users/me (A7) exists. Asked for approval to build it. No code changed.
+Status update: Needs input, awaiting approval to build the profile screen (2026-12-15)
+
+## T-516: M7-A5 plan, decision 6 answered; draft plan presented (2026-12-15)
+
+Prompt: a
+
+Status: Needs input
+
+Summary: Decision 6 recorded: Option A, no extras in A5; orphan-draft cleanup, stuck-too-long alert and persisted reconnect marker are listed as follow-ups needing separate approval. All six decisions resolved; presented the full draft M7-A5 plan (flow, files, tests, docs, impacts). Not finalised: awaiting explicit approval. No code changed.
+Status update: Needs input, awaiting explicit plan approval (2026-12-15)
+
+## T-517: Approve the M7-A5 plan and implement it (2026-12-15)
+
+Prompt: approved
+
+Status: Completed
+
+Summary: Implemented M7-A5: mail/graph_recovery.py (verdicts: no draft, sent, still a draft, missing after 60 minutes, unknown), senders.recovery_verdict and record_recovered_send, and a per-row rewrite of outreach/recovery.py (ask Microsoft unlocked, lock, re-check, apply; recovery never sends; `skipped` count). 16 new tests in tests/test_graph_recovery.py; ruff clean; full backend suite 3893 passed, 1 xfail (run in a throwaway container mounting the current code). Docs updated; nothing committed.
+Status update: Completed (2026-12-15)
+
+## T-520: Create a detailed implementation plan for M7-A6 (2026-12-15)
+
+Prompt: Create a detailed implementation plan for **M7-A6** based on the existing project documentation, architecture, approved decisions, and the completed M1 through M6 implementation, including the M7 Prerequisite – User Onboarding and M7-A0 through M7-A5 work. Verify against actual code, reuse existing auth/user/role/invitation functionality where relevant, break down tasks, list unresolved items with options/pros/cons/recommendation (present one at a time), identify impacts, suggest improvements needing approval. Do not assume, do not implement, do not finalize the plan until I explicitly approve.
+
+Status: Needs input
+
+Summary: Verified A6 against the code (A3 delta client, M6 poller, DeltaCursor, matching; no migration needed, no user-onboarding reuse). Six decisions answered one at a time, all recommended options: since-connection first sync and resync, approved mailboxes only, text bodies from Graph, page cap with resume, errors propagate, map headers if present. Draft plan presented; no code written.
+Status update: Needs input, awaiting explicit plan approval (2026-12-15)
+
+## T-521: Approve the M7-A6 plan and implement it (2026-12-15)
+
+Prompt: approved
+
+Status: Completed
+
+Summary: Implemented M7-A6: mail/graph_source.py (GraphMailSource: per-mailbox delta cursor, 10-page cap with resume, bounded resync on 410, own mail skipped), mail/graph_mapping.py, graph mode in source.get_mail_source (approved mailboxes only), and `since` plus text-body preference in graph_client.delta_messages. New tests (source, mapping, selector, client) and a6_* fixtures; ruff clean; full backend suite 3909 passed, 1 xfail (one flaky AI privacy test failed once, passed on rerun). Docs updated; nothing committed.
+Status update: Completed (2026-12-15)
+
+## T-522: One-line commit message for M7 A1 to A6 (2026-12-16)
+
+Prompt: GIVE COMMIT MESSAGE FOR IMPLEMENT A1 TO A6 IN M7 CONSICE IN ONE LINE
+
+Status: Completed
+
+Summary: Gave a one-line commit message; nothing committed.
+Status update: Completed (2026-12-16)
+
+## T-518: Any frontend changes visible from A0 to A6? (2026-12-15)
+
+Prompt: from a0-a6 am i able to see any kind of frontend changes or not ?
+
+Status: Completed
+
+Summary: Answered: no, A0 to A6 are backend only (A6 is still planned); the visible screens are B5 to B7 and need A7 and B3 first. No code changed.
+Status update: Completed (2026-12-15)
+
+## T-519: Which task shows frontend changes? (2026-12-15)
+
+Prompt: so which task can show me frontend changes or not?
+
+Status: Completed
+
+Summary: Answered from milestone/M7.md: B5, B6 and B7 are the frontend tasks; B5 (own Mailboxes screen) is the first visible one and needs B1, B3 and A7 first. No code changed.
+Status update: Completed (2026-12-15)
