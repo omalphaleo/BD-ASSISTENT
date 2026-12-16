@@ -160,6 +160,10 @@ class Settings(BaseSettings):
     # (T-471 decision 7). Never stored in the database or Git, never logged.
     mail_token_encryption_key: SecretStr | None = None
     mail_token_encryption_key_previous: SecretStr | None = None
+    # Version number of the current key (env: MAIL_TOKEN_ENCRYPTION_KEY_VERSION, M7-A1). Each stored
+    # token records the version that wrote it; the previous key is version minus 1. To rotate: set
+    # PREVIOUS to the old key, raise this by 1, re-encrypt, then remove PREVIOUS.
+    mail_token_encryption_key_version: int = Field(default=1, ge=1)
 
     @field_validator(
         "ms_client_id",
@@ -177,6 +181,14 @@ class Settings(BaseSettings):
             return None
         if isinstance(value, str):
             return value.strip()
+        return value
+
+    @field_validator("mail_token_encryption_key_version", mode="before")
+    @classmethod
+    def _blank_key_version_is_default(cls, value: object) -> object:
+        """A blank .env entry means "not set", so the version falls back to 1 instead of failing."""
+        if isinstance(value, str) and not value.strip():
+            return 1
         return value
 
     # hide_input_in_errors: a failed startup check would otherwise print every raw input value in
@@ -208,6 +220,13 @@ class Settings(BaseSettings):
         # Microsoft allows plain http only for localhost; production must use https.
         if self.app_env == PRODUCTION_ENV and parts.scheme != "https":
             raise ValueError("MS_REDIRECT_URI must use https when APP_ENV=production")
+        if self.mail_token_encryption_key_previous is not None and (
+            self.mail_token_encryption_key_version < 2
+        ):
+            # The previous key is version minus 1, so version 1 can have no previous key.
+            raise ValueError(
+                "MAIL_TOKEN_ENCRYPTION_KEY_PREVIOUS requires MAIL_TOKEN_ENCRYPTION_KEY_VERSION >= 2"
+            )
         for name in ("mail_token_encryption_key", "mail_token_encryption_key_previous"):
             key = getattr(self, name)
             if key is None:

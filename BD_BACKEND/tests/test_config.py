@@ -44,6 +44,8 @@ def base_env(monkeypatch: pytest.MonkeyPatch) -> pytest.MonkeyPatch:
     monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://u:p@h:5432/d")
     for name in SESSION_ENV_VARS:
         monkeypatch.delenv(name, raising=False)
+    # A developer's own environment may set MAIL_PROVIDER=graph; these tests assume mock mode.
+    monkeypatch.delenv("MAIL_PROVIDER", raising=False)
     return monkeypatch
 
 
@@ -182,6 +184,7 @@ MICROSOFT_ENV_VARS = (
     "MS_REDIRECT_URI",
     "MAIL_TOKEN_ENCRYPTION_KEY",
     "MAIL_TOKEN_ENCRYPTION_KEY_PREVIOUS",
+    "MAIL_TOKEN_ENCRYPTION_KEY_VERSION",
 )
 
 
@@ -282,5 +285,32 @@ def test_graph_provider_rejects_an_invalid_encryption_key_without_echoing_it(
 def test_graph_provider_validates_the_previous_key_too(graph_env: pytest.MonkeyPatch) -> None:
     """The optional previous key (used during rotation) must also be a valid Fernet key."""
     graph_env.setenv("MAIL_TOKEN_ENCRYPTION_KEY_PREVIOUS", "bad")
+    graph_env.setenv("MAIL_TOKEN_ENCRYPTION_KEY_VERSION", "2")
     with pytest.raises(ValidationError, match="MAIL_TOKEN_ENCRYPTION_KEY_PREVIOUS"):
         Settings(_env_file=None)
+
+
+def test_key_version_defaults_to_one(graph_env: pytest.MonkeyPatch) -> None:
+    """No MAIL_TOKEN_ENCRYPTION_KEY_VERSION: the current key is version 1."""
+    assert Settings(_env_file=None).mail_token_encryption_key_version == 1
+
+
+def test_key_version_below_one_is_rejected(graph_env: pytest.MonkeyPatch) -> None:
+    """A key version of 0 stops startup (versions start at 1)."""
+    graph_env.setenv("MAIL_TOKEN_ENCRYPTION_KEY_VERSION", "0")
+    with pytest.raises(ValidationError, match="mail_token_encryption_key_version"):
+        Settings(_env_file=None)
+
+
+def test_previous_key_requires_version_two_or_more(graph_env: pytest.MonkeyPatch) -> None:
+    """A previous key with version 1 is contradictory (it would be version 0) and fails fast."""
+    graph_env.setenv("MAIL_TOKEN_ENCRYPTION_KEY_PREVIOUS", Fernet.generate_key().decode())
+    with pytest.raises(ValidationError, match="KEY_VERSION >= 2"):
+        Settings(_env_file=None)
+
+
+def test_previous_key_with_version_two_is_accepted(graph_env: pytest.MonkeyPatch) -> None:
+    """During a rotation (version 2 plus a previous key) the configuration is valid."""
+    graph_env.setenv("MAIL_TOKEN_ENCRYPTION_KEY_PREVIOUS", Fernet.generate_key().decode())
+    graph_env.setenv("MAIL_TOKEN_ENCRYPTION_KEY_VERSION", "2")
+    assert Settings(_env_file=None).mail_token_encryption_key_version == 2

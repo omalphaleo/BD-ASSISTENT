@@ -20,6 +20,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.core.clock import real_now, set_admin_offset
 from app.core.models import User, UserRole
 from app.leads.models import Company, Person
@@ -37,6 +38,21 @@ def _reset_admin_clock_offset() -> Iterator[None]:
     set_admin_offset(timedelta(0))
     yield
     set_admin_offset(timedelta(0))
+
+
+@pytest.fixture(autouse=True)
+def _mail_provider_is_mock_by_default(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Run every test in mock mail mode, whatever the developer's own environment says (M7-A4).
+
+    A developer's `.env` may set MAIL_PROVIDER=graph to try the Microsoft connection; without this
+    the send pipeline would take the Graph branch in every M5/M6 test (decision M7-D3: the gate
+    and GraphSender apply only in graph mode). Tests of the Graph path switch it on explicitly
+    (see tests/test_graph_sender.py); test_config.py sets its own environment.
+    """
+    monkeypatch.setenv("MAIL_PROVIDER", "mock")
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
 
 
 @pytest.fixture
