@@ -1,4 +1,4 @@
-"""Voice, profile and structure routes under /content (M4-A2).
+"""Voice, profile, structure and company-details routes under /content (M4-A2, T-523).
 
 Needed so every BD user can read the writing settings (D-113) and only an admin can change,
 restore or review them (D-112). Thin handlers: the rules live in voice_profiles.py, structures.py
@@ -10,14 +10,17 @@ workstream W1.
 
 import functools
 from collections.abc import Callable
+from dataclasses import asdict
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
-from app.content import structures, voice_profiles
+from app.content import company_profile, structures, voice_profiles
 from app.content.config_schemas import (
+    CompanyProfileResponse,
+    CompanyProfileUpdate,
     ConfigVersionListResponse,
     IndustryProfileListResponse,
     IndustryProfileResponse,
@@ -39,6 +42,7 @@ from app.db import get_session
 router = APIRouter(prefix="/content", tags=["content"])
 
 NOT_FOUND_DETAIL = "Content setting not found"
+CONFLICT_DETAIL = "The company details changed since you opened them. Reload and try again."
 # HTTP 422 as a number: the named constant was renamed between Starlette versions.
 UNPROCESSABLE = 422
 
@@ -74,6 +78,10 @@ def _map_errors(handler: Callable[..., Any]) -> Callable[..., Any]:
         except ConfigValidationError as error:
             # The message is fixed text chosen by the service and never repeats the input.
             return JSONResponse(status_code=UNPROCESSABLE, content={"detail": str(error)})
+        except company_profile.CompanyProfileConflictError:
+            return JSONResponse(
+                status_code=status.HTTP_409_CONFLICT, content={"detail": CONFLICT_DETAIL}
+            )
 
     return wrapper
 
@@ -312,3 +320,37 @@ def restore_structure_version(
 def get_structure_versions(step: EmailStructureStep, viewer: Viewer, db: Db) -> Any:
     """One structure's version history, newest first."""
     return structures.structure_versions(db, viewer, step)
+
+
+# --- Company details (the email signature, T-523) ---
+
+
+def _company_response(state: company_profile.CompanyProfileState) -> CompanyProfileResponse:
+    """Build the API shape of the company details."""
+    return CompanyProfileResponse(**asdict(state.profile), version=state.version)
+
+
+@router.get("/company-profile", response_model=CompanyProfileResponse)
+def get_company_profile(viewer: Viewer, db: Db) -> CompanyProfileResponse:
+    """The company details used in the email signature (public company data; every role reads)."""
+    return _company_response(company_profile.get_company_profile(db, viewer))
+
+
+@router.put(
+    "/company-profile",
+    response_model=CompanyProfileResponse,
+    responses={
+        409: {"description": "The details changed since they were loaded."},
+        422: {"description": "A value breaks a rule (https only, LinkedIn host, image type, ...)."},
+    },
+)
+@_map_errors
+def update_company_profile(
+    body: CompanyProfileUpdate, request: Request, editor: Editor, db: Db
+) -> Any:
+    """Save the company details (admin only); a stale version answers 409."""
+    values = body.model_dump(exclude={"version"})
+    state = company_profile.update_company_profile(
+        db, editor, values, body.version, ip_address=_client_ip(request)
+    )
+    return _company_response(state)

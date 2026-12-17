@@ -160,6 +160,23 @@ export function describeEmailAiFailure(status: number | undefined, error?: unkno
   }
 }
 
+/** Plain-language text for a failed "Preview as recipient" request (T-528). */
+export function describePreviewFailure(status: number | undefined, error?: unknown): string {
+  switch (status) {
+    case undefined:
+      return "Cannot reach the server. Please try again later.";
+    case 401:
+      return "Your session has ended. Sign in again.";
+    case 404:
+      return "This email no longer exists. Reload the page.";
+    case 409:
+      // The server's fixed message, for example "This email has no text yet".
+      return readDetail(error) ?? "This email cannot be previewed yet.";
+    default:
+      return "Could not load the preview. Please try again.";
+  }
+}
+
 /** "opening" becomes "Opening"; "key_points" becomes "Key points". */
 export function sectionLabel(name: string): string {
   const spaced = name.replaceAll("_", " ").trim();

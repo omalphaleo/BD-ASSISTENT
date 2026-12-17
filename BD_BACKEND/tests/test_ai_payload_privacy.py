@@ -219,6 +219,7 @@ def test_payload_holds_only_the_allow_listed_keys_and_no_fixed_text() -> None:
         "Would a 15-minute call",
         "just let me know and I won't follow up",
         "Reply with 'unsubscribe'",
+        "To opt out, click Unsubscribe",  # the default footer wording since T-529
         DEFAULT_REP.name,
         DEFAULT_REP.phone or "",
         DEFAULT_REP.company_line,

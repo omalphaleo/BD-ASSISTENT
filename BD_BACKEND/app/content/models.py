@@ -96,6 +96,8 @@ class ConfigType(enum.StrEnum):
     SIZE_PROFILE = "size_profile"
     INDUSTRY_PROFILE = "industry_profile"
     EMAIL_STRUCTURE = "email_structure"
+    # The company signature details (migration 0042); their values live in the settings table.
+    COMPANY_PROFILE = "company_profile"
 
 
 class ProfileGuidanceMixin:
@@ -380,10 +382,12 @@ class StructureSection(TimestampMixin, Base):
 
 
 class ConfigVersion(Base):
-    """An immutable snapshot of a voice, profile or structure, taken on every admin edit.
+    """An immutable snapshot of a voice, profile, structure or the company details.
 
-    Lets admins view history and restore the defaults (D-112). config_id has no foreign key
-    because it points at one of four different tables, chosen by config_type.
+    Taken on every admin edit; lets admins view history and restore the defaults (D-112).
+    config_id has no foreign key because it points at one of several different tables, chosen
+    by config_type (for the company details it is a fixed id, since their values are rows of
+    the settings table).
     """
 
     __tablename__ = "config_versions"

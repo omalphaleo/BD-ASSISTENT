@@ -28,13 +28,13 @@ vi.mock("next/navigation", () => ({
 const FAKE_EMAIL = "someone@example.test";
 const FAKE_PASSWORD = "fake-password-for-tests";
 
-/** Renders the form, types the fake credentials and presses "Sign in". */
+/** Renders the form, types the fake credentials and presses "Sign In". */
 async function submitFakeCredentials() {
   const user = userEvent.setup();
   render(<LoginForm />);
   await user.type(screen.getByLabelText("Email"), FAKE_EMAIL);
   await user.type(screen.getByLabelText("Password"), FAKE_PASSWORD);
-  await user.click(screen.getByRole("button", { name: "Sign in" }));
+  await user.click(screen.getByRole("button", { name: "Sign In" }));
 }
 
 beforeEach(() => {
@@ -43,12 +43,51 @@ beforeEach(() => {
 });
 
 describe("LoginForm", () => {
-  it("initial render: both fields are required and the Sign in button is enabled", () => {
+  it("initial render: both fields are required and the Sign In button is enabled", () => {
     render(<LoginForm />);
 
     expect(screen.getByLabelText("Email")).toBeRequired();
     expect(screen.getByLabelText("Password")).toBeRequired();
-    expect(screen.getByRole("button", { name: "Sign in" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Sign In" })).toBeEnabled();
+  });
+
+  it("renders the placeholders on the labelled fields", () => {
+    render(<LoginForm />);
+
+    expect(screen.getByPlaceholderText("Enter your email address")).toBe(
+      screen.getByLabelText("Email"),
+    );
+    expect(screen.getByPlaceholderText("Enter your password")).toBe(
+      screen.getByLabelText("Password"),
+    );
+  });
+
+  it("the eye button shows and hides the password and keeps what was typed", async () => {
+    const user = userEvent.setup();
+    render(<LoginForm />);
+    const field = screen.getByLabelText("Password");
+    await user.type(field, FAKE_PASSWORD);
+    expect(field).toHaveAttribute("type", "password");
+
+    await user.click(screen.getByRole("button", { name: "Show password" }));
+    expect(field).toHaveAttribute("type", "text");
+    expect(field).toHaveValue(FAKE_PASSWORD);
+
+    await user.click(screen.getByRole("button", { name: "Hide password" }));
+    expect(field).toHaveAttribute("type", "password");
+  });
+
+  it("keeps the autocomplete hints and offers no Google or other sign-in method", () => {
+    render(<LoginForm />);
+
+    expect(screen.getByLabelText("Email")).toHaveAttribute("autocomplete", "username");
+    expect(screen.getByLabelText("Password")).toHaveAttribute(
+      "autocomplete",
+      "current-password",
+    );
+    expect(screen.queryByRole("button", { name: /google/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/continue with google/i)).not.toBeInTheDocument();
+    expect(screen.queryByText("or")).not.toBeInTheDocument();
   });
 
   it("successful login: sends the credentials, then replace('/leads') before refresh()", async () => {
@@ -151,6 +190,6 @@ describe("LoginForm", () => {
 
     finishLogin({ error: {}, response: { status: 401 } });
     expect(await screen.findByRole("alert")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Sign in" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Sign In" })).toBeEnabled();
   });
 });

@@ -28,9 +28,14 @@ from app.ai.contracts import (
     ValidationRequest,
     ValidatorCheck,
 )
+from app.ai.fixed_text import line_may_be_dropped
 from app.compliance.contracts import EligibilityReason
 from app.compliance.eligibility import build_context, check_eligibility
-from app.content.defaults import ALLOWED_FIXED_TOKENS
+from app.content.defaults import (
+    ALLOWED_FIXED_TOKENS,
+    FOOTER_REQUIRED_WORD,
+    SIGNATURE_SECTION_NAME,
+)
 from app.content.models import (
     EmailStructure,
     EmailStructureStep,
@@ -125,7 +130,6 @@ _LINK = re.compile(
 )
 _ATTACHMENT_WORD = re.compile(r"\b(?:attached|attachments?|enclosed)\b", re.IGNORECASE)
 _ALL_CAPS_WORD = re.compile(r"\b[A-Z]{4,}\b")
-_TOKEN_ONLY_LINE = re.compile(r"(?:\{[^{}]*\}\s*)+")
 _LINE_PART = re.compile(r"(\{[^{}]*\}|\s+)")
 
 
@@ -278,15 +282,30 @@ def _word_pattern(term: str) -> re.Pattern[str]:
 # --- Check 1: required sections, fixed parts ---
 
 
-def _fixed_line_patterns(content: str) -> list[re.Pattern[str]]:
-    """Turn a fixed section into one pattern per required line, tokens matching any text.
+@dataclass(frozen=True, slots=True)
+class _FixedLine:
+    """One line of a fixed section as the check expects it in the body.
 
-    A line made only of tokens (a signature line) is skipped, because the composer drops it
-    when the rep has no value for it (for example no phone). Spaces match any whitespace.
+    `optional` lines hold a placeholder the composer drops the line for when its value is empty
+    (phone, title, website, tagline ...; app.ai.fixed_text.line_may_be_dropped). `blank` marks an
+    empty line of the section text, which must be an empty line in the body too.
     """
-    patterns: list[re.Pattern[str]] = []
+
+    pattern: re.Pattern[str]
+    optional: bool
+    blank: bool = False
+
+
+def _fixed_lines(content: str) -> list[_FixedLine]:
+    """Turn a fixed section's text into one expected line each (T-530).
+
+    Placeholders match any text on their line; spaces match any whitespace; case is ignored.
+    A line is tested as a whole (fullmatch), so a changed word cannot hide in extra text.
+    """
+    lines: list[_FixedLine] = []
     for line in content.splitlines():
-        if not line.strip() or _TOKEN_ONLY_LINE.fullmatch(line.strip()):
+        if not line.strip():
+            lines.append(_FixedLine(re.compile(""), optional=False, blank=True))
             continue
         regex = ""
         for part in _LINE_PART.split(line.strip()):
@@ -298,16 +317,62 @@ def _fixed_line_patterns(content: str) -> list[re.Pattern[str]]:
                 regex += r"\s+"
             else:
                 regex += re.escape(part)
-        # (?<!\w) stops a short fixed line such as "Hi ..." matching inside another word.
-        patterns.append(re.compile(rf"(?<!\w){regex}", re.IGNORECASE))
-    return patterns
+        lines.append(_FixedLine(re.compile(regex, re.IGNORECASE), line_may_be_dropped(line)))
+    return lines
+
+
+def _matches_block(expected: list[_FixedLine], actual: list[str], start: int) -> int | None:
+    """Match the section's lines against the body lines from `start`; the index after the block.
+
+    Optional lines may be absent, so the match tries "present" before "absent" (small
+    backtracking over at most a dozen lines). The block must end where the paragraph ends: the
+    next body line is blank or there is none. That is what keeps an optional signature line from
+    ever reaching into the footer or any other section.
+    """
+
+    def match_from(i: int, j: int) -> int | None:
+        if i == len(expected):
+            at_boundary = j >= len(actual) or not actual[j].strip()
+            return j if at_boundary else None
+        line = expected[i]
+        if j < len(actual):
+            text = actual[j].strip()
+            fits = not text if line.blank else bool(text and line.pattern.fullmatch(text))
+            if fits:
+                found = match_from(i + 1, j + 1)
+                if found is not None:
+                    return found
+        return match_from(i + 1, j) if line.optional else None
+
+    return match_from(0, start)
+
+
+def _find_fixed_block(
+    section_lines: list[_FixedLine], body_lines: list[str], cursor: int
+) -> int | None:
+    """Where the next copy of a fixed section ends, searching paragraph starts from `cursor`.
+
+    A section is one paragraph of the body (the composer joins blocks with a blank line), so it
+    can only begin at the top or right after a blank line. Returns the index after it, or None.
+    A section whose every line is optional may also be absent (all its values empty).
+    """
+    for start in range(cursor, len(body_lines)):
+        begins_paragraph = start == 0 or not body_lines[start - 1].strip()
+        if not begins_paragraph or not body_lines[start].strip():
+            continue
+        end = _matches_block(section_lines, body_lines, start)
+        if end is not None:
+            return end
+    return cursor if all(line.optional for line in section_lines) else None
 
 
 def check_required_sections(email: DraftedEmail, structure: StructureSpec) -> CheckOutcome:
     """Check 1: every required section is present and the fixed wording is unchanged (Fail).
 
     AI sections must be non-empty unless optional; the subject counts as the "subject" section.
-    Fixed wording must appear in the body in structure order, with tokens standing for any text.
+    Fixed wording must appear in the body in structure order, section by section: each fixed
+    section is one paragraph whose lines match its text (placeholders standing for any text on
+    their line), and only lines with a droppable placeholder may be missing (T-530).
     Section keys the structure does not know, or that name a fixed section, are rejected too.
     """
     failures: list[str] = []
@@ -317,7 +382,8 @@ def check_required_sections(email: DraftedEmail, structure: StructureSpec) -> Ch
         failures.append(f"Sections not allowed for this email: {', '.join(unknown)}")
     empty: list[str] = []
     changed: list[str] = []
-    cursor = 0
+    body_lines = email.body.split("\n")
+    cursor = 0  # index of the body line after the last fixed section found
     for section in structure.sections:
         if section.kind == SectionKind.AI:
             value = (
@@ -328,12 +394,11 @@ def check_required_sections(email: DraftedEmail, structure: StructureSpec) -> Ch
             if not section.is_optional and not value.strip():
                 empty.append(section.name)
             continue
-        for pattern in _fixed_line_patterns(section.content):
-            match = pattern.search(email.body, cursor)
-            if match is None:
-                changed.append(section.name)
-                break
-            cursor = match.end()
+        end = _find_fixed_block(_fixed_lines(section.content), body_lines, cursor)
+        if end is None:
+            changed.append(section.name)
+        else:
+            cursor = end
     if empty:
         failures.append(f"Empty required sections: {', '.join(empty)}")
     if changed:
@@ -353,12 +418,39 @@ def max_accepted_words(max_words: int) -> int:
     return max_words * (100 + WORD_LIMIT_TOLERANCE_PERCENT) // 100
 
 
+def words_before_signature(body: str, structure: StructureSpec) -> int:
+    """The words of the body text that come before its signature (the greeting, the AI text and
+    the call to action), which is what the word limits measure.
+
+    The signature block (name, title, links, location, tagline) and the footer are fixed and
+    grow when an admin adds company details, so they must not use up the writer's word budget.
+    They are found from the end: the signature section and every section after it each take one
+    paragraph. When the structure has no signature section, or the body does not end in a footer
+    that keeps the opt-out word (a hand-made or damaged body), the whole body is counted as
+    before.
+
+    Args:
+        body: The rendered email body (paragraphs separated by a blank line).
+        structure: The step's structure, to know where the signature section sits.
+    """
+    names = [section.name for section in structure.sections]
+    if SIGNATURE_SECTION_NAME not in names:
+        return len(body.split())
+    trailing_sections = len(names) - names.index(SIGNATURE_SECTION_NAME)
+    paragraphs = [p for p in body.split("\n\n") if p.strip()]
+    if len(paragraphs) <= trailing_sections or FOOTER_REQUIRED_WORD not in paragraphs[-1].lower():
+        return len(body.split())
+    return sum(len(p.split()) for p in paragraphs[:-trailing_sections])
+
+
 def check_length_limits(email: DraftedEmail, structure: StructureSpec) -> CheckOutcome:
     """Check 2: section character limits Fail (subject 60); word limits only Warn (D-084).
 
     A body is reported only above its limit plus WORD_LIMIT_TOLERANCE_PERCENT (T-325).
 
-    Words are counted over the whole rendered body, subject excluded (M4-A3 decision 7).
+    Words are counted over the rendered body before its signature, subject excluded (M4-A3
+    decision 7; the signature and footer are left out since T-523 so a longer signature never
+    shortens the email's real text).
     """
     failures: list[str] = []
     warnings: list[str] = []
@@ -379,7 +471,7 @@ def check_length_limits(email: DraftedEmail, structure: StructureSpec) -> CheckO
             failures.append(f"{section.name} is {len(value)} characters; the limit is {limit}")
             # Highlight only the characters beyond the limit: that is what the rep must cut.
             spans += _span_at(region, limit, value[limit:], blocking=True)
-    words = len(email.body.split())
+    words = words_before_signature(email.body, structure)
     if structure.min_words is not None and words < structure.min_words:
         warnings.append(f"Body has {words} words; the target is at least {structure.min_words}")
     # A few words over the limit are easy to trim and never worth flagging; only a body clearly

@@ -355,7 +355,7 @@ def test_admin_sees_the_approve_button_only_while_changes_are_pending(
 def test_activity_log_lists_start_pause_edit_and_approval_with_actors(
     db_session: Session, app: FastAPI
 ) -> None:
-    """The log names who started, paused, edited and approved, newest first, without email text."""
+    """The timeline names who started, paused, edited and approved, newest first, no email text."""
     campaign, client = _running(db_session, app)
     client.post(f"/campaigns/{campaign.id}/pause", json={"pause_reason": "Test pause"})
     target = _messages(db_session, campaign)[0]
@@ -370,12 +370,20 @@ def test_activity_log_lists_start_pause_edit_and_approval_with_actors(
     _client(db_session, app, admin_user).post(f"/campaigns/{campaign.id}/approve-changes")
 
     items = client.get(f"/campaigns/{campaign.id}/activity").json()["items"]
-    assert [item["action"] for item in items] == [
-        "campaign.changes_approved",
-        "campaign.changes_submitted",
-        "campaign.message_edited",
-        "campaign.paused",
-        "campaign.started",
+    # The timeline (T-537) also lists the queued emails; only the recorded control events matter.
+    recorded = {
+        "admin_approved",
+        "admin_approval_requested",
+        "email_edited",
+        "campaign_paused",
+        "campaign_started",
+    }
+    assert [item["kind"] for item in items if item["kind"] in recorded] == [
+        "admin_approved",
+        "admin_approval_requested",
+        "email_edited",
+        "campaign_paused",
+        "campaign_started",
     ]
     assert items[0]["actor_email"] == admin_user.email
     assert SUBJECT not in str(items) and BODY not in str(items)

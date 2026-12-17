@@ -217,6 +217,43 @@ class StructureListResponse(BaseModel):
     structures: list[StructureResponse]
 
 
+# --- Company details (the email signature, T-523) ---
+
+# A generous payload cap; the exact per-field limits and the https/linkedin/image rules are
+# checked by app.content.company_rules so one rule set serves the API, the service and the email.
+MAX_COMPANY_FIELD_PAYLOAD = 1000
+
+
+class CompanyProfileUpdate(BaseModel):
+    """A complete set of company details plus the version the admin saw (PUT, admin only).
+
+    An empty string clears a value (its signature line or the logo is then left out).
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    website: Annotated[str, Field(max_length=MAX_COMPANY_FIELD_PAYLOAD)]
+    linkedin_url: Annotated[str, Field(max_length=MAX_COMPANY_FIELD_PAYLOAD)]
+    location: Annotated[str, Field(max_length=MAX_COMPANY_FIELD_PAYLOAD)]
+    tagline: Annotated[str, Field(max_length=MAX_COMPANY_FIELD_PAYLOAD)]
+    logo_url: Annotated[str, Field(max_length=MAX_COMPANY_FIELD_PAYLOAD)]
+    default_title: Annotated[str, Field(max_length=MAX_COMPANY_FIELD_PAYLOAD)]
+    # 0 when the details were never saved; a stale number answers 409.
+    version: Annotated[int, Field(ge=0)]
+
+
+class CompanyProfileResponse(BaseModel):
+    """The company details as the Email structures screen shows them."""
+
+    website: str
+    linkedin_url: str
+    location: str
+    tagline: str
+    logo_url: str
+    default_title: str
+    version: int
+
+
 # --- Version history ---
 
 

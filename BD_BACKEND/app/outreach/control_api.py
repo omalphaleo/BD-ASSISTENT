@@ -89,7 +89,6 @@ from app.outreach.campaign_settings import (
 from app.outreach.models import Mailbox
 from app.outreach.monitor import QueueFilter
 from app.outreach.monitor_schemas import (
-    ActivityResponse,
     ApproveChangesResponse,
     EditMessageRequest,
     EditMessageResponse,
@@ -782,13 +781,6 @@ def get_queue(
     return monitor.list_queue(
         db, viewer, campaign_id, queue_filter=status, limit=limit, offset=offset
     )
-
-
-@router.get("/{campaign_id}/activity", response_model=ActivityResponse, responses=RESPONSES)
-@_map_errors
-def get_activity(campaign_id: CampaignId, viewer: Viewer, db: Db) -> Any:
-    """Start, pause, edit, approval and resume events of the campaign, newest first."""
-    return monitor.get_activity(db, viewer, campaign_id)
 
 
 @router.get(

@@ -30,8 +30,6 @@ export {
   submitChangesCampaignsCampaignIdPauseReviewSubmitPost,
 } from "@/lib/api/sdk.gen";
 export type {
-  ActivityEntry,
-  ActivityResponse,
   InspectResponse,
   InspectStep,
   MessageDetail,
@@ -41,5 +39,8 @@ export type {
   QueueFilter,
   QueueResponse,
   QueueRow,
+  TimelineEntry as CampaignTimelineEntry,
+  TimelineGroup as CampaignTimelineGroup,
+  AppMailTimelineSchemasTimelineResponse as CampaignTimelineResponse,
   ValidatorCheck,
 } from "@/lib/api/types.gen";

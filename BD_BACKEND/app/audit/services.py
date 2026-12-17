@@ -4,10 +4,12 @@ Needed so sensitive actions across the system use one validation boundary. recor
 and flushes, never commits: the caller's commit makes the audit row and action atomic.
 """
 
+import logging
 import uuid
 from collections.abc import Mapping
 from enum import StrEnum
 
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.audit.models import AuditLog
@@ -143,6 +145,16 @@ class AuditAction(StrEnum):
     REPLY_SIMULATED = "reply.simulated"  # a fake reply injected under the mock sender
     REPLY_SEQUENCE_STOPPED = "reply.sequence_stopped"  # a reply or bounce cancelled later steps
     SETTINGS_REPLY_UPDATED = "settings.reply_updated"  # confidence threshold changed (D-094)
+    # Campaign activity timeline (T-537). All of these use object_type "campaign" and the campaign
+    # id as object_id, and are written with record_best_effort(), so they can never fail the
+    # action they describe. Summaries hold ids, counts and codes only.
+    CAMPAIGN_SUBMITTED = "campaign.submitted"  # the rep started drafting (campaign: generating)
+    CAMPAIGN_DRAFTING_RETRIED = "campaign.drafting_retried"  # the owner re-queued draft jobs
+    CAMPAIGN_SEQUENCE_DRAFTED = "campaign.sequence_drafted"  # one lead's three emails were written
+    CAMPAIGN_DRAFTING_FINISHED = "campaign.drafting_finished"  # no sequence left generating
+    CAMPAIGN_COMPLETED = "campaign.completed"  # the last open email was sent or cancelled
+    # The send-time compliance recheck stopped a lead (reason code only).
+    CAMPAIGN_LEAD_SKIPPED = "campaign.lead_skipped"
 
 
 # Lower-case names that must never appear as a summary key: secrets do not belong in a
@@ -217,3 +229,44 @@ def record(
     # flush (not commit): assigns id and occurred_at while the caller keeps the transaction.
     db.flush()
     return entry
+
+
+logger = logging.getLogger(__name__)
+
+
+def record_best_effort(
+    db: Session,
+    *,
+    action: AuditAction,
+    actor_user_id: uuid.UUID | None = None,
+    object_type: str | None = None,
+    object_id: str | None = None,
+    summary: Mapping[str, object] | None = None,
+    ip_address: str | None = None,
+) -> AuditLog | None:
+    """Like record(), but a failed write is logged and swallowed, never raised to the caller.
+
+    Needed for the campaign activity timeline (T-537): those events describe an action (drafting,
+    sending, completing a campaign) that must succeed even if its history row cannot be written.
+    The write runs inside a SAVEPOINT, so a failure rolls back only the audit row and leaves the
+    caller's transaction (and the action it records) intact. Sensitive actions that must be
+    atomic with their audit row keep using record().
+
+    Returns:
+        The flushed AuditLog row, or None when the write failed (the reason is logged without any
+        summary content).
+    """
+    try:
+        with db.begin_nested():
+            return record(
+                db,
+                action=action,
+                actor_user_id=actor_user_id,
+                object_type=object_type,
+                object_id=object_id,
+                summary=summary,
+                ip_address=ip_address,
+            )
+    except (SQLAlchemyError, ValueError) as error:
+        logger.warning("audit_best_effort_failed action=%s error=%s", action, type(error).__name__)
+        return None

@@ -81,6 +81,8 @@ M5_EXPECTED_ROUTES: dict[tuple[str, str], str] = {
     # M5-A6: the Outbox. Every role may view; a rep is limited to own campaigns in the service.
     ("GET", "/outbox"): "view_outbox",
     ("GET", "/outbox/{message_id}"): "view_outbox",
+    # T-527: the saved draft rendered as the recipient will see it (same permission as the review).
+    ("GET", "/sequences/{sequence_id}/emails/{step}/preview"): "view_campaigns",
     # M5-A10: the dashboard and the bell. Every role may use them; figures are scoped by role
     # and alerts by owner in the service (decision 6).
     ("GET", "/notifications/dashboard"): "view_dashboard",

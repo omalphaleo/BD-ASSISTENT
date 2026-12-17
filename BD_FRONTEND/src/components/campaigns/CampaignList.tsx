@@ -17,10 +17,19 @@
  * first, no contact-engagement states because campaigns do not have them); search over name,
  * owner and mailbox, and for an admin an owner filter. Filtering is done in the browser on the
  * list the server already returned, so no request, permission or approval rule changes.
+ *
+ * T-536 (layout restyle): the New campaign button has a plus icon, the search row also has a
+ * "Sort by" choice (Recent, Oldest, Name, Most leads, Target date; all from fields the list
+ * already has), each row has a small Edit/View/Review button and a "..." menu of links to existing
+ * pages, the status badge has an icon, and the table is paged (18 campaigns) with the shared
+ * numbered pager. "Clicked" is not shown: the list response has no such number.
  */
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
+import CampaignRowMenu from "@/components/campaigns/CampaignRowMenu";
+import ReviewIcon from "@/components/review/ReviewIcons";
+import NumberedPager from "@/components/ui/NumberedPager";
 import Button from "@/components/ui/Button";
 import ButtonLink from "@/components/ui/ButtonLink";
 import EmptyState from "@/components/ui/EmptyState";
@@ -32,6 +41,16 @@ import Tabs from "@/components/ui/Tabs";
 import { BANDED_TABLE_CLASS } from "@/components/ui/bandedTable";
 import { useCurrentUser } from "@/lib/auth-context";
 import { listCampaignsCampaignsGet, type CampaignListResponse } from "@/lib/campaigns/api";
+import {
+  CAMPAIGN_LIST_PAGE_SIZE,
+  CAMPAIGN_SORTS,
+  campaignStatusIcon,
+  pageOfCampaigns,
+  rowActionFor,
+  rowMenuItems,
+  sortCampaigns,
+  type CampaignSort,
+} from "@/lib/campaigns/campaign-list";
 import {
   ADMIN_LIST_REFRESH_MS,
   campaignStatusBadgeClass,
@@ -45,7 +64,8 @@ type Loaded = Readonly<{ data: CampaignListResponse | null; error: string | null
 
 /** Renders the campaigns table with a link to each campaign and to the creation wizard. */
 export default function CampaignList() {
-  const role = useCurrentUser().role;
+  const currentUser = useCurrentUser();
+  const role = currentUser.role;
   const isRep = role === "rep";
   const isAdmin = role === "admin";
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -86,6 +106,8 @@ export default function CampaignList() {
   const [statusFilter, setStatusFilter] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [ownerFilter, setOwnerFilter] = useState("");
+  const [sort, setSort] = useState<CampaignSort>("recent");
+  const [page, setPage] = useState(1);
 
   const allRows = useMemo(() => loaded?.data?.items ?? [], [loaded]);
   const owners = useMemo(() => [...new Set(allRows.map((c) => c.owner.email))].sort(), [allRows]);
@@ -112,12 +134,17 @@ export default function CampaignList() {
     const known = Object.keys(STATUS_LABELS).filter((status) => present.has(status as never));
     return [...known, ...[...present].filter((status) => !(status in STATUS_LABELS))];
   }, [allRows]);
-  const rows = statusFilter ? searched.filter((campaign) => campaign.status === statusFilter) : searched;
+  const filtered = statusFilter ? searched.filter((campaign) => campaign.status === statusFilter) : searched;
+  const rows = useMemo(() => sortCampaigns(filtered, sort), [filtered, sort]);
+  const pageCount = Math.max(1, Math.ceil(rows.length / CAMPAIGN_LIST_PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount);
+  const shown = pageOfCampaigns(rows, currentPage, CAMPAIGN_LIST_PAGE_SIZE);
   const filtering = Boolean(statusFilter || search.trim() || ownerFilter);
   function clearFilters() {
     setStatusFilter(null);
     setSearch("");
     setOwnerFilter("");
+    setPage(1);
   }
 
   return (
@@ -127,7 +154,8 @@ export default function CampaignList() {
         description="A campaign sends a three-email sequence to the eligible leads of a saved segment. Drafts are written for you to review before anything is sent."
         actions={
           isRep && (
-            <ButtonLink variant="primary" href="/campaigns/new">
+            <ButtonLink variant="primary" href="/campaigns/new" className="camp-new-button">
+              <ReviewIcon kind="plus" size={16} />
               New campaign
             </ButtonLink>
           )
@@ -172,16 +200,22 @@ export default function CampaignList() {
                 badge: statusCounts.get(status) ?? 0,
               })),
             ]}
-            onSelect={(id) => setStatusFilter(id === "all" ? null : id)}
+            onSelect={(id) => {
+              setStatusFilter(id === "all" ? null : id);
+              setPage(1);
+            }}
           />
           <div className="camp-search-row">
             <div className="camp-search">
               <SearchField
                 label="Search campaigns"
                 hideLabel
-                placeholder="Search by campaign, owner or mailbox"
+                placeholder="Search by campaign name, owner or mailbox…"
                 value={search}
-                onChange={(event) => setSearch(event.target.value)}
+                onChange={(event) => {
+                  setSearch(event.target.value);
+                  setPage(1);
+                }}
               />
             </div>
             {!isRep && owners.length > 1 && (
@@ -190,7 +224,10 @@ export default function CampaignList() {
                 hideLabel
                 wrapperClassName="camp-owner-filter"
                 value={ownerFilter}
-                onChange={(event) => setOwnerFilter(event.target.value)}
+                onChange={(event) => {
+                  setOwnerFilter(event.target.value);
+                  setPage(1);
+                }}
               >
                 <option value="">All owners</option>
                 {owners.map((email) => (
@@ -200,6 +237,21 @@ export default function CampaignList() {
                 ))}
               </Select>
             )}
+            <Select
+              label="Sort by"
+              wrapperClassName="camp-sort"
+              value={sort}
+              onChange={(event) => {
+                setSort(event.target.value as CampaignSort);
+                setPage(1);
+              }}
+            >
+              {CAMPAIGN_SORTS.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
             {filtering && (
               <Button variant="tertiary" size="sm" onClick={clearFilters}>
                 Clear filters
@@ -243,10 +295,13 @@ export default function CampaignList() {
                   <th scope="col" className="camp-col-fit camp-col-num">Excluded</th>
                   <th scope="col" className="camp-col-fit">Target date (planned)</th>
                   <th scope="col" className="camp-col-fit">Created</th>
+                  <th scope="col" className="camp-col-fit">Action</th>
                 </tr>
               </thead>
               <tbody>
-                {rows.map((campaign) => (
+                {shown.map((campaign) => {
+                  const action = rowActionFor(campaign, campaign.owner.id === currentUser.id);
+                  return (
                   <tr
                     key={campaign.id}
                     className={
@@ -261,7 +316,8 @@ export default function CampaignList() {
                       </Link>
                     </td>
                     <td className="camp-col-fit">
-                      <span className={campaignStatusBadgeClass(campaign.status)}>
+                      <span className={`${campaignStatusBadgeClass(campaign.status)} camp-status-badge`}>
+                        <ReviewIcon kind={campaignStatusIcon(campaign.status)} size={14} />
                         {statusLabel(campaign.status)}
                       </span>
                     </td>
@@ -287,11 +343,36 @@ export default function CampaignList() {
                       {formatDate(campaign.target_completion_date)}
                     </td>
                     <td className="camp-col-fit">{formatDate(campaign.created_at)}</td>
+                    <td className="camp-col-fit camp-col-action">
+                      <span className="camp-actions">
+                        <ButtonLink
+                          size="sm"
+                          href={action.href}
+                          aria-label={`${action.label} ${campaign.name}`}
+                        >
+                          {action.label}
+                        </ButtonLink>
+                        <CampaignRowMenu
+                          campaignName={campaign.name}
+                          items={rowMenuItems(campaign)}
+                        />
+                      </span>
+                    </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
+          <NumberedPager
+            noun={["campaign", "campaigns"]}
+            pagination={{
+              page: currentPage,
+              pageSize: CAMPAIGN_LIST_PAGE_SIZE,
+              total: rows.length,
+              onPageChange: setPage,
+            }}
+          />
         </section>
       )}
     </section>

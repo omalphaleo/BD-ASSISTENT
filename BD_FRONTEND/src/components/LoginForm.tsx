@@ -7,12 +7,21 @@
  * session cookie, and remembers the CSRF token the answer carries (task B12). The login call
  * itself is sent without a token. The form decides nothing; it shows the server's answer. Any 401 gets one
  * fixed message, so the screen never reveals whether the email or the password was wrong.
- * The brand block (title, tagline) is presentation only.
+ * The look (T-538: card, icons, show/hide eye) is presentation only, scoped by login.module.css;
+ * the brand and pitch live in login/LoginShell.tsx.
  */
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
 import { loginAuthLoginPost } from "@/lib/api-client";
+import {
+  ArrowRightIcon,
+  EyeIcon,
+  EyeOffIcon,
+  LockIcon,
+  MailIcon,
+} from "@/components/login/LoginIcons";
+import styles from "@/components/login/login.module.css";
 import { setCsrfToken } from "@/lib/csrf";
 
 const AFTER_LOGIN_PATH = "/leads";
@@ -30,6 +39,8 @@ export default function LoginForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  // Presentation only: whether the password field currently shows its text.
+  const [showPassword, setShowPassword] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -73,40 +84,67 @@ export default function LoginForm() {
   }
 
   return (
-    <form className="auth-card" onSubmit={handleSubmit}>
-      <div className="auth-brand">
-        <h1>Alphaleo BD</h1>
-        <p className="auth-tagline">Outbound business development</p>
-      </div>
-      <label className="field">
-        <span>Email</span>
+    <form className={styles.card} onSubmit={handleSubmit}>
+      <h2 className={styles.title}>
+        Welcome Back <span aria-hidden="true">👋</span>
+      </h2>
+      <p className={styles.subtitle}>Sign in to your Alphaleo BD account</p>
+      <label className={styles.label} htmlFor="login-email">
+        Email
+      </label>
+      <div className={styles.inputBox}>
+        <MailIcon size={28} />
         <input
+          id="login-email"
+          className={styles.input}
           type="email"
           name="email"
           autoComplete="username"
+          placeholder="Enter your email address"
           required
           value={email}
           onChange={(event) => setEmail(event.target.value)}
         />
+      </div>
+      <label className={styles.label} htmlFor="login-password">
+        Password
       </label>
-      <label className="field">
-        <span>Password</span>
+      <div className={styles.inputBox}>
+        <LockIcon size={28} />
         <input
-          type="password"
+          id="login-password"
+          className={styles.input}
+          type={showPassword ? "text" : "password"}
           name="password"
           autoComplete="current-password"
+          placeholder="Enter your password"
           required
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         />
-      </label>
+        <button
+          type="button"
+          className={styles.eyeButton}
+          aria-label={showPassword ? "Hide password" : "Show password"}
+          aria-pressed={showPassword}
+          onClick={() => setShowPassword((shown) => !shown)}
+        >
+          {showPassword ? <EyeOffIcon size={28} /> : <EyeIcon size={28} />}
+        </button>
+      </div>
       {error && (
-        <p className="form-error" role="alert">
+        <p className={styles.error} role="alert">
           {error}
         </p>
       )}
-      <button className="button button-block" type="submit" disabled={submitting}>
-        {submitting ? "Signing in…" : "Sign in"}
+      <button className={styles.submit} type="submit" disabled={submitting}>
+        {submitting ? (
+          "Signing in…"
+        ) : (
+          <>
+            Sign In <ArrowRightIcon size={29} />
+          </>
+        )}
       </button>
     </form>
   );

@@ -167,6 +167,8 @@ The compliance tables stand apart on purpose: `opt_outs` is matched to people by
 
 **Purpose:** Holds things admins can change without a code release: sending limits, AI model names, feature flags, personal-email-domain and generic-prefix lists. Which keys exist and what shape each value has is decided by the (planned) settings service, so a new setting needs no migration. No rows are seeded yet and no service uses the table yet. Example: key `email.blocked_domains` with value `["gmail.com", "yahoo.com"]`.
 
+**Company signature keys (T-523, no migration):** `app/content/company_profile.py` stores the company details of the email signature as six rows with string values: `company.website`, `company.linkedin_url`, `company.location`, `company.tagline`, `company.logo_url` and `company.default_title`. A missing row means the code default (website, LinkedIn page, logo and location "Hyderabad, Telangana" are pre-filled; tagline and title are empty); the first admin save writes all six rows. Their edit history is in `config_versions` (type `company_profile`, see section 41).
+
 | Field Name | Type | Description |
 |---|---|---|
 | `id` | UUID (primary key) | Unique id of the setting row. |
@@ -929,17 +931,17 @@ Added by migration 0008 (task A5). Tables only: the eligibility service, opt-out
 
 ## 41. ConfigVersion
 
-**Model Overview:** A saved snapshot of a voice, profile or structure.
+**Model Overview:** A saved snapshot of a voice, profile, structure or the company details.
 
-**File Location:** `BD_BACKEND/app/content/models.py` (class `ConfigVersion`, table `config_versions`; migration 0009).
+**File Location:** `BD_BACKEND/app/content/models.py` (class `ConfigVersion`, table `config_versions`; migration 0009; migration 0042 added the `company_profile` type to the CHECK).
 
-**Purpose:** Written on every admin edit so history can be viewed and defaults restored (D-112). `config_id` has no foreign key because it points at one of four tables, chosen by `config_type`. Example: `voice`, version 3, snapshot `{"tone": "clear, practical, peer-to-peer"}`.
+**Purpose:** Written on every admin edit so history can be viewed and defaults restored (D-112). `config_id` has no foreign key because it points at one of several tables, chosen by `config_type` (for `company_profile` it is the fixed id `COMPANY_PROFILE_ID`, because the values are rows of the `settings` table). Example: `voice`, version 3, snapshot `{"tone": "clear, practical, peer-to-peer"}`.
 
 | Field Name | Type | Description |
 |---|---|---|
 | `id` | UUID (primary key) | Unique id. |
-| `config_type` | Text, required, one of `voice`, `size_profile`, `industry_profile`, `email_structure` | Which table `config_id` refers to (CHECK, `ConfigType`). |
-| `config_id` | UUID, required | Id of the voice, profile or structure (no foreign key). |
+| `config_type` | Text, required, one of `voice`, `size_profile`, `industry_profile`, `email_structure`, `company_profile` | Which table `config_id` refers to (CHECK, `ConfigType`; `company_profile` added in migration 0042). |
+| `config_id` | UUID, required | Id of the voice, profile or structure, or the fixed company-details id (no foreign key). |
 | `version_number` | Integer, required, at least 1 | 1 for the first snapshot, then +1 per edit. Unique with `config_type` and `config_id`. |
 | `snapshot` | JSONB, required | The configuration's values at that time. |
 | `created_by` | UUID, optional, foreign key to `users.id` (SET NULL) | Admin who saved it. Indexed. |

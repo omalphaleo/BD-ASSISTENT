@@ -40,6 +40,7 @@ import {
 } from "@/lib/campaigns/api";
 import {
   campaignStatusBadgeClass,
+  MONITOR_STATUSES,
   describeApprovalFailure,
   describeCampaignFailure,
   allActiveLeadsApproved,
@@ -81,13 +82,6 @@ const DETAIL_TABS: readonly TabItem[] = [
   { id: "activity", label: "Activity" },
 ];
 
-/** Campaign states that have a live execution monitor page. */
-const MONITOR_STATUSES: readonly string[] = [
-  "running",
-  "paused",
-  "pending_admin_approval",
-  "completed",
-];
 
 /** Renders the campaign for the id given, with header actions, 2-col overview and table cards. */
 export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: string }>) {

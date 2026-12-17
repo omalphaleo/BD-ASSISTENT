@@ -35,6 +35,7 @@ from typing import Final
 from sqlalchemy import and_, exists, select
 from sqlalchemy.orm import Session
 
+from app.audit.services import AuditAction, record_best_effort
 from app.campaigns.models import (
     Campaign,
     CampaignStatus,
@@ -231,6 +232,13 @@ def complete_campaign_if_done(db: Session, campaign: Campaign) -> bool:
     if waiting:
         return False
     campaign.status = CampaignStatus.COMPLETED
+    # Activity timeline (T-537): "campaign completed". Best effort, so it never blocks the send.
+    record_best_effort(
+        db,
+        action=AuditAction.CAMPAIGN_COMPLETED,
+        object_type="campaign",
+        object_id=str(campaign.id),
+    )
     return True
 
 
@@ -335,6 +343,19 @@ def _process_claimed(db: Session, message: OutreachMessage, started_at: datetime
     # contact limit are never overridable, so the compliance recheck is unchanged (T-358).
     limits = get_effective_campaign_settings(db, campaign)
     if _recipient_blocks(db, message, person, draft.step, limits.cooling_off_days):
+        # Activity timeline (T-537): the compliance gate stopped this lead. Reason code and ids
+        # only; the eligibility reason itself is not stored here (planning keeps its own counts).
+        record_best_effort(
+            db,
+            action=AuditAction.CAMPAIGN_LEAD_SKIPPED,
+            object_type="campaign",
+            object_id=str(campaign.id),
+            summary={
+                "person_id": str(message.person_id),
+                "step": draft.step.value,
+                "reason": "no_longer_eligible",
+            },
+        )
         cancel_sequence(db, message)
         complete_campaign_if_done(db, campaign)
         return SendRunResult(claimed=True, outcome=SendOutcome.CANCELLED)

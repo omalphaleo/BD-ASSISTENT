@@ -19,9 +19,9 @@ from app.campaigns import services
 from app.campaigns.attachments_api import router as attachments_router
 from app.campaigns.schemas import (
     CampaignCreate,
+    CampaignLeadListResponse,
     CampaignLeadsAdd,
     CampaignLeadsAddResponse,
-    CampaignLeadListResponse,
     CampaignListResponse,
     CampaignResponse,
 )

@@ -162,3 +162,23 @@ export function buildVersionRows(versions: readonly VersionLike[]): VersionRow[]
     return { number: version.version_number, createdAt: version.created_at, changes };
   });
 }
+
+/**
+ * The placeholders an admin may write in a fixed section's text, with what each stands for
+ * (T-526). The server owns the real list and refuses unknown ones; this only explains them.
+ */
+export const FIXED_TEXT_PLACEHOLDERS: readonly { token: string; meaning: string }[] = [
+  { token: "{first_name}", meaning: "the lead's first name" },
+  { token: "{rep_name}", meaning: "the sender's name" },
+  { token: "{rep_title}", meaning: "the sender's job title" },
+  {
+    token: "{rep_title_line}",
+    meaning: 'job title and company, for example "Title - Alphaleo"',
+  },
+  { token: "{company_line}", meaning: "the company name" },
+  { token: "{rep_phone}", meaning: "the sender's phone number" },
+  { token: "{company_website}", meaning: "the company website" },
+  { token: "{company_linkedin}", meaning: "the company LinkedIn page" },
+  { token: "{company_location}", meaning: "the company location" },
+  { token: "{company_tagline}", meaning: "the company tagline" },
+];

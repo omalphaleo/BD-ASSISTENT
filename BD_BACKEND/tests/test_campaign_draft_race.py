@@ -4,7 +4,7 @@ Needed because each job counts the sequences still generating before it flips th
 awaiting review; without the row lock in finalize_campaign both could see "one left" and the
 campaign would stay Generating forever. This test cannot use the usual rolled-back db_session
 (a second connection would not see its rows), so it commits real rows on two connections and
-deletes them afterwards. The fake engine's validation step waits on a barrier so both jobs hold
+deletes them afterwards (audit rows included). The fake engine's validation step waits on a barrier so both jobs hold
 their sequence while the other finishes. Synthetic data only.
 """
 
@@ -14,10 +14,11 @@ from collections.abc import Iterator
 import pytest
 from factories.campaigns import FakeDraftingEngine, make_campaign, make_generating_sequence
 from factories.core import make_user
-from sqlalchemy import Engine, delete, select
+from sqlalchemy import Engine, delete, select, text
 from sqlalchemy.orm import Session
 
 from app.ai import contracts
+from app.audit.models import AuditLog
 from app.campaigns.drafting import run_draft
 from app.campaigns.models import (
     Campaign,
@@ -71,12 +72,29 @@ def committed_campaign(migrated_engine: Engine) -> Iterator[tuple[Campaign, list
     try:
         yield campaign, sequences
     finally:
-        with Session(migrated_engine) as cleanup:
-            cleanup.execute(delete(Campaign).where(Campaign.id == campaign.id))
-            cleanup.execute(delete(Person).where(Person.id.in_(person_ids)))
-            cleanup.execute(delete(Company).where(Company.id.in_(company_ids)))
-            cleanup.execute(delete(User).where(User.id == owner.id))
-            cleanup.commit()
+        try:
+            # Normal triggers on: the campaign delete must cascade to leads, sequences, drafts
+            # and validation results (ON DELETE CASCADE is enforced by triggers).
+            with Session(migrated_engine) as cleanup:
+                cleanup.execute(delete(Campaign).where(Campaign.id == campaign.id))
+                cleanup.execute(delete(Person).where(Person.id.in_(person_ids)))
+                cleanup.execute(delete(Company).where(Company.id.in_(company_ids)))
+                cleanup.execute(delete(User).where(User.id == owner.id))
+                cleanup.commit()
+        finally:
+            # run_draft writes campaign.* audit rows (T-537). audit_log is append-only, so this
+            # separate transaction skips triggers (same technique as the migration tests) and
+            # removes only this campaign's rows. It must NOT share the transaction above:
+            # replica mode would also switch off the cascade triggers and orphan the children.
+            with Session(migrated_engine) as audit_cleanup:
+                audit_cleanup.execute(text("SET LOCAL session_replication_role = replica"))
+                audit_cleanup.execute(
+                    delete(AuditLog).where(
+                        AuditLog.object_type == "campaign",
+                        AuditLog.object_id == str(campaign.id),
+                    )
+                )
+                audit_cleanup.commit()
 
 
 def test_two_jobs_finishing_together_move_the_campaign_to_review(

@@ -134,7 +134,7 @@ def test_removal_is_audited_with_who_which_campaign_and_when(
     assert row.summary == {"person_id": str(person_id), "removed_messages": 3}
     # The activity log on the monitor shows it.
     activity = client.get(f"/campaigns/{campaign.id}/activity").json()["items"]
-    assert any(item["action"] == "campaign.lead_removed" for item in activity)
+    assert any(item["kind"] == "lead_removed" for item in activity)
 
 
 def test_removal_leaves_the_leads_earlier_contact_history_alone(

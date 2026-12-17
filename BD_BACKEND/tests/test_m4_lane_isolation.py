@@ -19,6 +19,10 @@ W2_MAY_IMPORT = {
     "app.ai.adapter",
     "app.ai.validators",  # campaigns/review.py re-runs the nine checks on edited drafts
     "app.content.models",
+    # T-523 company signature: campaigns/drafting.py and review.py read the admin's company
+    # details (read_company_profile) and use COMPANY_LINE; both are plain downward imports.
+    "app.content.company_profile",
+    "app.content.company_rules",
 }
 WIRING_FILE = APP_DIR / "campaigns" / "wiring.py"
 WIRING_EXTRA_ALLOWED = {"app.ai.engine"}

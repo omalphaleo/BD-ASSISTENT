@@ -1,0 +1,345 @@
+/*
+ * Styles of the redesigned login page (T-538), scoped by this CSS module.
+ *
+ * Needed so the reference's blue look applies to the login page only: no global token, the
+ * sidebar, the top bar or any other page changes. Light theme only (colors are explicit and
+ * color-scheme is pinned), font inherited from the app. Phones stack the content.
+ *
+ * The app shows everything at CSS `zoom: var(--app-zoom)` (T-230). Viewport units are NOT scaled
+ * by zoom, so a plain 100vh page fills only that fraction of the window; every viewport length
+ * here is therefore divided by the zoom (`--vw`, and the min-height calc below).
+ */
+.page {
+  --login-navy: #0b1b3f;
+  --login-slate: #3d4a66;
+  --login-blue: #0a4fd6;
+  --login-border: #d5dbe6;
+  --vw: calc(1vw / var(--app-zoom, 1));
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh / var(--app-zoom, 1));
+  min-height: calc(100dvh / var(--app-zoom, 1));
+  overflow: hidden;
+  color-scheme: light;
+  color: var(--login-navy);
+  background: linear-gradient(160deg, #f3f7fd 0%, #ffffff 70%);
+}
+
+/* ---- background ---- */
+.background {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.blob {
+  position: absolute;
+  border-radius: 50%;
+}
+.blobTopLeft {
+  top: calc(-16 * var(--vw));
+  left: calc(-14 * var(--vw));
+  width: calc(34 * var(--vw));
+  height: calc(34 * var(--vw));
+  background: radial-gradient(circle at 60% 60%, #e1ecfb, #eef4fc 70%);
+  opacity: 0.9;
+}
+.blobTopRight {
+  top: calc(-12 * var(--vw));
+  right: calc(-9 * var(--vw));
+  width: calc(30 * var(--vw));
+  height: calc(30 * var(--vw));
+  background: linear-gradient(145deg, #cfe0fb 0%, #8fb8f7 100%);
+  opacity: 0.85;
+}
+.blobBottomRight {
+  right: calc(-18 * var(--vw));
+  bottom: calc(-22 * var(--vw));
+  width: calc(50 * var(--vw));
+  height: calc(50 * var(--vw));
+  background: radial-gradient(circle at 40% 40%, #e7f0fc, #f2f7fd 75%);
+  opacity: 0.8;
+}
+.wave {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 62%;
+  height: 34%;
+}
+
+/* ---- layout ---- */
+.layout {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  flex: 1;
+  /* Two columns of 40% each: the card is centred in the second, so its centre sits at 60% of the
+     window and 20% stays free on the right (the card never touches the edge). */
+  grid-template-columns: minmax(0, 40%) minmax(0, 40%);
+  align-items: center;
+  padding: 48px 0 24px;
+}
+.hero {
+  display: flex;
+  flex-direction: column;
+  /* The column is 40% wide and the card starts at about 44%; min-width 0 and the clamp()ed
+     headline and sub text keep the larger text inside the column at every window width. */
+  min-width: 0;
+  padding-left: calc(11 * var(--vw));
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.brandName {
+  font-size: 47px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--login-navy);
+}
+.headline {
+  display: flex;
+  flex-direction: column;
+  margin: 57px 0 0;
+  /* 62px at 1920 wide; shrinks with the window so "Stronger Connections." stays in its column. */
+  font-size: clamp(32px, calc(2.4 * var(--vw)), 62px);
+  line-height: 1.14;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--login-navy);
+}
+.accent {
+  color: var(--login-blue);
+}
+.lead {
+  margin: 31px 0 0;
+  font-size: clamp(20px, calc(1.35 * var(--vw)), 29px);
+  line-height: 1.5;
+  color: var(--login-slate);
+}
+.features {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 47px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.features li {
+  display: flex;
+  align-items: center;
+  gap: 23px;
+  font-size: 25px;
+  color: var(--login-navy);
+}
+.featureIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 62px;
+  height: 62px;
+  border-radius: 18px;
+  background: #dbe8fb;
+  color: var(--login-blue);
+}
+.plane {
+  width: min(546px, 100%);
+  height: 234px;
+  margin-top: 31px;
+}
+.cardColumn {
+  display: flex;
+  justify-content: center;
+}
+
+/* ---- card ---- */
+.card {
+  width: 100%;
+  max-width: min(676px, calc(100% - 32px));
+  box-sizing: border-box;
+  padding: 57px 62px 73px;
+  background: #ffffff;
+  border-top: 4px solid var(--login-blue);
+  border-radius: 26px;
+  box-shadow: 0 39px 91px rgba(30, 70, 140, 0.16), 0 5px 18px rgba(30, 70, 140, 0.06);
+  color: var(--login-navy);
+}
+.title {
+  margin: 0;
+  text-align: center;
+  font-size: 44px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--login-navy);
+}
+.subtitle {
+  margin: 10px 0 36px;
+  text-align: center;
+  font-size: 25px;
+  color: var(--login-slate);
+}
+.label {
+  display: block;
+  margin: 23px 0 10px;
+  font-size: 21px;
+  font-weight: 700;
+  color: var(--login-navy);
+}
+.inputBox {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  box-sizing: border-box;
+  height: 70px;
+  padding: 0 18px;
+  background: #ffffff;
+  border: 1px solid var(--login-border);
+  border-radius: 16px;
+  color: #5d6b86;
+}
+/* The blue focus ring shows on the box when the input inside is focused. */
+.inputBox:focus-within {
+  border-color: var(--login-blue);
+  box-shadow: 0 0 0 4px rgba(10, 79, 214, 0.22);
+}
+.input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  font-size: 22px;
+  color: var(--login-navy);
+}
+.input::placeholder {
+  color: #8591a8;
+}
+.eyeButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #5d6b86;
+  cursor: pointer;
+}
+.eyeButton:focus-visible {
+  outline: 3px solid var(--login-blue);
+  outline-offset: 1px;
+}
+.error {
+  margin: 23px 0 0;
+  padding: 13px 18px;
+  border-radius: 13px;
+  background: #fdecec;
+  color: #a31d1d;
+  font-size: 20px;
+}
+.submit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 13px;
+  width: 100%;
+  height: 73px;
+  margin-top: 36px;
+  border: 0;
+  border-radius: 16px;
+  background: linear-gradient(90deg, #1f5fe0, #1fa2f0);
+  box-shadow: 0 8px 18px rgba(31, 95, 224, 0.32);
+  color: #ffffff;
+  font: inherit;
+  font-size: 25px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.submit:focus-visible {
+  outline: 4px solid rgba(10, 79, 214, 0.5);
+  outline-offset: 3px;
+}
+.submit:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+/* ---- footer ---- */
+.footer {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 20px 16px 28px;
+  font-size: 15px;
+  color: var(--login-slate);
+}
+.footer svg {
+  color: var(--login-blue);
+}
+.footerDivider {
+  width: 1px;
+  height: 20px;
+  background: #b9c3d6;
+}
+
+/* ---- responsive ---- */
+@media (max-width: 900px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 36px;
+    padding: 36px 24px 16px;
+  }
+  .hero {
+    padding-left: 0;
+  }
+  .headline {
+    margin-top: 36px;
+    font-size: 49px;
+  }
+  .lead {
+    font-size: 26px;
+  }
+  .cardColumn {
+    justify-content: stretch;
+  }
+  .card {
+    max-width: 728px;
+    margin: 0 auto;
+  }
+}
+@media (max-width: 600px) {
+  .features,
+  .plane {
+    display: none;
+  }
+  .brandName {
+    font-size: 39px;
+  }
+  .headline {
+    font-size: 42px;
+  }
+  .lead {
+    font-size: 23px;
+  }
+  .card {
+    max-width: none;
+    padding: 42px 29px 52px;
+  }
+  .title {
+    font-size: 36px;
+  }
+  .footer {
+    flex-wrap: wrap;
+  }
+}

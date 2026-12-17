@@ -4,7 +4,9 @@ Needed so the send pipeline (M5-A7) has one call, `deliver_message`, that turns 
 draft into a finished email and hands it to the right sender, without knowing which sender it is.
 In M5 `get_sender` always returns the MockSender; Graph is added here in M7 and real sending
 stays blocked until the M8 gate (D-081). Nothing here commits or checks eligibility: the send
-pipeline rechecks everything and owns the transaction.
+pipeline rechecks everything and owns the transaction. T-523: prepare_email also loads the
+company details and the rep's name and hands them to the pure renderer as plain data, so the
+signature (logo, links, tagline) is built at send time and never stored in the draft.
 """
 
 from sqlalchemy import select
@@ -15,13 +17,18 @@ from app.campaigns.attachments import (
     attachments_for_step,
     read_attachment_bytes,
 )
-from app.campaigns.models import EmailDraft
+from app.campaigns.drafting import SIGNATURE_COMPANY_LINE, rep_display_name
+from app.campaigns.models import Campaign, EmailDraft
+from app.content.company_profile import read_company_profile
+from app.content.company_rules import signature_title_line
 from app.content.models import EmailStructureStep
+from app.core.models import User
 from app.leads.models import PersonEmail
 from app.mail.contracts import EmailAttachment, RenderedEmail, Sender, SendResult
 from app.mail.mock import MockSender
 from app.mail.models import OutboxMessage
 from app.mail.rendering import build_email, message_id_for, reply_subject
+from app.mail.signature import SignatureData
 from app.mail.threads import (
     ThreadNotFoundError,
     conversation_id_of,
@@ -54,6 +61,40 @@ def _first_email_subject(db: Session, draft: EmailDraft) -> str:
     if not subject or not subject.strip():
         raise EmailNotReadyError("The first email has no subject")
     return subject
+
+
+def signature_data_for_owner(db: Session, owner: User) -> SignatureData:
+    """The plain values of the company signature for a campaign owner (T-523, T-527).
+
+    The one place that turns the owner and the admin-edited company details into signature data,
+    shared by sending (`_signature_data`) and the recipient preview (mail/draft_preview.py) so
+    the two cannot drift. Reads only: the company details are never seeded or written here.
+    """
+    profile = read_company_profile(db)
+    return SignatureData(
+        rep_name=rep_display_name(owner),
+        title_line=signature_title_line(profile.default_title, SIGNATURE_COMPANY_LINE),
+        website=profile.website,
+        linkedin_url=profile.linkedin_url,
+        location=profile.location,
+        tagline=profile.tagline,
+        logo_url=profile.logo_url,
+    )
+
+
+def _signature_data(db: Session, message: OutreachMessage) -> SignatureData | None:
+    """The company signature for this email (T-523), read at send time.
+
+    The rep is the campaign owner (the same person whose name the draft was signed with) and
+    the company details come from the admin-edited setting, so a changed logo or tagline reaches
+    every email sent afterwards, approved drafts included. Returns None (the body is sent as
+    stored) when the campaign or its owner cannot be found.
+    """
+    campaign = db.get(Campaign, message.campaign_id)
+    owner = db.get(User, campaign.owner_id) if campaign is not None else None
+    if owner is None:
+        return None
+    return signature_data_for_owner(db, owner)
 
 
 def _load_attachments(
@@ -120,6 +161,7 @@ def prepare_email(db: Session, message: OutreachMessage) -> RenderedEmail:
             raise EmailNotReadyError("The thread has no earlier email")
 
     return build_email(
+        signature=_signature_data(db, message),
         attachments=_load_attachments(db, message, draft),
         mailbox_id=mailbox.id,
         mailbox_address=mailbox.address,

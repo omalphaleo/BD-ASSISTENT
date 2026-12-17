@@ -3,11 +3,10 @@
 /**
  * The Activity tab of one campaign: its audit log as a timeline of cards, newest first.
  *
- * Needed because activity belongs to ONE campaign (T-236). It reads the existing campaign activity
- * endpoint (start, pause, resume, edits, approvals; the server already orders it newest first) and
- * words each card from the existing event labels in `activityLabel`. The endpoint returns the actor's
- * email, not a display name, so the email is shown. It does not return sent, bounced or reply
- * events and is not paged by the server, so "Load more" only reveals more of the loaded list.
+ * Needed because activity belongs to ONE campaign (T-236). It reads the campaign timeline endpoint
+ * (T-537: recorded events plus derived email, reply and bounce rows, newest first) and shows each
+ * card with the server's sentence (`title`) and the actor's name. This first version loads one page
+ * and "Load more" only reveals more of it; paging and the group filter are a later step.
  */
 import { useEffect, useState } from "react";
 
@@ -16,35 +15,33 @@ import EmptyState from "@/components/ui/EmptyState";
 import Skeleton from "@/components/ui/Skeleton";
 import {
   getActivityCampaignsCampaignIdActivityGet,
-  type ActivityEntry,
+  type CampaignTimelineEntry,
 } from "@/lib/monitor/api";
-import { activityLabel } from "@/lib/monitor/monitor";
 import { describeCampaignFailure } from "@/lib/campaigns/campaigns";
 import { formatWhen } from "@/lib/outbox/outbox";
 
 const PAGE_SIZE = 20;
 
 /** A small symbol per kind of event; decorative (the sentence says everything). */
-function eventIcon(action: string): string {
-  if (action.endsWith("started") || action.endsWith("resumed")) return "▶";
-  if (action.endsWith("paused")) return "❚❚";
-  if (action.includes("approved")) return "✓";
-  if (action.includes("rejected")) return "✕";
-  if (action.includes("edited")) return "✎";
-  if (action.includes("removed")) return "−";
+function eventIcon(kind: string): string {
+  if (kind.endsWith("started") || kind.endsWith("resumed")) return "▶";
+  if (kind.endsWith("paused")) return "❚❚";
+  if (kind.includes("approved")) return "✓";
+  if (kind.includes("rejected")) return "✕";
+  if (kind.includes("edited")) return "✎";
+  if (kind.includes("removed")) return "−";
   return "•";
 }
 
 /** One event as a sentence: the label, then who did it and the detail when the server sent them. */
-function sentence(entry: ActivityEntry): string {
-  const who = entry.actor_email ? ` by ${entry.actor_email}` : "";
-  const detail = entry.detail ? `: ${entry.detail}` : "";
-  return `${activityLabel(entry.action)}${who}${detail}`;
+function sentence(entry: CampaignTimelineEntry): string {
+  const who = entry.actor_name ? ` by ${entry.actor_name}` : "";
+  return `${entry.title}${who}`;
 }
 
 /** Renders the timeline. */
 export default function CampaignActivityTab({ campaignId }: Readonly<{ campaignId: string }>) {
-  const [items, setItems] = useState<ActivityEntry[] | null>(null);
+  const [items, setItems] = useState<CampaignTimelineEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [shown, setShown] = useState(PAGE_SIZE);
 
@@ -87,11 +84,11 @@ export default function CampaignActivityTab({ campaignId }: Readonly<{ campaignI
     <section className="camp-timeline-wrap" aria-label="Campaign activity">
       <ol className="camp-timeline">
         {items.slice(0, shown).map((entry) => (
-          <li key={`${entry.at}-${entry.action}-${entry.actor_email ?? ""}`} className="camp-timeline-card">
+          <li key={entry.id} className="camp-timeline-card">
             <p className="camp-timeline-text">{sentence(entry)}</p>
             <p className="camp-timeline-when">
               <span className="camp-timeline-icon" aria-hidden="true">
-                {eventIcon(entry.action)}
+                {eventIcon(entry.kind)}
               </span>
               <time dateTime={entry.at}>{formatWhen(entry.at)}</time>
             </p>

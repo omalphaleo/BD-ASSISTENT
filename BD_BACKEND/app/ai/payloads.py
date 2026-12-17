@@ -140,9 +140,10 @@ def _assert_clean(value: Any) -> None:
 def _step_block(structure: StructureSpec, lead: LeadFacts, rep: RepSignature) -> dict[str, Any]:
     """One email's AI sections and word budget.
 
-    The fixed sections are summarized only as a word count: the validators count the whole
-    rendered body (M4-A3), so the AI is asked for the total limit minus the fixed words
-    (approved M4-A4 decision 7). The rep's signature is counted but never sent.
+    The fixed sections are summarized only as a word count: the validators count the rendered
+    body before its signature (M4-A3, T-523), so the AI is asked for the total limit minus the
+    fixed words before the signature (approved M4-A4 decision 7). The rep's signature is never
+    counted and never sent.
     """
     fixed_words = fixed_word_count(structure, lead, rep)
     return {

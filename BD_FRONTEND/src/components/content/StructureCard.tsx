@@ -26,7 +26,7 @@ import {
   updateStructureContentStructuresStepPatch,
   type StructureResponse,
 } from "@/lib/content/api";
-import { KIND_LABELS, sectionLabel } from "@/lib/content/config";
+import { FIXED_TEXT_PLACEHOLDERS, KIND_LABELS, sectionLabel } from "@/lib/content/config";
 import { describeContentFailure } from "@/lib/content/messages";
 import {
   buildStructureUpdate,
@@ -371,6 +371,19 @@ export default function StructureCard({
                         }
                       />
                     </label>
+                  )}
+                  {isAdmin && section.kind === "fixed" && (
+                    <div className="field-hint placeholder-help">
+                      <p>Placeholders you can use in this text:</p>
+                      <ul>
+                        {FIXED_TEXT_PLACEHOLDERS.map((placeholder) => (
+                          <li key={placeholder.token}>
+                            <code>{placeholder.token}</code>: {placeholder.meaning}
+                          </li>
+                        ))}
+                      </ul>
+                      <p>A line whose placeholder has no value is left out of the email.</p>
+                    </div>
                   )}
                   {isAdmin && section.kind === "ai" && (
                     <div className="section-controls">

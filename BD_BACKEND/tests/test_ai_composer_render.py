@@ -45,8 +45,29 @@ def test_fixed_sections_are_filled_with_the_lead_and_rep() -> None:
     assert email.body.startswith("Hi Priya,")
     assert "Sam Rivera" in email.body
     assert "Account Executive" in email.body
-    assert "+1 555 0100" in email.body
+    assert "Account Executive - Alphaleo Technologies" in email.body  # {rep_title_line}
     assert "unsubscribe" in email.body.lower()
+
+
+def test_signature_company_lines_are_filled_from_the_rep_details() -> None:
+    """Website, LinkedIn, location and the quoted tagline come from the rep's company details."""
+    rep = RepSignature(
+        name="Sam Rivera",
+        title="Account Executive",
+        company_line="Alphaleo",
+        phone=None,
+        company_website="https://alphaleo.tech/",
+        company_linkedin="https://www.linkedin.com/company/alphaleo/home/",
+        company_location="Hyderabad, Telangana",
+        company_tagline="Simple CRM",
+    )
+
+    email = compose_email(structure_spec(1), 1, _first_email_sections(), DEFAULT_LEAD, rep)
+
+    assert "Website: https://alphaleo.tech/" in email.body
+    assert "LinkedIn: https://www.linkedin.com/company/alphaleo/home/" in email.body
+    assert "Hyderabad, Telangana" in email.body
+    assert '"Simple CRM"' in email.body
 
 
 def test_signature_line_is_dropped_when_the_rep_has_no_phone() -> None:
@@ -125,9 +146,11 @@ def test_an_empty_optional_section_is_left_out() -> None:
     assert email.body == render_body(1, CLEAN_AI_SECTIONS[1])
 
 
-def test_fixed_word_count_counts_only_the_fixed_parts() -> None:
-    """The fixed word count equals the words of the email composed with no AI text."""
+def test_fixed_word_count_counts_only_the_fixed_parts_before_the_signature() -> None:
+    """The fixed word count is the greeting and call to action: no signature, no footer (T-523)."""
     empty = compose_email(structure_spec(1), 1, {}, DEFAULT_LEAD, DEFAULT_REP)
 
-    assert fixed_word_count(structure_spec(1), DEFAULT_LEAD, DEFAULT_REP) == len(empty.body.split())
-    assert fixed_word_count(structure_spec(1), DEFAULT_LEAD, DEFAULT_REP) > 0
+    count = fixed_word_count(structure_spec(1), DEFAULT_LEAD, DEFAULT_REP)
+
+    assert count == len("Hi Priya,\n\nWould a 15-minute call be useful?".split())
+    assert 0 < count < len(empty.body.split())

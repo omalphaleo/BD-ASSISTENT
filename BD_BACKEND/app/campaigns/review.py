@@ -66,6 +66,7 @@ from app.campaigns.signoff import (
     refresh_campaign_status,
 )
 from app.compliance.contracts import EligibilityReason
+from app.content.company_profile import read_company_profile
 from app.core.clock import now
 from app.core.models import User, UserRole
 from app.core.permissions import PermissionDeniedError, require_owner
@@ -581,7 +582,7 @@ def _mark_requested(
     """Open one lead's approval request with the given scope and write its audit event.
 
     `note` is the rep's optional message to the admin (T-247); it is stored on the sequence but
-    deliberately not put in the audit event.
+    deliberately not put in the audit event (only whether there is one, T-537).
 
     Shared by the per-lead request and the whole-campaign request so both apply exactly the same
     change and write the same audit entry. The caller has already checked ownership, the approval
@@ -598,6 +599,8 @@ def _mark_requested(
         actor_user_id=actor.id,
         object_type="email_sequence",
         object_id=str(ctx.sequence.id),
+        # T-537: the activity timeline shows how the request was made, never the note's text.
+        summary={"scope": scope.value, "has_note": bool(note)},
         ip_address=ip_address,
     )
 
@@ -886,7 +889,8 @@ def send_back_sequence(
         actor_user_id=actor.id,
         object_type="email_sequence",
         object_id=str(ctx.sequence.id),
-        summary={"feedback_length": len(feedback)},
+        # T-537: the reviewer's feedback text is shown on the campaign activity timeline.
+        summary={"feedback_length": len(feedback), "feedback": feedback},
         ip_address=ip_address,
     )
     db.commit()
@@ -1115,7 +1119,7 @@ def _apply_edit(
             step,
             {**previous, **ai_sections},
             build_lead_facts(ctx.person, ctx.company),
-            build_rep_signature(ctx.owner),
+            build_rep_signature(ctx.owner, read_company_profile(db)),
         )
     except ValueError as error:
         raise SectionNotEditableError from error

@@ -1,4 +1,6 @@
-"""Tests for POST /campaigns/{id}/leads, adding leads to a draft campaign, on a real PostgreSQL (T-459).
+"""Tests for POST /campaigns/{id}/leads, adding leads to a draft campaign (T-459).
+
+Runs on a real PostgreSQL.
 
 Needed because the route must apply the same eligibility reasons as campaign creation, attach only
 eligible people, refuse any campaign that is no longer a draft without changing it, keep the
@@ -68,7 +70,9 @@ def _url(campaign: Campaign) -> str:
 def _stored(session: Session, campaign: Campaign) -> set[uuid.UUID]:
     """The person ids stored on the campaign."""
     return set(
-        session.scalars(select(CampaignLead.person_id).where(CampaignLead.campaign_id == campaign.id))
+        session.scalars(
+            select(CampaignLead.person_id).where(CampaignLead.campaign_id == campaign.id)
+        )
     )
 
 
@@ -94,7 +98,7 @@ def test_adds_eligible_leads_to_a_draft_campaign(db_session: Session, app: FastA
 def test_each_skip_reason_is_reported_without_failing_the_others(
     db_session: Session, app: FastAPI
 ) -> None:
-    """Opted out, no email, flagged, cooling-off, already in and unknown ids are skipped with a reason."""
+    """Opted out, no email, flagged, cooling-off, already-in and unknown ids are skipped."""
     rep = make_user(db_session)
     campaign = make_campaign(db_session, owner=rep)
     good = _eligible(db_session)
@@ -135,7 +139,9 @@ def test_only_unknown_ids_are_all_skipped_as_not_found(db_session: Session, app:
     campaign = make_campaign(db_session, owner=rep)
     unknown = uuid.uuid4()
 
-    response = _client(db_session, app, rep).post(_url(campaign), json={"person_ids": [str(unknown)]})
+    response = _client(db_session, app, rep).post(
+        _url(campaign), json={"person_ids": [str(unknown)]}
+    )
 
     assert response.status_code == 200
     assert response.json() == {
@@ -156,7 +162,9 @@ def test_a_campaign_that_is_not_a_draft_is_refused_and_unchanged(
     campaign = make_campaign(db_session, owner=rep, status=status)
     person = _eligible(db_session)
 
-    response = _client(db_session, app, rep).post(_url(campaign), json={"person_ids": [str(person.id)]})
+    response = _client(db_session, app, rep).post(
+        _url(campaign), json={"person_ids": [str(person.id)]}
+    )
 
     assert response.status_code == 409
     assert response.json() == {"detail": "Leads can only be added while the campaign is a draft."}
@@ -194,7 +202,7 @@ def test_bad_bodies_are_refused(db_session: Session, app: FastAPI) -> None:
 
 
 def test_one_audit_entry_holds_ids_and_counts_only(db_session: Session, app: FastAPI) -> None:
-    """One `campaign.leads_added` row: the campaign id as object, added ids and the skipped count."""
+    """One `campaign.leads_added` row: campaign id as object, added ids and the skipped count."""
     rep = make_user(db_session)
     campaign = make_campaign(db_session, owner=rep)
     good = _eligible(db_session)

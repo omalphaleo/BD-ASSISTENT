@@ -16,6 +16,7 @@ import EmailAiChat, {
 import HighlightedText, {
   HighlightedTextarea,
 } from "@/components/review/HighlightedText";
+import RecipientPreviewDialog from "@/components/review/RecipientPreviewDialog";
 import type { EmailDetail, ValidatorCheck } from "@/lib/review/api";
 import {
   checkNumber,
@@ -114,6 +115,8 @@ export default function EmailCard({
 
   const cardRef = useRef<HTMLElement>(null);
   const [activeCheck, setActiveCheck] = useState<string | null>(null);
+  // The "Preview as recipient" dialog is mounted only while open, so each open fetches again.
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   const stepTitle = STEP_TITLES[email.step] ?? `Email ${email.step}`;
   const changes = changedSections(email.ai_sections, edited);
@@ -218,6 +221,12 @@ export default function EmailCard({
                   onSelect={jumpToCheckRow}
                 />
               </pre>
+              {/* T-528: the review page only (the monitor passes no sequence id). */}
+              {sequenceId && (
+                <div className="row-actions">
+                  <Button onClick={() => setPreviewOpen(true)}>Preview as recipient</Button>
+                </div>
+              )}
             </div>
 
             <section
@@ -392,6 +401,13 @@ export default function EmailCard({
             </div>
           )}
         </div>
+      )}
+      {previewOpen && sequenceId && (
+        <RecipientPreviewDialog
+          sequenceId={sequenceId}
+          step={email.step}
+          onClose={() => setPreviewOpen(false)}
+        />
       )}
     </article>
   );

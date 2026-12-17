@@ -6,9 +6,11 @@
  * Needed so every BD user can see which parts of each email the app inserts (greeting, call to
  * action, signature, footer) and which the AI writes, and so an admin can edit the values and
  * restore the built-in defaults. The role only chooses the layout; the server enforces access.
+ * The Company details card (T-526) above the structures holds the email signature's company data.
  */
 import Link from "next/link";
 
+import CompanyDetailsCard from "@/components/content/CompanyDetailsCard";
 import StructureCard from "@/components/content/StructureCard";
 import { useCurrentUser } from "@/lib/auth-context";
 import { listStructuresContentStructuresGet } from "@/lib/content/api";
@@ -30,6 +32,7 @@ export default function StructuresScreen() {
         the <Link href="/content/voice">voice</Link>.
       </p>
       <SettingsTabs active="structures" />
+      <CompanyDetailsCard isAdmin={isAdmin} />
       {loading && <p aria-live="polite">Loading…</p>}
       {error && (
         <p className="notice notice-error" role="alert">

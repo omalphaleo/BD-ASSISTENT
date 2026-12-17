@@ -239,7 +239,7 @@ export default function CampaignWizard() {
 
   if (draft) {
     return (
-      <section>
+      <section className="campaign-wizard">
         <PageHeader
           title="New campaign: review"
           description={
@@ -278,7 +278,7 @@ export default function CampaignWizard() {
   }
 
   return (
-    <section>
+    <section className="campaign-wizard">
       <PageHeader
         title="New campaign"
         description="Step 1 of 2: choose the leads. Opted-out and other ineligible leads are kept out automatically and counted in the next step."
@@ -286,6 +286,7 @@ export default function CampaignWizard() {
       <form className="campaign-form" onSubmit={(e) => void createDraft(e)} aria-label="New campaign">
         <TextField
           label="Campaign name"
+          wrapperClassName="campaign-wizard-field"
           value={name}
           maxLength={MAX_CAMPAIGN_NAME_LENGTH}
           onChange={(e) => setName(e.target.value)}
@@ -317,7 +318,12 @@ export default function CampaignWizard() {
           </p>
         )}
         {ownMailboxes !== null && ownMailboxes.length > 0 && (
-          <Select label="Send from mailbox" value={mailboxId} onChange={(e) => setMailboxId(e.target.value)}>
+          <Select
+            label="Send from mailbox"
+            wrapperClassName="campaign-wizard-field"
+            value={mailboxId}
+            onChange={(e) => setMailboxId(e.target.value)}
+          >
             {ownMailboxes.length > 1 && <option value="">Choose a mailbox</option>}
             {ownMailboxes.map((mailbox) => (
               <option key={mailbox.id} value={mailbox.id}>
@@ -329,6 +335,7 @@ export default function CampaignWizard() {
         {/* A click anywhere in the box opens the calendar, not only the small icon (T-274). */}
         <TextField
           label={`Target date (optional, ${PLANNED_NOTE})`}
+          wrapperClassName="campaign-wizard-field"
           type="date"
           value={targetDate}
           onChange={(e) => setTargetDate(e.target.value)}

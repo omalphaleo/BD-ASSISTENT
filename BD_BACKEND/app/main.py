@@ -32,8 +32,10 @@ from app.leads.quarantine_api import router as quarantine_router
 from app.leads.search_api import router as search_router
 from app.leads.segments_api import router as segments_router
 from app.mail.connections_api import router as mailbox_connections_router
+from app.mail.draft_preview_api import router as draft_preview_router
 from app.mail.mailbox_approval_api import router as mailbox_approvals_router
 from app.mail.outbox_api import router as outbox_router
+from app.mail.timeline_api import router as campaign_timeline_router
 from app.mail.replies_api import router as replies_router
 from app.mail.user_invites_api import router as user_invites_router
 from app.notifications.notifications_api import router as notifications_router
@@ -93,11 +95,13 @@ app.include_router(field_assist_router)
 app.include_router(campaign_slots_router)
 app.include_router(campaigns_router)
 app.include_router(sequences_router)
+app.include_router(draft_preview_router)
 # M5 routers are mounted empty here once (M5-A0) so no later M5 task edits main.py again. The
 # campaign-control router shares the /campaigns prefix with the M4 router (paths never overlap,
 # the permission-matrix test fails on a duplicate); it lives in outreach because campaigns may
 # not import outreach.
 app.include_router(campaign_control_router)
+app.include_router(campaign_timeline_router)
 app.include_router(sending_settings_router)
 app.include_router(outbox_router)
 app.include_router(test_clock_router)

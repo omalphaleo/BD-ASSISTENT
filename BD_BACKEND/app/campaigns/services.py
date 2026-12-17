@@ -16,7 +16,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.audit.services import AuditAction, record
+from app.audit.services import AuditAction, record, record_best_effort
 from app.campaigns.models import (
     ApprovalRequestScope,
     Campaign,
@@ -30,8 +30,8 @@ from app.campaigns.models import (
     ValidationResult,
 )
 from app.campaigns.schemas import (
-    CampaignCreate,
     AddedLead,
+    CampaignCreate,
     CampaignLeadListResponse,
     CampaignLeadResponse,
     CampaignLeadsAddResponse,
@@ -343,7 +343,8 @@ def create_campaign(
     )
 
 
-# Skip reasons of add_leads that are not eligibility reasons (the others are EligibilityReason values).
+# Skip reasons of add_leads that are not eligibility reasons (the others are EligibilityReason
+# values).
 SKIP_ALREADY_IN_CAMPAIGN = "already_in_campaign"
 SKIP_NOT_FOUND = "not_found"
 
@@ -490,6 +491,15 @@ def submit_campaign(
         raise NoEligibleLeadsError
     campaign.status = CampaignStatus.GENERATING
     sequence_ids = _create_sequences(db, campaign.id)
+    # Activity timeline (T-537): "drafting started". Best effort, so it never blocks the submit.
+    record_best_effort(
+        db,
+        action=AuditAction.CAMPAIGN_SUBMITTED,
+        actor_user_id=actor.id,
+        object_type=AUDIT_OBJECT_TYPE,
+        object_id=str(campaign.id),
+        summary={"eligible_count": stored.get(None, 0), "sequences": len(sequence_ids)},
+    )
     db.commit()
     queue(sequence_ids)
     return _to_response(
@@ -519,6 +529,15 @@ def retry_campaign(
     if campaign.status is not CampaignStatus.GENERATING:
         raise CampaignNotGeneratingError
     sequence_ids = _create_sequences(db, campaign.id)
+    # Activity timeline (T-537): "drafting retried". Best effort, so it never blocks the retry.
+    record_best_effort(
+        db,
+        action=AuditAction.CAMPAIGN_DRAFTING_RETRIED,
+        actor_user_id=actor.id,
+        object_type=AUDIT_OBJECT_TYPE,
+        object_id=str(campaign.id),
+        summary={"sequences": len(sequence_ids)},
+    )
     db.commit()
     queue(sequence_ids)
     return _to_response(

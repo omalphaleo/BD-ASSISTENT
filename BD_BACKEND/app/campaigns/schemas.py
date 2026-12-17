@@ -72,7 +72,8 @@ class CampaignCreate(BaseModel):
         return self
 
 
-# Most people one "add leads" request may name (T-459); the whole campaign cap is MAX_CAMPAIGN_LEADS.
+# Most people one "add leads" request may name (T-459); the whole campaign cap is
+# MAX_CAMPAIGN_LEADS.
 MAX_ADD_LEADS_PER_REQUEST = 500
 
 

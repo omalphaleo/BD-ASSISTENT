@@ -11,6 +11,7 @@ from collections.abc import Mapping
 
 from app.ai.contracts import DraftedEmail, LeadFacts, RepSignature, ValidationRequest
 from app.ai.validators import SectionSpec, StructureSpec
+from app.content.company_rules import signature_title_line
 from app.content.defaults import DEFAULT_STRUCTURES, STRUCTURE_DEFAULTS_BY_STEP
 from app.content.models import EmailStructureStep, SectionKind
 
@@ -100,8 +101,14 @@ def render_body(
         "{first_name}": lead.first_name,
         "{rep_name}": rep.name,
         "{rep_title}": rep.title,
+        # Same join as the composer (T-523): "<title> - <company>" or just the company.
+        "{rep_title_line}": signature_title_line(rep.title, rep.company_line),
         "{company_line}": rep.company_line,
         "{rep_phone}": rep.phone,
+        "{company_website}": rep.company_website,
+        "{company_linkedin}": rep.company_linkedin,
+        "{company_location}": rep.company_location,
+        "{company_tagline}": rep.company_tagline,
     }
     default = STRUCTURE_DEFAULTS_BY_STEP[_STEPS[step - 1]]
     blocks: list[str] = []

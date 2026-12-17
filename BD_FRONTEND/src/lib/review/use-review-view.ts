@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Remembers the review list's view (status tab, search text, open panels) for the browser tab.
+ * Remembers the review list's view (status card, search text, sort, open rows) for the browser tab.
  *
  * Needed so going into a draft and coming back with the browser's Back button, or the Review menu,
  * finds the list as it was left: the same filters and the same panels open. Stored in
@@ -15,9 +15,11 @@ export type ReviewView = Readonly<{
   status: string;
   query: string;
   openIds: readonly string[] | null;
+  /** The chosen "Sort by" option (see lib/review/campaign-rows.ts). */
+  sort: string;
 }>;
 
-const EMPTY_VIEW: ReviewView = { status: "all", query: "", openIds: null };
+const EMPTY_VIEW: ReviewView = { status: "all", query: "", openIds: null, sort: "recent" };
 
 /** Reads a saved view; anything missing or malformed gives the empty view. */
 function readView(key: string): ReviewView {
@@ -30,6 +32,7 @@ function readView(key: string): ReviewView {
       status: typeof value.status === "string" ? value.status : "all",
       query: typeof value.query === "string" ? value.query : "",
       openIds: Array.isArray(value.openIds) ? value.openIds.filter((id) => typeof id === "string") : null,
+      sort: typeof value.sort === "string" ? value.sort : "recent",
     };
   } catch {
     // Storage blocked or corrupt: start fresh rather than fail the page.
