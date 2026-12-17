@@ -118,16 +118,24 @@ All checks are enforced server-side in a central permission layer (`core.permiss
 | Quarantine discard | importer only | ✔ | ✔ |
 | Set Qualified / Handed Off on any lead (logged) | ✔ (D-101) | ✔ | ✔ |
 | Create source profiles and save mappings into them (import mapping step) | ✔ (D-114) | ✔ | ✔ |
-| Rename / deactivate source profiles; edit industry / state mappings | ✖ | ✖ | ✔ (D-104, D-114) |
+| View, add and edit industry / state mappings; rename / relabel source profiles (Setup > Mappings) | ✔ (D-117) | ✖ | ✔ (D-117) |
+| Deactivate / reactivate source profiles | ✖ | ✖ | ✔ (D-104, D-114) |
 | Duplicate review (merge / not-a-duplicate) | ✖ | ✔ | ✔ |
 | Remove opt-out (reason required) | ✖ | ✔ | ✔ |
 | Erase person | ✖ | ✖ | ✔ (D-099) |
 | Edit voice / profiles / KB / structures | read-only | read-only | ✔ |
-| Sending limits, mailboxes, users, test clock | ✖ | ✖ | ✔ |
+| Sending limits (global limits, default time zone): view | read-only (D-117) | ✖ | ✔ |
+| Sending limits: change | ✖ | ✖ | ✔ |
+| Mailboxes: connect own Outlook mailbox, view own mailboxes and approval status (Pending approval, Approved, Rejected) | ✔ (M7, D-117) | ✖ | ✔ (auto-approved) |
+| Mailboxes: view all, add / edit, approve / reject / revoke | ✖ | ✖ | ✔ |
+| Users (Users tab; screen work paused, D-117) | ✖ | ✖ | ✔ |
+| Test clock, test recipients (Dev testing) | ✖ | ✖ | ✔ |
 | Activate real sending | ✖ | ✖ | ✔ (compliance gate) |
 | Private / shared segments | create own, may share with team (D-098) | same | all |
 | CSV export (search results, campaign results) | ✔ (audited, within own visibility, D-087) | ✔ | ✔ |
 | Download import quarantine / change-summary files | importer only (audited, D-111) | ✔ | ✔ |
+
+**Setup area (T-547, D-117).** The Sending limits, Mailboxes and Mappings tabs sit under one menu link, "Setup" (path `/admin`), visible to reps and admins; the Users tab inside it is shown to admins only. Capabilities (`core.permissions`): `VIEW_SENDING_LIMITS` (rep, admin; guards `GET /sending/limits` and `GET /sending/default-timezone`), `MANAGE_SENDING_LIMITS` (admin; every write and the test-recipient routes), `MANAGE_REFERENCE_MAPPINGS` (rep, admin; `/reference-mappings` read, add, edit, and `PATCH /source-profiles/{id}` for name and layout), `MANAGE_SOURCE_PROFILES` (admin; changing a profile's `is_active`), `CONNECT_OWN_MAILBOX` (rep, admin; own mailboxes and the Microsoft sign-in), `MANAGE_MAILBOXES` (admin; all mailboxes, approve, reject, revoke), `MANAGE_USERS` (admin). Hiding a tab or a Save button is cosmetic; each route and service re-checks the capability. The Users screen (`/users`) is not being extended for now.
 
 All rows are `[AGREED]` from the brief or Q-A. Auto-send is deferred (D-019, D-091). A manager-granted per-rep auto-send permission is a later phase.
 
@@ -786,9 +794,10 @@ General rules for every milestone: ruff, tsc and ESLint clean, pytest and fronte
 
 ### M7: Microsoft Graph integration
 - **Tasks (T-470 additions first):** delegated Microsoft OAuth 2.0 (Authorization Code + PKCE) connect flow with encrypted refresh-token storage and token refresh, for Reps and Admins, started from the Mailbox settings screen; the **Mailbox Approval Gate** (connection status `pending_approval`, `approved`, `rejected`, `revoked`; Reps start pending, Admins are auto-approved; the Approve, Reject and Revoke actions and the pending list in `/admin/mailboxes`; campaign selection and the send path refuse an unapproved mailbox; audit events); disconnect that deletes the stored token. Then: Graph auth, `GraphSender`, in-thread replies, delta polling with per-mailbox cursors, approval-gate handling (replaces the security-group restriction), error mapping to retry policy, crash-window mitigation (section 11.3), config via env, sandbox testing with test mailboxes only. **Invite email (A7 hand-over, approved T-454):** the same switch that makes `get_sender` return `GraphSender` also makes the A7 `InviteSender` (planned, `mail`) send staff invite emails live through Microsoft Graph from the creating admin's mailbox, instead of only recording them in `system_emails`; the `system_emails` row stays as the record. Staff invite mail is not prospect outreach, so it is not held back by the test-recipient list (D-081, rule to be confirmed in A7 Step 3).
+- **Setup area for reps (T-547, D-117):** the Mailboxes tab shows a rep their own mailboxes with the approval status and the Connect Outlook action (the Microsoft sign-in above), and an admin additionally the all-mailboxes table and the approve / reject / revoke card; Sending limits is read-only for a rep (Save controls hidden, `PUT` admin-only on the server); Mappings is open to rep and admin for view, add and edit, with deactivating a source profile admin-only; the Users tab stays admin-only and its UI work is paused until M7's main flows are done.
 - **Depends on:** M5, M6; the A7 user onboarding prerequisite (`milestone/M7-prerequisite-user-onboarding.md`: `InviteSender`, `system_emails`); Microsoft tenant setup `[external]`.
 - **Output:** the same flows run against real test mailboxes (or recorded Graph fixtures if no tenant yet). The MVP is complete when Microsoft 365 sending and reply checking work end to end with test recipients (D-103); real sending to prospects follows once the go-live items are settled.
-- **Acceptance:** all MockSender-path tests pass against the `Sender` interface contract; delta fetches only new mail; a Rep-connected mailbox is `pending_approval` and cannot be selected for a campaign or send until an Admin approves it, and a rejected or revoked mailbox cannot send; an Admin-connected mailbox is approved automatically; the refresh token is stored encrypted only, never logged or returned; a user created by an admin receives the invite email through Graph from the admin's connected mailbox (or the system sender address when none is connected), and the temporary password is never stored or logged.
+- **Acceptance:** all MockSender-path tests pass against the `Sender` interface contract; delta fetches only new mail; a Rep-connected mailbox is `pending_approval` and cannot be selected for a campaign or send until an Admin approves it, and a rejected or revoked mailbox cannot send; an Admin-connected mailbox is approved automatically; a rep opens Setup and reads the sending limits but cannot save them (403 on `PUT`), views and connects only their own mailboxes and cannot approve or reject, and can view, add and edit mappings; only an admin sees the Users tab (T-547); the refresh token is stored encrypted only, never logged or returned; a user created by an admin receives the invite email through Graph from the admin's connected mailbox (or the system sender address when none is connected), and the temporary password is never stored or logged.
 - **Tests:** recorded-response contract tests; failure injection (401, 429, 5xx); cursor-reset test.
 - **Demo:** send from a test mailbox, reply from a test account, see classification.
 

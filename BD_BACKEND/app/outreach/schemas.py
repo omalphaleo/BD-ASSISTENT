@@ -11,6 +11,8 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, StringConstraints
 
+from app.outreach.models import MailboxConnectionStatus
+
 # Named limits (CLAUDE.md rule 8); display_name matches the mailboxes.display_name column.
 MAX_DISPLAY_NAME_LENGTH = 255
 MAX_ADDRESS_LENGTH = 320
@@ -121,6 +123,8 @@ class MailboxResponse(BaseModel):
     display_name: str | None
     owner_id: uuid.UUID | None
     is_active: bool
+    # Mailbox Approval Gate state (M7-B1); informational in mock mode.
+    connection_status: MailboxConnectionStatus
     created_at: datetime
     updated_at: datetime
 
@@ -139,10 +143,12 @@ class OwnMailboxResponse(BaseModel):
     id: uuid.UUID
     address: str
     display_name: str | None
+    # Lets the wizard explain why a mailbox cannot be picked yet (M7-B1).
+    connection_status: MailboxConnectionStatus
 
 
 class OwnMailboxListResponse(BaseModel):
-    """The rep's active mailboxes, oldest first."""
+    """The rep's active mailboxes, oldest first (approved only unless the caller opts in)."""
 
     items: list[OwnMailboxResponse]
 

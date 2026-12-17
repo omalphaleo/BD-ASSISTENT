@@ -267,16 +267,18 @@ export async function addRepMailbox(
   mailboxAddress: string,
 ): Promise<void> {
   await adminPage.goto("/admin/mailboxes");
-  const mailboxes = adminPage.getByRole("region", { name: "Mailboxes" });
+  const mailboxes = adminPage.getByRole("region", { name: "All Mailboxes", exact: true });
   await expect(mailboxes).toBeVisible();
   const otherActive = mailboxes
     .getByRole("row")
     .filter({ hasText: repEmail })
-    .filter({ hasText: /Active/ });
+    .filter({ hasNotText: /Inactive/ });
   expect(
     await otherActive.count(),
     "the rep already has an active mailbox: deactivate it first (a campaign needs exactly one)",
   ).toBe(0);
+  // The manual form is collapsed under a summary (T-548).
+  await mailboxes.getByText("Add a mailbox manually").click();
   const addForm = adminPage.getByRole("form", { name: "Add a mailbox" });
   await addForm.getByLabel("Address").fill(mailboxAddress);
   await addForm.getByLabel("Owner").selectOption({ label: repEmail });

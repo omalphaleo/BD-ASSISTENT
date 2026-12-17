@@ -23,6 +23,7 @@ from app.campaigns.models import Campaign, CampaignStatus
 from app.campaigns.services import CampaignNotFoundError
 from app.core.models import User
 from app.core.permissions import Permission, PermissionDeniedError, has_permission, is_owner
+from app.outreach.mailbox_gate import is_sendable, require_sendable
 from app.outreach.models import Mailbox
 from app.outreach.settings import EMAIL_FORMAT, MAX_EMAIL_LENGTH
 
@@ -213,8 +214,15 @@ def update_mailbox(
     return mailbox
 
 
-def list_own_mailboxes(db: Session, actor: User) -> list[Mailbox]:
+def list_own_mailboxes(
+    db: Session, actor: User, *, include_unapproved: bool = False
+) -> list[Mailbox]:
     """The rep's own active mailboxes, oldest first: the choices offered when creating a campaign.
+
+    By default only mailboxes the Mailbox Approval Gate allows are returned, so callers can treat
+    every item as selectable. `include_unapproved` also returns pending, rejected, revoked and
+    unconnected ones (with their `connection_status`) so the wizard can explain why one is not
+    offered (M7-B1). The gate is off in mock mode, so nothing is filtered there.
 
     Raises:
         PermissionDeniedError: the actor may not create campaigns (only a rep may).
@@ -226,7 +234,10 @@ def list_own_mailboxes(db: Session, actor: User) -> list[Mailbox]:
         .where(Mailbox.owner_id == actor.id, Mailbox.is_active.is_(True))
         .order_by(Mailbox.created_at, Mailbox.id)
     )
-    return list(db.scalars(statement))
+    owned = list(db.scalars(statement))
+    if include_unapproved:
+        return owned
+    return [mailbox for mailbox in owned if is_sendable(mailbox)]
 
 
 def assign_campaign_mailbox(
@@ -248,6 +259,7 @@ def assign_campaign_mailbox(
         CampaignNotFoundError: no such campaign, or it is another rep's.
         CampaignMailboxLockedError: the campaign is running, paused or finished.
         MailboxNotUsableError: the mailbox is missing, inactive or not the rep's own.
+        MailboxNotApprovedError: the gate is on and the rep's own mailbox is not approved.
     """
     if not has_permission(actor, Permission.CREATE_CAMPAIGN):
         raise PermissionDeniedError
@@ -259,6 +271,8 @@ def assign_campaign_mailbox(
     mailbox = db.get(Mailbox, mailbox_id)
     if mailbox is None or not mailbox.is_active or mailbox.owner_id != actor.id:
         raise MailboxNotUsableError
+    # After the ownership check, so another user's mailbox never reveals its status (M7-B1).
+    require_sendable(mailbox)
     if campaign.mailbox_id == mailbox.id:
         return campaign
     campaign.mailbox_id = mailbox.id

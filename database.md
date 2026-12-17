@@ -1453,7 +1453,7 @@ When any of these are added, add their sections here in the same task.
 
 **Model Overview:** The encrypted Microsoft refresh token of one connected mailbox.
 
-**File Location:** `BD_BACKEND/app/mail/models.py` (class `MailboxToken`, table `mailbox_tokens`; migration 0041, M7-A0). Read and written only by `mail/token_store.py` (planned, M7-A1).
+**File Location:** `BD_BACKEND/app/mail/models.py` (class `MailboxToken`, table `mailbox_tokens`; migration 0041, M7-A0). Read and written only by `mail/token_store.py` (built, M7-A1). `key_version` is the `MAIL_TOKEN_ENCRYPTION_KEY_VERSION` in force when the row was written; the previous key is that number minus 1, and `reencrypt_all` moves old rows to the current version.
 
 **Purpose:** Lets the worker get short-lived Microsoft access tokens without the user signing in again. The token is stored only encrypted, with a key from the environment (`MAIL_TOKEN_ENCRYPTION_KEY`, never in the database or Git), is never logged or returned by the API, and the row is deleted when the mailbox is disconnected or revoked. Access tokens are never stored. Example: Jane's connected mailbox has one row holding her encrypted refresh token.
 

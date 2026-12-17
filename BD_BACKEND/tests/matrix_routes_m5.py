@@ -7,13 +7,13 @@ the same route. Each entry maps (HTTP method, path) to "public" or a capability 
 """
 
 M5_EXPECTED_ROUTES: dict[tuple[str, str], str] = {
-    # M5-A1: sending settings. Reads and writes are admin only (decision 9 of the A1 plan).
-    ("GET", "/sending/limits"): "manage_sending_limits",
+    # M5-A1: sending settings. Writes are admin only; the limits read is rep and admin (T-547).
+    ("GET", "/sending/limits"): "view_sending_limits",
     ("PUT", "/sending/limits"): "manage_sending_limits",
     ("GET", "/sending/test-recipients"): "manage_sending_limits",
     ("PUT", "/sending/test-recipients"): "manage_sending_limits",
-    # M5-A3: global default time zone. Admin only, reads included.
-    ("GET", "/sending/default-timezone"): "manage_sending_limits",
+    # M5-A3: global default time zone. Writes admin only; the read is rep and admin (T-547).
+    ("GET", "/sending/default-timezone"): "view_sending_limits",
     ("PUT", "/sending/default-timezone"): "manage_sending_limits",
     ("GET", "/sending/mailboxes"): "manage_mailboxes",
     ("POST", "/sending/mailboxes"): "manage_mailboxes",
@@ -23,7 +23,7 @@ M5_EXPECTED_ROUTES: dict[tuple[str, str], str] = {
     ("PUT", "/campaigns/{campaign_id}/mailbox"): "create_campaign",
     # Start slots: the rep picks a 15-minute start time on Start or Resume.
     ("GET", "/campaigns/available-slots"): "create_campaign",
-    # M5-A2: persistent test clock. Admin only, reads included.
+    # M5-A2: persistent test clock. Writes admin only; the read is rep and admin (T-547).
     ("GET", "/test-clock"): "manage_test_clock",
     ("PUT", "/test-clock"): "manage_test_clock",
     ("POST", "/test-clock/advance"): "manage_test_clock",

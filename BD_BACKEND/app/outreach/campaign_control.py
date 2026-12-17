@@ -64,6 +64,7 @@ from app.outreach.calendar import (
     resolve_zone,
 )
 from app.outreach.campaign_settings import assert_launchable, get_effective_campaign_settings
+from app.outreach.mailbox_gate import require_sendable
 from app.outreach.models import OutreachMessage, OutreachMessageStatus
 from app.outreach.planning import (
     PREVIOUS_STEP,
@@ -332,6 +333,7 @@ def start_campaign(
         CampaignStateError: the campaign is not approved.
         DraftsNotApprovedError: no lead is approved by the admin (T-218, T-224).
         NoMailboxError / AmbiguousMailboxError: no single usable mailbox (decision 5).
+        MailboxNotApprovedError: the resolved mailbox is not approved for sending (M7-B1).
         SettingOverrideBlockedError: custom sending settings are pending approval or rejected.
         ApprovalsIncompleteError: an active lead is not Approved or a pause approval is open.
         NoPlannableLeadsError: every lead was skipped; nothing is changed.
@@ -348,6 +350,9 @@ def start_campaign(
     if count_unapproved_leads(db, campaign.id) or has_open_pause_approval(db, campaign.id):
         raise ApprovalsIncompleteError
     mailbox = resolve_campaign_mailbox(db, campaign)
+    # Also covers a campaign with no stored mailbox (its single owned mailbox is picked above)
+    # and one revoked after assignment. Raised before anything is planned or written (M7-B1).
+    require_sendable(mailbox)
     if scheduled_start_at is not None:
         # Checked on the server against the same list the screen showed, so a past, off-grid or
         # too-late time can never be submitted. plan_messages reads the stored slot.

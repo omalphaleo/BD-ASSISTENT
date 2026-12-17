@@ -86,6 +86,7 @@ from app.outreach.campaign_settings import (
     SettingOverrideStateError,
     SettingOverrideView,
 )
+from app.outreach.mailbox_gate import MailboxNotApprovedError
 from app.outreach.models import Mailbox
 from app.outreach.monitor import QueueFilter
 from app.outreach.monitor_schemas import (
@@ -342,6 +343,13 @@ def _map_errors(handler: Callable[..., Any]) -> Callable[..., Any]:
                 CONFLICT,
                 "mailbox_locked",
                 "The mailbox cannot change once the campaign has started",
+            )
+        except MailboxNotApprovedError:
+            # Fixed message: no address, status or token (M7-B1, T-527).
+            return _problem(
+                CONFLICT,
+                "mailbox_not_approved",
+                "This mailbox is not approved for sending yet. An admin must approve it",
             )
         except NoMailboxError:
             return _problem(

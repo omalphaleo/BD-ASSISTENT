@@ -96,7 +96,7 @@ describe("LoginForm 401 messages", () => {
     render(<LoginForm />);
     await user.type(screen.getByLabelText("Email"), "someone@example.test");
     await user.type(screen.getByLabelText("Password"), TEMP);
-    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    await user.click(screen.getByRole("button", { name: /sign in/i }));
   }
 
   it("expired temporary password: shows the server's sentence", async () => {

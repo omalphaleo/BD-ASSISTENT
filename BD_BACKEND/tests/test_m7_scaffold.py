@@ -93,12 +93,16 @@ def test_delete_mailbox_token_removes_it_and_is_repeatable(db_session: Session) 
     assert delete_mailbox_token(db_session, mailbox.id) is False
 
 
-def test_the_two_m7_routers_are_mounted_but_expose_no_routes() -> None:
-    """Both routers are included in main.py and, until A7 and B3, add no path to the app."""
-    assert connections_router.routes == []
-    assert approvals_router.routes == []
-    paths = {getattr(route, "path", "") for route in real_app.routes}
-    assert not any(p.startswith(("/mailbox-connections", "/mailbox-approvals")) for p in paths)
+def test_the_two_m7_routers_are_mounted_and_both_have_routes() -> None:
+    """Both routers are mounted in main.py and filled in (B3 filled the approvals one, A7 the
+    connections one; their routes are checked in tests/test_mailbox_approval.py and
+    tests/test_mail_connections_api.py)."""
+    assert connections_router.routes != []
+    assert approvals_router.routes != []
+    # The OpenAPI paths are used because this Starlette keeps mounted routes without a `path`.
+    paths = set(real_app.openapi()["paths"])
+    assert any(p.startswith("/mailbox-connections") for p in paths)
+    assert any(p.startswith("/mailbox-approvals") for p in paths)
 
 
 def test_worker_lists_the_mailbox_alert_task_module() -> None:

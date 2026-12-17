@@ -25,25 +25,27 @@ test.describe("login journey", () => {
     await expect(page).toHaveURL(/\/login$/);
   });
 
-  test("rep: lands on /leads and sees no Admin or Users link", async ({ page }) => {
+  test("rep: lands on /leads, sees Setup in the Settings menu and no Users link", async ({ page }) => {
     await submitLoginForm(page, readCredentials("rep"));
 
     await expect(page).toHaveURL(/\/leads$/);
     const nav = page.getByRole("navigation", { name: "Main" });
     await expect(nav.getByRole("link", { name: "Leads" })).toBeVisible();
-    await expect(nav.getByRole("link", { name: "Admin" })).toHaveCount(0);
+    // T-547: Setup is open to reps, inside the Settings menu (closed until opened).
+    await nav.getByRole("button", { name: "Settings menu" }).click();
+    await expect(nav.getByRole("link", { name: "Setup" })).toBeVisible();
     await expect(nav.getByRole("link", { name: "Users" })).toHaveCount(0);
   });
 
-  test("admin: sees the Admin and Users links", async ({ page }) => {
+  test("admin: sees the Setup and Users links", async ({ page }) => {
     await submitLoginForm(page, readCredentials("admin"));
 
     await expect(page).toHaveURL(/\/leads$/);
     const nav = page.getByRole("navigation", { name: "Main" });
-    // Phase 4: Admin sits in the Admin menu. (The Users link check below was already stale since
+    // Phase 4: Setup (was Admin) sits in the Settings menu. (The Users link check below was already stale since
     // T-213 moved Users into an Admin tab; it is left as it was.)
-    await nav.getByRole("button", { name: "Admin menu" }).click();
-    await expect(nav.getByRole("link", { name: "Admin" })).toBeVisible();
+    await nav.getByRole("button", { name: "Settings menu" }).click();
+    await expect(nav.getByRole("link", { name: "Setup" })).toBeVisible();
     await expect(nav.getByRole("link", { name: "Users" })).toBeVisible();
   });
 

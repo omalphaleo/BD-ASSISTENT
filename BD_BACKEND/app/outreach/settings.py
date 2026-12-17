@@ -252,12 +252,12 @@ def _limits_state(db: Session, rows: Mapping[str, Setting] | None = None) -> Lim
 
 
 def get_limits(db: Session, actor: User) -> LimitsState:
-    """Return the limits and their versions for the admin screen.
+    """Return the limits and their versions (rep: read-only view, admin: edit screen; T-547).
 
     Raises:
-        PermissionDeniedError: the actor may not manage sending limits.
+        PermissionDeniedError: the actor may not view sending limits.
     """
-    _require(actor, Permission.MANAGE_SENDING_LIMITS)
+    _require(actor, Permission.VIEW_SENDING_LIMITS)
     return _limits_state(db)
 
 
@@ -487,12 +487,12 @@ def read_default_timezone(db: Session) -> str:
 
 
 def get_default_timezone(db: Session, actor: User) -> DefaultTimezoneState:
-    """Return the default zone and its version (admin only).
+    """Return the default zone and its version (rep: read-only view, admin: edit; T-547).
 
     Raises:
-        PermissionDeniedError: the actor may not manage sending limits.
+        PermissionDeniedError: the actor may not view sending limits.
     """
-    _require(actor, Permission.MANAGE_SENDING_LIMITS)
+    _require(actor, Permission.VIEW_SENDING_LIMITS)
     return _timezone_state(_rows_by_key(db, [DEFAULT_TIMEZONE_KEY]).get(DEFAULT_TIMEZONE_KEY))
 
 

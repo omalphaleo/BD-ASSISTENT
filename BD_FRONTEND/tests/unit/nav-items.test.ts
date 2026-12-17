@@ -22,6 +22,12 @@ const COMMON_LABELS = [
   "Outbox",
   "Replies",
   ...CONTENT_LABELS,
+  // T-547: reps also see the Setup area (Sending limits read-only, Mailboxes, Mappings), not Users.
+  "Setup",
+  "Mappings",
+  "Sending limits",
+  "Mailboxes",
+  "My mailboxes",
   "My profile",
 ];
 // Managers also review duplicates (REVIEW_DUPLICATES: manager and admin).
@@ -54,13 +60,14 @@ const ADMIN_LABELS = [
   "Outbox",
   "Replies",
   ...CONTENT_LABELS,
-  "Admin",
+  "Setup",
   "Dev testing",
   "Mappings",
   "Sending limits",
   "Reply settings",
   "Mailboxes",
   "Users",
+  "My mailboxes",
   "My profile",
 ];
 
@@ -70,11 +77,11 @@ function labelsFor(role: UserRole): string[] {
 }
 
 describe("NAV_ITEMS", () => {
-  it("rep: sees the common links and no Admin or Users link", () => {
+  it("rep: sees the common links and the Setup tabs but no Users, Reply settings or Dev testing link", () => {
     expect(labelsFor("rep")).toEqual(COMMON_LABELS);
   });
 
-  it("manager: sees the common links plus Duplicates and Unassigned, and no Admin or Users link", () => {
+  it("manager: sees the common links plus Duplicates and Unassigned, and no Setup or Users link", () => {
     expect(labelsFor("manager")).toEqual(MANAGER_LABELS);
   });
 

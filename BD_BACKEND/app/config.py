@@ -154,18 +154,31 @@ class Settings(BaseSettings):
     ms_tenant_id: str | None = None
     ms_redirect_uri: str | None = None
 
+    # Test-only address overrides (M7-B9, decision 1). Env: MS_AUTHORITY_URL and MS_GRAPH_BASE_URL.
+    # Unset (the default) means the real Microsoft addresses. They exist so the browser journey can
+    # point the backend at a local fake Microsoft; the app refuses to start with either set when
+    # APP_ENV=production, so they can never redirect real tokens.
+    ms_authority_url: str | None = None
+    ms_graph_base_url: str | None = None
+
     # Key that encrypts the stored Microsoft refresh tokens (env: MAIL_TOKEN_ENCRYPTION_KEY), a
     # Fernet key (32 url-safe base64 bytes). MAIL_TOKEN_ENCRYPTION_KEY_PREVIOUS is optional and
     # only set during a key rotation so tokens written under the old key can still be read
     # (T-471 decision 7). Never stored in the database or Git, never logged.
     mail_token_encryption_key: SecretStr | None = None
     mail_token_encryption_key_previous: SecretStr | None = None
+    # Version number of the current key (env: MAIL_TOKEN_ENCRYPTION_KEY_VERSION, M7-A1). Each stored
+    # token records the version that wrote it; the previous key is version minus 1. To rotate: set
+    # PREVIOUS to the old key, raise this by 1, re-encrypt, then remove PREVIOUS.
+    mail_token_encryption_key_version: int = Field(default=1, ge=1)
 
     @field_validator(
         "ms_client_id",
         "ms_client_secret",
         "ms_tenant_id",
         "ms_redirect_uri",
+        "ms_authority_url",
+        "ms_graph_base_url",
         "mail_token_encryption_key",
         "mail_token_encryption_key_previous",
         mode="before",
@@ -179,10 +192,32 @@ class Settings(BaseSettings):
             return value.strip()
         return value
 
+    @field_validator("mail_token_encryption_key_version", mode="before")
+    @classmethod
+    def _blank_key_version_is_default(cls, value: object) -> object:
+        """A blank .env entry means "not set", so the version falls back to 1 instead of failing."""
+        if isinstance(value, str) and not value.strip():
+            return 1
+        return value
+
     # hide_input_in_errors: a failed startup check would otherwise print every raw input value in
     # the error text, including the Microsoft client secret, the encryption keys and the database
     # password. The messages still name the failing variable.
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
+
+    @model_validator(mode="after")
+    def _refuse_microsoft_overrides_in_production(self) -> "Settings":
+        """Refuse the test-only Microsoft address overrides when APP_ENV=production.
+
+        Raises:
+            ValueError: If MS_AUTHORITY_URL or MS_GRAPH_BASE_URL is set in production.
+        """
+        if self.app_env == PRODUCTION_ENV and (self.ms_authority_url or self.ms_graph_base_url):
+            raise ValueError(
+                "MS_AUTHORITY_URL and MS_GRAPH_BASE_URL are test-only and not allowed "
+                "when APP_ENV=production"
+            )
+        return self
 
     @model_validator(mode="after")
     def _validate_graph_settings(self) -> "Settings":
@@ -208,6 +243,13 @@ class Settings(BaseSettings):
         # Microsoft allows plain http only for localhost; production must use https.
         if self.app_env == PRODUCTION_ENV and parts.scheme != "https":
             raise ValueError("MS_REDIRECT_URI must use https when APP_ENV=production")
+        if self.mail_token_encryption_key_previous is not None and (
+            self.mail_token_encryption_key_version < 2
+        ):
+            # The previous key is version minus 1, so version 1 can have no previous key.
+            raise ValueError(
+                "MAIL_TOKEN_ENCRYPTION_KEY_PREVIOUS requires MAIL_TOKEN_ENCRYPTION_KEY_VERSION >= 2"
+            )
         for name in ("mail_token_encryption_key", "mail_token_encryption_key_previous"):
             key = getattr(self, name)
             if key is None:

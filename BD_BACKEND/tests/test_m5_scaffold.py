@@ -108,6 +108,7 @@ def test_defer_reasons_and_outcomes_have_the_agreed_values() -> None:
         "contact_limit",
         "min_gap",
         "outside_window",
+        "mailbox_not_approved",  # added by M7-B2 (mailbox approval gate)
     }
     assert {o.value for o in outreach_contracts.SendOutcome} == {
         "sent",

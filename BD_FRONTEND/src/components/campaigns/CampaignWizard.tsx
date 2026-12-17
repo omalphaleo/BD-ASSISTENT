@@ -13,8 +13,11 @@
  * handoff) instead of the segment list. The request names exactly one lead source: the ticked
  * ids when rows were ticked, the filters for "select all matching", or the saved segment.
  * A rep may hold several connected mailboxes: step 1 lists their own and, once the draft exists,
- * assigns the chosen one to it (required when there are two or more).
+ * assigns the chosen one to it (required when there are two or more). Only mailboxes the server
+ * offers (approved ones, M7-B1) are listed; when none is, a hint explains why and links to My
+ * mailboxes (M7-B7). The server still enforces approval; the hint is only an explanation.
  */
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 
@@ -40,6 +43,7 @@ import {
   targetDateError,
 } from "@/lib/campaigns/campaigns";
 import { clearHandoff, readHandoff, type CampaignHandoff } from "@/lib/campaigns/handoff";
+import { mailboxHint, type MailboxHint } from "@/lib/campaigns/mailbox-hint";
 import {
   describeOverrideFailure,
   toCustomSettings,
@@ -91,15 +95,33 @@ export default function CampaignWizard() {
   // The rep's own connected mailboxes (one rep may hold several) and the one chosen to send.
   const [ownMailboxes, setOwnMailboxes] = useState<OwnMailboxResponse[] | null>(null);
   const [mailboxId, setMailboxId] = useState("");
+  // Why no mailbox is selectable (pending, rejected, revoked or none connected); used only
+  // while the server offers no mailbox.
+  const [noMailboxHint, setNoMailboxHint] = useState<MailboxHint>(() => mailboxHint([]));
   useEffect(() => {
     let cancelled = false;
+    /** Fetches the rep's other mailboxes only to word the hint; a failure gives the generic one. */
+    async function explainEmptyList(): Promise<MailboxHint> {
+      try {
+        const all = await listOwnMailboxesSendingOwnMailboxesGet({ query: { include_unapproved: true } });
+        return mailboxHint(all.data?.items ?? []);
+      } catch {
+        return mailboxHint([]);
+      }
+    }
     listOwnMailboxesSendingOwnMailboxesGet()
-      .then((result) => {
+      .then(async (result) => {
         if (cancelled) return;
         const items = result.data?.items ?? [];
-        setOwnMailboxes(items);
         // A single mailbox is the obvious sender; with several the rep must choose explicitly.
         if (items.length === 1) setMailboxId(items[0].id);
+        // Nothing selectable: ask why before showing the list, so the note never flashes generic.
+        if (items.length === 0) {
+          const hint = await explainEmptyList();
+          if (cancelled) return;
+          setNoMailboxHint(hint);
+        }
+        setOwnMailboxes(items);
       })
       .catch(() => {
         if (!cancelled) setOwnMailboxes([]);
@@ -313,8 +335,9 @@ export default function CampaignWizard() {
         )}
         {ownMailboxes !== null && ownMailboxes.length === 0 && (
           <p className="notice notice-info" role="status">
-            You have no connected mailbox yet. You can still save a draft, but ask an admin to
-            connect one before the campaign can send.
+            {noMailboxHint.message} You can still save a draft, but the campaign cannot send until
+            a mailbox is approved.{" "}
+            <Link href={noMailboxHint.href}>{noMailboxHint.linkText}</Link>
           </p>
         )}
         {ownMailboxes !== null && ownMailboxes.length > 0 && (

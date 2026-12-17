@@ -43,14 +43,18 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { label: "Knowledge base", path: "/content/knowledge", roles: ALL_ROLES },
   { label: "Voice and profiles", path: "/content/voice", roles: ALL_ROLES },
   { label: "Structures", path: "/content/structures", roles: ALL_ROLES },
-  { label: "Admin", path: "/admin", roles: ["admin"] },
+  // T-547: the sending/mailbox/mapping area is open to reps (Sending limits read-only, Mailboxes own,
+  // Mappings full); Users inside it stays admin-only. Labelled "Setup" because "Settings" is the writing pages.
+  { label: "Setup", path: "/admin", roles: ["rep", "admin"] },
   // T-261: Test recipients and Test clock moved out of Admin into their own menu link.
   { label: "Dev testing", path: "/dev-testing", roles: ["admin"] },
-  { label: "Mappings", path: "/admin/mappings", roles: ["admin"] },
-  // M5 admin entries (M5-A0): mirror MANAGE_SENDING_LIMITS and MANAGE_MAILBOXES (admin only); the server still enforces them.
-  { label: "Sending limits", path: "/admin/limits", roles: ["admin"] },
+  { label: "Mappings", path: "/admin/mappings", roles: ["rep", "admin"] },
+  // M5 entries (M5-A0, T-547): Sending limits mirrors VIEW_SENDING_LIMITS (rep and admin; only an admin saves), Mailboxes mirrors CONNECT_OWN_MAILBOX; the server still enforces them.
+  { label: "Sending limits", path: "/admin/limits", roles: ["rep", "admin"] },
   { label: "Reply settings", path: "/admin/replies", roles: ["admin"] },
-  { label: "Mailboxes", path: "/admin/mailboxes", roles: ["admin"] },
+  { label: "Mailboxes", path: "/admin/mailboxes", roles: ["rep", "admin"] },
   { label: "Users", path: "/users", roles: ["admin"] },
+  // M7-B5: the own-Mailboxes screen; mirrors CONNECT_OWN_MAILBOX (rep and admin, D-114 M7-D14). The server still enforces it.
+  { label: "My mailboxes", path: "/mailboxes", roles: ["rep", "admin"] },
   { label: "My profile", path: "/profile", roles: ALL_ROLES },
 ];

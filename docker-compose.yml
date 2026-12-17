@@ -28,6 +28,7 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       APP_ENV: development
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:3000} # exact browser origin allowed by CORS; set in the root .env to open the app via a LAN IP
       SESSION_COOKIE_SECURE: "false" # local compose runs over plain HTTP, so Secure cookies would never be sent
       # Optional Groq key: compose substitutes it from the root .env; empty means
       # "AI unavailable" (development then drafts with the keyless sample engine).
@@ -43,14 +44,17 @@ services:
       MS_CLIENT_SECRET: ${MS_CLIENT_SECRET:-}
       MS_TENANT_ID: ${MS_TENANT_ID:-}
       MS_REDIRECT_URI: ${MS_REDIRECT_URI:-}
+      MS_AUTHORITY_URL: ${MS_AUTHORITY_URL:-} # test-only (M7-B9): fake Microsoft for the browser journey
+      MS_GRAPH_BASE_URL: ${MS_GRAPH_BASE_URL:-} # test-only (M7-B9); refused when APP_ENV=production
       MAIL_TOKEN_ENCRYPTION_KEY: ${MAIL_TOKEN_ENCRYPTION_KEY:-}
       MAIL_TOKEN_ENCRYPTION_KEY_PREVIOUS: ${MAIL_TOKEN_ENCRYPTION_KEY_PREVIOUS:-}
+      MAIL_TOKEN_ENCRYPTION_KEY_VERSION: ${MAIL_TOKEN_ENCRYPTION_KEY_VERSION:-1}
       UPLOAD_DIR: /srv/uploads # import files (M2-A1); the same volume is mounted in the worker
     volumes:
       - uploads:/srv/uploads # persistent import files, shared with the worker
     command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000" # start the API server
     ports:
-      - "127.0.0.1:8000:8000"
+      - "0.0.0.0:8000:8000"
     depends_on:
       db:
         condition: service_healthy # Wait for the database to be healthy before starting the API
@@ -67,8 +71,11 @@ services:
       MS_CLIENT_SECRET: ${MS_CLIENT_SECRET:-}
       MS_TENANT_ID: ${MS_TENANT_ID:-}
       MS_REDIRECT_URI: ${MS_REDIRECT_URI:-}
+      MS_AUTHORITY_URL: ${MS_AUTHORITY_URL:-} # test-only (M7-B9): fake Microsoft for the browser journey
+      MS_GRAPH_BASE_URL: ${MS_GRAPH_BASE_URL:-} # test-only (M7-B9); refused when APP_ENV=production
       MAIL_TOKEN_ENCRYPTION_KEY: ${MAIL_TOKEN_ENCRYPTION_KEY:-}
       MAIL_TOKEN_ENCRYPTION_KEY_PREVIOUS: ${MAIL_TOKEN_ENCRYPTION_KEY_PREVIOUS:-}
+      MAIL_TOKEN_ENCRYPTION_KEY_VERSION: ${MAIL_TOKEN_ENCRYPTION_KEY_VERSION:-1}
       # Optional Groq key: compose substitutes it from the root .env; empty means
       # "AI unavailable" (development then drafts with the keyless sample engine).
       GROQ_API_KEY: ${GROQ_API_KEY:-}

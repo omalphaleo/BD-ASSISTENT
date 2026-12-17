@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The sending-limits form of the admin (task M5-A9).
+ * The sending-limits form (task M5-A9; read-only mode for reps added in T-547).
  *
  * Needed so an admin can change the global limits and sending window (D-083) without touching
  * the database: the whole form is saved at once with the versions it was loaded with, a stale
@@ -59,7 +59,7 @@ function toDraft(limits: LimitsResponse): Draft {
 }
 
 /** Loads the limits, then shows the form; a reload restarts the form from fresh values. */
-export default function LimitsForm() {
+export default function LimitsForm({ readOnly = false }: Readonly<{ readOnly?: boolean }>) {
   const view = useAdminLoaded(() => getLimitsSendingLimitsGet());
   if (view.loading) return <p aria-live="polite">Loading the limits…</p>;
   if (!view.data) {
@@ -69,7 +69,9 @@ export default function LimitsForm() {
       </p>
     );
   }
-  return <LimitsEditor key={view.generation} initial={view.data} onReload={view.reload} />;
+  return (
+    <LimitsEditor key={view.generation} initial={view.data} onReload={view.reload} readOnly={readOnly} />
+  );
 }
 
 /** The unit shown at the right end of a limit input (display only; "1 day" vs "3 days"). */
@@ -101,7 +103,8 @@ function LimitsSection({
 function LimitsEditor({
   initial,
   onReload,
-}: Readonly<{ initial: LimitsResponse; onReload: () => void }>) {
+  readOnly,
+}: Readonly<{ initial: LimitsResponse; onReload: () => void; readOnly: boolean }>) {
   const [limits, setLimits] = useState<LimitsResponse>(initial);
   const [draft, setDraft] = useState<Draft>(() => toDraft(initial));
   const [busy, setBusy] = useState(false);
@@ -185,7 +188,8 @@ function LimitsEditor({
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
-    if (rules.hasErrors) return; // the button is disabled too; Enter must not bypass it
+    // A rep sees the form read-only; the server refuses their PUT too (T-547).
+    if (readOnly || rules.hasErrors) return; // the button is disabled too; Enter must not bypass it
     void save(false);
   }
 
@@ -256,6 +260,13 @@ function LimitsEditor({
         </p>
       )}
 
+      {readOnly && (
+        <p className="notice" role="note">
+          These limits are read-only for your role. An admin can change them.
+        </p>
+      )}
+      {/* T-547: a disabled fieldset turns every input read-only without touching each field. */}
+      <fieldset disabled={readOnly} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
       {/* T-247: three numbered cards; the fields, ids, hints and validation are the same as before. */}
       <LimitsSection number="01" title="Sending Limits">
         {renderLimit("mailbox_daily_cap")}
@@ -326,6 +337,8 @@ function LimitsEditor({
       </p>
       </LimitsSection>
 
+      </fieldset>
+
       {warnings.length > 0 && (
         <div className="notice notice-warning" role="alert">
           <p>These settings do not work well together:</p>
@@ -355,12 +368,14 @@ function LimitsEditor({
         </div>
       )}
 
+      {!readOnly && (
       <div className="card-footer">
         {rules.hasErrors && <SaveBlockedNotice message={SAVE_BLOCKED_MESSAGE} />}
         <button className="button" type="submit" disabled={busy || rules.hasErrors}>
           Save limits
         </button>
       </div>
+      )}
     </form>
   );
 }

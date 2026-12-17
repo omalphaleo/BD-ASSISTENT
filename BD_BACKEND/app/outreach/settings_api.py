@@ -3,8 +3,9 @@
 Needed so an admin can read and change the sending limits (D-083), the test-recipient list
 (D-081), the mailboxes the app sends from (D-002) and the default time zone for leads with
 none (M5-A3, D-014), and nobody else can. Thin handlers: the
-rules live in settings.py and mailboxes.py. Every route needs MANAGE_SENDING_LIMITS or
-MANAGE_MAILBOXES (admin only, reads too) and each service re-checks it, except
+rules live in settings.py and mailboxes.py. Writes need MANAGE_SENDING_LIMITS or
+MANAGE_MAILBOXES (admin only); GET /limits and GET /default-timezone need VIEW_SENDING_LIMITS
+so a rep sees them read-only (T-547). Each service re-checks its permission, except
 GET /sending/own-mailboxes, which a rep (CREATE_CAMPAIGN) uses to see only their own mailboxes
 when choosing a campaign's sender. Errors use fixed
 messages that never echo what was sent: 404 unknown mailbox, 409 `version_conflict` (stale
@@ -53,6 +54,8 @@ NOT_FOUND = 404
 
 Db = Annotated[Session, Depends(get_session)]
 LimitsAdmin = Annotated[User, Depends(require_permission(Permission.MANAGE_SENDING_LIMITS))]
+# Rep and admin may read the limits and the default zone; only LimitsAdmin may write (T-547).
+LimitsViewer = Annotated[User, Depends(require_permission(Permission.VIEW_SENDING_LIMITS))]
 MailboxAdmin = Annotated[User, Depends(require_permission(Permission.MANAGE_MAILBOXES))]
 # The one non-admin route here: a rep lists their own mailboxes to pick a campaign's sender.
 CampaignAuthor = Annotated[User, Depends(require_permission(Permission.CREATE_CAMPAIGN))]
@@ -130,9 +133,9 @@ def _limits_response(state: settings.LimitsState) -> LimitsResponse:
 
 
 @router.get("/limits", response_model=LimitsResponse)
-def get_limits(admin: LimitsAdmin, db: Db) -> LimitsResponse:
-    """The effective sending limits and their versions (admin only)."""
-    return _limits_response(settings.get_limits(db, admin))
+def get_limits(viewer: LimitsViewer, db: Db) -> LimitsResponse:
+    """The effective sending limits and their versions (rep read-only, admin)."""
+    return _limits_response(settings.get_limits(db, viewer))
 
 
 @router.put("/limits", response_model=LimitsResponse, responses=PROBLEM_RESPONSES)
@@ -176,9 +179,9 @@ def put_test_recipients(
 
 
 @router.get("/default-timezone", response_model=DefaultTimezoneResponse)
-def get_default_timezone(admin: LimitsAdmin, db: Db) -> DefaultTimezoneResponse:
-    """The global default zone for leads and reps that have none, and its version (admin only)."""
-    state = settings.get_default_timezone(db, admin)
+def get_default_timezone(viewer: LimitsViewer, db: Db) -> DefaultTimezoneResponse:
+    """The global default zone for leads and reps that have none, and its version (rep, admin)."""
+    state = settings.get_default_timezone(db, viewer)
     return DefaultTimezoneResponse(name=state.name, version=state.version)
 
 
@@ -200,9 +203,18 @@ def put_default_timezone(
 
 
 @router.get("/own-mailboxes", response_model=OwnMailboxListResponse)
-def list_own_mailboxes(rep: CampaignAuthor, db: Db) -> OwnMailboxListResponse:
-    """The calling rep's own active mailboxes: the choices when creating a campaign (rep only)."""
-    items = [OwnMailboxResponse.model_validate(m) for m in mailboxes.list_own_mailboxes(db, rep)]
+def list_own_mailboxes(
+    rep: CampaignAuthor, db: Db, include_unapproved: bool = False
+) -> OwnMailboxListResponse:
+    """The calling rep's own active mailboxes: the choices when creating a campaign (rep only).
+
+    Only mailboxes approved for sending by default; `include_unapproved=true` also returns the
+    rest, each with its `connection_status` (M7-B1).
+    """
+    items = [
+        OwnMailboxResponse.model_validate(m)
+        for m in mailboxes.list_own_mailboxes(db, rep, include_unapproved=include_unapproved)
+    ]
     return OwnMailboxListResponse(items=items)
 
 

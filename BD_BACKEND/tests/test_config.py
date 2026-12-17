@@ -44,6 +44,8 @@ def base_env(monkeypatch: pytest.MonkeyPatch) -> pytest.MonkeyPatch:
     monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://u:p@h:5432/d")
     for name in SESSION_ENV_VARS:
         monkeypatch.delenv(name, raising=False)
+    # A developer's own environment may set MAIL_PROVIDER=graph; these tests assume mock mode.
+    monkeypatch.delenv("MAIL_PROVIDER", raising=False)
     return monkeypatch
 
 
@@ -182,6 +184,7 @@ MICROSOFT_ENV_VARS = (
     "MS_REDIRECT_URI",
     "MAIL_TOKEN_ENCRYPTION_KEY",
     "MAIL_TOKEN_ENCRYPTION_KEY_PREVIOUS",
+    "MAIL_TOKEN_ENCRYPTION_KEY_VERSION",
 )
 
 
@@ -282,5 +285,75 @@ def test_graph_provider_rejects_an_invalid_encryption_key_without_echoing_it(
 def test_graph_provider_validates_the_previous_key_too(graph_env: pytest.MonkeyPatch) -> None:
     """The optional previous key (used during rotation) must also be a valid Fernet key."""
     graph_env.setenv("MAIL_TOKEN_ENCRYPTION_KEY_PREVIOUS", "bad")
+    graph_env.setenv("MAIL_TOKEN_ENCRYPTION_KEY_VERSION", "2")
     with pytest.raises(ValidationError, match="MAIL_TOKEN_ENCRYPTION_KEY_PREVIOUS"):
+        Settings(_env_file=None)
+
+
+def test_key_version_defaults_to_one(graph_env: pytest.MonkeyPatch) -> None:
+    """No MAIL_TOKEN_ENCRYPTION_KEY_VERSION: the current key is version 1."""
+    assert Settings(_env_file=None).mail_token_encryption_key_version == 1
+
+
+def test_key_version_below_one_is_rejected(graph_env: pytest.MonkeyPatch) -> None:
+    """A key version of 0 stops startup (versions start at 1)."""
+    graph_env.setenv("MAIL_TOKEN_ENCRYPTION_KEY_VERSION", "0")
+    with pytest.raises(ValidationError, match="mail_token_encryption_key_version"):
+        Settings(_env_file=None)
+
+
+def test_previous_key_requires_version_two_or_more(graph_env: pytest.MonkeyPatch) -> None:
+    """A previous key with version 1 is contradictory (it would be version 0) and fails fast."""
+    graph_env.setenv("MAIL_TOKEN_ENCRYPTION_KEY_PREVIOUS", Fernet.generate_key().decode())
+    with pytest.raises(ValidationError, match="KEY_VERSION >= 2"):
+        Settings(_env_file=None)
+
+
+def test_previous_key_with_version_two_is_accepted(graph_env: pytest.MonkeyPatch) -> None:
+    """During a rotation (version 2 plus a previous key) the configuration is valid."""
+    graph_env.setenv("MAIL_TOKEN_ENCRYPTION_KEY_PREVIOUS", Fernet.generate_key().decode())
+    graph_env.setenv("MAIL_TOKEN_ENCRYPTION_KEY_VERSION", "2")
+    assert Settings(_env_file=None).mail_token_encryption_key_version == 2
+
+
+# --- Test-only Microsoft address overrides (M7-B9) -----------------------------------------------
+
+
+def test_microsoft_address_overrides_default_to_the_real_addresses(
+    base_env: pytest.MonkeyPatch, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Unset (or blank) overrides leave the real Microsoft addresses in use."""
+    from app.mail import graph_client
+
+    base_env.setenv("MS_AUTHORITY_URL", "  ")
+    settings = Settings(_env_file=None)
+    assert settings.ms_authority_url is None and settings.ms_graph_base_url is None
+    monkeypatch.setattr(graph_client, "get_settings", lambda: settings)
+    assert graph_client.graph_base_url() == "https://graph.microsoft.com/v1.0"
+    assert graph_client.authority_url() == "https://login.microsoftonline.com"
+
+
+def test_microsoft_address_overrides_are_used_without_a_trailing_slash(
+    base_env: pytest.MonkeyPatch, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """In development the overrides replace both addresses, trimmed of a trailing slash."""
+    from app.mail import graph_client
+
+    base_env.setenv("MS_AUTHORITY_URL", "http://localhost:9100/")
+    base_env.setenv("MS_GRAPH_BASE_URL", "http://localhost:9100/graph/")
+    settings = Settings(_env_file=None)
+    monkeypatch.setattr(graph_client, "get_settings", lambda: settings)
+    assert graph_client.authority_url() == "http://localhost:9100"
+    assert graph_client.graph_base_url() == "http://localhost:9100/graph"
+
+
+@pytest.mark.parametrize("name", ["MS_AUTHORITY_URL", "MS_GRAPH_BASE_URL"])
+def test_production_refuses_a_microsoft_address_override(
+    base_env: pytest.MonkeyPatch, name: str
+) -> None:
+    """Production with either test-only override set fails fast (tokens can't be redirected)."""
+    base_env.setenv("APP_ENV", "production")
+    base_env.setenv("FRONTEND_ORIGIN", "https://bd.example.com")
+    base_env.setenv(name, "http://localhost:9100")
+    with pytest.raises(ValidationError, match="test-only"):
         Settings(_env_file=None)

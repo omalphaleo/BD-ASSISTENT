@@ -7770,7 +7770,1031 @@ Prompt: so provide what is b1, b2 and b3 provide the tasks what should be done a
 Summary: Read B1 to B3 from milestone/M7.md and explained them. No files changed.
 Status update: Completed (2026-12-15)
 
-## T-523: Company signature, Stage A backend: settings, validation, API, tokens, renderer, tests, docs (2026-12-16)
+## T-473: Create a detailed implementation plan for M7-A1 (2026-12-15)
+
+Prompt: Create a detailed implementation plan for **M7-A1** based on the existing project documentation, architecture, approved decisions, and the completed M1 through M6 implementation, including the completed M7 Prerequisite – User Onboarding and M7-A0 work. Before implementation: (1) review relevant docs incl. `milestone/M7-prerequisite-user-onboarding.md` and existing code for M7-A1 requirements, status, dependencies; (2) verify completed M1–M6, M7 prerequisite and M7-A0 against actual code, not docs alone; (3) identify reusable authentication, authorization, user/role management, invitation and account functionality; (4) break M7-A1 into tasks and steps (backend, frontend, database, APIs, integrations); (5) identify unresolved requirements, ambiguities, dependencies, technical decisions; (6) for each unresolved item give options, pros/cons, recommendation; (7) identify impacts on existing users, permissions, workflows, prior functionality; (8) highlight extra suggestions needing approval. Important: no assumptions about unclear requirements; no implementation or code changes yet; present unresolved questions one at a time; do not finalize the plan until all decisions are resolved and I explicitly approve; follow architecture, CLAUDE.md, conventions and approved decisions; avoid unnecessary scope, dependencies, abstractions; do not break completed functionality; distinguish existing, missing and proposed functionality; verify proposed changes against the actual codebase and name exact files, modules, APIs, models, components; do not start implementation until I explicitly approve the finalized plan.
+
+Status: Needs input
+
+Summary: Reviewed M7 docs and verified A0 in code (models, migration 0041, config, contract exist; token_crypto.py and token_store.py do not). Resolved 7 decisions one by one (key version setting, scope parameter, generic crypto API, reencrypt_all service function, delete_token delegate, typed error without key, docs ownership). Presented the final M7-A1 plan; no code changed.
+Status update: Needs input, awaiting explicit plan approval (2026-12-15)
+
+## T-474: Approve the M7-A1 plan and implement it (2026-12-15)
+
+Prompt: APPROVED
+
+Status: Completed
+
+Summary: Implemented M7-A1: mail/token_crypto.py (versioned Fernet) and mail/token_store.py (save with scope, load, delete, reencrypt_all), new MAIL_TOKEN_ENCRYPTION_KEY_VERSION setting, tests, and docs. Also made test_config's base_env clear MAIL_PROVIDER (a local graph env broke one test). ruff clean; full backend suite 3740 passed in Docker. Nothing committed.
+Status update: Completed (2026-12-15)
+
+## T-475: Create a detailed implementation plan for M6-A2 (2026-12-15)
+
+Prompt: Create a detailed implementation plan for **M6-A2** based on the existing project documentation, architecture, approved decisions, and the completed M1 through M5 implementation, including any completed M6-A0 and M6-A1 work. Before implementation: review docs and code for M6-A2 requirements, status and dependencies; verify completed M1 through M6-A1 against actual code; break into backend/frontend tasks; identify unresolved requirements with options, pros/cons and a recommendation; identify reusable components; list suggestions needing approval. Important: no assumptions, no code changes yet, present unresolved questions one at a time, do not finalize until all decisions are resolved and I explicitly approve; follow CLAUDE.md and approved decisions; avoid unnecessary scope; do not break completed functionality; distinguish existing, missing and proposed functionality.
+
+Status: Needs input
+
+Summary: M6-A2 is already planned (T-386) and implemented (T-387); matching.py and inbound.py exist, are wired into poller.py and replies.py, and the repo is already at M7-A1. No plan written and no code changed; asked the user what they actually want.
+Status update: Needs input (2026-12-15)
+
+## T-476: Plan M7-A2 (correction of T-475) (2026-12-15)
+
+Prompt: SORRT I TOLD M7-A2 (i.e. the M6-A2 plan request in T-475 was meant for M7-A2: same request, create the detailed M7-A2 implementation plan, no code changes, decisions one at a time, no finalising until approved).
+
+Status: Needs input
+
+Summary: Read M7.md (A2 spec, contract, decisions M7-D2/D4/D11), the A0/A1 code (config, connection_contracts, OAuthState model, migration 0041, token_crypto/store) and the network-guard tests. Found OAuthState has no key_version column. Presented the baseline and open question 1; no code changed.
+Status update: Needs input, awaiting decision on question 1 (2026-12-15)
+
+## T-477: M7-A2 plan, decision 1 answered (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Decision 1 recorded: Option A, the key version is prefixed inside the stored `encrypted_code_verifier` bytes, no migration. Asked decision 2 (state value format). No code changed.
+Status update: Needs input, awaiting decision on question 2 (2026-12-15)
+
+## T-478: M7-A2 plan, decision 2 answered (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Decision 2 recorded: Option A, random opaque state checked by database lookup (hash, user, session, unused, unexpired), no HMAC and no new setting. Asked decision 3 (state lifetime and cleanup). No code changed.
+Status update: Needs input, awaiting decision on question 3 (2026-12-15)
+
+## T-479: M7-A2 plan, decision 3 partly answered (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Lifetime recorded as Option A (10 minutes, named constant). The reply did not say whether it also covered the cleanup choice (X or Y), so only the cleanup part was re-asked. No code changed.
+Status update: Needs input, awaiting the cleanup choice (2026-12-15)
+
+## T-480: M7-A2 plan, decision 3 cleanup answered (2026-12-15)
+
+Prompt: X
+
+Status: Needs input
+
+Summary: Cleanup recorded as Option X: `begin_connect` deletes that user's expired or used oauth_states rows in the same transaction, no scheduled task. Asked decision 4 (error types for the connect flow). No code changed.
+Status update: Needs input, awaiting decision on question 4 (2026-12-15)
+
+## T-481: M7-A2 plan, decision 4 answered (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Decision 4 recorded: Option A, a new `OAuthFlowError(reason, retryable)` defined in oauth_state.py and imported by oauth.py, with stable reasons, no change to the frozen contract. Asked decision 5 (which /me field is the verified address). No code changed.
+Status update: Needs input, awaiting decision on question 5 (2026-12-15)
+
+## T-482: M7-A2 plan, decision 5 answered (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Decision 5 recorded: Option A, the verified address is `/me` `mail` lower-cased; empty `mail` raises `OAuthFlowError("no_mailbox")`; `/me` `id` is returned for microsoft_account_id. Asked decision 6 (how granted scopes are checked). No code changed.
+Status update: Needs input, awaiting decision on question 6 (2026-12-15)
+
+## T-484: M7-A2 plan, decision 6 answered (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Decision 6 recorded: Option A, require Mail.Send, Mail.ReadWrite, User.Read and a refresh token (proves offline_access), accept extras, else OAuthFlowError("scope_mismatch") and store nothing. Asked decision 7 (how the Microsoft calls are tested). No code changed.
+Status update: Needs input, awaiting decision on question 7 (2026-12-15)
+
+## T-485: M7-A2 plan, decision 7 answered (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Decision 7 recorded: Option A, oauth.py takes an optional httpx.Client; tests use httpx.MockTransport with synthetic JSON fixtures tests/fixtures/graph/a2_*.json, no network. Asked decision 8 (the `prompt` parameter on the authorize URL). No code changed.
+Status update: Needs input, awaiting decision on question 8 (2026-12-15)
+
+## T-486: M7-A2 plan, decision 8 answered; draft plan presented (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Decision 8 recorded: Option A, authorize URL carries prompt=select_account. All eight decisions are resolved; presented the full draft M7-A2 plan (two modules, tests, docs) with three small defaults for veto. Not finalised: awaiting explicit approval. No code changed.
+Status update: Needs input, awaiting explicit plan approval (2026-12-15)
+
+## T-487: Approve the M7-A2 plan and implement it (2026-12-15)
+
+Prompt: APPROVED
+
+Status: Completed
+
+Summary: Implemented M7-A2: mail/oauth_state.py (hashed single-use state, encrypted PKCE verifier with key version prefix, 10 minute life, per-user cleanup, OAuthFlowError) and mail/oauth.py (authorize URL, code exchange, scope check, /me, VerifiedMailbox), with 25 tests, six synthetic a2_*.json fixtures and updated filedescription.md, FILE_STRUCTURE.md, ARCHITECTURE.md and the M7.md A2 row. Used httpx.URL instead of urllib so the network guard is unchanged. Ruff clean on new files; full backend suite 3775 passed, 1 pre-existing xfail. Nothing committed.
+Status update: Completed (2026-12-15)
+
+## T-483: M7-A2 plan, Azure permissions screenshot (2026-12-15)
+
+Prompt: [Image: screenshot of the Azure app registration "Microsoft Graph (7)" delegated permissions, all marked granted for the organisation: email, Mail.ReadWrite, Mail.Send, offline_access, openid, profile, User.Read] (no text)
+
+Status: Needs input
+
+Summary: The screenshot gives no A/B/C answer to decision 6. Recorded as M7-D4 evidence only (admin consent granted for seven delegated Graph permissions); re-asked decision 6 with that context. No code changed.
+Status update: Needs input, awaiting decision on question 6 (2026-12-15)
+
+## T-488: Create a detailed implementation plan for M7-A3 (2026-12-15)
+
+Prompt: Create a detailed implementation plan for M7-A3 based on the existing project documentation, architecture, approved decisions, and the completed M1 through M6 implementation, including the M7 Prerequisite (User Onboarding), M7-A0, M7-A1 and M7-A2 work. Review docs (incl. milestone/M7-prerequisite-user-onboarding.md) and code; verify completed work against the actual code; identify reusable auth/authorization/user/role/invitation functionality; break M7-A3 into tasks (backend, frontend, database, APIs, integrations); identify unresolved requirements with options, pros/cons and a recommendation; identify impacts on existing users, permissions and workflows; list extra suggestions needing approval. Do not assume, do not implement, present unresolved questions one at a time, do not finalise until I explicitly approve. (Condensed; no secrets.)
+
+Status: Needs input
+
+Summary: Reviewed milestone/M7.md (A3 section, contract, guards, decisions), the A0/A1/A2 code in the working tree, config, retries, senders and the network guard. Found that graph_tokens.py needs an HTTP call but only graph_client.py and oauth.py may import httpx; asked decision 1 (where the token-refresh HTTP call lives). Draft plan withheld until the decisions are resolved. No code changed.
+Status update: Needs input, awaiting decision on question 1 (2026-12-15)
+
+## T-489: M7-A3 plan, decision 1 answered (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Decision 1 recorded: Option A, the token-endpoint HTTP call lives in graph_client.py; graph_tokens.py stays HTTP-free and the network guard is unchanged. Asked decision 2 (how much of the six Graph calls A3 builds). No code changed.
+Status update: Needs input, awaiting decision on question 2 (2026-12-15)
+
+## T-490: M7-A3 plan, decision 2 answered (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Decision 2 recorded: Option A, per-mailbox GraphClient with all six typed calls, frozen result dataclasses, ImmutableId header, /me paths (no veto raised). Asked decision 3 (attachments over about 3 MB). No code changed.
+Status update: Needs input, awaiting decision on question 3 (2026-12-15)
+
+## T-491: M7-A3 plan, decision 3 answered (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Decision 3 recorded: Option A, plain attachment POST only; a single file over the Graph inline limit raises non-retryable GraphPermanentError (attachment_too_large); upload session deferred and noted as a risk. Asked decision 4 (Retry-After handling). No code changed.
+Status update: Needs input, awaiting decision on question 4 (2026-12-15)
+
+## T-492: M7-A3 plan, decision 4 answered (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Decision 4 recorded: Option A, the client never sleeps; it parses Retry-After (seconds or HTTP-date, injected clock) onto GraphThrottledError; wiring into the retry schedule is a flagged follow-up for A4/B2. Asked decision 5 (how revoked or invalid consent is recorded). No code changed.
+Status update: Needs input, awaiting decision on question 5 (2026-12-15)
+
+## T-493: M7-A3 plan, decision 5 answered (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Decision 5 recorded: Option A, A3 only raises GraphAuthError (reconnect_needed) with no DB write; persisting and surfacing the reconnect state is an open item for A4/A7, and B5 has no data source until then. Asked decision 6 (access-token cache and refresh-token rotation). No code changed.
+Status update: Needs input, awaiting decision on question 6 (2026-12-15)
+
+## T-494: M7-A3 plan, decision 6 answered (2026-12-15)
+
+Prompt: DO RECOMMENDED ONE
+
+Status: Needs input
+
+Summary: Decision 6 recorded: 6a in-process access-token cache (dict by mailbox id, lock, refresh 60 s before expiry); 6b a rotated refresh token is saved and committed in its own short transaction; two-worker refresh race accepted as a known limit. Asked decision 7 (error mapping: 404 lookups, expired delta token). No code changed.
+Status update: Needs input, awaiting decision on question 7 (2026-12-15)
+
+## T-495: M7-A3 plan, decision 7 answered (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Decision 7 recorded: Option A, graph_errors.py maps statuses onto the contract types with two local subclasses (GraphNotFoundError, GraphDeltaResetError); lookups return None on 404, delta raises on 410, 403 maps to GraphAuthError, other 4xx permanent, 5xx/network transient; only status and error.code are used, never bodies. Asked decision 8 (timeouts). No code changed.
+Status update: Needs input, awaiting decision on question 8 (2026-12-15)
+
+## T-496: M7-A3 plan, decision 8 answered; draft plan presented (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Decision 8 recorded: Option A, two named timeout constants (15 s reads and token refresh, 60 s draft-with-attachments and send_draft), not settings. All eight decisions resolved; presented the full draft M7-A3 plan (three modules, tests, docs, impacts, follow-ups). Not finalised: awaiting explicit approval. No code changed.
+Status update: Needs input, awaiting explicit plan approval (2026-12-15)
+
+## T-497: Approve the M7-A3 plan and implement it (2026-12-15)
+
+Prompt: APPROVED
+
+Status: Completed
+
+Summary: Implemented M7-A3: mail/graph_errors.py (status, Retry-After and safe error.code mapped to GraphError, plus GraphNotFoundError and GraphDeltaResetError), mail/graph_client.py (GraphClient with draft, reply draft, attachment, send, get, Sent Items and delta calls, plus the token-endpoint refresh; 15 s and 60 s timeouts; one 401 retry; no sleeping or logging) and mail/graph_tokens.py (in-memory access-token cache, rotated refresh token committed in its own transaction, no HTTP import). Added 77 tests, 14 a3_*.json fixtures and updated filedescription.md, FILE_STRUCTURE.md, ARCHITECTURE.md and the M7.md A3 row. Ruff clean; full backend suite 3852 passed, 1 pre-existing xfail (one unrelated AI privacy test failed once in a -x run and passed on re-run). Nothing committed.
+Status update: Completed (2026-12-15)
+
+## T-498: Create a detailed implementation plan for M7-A4 (2026-12-15)
+
+Prompt: Create a detailed implementation plan for **M7-A4** based on the existing project documentation, architecture, approved decisions, and the completed M1 through M6 implementation, including the M7 Prerequisite – User Onboarding and M7-A0 through M7-A3 work. Review the relevant docs (incl. `milestone/M7-prerequisite-user-onboarding.md`) and code; verify completed work against the actual code; identify reusable auth/authorization/user/role/invitation functionality; break M7-A4 into tasks (backend, frontend, database, APIs, integrations); identify unresolved requirements with options, pros/cons and a recommendation; identify impacts on existing users, permissions, workflows and earlier functionality; list suggestions needing approval. Do not assume anything unclear, do not implement or change code, present unresolved questions one at a time, do not finalize the plan until all decisions are resolved and I explicitly approve it. Follow the architecture, CLAUDE.md, conventions and prior decisions; avoid unnecessary scope; distinguish existing / missing / proposed; name exact files, modules, APIs, models and components.
+
+Status: Needs input
+
+Summary: Reviewed M7.md, the onboarding prerequisite and the real A0-A3 code (senders.py, mock.py, contracts, graph_client/errors/tokens, sending.py, recovery.py, retries.py, models). Found that the D-081 test-recipient list is not enforced anywhere in the send path, so GraphSender would send real mail; presented this as decision 1 of the A4 plan. No code changed.
+Status update: Needs input, awaiting decision 1 (2026-12-15)
+
+## T-499: M7-A4 plan, decision 1 answered (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Decision 1 recorded: Option A, GraphSender fails closed for any recipient not on the test-recipient list (non-retryable GraphPermanentError "recipient_not_allowed"), removed when the M8 compliance gate arrives. Presented decision 2 (how the draft id is committed before sending). No code changed.
+Status update: Needs input, awaiting decision 2 (2026-12-15)
+
+## T-500: M7-A4 plan, decision 2 answered (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Decision 2 recorded: Option A, a reviewed graph-mode-only edit to outreach/sending.py so a new senders.prepare_graph_draft() creates the draft, saves graph_draft_id and commits before _deliver sends it. Presented decision 3 (how a follow-up finds its parent's Graph message id). No code changed.
+Status update: Needs input, awaiting decision 3 (2026-12-15)
+
+## T-501: M7-A4 plan, decision 3 answered (2026-12-15)
+
+Prompt: C
+
+Status: Needs input
+
+Summary: Decision 3 recorded: Option C, a follow-up reads the parent's graph_message_id from the previous sent row and falls back to a Sent Items lookup by Message-ID; if neither finds it, raise a permanent GraphPermanentError "parent_message_not_found". Presented decision 4 (non-approved mailbox in graph mode). No code changed.
+Status update: Needs input, awaiting decision 4 (2026-12-15)
+
+## T-502: M7-A4 plan, decision 4 answered (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Decision 4 recorded: Option A, in graph mode get_sender raises a non-retryable GraphPermanentError "mailbox_not_approved" for any mailbox whose status is not approved; mock mode still returns MockSender. Presented decision 5 (reading back the real Message-ID, conversation id and sent time after sending). No code changed.
+Status update: Needs input, awaiting decision 5 (2026-12-15)
+
+## T-503: M7-A4 plan, decision 5 answered (2026-12-15)
+
+Prompt: B
+
+Status: Needs input
+
+Summary: Decision 5 recorded: Option B, after send_draft one best-effort get_message(draft_id) supplies the real Message-ID and sent time (fallback to our own values, never failing the row), and the draft response's conversation id is stored on mail_threads.conversation_id. Presented decision 6 (where A4 ends and A5 begins when a retry finds a stored draft id). No code changed.
+Status update: Needs input, awaiting decision 6 (2026-12-15)
+
+## T-504: M7-A4 plan, decision 6 answered (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Decision 6 recorded: Option A, A4 handles re-entry when graph_draft_id exists (still a draft: send it; already sent: return the result; not found: retryable GraphTransientError "draft_not_found", no new draft); A5 keeps stuck-row recovery, Sent Items lookup, safe re-create, STUCK_TIMEOUT tuning and kill tests. Presented decision 7 (attachments over 3 MB). No code changed.
+Status update: Needs input, awaiting decision 7 (2026-12-15)
+
+## T-505: M7-A4 plan, decision 7 answered (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Decision 7 recorded: Option A, keep the 3 MB per-file limit in A4 (permanent attachment_too_large, fails fast), documented as a known limitation; upload sessions not built. Found that _deliver treats every sender exception as retryable, so the permanent errors chosen in decisions 1, 3, 4 and 7 would burn three retries; presented decision 8 (who maps non-retryable GraphError to fail-fast). No code changed.
+Status update: Needs input, awaiting decision 8 (2026-12-15)
+
+## T-506: M7-A4 plan, decision 8 answered (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Decision 8 recorded: Option A, the same graph-aware edit to outreach/sending.py catches GraphError in _deliver: non-retryable calls the existing fail_immediately with the safe reason and stops the sequence; retryable keeps the D-097 schedule. Two items A3 left open for A4 remain (Retry-After wiring, persisting the reconnect state); presented decision 9 (Retry-After). No code changed.
+Status update: Needs input, awaiting decision 9 (2026-12-15)
+
+## T-507: M7-A4 plan, decision 9 answered (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Decision 9 recorded: Option A, in _deliver a GraphThrottledError pushes scheduled_for and next_retry_at later when Retry-After is longer than the D-097 delay (extend only, attempt still counted); outreach/retries.py untouched. Presented decision 10 (persisting the reconnect-needed state). No code changed.
+Status update: Needs input, awaiting decision 10 (2026-12-15)
+
+## T-508: M7-A4 plan, decision 10 answered; draft plan presented (2026-12-15)
+
+Prompt: A
+
+Status: Needs input
+
+Summary: Decision 10 recorded: Option A, no persisted reconnect marker in A4; the row fails fast with reason reconnect_needed and a NEEDS_RECONNECT alert is queued by task name; the persisted marker is listed as a follow-up for approval with A7/B5. All ten decisions are resolved; presented the full draft M7-A4 plan (files, flow, tests, docs, impacts, follow-ups). Not finalised: awaiting explicit approval. No code changed.
+Status update: Needs input, awaiting explicit plan approval (2026-12-15)
+
+## T-509: Approve the M7-A4 plan and implement it (2026-12-15)
+
+Prompt: approved
+
+Status: Completed
+
+Summary: Implemented M7-A4: mail/graph_sender.py (GraphSender, create_draft_for, check_may_send), senders.get_sender and prepare_graph_draft, and the approved cross-lane edit to outreach/sending.py (draft id committed before sending, re-lock, fail-fast for permanent GraphErrors, Retry-After postpones only, reconnect flag) plus outreach/tasks.py (async send task queues the reconnect alert by name). Also create_reply_draft got an optional to_address and tests/conftest.py forces mock mail mode by default because the developer's .env sets MAIL_PROVIDER=graph. 25 new tests; ruff clean; full backend suite 3876 passed, 1 xfail, plus one flaky unrelated test_ai_payload_privacy failure that also passes on re-run. Docs updated; nothing committed.
+Status update: Completed (2026-12-15)
+
+## T-510: Create a detailed M7-A5 implementation plan (no implementation yet) (2026-12-15)
+
+Prompt: Create a detailed implementation plan for **M7-A5** based on the existing project documentation, architecture, approved decisions, and the completed M1 through M6 implementation, including the M7 Prerequisite – User Onboarding and M7-A0 through M7-A4 work. Review docs (incl. milestone/M7-prerequisite-user-onboarding.md) and code; verify completed work against actual code; identify reusable auth/authorization/user/role/invitation functionality; break down tasks (backend, frontend, database, APIs, integrations); identify unresolved requirements with options, pros/cons and a recommendation; identify impacts on existing users, permissions, workflows; highlight suggestions needing approval. Do not assume, do not implement, present unresolved questions one at a time, do not finalize until I explicitly approve, follow CLAUDE.md and approved decisions, avoid unnecessary scope, distinguish existing/missing/proposed, name exact files/modules/APIs/models/components.
+
+Status: Needs input
+
+Summary: Read the M7-A5 spec, spike 03 and the A4 code (graph_sender, senders, sending, recovery, graph_client). Verified the A5 starting point and found one gap A4 leaves for A5 (a stale graph_draft_id after a reset). Presented the findings and decision 1 (what recovery does with a stuck row that still holds a draft). No code changed.
+Status update: Needs input, awaiting decision 1 (2026-12-15)
+
+## T-511: M7-A5 plan, decision 1 answered (2026-12-15)
+
+Prompt: b
+
+Status: Needs input
+
+Summary: Decision 1 recorded: Option B, recovery never sends a draft itself; a stuck row whose draft is still a draft is reset to `scheduled` keeping graph_draft_id, and the normal pipeline sends that same draft after its rechecks (A4 re-entry). Presented decision 2 (what recovery does when the mailbox cannot be asked). No code changed.
+Status update: Needs input, awaiting decision 2 (2026-12-15)
+
+## T-512: M7-A5 plan, decision 2 answered (2026-12-15)
+
+Prompt: a
+
+Status: Needs input
+
+Summary: Decision 2 recorded: Option A, when recovery cannot ask Microsoft (transient or persistent failure) it skips the row, leaves it `sending`, counts it as `skipped` and retries on the next run; never guesses. Stuck-too-long alert is an optional B4 follow-up. Presented decision 3 (Sent Items delay and the wait before a safe re-create). No code changed.
+Status update: Needs input, awaiting decision 3 (2026-12-15)
+
+## T-513: M7-A5 plan, decision 3 answered (2026-12-15)
+
+Prompt: b
+
+Status: Needs input
+
+Summary: Decision 3 recorded: Option B, a Graph-only constant GRAPH_RECREATE_AFTER (default 60 minutes after the claim) in mail/graph_recovery.py; between STUCK_TIMEOUT (15 min) and that, a double "not found" is skipped and retried; after it, the draft id is cleared and the row reset for a safe re-create. STUCK_TIMEOUT unchanged for the mock path. Presented decision 4 (Microsoft calls while row locks are held). No code changed.
+Status update: Needs input, awaiting decision 4 (2026-12-15)
+
+## T-514: M7-A5 plan, decision 4 answered (2026-12-15)
+
+Prompt: c
+
+Status: Needs input
+
+Summary: Decision 4 recorded: Option C, recovery handles each stuck row in its own short transaction: read ids unlocked, ask Microsoft (read-only), then lock the row with SKIP LOCKED, re-check status `sending` and the same claimed_at, apply and commit; a changed row drops the answer. Mock path keeps its behaviour but moves to per-row commits. Noted that the send/test-recipient gate question is closed by decision 1 (recovery never sends). Presented decision 5 (how kill-point and two-worker tests are built). No code changed.
+Status update: Needs input, awaiting decision 5 (2026-12-15)
+
+## T-515: Which Developer A tasks in m1.md are undone (2026-12-15)
+
+Prompt: read m1.md and tell me in developer a which one is undone till now ?
+
+Status: Completed
+
+Summary: Read milestone/m1.md; none of Developer A's tasks A0 to A11 is undone. A0 to A2 are Completed; A3 to A11 are implemented with PRs pending review. No code changed.
+Status update: Completed (2026-12-15)
+
+## T-516: Is Developer A's M1 implementation code present in main (2026-12-15)
+
+Prompt: i am asking for implementation code is it present in current main or not ?
+
+Status: Completed
+
+Summary: Checked origin/main with git ls-tree: code and migrations for Developer A's M1 tasks A0 to A11 (migrations 0005 to 0008, permissions, users API, CSRF, login throttle, sample job, OpenAPI export, factories and tests) are all present. No code changed.
+Status update: Completed (2026-12-15)
+
+## T-517: Cannot see user profile (A7) (2026-12-15)
+
+Prompt: actually i am unable to see user profile which is done in a7
+
+Status: Needs input
+
+Summary: A7's backend GET /users/me exists (app/core/api.py my_profile), but the frontend route BD_FRONTEND/src/app/(app)/profile/page.tsx is still the B3 placeholder shell, so nothing is shown. Proposed building the screen; awaiting approval. No code changed.
+Status update: Needs input, awaiting approval to build the profile screen (2026-12-15)
+
+## T-515: M7-A5 plan, decision 5 answered (2026-12-15)
+
+Prompt: a
+
+Status: Needs input
+
+Summary: Decision 5 recorded: Option A, kill-point tests use a stateful in-memory fake Graph client and a BaseException "crash" on real PostgreSQL; the two-worker test interleaves two sessions deterministically (no threads), in tests/test_graph_recovery.py. Presented decision 6 (optional extras: orphan-draft cleanup, stuck-too-long alert). No code changed.
+Status update: Needs input, awaiting decision 6 (2026-12-15)
+
+## T-518: Is Developer B's work in m1.md complete (2026-12-15)
+
+Prompt: so tell me in m1.md is b developer task iscomplete or not ?
+
+Status: Completed
+
+Summary: Per m1.md, B1 to B12 are all marked Completed or Implemented (24 of 24 tasks done), with two caveats: B2's own line still says Pending, and the Playwright login journey (B4, B12) was never run against the real backend. The My profile screen is not built by any B task (B3 only made the empty shell). No code changed.
+Status update: Completed (2026-12-15)
+
+## T-519: Where is the user profile page, it shows blank (2026-12-15)
+
+Prompt: so where is user profile page it shows blank [screenshot of localhost:3000/profile showing the "My profile" heading and the text "This screen is a placeholder. The profile screen follows the user management API (A7)."]
+
+Status: Needs input
+
+Summary: The screenshot confirms /profile renders the B3 PlaceholderPage; the real profile screen was never built, although GET /users/me (A7) exists. Asked for approval to build it. No code changed.
+Status update: Needs input, awaiting approval to build the profile screen (2026-12-15)
+
+## T-516: M7-A5 plan, decision 6 answered; draft plan presented (2026-12-15)
+
+Prompt: a
+
+Status: Needs input
+
+Summary: Decision 6 recorded: Option A, no extras in A5; orphan-draft cleanup, stuck-too-long alert and persisted reconnect marker are listed as follow-ups needing separate approval. All six decisions resolved; presented the full draft M7-A5 plan (flow, files, tests, docs, impacts). Not finalised: awaiting explicit approval. No code changed.
+Status update: Needs input, awaiting explicit plan approval (2026-12-15)
+
+## T-517: Approve the M7-A5 plan and implement it (2026-12-15)
+
+Prompt: approved
+
+Status: Completed
+
+Summary: Implemented M7-A5: mail/graph_recovery.py (verdicts: no draft, sent, still a draft, missing after 60 minutes, unknown), senders.recovery_verdict and record_recovered_send, and a per-row rewrite of outreach/recovery.py (ask Microsoft unlocked, lock, re-check, apply; recovery never sends; `skipped` count). 16 new tests in tests/test_graph_recovery.py; ruff clean; full backend suite 3893 passed, 1 xfail (run in a throwaway container mounting the current code). Docs updated; nothing committed.
+Status update: Completed (2026-12-15)
+
+## T-520: Create a detailed implementation plan for M7-A6 (2026-12-15)
+
+Prompt: Create a detailed implementation plan for **M7-A6** based on the existing project documentation, architecture, approved decisions, and the completed M1 through M6 implementation, including the M7 Prerequisite – User Onboarding and M7-A0 through M7-A5 work. Verify against actual code, reuse existing auth/user/role/invitation functionality where relevant, break down tasks, list unresolved items with options/pros/cons/recommendation (present one at a time), identify impacts, suggest improvements needing approval. Do not assume, do not implement, do not finalize the plan until I explicitly approve.
+
+Status: Needs input
+
+Summary: Verified A6 against the code (A3 delta client, M6 poller, DeltaCursor, matching; no migration needed, no user-onboarding reuse). Six decisions answered one at a time, all recommended options: since-connection first sync and resync, approved mailboxes only, text bodies from Graph, page cap with resume, errors propagate, map headers if present. Draft plan presented; no code written.
+Status update: Needs input, awaiting explicit plan approval (2026-12-15)
+
+## T-521: Approve the M7-A6 plan and implement it (2026-12-15)
+
+Prompt: approved
+
+Status: Completed
+
+Summary: Implemented M7-A6: mail/graph_source.py (GraphMailSource: per-mailbox delta cursor, 10-page cap with resume, bounded resync on 410, own mail skipped), mail/graph_mapping.py, graph mode in source.get_mail_source (approved mailboxes only), and `since` plus text-body preference in graph_client.delta_messages. New tests (source, mapping, selector, client) and a6_* fixtures; ruff clean; full backend suite 3909 passed, 1 xfail (one flaky AI privacy test failed once, passed on rerun). Docs updated; nothing committed.
+Status update: Completed (2026-12-15)
+
+## T-522: One-line commit message for M7 A1 to A6 (2026-12-16)
+
+Prompt: GIVE COMMIT MESSAGE FOR IMPLEMENT A1 TO A6 IN M7 CONSICE IN ONE LINE
+
+Status: Completed
+
+Summary: Gave a one-line commit message; nothing committed.
+Status update: Completed (2026-12-16)
+
+## T-518: Any frontend changes visible from A0 to A6? (2026-12-15)
+
+Prompt: from a0-a6 am i able to see any kind of frontend changes or not ?
+
+Status: Completed
+
+Summary: Answered: no, A0 to A6 are backend only (A6 is still planned); the visible screens are B5 to B7 and need A7 and B3 first. No code changed.
+Status update: Completed (2026-12-15)
+
+## T-519: Which task shows frontend changes? (2026-12-15)
+
+Prompt: so which task can show me frontend changes or not?
+
+Status: Completed
+
+Summary: Answered from milestone/M7.md: B5, B6 and B7 are the frontend tasks; B5 (own Mailboxes screen) is the first visible one and needs B1, B3 and A7 first. No code changed.
+Status update: Completed (2026-12-15)
+
+## T-523: Create detailed implementation plan for M7-B1 (2026-12-16)
+
+Prompt: Create a detailed implementation plan for **M7-B1** based on the existing project documentation, architecture, approved decisions, and the completed M1 through M6 implementation. Verify against actual code, identify scope, acceptance criteria, unresolved questions (one at a time, with options/pros/cons/recommendation), reuse, parallel-task conflicts, and suggestions. No implementation or doc changes until I approve the plan.
+
+Status: Needs input
+
+Summary: Reviewed milestone/M7.md B1 against the code (outreach/mailboxes.py, planning.py, campaign_control.py, schemas, connection_contracts). Found B1's file list misses the start_campaign path (planning.resolve_campaign_mailbox); asked the user the first of several decisions. No code or docs changed.
+Status update: Needs input (2026-12-16)
+
+## T-524: M7-B1 decision 1, start-path gate (2026-12-16)
+
+Prompt: a
+
+Status: Needs input
+
+Summary: User approved option A (add a gate check in start_campaign and map it in control_api.py, leaving planning.py untouched). Asked decision 2 (picker filter versus show-as-pending). No code or docs changed.
+Status update: Needs input (2026-12-16)
+
+## T-525: M7-B1 decision 2, picker behaviour (2026-12-16)
+
+Prompt: c
+
+Status: Needs input
+
+Summary: User chose option C (own-mailboxes filters to approved by default; opt-in include_unapproved query parameter returns the rest with connection_status). Asked decision 3 (which responses get connection_status). No code or docs changed.
+Status update: Needs input (2026-12-16)
+
+## T-526: M7-B1 decision 3, connection_status in responses (2026-12-16)
+
+Prompt: b
+
+Status: Needs input
+
+Summary: User chose option B (connection_status added to OwnMailboxResponse and MailboxResponse only). Asked decision 4 (error type, code and HTTP status for a refused mailbox). No code or docs changed.
+Status update: Needs input (2026-12-16)
+
+## T-527: M7-B1 decision 4, gate error (2026-12-16)
+
+Prompt: b
+
+Status: Needs input
+
+Summary: User chose option B (new MailboxNotApprovedError in mailbox_gate.py, mapped to 409 mailbox_not_approved for both assign and start). Asked decision 5 (audit of refusals). No code or docs changed.
+Status update: Needs input (2026-12-16)
+
+## T-528: M7-B1 decision 5, audit of refusals (2026-12-16)
+
+Prompt: a
+
+Status: Needs input
+
+Summary: User chose option A (no audit event for gate refusals). Raised decision 6: B1 changes the API schema, but M7.md lets only A0, B3 and A7 regenerate openapi.json and the client. No code or docs changed.
+Status update: Needs input (2026-12-16)
+
+## T-529: M7-B1 decision 6, OpenAPI regeneration (2026-12-16)
+
+Prompt: a
+
+Status: Needs input
+
+Summary: User chose option A (B1 regenerates openapi.json and the client once, recorded as an exception in M7.md section 11 step 8). All six decisions resolved; presented the full M7-B1 plan for approval. No code or docs changed.
+Status update: Needs input (2026-12-16)
+
+## T-530: Implement approved M7-B1 plan (2026-12-16)
+
+Prompt: approved
+
+Status: Completed
+
+Summary: Implemented M7-B1 as approved (T-523 to T-529): new outreach/mailbox_gate.py, gate in list_own_mailboxes (include_unapproved), assign_campaign_mailbox and start_campaign, connection_status on two responses, 409 mailbox_not_approved, regenerated openapi.json and the client, tests/test_mailbox_gate.py, docs. Backend: 3930 passed, ruff clean; tsc clean. Vitest could not start (missing rolldown native binding on this machine). Not committed; worked on the current branch m7/dev-a.
+Status update: Completed (2026-12-16)
+
+## T-531: M7-B2 implementation plan request (2026-12-16)
+
+Prompt: Create a detailed implementation plan for M7-B2 based on the existing project documentation, architecture, approved decisions, completed M1-M6 and completed M7 tasks. Review docs and code, verify against actual code, identify scope, acceptance criteria, relationships, tasks, unresolved items (one at a time with options and recommendation), reusable components, conflicts with parallel M7 tasks, suggestions. No assumptions, no implementation or doc changes, do not finalize until I approve.
+
+Status: Needs input
+
+Summary: Read-only review for the M7-B2 plan (milestone/M7.md, mailbox_gate, sending, scheduler, graph_sender, tests). Found 5 open decisions; asking them one at a time. Decision 1 (M7-D8): defer queued rows with a reason, not hold or cancel. No code or docs changed.
+Status update: Needs input (2026-12-16)
+
+## T-532: M7-B3 implementation plan request (2026-12-16)
+
+Prompt: Create a detailed implementation plan for M7-B3 based on the existing project documentation, architecture, approved decisions, completed M1-M6 and completed M7 tasks. Review docs and code, verify against actual code, identify exact scope, acceptance criteria and relationships with other M7 tasks, break down tasks (backend, frontend, database, integrations, jobs, tests), identify unresolved items one at a time with options, pros/cons and a recommendation, reusable components, conflicts with parallel M7 tasks and a division of responsibilities, and extra suggestions needing approval. No assumptions, no implementation or documentation changes, do not finalize the plan until I approve.
+
+Summary: Read milestone/M7.md and the code (mail/, outreach/, notifications/, audit, permissions, tests) to verify B3's scope against the repository. Found B3's seams (stub router, frozen contract, B1 gate, A1 token store) and listed the open decisions; asking them one at a time. No code or docs changed.
+
+Status update: Needs input (2026-12-16)
+
+Status: Needs input
+
+## T-533: Implement approved M7-B2 plan (2026-12-16)
+
+Prompt: approved
+
+Status: Completed
+
+Summary: Implemented the approved M7-B2 plan: new `DeferReason.MAILBOX_NOT_APPROVED`; send-time recheck in `sending.py` (shared row lock, defer with 15-minute retry, late sender refusal also defers); scheduler filter in graph mode; Outbox label; `tests/test_mailbox_gate_send.py` (17 tests incl. two-worker revoke); two A4 tests and the M5 scaffold test updated; docs in the B blocks. `ruff` clean, backend 3968 passed. Frontend test not run (Vitest binding missing). Not committed.
+Status update: Completed (2026-12-16)
+
+## T-534: Implement approved M7-B3 plan (2026-12-16)
+
+Prompt: approved (the M7-B3 plan of T-532, including skipping ARCHITECTURE.md and fixing the B1 status row)
+
+Status: Completed
+
+Summary: Built `mail/mailbox_approval.py` (approve, reject, revoke, pending list, `reset_on_reconnect`, post-commit alert queueing by task name) and filled `mail/mailbox_approval_api.py` (`GET /mailbox-approvals`, three POST actions, admin only). New `tests/test_mailbox_approval.py`, matrix routes added, scaffold test updated, `openapi.json` and client regenerated. `ruff` clean, backend 3970 passed, `tsc` clean. Docs updated in `filedescription.md`, `FILE_STRUCTURE.md`, `milestone/M7.md`. Not committed.
+Status update: Completed (2026-12-16)
+
+## T-535: M7-A7 implementation plan request (2026-12-16)
+
+Prompt: Create a detailed implementation plan for M7-A7 based on the existing project documentation, architecture, approved decisions, completed M1-M6 and completed M7 tasks. Review docs and code, verify against actual code, identify exact scope, acceptance criteria and relationships with other M7 tasks, break down tasks (backend, frontend, database, integrations, jobs, tests), identify unresolved items one at a time with options, pros/cons and a recommendation, reusable components, conflicts with parallel M7 tasks and a division of responsibilities, and extra suggestions needing approval. No assumptions, no implementation or documentation changes, do not finalize the plan until I approve.
+
+Status: Needs input
+
+Summary: Read milestone/M7.md and the code (oauth, oauth_state, token_store, mailbox_approval, mailbox model, permissions, CSRF, session dependency) to verify A7's scope. Seven decisions were asked one at a time and answered: disconnect to not_connected clearing all; audit only on disconnect; Reps refused on unowned rows, Admins link; POST /connect returns the URL; derived needs_reconnect flag; connect refused in mock mode; approved Rep stays approved on reconnect. Draft plan presented for approval. No code or docs changed apart from this log.
+Status update: Needs input (2026-12-16)
+
+## T-536: Implement approved M7-B4 plan (2026-12-16)
+
+Prompt: approved (the M7-B4 plan: unread-dedupe with no migration, in-app only, skip self-alert on decisions, Rep name but no address in titles, A7 queues connected_pending). Earlier in this task the user asked for an M7-B4 plan with no changes, then answered five decisions one at a time.
+
+Status: Completed
+
+Summary: Built `notifications/mailbox_alerts.py` (recipient rules, unread-dedupe) and the `notifications.notify_mailbox_event` task in `mailbox_tasks.py`, plus `tests/test_mailbox_alerts.py`. `ruff` clean; backend 3983 passed, 1 failure outside B4 (`test_m5_imports` flags `mail/connections.py` importing `httpx`, another session's A7 file). Docs updated in `filedescription.md`, `FILE_STRUCTURE.md`, `milestone/M7.md`; `ARCHITECTURE.md` not edited. Not committed.
+Status update: Completed (2026-12-16)
+
+## T-537: Implement approved M7-A7 plan (2026-12-16)
+
+Prompt: approved (the M7-A7 plan of T-535: seven decisions; build on the current working tree because B3 is already in it)
+
+Status: Completed
+
+Summary: Built `mail/connections.py` (begin_connect, complete_connect, disconnect, list_own_connections with the address rules, status by role and derived needs_reconnect) and filled `mail/connections_api.py` (list, POST connect, GET callback with fixed-reason redirects, POST disconnect). New `tests/test_mail_connections.py` and `test_mail_connections_api.py` (30 tests), matrix rows, scaffold test updated; `openapi.json` and client regenerated. `ruff` clean, `tsc` clean, backend 4014 passed (one known flaky AI privacy test failed once and passes alone). Docs: `filedescription.md`, `FILE_STRUCTURE.md`, `milestone/M7.md`. Not committed.
+Status update: Completed (2026-12-16)
+
+## T-538: M7-B5 plan, then implement the approved plan (2026-12-16)
+
+Prompt: "Create a detailed implementation plan for **M7-B5** [...] Do not make any implementation or code changes yet. Present unresolved questions one at a time [...] Do not finalize the implementation plan until all necessary decisions are resolved and I explicitly approve it." (long planning prompt, abbreviated here; no changes were made while planning). Seven decisions answered one at a time (user menu "My mailboxes"; no Manager view; B5 writes its own tests; status cards as proposed; banner plus clean URL; static disconnect warning; always show Connect). Follow-up: "approved" (plan approved with the https check on authorize_url, without a visibility reload).
+
+Status: Completed
+
+Summary: Built the own Mailboxes screen: `lib/mailboxes/{api,mailboxes,use-mailboxes}.ts`, `components/mailboxes/{MailboxesScreen,MailboxCard,ConnectResultBanner}.tsx`, `app/(app)/mailboxes/page.tsx`, a "My mailboxes" user-menu entry (`nav-items.ts`, `nav-menu.ts`), and tests (`mailboxes-helpers`, `MailboxesScreen`, nav tests). `tsc` and ESLint clean; Vitest could not start here (missing rolldown binding), so tests are written but not run. Docs: `filedescription.md`, `FILE_STRUCTURE.md`, `milestone/M7.md`. Not committed.
+Status update: Completed (2026-12-16)
+
+## T-539: M7-A8 plan, then implement the approved plan (2026-12-16)
+
+Prompt: "Create a detailed implementation plan for **M7-A8** [...] Do not make any implementation or code changes yet. Present unresolved questions one at a time [...]" (planning prompt, abbreviated; no changes were made while planning). Six decisions answered one at a time (no system-address fallback in Graph mode, 409; `GraphClient.send_mail` via `/me/sendMail`; keep send-then-commit; `_sender` picks an approved mailbox in Graph mode; invites not held back by the test list, M7-D10; typed `InviteDeliveryError`). Follow-up: "approved".
+
+Status: Completed
+
+Summary: Built `mail/graph_invites.py` (`GraphInviteSender`: one Graph `sendMail` from the admin's approved mailbox, then the redacted `system_emails` record), `GraphClient.send_mail`, `invites.store_invite_record` plus the provider switch, and in `user_invites.py` the Graph-mode sender rule (approved mailbox, no system-address fallback) with `InviteDeliveryError` (502) and `InviteReconnectNeededError` (409). New `tests/test_graph_invites.py`, extra cases in `test_graph_client.py`. `ruff` clean; backend suite 4034 passed, 1 xfail (run in a one-off Docker container). No route or schema change. Docs updated: `filedescription.md`, `FILE_STRUCTURE.md`, `ARCHITECTURE.md`, `milestone/M7.md`.
+Status update: Completed (2026-12-16)
+
+## T-540: Can M7-B7 start without B5 and B6? (2026-12-16)
+
+Prompt: "for m7-b7 should i need b5 b6 first or i can start that as well?"
+
+Status: Completed
+
+Summary: Checked `milestone/M7.md`: B7 depends only on B1 and A7, not on B5 or B6, so it can start now.
+
+Status update: Completed (2026-12-16).
+
+## T-541: M7-B7 implementation plan (2026-12-16)
+
+Prompt: "Create a detailed implementation plan for **M7-B7** [...] Do not make any implementation or code changes yet. Present unresolved questions one at a time [...]" (planning prompt, abbreviated; no code changes while planning). Five decisions answered one at a time (default call then explain on empty; state-specific hint only when none is selectable; draft saving stays allowed; new `lib/campaigns/mailbox-hint.ts`; generic hint on failure). Follow-up: "approved".
+
+Status: Completed
+
+## T-542: M7-B8 implementation plan (2026-12-16)
+
+Prompt: "Create a detailed implementation plan for **M7-B8** [...] Do not make any implementation or code changes yet. Present unresolved questions one at a time [...]" (planning prompt, abbreviated; no code changes while planning).
+
+Status: Completed
+
+Summary: Built M7-B7 in the frontend only: the wizard shows why no mailbox is selectable (pending, rejected, revoked or none) with a link to `/mailboxes`; new `mailbox-hint.ts` plus tests; docs and the M7.md row updated. `tsc` and ESLint are clean; Vitest could not start here (missing rolldown binding), so the new tests are unrun.
+
+Status update: Completed (2026-12-16).
+
+## T-543: M7-B6 implementation plan and build (2026-12-16)
+
+Prompt: "Create a detailed implementation plan for **M7-B6** [...] Do not make any implementation or code changes yet. Present unresolved questions one at a time [...]" (planning prompt, abbreviated). Eight decisions answered (approvals card above the table, own B6 helper files, own DecisionDialog, read-only Connection column, own error helper, component plus helper tests, three docs in B's block, log at build start). Approval: "approved".
+
+Status: Completed
+
+Summary: Built M7-B6 in the frontend only: a "Connection requests" card on `/admin/mailboxes` (status filter, Approve, Reject and Revoke with a 1 to 500 character reason, reload after each decision) and a read-only Connection column in the mailbox table; new `lib/admin/mailboxes*.ts`, `ApprovalsCard`, `DecisionDialog`, tests; docs and the M7.md row updated. `tsc` and ESLint are clean; Vitest could not start here (missing rolldown binding), so the new tests are unrun. The log entry was appended late because the shell blocked the first attempt; the ID T-542 first used in the docs was taken by another session, so it is T-543.
+
+Status update: Completed (2026-12-16).
+
+## T-544: M7-A9 implementation plan and build (2026-12-16)
+
+Prompt: "Create a detailed implementation plan for **M7-A9** [...] Do not make any implementation or code changes yet. Present unresolved questions one at a time [...]" (planning prompt, abbreviated). Six decisions answered one at a time: stateful HTTP fake shared by all A9 files; build on the working tree; smoke test gated by `skipif` on environment variables; contract = shared interface outputs only; failures followed through send, poll and invite paths; flow test = happy path plus gate branches. Approval: "approved" (includes the helper `tests/graph_fake_server.py` and re-running `test_m5_imports`).
+
+Status: Completed
+
+Summary: Built M7-A9 as tests only: a shared stateful fake Microsoft (`tests/graph_fake_server.py`) plus `test_graph_contract.py` (mock and graph parity), `test_graph_failures.py` (401, 429, 5xx, timeouts and revoked consent through send, poll and invite), `test_m7_flow_backend.py` (connect, approve, send, poll, classify, cancel; pending and revoke variants) and the opt-in `test_graph_sandbox_smoke.py`. Full backend suite 4078 passed, 2 skipped, 1 xfail; `ruff` clean; docs (`filedescription.md`, `FILE_STRUCTURE.md`, `milestone/M7.md`) updated. The shell blocked heredocs, so this entry was written with the edit tool.
+
+Status update: Completed (2026-12-16).
+
+### T-542 (M7-B8), summary and status
+
+Decisions (six, one at a time, then "approved"): the re-encrypt step is a documented one-off script (no CLI); `Q-A.md` is not edited (decision note 04 has status Proposed); tenant-agnostic setup runbook with both consent paths; client secret documented as built plus a certificate note; rotation dry-run on a throwaway database; bookkeeping limited to `FILE_STRUCTURE.md`, `filedescription.md`, `milestone/M7.md` and `README.md`.
+
+Summary: Wrote `docs/ops/microsoft-365-setup.md`, `docs/ops/token-key-rotation.md` and `docs/decisions/04-delegated-oauth-supersedes-d057-2026-12-16.md` (documentation only, no code). The rotation procedure was dry-run (token stored under v1, rotated to v2, script printed 1 then 0, PREVIOUS removed, token still readable); the run found the script must `import app.models`. Azure portal steps are marked unverified until the A9 smoke test. The T-542 heading above sits between another session's T-541 body and its summary because entries were appended concurrently; no earlier entry was edited.
+Status update: Completed (2026-12-16).
+
+## T-545: M7-B9 implementation plan and build (2026-12-16)
+
+Prompt: "Create a detailed implementation plan for **M7-B9** [...] Do not make any implementation or code changes yet. Present unresolved questions one at a time [...]" (planning prompt, abbreviated). Eight decisions answered "a" (recommended option each time), then plan approved: test-only Microsoft address override (cross-lane edit of A's config.py, graph_client.py, oauth.py); gap-only `test_mailbox_gate_lifecycle.py`; additive `factories/mailbox_connections.py`; frontend checks in Docker; build in the working tree, no git operations; evidence subsection under 18B of M7.md; HTTP wrapper `tests/e2e_fake_microsoft.py` over FakeMicrosoft; one journey spec with a revoke tail.
+
+Status: Needs input
+
+Summary: Built M7-B9 as tests and evidence: gate lifecycle tests, the alert flow tests, a shared mailbox-connections factory, an HTTPS fake Microsoft (with its own tests) and the M7 Playwright journey, plus the test-only Microsoft address override (approved edit of A's config, graph client and OAuth files). Backend suite 4119 passed; `tsc` and ESLint clean; Vitest 1077 passed with 1 unrelated failure (`search-screen.test.tsx`). The Playwright journey is written but was not run.
+
+Status update: Needs input (2026-12-16): the journey needs a graph-mode stack and the E2E accounts to run; the evidence table in `milestone/M7.md` marks acceptance item 11 as partial.
+
+## T-546: Step-by-step browser test guide for M7 (2026-12-16)
+
+Prompt: "now m7 is completed now tell me how can i look this changes give mme step by step guide to test your build in browser"
+
+Status: Completed
+
+Summary: Answered with a step-by-step browser guide (mock mode and graph mode with the local fake Microsoft). No code or docs changed.
+
+Status update: Completed (2026-12-16).
+
+## T-547: Expose Settings tabs (Sending Limits, Mailboxes, Mappings) to Representatives (2026-12-16)
+
+Prompt: "Update our role permissions, navigation, and plan (`plan.md` & `milestone/M7-prerequisite-user-onboarding.md`) to expose the Settings tabs (Sending Limits, Mailboxes, Mappings) to Representatives with the following exact rules: 1. Navigation & Tab Visibility (Frontend): Settings section (Sending Limits, Mailboxes, Mappings) accessible to Representatives (not hidden under an Admin-only menu); Users tab strictly Admin-only (do not build or expand Users UI now). 2. Tab-Level Permissions (Backend core.permissions + Frontend UI): Sending Limits: Representative read-only (GET allowed; hide/disable save controls in UI and enforce Admin-only on PUT/PATCH), Admin full read/write. Mailboxes: Representative can view own connected mailboxes, see approval status (Pending Approval, Approved, Rejected), click Add / Connect Mailbox (Microsoft OAuth in M7), cannot approve/reject; Admin views all mailboxes, connects own Outlook mailbox via OAuth, and Approve / Reject pending rep mailboxes. Mappings (Industry / State / Source Profile Mappings): Representative & Admin both have full view, add and edit (update core.permissions so Representative is allowed on mapping read/create/update endpoints, keeping destructive/deactivate actions Admin-only if needed). 3. Defer Users Page Work: pause further UI work on /admin/users; focus on permissions and shared Settings tabs first, and record these updated rules in plan.md (Section 4 capability table & Section 16 M7)."
+
+Status: Needs input
+
+Summary: Added `VIEW_SENDING_LIMITS` and `MANAGE_REFERENCE_MAPPINGS` (rep, admin) and moved the limit reads, mapping routes and source-profile rename onto them; deactivating a profile and every limits write stay admin-only. Frontend: the Admin menu link became "Setup" for rep and admin, the tab row is role-aware (Users admin-only), limits are read-only for a rep, and the Mailboxes tab shows a rep their own mailboxes ("Pending approval" label) while an admin also gets the all-mailboxes panel. Recorded as D-117 in Q-A.md, plan.md section 4 and M7, and the M7 prerequisite file (Users page paused); tests and file docs updated. `tsc` and `ruff` are clean; the PostgreSQL pytest suite and Vitest could not be run here.
+
+Status update: Needs input (2026-12-16): run `make check` (no DATABASE_URL here for pytest; Vitest's rolldown binding is missing in node_modules). Also confirm the "Setup" label for the menu link.
+
+## T-548: Mailboxes page: dual Rep/Admin views and OAuth self-service endpoints (2026-12-16)
+
+Prompt: "Update the Mailboxes UI page and backend endpoints in `BD_BACKEND` and `BD_FRONTEND` to align with the new OAuth-based self-service model and dual Admin/Representative views. Follow the exact UI structures shown in the specifications: Rep View `input_5c2bf3_3.jpg` (personal mailbox connection + approval status badge); Admin View `9298c7a0.jpg` (personal connection + Approval Queue + Master Directory). 1. Backend: Mailbox model tracking user_id, email, display_name, provider, status (PENDING_APPROVAL, APPROVED, REJECTED, REVOKED), is_active, connection_status (CONNECTED, NOT_CONNECTED), oauth_connected_at, encrypted refresh_token, access_token, token_expires_at. Rep endpoints: GET /api/mailboxes/me, POST /api/mailboxes/connect (Microsoft OAuth PKCE, PENDING_APPROVAL on callback), DELETE /api/mailboxes/{id}/disconnect. Admin endpoints: GET /api/admin/mailboxes (filterable by status), POST /api/admin/mailboxes/{id}/approve, /reject, /toggle-active, DELETE /api/admin/mailboxes/{id}/disconnect. 2. Frontend: role-conditional page. Rep view: header 'My mailboxes', Refresh and teal '+ Connect Outlook Mailbox' button, table EMAIL ADDRESS/OWNER/PROVIDER/STATUS/ACTIONS, Pending Approval amber and Approved green badges, Disconnect link, light-blue footer notice. Admin view: header 'Mailboxes', Refresh and '+ Connect Admin Mailbox', Section 1 'My Admin Mailbox', Section 2 'Approval Queue' with pending badge, filter pills and EMAIL/OWNER/REQUEST DATE/STATUS/ACTIONS table with Approve and Reject, Section 3 'All Mailboxes' with 'N configured' badge and EMAIL ADDRESS/OWNER/ROLE/PROVIDER/STATUS/ACTIONS table with Deactivate/Activate, Disconnect, Approve/Reject. 3. Guardrails: do not touch the dark left sidebar, the top navigation bar, or the horizontal tab pills; only replace the content area beneath them."
+
+Follow-up: the user attached the two screenshots and chose "Build from text spec".
+
+Status: Needs input
+
+Summary: Rebuilt the Mailboxes tab from the screenshots: a rep sees "My mailboxes" (table, Pending Approval / Approved badges, red Disconnect, info notice); an admin sees "Mailboxes" with My Admin Mailbox, the Approval Queue (pending count, pills, request date) and the All Mailboxes directory (Approve/Reject, Deactivate/Activate, Disconnect, collapsed manual add form for mock mode). The existing backend already has every action (connect, disconnect, approve, reject, revoke, is_active), so no model rename, migration or new route was made. Sidebar, top bar and tab pills untouched. `tsc` and ESLint are clean; Vitest and e2e not run.
+
+Status update: Needs input (2026-12-16): run `make check` (Vitest and Playwright could not run here). Decide whether to rename the model and routes to the spec names (needs a migration).
+
+## T-549: Same Microsoft logo on the admin Connect button (2026-12-16)
+
+Prompt: "use same logo which used in rep mailbox in connect outlook account"
+
+Status: Completed
+
+Summary: The admin "Connect Admin Mailbox" button now uses the same four-colour Microsoft logo as the rep button (removed the single-colour variant from its use in `MailboxesScreen.tsx`).
+
+Status update: Completed (2026-12-16).
+
+## T-550: Hide the login email from the rep's My mailboxes (2026-12-16)
+
+Prompt: "why in rep account its show account [rep@rep.com] ... we may not want to use the same email ID we logged in with to send emails. That login ID is currently being displayed in the Rep Account ... it shouldn't appear in the Rep Account either." (screenshot of My mailboxes showing rep@rep.com as Not connected)
+
+Status: Completed
+
+Summary: The row was a mailbox record with no Microsoft connection (added by hand or seeded with the login address). `MailboxesScreen` now lists only connected mailboxes (pending, approved, rejected or revoked); a never-connected or disconnected row is hidden, so only a mailbox signed in through Microsoft appears. Screen tests updated. `tsc` clean; Vitest not run here.
+
+Status update: Completed (2026-12-16).
+
+## T-551: Where the fake Microsoft URLs come from (2026-12-16)
+
+Prompt: "MS_AUTHORITY_URL=https://localhost:9100/login MS_GRAPH_BASE_URL=https://localhost:9100/graph/v1.0 where i can get these two url ?"
+
+Status: Completed
+
+Summary: Explained that both URLs are the local fake Microsoft's own addresses (port 9100, paths `/login` and `/graph/v1.0` from `tests/e2e_fake_microsoft.py`), not fetched from Azure.
+
+Status update: Completed (2026-12-16).
+
+## T-552: "what do i put here ?" (2026-12-16)
+
+Prompt: "what do i put here ?"
+
+Status: Needs input
+
+Summary: No attachment or field name came through with the message, so asked which field or screen the user means.
+
+Status update: Needs input (2026-12-16).
+
+## T-553: Are MS_AUTHORITY_URL, MS_GRAPH_BASE_URL, SSL_CERT_FILE from Entra? (2026-12-16)
+
+Prompt: "S_AUTHORITY_URL=https://localhost:9100/login MS_GRAPH_BASE_URL=https://localhost:9100/graph/v1.0 SSL_CERT_FILE=<certificate path from step 1> where can i find these field from entra or where ?"
+
+Status: Completed
+
+Summary: Explained that these three are test-only values from the local fake Microsoft, not from Entra; with real Entra they stay empty and only client id, tenant id and secret come from the app registration.
+
+Status update: Completed (2026-12-16).
+
+## T-554: Add account opens the fake Microsoft authorize URL (2026-12-16)
+
+Prompt: "while clicking add account it show this 'https://localhost:9100/login/46281611-.../oauth2/v2.0/authorize?client_id=...&redirect_uri=http%3A%2F%2Flocalhost%3A8000%2Fapi%2Fmail%2Foauth%2Fcallback&...&state=[REDACTED]&code_challenge=[REDACTED]...'"
+
+Status: Completed
+
+Summary: The fake needs `POST /__test/sign-in-as` before the authorize page works (otherwise 409), and the redirect URI must be the backend's real callback route `/mailbox-connections/callback`.
+
+Status update: Completed (2026-12-16).
+
+## T-555: User says their redirect URL is /api/mail/oauth/callback (2026-12-16)
+
+Prompt: "http://localhost:8000/api/mail/oauth/callback this is my url"
+
+Status: Completed
+
+Summary: Searched backend, frontend and docs: no route `/api/mail/oauth/callback` exists; the real route is `/mailbox-connections/callback`, so `MS_REDIRECT_URI` must be changed (and, for real Entra, the Azure redirect URI too).
+
+Status update: Completed (2026-12-16).
+
+## T-556: Fake Microsoft shows "call POST /__test/sign-in-as first" (2026-12-16)
+
+Prompt: "[Image #2] this come after clickin connect mailbox through admin what i do in next step" (screenshot of `{"detail":"call POST /__test/sign-in-as first"}` at the fake's authorize URL)
+
+Status: Completed
+
+Summary: Gave the exact curl to run (`POST /__test/sign-in-as` with the mailbox address) and the retry steps; the 409 is the fake's expected response until an account is chosen.
+
+Status update: Completed (2026-12-16).
+
+## T-557: Callback returns 404 at /api/mail/oauth/callback (2026-12-16)
+
+Prompt: "[Image #3] after runnning your command this comes" (screenshot: `localhost:8000/api/mail/oauth/callback?code=synthetic-code&state=[REDACTED]` showing `{"detail":"Not Found"}`)
+
+Status: Completed
+
+Summary: The sign-in worked; only the redirect path is wrong (`MS_REDIRECT_URI` still the non-existent `/api/mail/oauth/callback`). Fix the variable, restart API and worker, retry; a one-off shortcut is to edit the path in the address bar.
+
+Status update: Completed (2026-12-16).
+
+## T-558: Entra has /api/mail/oauth/callback saved (2026-12-16)
+
+Prompt: "but in entra i save this not http://localhost:8000/api/mail/oauth/callback not which you show"
+
+Status: Completed
+
+Summary: Confirmed from `docs/ops/microsoft-365-setup.md` 3.1 and `connections_api.py` that the route is `/mailbox-connections/callback`; the Entra redirect URI and `MS_REDIRECT_URI` must both be changed to it (Entra is not used while the fake runs).
+
+Status update: Completed (2026-12-16).
+
+## T-559: Serve the OAuth callback at /api/mail/oauth/callback (2026-12-16)
+
+Prompt: "instead of changing this you change on code"
+
+Status: Completed
+
+Summary: The Microsoft callback is now served at `GET /api/mail/oauth/callback` (new `callback_router` in `mail/connections_api.py`, mounted in `main.py`); the old `/mailbox-connections/callback` is gone. Updated tests, route matrix, `openapi.json`, the generated frontend client, the setup doc and `filedescription.md`. `ruff` clean; 73 targeted tests and 298 openapi/matrix/route tests passed in Docker; full suite and frontend checks not run.
+
+Status update: Completed (2026-12-16).
+
+## T-560: "Microsoft did not accept the sign-in" after picking the account (2026-12-16)
+
+Prompt: "[Image #4] now microsoft page is open and i select account but after selecting it show this" (screenshot of /mailboxes with the banner "Microsoft did not accept the sign-in. Please try again.")
+
+Status: Completed
+
+Summary: The callback route now works; the banner is the `code_rejected` reason, meaning the token exchange or the `/me` call got a non-200 answer. Most likely `MS_GRAPH_BASE_URL` is unset in the API environment (so `/me` went to real Graph); gave the fake's log lines to check and the fix.
+
+Status update: Completed (2026-12-16).
+
+## T-561: Fake Microsoft startup output pasted (2026-12-16)
+
+Prompt: pasted terminal output: `cd BD_BACKEND` failed (already inside it), then `.venv/bin/python tests/e2e_fake_microsoft.py` printed "Fake Microsoft on https://localhost:9100; trust it with SSL_CERT_FILE=/tmp/e2e-fake-microsoft/cert.pem".
+
+Status: Completed
+
+Summary: Confirmed the fake started correctly (the `cd` error is harmless) and gave the exact API environment and retry steps, using that certificate path.
+
+Status update: Completed (2026-12-16).
+
+## T-562: Banner "Microsoft is not responding" (error=microsoft_unavailable) (2026-12-16)
+
+Prompt: pasted browser trail: navigated to `localhost:3000/mailboxes?error=microsoft_unavailable`, banner "Microsoft is not responding. Please try again in a few minutes."
+
+Status: Completed
+
+Summary: Checked that the fake answers over HTTPS with its certificate (`/__test/health` ok), so the API process cannot reach or trust it: `SSL_CERT_FILE` unset or stale in the API, or the API runs in Docker. Gave the check and fix.
+
+Status update: Completed (2026-12-16).
+
+## T-563: Asked for proper, easy instructions (2026-12-16)
+
+Prompt: "give proper instruction explain easily"
+
+Status: Completed
+
+Summary: `BD_BACKEND/.env` does not exist (only `.env.example`), so the API in use is most likely the Docker one, which cannot reach the fake on the Mac. Gave a plain step-by-step: stop Docker api and worker, keep only the database in Docker, create `BD_BACKEND/.env`, start fake, API, worker and frontend natively, then connect.
+
+Status update: Completed (2026-12-16).
+
+## T-564: Native API fails to start: database_url missing (2026-12-16)
+
+Prompt: pasted traceback from `.venv/bin/uvicorn app.main:app --port 8000`, ending in `ValidationError ... database_url Field required`.
+
+Status: Completed
+
+Summary: Step 1 of the previous guide (create `BD_BACKEND/.env`) was not done, so `Settings()` found no `DATABASE_URL`. Explained how to create the file and restart.
+
+Status update: Completed (2026-12-16).
+
+## T-565: "microsoft unavailable" again (2026-12-16)
+
+Prompt: "it again say microsoft unavailable"
+
+Status: Completed
+
+Summary: Checked from the Mac: the fake answers over HTTPS with `SSL_CERT_FILE` (httpx 200 on localhost and 127.0.0.1) and port 8000 is held by Docker, not by a native uvicorn. So the browser still talks to the Docker API, which cannot reach the fake. Told the user to stop the Docker api/worker and start the native API.
+
+Status update: Completed (2026-12-16).
+
+## T-566: Run the fake Microsoft test fully in Docker (2026-12-16)
+
+Prompt: "but i want to run this on dokcer only not in my browser local host"
+
+Status: Completed
+
+Summary: Added `docker-compose.fake-ms.yml`: a `fake-ms` container (the existing fake Microsoft) plus graph-mode settings, a shared certificate volume and an `extra_hosts` entry for `api` and `worker`, so the whole flow runs in Docker. The fake now reads `E2E_FAKE_MS_HOST` and its certificate also names `fake-ms.localhost`. Verified in an isolated project: a container reached and trusted the fake, and the Mac reached it too; `ruff` clean, the fake's 5 tests pass. The full browser connect flow was not clicked through. Docs updated (`README.md`, `FILE_STRUCTURE.md`, `filedescription.md`).
+
+Status update: Completed (2026-12-16).
+
+## T-567: Undo the fake-ms Docker file and code change; find the real flaw (2026-12-16)
+
+Prompt: "dont create any fake docker fake.ms.yml just to run this dont do change in code just to run something first find the flaw and fix instead of creating new file and code"
+
+Status: Needs input
+
+Summary: Removed `docker-compose.fake-ms.yml` and undid my T-566 edits to `tests/e2e_fake_microsoft.py`, `README.md`, `FILE_STRUCTURE.md` and `filedescription.md` (the T-559 callback change stays); `ruff` clean. The flaw is configuration, not code: `compose` passes `MS_AUTHORITY_URL` and `MS_GRAPH_BASE_URL` from the root `.env`, and those still point at the fake on `localhost:9100`, which a container cannot reach. The root `.env` is off limits, so the user must clear those two values (with real Entra) and restart.
+
+Status update: Needs input (2026-12-16): the user has to check the root `.env` and report the masked MS_ values.
+
+## T-568: Typed ".env: docker compose ..." in the terminal (2026-12-16)
+
+Prompt: pasted terminal: `.env: docker compose up -d --force-recreate api worker.` gave `zsh: command not found: .env:`.
+
+Status: Completed
+
+Summary: The user typed the file label and the trailing full stop with the command. Gave the bare command to run.
+
+Status update: Completed (2026-12-16).
+
+## T-569: "Microsoft did not accept the sign-in" with real Entra (2026-12-16)
+
+Prompt: "Microsoft did not accept the sign-in. Please try again. is show this after clicking button it open page after selecting mail it show this"
+
+Status: Needs input
+
+Summary: API logs show the callback `/api/mail/oauth/callback` receiving a real Microsoft `code` (so authorize and the redirect URI work) and answering 303; the banner is `code_rejected`, i.e. Entra refused the token exchange. The app does not log Microsoft's error body, so the cause (most likely a wrong or expired client secret, or a redirect URI that differs from the one in the token request) is read from Entra's sign-in logs. No code changed.
+
+Status update: Needs input (2026-12-16): the user must read the AADSTS error in Entra sign-in logs and send it.
+
+## T-570: Which Entra secret field goes in MS_CLIENT_SECRET (2026-12-16)
+
+Prompt: "what i put in secret ?value or secret"
+
+Status: Completed
+
+Summary: Answered that `MS_CLIENT_SECRET` takes the secret's Value, never the Secret ID, and how to create a new one if the Value is no longer visible.
+
+Status update: Completed (2026-12-16).
+
+## T-571: What else to test now the Outlook account is connected (2026-12-16)
+
+Prompt: "now outlook account is connected and admin can send invitation request to add user to someone what other task i can do ?"
+
+Status: Completed
+
+Summary: Listed the remaining M7 checks to try in the browser, in order (invite a user, rep connects and is held for approval, admin approves, campaign sends only to test recipients, reply polling, revoke), with the D-081 and mailbox-gate caveats. No code changed.
+
+Status update: Completed (2026-12-16).
+
+## T-572: AADSTS50020 when signing in with a personal Outlook account (2026-12-16)
+
+Prompt: pasted Microsoft error: "AADSTS50020: User account '[REDACTED]@outlook.com' from identity provider 'live.com' does not exist in tenant 'Alphaleo Technology Pvt Ltd' and cannot access the application ... (Alphaleo_BD_Assistant)".
+
+Status: Completed
+
+Summary: The app registration is single-tenant (as `docs/ops/microsoft-365-setup.md` requires), so only accounts that belong to the Alphaleo tenant can sign in; a personal outlook.com account cannot. Gave the options: sign in with a work account from the tenant, or add the person as a guest. No code changed.
+
+Status update: Completed (2026-12-16).
+
+## T-573: Can the fake Microsoft be turned off? (2026-12-16)
+
+Prompt: "cd ... .venv/bin/python tests/e2e_fake_microsoft.py can i turn it off if i turn it off then my integration work or no?"
+
+Status: Completed
+
+Summary: Yes. The real Entra sign-in already reached Microsoft's own page, so the fake is not in use; it can be stopped (Ctrl+C in its terminal) as long as `MS_AUTHORITY_URL` and `MS_GRAPH_BASE_URL` stay empty. Not stopped by me, since the user started it.
+
+Status update: Completed (2026-12-16).
+
+## T-574: Fix frontend "NEXT_PUBLIC_API_BASE_URL is not set" 500 (2026-12-17)
+
+Prompt: fix this (pasted Next.js dev log: NEXT_PUBLIC_API_BASE_URL is not set, GET / 500, blocked cross-origin /_next/hmr from 10.53.1.149)
+
+Status: Completed
+
+Summary: Created git-ignored BD_FRONTEND/.env.local from the example (API base http://localhost:8000). No source change; the cross-origin warning only appears when opening the Network URL.
+
+Status update: Completed (2026-12-17).
+
+## T-575: Login page blank when opened via 10.53.1.149 (2026-12-17)
+
+Prompt: i log in via 10.53.1.149/login but it does not show change password instead showing blank login page (pasted log: GET /login?email=...&password=[REDACTED])
+
+Status: Completed
+
+Summary: Dev server blocked /_next resources from the LAN IP, so the page never hydrated and the form submitted as a native GET (credentials in URL). Added allowedDevOrigins via DEV_ALLOWED_ORIGINS in next.config.ts and env files.
+
+Status update: Completed (2026-12-17).
+
+## T-576: Expose API on LAN for 10.53.1.149 login (2026-12-17)
+
+Prompt: change it on docker compose and in env i do it myself
+
+Status: Needs input
+
+Summary: Changed the api port mapping in docker-compose.yml to 0.0.0.0:8000:8000. User sets FRONTEND_ORIGIN and NEXT_PUBLIC_API_BASE_URL in their env files, then restarts.
+
+Status update: Needs input (2026-12-17).
+
+## T-577: Company signature, Stage A backend: settings, validation, API, tokens, renderer, tests, docs (2026-12-16)
 Status: Completed
 
 Prompt: BUILD, STAGE A: BACKEND, tests and docs. No frontend, no hand edits of *.gen.ts or openapi.json. Editing under mail/, content/, ai/, campaigns/ approved; a migration ONLY if config_versions.config_type is a native database enum (check first; next free number after checking origin/main heads; tell me). No change to sending rules, eligibility, approvals or opt-out handling. Initial values: website https://alphaleo.tech/, LinkedIn https://www.linkedin.com/company/alphaleo/home/, logo https://alphaleo.tech/wp-content/uploads/2025/11/alphaleo-logo-transparent.png, location "Hyderabad, Telangana"; tagline and default title start empty. 1) SETTINGS: six keys in the settings table (company.website, company.linkedin_url, company.location, company.tagline, company.logo_url, company.default_title), typed reader/writer in new content/company_profile.py, history and audit via record_config_change with one new ConfigType value (COMPANY_PROFILE), content_config.updated with changed_fields, seed initial values on first read (code default). 2) VALIDATION: https-only URL validator (scheme https, host, no userinfo, max ~500); LinkedIn host linkedin.com or *.linkedin.com; logo ends .png/.jpg/.jpeg/.gif/.webp (query allowed); location, tagline, title plain text with caps, no control characters, reject < and >; empty allowed. 3) API: GET and PUT of the company profile under the content config routes; read any signed-in user, write EDIT_CONTENT_CONFIG; optimistic version check; add to permission matrix tests. 4) TOKENS: add company_website, company_linkedin, company_location, company_tagline to ALLOWED_FIXED_TOKENS (no logo token); {rep_title} from company.default_title; title line "<title> - <company>" or "<company>"; new _SIGNATURE_CONTENT (name, title line, Website:, LinkedIn:, location, "tagline"); empty lines dropped including the quoted tagline; do NOT rewrite existing structure_sections rows; tell me. 5) RENDERING: mail/rendering.py build_email stays pure; senders.prepare_email loads the profile and rep values and passes plain data; split body on blank lines, last paragraph is the footer (contains "unsubscribe"), the one before is the signature, otherwise render as today; HTML two-cell table with logo img (alt Alphaleo, width 96) and details, tagline below, inline styles, system fonts, 14px; plain-text twin with full URLs; html.escape everything; both built by the same function. 6) Do not change stored draft body, review screens or approvals. 7) TESTS (write, do not run): token validation, profile read/write/permissions/audit, URL validator, renderer cases, Outbox stored copies, migration test if added. 8) DOCS: USERPROMPT.md, filedescription.md, FILE_STRUCTURE.md, database.md if needed, API section. Rules: do not run tests, lint, build, docker, alembic or OpenAPI export; no git writes. Report: ConfigType enum or not (migration number), files changed, how the renderer receives values, exact test commands, how to apply the new default template, doubts.
@@ -7778,7 +8802,7 @@ Prompt: BUILD, STAGE A: BACKEND, tests and docs. No frontend, no hand edits of *
 Summary: Built Stage A of the company signature: six `company.*` settings with a typed reader/writer, history and audit (`content/company_profile.py`, `company_rules.py`), GET/PUT `/content/company-profile` with a version check, new placeholders and default signature template, the `mail/signature.py` HTML and text builder used by `mail/rendering.py` and `senders.prepare_email`, migration 0042 (the `config_type` CHECK, because the column is VARCHAR plus CHECK, not a native enum), and tests and docs. Nothing was run, as instructed.
 Status update: Completed (2026-12-16)
 
-## T-524: Company signature follow-up: blocked docs, renumber T-470 to T-523, word limit and signature (2026-12-16)
+## T-578: Company signature follow-up: blocked docs, renumber T-470 to T-523, word limit and signature (2026-12-16)
 Status: Needs input
 
 Prompt: FOLLOW-UP TO STAGE A. No frontend, no git writes, do not run tests, lint, build, docker or alembic. 1) DOCS: write the two blocked doc updates now, in the same T-entry as the rest of this work: the filedescription.md entries for every new or changed file, and the ARCHITECTURE.md note listing the new GET and PUT /content/company-profile routes. 2) LOG ID: check USERPROMPT.md and the 0041 migration header for T-IDs already used on main and on this branch's history, and renumber this work's entry (and any other place you wrote T-470) to the next free ID. 3) WORD LIMIT: investigate whether the max_words check (composer, validators, drafting) counts the signature. If it does, change it so the limit counts only the body text before the signature, not the signature. Show what you changed. If the check already ignores the signature, change nothing and tell me. 4) Do NOT change how the rep name is found ({rep_name} behaviour unchanged). 5) Add or update tests for item 3 (write only). Update USERPROMPT.md. Report: files changed, new test commands, anything uncertain.
@@ -7786,7 +8810,7 @@ Prompt: FOLLOW-UP TO STAGE A. No frontend, no git writes, do not run tests, lint
 Summary: Renumbered the earlier work from T-470 to T-523 (T-470 to T-472 were already used; the highest ID on any ref was T-522) in USERPROMPT.md, code comments, tests and docs. Wrote the filedescription.md entries. Check 2 and the AI word budget counted the whole body including the signature, so they now count only the text before the signature (`validators.words_before_signature`, `composer.fixed_word_count`), with a whole-body fallback; tests and two validator fixtures updated, new `test_word_limit_signature.py`. The rep name logic is untouched. The ARCHITECTURE.md note could not be written: the Edit tool refused the file ("directory denied by your permission settings"). Nothing was run.
 Status update: Needs input (2026-12-16): ARCHITECTURE.md is write-protected for me; text given in the chat reply.
 
-## T-525: Fix Stage A test failures: signature mismatch, phone test, migration test, lane isolation (2026-12-16)
+## T-579: Fix Stage A test failures: signature mismatch, phone test, migration test, lane isolation (2026-12-16)
 Status: Completed
 
 Prompt: FIX STAGE A TEST FAILURES. No frontend, no git writes, do not run tests/lint/build/docker/alembic, do not edit openapi.json or *.gen.ts. 1) SIGNATURE MISMATCH: several tests fail with "Fixed text missing or changed: signature" (test_ai_validators_checks, test_ai_validators_run, test_ai_engine_sequence, test_campaign_wiring). a) Investigate how the validator and the composer build the expected fixed signature and why they differ with the new default template. b) Fix in CODE: both build the signature from ONE shared function with the same inputs; keep the "fixed text must match" rule. c) Then update only hand-written test emails and fixtures still holding the old signature text; do not weaken the check. d) Tell me the cause and the fix. 2) test_ai_composer_render::test_fixed_sections_are_filled_with_the_lead_and_rep expects phone "+1 555 0100"; update to the new default (company lines). 3) test_company_profile_migration: after downgrade assert no company_profile rows remain and the voice row is still there (not that nothing else exists). 4) test_m4_lane_isolation: add exactly app.content.company_profile and app.content.company_rules to the campaigns lane allowed list with a comment (T-523); tell me if routing through ai.contracts is a very small change. 5) Update USERPROMPT.md and filedescription.md. Report: cause of item 1, files changed, test commands.
@@ -7794,9 +8818,9 @@ Prompt: FIX STAGE A TEST FAILURES. No frontend, no git writes, do not run tests/
 Summary: Cause of the "signature" failures: check 1 skipped only all-placeholder signature lines, but the composer drops any line with an empty placeholder, so lines like "Website: {company_website}" were required yet absent. Added app/ai/fixed_text.py (token values, line fill and drop rule) used by both the composer and the validator; lines with a droppable placeholder are now optional. Updated the phone test, the migration test, the lane-isolation allow-list and the validator fixture; added test_fixed_text.py. Nothing was run.
 Status update: Completed (2026-12-16)
 
-Follow-up (T-525, test-only, 2026-12-16): test_fixed_text.py now passes the subject as an AI section like the real flow; the cases.json title-line case was replaced by a name-line-dropped case, because the footer failure came from check 1's all-placeholder optional lines matching any text (not from different footer wording). No product code changed; nothing was run.
+Follow-up (T-579, test-only, 2026-12-16): test_fixed_text.py now passes the subject as an AI section like the real flow; the cases.json title-line case was replaced by a name-line-dropped case, because the footer failure came from check 1's all-placeholder optional lines matching any text (not from different footer wording). No product code changed; nothing was run.
 
-## T-526: Company signature, Stage B frontend: Company details card on the Email structures page (2026-12-16)
+## T-580: Company signature, Stage B frontend: Company details card on the Email structures page (2026-12-16)
 Status: Completed
 
 Prompt: BUILD, STAGE B: FRONTEND. UI only. Backend already has GET and PUT /content/company-profile (any signed-in user reads, only admin writes, stale version 409) and the generated client in src/lib/api is up to date. Do not edit *.gen.ts or openapi.json. Keep permissions. Match existing styling and shared components. Do not touch unrelated pages. Do not remove or reword existing text. Do not run tests/lint/build/docker/alembic. No git writes. First find the Email structures page, its admin-only editing and optimistic versions, and where placeholder help text is shown. 1) COMPANY DETAILS CARD (title "Company details", line "Used in the email signature. Changes apply to emails sent from now on."; fields Website, LinkedIn page, Logo image link, Location, Tagline, Default job title, two per row, helper texts; admin editable with Save disabled until changed, loading state, success toast, 422 under the field, 409 message with Reload button; non-admin read-only; logo preview about 96px with fallback, img alt "Alphaleo logo"; empty optional values leave the line out). 2) PLACEHOLDER HELP: add {rep_title_line}, {company_website}, {company_linkedin}, {company_location}, {company_tagline} next to the existing ones. 3) Loading, empty and error states. 4) Tests (write, not run). 5) Docs: USERPROMPT.md, filedescription.md, FILE_STRUCTURE.md. Report where the card is, files, commands, uncertainties.
@@ -7804,7 +8828,7 @@ Prompt: BUILD, STAGE B: FRONTEND. UI only. Backend already has GET and PUT /cont
 Summary: Added the Company details card to the Email structures page, above the three structures (new CompanyDetailsCard.tsx and lib/content/companyProfile.ts; two calls re-exported in lib/content/api.ts). Admin edit with Save disabled until a change, PUT with the full set and the GET's version, 422 under the field, 409 with Reload, read-only for non-admin, logo preview with fallback, loading and error states. The page had no placeholder list, so an admin's fixed-text box now gets one with all ten placeholders. Tests written (two new files, one existing file updated). Nothing was run.
 Status update: Completed (2026-12-16)
 
-## T-527: Preview as recipient, Stage 1 backend: GET /sequences/{id}/emails/{step}/preview (2026-12-16)
+## T-581: Preview as recipient, Stage 1 backend: GET /sequences/{id}/emails/{step}/preview (2026-12-16)
 Status: Needs input
 
 Prompt: BUILD, PREVIEW AS RECIPIENT, STAGE 1: BACKEND. No frontend. Do not edit *.gen.ts or openapi.json by hand. I approve editing mail/ and main.py. Do not change sending rules, eligibility, approvals or any status. Do not run tests, lint, build, docker, alembic or the OpenAPI export. No git writes. Goal: GET /sequences/{sequence_id}/emails/{step}/preview returns {subject, html_body, text_body} built by the SAME rendering code as sending. 1) SERVICE new mail/draft_preview.py using review.get_sequence (same permission and 404 rules), step 1-3 else 404/422, signature data from campaign owner and read_company_profile, render_html and render_text, follow-ups use reply_subject(first subject), mailto = campaign mailbox address else owner email. 2) SHARE: split senders._signature_data so the owner part is shared; sending identical. 3) ROUTE new mail/draft_preview_api.py, schema in mail/schemas.py, register in main.py, add to route-permission matrix tests. 4) READ-ONLY: no commit, thread, outbox, audit, draft or status change. 5) Saved draft only. 6) TESTS (write only): permissions, row counts unchanged, preview html equals sending html, follow-up subject, invalid step, missing company details, matrix row. 7) DOCS: USERPROMPT.md, filedescription.md, FILE_STRUCTURE.md, ARCHITECTURE.md (if unwritable, give text). Report files, test commands, uncertainties.
@@ -7812,9 +8836,9 @@ Prompt: BUILD, PREVIEW AS RECIPIENT, STAGE 1: BACKEND. No frontend. Do not edit 
 Summary: Added GET /sequences/{id}/emails/{step}/preview (new mail/draft_preview.py service and draft_preview_api.py route, DraftPreviewResponse in mail/schemas.py, registered in main.py). It reads the saved draft through review.get_sequence (same permission and 404 rules), builds the signature data with the new shared signature_data_for_owner (split out of senders._signature_data), and renders with render_html and render_text; follow-ups use reply_subject; unsubscribe mailto is the campaign mailbox, else the owner's email. Read-only. Tests (test_draft_preview.py) and a matrix row written; filedescription.md and FILE_STRUCTURE.md updated. ARCHITECTURE.md could not be written (directory denied by permission settings); the text is in the chat reply. Nothing was run.
 Status update: Needs input (2026-12-16): paste the ARCHITECTURE.md text.
 
-Follow-up (T-527, test-only, 2026-12-16): test_the_preview_html_equals_the_html_prepared_for_sending now records each prepared email's Message-ID in the thread (threads.record_message_id, as sending does) before preparing the next step, so the follow-ups have an earlier email; the equality assertions are unchanged and no product code changed. Nothing was run.
+Follow-up (T-581, test-only, 2026-12-16): test_the_preview_html_equals_the_html_prepared_for_sending now records each prepared email's Message-ID in the thread (threads.record_message_id, as sending does) before preparing the next step, so the follow-ups have an earlier email; the equality assertions are unchanged and no product code changed. Nothing was run.
 
-## T-528: Preview as recipient, Stage 2 frontend: button and dialog on the review page (2026-12-16)
+## T-582: Preview as recipient, Stage 2 frontend: button and dialog on the review page (2026-12-16)
 Status: Completed
 
 Prompt: BUILD, PREVIEW AS RECIPIENT, STAGE 2: FRONTEND. UI only. Backend route GET /sequences/{sequence_id}/emails/{step}/preview returns {subject, html_body, text_body}; 404, 409 "This email has no text yet", 422. Generated client is up to date; do not edit *.gen.ts or openapi.json. Keep permissions. Match styling and shared components. Do not touch unrelated pages. Do not run tests/lint/build/docker/alembic. No git writes. 1) BUTTON "Preview as recipient" on each email card of the review page, visible to everyone who can open the draft; tell me where. 2) DIALOG components/review/RecipientPreviewDialog.tsx using the shared Dialog: subject on top, SandboxedEmail fullPage, line "Shows the saved draft. Save your edits first."; loading, error with Try again, 409 server message, Close; refetch on every open. 3) IMAGES: find the frontend CSP (next.config, middleware, headers) and any blocking inside SandboxedEmail's iframe; check if the https logo can load; change only for https images and only if Outbox behaviour is unchanged, else ask. 4) TESTS (write only). 5) DOCS: USERPROMPT.md, filedescription.md, FILE_STRUCTURE.md. Report: button place, images, files, commands.
@@ -7822,7 +8846,7 @@ Prompt: BUILD, PREVIEW AS RECIPIENT, STAGE 2: FRONTEND. UI only. Backend route G
 Summary: Added a "Preview as recipient" button on each opened email card of the review page (EmailCard.tsx, review page only) and RecipientPreviewDialog.tsx (shared Dialog, subject, SandboxedEmail fullPage, "Shows the saved draft. Save your edits first.", loading, error with Try again, 409 server message, Close, refetch on every open). Re-exported the generated call in lib/review/api.ts and added describePreviewFailure. CSP check: the frontend sets none (no headers in next.config.ts, no middleware) and the iframe sandbox="allow-same-origin" does not block images, so the https logo can load; nothing was changed for images. Tests written (RecipientPreviewDialog.test.tsx); docs updated. Nothing was run.
 Status update: Completed (2026-12-16)
 
-## T-529: Unsubscribe link inside the footer sentence (2026-12-16)
+## T-583: Unsubscribe link inside the footer sentence (2026-12-16)
 Status: Completed
 
 Prompt: BUILD: UNSUBSCRIBE LINK IN THE FOOTER SENTENCE. Backend only. Do not change opt-out detection, eligibility, compliance or approval rules, the button, or the plain-text version. No openapi.json or *.gen.ts edits; do not run tests/lint/build/docker/alembic; no git writes. I approve editing mail/rendering.py and content/defaults.py. 1) RENDERER render_html: after escaping the footer paragraph, wrap its FIRST whole-word case-insensitive "unsubscribe" in an <a href=existing mailto> with an underlined inline link style in the button's colour; escape href (quote=True); works for the old and new footer; word not found leaves it unchanged; the button stays; plain text unchanged. 2) SEED DEFAULT _FOOTER_CONTENT = "Alphaleo Technologies. To opt out, click Unsubscribe." (do not rewrite existing rows; admin uses Restore default). 3) TESTS (write only). 4) DOCS: USERPROMPT.md, filedescription.md; do not try ARCHITECTURE.md. Report files, commands, what an admin must do, uncertainties.
@@ -7830,7 +8854,7 @@ Prompt: BUILD: UNSUBSCRIBE LINK IN THE FOOTER SENTENCE. Backend only. Do not cha
 Summary: render_html now links the first whole-word "unsubscribe" of the footer paragraph (escaped first, href escaped) to the existing mailto, for both the old and the new footer; the button and plain text are unchanged. Seed default footer is now "Alphaleo Technologies. To opt out, click Unsubscribe." (existing rows not rewritten; admin uses Restore default). Tests written (renderer, seed wording, signature footer assertion, privacy list); filedescription.md updated. ARCHITECTURE.md not attempted, as instructed. Nothing was run.
 Status update: Completed (2026-12-16)
 
-## T-530: Check 1 matches fixed text section by section; changed-footer regression (2026-12-16)
+## T-584: Check 1 matches fixed text section by section; changed-footer regression (2026-12-16)
 Status: Completed
 
 Prompt: FIX (product code, validators) AND TESTS. No frontend, no git writes, do not run tests/lint/build/docker/alembic. Regression: tests/test_ai_engine_sequence.py::test_validate_email_fails_an_email_whose_fixed_text_was_changed and tests/test_ai_validators_checks.py::test_fixture_case[sections-fail-footer-changed] now pass a CHANGED footer through check 1 (body_replace "unsubscribe" -> "opt out" must give FAILED "footer"). The footer must never be absorbed by an optional signature line. Fix in ai/validators.py (_fixed_line_patterns / check_required_sections) in code, not by weakening tests: match fixed text SECTION BY SECTION (paragraph by paragraph, structure order) so an optional signature line can only match inside the signature paragraph; footer, greeting and call to action match exactly (case-insensitive, whitespace-tolerant). Keep: composer output passes for all 16 company-detail combinations with the NEW template; the old-template body "Rep\nAlphaleo\n\n<footer>" passes with the OLD template; a changed greeting fails; a changed footer fails. Tests (write only): changed footer fails with a SHORT and a FULL signature for the OLD and NEW default templates; altered new wording fails; the two tests pass again; keep tests/test_fixed_text.py meaning. Docs: USERPROMPT.md, filedescription.md. Report cause, change, test commands.
@@ -7838,7 +8862,7 @@ Prompt: FIX (product code, validators) AND TESTS. No frontend, no git writes, do
 Summary: Cause of the two failures: T-529 changed the default footer to "...click Unsubscribe." (capital U); both tests replaced lowercase "unsubscribe", a no-op, so an unchanged body correctly passed (the validator was not absorbing the footer). Fixed the two replacements (cases.json, test_ai_engine_sequence) and hardened check 1: fixed text is matched section by section (one paragraph per fixed section, whole-line, only droppable-placeholder lines optional), so an optional signature line cannot reach the footer. New tests for old/new templates with short/full signatures. Nothing was run.
 Status update: Completed (2026-12-16)
 
-## T-531: Form controls 20 percent taller on every page except Leads (2026-12-17)
+## T-585: Form controls 20 percent taller on every page except Leads (2026-12-17)
 Status: Completed
 
 Prompt: UI ONLY. Make the form controls 20 percent taller on every page EXCEPT the Leads page. Applies to both rep and admin views. Do not change permissions, behaviour, text or backend. Match existing styling. Do not edit *.gen.ts or openapi.json. Do not run tests, lint, build, docker or alembic. No git writes. What to change (height only, about +20 percent, via vertical padding or min-height; font size stays the same): text inputs, search boxes, number and date inputs, selects/dropdowns, and textareas' minimum height; standard buttons (primary, secondary, outline), including the tab-style and filter buttons (Knowledge base style filter buttons, status strips, Review filters) so they keep matching each other. Examples from the New campaign page: Campaign name box, "Send from mailbox" select, "Target date" input, "Use a saved segment instead" button, "Create draft and see the leads" button. Do it in ONE place: the shared components in src/components/ui (Input, Select, Textarea, Button, Tabs/filter buttons, FormField) and any shared CSS tokens or classes in globals.css, so every page changes together, and keep the controls of the same kind equal in height to each other (for example Outbox and Replies filter bars must still match the Knowledge base filter controls, which also grow). Do NOT change: the Leads page (everything on it: the filter box, tabs, control row, table, flyouts, Assign to, Select all, Export CSV, saved segments). The Leads page uses the same shared components, so scope [message ended here, cut off]
@@ -7846,7 +8870,7 @@ Prompt: UI ONLY. Make the form controls 20 percent taller on every page EXCEPT t
 Summary: Raised the shared control-height tokens by 20 percent (field and control 40 to 48px, small 32 to 38px) in globals.css so inputs, selects, textareas, buttons, tabs, segments and filter controls grow together; icon buttons, checkbox rows, nav items, chips and table icons keep their size through new target-height tokens; two hard-coded 40px/32px button rules now use the tokens. The Leads page restores the old four tokens with a page-level style tag (leads/page.tsx). The request text was cut off after "so scope", so I read it as "keep the Leads page at its current sizes". Nothing was run.
 Status update: Completed (2026-12-17)
 
-## T-532: Standard gap between page title and subtitle on every page (2026-12-17)
+## T-586: Standard gap between page title and subtitle on every page (2026-12-17)
 Status: Completed
 
 Prompt: UI ONLY. Standardise the space between a page title and its subtitle line on EVERY page (rep and admin views, including the Leads page, title area only). Today the subtitle sits directly under the title with no gap (for example "New campaign" and "Step 1 of 2: choose the leads..."). Do not change permissions, behaviour or text. Do not edit *.gen.ts or openapi.json. Do not run tests, lint, build, docker or alembic. No git writes. Find the shared page header (PageHeader component, a shared heading class in globals.css, or repeated title + subtitle markup) and fix it in ONE place: a standard gap of about 6px between title and subtitle (title gets a normal line-height so the two lines do not touch), keep the space below the subtitle as today. If some pages build their own title and subtitle markup, switch them to the shared one or give them the same class; list every page touched. Do not change title or subtitle font sizes or colours. Update USERPROMPT.md, filedescription.md and FILE_STRUCTURE.md if files change. Report: where the gap lives, pages touched, exact commands (tsc, vitest for tests that may assert header markup, eslint).
@@ -7854,7 +8878,7 @@ Prompt: UI ONLY. Standardise the space between a page title and its subtitle lin
 Summary: The gap now lives in one token, --title-subtitle-gap (6px) in globals.css. The shared PageHeader uses it for its description and its title line-height is a unitless 1.25 (it was a fixed 32px under 36px text, which made the lines touch); pages that write their own h1 followed by a p get the same gap through one global rule h1:has(+ p); .monitor-title uses the token. No font size, colour, text or behaviour changed; no files added or removed. Nothing was run.
 Status update: Completed (2026-12-17)
 
-## T-533: New campaign page only: spacing rhythm and 20 percent taller controls (2026-12-17)
+## T-587: New campaign page only: spacing rhythm and 20 percent taller controls (2026-12-17)
 Status: Completed
 
 Prompt: UI ONLY, NEW CAMPAIGN PAGE ONLY ("New campaign", Step 1 of 2: choose the leads). Do not change any other page, text, behaviour, permissions or backend. Do not edit *.gen.ts or openapi.json. Do not run tests, lint, build, docker or alembic. No git writes. Scope the change to this page with a class or style, NOT by changing shared components or tokens; leave earlier size/spacing changes elsewhere as they are. 1) SPACING: title to subtitle about 6px with a normal title line-height; subtitle to first field about 20px; label to box about 6px; between field groups (Campaign name, "1 lead selected" line, "Use a saved segment instead" button, Send from mailbox, Target date, Campaign sending settings box) about 18-20px; inside "Campaign sending settings" about 12px between the checkbox line and the sentence below, comfortable padding; above "Create draft and see the leads" about 24px. 2) SIZE: on this page only, boxes and buttons 20 percent taller than now (Campaign name input, Send from mailbox select, Target date input, the two buttons), same font size, full width as today. 3) Check the second step and the saved-segment variants (segment picker) so they get the same spacing and heights. Docs: USERPROMPT.md, filedescription.md, FILE_STRUCTURE.md if files change. Report files, how it is scoped, commands.
@@ -7862,11 +8886,11 @@ Prompt: UI ONLY, NEW CAMPAIGN PAGE ONLY ("New campaign", Step 1 of 2: choose the
 Summary: New campaign page only. Both wizard steps now carry the class campaign-wizard (CampaignWizard.tsx) and a CSS block in globals.css hangs entirely off it: the three height tokens are set to 58px on the page element (20 percent above the 48px of T-531, so the shared Input, Select and Button grow only here), plus the requested spacing (6px title to subtitle, 20px to the form and between groups, 6px label to box, 12px and 20px padding in the sending-settings box, 24px above the buttons). Segment picker and step 2 are under the same class. No shared component or token changed. Nothing was run.
 Status update: Completed (2026-12-17)
 
-Follow-up to T-533 (2026-12-17): "Increase EVERY vertical gap on the New campaign page a little more": title to subtitle +4px, subtitle to first label +8px, label to box +4px, between field groups +8px, inside the sending-settings box +6px between lines and +4px top/bottom padding, above the Create draft button +8px; same for the saved-segment variant and step 2; box and button heights unchanged. Done in the .campaign-wizard block of globals.css: title to subtitle 10px, subtitle to form 28px, label to box 10px, field groups 28px, "N leads selected" line to its button 24px, settings box 18px between lines and 24px top/bottom padding, 32px above the submit buttons (both steps). Nothing was run.
+Follow-up to T-587 (2026-12-17): "Increase EVERY vertical gap on the New campaign page a little more": title to subtitle +4px, subtitle to first label +8px, label to box +4px, between field groups +8px, inside the sending-settings box +6px between lines and +4px top/bottom padding, above the Create draft button +8px; same for the saved-segment variant and step 2; box and button heights unchanged. Done in the .campaign-wizard block of globals.css: title to subtitle 10px, subtitle to form 28px, label to box 10px, field groups 28px, "N leads selected" line to its button 24px, settings box 18px between lines and 24px top/bottom padding, 32px above the submit buttons (both steps). Nothing was run.
 
-Follow-up to T-533 (2026-12-17): "NEW CAMPAIGN: REVIEW" page only (step 2): find why it did not get the step 1 spacing, give it the same rhythm: title to subtitle about 10px, subtitle to the Campaign details card about 28px, card heading to tiles 16px, card padding top/bottom 24px, tiles 14px apart, label to value 6px, tile padding 12px, card to Submit for drafting 32px; fonts and sizes unchanged. Reused the .campaign-wizard class (already on the step 2 section) and added three scoped rules for the card and tiles in globals.css. Nothing was run.
+Follow-up to T-587 (2026-12-17): "NEW CAMPAIGN: REVIEW" page only (step 2): find why it did not get the step 1 spacing, give it the same rhythm: title to subtitle about 10px, subtitle to the Campaign details card about 28px, card heading to tiles 16px, card padding top/bottom 24px, tiles 14px apart, label to value 6px, tile padding 12px, card to Submit for drafting 32px; fonts and sizes unchanged. Reused the .campaign-wizard class (already on the step 2 section) and added three scoped rules for the card and tiles in globals.css. Nothing was run.
 
-## T-534: Standard title-to-subtitle gap (8px) on every page, rep and admin (2026-12-17)
+## T-588: Standard title-to-subtitle gap (8px) on every page, rep and admin (2026-12-17)
 Status: Completed
 
 Prompt: UI ONLY. Standardise the gap between a page title and its subtitle line on EVERY page of the application, rep and admin (every route under src/app: Admin, Settings, Dashboard, Leads title area, Campaigns list/detail/new/review, Review, Outbox, Replies, Knowledge base, Voice and profiles, Email structures, user and sending-limit admin pages). Fix in ONE place (shared PageHeader or shared heading classes): about 8px between title and subtitle, normal title line-height, keep the space below the subtitle. SWEEP: list every route and say whether it uses the shared header; switch own-markup pages or give them the same class; list touched pages and title-only pages. Keep right-side actions aligned; no font size or colour changes; New campaign pages keep their larger 10px from .campaign-wizard. No tests, lint, build, docker or alembic run; no git writes. Update USERPROMPT.md, filedescription.md, FILE_STRUCTURE.md if files change.
@@ -7874,7 +8898,7 @@ Prompt: UI ONLY. Standardise the gap between a page title and its subtitle line 
 Summary: The gap is the single token --title-subtitle-gap in globals.css, raised from 6px to 8px. PageHeader's description, the global h1:has(+ p) rule and .monitor-title already read it; three rules with their own 6px (Lead profile header, Review lead name, unused ui-page-title) now read it too. No page file changed. Nothing was run.
 Status update: Completed (2026-12-17)
 
-## T-535: Redesign the Review list page after the reference layout (2026-12-17)
+## T-589: Redesign the Review list page after the reference layout (2026-12-17)
 Status: Completed
 
 Prompt: UI ONLY. Redesign the Review list page (the "Review" sidebar item) to follow the LAYOUT of the reference image C:\Users\srustib\reference\review-reference.png (outside the repo, read only), using the app's own colours, fonts, tokens, shared components and button styles. Do not change the sidebar, top bar, other pages, permissions, backend or API; do not edit *.gen.ts or openapi.json; keep the page title and subtitle text; who sees which campaigns is unchanged. Layout: 1) status cards (icon, label, big count: All campaigns, Needs attention, Ready, Waiting for approval, Approved, Cancelled) replacing the filter buttons, same counts and filter logic, selected card highlighted, only statuses the page has today; 2) search box with magnifier and a Sort by dropdown (Recent default; only options that work client-side); 3) expandable campaign rows (chevron, bold name, "N sequences, Created on <date>", status badge, "Last reviewed" if data exists, primary Review button with eye icon, outline Open campaign button), expanded row with Lead details, Email preview and Validation results panels loaded lazily from existing endpoints only; 4) footer "Showing a-b of n campaigns" and numbered pagination using the existing component and today's page size; 5) full width, 8px title to subtitle, shared control sizes, keep loading/empty/error states; 6) invent no data, list left-out reference elements; 7) update existing tests and add tests (cards filter and counts, search, lazy expand, Review and Open campaign routes, admin and rep same layout); 8) docs. No tests, lint, build, docker or alembic run; no git writes. Report files, left-out elements, data sources, commands.
@@ -7882,7 +8906,7 @@ Prompt: UI ONLY. Redesign the Review list page (the "Review" sidebar item) to fo
 Summary: Rebuilt the Review list as status cards, a search + Sort by row, and one expandable row per campaign (name, "N sequences, Created on date", campaign status badge, Review and Open campaign buttons), with Lead details / Email preview / Validation results loaded on open from the existing sequence endpoint, and the shared numbered pager (10 campaigns per page, extracted from DataTable into NumberedPager). The reference image does not exist at the given path (the folder only holds vitest-full.txt), so the layout follows the written description. Left out: Generating card, "Last reviewed", purple/"Fix" links. Tests rewritten and added, nothing run.
 Status update: Completed (2026-12-17)
 
-## T-536: Restyle the Campaigns list page after the reference layout (2026-12-17)
+## T-590: Restyle the Campaigns list page after the reference layout (2026-12-17)
 Status: Completed
 
 Prompt: UI ONLY. Restyle the Campaigns list page (sidebar "Campaigns") to follow the LAYOUT of the reference image C:\Users\srustib\reference\campaigns-reference.png (outside the repo), same for rep and admin, using the app's own colours, fonts, tokens and shared components. No change to sidebar, top bar, other pages, permissions, backend or API; no *.gen.ts or openapi.json edits; keep title and subtitle text; visibility unchanged. Layout: 1) title row with New campaign primary button (plus icon); 2) status tabs with count pills (All campaigns, Draft, In review, Waiting for approval, Running, Cancelled) in the shared tab-button style, search and "Sort by: Recent" at the far right (sort options only if the data allows); 3) table in one white card with the navy header: Name (link), Status (badge with icon), Owner, Mailbox, Lead(s)/selected, Clicked, Target date, Created, Action (small outline Review/Edit button and a "..." menu with only existing actions); leave out columns with no data; keep extra columns the page already has; 4) footer "Showing a-b of n campaigns" with numbered pagination at today's page size using the existing pager; 5) full width, 8px title/subtitle gap, shared control sizes, keep loading/empty/error states; 6) update and add tests; 7) docs. No tests, lint, build, docker or alembic run; no git writes. Report files, left-out columns, the "..." menu, commands.
@@ -7890,9 +8914,9 @@ Prompt: UI ONLY. Restyle the Campaigns list page (sidebar "Campaigns") to follow
 Summary: Restyled the Campaigns list: plus icon on New campaign, "Sort by" (Recent, Oldest, Name, Most leads, Target date), status badge icons, a new Action column (Edit for your draft, View for another's draft, Review otherwise) with a "..." menu of links to existing pages only, and 18-per-page numbered paging via the shared pager. The reference image does not exist at the given path, so the layout follows the written description. "Clicked" is left out (no such data in the list response). Tests extended and added, nothing run.
 Status update: Completed (2026-12-17)
 
-Follow-up to T-536 (2026-12-17): test-only type fix. `tests/unit/campaign-list-helpers.test.ts` passed plain strings where `CampaignStatus` is expected (TS2322 at the `for (const status of [...])` loop and the `labels` helper). Imported `CampaignStatus` from `@/lib/campaigns/api`, typed the loop's status list and the helper parameter as `CampaignStatus`; nothing the tests check changed. Scanned `review-campaign-rows.test.ts`, `ReviewQueue.test.tsx` and `CampaignList.test.tsx`: their status values are contextually typed literals or untyped mock data, so no other change was needed. Nothing was run.
+Follow-up to T-590 (2026-12-17): test-only type fix. `tests/unit/campaign-list-helpers.test.ts` passed plain strings where `CampaignStatus` is expected (TS2322 at the `for (const status of [...])` loop and the `labels` helper). Imported `CampaignStatus` from `@/lib/campaigns/api`, typed the loop's status list and the helper parameter as `CampaignStatus`; nothing the tests check changed. Scanned `review-campaign-rows.test.ts`, `ReviewQueue.test.tsx` and `CampaignList.test.tsx`: their status values are contextually typed literals or untyped mock data, so no other change was needed. Nothing was run.
 
-## T-537: Campaign activity timeline, stage 1 backend (2026-12-17)
+## T-591: Campaign activity timeline, stage 1 backend (2026-12-17)
 Status: Completed
 
 Prompt: BUILD, CAMPAIGN ACTIVITY TIMELINE, STAGE 1: BACKEND. No frontend. Do not edit *.gen.ts or openapi.json by hand. Approved: audit/event recording and one read endpoint. Do NOT change any sending, eligibility, approval, compliance or status rule; recording an event must never change behaviour or fail the action it records. Do not run tests, lint, build, docker, alembic or the OpenAPI export. No git writes. Goal: the campaign Activity tab shows the FULL history from creation to the last follow-up (created, leads added/removed/excluded, drafting started, drafts per lead, failed/retried, edits, AI edit, validation counts, submitted for review, approval requested/approved/rejected with notes and feedback, special/admin approval, withdrawn, schedule, started, paused/resumed, cancelled, completed, each email queued/sent/failed/retried per step, replies and classification, unsubscribe, bounce, compliance skips, sending limit holds, settings override changes). Steps: 1) find what exists and reuse; 2) record missing events with the existing audit mechanism (campaign id as object), new table only if truly required; 3) per-email events and replies/bounces derived at read time; 4) one read route GET /campaigns/{id}/activity extended compatibly: pagination, newest first, group filter (all, setup, drafting, approvals, sending, replies), rows with id, time, group, kind, title, actor_name or null, details; permissions like the campaign detail (other rep 404); permission matrix; 5) privacy: details have ids, counts, step names, reasons and reviewer feedback only; 6) read-time backfill for existing campaigns, flagged backfilled=true, nothing written; 7) tests (write only); 8) docs: USERPROMPT.md, filedescription.md, FILE_STRUCTURE.md, database.md only if a migration; ARCHITECTURE.md text if unwritable. Report event-by-event where recorded or derived, files, migration yes/no, test commands, uncertainties.
@@ -7900,13 +8924,13 @@ Prompt: BUILD, CAMPAIGN ACTIVITY TIMELINE, STAGE 1: BACKEND. No frontend. Do not
 Summary: Added a merged, paged, group-filtered campaign history at GET /campaigns/{id}/activity (new `mail/timeline*.py`; the old audit-only route was removed). Six new audit events are written with `record_best_effort` (SAVEPOINT, never fails the action); per-email, reply and bounce rows are derived at read time; older campaigns get a flagged read-time backfill. No migration. Tests written, nothing run.
 Status update: Completed (2026-12-17). openapi.json and the generated client still need the export (not run).
 
-Follow-up to T-537 (2026-12-17): test-only fix of 19 failures. (A) `test_campaign_draft_race.py` is the only test that really commits `run_draft` on separate connections; since T-537 `run_draft` writes `campaign.sequence_drafted` and `campaign.drafting_finished` audit rows that its cleanup (which deleted the campaign, user and leads) left behind in the append-only `audit_log`, so later exact-audit-list tests saw them. Its cleanup now deletes that campaign's audit rows inside one transaction with `SET LOCAL session_replication_role = replica` (the technique the migration tests already use to skip triggers). `test_import_upload.py` and `test_leads_quarantine.py` are untouched. (B) `test_campaign_timeline.py`: a SENT row also needs `scheduled_for` (`ck_outreach_messages_scheduled_has_slot`) besides `sent_at`; the test now sets both. App code unchanged; nothing run.
+Follow-up to T-591 (2026-12-17): test-only fix of 19 failures. (A) `test_campaign_draft_race.py` is the only test that really commits `run_draft` on separate connections; since T-537 `run_draft` writes `campaign.sequence_drafted` and `campaign.drafting_finished` audit rows that its cleanup (which deleted the campaign, user and leads) left behind in the append-only `audit_log`, so later exact-audit-list tests saw them. Its cleanup now deletes that campaign's audit rows inside one transaction with `SET LOCAL session_replication_role = replica` (the technique the migration tests already use to skip triggers). `test_import_upload.py` and `test_leads_quarantine.py` are untouched. (B) `test_campaign_timeline.py`: a SENT row also needs `scheduled_for` (`ck_outreach_messages_scheduled_has_slot`) besides `sent_at`; the test now sets both. App code unchanged; nothing run.
 
-Follow-up to T-537 (2026-12-17): test-only fix, second round. Cause: my previous cleanup in `test_campaign_draft_race.py` ran the campaign, lead, person, company and user deletes in the same transaction as `SET LOCAL session_replication_role = replica`; that mode switches off the triggers that implement ON DELETE CASCADE, so the campaign's leads, sequences, drafts and validation results were left behind (the one extra campaign with 2 leads, 2 sequences, 6 drafts and 54 results that every later test saw). The cleanup already ran per test (function-scoped fixture, `finally`). Now the normal deletes run first with triggers on, and the audit-row delete runs in its own transaction with replica mode, in a nested `finally` so it also runs if the first part fails. Other real-commit tests checked: `test_outreach_scheduler_worker.py` (no rows written), `test_health.py`, `test_reset_data.py` (own reset); none needs a change. App code unchanged; nothing run.
+Follow-up to T-591 (2026-12-17): test-only fix, second round. Cause: my previous cleanup in `test_campaign_draft_race.py` ran the campaign, lead, person, company and user deletes in the same transaction as `SET LOCAL session_replication_role = replica`; that mode switches off the triggers that implement ON DELETE CASCADE, so the campaign's leads, sequences, drafts and validation results were left behind (the one extra campaign with 2 leads, 2 sequences, 6 drafts and 54 results that every later test saw). The cleanup already ran per test (function-scoped fixture, `finally`). Now the normal deletes run first with triggers on, and the audit-row delete runs in its own transaction with replica mode, in a nested `finally` so it also runs if the first part fails. Other real-commit tests checked: `test_outreach_scheduler_worker.py` (no rows written), `test_health.py`, `test_reset_data.py` (own reset); none needs a change. App code unchanged; nothing run.
 
-Follow-up to T-537 (2026-12-17): frontend build fix. The generated client no longer has `ActivityEntry` and `ActivityResponse`; the endpoint now returns `TimelineEntry` and `AppMailTimelineSchemasTimelineResponse`. `lib/monitor/api.ts` re-exports them as `CampaignTimelineEntry`, `CampaignTimelineGroup` and `CampaignTimelineResponse`; `use-monitor.ts`, `ActivityLog.tsx` and `CampaignActivityTab.tsx` use those names with explicit parameter types (no implicit any), key rows by the entry `id`, and show the server's `title` and `actor_name` (the old `activityLabel` lookup no longer matches the new `kind` names). `MonitorScreen.test.tsx` mock updated to the new shape. No `*.gen.ts` or `openapi.json` edits; nothing run.
+Follow-up to T-591 (2026-12-17): frontend build fix. The generated client no longer has `ActivityEntry` and `ActivityResponse`; the endpoint now returns `TimelineEntry` and `AppMailTimelineSchemasTimelineResponse`. `lib/monitor/api.ts` re-exports them as `CampaignTimelineEntry`, `CampaignTimelineGroup` and `CampaignTimelineResponse`; `use-monitor.ts`, `ActivityLog.tsx` and `CampaignActivityTab.tsx` use those names with explicit parameter types (no implicit any), key rows by the entry `id`, and show the server's `title` and `actor_name` (the old `activityLabel` lookup no longer matches the new `kind` names). `MonitorScreen.test.tsx` mock updated to the new shape. No `*.gen.ts` or `openapi.json` edits; nothing run.
 
-## T-538: Redesign the Login page to match the reference image (2026-12-17)
+## T-592: Redesign the Login page to match the reference image (2026-12-17)
 Status: Completed
 
 Prompt: UI ONLY. Redesign the Login page to match the reference image C:\Users\srustib\reference\login-reference.png as closely as possible (the prompt also pointed at 'c:\Users\srustib\Downloads\Alphaleo BD SaaS Sign-In Page.png'). Do not change sign-in logic, CSRF handling, API calls, redirects, error and lockout messages, forced-password-reset flow, session handling or permissions; no *.gen.ts or openapi.json edits; run nothing; no git writes; keep every message with the same wording. Background: light blue-to-white gradient with pale rounded blobs (top-left, top-right stronger, bottom-right, bottom-left wave), CSS or inline SVG, aria-hidden. Left: inline SVG "A" brand mark + "Alphaleo BD", two-line headline ("Smarter Outreach." navy, "Stronger Connections." blue), sub text, three feature rows (envelope, bar chart, bolt), paper-plane illustration with dashed path. Right: white 520px card, 20px radius, 3px blue top border, "Welcome Back" + wave emoji, subtitle, Email and Password inputs with icons, show/hide eye toggle, "Forgot Password?" only if a reset flow exists, full-width gradient Sign In button with arrow keeping loading/disabled states, no divider or Google button. Footer "Secure & Trusted | Powered by Alphaleo BD". Rules: scoped to this page only, keep label association, autocomplete, Enter-to-submit, blue focus rings, notice/error area; responsive (stack below 900px, hide illustration and features below 600px); light theme only; inline SVG, no new dependencies; update login tests (add no-Google test); update USERPROMPT.md, filedescription.md, FILE_STRUCTURE.md. Report files, Forgot Password decision, how background and illustrations are built, commands.
@@ -7914,6 +8938,17 @@ Prompt: UI ONLY. Redesign the Login page to match the reference image C:\Users\s
 Summary: Rebuilt the login page after the Sign-In reference image (LoginShell, LoginIcons and a scoped login.module.css; LoginForm re-marked-up, logic untouched). "Forgot Password?" left out (no reset flow exists), no Google button or "or" divider. Login tests updated, shell test added. Nothing run.
 Status update: Completed (2026-12-17). Note: login-reference.png does not exist in C:\Users\srustib\reference; the image used is Downloads\Alphaleo BD SaaS Sign-In Page.png.
 
-Follow-up to T-538 (2026-12-17): login page layout fixes (CSS and icon sizes only). (1) Height: the app runs at `html { zoom: 0.6 }` (T-230) and viewport units are not scaled by zoom, so `min-height: 100vh` and the `vw` blobs covered only 60% of the window; the page now uses `calc(100dvh / var(--app-zoom))` (100vh fallback) and `--vw` for blob sizes, so background, wave and footer reach the window bottom. (2) Two 40% columns, card centred in the second (centre at 60% of the window, 20% free on the right); text block unchanged. (3) Card and contents 30% bigger with real px sizes (width 676px, padding, radius, fonts, 70px inputs, 73px button, icons), capped at the window width. Stacking below 900px kept. Tests assert no sizes, so unchanged. Nothing run.
+Follow-up to T-592 (2026-12-17): login page layout fixes (CSS and icon sizes only). (1) Height: the app runs at `html { zoom: 0.6 }` (T-230) and viewport units are not scaled by zoom, so `min-height: 100vh` and the `vw` blobs covered only 60% of the window; the page now uses `calc(100dvh / var(--app-zoom))` (100vh fallback) and `--vw` for blob sizes, so background, wave and footer reach the window bottom. (2) Two 40% columns, card centred in the second (centre at 60% of the window, 20% free on the right); text block unchanged. (3) Card and contents 30% bigger with real px sizes (width 676px, padding, radius, fonts, 70px inputs, 73px button, icons), capped at the window width. Stacking below 900px kept. Tests assert no sizes, so unchanged. Nothing run.
 
-Follow-up to T-538 (2026-12-17): left side of the login page 30% bigger (CSS and icon sizes only, real px, no transform): brand mark 52 to 68px and name 36 to 47px; headline 48 to up to 62px; sub text 22 to up to 29px; feature tiles 48 to 62px, icons 22 to 29px, text 19 to 25px, row gap 12 to 16px; paper plane 420x180 to 546x234px; block gaps 14/44/24/36/24 to 18/57/31/47/31px; stacked sizes enlarged the same. The headline and sub text use clamp() on `--vw` (window width divided by the app zoom) so at 1280, 1440 and 1920 wide they stay inside the 40% left column, clear of the card (which starts at about 44%). Left edge, vertical centring and the 900px/600px breakpoints unchanged; card untouched; tests assert no sizes. Nothing run.
+Follow-up to T-592 (2026-12-17): left side of the login page 30% bigger (CSS and icon sizes only, real px, no transform): brand mark 52 to 68px and name 36 to 47px; headline 48 to up to 62px; sub text 22 to up to 29px; feature tiles 48 to 62px, icons 22 to 29px, text 19 to 25px, row gap 12 to 16px; paper plane 420x180 to 546x234px; block gaps 14/44/24/36/24 to 18/57/31/47/31px; stacked sizes enlarged the same. The headline and sub text use clamp() on `--vw` (window width divided by the app zoom) so at 1280, 1440 and 1920 wide they stay inside the 40% left column, clear of the card (which starts at about 44%). Left edge, vertical centring and the 900px/600px breakpoints unchanged; card untouched; tests assert no sizes. Nothing run.
+
+
+Follow-up to T-592 (2026-12-17): test-only fix after merging origin/main. `ChangePasswordForm.test.tsx` ("LoginForm 401 messages", 2 tests) looked for a button named "Sign in"; the redesigned login button reads "Sign In", so the query is now `name: /sign in/i` (it does not match "Signing in…"). Message assertions unchanged. `LoginForm.test.tsx`, `auth-and-logout.test.tsx` and `LoginShell.test.tsx` were checked: none has the old query (LoginForm already uses "Sign In"). Nothing run.
+
+## T-593: Run the failing frontend test files and fix errors (2026-12-17)
+Status: Completed
+
+Prompt: Failing test files reported: NavMenus.test.tsx (3), AdminLimits.test.tsx (1), MailboxesScreen.test.tsx (22), AdminMailboxes.test.tsx (5), admin-mailboxes-helpers.test.ts (1). "run this test file if any error comes please fix it"
+
+Summary: The five test files were stale against the changed UI, not the code. NavMenus (Admin renamed Setup, reps now get a Settings menu group), MailboxesScreen (mock user lacked `email`), AdminMailboxes (address also in a visually-hidden span, so first match is used), AdminLimits (role-based textbox query), admin-mailboxes-helpers ("Pending Approval" label). Test files only; full Vitest suite 107 files green, eslint clean.
+Status update: Completed (2026-12-17).

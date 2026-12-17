@@ -2277,6 +2277,8 @@ Refines D-085 and D-112.
 
 **D-116** (2026-12-07, T-341) — From the Inspect view, the owning rep or an admin may remove a lead, with a confirmation, only while the campaign is paused (T-342: the button is hidden otherwise) and only while no email to that lead has been sent or is being sent. Removal deletes the lead's campaign record and all its unsent emails (First email, Follow-up 1, Follow-up 2) in one transaction, so Selected, Eligible and Queued counts drop, and writes an audit event (who, which campaign, when). The lead's cooling-off is unchanged because only a real send sets it. No admin approval is needed.
 
+**D-117** (2026-12-16, T-547) — The Setup area (Sending limits, Mailboxes, Mappings tabs) is open to reps. Sending limits: a rep reads the global limits and the default time zone; only an admin saves them. Mailboxes: a rep connects and sees their own mailboxes with their approval status (Pending approval, Approved, Rejected); only an admin sees every mailbox and approves, rejects or revokes. Mappings: a rep and an admin both view, add and edit the industry and state mappings and rename or relabel a source profile; deactivating or reactivating a source profile stays admin-only. The Users tab stays admin-only and its screen is not extended for now. Supersedes the admin-only mappings part of D-104 and D-114; managers still see none of these tabs.
+
 ---
 
 ## Open Questions & Assumptions

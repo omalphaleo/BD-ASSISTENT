@@ -1,9 +1,9 @@
 """Industry and state mapping routes under /reference-mappings (M2-B6, D-076, D-104).
 
-Needed so an admin can list, add and edit the mappings that tidy imported industries and
+Needed so a rep or admin can list, add and edit the mappings that tidy imported industries and
 states. Thin handlers: the rules live in leads.mappings. Every route needs
-MANAGE_SOURCE_PROFILES (admin only); each change is audited by the service. Errors use fixed
-messages and never echo submitted values.
+MANAGE_REFERENCE_MAPPINGS (rep and admin, T-547); each change is audited by the service. Errors
+use fixed messages and never echo submitted values.
 """
 
 import uuid
@@ -39,7 +39,8 @@ EXISTS_DETAIL = "A mapping for this wording already exists."
 BLANK_DETAIL = "A required value must not be blank."
 
 Db = Annotated[Session, Depends(get_session)]
-Admin = Annotated[User, Depends(require_permission(Permission.MANAGE_SOURCE_PROFILES))]
+# Rep and admin both view, add and edit mappings (T-547).
+Admin = Annotated[User, Depends(require_permission(Permission.MANAGE_REFERENCE_MAPPINGS))]
 Search = Annotated[str | None, Query(max_length=255, description="Text inside the wording")]
 Limit = Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)]
 Offset = Annotated[int, Query(ge=0)]

@@ -17,6 +17,9 @@ class DeferReason(StrEnum):
     CONTACT_LIMIT = "contact_limit"  # person already received the maximum in 30 days
     MIN_GAP = "min_gap"  # minimum business days since the last email not yet reached
     OUTSIDE_WINDOW = "outside_window"  # outside Monday to Friday sending hours (prospect zone)
+    # The mailbox is not approved (pending, rejected, revoked, not connected); M7-B2, D8. Waits
+    # for an Admin to approve it again or the rep to pick another mailbox.
+    MAILBOX_NOT_APPROVED = "mailbox_not_approved"
 
 
 class SendOutcome(StrEnum):

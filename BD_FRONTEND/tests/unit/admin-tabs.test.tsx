@@ -10,7 +10,8 @@ import { describe, expect, it, vi } from "vitest";
 import AdminTabs from "@/components/admin/AdminTabs";
 import DevTestingTabs from "@/components/admin/DevTestingTabs";
 import { DEV_TESTING_TABS, activeDevTestingTab } from "@/lib/admin/dev-testing-tabs";
-import { ADMIN_TABS, activeAdminTab } from "@/lib/admin/tabs";
+import { ADMIN_TABS, activeAdminTab, adminTabsFor } from "@/lib/admin/tabs";
+import { AuthProvider } from "@/lib/auth-context";
 import { activeNavPath, mainMenuItems } from "@/lib/nav-active";
 import { NAV_ITEMS } from "@/lib/nav-items";
 
@@ -18,11 +19,11 @@ const pathnameMock = vi.hoisted(() => ({ value: "/admin" }));
 vi.mock("next/navigation", () => ({ usePathname: () => pathnameMock.value }));
 
 describe("main menu with the Admin tabs", () => {
-  it("shows Admin, Dev testing right after it, and My profile, but none of the sub-tab screens", () => {
+  it("shows Setup, Dev testing right after it, and My profile, but none of the sub-tab screens", () => {
     const labels = mainMenuItems(NAV_ITEMS).map((item) => item.label);
 
-    expect(labels).toContain("Admin");
-    expect(labels[labels.indexOf("Admin") + 1]).toBe("Dev testing");
+    expect(labels).toContain("Setup");
+    expect(labels[labels.indexOf("Setup") + 1]).toBe("Dev testing");
     expect(labels).toContain("My profile");
     for (const hidden of [
       "Mappings",
@@ -69,12 +70,43 @@ describe("activeAdminTab", () => {
   });
 });
 
-describe("AdminTabs", () => {
-  it("lists the four tabs (no Overview, no testing tools) and marks the one for the current page", () => {
-    pathnameMock.value = "/admin/mailboxes";
-    render(<AdminTabs />);
+/** Renders the tab row for a user, inside the provider the real (app) layout supplies. */
+function renderTabs(role: "rep" | "admin") {
+  const user = { id: "1", email: `${role}@example.test`, role, must_change_password: false } as const;
+  return render(
+    <AuthProvider user={user} csrfToken="test-csrf-token">
+      <AdminTabs />
+    </AuthProvider>,
+  );
+}
 
-    const nav = screen.getByRole("navigation", { name: "Admin sections" });
+describe("adminTabsFor", () => {
+  it("keeps Users admin only and gives a manager no tab", () => {
+    expect(adminTabsFor("admin").map((tab) => tab.id)).toEqual(["limits", "mailboxes", "mappings", "users"]);
+    expect(adminTabsFor("rep").map((tab) => tab.id)).toEqual(["limits", "mailboxes", "mappings"]);
+    expect(adminTabsFor("manager")).toEqual([]);
+  });
+});
+
+describe("AdminTabs", () => {
+  it("rep: sees Sending limits, Mailboxes and Mappings but never Users (T-547)", () => {
+    pathnameMock.value = "/admin/limits";
+    renderTabs("rep");
+
+    const nav = screen.getByRole("navigation", { name: "Setup sections" });
+    expect(within(nav).getAllByRole("link").map((link) => link.textContent)).toEqual([
+      "Sending limits",
+      "Mailboxes",
+      "Mappings",
+    ]);
+    expect(within(nav).queryByRole("link", { name: "Users" })).not.toBeInTheDocument();
+  });
+
+  it("admin: lists the four tabs (no Overview, no testing tools) and marks the one for the current page", () => {
+    pathnameMock.value = "/admin/mailboxes";
+    renderTabs("admin");
+
+    const nav = screen.getByRole("navigation", { name: "Setup sections" });
     expect(within(nav).getAllByRole("link")).toHaveLength(ADMIN_TABS.length);
     expect(within(nav).getByRole("link", { name: "Mailboxes" })).toHaveAttribute(
       "aria-current",
