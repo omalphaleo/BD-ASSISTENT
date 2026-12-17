@@ -46,6 +46,8 @@ from app.outreach.throttle import SEND_GAP_MAX_SECONDS, SEND_GAP_MIN_SECONDS, SL
 Status = OutreachMessageStatus
 # Emails that still have to go out and are not paused (the "Queued" tab and counter).
 QUEUED_STATUSES: Final = (Status.PLANNED, Status.SCHEDULED, Status.SENDING, Status.DEFERRED)
+
+
 class QueueFilter(enum.StrEnum):
     """The tabs of the job queue table."""
 

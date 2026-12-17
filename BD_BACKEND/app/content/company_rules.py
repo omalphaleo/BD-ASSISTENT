@@ -21,7 +21,7 @@ LINKEDIN_HOST: Final = "linkedin.com"
 # Image types every mail client shows; SVG is left out on purpose (many clients block it).
 LOGO_EXTENSIONS: Final = (".png", ".jpg", ".jpeg", ".gif", ".webp")
 # Characters that could break out of an HTML attribute or a quoted value, or hide in a URL.
-_FORBIDDEN_URL_CHARS: Final = frozenset('<>"\'\\{}')
+_FORBIDDEN_URL_CHARS: Final = frozenset("<>\"'\\{}")
 _FORBIDDEN_TEXT_CHARS: Final = frozenset("<>{}")
 # The company named in the second line of the signature (Q-CONTENT-07).
 COMPANY_LINE: Final = "Alphaleo"

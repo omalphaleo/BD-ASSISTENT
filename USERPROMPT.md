@@ -8971,6 +8971,16 @@ Summary: Added `mailboxes.is_primary` (migration 0043, one per owner), `connecti
 
 Status update: Completed (2026-12-17).
 
+## T-581: Docker image build fails; fix and run the containers (2026-12-17)
+
+Prompt: docker image  build fail please fix it run container
+
+Status: Completed
+
+Summary: Two failures. (1) Frontend build: the generated API client was inconsistent after the branch merge; regenerated `openapi.json` check and the client (`npm run generate:api`). (2) API start: two migrations were numbered 0042 after the merge (upstream `0042_config_type_company_profile`); renumbered mine to 0043 (approval email deliveries) and 0044 (`is_primary`), made both skip objects that already exist, re-stamped the dev database to 0041 and let it upgrade. All four containers are up; API `/health` and the login page answer 200.
+
+Status update: Completed (2026-12-17).
+
 ## T-580: Question: where does the screen show the primary account? (2026-12-17)
 
 Prompt: [screenshot of Admin > Mailboxes] where it show this is primary account ?
@@ -8988,5 +8998,15 @@ Prompt: still went to admin@admin.com [screenshot of Admin > Mailboxes: the admi
 Status: Completed
 
 Summary: The approval email was addressed to each admin's login email. Added `recipient_address()` in `notifications/approval_email.py`: it now goes to the admin's primary connected mailbox (else any approved or pending one), falling back to the login email only when none is connected. One new test; the approval and primary-mailbox tests pass (25).
+
+Status update: Completed (2026-12-17).
+
+## T-580: Restyle the leads page to match the login page (2026-12-17)
+
+Prompt: http://localhost:3000/leads change leads page according to login page
+
+Status: Completed
+
+Summary: Leads page now uses the login page's look: blue accent, navy text, cool grey borders and the soft blue gradient background. Done with a page-scoped token override (`LEADS_LOGIN_THEME` in `leads/page.tsx`), so other pages and dark mode are unchanged. Not checked in a browser.
 
 Status update: Completed (2026-12-17).
