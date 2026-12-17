@@ -4,7 +4,9 @@
  * Needed so the two steps (leads, then review and submit), the "planned" target date, the
  * exclusion counts and the display of the server's refusals cannot regress unnoticed. The
  * generated API client and the router are faked, so no request is sent, and every row below is
- * synthetic. Rules stay on the server: the screen only shows what it answers.
+ * synthetic. Rules stay on the server: the screen only shows what it answers. The mailbox
+ * picker and its hints for a pending, rejected, revoked or missing mailbox are covered here
+ * too (M7-B7).
  */
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -157,9 +159,60 @@ describe("CampaignWizard", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(/mailbox was not set/);
   });
 
+  /** Fakes the two own-mailboxes calls: the default (approved only) and include_unapproved=true. */
+  function offerNone(unapproved: { connection_status: string }[] | "fail") {
+    mocks.ownMailboxes.mockImplementation((options?: { query?: { include_unapproved?: boolean } }) => {
+      if (!options?.query?.include_unapproved) return Promise.resolve({ data: { items: [] } });
+      return unapproved === "fail"
+        ? Promise.reject(new Error("network"))
+        : Promise.resolve({ data: { items: unapproved } });
+    });
+  }
+
+  it.each([
+    ["pending_approval", /waiting for admin approval/],
+    ["rejected", /admin rejected your mailbox/],
+    ["revoked", /admin revoked your mailbox/],
+    ["not_connected", /no mailbox approved for sending/],
+  ])("a %s mailbox gets its own hint with a link to My mailboxes", async (status, text) => {
+    offerNone([{ ...mailbox("m1", "a@example.com"), connection_status: status }]);
+    render(<CampaignWizard />);
+    const note = await screen.findByRole("status");
+    expect(note).toHaveTextContent(text);
+    expect(screen.getByRole("link", { name: "Go to My mailboxes" })).toHaveAttribute("href", "/mailboxes");
+    expect(screen.queryByLabelText("Send from mailbox")).not.toBeInTheDocument();
+  });
+
+  it("when the explaining call fails the generic hint is shown and no error appears", async () => {
+    offerNone("fail");
+    render(<CampaignWizard />);
+    expect(await screen.findByText(/no mailbox approved for sending/)).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("an approved mailbox shows the picker and no hint, and asks for nothing else", async () => {
+    mocks.ownMailboxes.mockResolvedValue({
+      data: { items: [{ ...mailbox("m1", "a@example.com"), connection_status: "approved" }] },
+    });
+    render(<CampaignWizard />);
+    expect(await screen.findByLabelText("Send from mailbox")).toHaveValue("m1");
+    expect(screen.queryByRole("link", { name: "Go to My mailboxes" })).not.toBeInTheDocument();
+    expect(mocks.ownMailboxes).toHaveBeenCalledTimes(1); // no include_unapproved call
+  });
+
+  it("with no mailbox the rep can still save a draft (the server blocks sending)", async () => {
+    offerNone([{ ...mailbox("m1", "a@example.com"), connection_status: "pending_approval" }]);
+    mocks.create.mockResolvedValue({ data: draft });
+    const user = userEvent.setup();
+    render(<CampaignWizard />);
+    await screen.findByRole("status");
+    await fillStepOne(user);
+    expect(screen.getByRole("button", { name: /Create draft/ })).toBeEnabled();
+  });
+
   it("a rep with no connected mailbox sees a note and can still save a draft", async () => {
     render(<CampaignWizard />);
-    expect(await screen.findByText(/no connected mailbox yet/)).toBeInTheDocument();
+    expect(await screen.findByText(/no mailbox approved for sending/)).toBeInTheDocument();
     expect(screen.queryByLabelText("Send from mailbox")).not.toBeInTheDocument();
   });
 

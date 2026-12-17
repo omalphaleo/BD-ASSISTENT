@@ -43,6 +43,7 @@ export const DEFER_LABELS: Record<string, string> = {
   company_cap: "Company daily limit",
   daily_cap: "Mailbox daily limit",
   hourly_cap: "Mailbox hourly limit",
+  mailbox_not_approved: "Waiting for mailbox approval",
 };
 
 export const STATUS_OPTIONS = Object.keys(

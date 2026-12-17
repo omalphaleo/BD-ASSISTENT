@@ -6,6 +6,9 @@ see a URL, header or status code. Together with `oauth.py` this is one of only t
 import an HTTP client (network guard in test_m5_imports.py). The token-refresh call lives here, not
 in `graph_tokens.py`, so that guard stays at two files (T-497 decision 1).
 Nothing here sleeps, logs, or puts a token, URL, response body or mail text into an error.
+The Microsoft addresses come from `graph_base_url()` and `authority_url()`: the real ones, unless
+the test-only MS_GRAPH_BASE_URL / MS_AUTHORITY_URL settings point them at a local fake (M7-B9
+browser journey; the settings are refused when APP_ENV=production).
 """
 
 import base64
@@ -34,6 +37,8 @@ from app.mail.rendering import MATCH_HEADER
 
 __all__ = [
     "GRAPH_BASE_URL",
+    "authority_url",
+    "graph_base_url",
     "MAX_INLINE_ATTACHMENT_BYTES",
     "READ_TIMEOUT_SECONDS",
     "WRITE_TIMEOUT_SECONDS",
@@ -52,6 +57,19 @@ HttpClient = httpx.Client
 
 GRAPH_BASE_URL: Final = "https://graph.microsoft.com/v1.0"
 _AUTHORITY: Final = "https://login.microsoftonline.com"
+
+
+def graph_base_url() -> str:
+    """Graph API base address: the real one unless the test-only MS_GRAPH_BASE_URL is set."""
+    override = get_settings().ms_graph_base_url
+    return override.rstrip("/") if override else GRAPH_BASE_URL
+
+
+def authority_url() -> str:
+    """Sign-in base address: the real one unless the test-only MS_AUTHORITY_URL is set."""
+    override = get_settings().ms_authority_url
+    return override.rstrip("/") if override else _AUTHORITY
+
 
 # T-497 decision 8 (estimates; no tenant to measure against, tune in the A9 smoke test): reads,
 # lookups, delta pages and token refresh are small; creating a draft with a file or sending it
@@ -305,7 +323,7 @@ def request_access_token(refresh_token: str, *, client: httpx.Client | None = No
     with _http(client) as http:
         request = http.build_request(
             "POST",
-            f"{_AUTHORITY}/{tenant_id}/oauth2/v2.0/token",
+            f"{authority_url()}/{tenant_id}/oauth2/v2.0/token",
             data={
                 "client_id": client_id,
                 "client_secret": client_secret,
@@ -424,7 +442,7 @@ class GraphClient:
         """
         response = self._request(
             "POST",
-            f"{GRAPH_BASE_URL}/me/messages",
+            f"{graph_base_url()}/me/messages",
             timeout=WRITE_TIMEOUT_SECONDS,
             json={
                 "subject": subject,
@@ -466,7 +484,7 @@ class GraphClient:
             message["toRecipients"] = [{"emailAddress": {"address": to_address}}]
         response = self._request(
             "POST",
-            f"{GRAPH_BASE_URL}/me/messages/{_check_id(parent_message_id)}/createReply",
+            f"{graph_base_url()}/me/messages/{_check_id(parent_message_id)}/createReply",
             timeout=WRITE_TIMEOUT_SECONDS,
             json={"message": message},
         )
@@ -486,7 +504,7 @@ class GraphClient:
             raise GraphPermanentError("attachment_too_large")
         self._request(
             "POST",
-            f"{GRAPH_BASE_URL}/me/messages/{_check_id(draft_id)}/attachments",
+            f"{graph_base_url()}/me/messages/{_check_id(draft_id)}/attachments",
             timeout=WRITE_TIMEOUT_SECONDS,
             json={
                 "@odata.type": "#microsoft.graph.fileAttachment",
@@ -508,8 +526,32 @@ class GraphClient:
         """
         self._request(
             "POST",
-            f"{GRAPH_BASE_URL}/me/messages/{_check_id(draft_id)}/send",
+            f"{graph_base_url()}/me/messages/{_check_id(draft_id)}/send",
             timeout=WRITE_TIMEOUT_SECONDS,
+        )
+
+    def send_mail(self, *, subject: str, html_body: str, to_address: str) -> None:
+        """Send one plain HTML email at once, saved in Sent Items (staff invites, M7-A8).
+
+        Unlike the draft calls this has no stored id, thread header or match token: it is for
+        mail between the app and its own staff, where a lost or doubled send needs no recovery.
+        Microsoft answers 202 (accepted, not delivered).
+
+        Raises:
+            GraphError: Any failure, already classified.
+        """
+        self._request(
+            "POST",
+            f"{graph_base_url()}/me/sendMail",
+            timeout=WRITE_TIMEOUT_SECONDS,
+            json={
+                "message": {
+                    "subject": subject,
+                    "body": {"contentType": "HTML", "content": html_body},
+                    "toRecipients": [{"emailAddress": {"address": to_address}}],
+                },
+                "saveToSentItems": True,
+            },
         )
 
     def get_message(self, message_id: str) -> GraphMessage | None:
@@ -521,7 +563,7 @@ class GraphClient:
         try:
             response = self._request(
                 "GET",
-                f"{GRAPH_BASE_URL}/me/messages/{_check_id(message_id)}",
+                f"{graph_base_url()}/me/messages/{_check_id(message_id)}",
                 timeout=READ_TIMEOUT_SECONDS,
                 params={"$select": _MESSAGE_FIELDS},
             )
@@ -538,7 +580,7 @@ class GraphClient:
         escaped = internet_message_id.replace("'", "''")  # OData string literals double the quote
         response = self._request(
             "GET",
-            f"{GRAPH_BASE_URL}/me/mailFolders/sentitems/messages",
+            f"{graph_base_url()}/me/mailFolders/sentitems/messages",
             timeout=READ_TIMEOUT_SECONDS,
             params={
                 "$filter": f"internetMessageId eq '{escaped}'",
@@ -577,13 +619,13 @@ class GraphClient:
                 )
             response = self._request(
                 "GET",
-                f"{GRAPH_BASE_URL}/me/mailFolders/inbox/messages/delta",
+                f"{graph_base_url()}/me/mailFolders/inbox/messages/delta",
                 timeout=READ_TIMEOUT_SECONDS,
                 params=params,
                 prefer=_DELTA_PREFER,
             )
         else:
-            if not link.startswith(f"{GRAPH_BASE_URL}/"):
+            if not link.startswith(f"{graph_base_url()}/"):
                 raise GraphPermanentError("untrusted_link")
             response = self._request(
                 "GET",

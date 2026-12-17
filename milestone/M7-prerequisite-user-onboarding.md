@@ -119,10 +119,19 @@ Replace the placeholder `/admin/users` screen with a complete Admin User Managem
   - Update auth/session context to read `must_change_password`.
   - Add route guard in app layout/middleware: if `user.must_change_password === true`, redirect any route navigation to `/change-password` and hide main navigation links until completed.
   - Build `/change-password` page with current (temporary) password, new password, confirm password fields, and toast confirmation on success before redirecting to `/dashboard`.
-- **Admin Users Page (`/admin/users`):**
+- **Admin Users Page (`/admin/users`) — PAUSED (T-547, D-117):** no further UI work on this page for now; the Users tab stays admin-only (hidden from reps in the Setup tab row, `MANAGE_USERS` on every `/users` route). The permission and shared Setup tabs below come first. The description that follows is the original scope, kept for when the work resumes.
   - Replace the placeholder text with a structured table: Name, Email, Role badge, Linked Mailbox, Status (`Active`, `Pending First Login`, `Inactive`), and Actions.
   - **Create User Modal/Drawer:** Inputs for Full Name, Email, Role dropdown, optional Mailbox selector, plus a clear notice that an invite email with a temporary password will be sent from the Admin's mailbox.
   - **Edit / Actions:** Role selector, Active/Inactive toggle (with confirmation dialog for deactivation), and "Resend Invite" button for users still in `Pending First Login` state.
+
+### Step 4b: Shared Setup Tabs for Reps (T-547, D-117) — built before the Users page resumes
+The Sending limits, Mailboxes and Mappings tabs are reachable by reps under the "Setup" menu link (`/admin`); Users stays admin-only.
+- **Backend (`core.permissions`):**
+  - New `VIEW_SENDING_LIMITS` (rep, admin): `GET /sending/limits` and `GET /sending/default-timezone`. `MANAGE_SENDING_LIMITS` stays admin-only for every `PUT` and the test-recipient routes, and each service re-checks it.
+  - New `MANAGE_REFERENCE_MAPPINGS` (rep, admin): `/reference-mappings` list, create and edit (industries and states), and `PATCH /source-profiles/{id}` for name and layout. Changing `is_active` (deactivate or reactivate) stays admin-only through `MANAGE_SOURCE_PROFILES`, re-checked in `imports.profiles.update_profile`.
+  - Mailboxes need no new capability: reps use `CONNECT_OWN_MAILBOX` (`/mailbox-connections`: list own, connect, disconnect); only `MANAGE_MAILBOXES` (admin) lists all mailboxes and approves, rejects or revokes. Managers get none of these.
+- **Frontend:** the "Admin" menu link is now "Setup" for rep and admin; `lib/admin/tabs.ts` gives each tab a role list and the tab row shows reps Sending limits, Mailboxes and Mappings only. Sending limits renders read-only for a rep (inputs disabled, Save buttons hidden). The Mailboxes tab shows the caller's own mailboxes with the status badge (Pending approval, Approved, Rejected) and Connect Outlook; an admin also gets the all-mailboxes table and the approve / reject card. Mappings is unchanged for both roles.
+- **Tests:** permission-matrix entries for the two new capabilities; a rep reads but cannot `PUT` limits and the default zone (403); a manager gets 403 on both; a rep lists, creates and edits industry and state mappings; a rep renames a source profile but gets 403 sending `is_active`; Vitest for the role-aware tab row, the read-only limits form and zone field, and the shared Mailboxes tab.
 
 ### Step 5: Automated Tests & Verification
 - **Backend (`pytest`):**

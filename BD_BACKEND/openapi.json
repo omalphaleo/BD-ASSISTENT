@@ -152,6 +152,171 @@
         "title": "ApprovalBatchResponse",
         "type": "object"
       },
+      "ApprovalItemResponse": {
+        "description": "One mailbox connection as the Approvals screen shows it. Never holds credentials.",
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "approved_by_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By Id"
+          },
+          "connected_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connected At"
+          },
+          "connection_status": {
+            "$ref": "#/components/schemas/MailboxConnectionStatus"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "mailbox_id": {
+            "format": "uuid",
+            "title": "Mailbox Id",
+            "type": "string"
+          },
+          "owner_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Email"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "owner_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Name"
+          },
+          "status_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Note"
+          }
+        },
+        "required": [
+          "mailbox_id",
+          "address",
+          "display_name",
+          "is_active",
+          "connection_status",
+          "owner_id",
+          "owner_name",
+          "owner_email",
+          "connected_at",
+          "approved_by_id",
+          "approved_at",
+          "status_note"
+        ],
+        "title": "ApprovalItemResponse",
+        "type": "object"
+      },
+      "ApprovalListResponse": {
+        "description": "Mailboxes in one connection status, oldest connection first.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ApprovalItemResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ApprovalListResponse",
+        "type": "object"
+      },
+      "ApprovalProblemResponse": {
+        "description": "A refused action: a fixed message and a machine-readable code, never the input.",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail",
+          "code"
+        ],
+        "title": "ApprovalProblemResponse",
+        "type": "object"
+      },
       "ApprovalRequestBody": {
         "additionalProperties": false,
         "description": "Optional note a rep attaches to a per-lead approval request (T-247).\n\nThe note is trimmed; an empty or blank note is stored as no note. It is never written to the\naudit log (only the stored column and the review responses hold it).",
@@ -205,6 +370,24 @@
           "status"
         ],
         "title": "ApproveChangesResponse",
+        "type": "object"
+      },
+      "ApproveRequest": {
+        "description": "Approve: the note is optional.",
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "title": "ApproveRequest",
         "type": "object"
       },
       "AssignLeadOwnerRequest": {
@@ -2501,6 +2684,39 @@
         "title": "ConfigVersionResponse",
         "type": "object"
       },
+      "ConnectStartResponse": {
+        "description": "Where to send the browser to sign in at Microsoft.",
+        "properties": {
+          "authorize_url": {
+            "title": "Authorize Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "authorize_url"
+        ],
+        "title": "ConnectStartResponse",
+        "type": "object"
+      },
+      "ConnectionProblemResponse": {
+        "description": "A refused action: a fixed message and a machine-readable code, never the input.",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail",
+          "code"
+        ],
+        "title": "ConnectionProblemResponse",
+        "type": "object"
+      },
       "ContactChannelResponse": {
         "description": "A generic company channel such as info@.",
         "properties": {
@@ -2871,6 +3087,20 @@
         ],
         "title": "DashboardScope",
         "type": "string"
+      },
+      "DecisionRequest": {
+        "description": "Reject or revoke: a reason for the owner is required (1 to 500 characters after trimming).",
+        "properties": {
+          "note": {
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "note"
+        ],
+        "title": "DecisionRequest",
+        "type": "object"
       },
       "DefaultTimezoneResponse": {
         "description": "The global default zone (IANA name) and its row version (0 = never saved, code default).",
@@ -5652,6 +5882,18 @@
         "title": "LoginRequest",
         "type": "object"
       },
+      "MailboxConnectionStatus": {
+        "description": "Where a mailbox is in the Microsoft connection and approval flow (M7, T-470, plan 11.4).\n\nDefined here, not in `app.mail`, because `outreach` reads it (campaign selection, scheduler\nand send path enforce the Mailbox Approval Gate) and may not import `mail` models.\n`app.mail.connection_contracts` re-exports it.",
+        "enum": [
+          "not_connected",
+          "pending_approval",
+          "approved",
+          "rejected",
+          "revoked"
+        ],
+        "title": "MailboxConnectionStatus",
+        "type": "string"
+      },
       "MailboxCreate": {
         "description": "A new mailbox. The address is stored lowercase and is unique.",
         "properties": {
@@ -5721,6 +5963,9 @@
             "title": "Address",
             "type": "string"
           },
+          "connection_status": {
+            "$ref": "#/components/schemas/MailboxConnectionStatus"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -5770,6 +6015,7 @@
           "display_name",
           "owner_id",
           "is_active",
+          "connection_status",
           "created_at",
           "updated_at"
         ],
@@ -6964,8 +7210,96 @@
         "title": "OutreachMessageStatus",
         "type": "string"
       },
+      "OwnConnectionListResponse": {
+        "description": "The caller's own mailboxes, oldest first.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OwnConnectionResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "OwnConnectionListResponse",
+        "type": "object"
+      },
+      "OwnConnectionResponse": {
+        "description": "One of the caller's mailboxes and its connection state. Never holds credentials.",
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "connected_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connected At"
+          },
+          "connection_status": {
+            "$ref": "#/components/schemas/MailboxConnectionStatus"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "mailbox_id": {
+            "format": "uuid",
+            "title": "Mailbox Id",
+            "type": "string"
+          },
+          "needs_reconnect": {
+            "title": "Needs Reconnect",
+            "type": "boolean"
+          },
+          "status_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Note"
+          }
+        },
+        "required": [
+          "mailbox_id",
+          "address",
+          "display_name",
+          "is_active",
+          "connection_status",
+          "connected_at",
+          "status_note",
+          "needs_reconnect"
+        ],
+        "title": "OwnConnectionResponse",
+        "type": "object"
+      },
       "OwnMailboxListResponse": {
-        "description": "The rep's active mailboxes, oldest first.",
+        "description": "The rep's active mailboxes, oldest first (approved only unless the caller opts in).",
         "properties": {
           "items": {
             "items": {
@@ -6988,6 +7322,9 @@
             "title": "Address",
             "type": "string"
           },
+          "connection_status": {
+            "$ref": "#/components/schemas/MailboxConnectionStatus"
+          },
           "display_name": {
             "anyOf": [
               {
@@ -7008,7 +7345,8 @@
         "required": [
           "id",
           "address",
-          "display_name"
+          "display_name",
+          "connection_status"
         ],
         "title": "OwnMailboxResponse",
         "type": "object"
@@ -12294,6 +12632,101 @@
         "summary": "Put Reply Settings",
         "tags": [
           "reply-settings"
+        ]
+      }
+    },
+    "/api/mail/oauth/callback": {
+      "get": {
+        "description": "Microsoft's redirect URI: finish the sign-in, then send the browser to /mailboxes.\n\nNever shows an error page: every failure becomes `?error=<fixed reason>`.",
+        "operationId": "callback_api_mail_oauth_callback_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "code",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Code"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "error",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Error"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Callback",
+        "tags": [
+          "mailbox-connections"
         ]
       }
     },
@@ -20548,6 +20981,529 @@
         ]
       }
     },
+    "/mailbox-approvals": {
+      "get": {
+        "description": "Mailboxes in one connection status, pending by default (admin only).",
+        "operationId": "list_approvals_mailbox_approvals_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/MailboxConnectionStatus",
+              "default": "pending_approval"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "List Approvals",
+        "tags": [
+          "mailbox-approvals"
+        ]
+      }
+    },
+    "/mailbox-approvals/{mailbox_id}/approve": {
+      "post": {
+        "description": "Approve a pending connection; repeating it changes nothing (admin only).",
+        "operationId": "approve_mailbox_approvals__mailbox_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mailbox_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Mailbox Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalItemResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalProblemResponse"
+                }
+              }
+            },
+            "description": "No mailbox has that id."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalProblemResponse"
+                }
+              }
+            },
+            "description": "The mailbox is not in a status this action allows, or cannot be approved."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Approve",
+        "tags": [
+          "mailbox-approvals"
+        ]
+      }
+    },
+    "/mailbox-approvals/{mailbox_id}/reject": {
+      "post": {
+        "description": "Reject a pending connection with a reason and delete its token (admin only).",
+        "operationId": "reject_mailbox_approvals__mailbox_id__reject_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mailbox_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Mailbox Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalItemResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalProblemResponse"
+                }
+              }
+            },
+            "description": "No mailbox has that id."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalProblemResponse"
+                }
+              }
+            },
+            "description": "The mailbox is not in a status this action allows, or cannot be approved."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Reject",
+        "tags": [
+          "mailbox-approvals"
+        ]
+      }
+    },
+    "/mailbox-approvals/{mailbox_id}/revoke": {
+      "post": {
+        "description": "Revoke an approved mailbox with a reason: sending stops, token deleted (admin only).",
+        "operationId": "revoke_mailbox_approvals__mailbox_id__revoke_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mailbox_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Mailbox Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalItemResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalProblemResponse"
+                }
+              }
+            },
+            "description": "No mailbox has that id."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalProblemResponse"
+                }
+              }
+            },
+            "description": "The mailbox is not in a status this action allows, or cannot be approved."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Revoke",
+        "tags": [
+          "mailbox-approvals"
+        ]
+      }
+    },
+    "/mailbox-connections": {
+      "get": {
+        "description": "The caller's own mailboxes with status and the derived `needs_reconnect` flag.",
+        "operationId": "list_own_connections_mailbox_connections_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnConnectionListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          }
+        },
+        "summary": "List Own Connections",
+        "tags": [
+          "mailbox-connections"
+        ]
+      }
+    },
+    "/mailbox-connections/connect": {
+      "post": {
+        "description": "Start a Microsoft sign-in and return its URL; the browser then navigates there.",
+        "operationId": "connect_mailbox_connections_connect_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectStartResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionProblemResponse"
+                }
+              }
+            },
+            "description": "MAIL_PROVIDER is mock, so mailboxes cannot be connected."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionProblemResponse"
+                }
+              }
+            },
+            "description": "No token encryption key is configured."
+          }
+        },
+        "summary": "Connect",
+        "tags": [
+          "mailbox-connections"
+        ]
+      }
+    },
+    "/mailbox-connections/{mailbox_id}/disconnect": {
+      "post": {
+        "description": "Remove the Microsoft connection of one of the caller's own mailboxes.",
+        "operationId": "disconnect_mailbox_connections__mailbox_id__disconnect_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mailbox_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Mailbox Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnConnectionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionProblemResponse"
+                }
+              }
+            },
+            "description": "No mailbox of the caller has that id."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Disconnect",
+        "tags": [
+          "mailbox-connections"
+        ]
+      }
+    },
     "/notifications": {
       "get": {
         "description": "The caller's newest alerts and the number still unread.",
@@ -24337,7 +25293,7 @@
     },
     "/sending/default-timezone": {
       "get": {
-        "description": "The global default zone for leads and reps that have none, and its version (admin only).",
+        "description": "The global default zone for leads and reps that have none, and its version (rep, admin).",
         "operationId": "get_default_timezone_sending_default_timezone_get",
         "responses": {
           "200": {
@@ -24449,7 +25405,7 @@
     },
     "/sending/limits": {
       "get": {
-        "description": "The effective sending limits and their versions (admin only).",
+        "description": "The effective sending limits and their versions (rep read-only, admin).",
         "operationId": "get_limits_sending_limits_get",
         "responses": {
           "200": {
@@ -24763,8 +25719,20 @@
     },
     "/sending/own-mailboxes": {
       "get": {
-        "description": "The calling rep's own active mailboxes: the choices when creating a campaign (rep only).",
+        "description": "The calling rep's own active mailboxes: the choices when creating a campaign (rep only).\n\nOnly mailboxes approved for sending by default; `include_unapproved=true` also returns the\nrest, each with its `connection_status` (M7-B1).",
         "operationId": "list_own_mailboxes_sending_own_mailboxes_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "include_unapproved",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Unapproved",
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -24795,6 +25763,16 @@
               }
             },
             "description": "Not permitted"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
           }
         },
         "summary": "List Own Mailboxes",
@@ -25966,7 +26944,7 @@
         ]
       },
       "patch": {
-        "description": "Rename, relabel, activate or deactivate a profile; deactivation may carry a warning.",
+        "description": "Rename or relabel a profile (rep, admin); activate or deactivate it (admin only).",
         "operationId": "edit_source_profile_source_profiles__profile_id__patch",
         "parameters": [
           {

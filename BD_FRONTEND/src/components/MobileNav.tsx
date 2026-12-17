@@ -73,7 +73,7 @@ export default function MobileNav({ user }: Readonly<{ user: UserResponse }>) {
             </ul>
             {model.adminMenu.length > 0 && (
               <>
-                <p className="drawer-heading">{model.adminMenu.length > 1 ? "Admin menu" : "Settings"}</p>
+                <p className="drawer-heading">{model.adminMenu.length > 1 ? "Settings menu" : "Settings"}</p>
                 <ul>{model.adminMenu.map((item) => link(item))}</ul>
               </>
             )}

@@ -23,6 +23,9 @@ describe("labels", () => {
     expect(statusLabel("mystery")).toBe("mystery");
     expect(stepLabel("follow_up_2")).toBe("Follow-up 2");
     expect(deferLabel("daily_cap")).toBe("Mailbox daily limit");
+    expect(deferLabel("mailbox_not_approved")).toBe(
+      "Waiting for mailbox approval",
+    );
     expect(deferLabel("new_reason")).toBe("new_reason");
   });
 });

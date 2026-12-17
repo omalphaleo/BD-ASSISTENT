@@ -314,3 +314,46 @@ def test_previous_key_with_version_two_is_accepted(graph_env: pytest.MonkeyPatch
     graph_env.setenv("MAIL_TOKEN_ENCRYPTION_KEY_PREVIOUS", Fernet.generate_key().decode())
     graph_env.setenv("MAIL_TOKEN_ENCRYPTION_KEY_VERSION", "2")
     assert Settings(_env_file=None).mail_token_encryption_key_version == 2
+
+
+# --- Test-only Microsoft address overrides (M7-B9) -----------------------------------------------
+
+
+def test_microsoft_address_overrides_default_to_the_real_addresses(
+    base_env: pytest.MonkeyPatch, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Unset (or blank) overrides leave the real Microsoft addresses in use."""
+    from app.mail import graph_client
+
+    base_env.setenv("MS_AUTHORITY_URL", "  ")
+    settings = Settings(_env_file=None)
+    assert settings.ms_authority_url is None and settings.ms_graph_base_url is None
+    monkeypatch.setattr(graph_client, "get_settings", lambda: settings)
+    assert graph_client.graph_base_url() == "https://graph.microsoft.com/v1.0"
+    assert graph_client.authority_url() == "https://login.microsoftonline.com"
+
+
+def test_microsoft_address_overrides_are_used_without_a_trailing_slash(
+    base_env: pytest.MonkeyPatch, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """In development the overrides replace both addresses, trimmed of a trailing slash."""
+    from app.mail import graph_client
+
+    base_env.setenv("MS_AUTHORITY_URL", "http://localhost:9100/")
+    base_env.setenv("MS_GRAPH_BASE_URL", "http://localhost:9100/graph/")
+    settings = Settings(_env_file=None)
+    monkeypatch.setattr(graph_client, "get_settings", lambda: settings)
+    assert graph_client.authority_url() == "http://localhost:9100"
+    assert graph_client.graph_base_url() == "http://localhost:9100/graph"
+
+
+@pytest.mark.parametrize("name", ["MS_AUTHORITY_URL", "MS_GRAPH_BASE_URL"])
+def test_production_refuses_a_microsoft_address_override(
+    base_env: pytest.MonkeyPatch, name: str
+) -> None:
+    """Production with either test-only override set fails fast (tokens can't be redirected)."""
+    base_env.setenv("APP_ENV", "production")
+    base_env.setenv("FRONTEND_ORIGIN", "https://bd.example.com")
+    base_env.setenv(name, "http://localhost:9100")
+    with pytest.raises(ValidationError, match="test-only"):
+        Settings(_env_file=None)

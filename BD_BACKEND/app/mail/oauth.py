@@ -4,7 +4,9 @@ Needed so a Rep or Admin can prove they own an Outlook mailbox and grant the app
 (plan 13). The connect service (M7-A7) builds the sign-in URL here, then hands the callback's
 code to complete_sign_in(), which returns the verified address and the refresh token to store
 through `token_store`. This is one of only two files allowed to import an HTTP client (the other
-is the Graph client); the only calls are Microsoft's token endpoint and Graph `/me`.
+is the Graph client); the only calls are Microsoft's token endpoint and Graph `/me`. Their
+addresses come from `graph_client.authority_url()` and `graph_base_url()` (the real Microsoft
+unless the test-only overrides of the M7-B9 browser journey are set).
 No code, token, secret or response body is ever logged or put in an error message.
 """
 
@@ -17,6 +19,7 @@ import httpx
 
 from app.config import Settings, get_settings
 from app.mail.connection_contracts import GRAPH_SCOPES
+from app.mail.graph_client import authority_url, graph_base_url
 from app.mail.oauth_state import OAuthFlowError
 
 __all__ = [
@@ -31,8 +34,6 @@ __all__ = [
 # Applies to both Microsoft calls (T-487 default): a sign-in is interactive, so fail fast.
 HTTP_TIMEOUT_SECONDS: Final = 10.0
 
-_AUTHORITY: Final = "https://login.microsoftonline.com"
-_ME_URL: Final = "https://graph.microsoft.com/v1.0/me"
 _GRAPH_SCOPE_PREFIX: Final = "https://graph.microsoft.com/"
 
 # Scopes that must appear in the granted list (T-484 decision 6). offline_access is not listed
@@ -89,7 +90,7 @@ def build_authorize_url(state: str, code_challenge: str) -> str:
     _, client_id, tenant_id, redirect_uri = _microsoft_settings()
     # httpx.URL encodes the query, so no urllib import is needed (the network guard forbids it).
     url = httpx.URL(
-        f"{_AUTHORITY}/{tenant_id}/oauth2/v2.0/authorize",
+        f"{authority_url()}/{tenant_id}/oauth2/v2.0/authorize",
         params={
             "client_id": client_id,
             "response_type": "code",
@@ -180,7 +181,7 @@ def _exchange_code(http: httpx.Client, code: str, code_verifier: str) -> tuple[s
     assert settings.ms_client_secret is not None  # narrowed by _microsoft_settings
     request = http.build_request(
         "POST",
-        f"{_AUTHORITY}/{tenant_id}/oauth2/v2.0/token",
+        f"{authority_url()}/{tenant_id}/oauth2/v2.0/token",
         data={
             "client_id": client_id,
             "client_secret": settings.ms_client_secret.get_secret_value(),
@@ -216,7 +217,7 @@ def _read_profile(http: httpx.Client, access_token: str) -> tuple[str, str]:
     """
     request = http.build_request(
         "GET",
-        _ME_URL,
+        f"{graph_base_url()}/me",
         params={"$select": "id,mail"},
         headers={"Authorization": f"Bearer {access_token}"},
     )

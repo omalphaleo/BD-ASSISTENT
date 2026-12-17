@@ -5,7 +5,8 @@ a mapping turns a source wording ("Software Dev", "calif.") into the standard va
 imports and search use. This module lists, adds and edits IndustryMapping and StateMapping
 rows. Source wordings are stored lowercase and trimmed (the tables' CHECKs require it) and
 are unique, so one wording never maps two ways. Every change is audited and committed here;
-the routes in mappings_api.py are thin wrappers and enforce MANAGE_SOURCE_PROFILES.
+the routes in mappings_api.py are thin wrappers and enforce MANAGE_REFERENCE_MAPPINGS (rep and
+admin, T-547).
 Mappings hold no personal data, so audit summaries may name the wording.
 """
 

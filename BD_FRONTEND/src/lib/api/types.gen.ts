@@ -98,6 +98,87 @@ export type ApprovalBatchResponse = {
 };
 
 /**
+ * ApprovalItemResponse
+ *
+ * One mailbox connection as the Approvals screen shows it. Never holds credentials.
+ */
+export type ApprovalItemResponse = {
+    /**
+     * Address
+     */
+    address: string;
+    /**
+     * Approved At
+     */
+    approved_at: string | null;
+    /**
+     * Approved By Id
+     */
+    approved_by_id: string | null;
+    /**
+     * Connected At
+     */
+    connected_at: string | null;
+    connection_status: MailboxConnectionStatus;
+    /**
+     * Display Name
+     */
+    display_name: string | null;
+    /**
+     * Is Active
+     */
+    is_active: boolean;
+    /**
+     * Mailbox Id
+     */
+    mailbox_id: string;
+    /**
+     * Owner Email
+     */
+    owner_email: string | null;
+    /**
+     * Owner Id
+     */
+    owner_id: string | null;
+    /**
+     * Owner Name
+     */
+    owner_name: string | null;
+    /**
+     * Status Note
+     */
+    status_note: string | null;
+};
+
+/**
+ * ApprovalListResponse
+ *
+ * Mailboxes in one connection status, oldest connection first.
+ */
+export type ApprovalListResponse = {
+    /**
+     * Items
+     */
+    items: Array<ApprovalItemResponse>;
+};
+
+/**
+ * ApprovalProblemResponse
+ *
+ * A refused action: a fixed message and a machine-readable code, never the input.
+ */
+export type ApprovalProblemResponse = {
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Detail
+     */
+    detail: string;
+};
+
+/**
  * ApprovalRequestBody
  *
  * Optional note a rep attaches to a per-lead approval request (T-247).
@@ -134,6 +215,18 @@ export type ApproveChangesResponse = {
      * Status
      */
     status: string;
+};
+
+/**
+ * ApproveRequest
+ *
+ * Approve: the note is optional.
+ */
+export type ApproveRequest = {
+    /**
+     * Note
+     */
+    note?: string | null;
 };
 
 /**
@@ -1454,6 +1547,34 @@ export type ConfigVersionResponse = {
 };
 
 /**
+ * ConnectStartResponse
+ *
+ * Where to send the browser to sign in at Microsoft.
+ */
+export type ConnectStartResponse = {
+    /**
+     * Authorize Url
+     */
+    authorize_url: string;
+};
+
+/**
+ * ConnectionProblemResponse
+ *
+ * A refused action: a fixed message and a machine-readable code, never the input.
+ */
+export type ConnectionProblemResponse = {
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Detail
+     */
+    detail: string;
+};
+
+/**
  * ContactChannelResponse
  *
  * A generic company channel such as info@.
@@ -1701,6 +1822,18 @@ export type DashboardResponse = {
  * Whose campaigns the figures cover: a rep's own, or every campaign (D-023, D-102).
  */
 export type DashboardScope = 'own' | 'team';
+
+/**
+ * DecisionRequest
+ *
+ * Reject or revoke: a reason for the owner is required (1 to 500 characters after trimming).
+ */
+export type DecisionRequest = {
+    /**
+     * Note
+     */
+    note: string;
+};
 
 /**
  * DefaultTimezoneResponse
@@ -3363,6 +3496,17 @@ export type LoginRequest = {
 };
 
 /**
+ * MailboxConnectionStatus
+ *
+ * Where a mailbox is in the Microsoft connection and approval flow (M7, T-470, plan 11.4).
+ *
+ * Defined here, not in `app.mail`, because `outreach` reads it (campaign selection, scheduler
+ * and send path enforce the Mailbox Approval Gate) and may not import `mail` models.
+ * `app.mail.connection_contracts` re-exports it.
+ */
+export type MailboxConnectionStatus = 'not_connected' | 'pending_approval' | 'approved' | 'rejected' | 'revoked';
+
+/**
  * MailboxCreate
  *
  * A new mailbox. The address is stored lowercase and is unique.
@@ -3408,6 +3552,7 @@ export type MailboxResponse = {
      * Address
      */
     address: string;
+    connection_status: MailboxConnectionStatus;
     /**
      * Created At
      */
@@ -4206,9 +4351,58 @@ export type OutboxProblemResponse = {
 export type OutreachMessageStatus = 'planned' | 'scheduled' | 'held' | 'sending' | 'sent' | 'deferred' | 'failed' | 'cancelled';
 
 /**
+ * OwnConnectionListResponse
+ *
+ * The caller's own mailboxes, oldest first.
+ */
+export type OwnConnectionListResponse = {
+    /**
+     * Items
+     */
+    items: Array<OwnConnectionResponse>;
+};
+
+/**
+ * OwnConnectionResponse
+ *
+ * One of the caller's mailboxes and its connection state. Never holds credentials.
+ */
+export type OwnConnectionResponse = {
+    /**
+     * Address
+     */
+    address: string;
+    /**
+     * Connected At
+     */
+    connected_at: string | null;
+    connection_status: MailboxConnectionStatus;
+    /**
+     * Display Name
+     */
+    display_name: string | null;
+    /**
+     * Is Active
+     */
+    is_active: boolean;
+    /**
+     * Mailbox Id
+     */
+    mailbox_id: string;
+    /**
+     * Needs Reconnect
+     */
+    needs_reconnect: boolean;
+    /**
+     * Status Note
+     */
+    status_note: string | null;
+};
+
+/**
  * OwnMailboxListResponse
  *
- * The rep's active mailboxes, oldest first.
+ * The rep's active mailboxes, oldest first (approved only unless the caller opts in).
  */
 export type OwnMailboxListResponse = {
     /**
@@ -4227,6 +4421,7 @@ export type OwnMailboxResponse = {
      * Address
      */
     address: string;
+    connection_status: MailboxConnectionStatus;
     /**
      * Display Name
      */
@@ -7378,6 +7573,43 @@ export type PutReplySettingsAdminReplySettingsPutResponses = {
 };
 
 export type PutReplySettingsAdminReplySettingsPutResponse = PutReplySettingsAdminReplySettingsPutResponses[keyof PutReplySettingsAdminReplySettingsPutResponses];
+
+export type CallbackApiMailOauthCallbackGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Code
+         */
+        code?: string | null;
+        /**
+         * State
+         */
+        state?: string | null;
+        /**
+         * Error
+         */
+        error?: string | null;
+    };
+    url: '/api/mail/oauth/callback';
+};
+
+export type CallbackApiMailOauthCallbackGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type CallbackApiMailOauthCallbackGetError = CallbackApiMailOauthCallbackGetErrors[keyof CallbackApiMailOauthCallbackGetErrors];
 
 export type ChangePasswordAuthChangePasswordPostData = {
     body: ChangePasswordRequest;
@@ -11997,6 +12229,287 @@ export type RetireKnowledgeItemKnowledgeItemsItemIdRetirePostResponses = {
 
 export type RetireKnowledgeItemKnowledgeItemsItemIdRetirePostResponse = RetireKnowledgeItemKnowledgeItemsItemIdRetirePostResponses[keyof RetireKnowledgeItemKnowledgeItemsItemIdRetirePostResponses];
 
+export type ListApprovalsMailboxApprovalsGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        status?: MailboxConnectionStatus;
+    };
+    url: '/mailbox-approvals';
+};
+
+export type ListApprovalsMailboxApprovalsGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type ListApprovalsMailboxApprovalsGetError = ListApprovalsMailboxApprovalsGetErrors[keyof ListApprovalsMailboxApprovalsGetErrors];
+
+export type ListApprovalsMailboxApprovalsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ApprovalListResponse;
+};
+
+export type ListApprovalsMailboxApprovalsGetResponse = ListApprovalsMailboxApprovalsGetResponses[keyof ListApprovalsMailboxApprovalsGetResponses];
+
+export type ApproveMailboxApprovalsMailboxIdApprovePostData = {
+    body: ApproveRequest;
+    path: {
+        /**
+         * Mailbox Id
+         */
+        mailbox_id: string;
+    };
+    query?: never;
+    url: '/mailbox-approvals/{mailbox_id}/approve';
+};
+
+export type ApproveMailboxApprovalsMailboxIdApprovePostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No mailbox has that id.
+     */
+    404: ApprovalProblemResponse;
+    /**
+     * The mailbox is not in a status this action allows, or cannot be approved.
+     */
+    409: ApprovalProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type ApproveMailboxApprovalsMailboxIdApprovePostError = ApproveMailboxApprovalsMailboxIdApprovePostErrors[keyof ApproveMailboxApprovalsMailboxIdApprovePostErrors];
+
+export type ApproveMailboxApprovalsMailboxIdApprovePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: ApprovalItemResponse;
+};
+
+export type ApproveMailboxApprovalsMailboxIdApprovePostResponse = ApproveMailboxApprovalsMailboxIdApprovePostResponses[keyof ApproveMailboxApprovalsMailboxIdApprovePostResponses];
+
+export type RejectMailboxApprovalsMailboxIdRejectPostData = {
+    body: DecisionRequest;
+    path: {
+        /**
+         * Mailbox Id
+         */
+        mailbox_id: string;
+    };
+    query?: never;
+    url: '/mailbox-approvals/{mailbox_id}/reject';
+};
+
+export type RejectMailboxApprovalsMailboxIdRejectPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No mailbox has that id.
+     */
+    404: ApprovalProblemResponse;
+    /**
+     * The mailbox is not in a status this action allows, or cannot be approved.
+     */
+    409: ApprovalProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type RejectMailboxApprovalsMailboxIdRejectPostError = RejectMailboxApprovalsMailboxIdRejectPostErrors[keyof RejectMailboxApprovalsMailboxIdRejectPostErrors];
+
+export type RejectMailboxApprovalsMailboxIdRejectPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: ApprovalItemResponse;
+};
+
+export type RejectMailboxApprovalsMailboxIdRejectPostResponse = RejectMailboxApprovalsMailboxIdRejectPostResponses[keyof RejectMailboxApprovalsMailboxIdRejectPostResponses];
+
+export type RevokeMailboxApprovalsMailboxIdRevokePostData = {
+    body: DecisionRequest;
+    path: {
+        /**
+         * Mailbox Id
+         */
+        mailbox_id: string;
+    };
+    query?: never;
+    url: '/mailbox-approvals/{mailbox_id}/revoke';
+};
+
+export type RevokeMailboxApprovalsMailboxIdRevokePostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No mailbox has that id.
+     */
+    404: ApprovalProblemResponse;
+    /**
+     * The mailbox is not in a status this action allows, or cannot be approved.
+     */
+    409: ApprovalProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type RevokeMailboxApprovalsMailboxIdRevokePostError = RevokeMailboxApprovalsMailboxIdRevokePostErrors[keyof RevokeMailboxApprovalsMailboxIdRevokePostErrors];
+
+export type RevokeMailboxApprovalsMailboxIdRevokePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: ApprovalItemResponse;
+};
+
+export type RevokeMailboxApprovalsMailboxIdRevokePostResponse = RevokeMailboxApprovalsMailboxIdRevokePostResponses[keyof RevokeMailboxApprovalsMailboxIdRevokePostResponses];
+
+export type ListOwnConnectionsMailboxConnectionsGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/mailbox-connections';
+};
+
+export type ListOwnConnectionsMailboxConnectionsGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+};
+
+export type ListOwnConnectionsMailboxConnectionsGetError = ListOwnConnectionsMailboxConnectionsGetErrors[keyof ListOwnConnectionsMailboxConnectionsGetErrors];
+
+export type ListOwnConnectionsMailboxConnectionsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: OwnConnectionListResponse;
+};
+
+export type ListOwnConnectionsMailboxConnectionsGetResponse = ListOwnConnectionsMailboxConnectionsGetResponses[keyof ListOwnConnectionsMailboxConnectionsGetResponses];
+
+export type ConnectMailboxConnectionsConnectPostData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/mailbox-connections/connect';
+};
+
+export type ConnectMailboxConnectionsConnectPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * MAIL_PROVIDER is mock, so mailboxes cannot be connected.
+     */
+    409: ConnectionProblemResponse;
+    /**
+     * No token encryption key is configured.
+     */
+    503: ConnectionProblemResponse;
+};
+
+export type ConnectMailboxConnectionsConnectPostError = ConnectMailboxConnectionsConnectPostErrors[keyof ConnectMailboxConnectionsConnectPostErrors];
+
+export type ConnectMailboxConnectionsConnectPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConnectStartResponse;
+};
+
+export type ConnectMailboxConnectionsConnectPostResponse = ConnectMailboxConnectionsConnectPostResponses[keyof ConnectMailboxConnectionsConnectPostResponses];
+
+export type DisconnectMailboxConnectionsMailboxIdDisconnectPostData = {
+    body?: never;
+    path: {
+        /**
+         * Mailbox Id
+         */
+        mailbox_id: string;
+    };
+    query?: never;
+    url: '/mailbox-connections/{mailbox_id}/disconnect';
+};
+
+export type DisconnectMailboxConnectionsMailboxIdDisconnectPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No mailbox of the caller has that id.
+     */
+    404: ConnectionProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type DisconnectMailboxConnectionsMailboxIdDisconnectPostError = DisconnectMailboxConnectionsMailboxIdDisconnectPostErrors[keyof DisconnectMailboxConnectionsMailboxIdDisconnectPostErrors];
+
+export type DisconnectMailboxConnectionsMailboxIdDisconnectPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: OwnConnectionResponse;
+};
+
+export type DisconnectMailboxConnectionsMailboxIdDisconnectPostResponse = DisconnectMailboxConnectionsMailboxIdDisconnectPostResponses[keyof DisconnectMailboxConnectionsMailboxIdDisconnectPostResponses];
+
 export type ListNotificationsNotificationsGetData = {
     body?: never;
     path?: never;
@@ -14338,7 +14851,12 @@ export type UpdateMailboxSendingMailboxesMailboxIdPatchResponse = UpdateMailboxS
 export type ListOwnMailboxesSendingOwnMailboxesGetData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Include Unapproved
+         */
+        include_unapproved?: boolean;
+    };
     url: '/sending/own-mailboxes';
 };
 
@@ -14351,6 +14869,10 @@ export type ListOwnMailboxesSendingOwnMailboxesGetErrors = {
      * Not permitted
      */
     403: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
 };
 
 export type ListOwnMailboxesSendingOwnMailboxesGetError = ListOwnMailboxesSendingOwnMailboxesGetErrors[keyof ListOwnMailboxesSendingOwnMailboxesGetErrors];

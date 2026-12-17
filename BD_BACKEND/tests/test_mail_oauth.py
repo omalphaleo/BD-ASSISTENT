@@ -31,7 +31,7 @@ FIXTURES = Path(__file__).parent / "fixtures" / "graph"
 CLIENT_SECRET = "synthetic-client-secret"
 CODE = "synthetic-auth-code"
 VERIFIER = "synthetic-code-verifier-0123456789-0123456789-0123456789"
-REDIRECT = "https://bd.example.com/mailbox-connections/callback"
+REDIRECT = "https://bd.example.com/api/mail/oauth/callback"
 
 Handler = Callable[[httpx.Request], httpx.Response]
 

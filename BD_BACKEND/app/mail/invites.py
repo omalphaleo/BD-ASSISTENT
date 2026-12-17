@@ -3,9 +3,10 @@
 Needed because an admin-created user must receive a login link and a temporary password, and
 that mail is between the app and its own staff: it has no prospect, thread, queue row or
 unsubscribe footer, so it cannot use the prospect Sender / outbox_messages (frozen after
-M5-A0). MockInviteSender stores the email in system_emails and sends nothing; in M7 the
-Graph-backed sender is switched on together with GraphSender (get_invite_sender) and sends it
-from the creating admin's mailbox. The temporary password goes only into the delivered body:
+M5-A0). MockInviteSender stores the email in system_emails and sends nothing; with
+MAIL_PROVIDER=graph, get_invite_sender returns the GraphInviteSender (mail.graph_invites, M7-A8),
+which sends it from the creating admin's mailbox and keeps the same stored record. The
+temporary password goes only into the delivered body:
 the copy kept in system_emails has it replaced by a marker (decision D2, security rule 1).
 """
 
@@ -18,6 +19,7 @@ from typing import Final, Protocol
 from sqlalchemy.orm import Session
 
 from app.core.clock import now
+from app.mail.connection_contracts import graph_enabled
 from app.mail.models import SystemEmail, SystemEmailKind
 
 INVITE_SUBJECT: Final = "Your Alphaleo BD account"
@@ -125,6 +127,30 @@ def _new_message_id(from_address: str) -> str:
     return f"<{uuid.uuid4()}@{domain}>"
 
 
+def store_invite_record(db: Session, email: InviteEmail) -> InviteSendResult:
+    """Store the password-redacted copy of an invite in system_emails (no commit).
+
+    Shared by the mock (which stops here) and the Graph sender (which transmits first), so both
+    leave the same record and the temporary password is never written down (decision D2).
+    """
+    html_body, text_body = render_invite(email, reveal_password=False)
+    record = SystemEmail(
+        kind=SystemEmailKind.USER_INVITE,
+        to_address=email.to_address,
+        from_address=email.from_address,
+        mailbox_id=email.mailbox_id,
+        subject=INVITE_SUBJECT,
+        body_html=html_body,
+        body_text=text_body,
+        internet_message_id=_new_message_id(email.from_address),
+        created_by_id=email.created_by_id,
+        created_at=now(),
+    )
+    db.add(record)
+    db.flush()
+    return InviteSendResult(message_id=record.internet_message_id, sent_at=record.created_at)
+
+
 class MockInviteSender:
     """Implements InviteSender by storing the email in system_emails; nothing is transmitted.
 
@@ -137,29 +163,18 @@ class MockInviteSender:
 
     def send(self, email: InviteEmail) -> InviteSendResult:
         """Store the invite with the password redacted and report it as sent."""
-        html_body, text_body = render_invite(email, reveal_password=False)
-        record = SystemEmail(
-            kind=SystemEmailKind.USER_INVITE,
-            to_address=email.to_address,
-            from_address=email.from_address,
-            mailbox_id=email.mailbox_id,
-            subject=INVITE_SUBJECT,
-            body_html=html_body,
-            body_text=text_body,
-            internet_message_id=_new_message_id(email.from_address),
-            created_by_id=email.created_by_id,
-            created_at=now(),
-        )
-        self._db.add(record)
-        self._db.flush()
-        return InviteSendResult(message_id=record.internet_message_id, sent_at=record.created_at)
+        return store_invite_record(self._db, email)
 
 
 def get_invite_sender(db: Session) -> InviteSender:
-    """The invite sender in use: always the mock for now (nothing leaves the machine).
+    """The invite sender in use: the Graph sender when MAIL_PROVIDER=graph, else the mock (M7-A8).
 
-    M7 switches this together with mail.senders.get_sender: when Microsoft Graph delivery is
-    on, it returns a Graph-backed sender that transmits the email from the admin's mailbox
-    and still stores the redacted record here.
+    In mock mode nothing leaves the machine and nothing else changes. In graph mode the invite
+    is transmitted from the creating admin's approved mailbox and the redacted record is stored
+    as well. Imported inside the function because graph_invites imports this module.
     """
+    if graph_enabled():
+        from app.mail.graph_invites import GraphInviteSender
+
+        return GraphInviteSender(db)
     return MockInviteSender(db)

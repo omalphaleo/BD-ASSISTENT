@@ -117,9 +117,7 @@ def test_the_list_limit_cuts_the_items_but_not_the_unread_count(
     assert (len(body["items"]), body["unread_count"]) == (1, 3)
 
 
-def test_type_filter_limits_items_and_unread_count(
-    db_session: Session, app: FastAPI
-) -> None:
+def test_type_filter_limits_items_and_unread_count(db_session: Session, app: FastAPI) -> None:
     """A notification type filter scopes both the bell items and unread badge."""
     me = make_user(db_session)
     make_notification(db_session, user=me, type=NotificationType.NEW_REPLY)

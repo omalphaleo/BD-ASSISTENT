@@ -87,6 +87,8 @@ EXPECTED_MATRIX: dict[str, set[str]] = {
     "edit_content_config": {ADMIN},
     "manage_users": {ADMIN},
     "manage_sending_limits": {ADMIN},
+    "view_sending_limits": {REP, ADMIN},  # T-547: rep reads the limits, never writes
+    "manage_reference_mappings": {REP, ADMIN},  # T-547: view, add, edit mappings
     "manage_mailboxes": {ADMIN},
     "connect_own_mailbox": {REP, ADMIN},  # M7 (T-471 decision 6): managers never send
     "manage_test_clock": {ADMIN},
@@ -149,7 +151,7 @@ M1_TO_M3_REAL_ROUTES = {
     ("GET", "/source-profiles"): "manage_import_profiles",
     ("POST", "/source-profiles"): "manage_import_profiles",
     ("GET", "/source-profiles/{profile_id}"): "manage_import_profiles",
-    ("PATCH", "/source-profiles/{profile_id}"): "manage_source_profiles",
+    ("PATCH", "/source-profiles/{profile_id}"): "manage_reference_mappings",
     ("POST", "/source-profiles/{profile_id}/remove-columns"): "manage_import_profiles",
     # M2-B2: quarantine endpoints. Any BD user may list, fix and release (D-107); discard is
     # further limited to the importer, a manager or an admin inside leads.quarantine
@@ -173,13 +175,13 @@ M1_TO_M3_REAL_ROUTES = {
     ("GET", "/duplicates/{candidate_id}"): "review_duplicates",
     ("POST", "/duplicates/{candidate_id}/merge"): "review_duplicates",
     ("POST", "/duplicates/{candidate_id}/not-duplicate"): "review_duplicates",
-    # M2-B6: industry and state mappings (admin only, D-104).
-    ("GET", "/reference-mappings/industries"): "manage_source_profiles",
-    ("POST", "/reference-mappings/industries"): "manage_source_profiles",
-    ("PATCH", "/reference-mappings/industries/{mapping_id}"): "manage_source_profiles",
-    ("GET", "/reference-mappings/states"): "manage_source_profiles",
-    ("POST", "/reference-mappings/states"): "manage_source_profiles",
-    ("PATCH", "/reference-mappings/states/{mapping_id}"): "manage_source_profiles",
+    # M2-B6, T-547: industry and state mappings (rep and admin).
+    ("GET", "/reference-mappings/industries"): "manage_reference_mappings",
+    ("POST", "/reference-mappings/industries"): "manage_reference_mappings",
+    ("PATCH", "/reference-mappings/industries/{mapping_id}"): "manage_reference_mappings",
+    ("GET", "/reference-mappings/states"): "manage_reference_mappings",
+    ("POST", "/reference-mappings/states"): "manage_reference_mappings",
+    ("PATCH", "/reference-mappings/states/{mapping_id}"): "manage_reference_mappings",
     # M3-B1: opt-outs (list and add for every role, remove for manager and admin, D-066, D-067).
     ("GET", "/opt-outs"): "view_opt_outs",
     ("POST", "/opt-outs"): "add_opt_out",
