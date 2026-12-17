@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.audit.services import AuditAction, record
 from app.core.models import User
+from app.core.permissions import Permission, PermissionDeniedError, has_permission
 from app.imports.errors import MappingRejectedError, ProfileErrorKind, ProfileRejectedError
 from app.imports.layouts import normalize_header
 from app.imports.mapping import PROFILE_AUDIT_OBJECT_TYPE, MappingDefaults, load_defaults
@@ -147,12 +148,17 @@ def update_profile(
     """Rename, relabel, activate or deactivate a profile (None leaves a field alone); commits.
 
     Deactivating a profile that unfinished imports still use is allowed but returns a warning.
-    The audit summary lists the changed fields with old and new values.
+    The audit summary lists the changed fields with old and new values. Renaming and relabelling
+    are open to rep and admin; sending `is_active` needs MANAGE_SOURCE_PROFILES (admin, T-547).
 
     Raises:
+        PermissionDeniedError: `is_active` was sent by an actor who is not an admin.
         ProfileRejectedError: NOT_FOUND; DUPLICATE_NAME if the new name is taken by another
             profile (case-insensitive).
     """
+    # Object-level re-check: the route only proves rep-or-admin, deactivation is admin-only.
+    if is_active is not None and not has_permission(actor, Permission.MANAGE_SOURCE_PROFILES):
+        raise PermissionDeniedError
     profile = get_profile(db, profile_id)
     if name is not None and _name_taken(db, name, except_id=profile.id):
         raise ProfileRejectedError(ProfileErrorKind.DUPLICATE_NAME, DUPLICATE_NAME_MESSAGE)

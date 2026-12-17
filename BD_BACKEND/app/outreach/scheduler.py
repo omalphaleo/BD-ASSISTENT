@@ -19,6 +19,9 @@ Rules (M5-A5 plan, decisions 1 to 8):
   (D-082). At most MAX_MESSAGES_PER_TICK messages are judged per tick.
 - One tick at a time: a PostgreSQL advisory lock serialises ticks (the caps are global), and the
   candidate rows are locked with SKIP LOCKED so a pause or the sender never blocks the tick.
+- Mailbox Approval Gate (M7-B2, D8): in graph mode a message whose mailbox is not `approved` is
+  left out of the candidates and not written to; it is judged again on the first tick after the
+  mailbox is approved. The send-time recheck in sending.py is the second line of defence.
 - Opt-outs, replies and other eligibility reasons are not decided here: the send-time recheck in
   A7 cancels such messages (D-011). The tick is idempotent: running it twice changes nothing.
 """
@@ -31,7 +34,7 @@ from datetime import datetime
 from typing import Final
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import ColumnElement, and_, case, exists, func, or_, select
+from sqlalchemy import ColumnElement, and_, case, exists, func, or_, select, true
 from sqlalchemy.orm import Session, aliased
 
 from app.campaigns.models import Campaign, CampaignStatus, EmailDraft
@@ -39,10 +42,16 @@ from app.content.models import EmailStructureStep
 from app.core.clock import now
 from app.core.clock_service import refresh_offset
 from app.leads.models import Person
+from app.mail.connection_contracts import graph_enabled
 from app.outreach.calendar import follow_up_due, load_zone, parse_window_time, resolve_zone
 from app.outreach.campaign_settings import effective_limits_by_campaign
 from app.outreach.limits import enforce_limits
-from app.outreach.models import OutreachMessage, OutreachMessageStatus
+from app.outreach.models import (
+    Mailbox,
+    MailboxConnectionStatus,
+    OutreachMessage,
+    OutreachMessageStatus,
+)
 from app.outreach.planning import (
     FOLLOW_UP_STEP_NUMBER,
     PREVIOUS_STEP,
@@ -200,12 +209,22 @@ def _ready_candidates(db: Session, current: datetime) -> list[OutreachMessage]:
         ),
     )
     first_email_last = case((EmailDraft.step == EmailStructureStep.FIRST_EMAIL, 1), else_=0)
+    # The approval gate applies only in graph mode; in mock mode every message stays a candidate.
+    mailbox_approved = (
+        exists().where(
+            Mailbox.id == OutreachMessage.mailbox_id,
+            Mailbox.connection_status == MailboxConnectionStatus.APPROVED,
+        )
+        if graph_enabled()
+        else true()
+    )
     statement = (
         select(OutreachMessage)
         .join(EmailDraft, EmailDraft.id == OutreachMessage.draft_id)
         .join(Campaign, Campaign.id == OutreachMessage.campaign_id)
         .where(
             Campaign.status == CampaignStatus.RUNNING,
+            mailbox_approved,
             or_(
                 OutreachMessage.status == OutreachMessageStatus.PLANNED,
                 and_(

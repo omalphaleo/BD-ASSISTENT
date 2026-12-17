@@ -271,12 +271,9 @@ def test_routes_need_a_session(db_session: Session, app: FastAPI, method: str, p
     assert response.status_code in ({401} if method == "get" else {401, 403})
 
 
-@pytest.mark.parametrize("role", [UserRole.REP, UserRole.MANAGER])
-def test_only_an_admin_may_use_the_routes(
-    db_session: Session, app: FastAPI, role: UserRole
-) -> None:
-    """A rep or manager gets 403 on a read and on a write (D-104)."""
-    client = _client(db_session, app, make_user(db_session, role=role))
+def test_manager_gets_403_on_the_routes(db_session: Session, app: FastAPI) -> None:
+    """A manager gets 403 on a read and on a write (only rep and admin, T-547)."""
+    client = _client(db_session, app, make_user(db_session, role=UserRole.MANAGER))
 
     assert client.get(f"{BASE_URL}/industries").status_code == 403
     assert (
@@ -285,6 +282,24 @@ def test_only_an_admin_may_use_the_routes(
         ).status_code
         == 403
     )
+
+
+def test_rep_may_list_create_and_edit_mappings(db_session: Session, app: FastAPI) -> None:
+    """T-547: a rep lists, adds and edits an industry mapping and lists states (200/201)."""
+    client = _client(db_session, app, make_user(db_session, role=UserRole.REP))
+
+    created = client.post(
+        f"{BASE_URL}/industries",
+        json={"source_name": "Rep Widgets", "standard_industry": "Manufacturing"},
+    )
+    edited = client.patch(
+        f"{BASE_URL}/industries/{created.json()['id']}", json={"naics_sector": "31"}
+    )
+
+    assert client.get(f"{BASE_URL}/industries").status_code == 200
+    assert created.status_code == 201
+    assert edited.status_code == 200
+    assert client.get(f"{BASE_URL}/states").status_code == 200
 
 
 def test_admin_creates_lists_and_edits_an_industry(db_session: Session, app: FastAPI) -> None:

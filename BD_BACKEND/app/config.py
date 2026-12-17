@@ -154,6 +154,13 @@ class Settings(BaseSettings):
     ms_tenant_id: str | None = None
     ms_redirect_uri: str | None = None
 
+    # Test-only address overrides (M7-B9, decision 1). Env: MS_AUTHORITY_URL and MS_GRAPH_BASE_URL.
+    # Unset (the default) means the real Microsoft addresses. They exist so the browser journey can
+    # point the backend at a local fake Microsoft; the app refuses to start with either set when
+    # APP_ENV=production, so they can never redirect real tokens.
+    ms_authority_url: str | None = None
+    ms_graph_base_url: str | None = None
+
     # Key that encrypts the stored Microsoft refresh tokens (env: MAIL_TOKEN_ENCRYPTION_KEY), a
     # Fernet key (32 url-safe base64 bytes). MAIL_TOKEN_ENCRYPTION_KEY_PREVIOUS is optional and
     # only set during a key rotation so tokens written under the old key can still be read
@@ -170,6 +177,8 @@ class Settings(BaseSettings):
         "ms_client_secret",
         "ms_tenant_id",
         "ms_redirect_uri",
+        "ms_authority_url",
+        "ms_graph_base_url",
         "mail_token_encryption_key",
         "mail_token_encryption_key_previous",
         mode="before",
@@ -195,6 +204,20 @@ class Settings(BaseSettings):
     # the error text, including the Microsoft client secret, the encryption keys and the database
     # password. The messages still name the failing variable.
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
+
+    @model_validator(mode="after")
+    def _refuse_microsoft_overrides_in_production(self) -> "Settings":
+        """Refuse the test-only Microsoft address overrides when APP_ENV=production.
+
+        Raises:
+            ValueError: If MS_AUTHORITY_URL or MS_GRAPH_BASE_URL is set in production.
+        """
+        if self.app_env == PRODUCTION_ENV and (self.ms_authority_url or self.ms_graph_base_url):
+            raise ValueError(
+                "MS_AUTHORITY_URL and MS_GRAPH_BASE_URL are test-only and not allowed "
+                "when APP_ENV=production"
+            )
+        return self
 
     @model_validator(mode="after")
     def _validate_graph_settings(self) -> "Settings":

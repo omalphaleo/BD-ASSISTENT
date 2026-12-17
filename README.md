@@ -100,3 +100,4 @@ Details and acceptance criteria: [docs/plan.md](docs/plan.md) section 16.
 - [ARCHITECTURE.md](ARCHITECTURE.md): modules, data flow, API, database, AI integration
 - [docs/plan.md](docs/plan.md): implementation plan, roadmap and open items
 - [docs/requirements/Q-A.md](docs/requirements/Q-A.md): requirements and decisions
+- [docs/ops/](docs/ops/): operator runbooks: [Microsoft 365 setup](docs/ops/microsoft-365-setup.md) and [token key rotation](docs/ops/token-key-rotation.md)

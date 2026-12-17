@@ -31,6 +31,7 @@ from app.leads.people_api import router as people_router
 from app.leads.quarantine_api import router as quarantine_router
 from app.leads.search_api import router as search_router
 from app.leads.segments_api import router as segments_router
+from app.mail.connections_api import callback_router as mailbox_callback_router
 from app.mail.connections_api import router as mailbox_connections_router
 from app.mail.mailbox_approval_api import router as mailbox_approvals_router
 from app.mail.outbox_api import router as outbox_router
@@ -114,6 +115,7 @@ app.include_router(user_invites_router)
 # A: Microsoft connection (connect, callback, disconnect). B: approval (pending, approve,
 # reject, revoke).
 app.include_router(mailbox_connections_router)
+app.include_router(mailbox_callback_router)
 app.include_router(mailbox_approvals_router)
 # Adds the 401/403 responses of permission-guarded routes to the OpenAPI schema; runs after
 # the routers are mounted because it reads each route's declared guard.

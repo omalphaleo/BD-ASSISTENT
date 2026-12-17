@@ -106,6 +106,12 @@ class Permission(enum.StrEnum):
     EDIT_CONTENT_CONFIG = "edit_content_config"  # voice, profiles, KB, structures
     MANAGE_USERS = "manage_users"
     MANAGE_SENDING_LIMITS = "manage_sending_limits"
+    # Read-only view of the global limits and default time zone: a rep sees them, only an admin
+    # edits (T-547). Test recipients stay under MANAGE_SENDING_LIMITS.
+    VIEW_SENDING_LIMITS = "view_sending_limits"
+    # Industry, state and source-profile mappings: view, add and edit for rep and admin (T-547).
+    # Deactivating a source profile stays under MANAGE_SOURCE_PROFILES (admin only).
+    MANAGE_REFERENCE_MAPPINGS = "manage_reference_mappings"
     # Admin: create and edit mailboxes and, since M7, approve, reject or revoke a Microsoft
     # connection (T-471 decision 5: no separate approval permission).
     MANAGE_MAILBOXES = "manage_mailboxes"
@@ -165,6 +171,8 @@ PERMISSION_ROLES: dict[Permission, frozenset[UserRole]] = {
     Permission.EDIT_CONTENT_CONFIG: _ADMIN_ONLY,
     Permission.MANAGE_USERS: _ADMIN_ONLY,
     Permission.MANAGE_SENDING_LIMITS: _ADMIN_ONLY,
+    Permission.VIEW_SENDING_LIMITS: frozenset({UserRole.REP, UserRole.ADMIN}),  # T-547
+    Permission.MANAGE_REFERENCE_MAPPINGS: frozenset({UserRole.REP, UserRole.ADMIN}),  # T-547
     Permission.MANAGE_MAILBOXES: _ADMIN_ONLY,
     # M7 (T-471 decision 6): reps and admins connect; managers never send, so they do not.
     Permission.CONNECT_OWN_MAILBOX: frozenset({UserRole.REP, UserRole.ADMIN}),

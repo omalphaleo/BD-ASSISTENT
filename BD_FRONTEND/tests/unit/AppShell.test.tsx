@@ -62,23 +62,27 @@ describe("AppShell", () => {
     expect(screen.getByRole("link", { name: "My profile" })).toHaveAttribute("href", "/profile");
   });
 
-  it("rep: the main navigation has no Admin or Users link", () => {
+  it("rep: sees Setup in the Settings menu but no Users or Dev testing link (T-547)", async () => {
     renderShell(REP);
 
     const nav = screen.getByRole("navigation", { name: "Main" });
     expect(within(nav).getByRole("link", { name: "Leads" })).toBeInTheDocument();
-    expect(within(nav).queryByRole("link", { name: "Admin" })).not.toBeInTheDocument();
+    // Setup is inside the Settings menu, closed until opened.
+    expect(within(nav).queryByRole("link", { name: "Setup" })).not.toBeInTheDocument();
+    await userEvent.click(within(nav).getByRole("button", { name: "Settings menu" }));
+    expect(within(nav).getByRole("link", { name: "Setup" })).toHaveAttribute("href", "/admin");
     expect(within(nav).queryByRole("link", { name: "Users" })).not.toBeInTheDocument();
+    expect(within(nav).queryByRole("link", { name: "Dev testing" })).not.toBeInTheDocument();
   });
 
-  it("admin: Admin and Dev testing sit in the Admin menu; Users stays an Admin tab (T-213)", async () => {
+  it("admin: Setup and Dev testing sit in the Settings menu; Users stays an Admin tab (T-213)", async () => {
     renderShell(ADMIN);
 
     const nav = screen.getByRole("navigation", { name: "Main" });
-    expect(within(nav).queryByRole("link", { name: "Admin" })).not.toBeInTheDocument();
-    await userEvent.click(within(nav).getByRole("button", { name: "Admin menu" }));
+    expect(within(nav).queryByRole("link", { name: "Setup" })).not.toBeInTheDocument();
+    await userEvent.click(within(nav).getByRole("button", { name: "Settings menu" }));
     expect(within(nav).getByRole("link", { name: "Settings" })).toBeInTheDocument();
-    expect(within(nav).getByRole("link", { name: "Admin" })).toHaveAttribute("href", "/admin");
+    expect(within(nav).getByRole("link", { name: "Setup" })).toHaveAttribute("href", "/admin");
     expect(within(nav).getByRole("link", { name: "Dev testing" })).toHaveAttribute(
       "href",
       "/dev-testing",
@@ -110,11 +114,11 @@ describe("AppShell", () => {
     expect(within(nav).getByRole("link", { name: "Import" })).toBeInTheDocument();
   });
 
-  it("admin: the Admin menu section starts closed and its toggle opens it", async () => {
+  it("admin: the Settings menu section starts closed and its toggle opens it", async () => {
     renderShell(ADMIN);
 
     const nav = screen.getByRole("navigation", { name: "Main" });
-    const toggle = within(nav).getByRole("button", { name: "Admin menu" });
+    const toggle = within(nav).getByRole("button", { name: "Settings menu" });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     await userEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");

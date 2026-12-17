@@ -8144,3 +8144,532 @@ Status: Completed
 
 Summary: Answered from milestone/M7.md: B5, B6 and B7 are the frontend tasks; B5 (own Mailboxes screen) is the first visible one and needs B1, B3 and A7 first. No code changed.
 Status update: Completed (2026-12-15)
+
+## T-523: Create detailed implementation plan for M7-B1 (2026-12-16)
+
+Prompt: Create a detailed implementation plan for **M7-B1** based on the existing project documentation, architecture, approved decisions, and the completed M1 through M6 implementation. Verify against actual code, identify scope, acceptance criteria, unresolved questions (one at a time, with options/pros/cons/recommendation), reuse, parallel-task conflicts, and suggestions. No implementation or doc changes until I approve the plan.
+
+Status: Needs input
+
+Summary: Reviewed milestone/M7.md B1 against the code (outreach/mailboxes.py, planning.py, campaign_control.py, schemas, connection_contracts). Found B1's file list misses the start_campaign path (planning.resolve_campaign_mailbox); asked the user the first of several decisions. No code or docs changed.
+Status update: Needs input (2026-12-16)
+
+## T-524: M7-B1 decision 1, start-path gate (2026-12-16)
+
+Prompt: a
+
+Status: Needs input
+
+Summary: User approved option A (add a gate check in start_campaign and map it in control_api.py, leaving planning.py untouched). Asked decision 2 (picker filter versus show-as-pending). No code or docs changed.
+Status update: Needs input (2026-12-16)
+
+## T-525: M7-B1 decision 2, picker behaviour (2026-12-16)
+
+Prompt: c
+
+Status: Needs input
+
+Summary: User chose option C (own-mailboxes filters to approved by default; opt-in include_unapproved query parameter returns the rest with connection_status). Asked decision 3 (which responses get connection_status). No code or docs changed.
+Status update: Needs input (2026-12-16)
+
+## T-526: M7-B1 decision 3, connection_status in responses (2026-12-16)
+
+Prompt: b
+
+Status: Needs input
+
+Summary: User chose option B (connection_status added to OwnMailboxResponse and MailboxResponse only). Asked decision 4 (error type, code and HTTP status for a refused mailbox). No code or docs changed.
+Status update: Needs input (2026-12-16)
+
+## T-527: M7-B1 decision 4, gate error (2026-12-16)
+
+Prompt: b
+
+Status: Needs input
+
+Summary: User chose option B (new MailboxNotApprovedError in mailbox_gate.py, mapped to 409 mailbox_not_approved for both assign and start). Asked decision 5 (audit of refusals). No code or docs changed.
+Status update: Needs input (2026-12-16)
+
+## T-528: M7-B1 decision 5, audit of refusals (2026-12-16)
+
+Prompt: a
+
+Status: Needs input
+
+Summary: User chose option A (no audit event for gate refusals). Raised decision 6: B1 changes the API schema, but M7.md lets only A0, B3 and A7 regenerate openapi.json and the client. No code or docs changed.
+Status update: Needs input (2026-12-16)
+
+## T-529: M7-B1 decision 6, OpenAPI regeneration (2026-12-16)
+
+Prompt: a
+
+Status: Needs input
+
+Summary: User chose option A (B1 regenerates openapi.json and the client once, recorded as an exception in M7.md section 11 step 8). All six decisions resolved; presented the full M7-B1 plan for approval. No code or docs changed.
+Status update: Needs input (2026-12-16)
+
+## T-530: Implement approved M7-B1 plan (2026-12-16)
+
+Prompt: approved
+
+Status: Completed
+
+Summary: Implemented M7-B1 as approved (T-523 to T-529): new outreach/mailbox_gate.py, gate in list_own_mailboxes (include_unapproved), assign_campaign_mailbox and start_campaign, connection_status on two responses, 409 mailbox_not_approved, regenerated openapi.json and the client, tests/test_mailbox_gate.py, docs. Backend: 3930 passed, ruff clean; tsc clean. Vitest could not start (missing rolldown native binding on this machine). Not committed; worked on the current branch m7/dev-a.
+Status update: Completed (2026-12-16)
+
+## T-531: M7-B2 implementation plan request (2026-12-16)
+
+Prompt: Create a detailed implementation plan for M7-B2 based on the existing project documentation, architecture, approved decisions, completed M1-M6 and completed M7 tasks. Review docs and code, verify against actual code, identify scope, acceptance criteria, relationships, tasks, unresolved items (one at a time with options and recommendation), reusable components, conflicts with parallel M7 tasks, suggestions. No assumptions, no implementation or doc changes, do not finalize until I approve.
+
+Status: Needs input
+
+Summary: Read-only review for the M7-B2 plan (milestone/M7.md, mailbox_gate, sending, scheduler, graph_sender, tests). Found 5 open decisions; asking them one at a time. Decision 1 (M7-D8): defer queued rows with a reason, not hold or cancel. No code or docs changed.
+Status update: Needs input (2026-12-16)
+
+## T-532: M7-B3 implementation plan request (2026-12-16)
+
+Prompt: Create a detailed implementation plan for M7-B3 based on the existing project documentation, architecture, approved decisions, completed M1-M6 and completed M7 tasks. Review docs and code, verify against actual code, identify exact scope, acceptance criteria and relationships with other M7 tasks, break down tasks (backend, frontend, database, integrations, jobs, tests), identify unresolved items one at a time with options, pros/cons and a recommendation, reusable components, conflicts with parallel M7 tasks and a division of responsibilities, and extra suggestions needing approval. No assumptions, no implementation or documentation changes, do not finalize the plan until I approve.
+
+Summary: Read milestone/M7.md and the code (mail/, outreach/, notifications/, audit, permissions, tests) to verify B3's scope against the repository. Found B3's seams (stub router, frozen contract, B1 gate, A1 token store) and listed the open decisions; asking them one at a time. No code or docs changed.
+
+Status update: Needs input (2026-12-16)
+
+Status: Needs input
+
+## T-533: Implement approved M7-B2 plan (2026-12-16)
+
+Prompt: approved
+
+Status: Completed
+
+Summary: Implemented the approved M7-B2 plan: new `DeferReason.MAILBOX_NOT_APPROVED`; send-time recheck in `sending.py` (shared row lock, defer with 15-minute retry, late sender refusal also defers); scheduler filter in graph mode; Outbox label; `tests/test_mailbox_gate_send.py` (17 tests incl. two-worker revoke); two A4 tests and the M5 scaffold test updated; docs in the B blocks. `ruff` clean, backend 3968 passed. Frontend test not run (Vitest binding missing). Not committed.
+Status update: Completed (2026-12-16)
+
+## T-534: Implement approved M7-B3 plan (2026-12-16)
+
+Prompt: approved (the M7-B3 plan of T-532, including skipping ARCHITECTURE.md and fixing the B1 status row)
+
+Status: Completed
+
+Summary: Built `mail/mailbox_approval.py` (approve, reject, revoke, pending list, `reset_on_reconnect`, post-commit alert queueing by task name) and filled `mail/mailbox_approval_api.py` (`GET /mailbox-approvals`, three POST actions, admin only). New `tests/test_mailbox_approval.py`, matrix routes added, scaffold test updated, `openapi.json` and client regenerated. `ruff` clean, backend 3970 passed, `tsc` clean. Docs updated in `filedescription.md`, `FILE_STRUCTURE.md`, `milestone/M7.md`. Not committed.
+Status update: Completed (2026-12-16)
+
+## T-535: M7-A7 implementation plan request (2026-12-16)
+
+Prompt: Create a detailed implementation plan for M7-A7 based on the existing project documentation, architecture, approved decisions, completed M1-M6 and completed M7 tasks. Review docs and code, verify against actual code, identify exact scope, acceptance criteria and relationships with other M7 tasks, break down tasks (backend, frontend, database, integrations, jobs, tests), identify unresolved items one at a time with options, pros/cons and a recommendation, reusable components, conflicts with parallel M7 tasks and a division of responsibilities, and extra suggestions needing approval. No assumptions, no implementation or documentation changes, do not finalize the plan until I approve.
+
+Status: Needs input
+
+Summary: Read milestone/M7.md and the code (oauth, oauth_state, token_store, mailbox_approval, mailbox model, permissions, CSRF, session dependency) to verify A7's scope. Seven decisions were asked one at a time and answered: disconnect to not_connected clearing all; audit only on disconnect; Reps refused on unowned rows, Admins link; POST /connect returns the URL; derived needs_reconnect flag; connect refused in mock mode; approved Rep stays approved on reconnect. Draft plan presented for approval. No code or docs changed apart from this log.
+Status update: Needs input (2026-12-16)
+
+## T-536: Implement approved M7-B4 plan (2026-12-16)
+
+Prompt: approved (the M7-B4 plan: unread-dedupe with no migration, in-app only, skip self-alert on decisions, Rep name but no address in titles, A7 queues connected_pending). Earlier in this task the user asked for an M7-B4 plan with no changes, then answered five decisions one at a time.
+
+Status: Completed
+
+Summary: Built `notifications/mailbox_alerts.py` (recipient rules, unread-dedupe) and the `notifications.notify_mailbox_event` task in `mailbox_tasks.py`, plus `tests/test_mailbox_alerts.py`. `ruff` clean; backend 3983 passed, 1 failure outside B4 (`test_m5_imports` flags `mail/connections.py` importing `httpx`, another session's A7 file). Docs updated in `filedescription.md`, `FILE_STRUCTURE.md`, `milestone/M7.md`; `ARCHITECTURE.md` not edited. Not committed.
+Status update: Completed (2026-12-16)
+
+## T-537: Implement approved M7-A7 plan (2026-12-16)
+
+Prompt: approved (the M7-A7 plan of T-535: seven decisions; build on the current working tree because B3 is already in it)
+
+Status: Completed
+
+Summary: Built `mail/connections.py` (begin_connect, complete_connect, disconnect, list_own_connections with the address rules, status by role and derived needs_reconnect) and filled `mail/connections_api.py` (list, POST connect, GET callback with fixed-reason redirects, POST disconnect). New `tests/test_mail_connections.py` and `test_mail_connections_api.py` (30 tests), matrix rows, scaffold test updated; `openapi.json` and client regenerated. `ruff` clean, `tsc` clean, backend 4014 passed (one known flaky AI privacy test failed once and passes alone). Docs: `filedescription.md`, `FILE_STRUCTURE.md`, `milestone/M7.md`. Not committed.
+Status update: Completed (2026-12-16)
+
+## T-538: M7-B5 plan, then implement the approved plan (2026-12-16)
+
+Prompt: "Create a detailed implementation plan for **M7-B5** [...] Do not make any implementation or code changes yet. Present unresolved questions one at a time [...] Do not finalize the implementation plan until all necessary decisions are resolved and I explicitly approve it." (long planning prompt, abbreviated here; no changes were made while planning). Seven decisions answered one at a time (user menu "My mailboxes"; no Manager view; B5 writes its own tests; status cards as proposed; banner plus clean URL; static disconnect warning; always show Connect). Follow-up: "approved" (plan approved with the https check on authorize_url, without a visibility reload).
+
+Status: Completed
+
+Summary: Built the own Mailboxes screen: `lib/mailboxes/{api,mailboxes,use-mailboxes}.ts`, `components/mailboxes/{MailboxesScreen,MailboxCard,ConnectResultBanner}.tsx`, `app/(app)/mailboxes/page.tsx`, a "My mailboxes" user-menu entry (`nav-items.ts`, `nav-menu.ts`), and tests (`mailboxes-helpers`, `MailboxesScreen`, nav tests). `tsc` and ESLint clean; Vitest could not start here (missing rolldown binding), so tests are written but not run. Docs: `filedescription.md`, `FILE_STRUCTURE.md`, `milestone/M7.md`. Not committed.
+Status update: Completed (2026-12-16)
+
+## T-539: M7-A8 plan, then implement the approved plan (2026-12-16)
+
+Prompt: "Create a detailed implementation plan for **M7-A8** [...] Do not make any implementation or code changes yet. Present unresolved questions one at a time [...]" (planning prompt, abbreviated; no changes were made while planning). Six decisions answered one at a time (no system-address fallback in Graph mode, 409; `GraphClient.send_mail` via `/me/sendMail`; keep send-then-commit; `_sender` picks an approved mailbox in Graph mode; invites not held back by the test list, M7-D10; typed `InviteDeliveryError`). Follow-up: "approved".
+
+Status: Completed
+
+Summary: Built `mail/graph_invites.py` (`GraphInviteSender`: one Graph `sendMail` from the admin's approved mailbox, then the redacted `system_emails` record), `GraphClient.send_mail`, `invites.store_invite_record` plus the provider switch, and in `user_invites.py` the Graph-mode sender rule (approved mailbox, no system-address fallback) with `InviteDeliveryError` (502) and `InviteReconnectNeededError` (409). New `tests/test_graph_invites.py`, extra cases in `test_graph_client.py`. `ruff` clean; backend suite 4034 passed, 1 xfail (run in a one-off Docker container). No route or schema change. Docs updated: `filedescription.md`, `FILE_STRUCTURE.md`, `ARCHITECTURE.md`, `milestone/M7.md`.
+Status update: Completed (2026-12-16)
+
+## T-540: Can M7-B7 start without B5 and B6? (2026-12-16)
+
+Prompt: "for m7-b7 should i need b5 b6 first or i can start that as well?"
+
+Status: Completed
+
+Summary: Checked `milestone/M7.md`: B7 depends only on B1 and A7, not on B5 or B6, so it can start now.
+
+Status update: Completed (2026-12-16).
+
+## T-541: M7-B7 implementation plan (2026-12-16)
+
+Prompt: "Create a detailed implementation plan for **M7-B7** [...] Do not make any implementation or code changes yet. Present unresolved questions one at a time [...]" (planning prompt, abbreviated; no code changes while planning). Five decisions answered one at a time (default call then explain on empty; state-specific hint only when none is selectable; draft saving stays allowed; new `lib/campaigns/mailbox-hint.ts`; generic hint on failure). Follow-up: "approved".
+
+Status: Completed
+
+## T-542: M7-B8 implementation plan (2026-12-16)
+
+Prompt: "Create a detailed implementation plan for **M7-B8** [...] Do not make any implementation or code changes yet. Present unresolved questions one at a time [...]" (planning prompt, abbreviated; no code changes while planning).
+
+Status: Completed
+
+Summary: Built M7-B7 in the frontend only: the wizard shows why no mailbox is selectable (pending, rejected, revoked or none) with a link to `/mailboxes`; new `mailbox-hint.ts` plus tests; docs and the M7.md row updated. `tsc` and ESLint are clean; Vitest could not start here (missing rolldown binding), so the new tests are unrun.
+
+Status update: Completed (2026-12-16).
+
+## T-543: M7-B6 implementation plan and build (2026-12-16)
+
+Prompt: "Create a detailed implementation plan for **M7-B6** [...] Do not make any implementation or code changes yet. Present unresolved questions one at a time [...]" (planning prompt, abbreviated). Eight decisions answered (approvals card above the table, own B6 helper files, own DecisionDialog, read-only Connection column, own error helper, component plus helper tests, three docs in B's block, log at build start). Approval: "approved".
+
+Status: Completed
+
+Summary: Built M7-B6 in the frontend only: a "Connection requests" card on `/admin/mailboxes` (status filter, Approve, Reject and Revoke with a 1 to 500 character reason, reload after each decision) and a read-only Connection column in the mailbox table; new `lib/admin/mailboxes*.ts`, `ApprovalsCard`, `DecisionDialog`, tests; docs and the M7.md row updated. `tsc` and ESLint are clean; Vitest could not start here (missing rolldown binding), so the new tests are unrun. The log entry was appended late because the shell blocked the first attempt; the ID T-542 first used in the docs was taken by another session, so it is T-543.
+
+Status update: Completed (2026-12-16).
+
+## T-544: M7-A9 implementation plan and build (2026-12-16)
+
+Prompt: "Create a detailed implementation plan for **M7-A9** [...] Do not make any implementation or code changes yet. Present unresolved questions one at a time [...]" (planning prompt, abbreviated). Six decisions answered one at a time: stateful HTTP fake shared by all A9 files; build on the working tree; smoke test gated by `skipif` on environment variables; contract = shared interface outputs only; failures followed through send, poll and invite paths; flow test = happy path plus gate branches. Approval: "approved" (includes the helper `tests/graph_fake_server.py` and re-running `test_m5_imports`).
+
+Status: Completed
+
+Summary: Built M7-A9 as tests only: a shared stateful fake Microsoft (`tests/graph_fake_server.py`) plus `test_graph_contract.py` (mock and graph parity), `test_graph_failures.py` (401, 429, 5xx, timeouts and revoked consent through send, poll and invite), `test_m7_flow_backend.py` (connect, approve, send, poll, classify, cancel; pending and revoke variants) and the opt-in `test_graph_sandbox_smoke.py`. Full backend suite 4078 passed, 2 skipped, 1 xfail; `ruff` clean; docs (`filedescription.md`, `FILE_STRUCTURE.md`, `milestone/M7.md`) updated. The shell blocked heredocs, so this entry was written with the edit tool.
+
+Status update: Completed (2026-12-16).
+
+### T-542 (M7-B8), summary and status
+
+Decisions (six, one at a time, then "approved"): the re-encrypt step is a documented one-off script (no CLI); `Q-A.md` is not edited (decision note 04 has status Proposed); tenant-agnostic setup runbook with both consent paths; client secret documented as built plus a certificate note; rotation dry-run on a throwaway database; bookkeeping limited to `FILE_STRUCTURE.md`, `filedescription.md`, `milestone/M7.md` and `README.md`.
+
+Summary: Wrote `docs/ops/microsoft-365-setup.md`, `docs/ops/token-key-rotation.md` and `docs/decisions/04-delegated-oauth-supersedes-d057-2026-12-16.md` (documentation only, no code). The rotation procedure was dry-run (token stored under v1, rotated to v2, script printed 1 then 0, PREVIOUS removed, token still readable); the run found the script must `import app.models`. Azure portal steps are marked unverified until the A9 smoke test. The T-542 heading above sits between another session's T-541 body and its summary because entries were appended concurrently; no earlier entry was edited.
+Status update: Completed (2026-12-16).
+
+## T-545: M7-B9 implementation plan and build (2026-12-16)
+
+Prompt: "Create a detailed implementation plan for **M7-B9** [...] Do not make any implementation or code changes yet. Present unresolved questions one at a time [...]" (planning prompt, abbreviated). Eight decisions answered "a" (recommended option each time), then plan approved: test-only Microsoft address override (cross-lane edit of A's config.py, graph_client.py, oauth.py); gap-only `test_mailbox_gate_lifecycle.py`; additive `factories/mailbox_connections.py`; frontend checks in Docker; build in the working tree, no git operations; evidence subsection under 18B of M7.md; HTTP wrapper `tests/e2e_fake_microsoft.py` over FakeMicrosoft; one journey spec with a revoke tail.
+
+Status: Needs input
+
+Summary: Built M7-B9 as tests and evidence: gate lifecycle tests, the alert flow tests, a shared mailbox-connections factory, an HTTPS fake Microsoft (with its own tests) and the M7 Playwright journey, plus the test-only Microsoft address override (approved edit of A's config, graph client and OAuth files). Backend suite 4119 passed; `tsc` and ESLint clean; Vitest 1077 passed with 1 unrelated failure (`search-screen.test.tsx`). The Playwright journey is written but was not run.
+
+Status update: Needs input (2026-12-16): the journey needs a graph-mode stack and the E2E accounts to run; the evidence table in `milestone/M7.md` marks acceptance item 11 as partial.
+
+## T-546: Step-by-step browser test guide for M7 (2026-12-16)
+
+Prompt: "now m7 is completed now tell me how can i look this changes give mme step by step guide to test your build in browser"
+
+Status: Completed
+
+Summary: Answered with a step-by-step browser guide (mock mode and graph mode with the local fake Microsoft). No code or docs changed.
+
+Status update: Completed (2026-12-16).
+
+## T-547: Expose Settings tabs (Sending Limits, Mailboxes, Mappings) to Representatives (2026-12-16)
+
+Prompt: "Update our role permissions, navigation, and plan (`plan.md` & `milestone/M7-prerequisite-user-onboarding.md`) to expose the Settings tabs (Sending Limits, Mailboxes, Mappings) to Representatives with the following exact rules: 1. Navigation & Tab Visibility (Frontend): Settings section (Sending Limits, Mailboxes, Mappings) accessible to Representatives (not hidden under an Admin-only menu); Users tab strictly Admin-only (do not build or expand Users UI now). 2. Tab-Level Permissions (Backend core.permissions + Frontend UI): Sending Limits: Representative read-only (GET allowed; hide/disable save controls in UI and enforce Admin-only on PUT/PATCH), Admin full read/write. Mailboxes: Representative can view own connected mailboxes, see approval status (Pending Approval, Approved, Rejected), click Add / Connect Mailbox (Microsoft OAuth in M7), cannot approve/reject; Admin views all mailboxes, connects own Outlook mailbox via OAuth, and Approve / Reject pending rep mailboxes. Mappings (Industry / State / Source Profile Mappings): Representative & Admin both have full view, add and edit (update core.permissions so Representative is allowed on mapping read/create/update endpoints, keeping destructive/deactivate actions Admin-only if needed). 3. Defer Users Page Work: pause further UI work on /admin/users; focus on permissions and shared Settings tabs first, and record these updated rules in plan.md (Section 4 capability table & Section 16 M7)."
+
+Status: Needs input
+
+Summary: Added `VIEW_SENDING_LIMITS` and `MANAGE_REFERENCE_MAPPINGS` (rep, admin) and moved the limit reads, mapping routes and source-profile rename onto them; deactivating a profile and every limits write stay admin-only. Frontend: the Admin menu link became "Setup" for rep and admin, the tab row is role-aware (Users admin-only), limits are read-only for a rep, and the Mailboxes tab shows a rep their own mailboxes ("Pending approval" label) while an admin also gets the all-mailboxes panel. Recorded as D-117 in Q-A.md, plan.md section 4 and M7, and the M7 prerequisite file (Users page paused); tests and file docs updated. `tsc` and `ruff` are clean; the PostgreSQL pytest suite and Vitest could not be run here.
+
+Status update: Needs input (2026-12-16): run `make check` (no DATABASE_URL here for pytest; Vitest's rolldown binding is missing in node_modules). Also confirm the "Setup" label for the menu link.
+
+## T-548: Mailboxes page: dual Rep/Admin views and OAuth self-service endpoints (2026-12-16)
+
+Prompt: "Update the Mailboxes UI page and backend endpoints in `BD_BACKEND` and `BD_FRONTEND` to align with the new OAuth-based self-service model and dual Admin/Representative views. Follow the exact UI structures shown in the specifications: Rep View `input_5c2bf3_3.jpg` (personal mailbox connection + approval status badge); Admin View `9298c7a0.jpg` (personal connection + Approval Queue + Master Directory). 1. Backend: Mailbox model tracking user_id, email, display_name, provider, status (PENDING_APPROVAL, APPROVED, REJECTED, REVOKED), is_active, connection_status (CONNECTED, NOT_CONNECTED), oauth_connected_at, encrypted refresh_token, access_token, token_expires_at. Rep endpoints: GET /api/mailboxes/me, POST /api/mailboxes/connect (Microsoft OAuth PKCE, PENDING_APPROVAL on callback), DELETE /api/mailboxes/{id}/disconnect. Admin endpoints: GET /api/admin/mailboxes (filterable by status), POST /api/admin/mailboxes/{id}/approve, /reject, /toggle-active, DELETE /api/admin/mailboxes/{id}/disconnect. 2. Frontend: role-conditional page. Rep view: header 'My mailboxes', Refresh and teal '+ Connect Outlook Mailbox' button, table EMAIL ADDRESS/OWNER/PROVIDER/STATUS/ACTIONS, Pending Approval amber and Approved green badges, Disconnect link, light-blue footer notice. Admin view: header 'Mailboxes', Refresh and '+ Connect Admin Mailbox', Section 1 'My Admin Mailbox', Section 2 'Approval Queue' with pending badge, filter pills and EMAIL/OWNER/REQUEST DATE/STATUS/ACTIONS table with Approve and Reject, Section 3 'All Mailboxes' with 'N configured' badge and EMAIL ADDRESS/OWNER/ROLE/PROVIDER/STATUS/ACTIONS table with Deactivate/Activate, Disconnect, Approve/Reject. 3. Guardrails: do not touch the dark left sidebar, the top navigation bar, or the horizontal tab pills; only replace the content area beneath them."
+
+Follow-up: the user attached the two screenshots and chose "Build from text spec".
+
+Status: Needs input
+
+Summary: Rebuilt the Mailboxes tab from the screenshots: a rep sees "My mailboxes" (table, Pending Approval / Approved badges, red Disconnect, info notice); an admin sees "Mailboxes" with My Admin Mailbox, the Approval Queue (pending count, pills, request date) and the All Mailboxes directory (Approve/Reject, Deactivate/Activate, Disconnect, collapsed manual add form for mock mode). The existing backend already has every action (connect, disconnect, approve, reject, revoke, is_active), so no model rename, migration or new route was made. Sidebar, top bar and tab pills untouched. `tsc` and ESLint are clean; Vitest and e2e not run.
+
+Status update: Needs input (2026-12-16): run `make check` (Vitest and Playwright could not run here). Decide whether to rename the model and routes to the spec names (needs a migration).
+
+## T-549: Same Microsoft logo on the admin Connect button (2026-12-16)
+
+Prompt: "use same logo which used in rep mailbox in connect outlook account"
+
+Status: Completed
+
+Summary: The admin "Connect Admin Mailbox" button now uses the same four-colour Microsoft logo as the rep button (removed the single-colour variant from its use in `MailboxesScreen.tsx`).
+
+Status update: Completed (2026-12-16).
+
+## T-550: Hide the login email from the rep's My mailboxes (2026-12-16)
+
+Prompt: "why in rep account its show account [rep@rep.com] ... we may not want to use the same email ID we logged in with to send emails. That login ID is currently being displayed in the Rep Account ... it shouldn't appear in the Rep Account either." (screenshot of My mailboxes showing rep@rep.com as Not connected)
+
+Status: Completed
+
+Summary: The row was a mailbox record with no Microsoft connection (added by hand or seeded with the login address). `MailboxesScreen` now lists only connected mailboxes (pending, approved, rejected or revoked); a never-connected or disconnected row is hidden, so only a mailbox signed in through Microsoft appears. Screen tests updated. `tsc` clean; Vitest not run here.
+
+Status update: Completed (2026-12-16).
+
+## T-551: Where the fake Microsoft URLs come from (2026-12-16)
+
+Prompt: "MS_AUTHORITY_URL=https://localhost:9100/login MS_GRAPH_BASE_URL=https://localhost:9100/graph/v1.0 where i can get these two url ?"
+
+Status: Completed
+
+Summary: Explained that both URLs are the local fake Microsoft's own addresses (port 9100, paths `/login` and `/graph/v1.0` from `tests/e2e_fake_microsoft.py`), not fetched from Azure.
+
+Status update: Completed (2026-12-16).
+
+## T-552: "what do i put here ?" (2026-12-16)
+
+Prompt: "what do i put here ?"
+
+Status: Needs input
+
+Summary: No attachment or field name came through with the message, so asked which field or screen the user means.
+
+Status update: Needs input (2026-12-16).
+
+## T-553: Are MS_AUTHORITY_URL, MS_GRAPH_BASE_URL, SSL_CERT_FILE from Entra? (2026-12-16)
+
+Prompt: "S_AUTHORITY_URL=https://localhost:9100/login MS_GRAPH_BASE_URL=https://localhost:9100/graph/v1.0 SSL_CERT_FILE=<certificate path from step 1> where can i find these field from entra or where ?"
+
+Status: Completed
+
+Summary: Explained that these three are test-only values from the local fake Microsoft, not from Entra; with real Entra they stay empty and only client id, tenant id and secret come from the app registration.
+
+Status update: Completed (2026-12-16).
+
+## T-554: Add account opens the fake Microsoft authorize URL (2026-12-16)
+
+Prompt: "while clicking add account it show this 'https://localhost:9100/login/46281611-.../oauth2/v2.0/authorize?client_id=...&redirect_uri=http%3A%2F%2Flocalhost%3A8000%2Fapi%2Fmail%2Foauth%2Fcallback&...&state=[REDACTED]&code_challenge=[REDACTED]...'"
+
+Status: Completed
+
+Summary: The fake needs `POST /__test/sign-in-as` before the authorize page works (otherwise 409), and the redirect URI must be the backend's real callback route `/mailbox-connections/callback`.
+
+Status update: Completed (2026-12-16).
+
+## T-555: User says their redirect URL is /api/mail/oauth/callback (2026-12-16)
+
+Prompt: "http://localhost:8000/api/mail/oauth/callback this is my url"
+
+Status: Completed
+
+Summary: Searched backend, frontend and docs: no route `/api/mail/oauth/callback` exists; the real route is `/mailbox-connections/callback`, so `MS_REDIRECT_URI` must be changed (and, for real Entra, the Azure redirect URI too).
+
+Status update: Completed (2026-12-16).
+
+## T-556: Fake Microsoft shows "call POST /__test/sign-in-as first" (2026-12-16)
+
+Prompt: "[Image #2] this come after clickin connect mailbox through admin what i do in next step" (screenshot of `{"detail":"call POST /__test/sign-in-as first"}` at the fake's authorize URL)
+
+Status: Completed
+
+Summary: Gave the exact curl to run (`POST /__test/sign-in-as` with the mailbox address) and the retry steps; the 409 is the fake's expected response until an account is chosen.
+
+Status update: Completed (2026-12-16).
+
+## T-557: Callback returns 404 at /api/mail/oauth/callback (2026-12-16)
+
+Prompt: "[Image #3] after runnning your command this comes" (screenshot: `localhost:8000/api/mail/oauth/callback?code=synthetic-code&state=[REDACTED]` showing `{"detail":"Not Found"}`)
+
+Status: Completed
+
+Summary: The sign-in worked; only the redirect path is wrong (`MS_REDIRECT_URI` still the non-existent `/api/mail/oauth/callback`). Fix the variable, restart API and worker, retry; a one-off shortcut is to edit the path in the address bar.
+
+Status update: Completed (2026-12-16).
+
+## T-558: Entra has /api/mail/oauth/callback saved (2026-12-16)
+
+Prompt: "but in entra i save this not http://localhost:8000/api/mail/oauth/callback not which you show"
+
+Status: Completed
+
+Summary: Confirmed from `docs/ops/microsoft-365-setup.md` 3.1 and `connections_api.py` that the route is `/mailbox-connections/callback`; the Entra redirect URI and `MS_REDIRECT_URI` must both be changed to it (Entra is not used while the fake runs).
+
+Status update: Completed (2026-12-16).
+
+## T-559: Serve the OAuth callback at /api/mail/oauth/callback (2026-12-16)
+
+Prompt: "instead of changing this you change on code"
+
+Status: Completed
+
+Summary: The Microsoft callback is now served at `GET /api/mail/oauth/callback` (new `callback_router` in `mail/connections_api.py`, mounted in `main.py`); the old `/mailbox-connections/callback` is gone. Updated tests, route matrix, `openapi.json`, the generated frontend client, the setup doc and `filedescription.md`. `ruff` clean; 73 targeted tests and 298 openapi/matrix/route tests passed in Docker; full suite and frontend checks not run.
+
+Status update: Completed (2026-12-16).
+
+## T-560: "Microsoft did not accept the sign-in" after picking the account (2026-12-16)
+
+Prompt: "[Image #4] now microsoft page is open and i select account but after selecting it show this" (screenshot of /mailboxes with the banner "Microsoft did not accept the sign-in. Please try again.")
+
+Status: Completed
+
+Summary: The callback route now works; the banner is the `code_rejected` reason, meaning the token exchange or the `/me` call got a non-200 answer. Most likely `MS_GRAPH_BASE_URL` is unset in the API environment (so `/me` went to real Graph); gave the fake's log lines to check and the fix.
+
+Status update: Completed (2026-12-16).
+
+## T-561: Fake Microsoft startup output pasted (2026-12-16)
+
+Prompt: pasted terminal output: `cd BD_BACKEND` failed (already inside it), then `.venv/bin/python tests/e2e_fake_microsoft.py` printed "Fake Microsoft on https://localhost:9100; trust it with SSL_CERT_FILE=/tmp/e2e-fake-microsoft/cert.pem".
+
+Status: Completed
+
+Summary: Confirmed the fake started correctly (the `cd` error is harmless) and gave the exact API environment and retry steps, using that certificate path.
+
+Status update: Completed (2026-12-16).
+
+## T-562: Banner "Microsoft is not responding" (error=microsoft_unavailable) (2026-12-16)
+
+Prompt: pasted browser trail: navigated to `localhost:3000/mailboxes?error=microsoft_unavailable`, banner "Microsoft is not responding. Please try again in a few minutes."
+
+Status: Completed
+
+Summary: Checked that the fake answers over HTTPS with its certificate (`/__test/health` ok), so the API process cannot reach or trust it: `SSL_CERT_FILE` unset or stale in the API, or the API runs in Docker. Gave the check and fix.
+
+Status update: Completed (2026-12-16).
+
+## T-563: Asked for proper, easy instructions (2026-12-16)
+
+Prompt: "give proper instruction explain easily"
+
+Status: Completed
+
+Summary: `BD_BACKEND/.env` does not exist (only `.env.example`), so the API in use is most likely the Docker one, which cannot reach the fake on the Mac. Gave a plain step-by-step: stop Docker api and worker, keep only the database in Docker, create `BD_BACKEND/.env`, start fake, API, worker and frontend natively, then connect.
+
+Status update: Completed (2026-12-16).
+
+## T-564: Native API fails to start: database_url missing (2026-12-16)
+
+Prompt: pasted traceback from `.venv/bin/uvicorn app.main:app --port 8000`, ending in `ValidationError ... database_url Field required`.
+
+Status: Completed
+
+Summary: Step 1 of the previous guide (create `BD_BACKEND/.env`) was not done, so `Settings()` found no `DATABASE_URL`. Explained how to create the file and restart.
+
+Status update: Completed (2026-12-16).
+
+## T-565: "microsoft unavailable" again (2026-12-16)
+
+Prompt: "it again say microsoft unavailable"
+
+Status: Completed
+
+Summary: Checked from the Mac: the fake answers over HTTPS with `SSL_CERT_FILE` (httpx 200 on localhost and 127.0.0.1) and port 8000 is held by Docker, not by a native uvicorn. So the browser still talks to the Docker API, which cannot reach the fake. Told the user to stop the Docker api/worker and start the native API.
+
+Status update: Completed (2026-12-16).
+
+## T-566: Run the fake Microsoft test fully in Docker (2026-12-16)
+
+Prompt: "but i want to run this on dokcer only not in my browser local host"
+
+Status: Completed
+
+Summary: Added `docker-compose.fake-ms.yml`: a `fake-ms` container (the existing fake Microsoft) plus graph-mode settings, a shared certificate volume and an `extra_hosts` entry for `api` and `worker`, so the whole flow runs in Docker. The fake now reads `E2E_FAKE_MS_HOST` and its certificate also names `fake-ms.localhost`. Verified in an isolated project: a container reached and trusted the fake, and the Mac reached it too; `ruff` clean, the fake's 5 tests pass. The full browser connect flow was not clicked through. Docs updated (`README.md`, `FILE_STRUCTURE.md`, `filedescription.md`).
+
+Status update: Completed (2026-12-16).
+
+## T-567: Undo the fake-ms Docker file and code change; find the real flaw (2026-12-16)
+
+Prompt: "dont create any fake docker fake.ms.yml just to run this dont do change in code just to run something first find the flaw and fix instead of creating new file and code"
+
+Status: Needs input
+
+Summary: Removed `docker-compose.fake-ms.yml` and undid my T-566 edits to `tests/e2e_fake_microsoft.py`, `README.md`, `FILE_STRUCTURE.md` and `filedescription.md` (the T-559 callback change stays); `ruff` clean. The flaw is configuration, not code: `compose` passes `MS_AUTHORITY_URL` and `MS_GRAPH_BASE_URL` from the root `.env`, and those still point at the fake on `localhost:9100`, which a container cannot reach. The root `.env` is off limits, so the user must clear those two values (with real Entra) and restart.
+
+Status update: Needs input (2026-12-16): the user has to check the root `.env` and report the masked MS_ values.
+
+## T-568: Typed ".env: docker compose ..." in the terminal (2026-12-16)
+
+Prompt: pasted terminal: `.env: docker compose up -d --force-recreate api worker.` gave `zsh: command not found: .env:`.
+
+Status: Completed
+
+Summary: The user typed the file label and the trailing full stop with the command. Gave the bare command to run.
+
+Status update: Completed (2026-12-16).
+
+## T-569: "Microsoft did not accept the sign-in" with real Entra (2026-12-16)
+
+Prompt: "Microsoft did not accept the sign-in. Please try again. is show this after clicking button it open page after selecting mail it show this"
+
+Status: Needs input
+
+Summary: API logs show the callback `/api/mail/oauth/callback` receiving a real Microsoft `code` (so authorize and the redirect URI work) and answering 303; the banner is `code_rejected`, i.e. Entra refused the token exchange. The app does not log Microsoft's error body, so the cause (most likely a wrong or expired client secret, or a redirect URI that differs from the one in the token request) is read from Entra's sign-in logs. No code changed.
+
+Status update: Needs input (2026-12-16): the user must read the AADSTS error in Entra sign-in logs and send it.
+
+## T-570: Which Entra secret field goes in MS_CLIENT_SECRET (2026-12-16)
+
+Prompt: "what i put in secret ?value or secret"
+
+Status: Completed
+
+Summary: Answered that `MS_CLIENT_SECRET` takes the secret's Value, never the Secret ID, and how to create a new one if the Value is no longer visible.
+
+Status update: Completed (2026-12-16).
+
+## T-571: What else to test now the Outlook account is connected (2026-12-16)
+
+Prompt: "now outlook account is connected and admin can send invitation request to add user to someone what other task i can do ?"
+
+Status: Completed
+
+Summary: Listed the remaining M7 checks to try in the browser, in order (invite a user, rep connects and is held for approval, admin approves, campaign sends only to test recipients, reply polling, revoke), with the D-081 and mailbox-gate caveats. No code changed.
+
+Status update: Completed (2026-12-16).
+
+## T-572: AADSTS50020 when signing in with a personal Outlook account (2026-12-16)
+
+Prompt: pasted Microsoft error: "AADSTS50020: User account '[REDACTED]@outlook.com' from identity provider 'live.com' does not exist in tenant 'Alphaleo Technology Pvt Ltd' and cannot access the application ... (Alphaleo_BD_Assistant)".
+
+Status: Completed
+
+Summary: The app registration is single-tenant (as `docs/ops/microsoft-365-setup.md` requires), so only accounts that belong to the Alphaleo tenant can sign in; a personal outlook.com account cannot. Gave the options: sign in with a work account from the tenant, or add the person as a guest. No code changed.
+
+Status update: Completed (2026-12-16).
+
+## T-573: Can the fake Microsoft be turned off? (2026-12-16)
+
+Prompt: "cd ... .venv/bin/python tests/e2e_fake_microsoft.py can i turn it off if i turn it off then my integration work or no?"
+
+Status: Completed
+
+Summary: Yes. The real Entra sign-in already reached Microsoft's own page, so the fake is not in use; it can be stopped (Ctrl+C in its terminal) as long as `MS_AUTHORITY_URL` and `MS_GRAPH_BASE_URL` stay empty. Not stopped by me, since the user started it.
+
+Status update: Completed (2026-12-16).
+
+## T-574: Fix frontend "NEXT_PUBLIC_API_BASE_URL is not set" 500 (2026-12-17)
+
+Prompt: fix this (pasted Next.js dev log: NEXT_PUBLIC_API_BASE_URL is not set, GET / 500, blocked cross-origin /_next/hmr from 10.53.1.149)
+
+Status: Completed
+
+Summary: Created git-ignored BD_FRONTEND/.env.local from the example (API base http://localhost:8000). No source change; the cross-origin warning only appears when opening the Network URL.
+
+Status update: Completed (2026-12-17).
+
+## T-575: Login page blank when opened via 10.53.1.149 (2026-12-17)
+
+Prompt: i log in via 10.53.1.149/login but it does not show change password instead showing blank login page (pasted log: GET /login?email=...&password=[REDACTED])
+
+Status: Completed
+
+Summary: Dev server blocked /_next resources from the LAN IP, so the page never hydrated and the form submitted as a native GET (credentials in URL). Added allowedDevOrigins via DEV_ALLOWED_ORIGINS in next.config.ts and env files.
+
+Status update: Completed (2026-12-17).
+
+## T-576: Expose API on LAN for 10.53.1.149 login (2026-12-17)
+
+Prompt: change it on docker compose and in env i do it myself
+
+Status: Needs input
+
+Summary: Changed the api port mapping in docker-compose.yml to 0.0.0.0:8000:8000. User sets FRONTEND_ORIGIN and NEXT_PUBLIC_API_BASE_URL in their env files, then restarts.
+
+Status update: Needs input (2026-12-17).

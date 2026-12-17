@@ -288,6 +288,38 @@ def test_send_draft_posts_to_the_send_endpoint() -> None:
     assert seen[0].extensions["timeout"]["read"] == WRITE_TIMEOUT_SECONDS
 
 
+def test_send_mail_posts_one_html_message_and_saves_it_to_sent_items() -> None:
+    """send_mail posts a single /me/sendMail call with the HTML body and no thread headers."""
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(202)
+
+    make_client(handler).send_mail(subject="Hello", html_body="<p>Hi</p>", to_address="a@x.test")
+    assert (seen[0].method, seen[0].url.path) == ("POST", "/v1.0/me/sendMail")
+    assert seen[0].extensions["timeout"]["read"] == WRITE_TIMEOUT_SECONDS
+    body = json.loads(seen[0].content)
+    assert body["saveToSentItems"] is True
+    assert body["message"] == {
+        "subject": "Hello",
+        "body": {"contentType": "HTML", "content": "<p>Hi</p>"},
+        "toRecipients": [{"emailAddress": {"address": "a@x.test"}}],
+    }
+
+
+def test_send_mail_failures_are_typed() -> None:
+    """send_mail maps a 429 to the throttled error and a 500 to a retryable transient error."""
+    with pytest.raises(GraphThrottledError):
+        make_client(lambda r: httpx.Response(429, headers={"Retry-After": "7"})).send_mail(
+            subject="s", html_body="b", to_address="a@x.test"
+        )
+    with pytest.raises(GraphTransientError):
+        make_client(lambda r: httpx.Response(500)).send_mail(
+            subject="s", html_body="b", to_address="a@x.test"
+        )
+
+
 def test_send_draft_not_found_raises_so_recovery_can_decide() -> None:
     """A 404 on send (draft gone, maybe already sent) raises GraphNotFoundError, not None."""
     with pytest.raises(GraphNotFoundError):

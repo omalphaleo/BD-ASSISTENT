@@ -2,7 +2,8 @@
 
 Needed so any BD user can list, create and trim the saved mapping of source profiles from the
 import mapping step (MANAGE_IMPORT_PROFILES, all roles; D-114 supersedes D-104 here). Renaming,
-relabelling and deactivating a shared profile stays admin-only (MANAGE_SOURCE_PROFILES, D-049).
+deactivating or reactivating a shared profile stays admin-only (MANAGE_SOURCE_PROFILES, D-049);
+renaming and relabelling are open to rep and admin (MANAGE_REFERENCE_MAPPINGS, T-547).
 Thin handlers: the rules (case-insensitive unique names, warnings, audit) are in
 imports.profiles. Profiles are never deleted; the uploader's picker lives in imports.mapping_api.
 """
@@ -53,7 +54,9 @@ ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
 
 Db = Annotated[Session, Depends(get_session)]
 ProfileUser = Annotated[User, Depends(require_permission(Permission.MANAGE_IMPORT_PROFILES))]
-ProfileAdmin = Annotated[User, Depends(require_permission(Permission.MANAGE_SOURCE_PROFILES))]
+# Rep and admin may rename and relabel a profile (T-547); changing `is_active` is admin-only and is
+# re-checked in imports.profiles.update_profile.
+ProfileEditor = Annotated[User, Depends(require_permission(Permission.MANAGE_REFERENCE_MAPPINGS))]
 
 
 def _client_ip(request: Request) -> str | None:
@@ -134,10 +137,10 @@ def edit_source_profile(
     profile_id: uuid.UUID,
     body: UpdateSourceProfileRequest,
     request: Request,
-    actor: ProfileAdmin,
+    actor: ProfileEditor,
     db: Db,
 ) -> Any:
-    """Rename, relabel, activate or deactivate a profile; deactivation may carry a warning."""
+    """Rename or relabel a profile (rep, admin); activate or deactivate it (admin only)."""
     try:
         result = update_profile(
             db,

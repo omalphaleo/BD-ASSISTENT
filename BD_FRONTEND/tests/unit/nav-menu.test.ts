@@ -27,23 +27,30 @@ describe("buildNavModel", () => {
     const leads = model.primary.find((entry) => entry.path === "/leads");
     expect(leads).toMatchObject({ kind: "group" });
     expect(leads?.kind === "group" && paths(leads.children)).toEqual(["/leads/import", "/opt-outs"]);
-    // Settings is visible to every role (read-only); Admin and Dev testing are admin only.
-    expect(model.adminMenu).toEqual([{ label: "Settings", path: "/content/voice" }]);
-    expect(paths(model.userMenu)).toEqual(["/profile"]);
+    // Settings is visible to every role (read-only); Setup is rep and admin (T-547); Dev testing is admin only.
+    expect(model.adminMenu).toEqual([
+      { label: "Settings", path: "/content/voice" },
+      { label: "Setup", path: "/admin" },
+    ]);
+    expect(paths(model.userMenu)).toEqual(["/mailboxes", "/profile"]);
   });
 
   it("manager: same as a rep (Duplicates and Unassigned are Import tabs, not menu entries)", () => {
     const model = buildNavModel("manager");
 
     expect(paths(model.adminMenu)).toEqual(["/content/voice"]);
+    // M7-D14: managers get no My mailboxes entry.
+    expect(paths(model.userMenu)).toEqual(["/profile"]);
+    expect(paths(model.allItems)).not.toContain("/mailboxes");
     expect(paths(model.allItems)).not.toContain("/admin");
+    expect(paths(model.allItems)).not.toContain("/users");
     expect(paths(model.allItems)).not.toContain("/dev-testing");
   });
 
-  it("admin: the admin menu holds Settings, Admin and Dev testing in that order", () => {
+  it("admin: the admin menu holds Settings, Setup and Dev testing in that order", () => {
     const model = buildNavModel("admin");
 
-    expect(model.adminMenu.map((item) => item.label)).toEqual(["Settings", "Admin", "Dev testing"]);
+    expect(model.adminMenu.map((item) => item.label)).toEqual(["Settings", "Setup", "Dev testing"]);
     expect(paths(model.adminMenu)).toEqual(["/content/voice", "/admin", "/dev-testing"]);
   });
 

@@ -41,7 +41,7 @@ from app.mail.graph_sender import GraphSender
 from app.mail.mock import MockSender
 from app.mail.models import MailThread, OutboxMessage
 from app.mail.rendering import message_id_for
-from app.outreach import sending, tasks
+from app.outreach import mailbox_gate, sending, tasks
 from app.outreach.contracts import SendOutcome
 from app.outreach.models import (
     Mailbox,
@@ -310,19 +310,27 @@ def test_a_missing_draft_is_retried_and_never_re_created_here(
     assert _attempts(db_session, first)[1].error_class == "GraphTransientError"
 
 
-def test_an_unapproved_mailbox_fails_fast_before_any_graph_call(
-    db_session: Session, graph: FakeGraph
+def test_an_unapproved_mailbox_is_deferred_before_any_graph_call(
+    db_session: Session, graph: FakeGraph, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Pending mailbox: fails at once with mailbox_not_approved, Graph never called."""
+    """Pending mailbox: deferred with mailbox_not_approved (M7-B2, D8), Graph never called.
+
+    Before M7-B2 this row failed at once and cancelled the sequence; the send-time recheck now
+    defers it instead, so a re-approval lets the sequence go on. `graph_sender.check_may_send`
+    stays as the second line of defence (next test).
+    """
     rows, _ = _setup(db_session, approved=False)
+    # Switched on after setup only: in graph mode Start itself refuses an unapproved mailbox (B1).
+    monkeypatch.setattr(mailbox_gate, "graph_enabled", lambda: True)
 
     run = send_message(db_session, rows[FIRST].id, WORKER)
 
-    assert run.outcome is SendOutcome.FAILED
+    assert run.outcome is SendOutcome.DEFERRED
     assert graph.calls == []
-    assert rows[FIRST].status is Status.FAILED
-    assert [a.error_class for a in _attempts(db_session, rows[FIRST])] == ["mailbox_not_approved"]
-    assert rows[SECOND].status is Status.CANCELLED  # the sequence stops
+    assert rows[FIRST].status is Status.DEFERRED
+    assert rows[FIRST].defer_reason == "mailbox_not_approved"
+    assert _attempts(db_session, rows[FIRST]) == []
+    assert rows[SECOND].status is Status.PLANNED  # the sequence is kept
 
 
 def test_a_recipient_off_the_test_list_fails_fast_without_naming_the_address(
@@ -344,7 +352,11 @@ def test_a_recipient_off_the_test_list_fails_fast_without_naming_the_address(
 def test_a_revoked_mailbox_is_refused_even_when_a_draft_already_exists(
     db_session: Session, graph: FakeGraph
 ) -> None:
-    """Revoked after the draft was stored: the second line of defence refuses to send it."""
+    """Revoked after the draft was stored: the sender's own gate refuses, the row is deferred.
+
+    The send-time recheck is off here (this module leaves `mailbox_gate` in mock mode), so this
+    is the second line of defence; since M7-B2 its refusal defers (D8) instead of failing.
+    """
     rows, mailbox = _setup(db_session)
     graph.fail["send_draft"] = GraphTransientError()
     send_message(db_session, rows[FIRST].id, WORKER)
@@ -354,7 +366,7 @@ def test_a_revoked_mailbox_is_refused_even_when_a_draft_already_exists(
 
     run = send_message(db_session, rows[FIRST].id, WORKER)
 
-    assert run.outcome is SendOutcome.FAILED
+    assert run.outcome is SendOutcome.DEFERRED
     assert graph.calls.count("send_draft") == 1
 
 

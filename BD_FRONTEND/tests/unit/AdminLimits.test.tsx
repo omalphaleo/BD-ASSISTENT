@@ -47,6 +47,28 @@ beforeEach(() => {
   mocks.getZone.mockResolvedValue({ data: { name: "Asia/Kolkata", version: 1 } });
 });
 
+describe("read-only mode for a rep (T-547)", () => {
+  it("limits: shows the values, disables every input and offers no Save button", async () => {
+    render(<LimitsForm readOnly />);
+    const daily = await screen.findByLabelText(/^Daily Limit per Mailbox/);
+
+    expect(daily).toHaveValue("30");
+    expect(daily).toBeDisabled();
+    expect(screen.getByText(/read-only for your role/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save limits" })).not.toBeInTheDocument();
+    expect(mocks.putLimits).not.toHaveBeenCalled();
+  });
+
+  it("time zone: shows the zone, the input is read-only and there is no Save button", async () => {
+    render(<DefaultTimezoneField readOnly />);
+    const zone = await screen.findByLabelText(/^Default time zone/);
+
+    expect(zone).toHaveValue("Asia/Kolkata");
+    expect(zone).toHaveAttribute("readonly");
+    expect(screen.queryByRole("button", { name: "Save time zone" })).not.toBeInTheDocument();
+  });
+});
+
 describe("LimitsForm", () => {
   it("loads the values and saves the whole form with the loaded versions", async () => {
     mocks.putLimits.mockResolvedValue({ data: limits });

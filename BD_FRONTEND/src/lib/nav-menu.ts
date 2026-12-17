@@ -19,9 +19,9 @@ export type PrimaryEntry =
 
 export type NavModel = Readonly<{
   primary: readonly PrimaryEntry[];
-  /** Settings, Admin and Dev testing, each only for the roles that already see it. */
+  /** Settings, Setup (was Admin; rep and admin since T-547) and Dev testing, each only for the roles that see it. */
   adminMenu: readonly NavLinkItem[];
-  /** My profile (Sign out is added by the component, it is an action, not a page). */
+  /** My mailboxes (rep, admin) and My profile (Sign out is added by the component, it is an action, not a page). */
   userMenu: readonly NavLinkItem[];
   /** Every visible page path, for working out which entry is active. */
   allItems: readonly NavLinkItem[];
@@ -39,7 +39,7 @@ const PRIMARY_PATHS = [
   "/content/knowledge",
 ] as const;
 const ADMIN_MENU_PATHS = [SETTINGS_PATH, ADMIN_PATH, DEV_TESTING_PATH] as const;
-const USER_MENU_PATHS = ["/profile"] as const;
+const USER_MENU_PATHS = ["/mailboxes", "/profile"] as const;
 
 /** Builds the menus for a role, keeping the per-entry role lists of `nav-items.ts`. */
 export function buildNavModel(role: UserRole): NavModel {

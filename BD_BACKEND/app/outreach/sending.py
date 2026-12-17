@@ -19,6 +19,12 @@ Recheck, in this order, immediately before sending (D-011, D-082, D-083):
 - Limits and the sending window: `enforce_limits` with this row excluded from the caps; a failure
   defers the row with its reason and wake-up time.
 
+In graph mode (M7-B2, M7-D8) the mailbox must still be `approved`: it is re-read under a shared row
+lock right after the campaign checks, so a revoke committed earlier is always seen and a revoke
+in flight waits for this transaction. A mailbox that is not approved defers the row (reason
+`mailbox_not_approved`, retried after MAILBOX_RECHECK_DELAY) without cancelling the sequence, so
+a re-approval or a new mailbox lets it go on by itself.
+
 In graph mode (M7-A4) the draft is created first and its id committed on its own before anything
 is sent (`_store_graph_draft`, spike 03), then `deliver_message` sends that draft.
 Then `deliver_message` builds and hands over the email. `EmailNotReadyError` fails the row at once
@@ -63,6 +69,7 @@ from app.leads.models import (
 from app.mail.connection_contracts import (
     GraphAuthError,
     GraphError,
+    GraphPermanentError,
     GraphThrottledError,
     graph_enabled,
 )
@@ -71,8 +78,9 @@ from app.mail.senders import EmailNotReadyError, deliver_message, prepare_graph_
 from app.notifications.services import notify_failed_send
 from app.outreach.calendar import load_zone, resolve_zone
 from app.outreach.campaign_settings import get_effective_campaign_settings
-from app.outreach.contracts import SendOutcome
+from app.outreach.contracts import DeferReason, SendOutcome
 from app.outreach.limits import enforce_limits
+from app.outreach.mailbox_gate import is_sendable
 from app.outreach.models import Mailbox, OutreachMessage, OutreachMessageStatus
 from app.outreach.retries import (
     EMAIL_NOT_READY,
@@ -101,6 +109,9 @@ CANCELLABLE_STATUSES: Final = (
     OutreachMessageStatus.DEFERRED,
     OutreachMessageStatus.HELD,
 )
+# How long a row waits before it is looked at again after its mailbox was found not approved. The
+# scheduler skips such rows meanwhile, so this only bounds how soon a re-approved mailbox resumes.
+MAILBOX_RECHECK_DELAY: Final = timedelta(minutes=15)
 # Left out of the eligibility answer here: the contact limit is decided by enforce_limits (it
 # defers instead of cancelling, decision 5).
 RECHECK_IGNORED_REASONS: Final = frozenset({EligibilityReason.CONTACT_LIMIT})
@@ -220,6 +231,36 @@ def _hold(message: OutreachMessage) -> None:
     message.next_retry_at = None
     message.defer_reason = None
     _release_claim(message)
+
+
+def _defer_for_unapproved_mailbox(message: OutreachMessage) -> SendRunResult:
+    """Put the row back to `deferred` because its mailbox is not approved (M7-D8).
+
+    The sequence is not cancelled: the row keeps its place and the scheduler picks it up again
+    once the mailbox is approved. Nothing is notified or audited per row (B3/B4 own the alert).
+    """
+    message.status = OutreachMessageStatus.DEFERRED
+    message.defer_reason = str(DeferReason.MAILBOX_NOT_APPROVED)
+    message.next_retry_at = now() + MAILBOX_RECHECK_DELAY
+    message.scheduled_for = None
+    _release_claim(message)
+    return SendRunResult(claimed=True, outcome=SendOutcome.DEFERRED)
+
+
+def _mailbox_still_sendable(db: Session, mailbox: Mailbox) -> bool:
+    """Re-read the mailbox under a shared row lock and apply the approval gate.
+
+    The lock makes a concurrent revoke (an UPDATE of the same row) wait until this transaction
+    ends; populate_existing refreshes a copy loaded earlier. In graph mode the lock is released
+    by the draft commit, before the Microsoft call, on purpose (no lock across a network call).
+    """
+    fresh = db.scalars(
+        select(Mailbox)
+        .where(Mailbox.id == mailbox.id)
+        .with_for_update(read=True)
+        .execution_options(populate_existing=True)
+    ).one()
+    return is_sendable(fresh)
 
 
 def complete_campaign_if_done(db: Session, campaign: Campaign) -> bool:
@@ -345,6 +386,11 @@ def _process_claimed(db: Session, message: OutreachMessage, started_at: datetime
         complete_campaign_if_done(db, campaign)
         return SendRunResult(claimed=True, outcome=SendOutcome.CANCELLED)
 
+    # Mailbox Approval Gate at send time (M7-B2): a mailbox revoked or rejected after the row was
+    # scheduled must not send. Placed after the paused/cancelled checks so those still win.
+    if not _mailbox_still_sendable(db, mailbox):
+        return _defer_for_unapproved_mailbox(message)
+
     # The campaign's effective settings (approved override, else global); cooling-off and the
     # contact limit are never overridable, so the compliance recheck is unchanged (T-358).
     limits = get_effective_campaign_settings(db, campaign)
@@ -443,6 +489,14 @@ def _deliver(
     except EmailNotReadyError:
         # Not a sender failure and retrying cannot fix it (decision 6b): fail at once.
         outcome = fail_immediately(db, message, EMAIL_NOT_READY, started_at)
+    except GraphPermanentError as error:
+        # The sender's gate uses the same word as DeferReason (a test keeps them equal); `outreach`
+        # may not import `mail` internals (test_m5_imports), so the word is compared here.
+        if error.reason == DeferReason.MAILBOX_NOT_APPROVED:
+            # Revoked between the recheck and the send: wait like the recheck does (M7-D8), do
+            # not fail the sequence. The draft id is already stored, so the retry reuses it.
+            return _defer_for_unapproved_mailbox(message)
+        outcome = _record_graph_failure(db, message, error, started_at)
     except GraphError as error:
         outcome = _record_graph_failure(db, message, error, started_at)
         if isinstance(error, GraphAuthError):
