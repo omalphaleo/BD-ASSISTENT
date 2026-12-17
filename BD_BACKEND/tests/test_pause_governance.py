@@ -264,7 +264,7 @@ def test_submit_needs_a_note_and_at_least_one_change(db_session: Session, app: F
     _edit(client, campaign, _message(db_session, campaign, 2))
     assert _submit(client, campaign, note="  ").status_code == 422
     sent = _submit(client, campaign)
-    assert (sent.status_code, sent.json()) == (200, {"status": "pending_admin_approval"})
+    assert (sent.status_code, sent.json()["status"]) == (200, "pending_admin_approval")
     review = _review(client, campaign)
     assert review["session"]["overall_change_note"] == "Fixed the opening"
     assert review["can_submit"] is False

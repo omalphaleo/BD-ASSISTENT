@@ -28,6 +28,9 @@ NOTIFICATIONS_MAY_IMPORT_FROM_MAIL = {
     # M7-A0 (T-471): the frozen M7 contract (status enum, event names, task name) for the mailbox
     # alerts built in M7-B4.
     "app.mail.connection_contracts",
+    # T-577: the Graph client of a mailbox, used by approval_email.py to send the rep-to-admin
+    # approval email from the rep's own mailbox (same call the staff invites use).
+    "app.mail.graph_tokens",
 }
 
 

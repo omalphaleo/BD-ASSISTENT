@@ -28,7 +28,12 @@ OUTREACH_MAY_IMPORT_FROM_MAIL = {
 HTTP_CLIENT_MODULES = {"httpx"}
 MAY_IMPORT_HTTP_CLIENT = {"mail/graph_client.py", "mail/oauth.py"}
 # M5-A7 decision 8: the only notifications module outreach may import (the failed-send alert).
-OUTREACH_MAY_IMPORT_FROM_NOTIFICATIONS = {"app.notifications.services"}
+# approval_email: the rep-to-admin approval email queued by the request endpoints in
+# outreach/control_api.py (T-577).
+OUTREACH_MAY_IMPORT_FROM_NOTIFICATIONS = {
+    "app.notifications.services",
+    "app.notifications.approval_email",
+}
 # T-245 (approved 2026-12-10): the only outreach module campaigns may import, and only from
 # campaigns/services.py: the Mailbox model, read to show the sender on the campaign list.
 CAMPAIGNS_MAY_IMPORT_FROM_OUTREACH = {"app.outreach.models"}

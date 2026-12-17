@@ -681,6 +681,31 @@ export type BulkAssignOwnerRequest = {
 };
 
 /**
+ * CampaignApprovalRequestResponse
+ *
+ * Answer of the whole-campaign request-approval action.
+ */
+export type CampaignApprovalRequestResponse = {
+    campaign: CampaignResponse;
+    /**
+     * Changed Count
+     */
+    changed_count: number;
+    /**
+     * Email Notification Reason
+     */
+    email_notification_reason?: string | null;
+    /**
+     * Email Notification Sent
+     */
+    email_notification_sent?: boolean | null;
+    /**
+     * Skipped Count
+     */
+    skipped_count: number;
+};
+
+/**
  * CampaignCreate
  *
  * A new campaign: a name, where the leads come from and an optional target date.
@@ -4489,6 +4514,10 @@ export type OwnConnectionResponse = {
      */
     is_active: boolean;
     /**
+     * Is Primary
+     */
+    is_primary: boolean;
+    /**
      * Mailbox Id
      */
     mailbox_id: string;
@@ -6174,6 +6203,28 @@ export type SendingStatusResponse = {
 };
 
 /**
+ * SequenceApprovalRequestResponse
+ *
+ * Answer of the per-lead request-approval action.
+ */
+export type SequenceApprovalRequestResponse = {
+    /**
+     * Email Notification Reason
+     */
+    email_notification_reason?: string | null;
+    /**
+     * Email Notification Sent
+     */
+    email_notification_sent?: boolean | null;
+    /**
+     * Emails
+     */
+    emails: Array<EmailDetail>;
+    guidance: GuidanceResponse | null;
+    summary: SequenceSummary;
+};
+
+/**
  * SequenceDetail
  *
  * A whole sequence for review: summary, the three emails and the applied guidance.
@@ -6374,6 +6425,94 @@ export type SettingOverrideRequest = {
      * Reason
      */
     reason?: string | null;
+};
+
+/**
+ * SettingOverrideRequestResponse
+ *
+ * Answer of PUT settings-override (set or re-request).
+ */
+export type SettingOverrideRequestResponse = {
+    /**
+     * Bounds
+     *
+     * Allowed range per limit field (T-361).
+     */
+    bounds?: {
+        [key: string]: FieldBounds;
+    };
+    /**
+     * Campaign Id
+     */
+    campaign_id: string;
+    /**
+     * Custom Day Offsets
+     */
+    custom_day_offsets: Array<number> | null;
+    /**
+     * Custom Settings
+     */
+    custom_settings: {
+        [key: string]: number | string;
+    } | null;
+    /**
+     * Email Notification Reason
+     */
+    email_notification_reason?: string | null;
+    /**
+     * Email Notification Sent
+     */
+    email_notification_sent?: boolean | null;
+    /**
+     * Global Day Offsets
+     *
+     * Days from launch per step, e.g. 0,3,10.
+     */
+    global_day_offsets: Array<number>;
+    /**
+     * Global Settings
+     */
+    global_settings: {
+        [key: string]: number | string;
+    };
+    /**
+     * Min Gap Business Days
+     *
+     * Global minimum days between emails; the cadence must respect it.
+     */
+    min_gap_business_days?: number;
+    /**
+     * Person Contact Limit
+     *
+     * Global emails per contact in 30 days; caps the cadence length.
+     */
+    person_contact_limit?: number;
+    /**
+     * Reason
+     */
+    reason: string | null;
+    /**
+     * Review Note
+     */
+    review_note: string | null;
+    /**
+     * Reviewed At
+     */
+    reviewed_at: string | null;
+    /**
+     * Reviewed By Id
+     */
+    reviewed_by_id: string | null;
+    /**
+     * Status
+     *
+     * null, pending_approval, approved or rejected.
+     */
+    status: string | null;
+    /**
+     * Warnings
+     */
+    warnings?: Array<string>;
 };
 
 /**
@@ -6959,6 +7098,26 @@ export type SubmitChangesRequest = {
      * Overall Change Note
      */
     overall_change_note: string;
+};
+
+/**
+ * SubmitChangesResponse
+ *
+ * Answer of the paused-campaign submit-changes action.
+ */
+export type SubmitChangesResponse = {
+    /**
+     * Email Notification Reason
+     */
+    email_notification_reason?: string | null;
+    /**
+     * Email Notification Sent
+     */
+    email_notification_sent?: boolean | null;
+    /**
+     * Status
+     */
+    status: string;
 };
 
 /**
@@ -8149,7 +8308,7 @@ export type RequestApprovalCampaignsSequencesSequenceIdRequestApprovalPostRespon
     /**
      * Successful Response
      */
-    200: SequenceDetail;
+    200: SequenceApprovalRequestResponse;
 };
 
 export type RequestApprovalCampaignsSequencesSequenceIdRequestApprovalPostResponse = RequestApprovalCampaignsSequencesSequenceIdRequestApprovalPostResponses[keyof RequestApprovalCampaignsSequencesSequenceIdRequestApprovalPostResponses];
@@ -9425,7 +9584,7 @@ export type SubmitChangesCampaignsCampaignIdPauseReviewSubmitPostResponses = {
     /**
      * Successful Response
      */
-    200: PauseChangesResponse;
+    200: SubmitChangesResponse;
 };
 
 export type SubmitChangesCampaignsCampaignIdPauseReviewSubmitPostResponse = SubmitChangesCampaignsCampaignIdPauseReviewSubmitPostResponses[keyof SubmitChangesCampaignsCampaignIdPauseReviewSubmitPostResponses];
@@ -9573,7 +9732,7 @@ export type RequestCampaignApprovalCampaignsCampaignIdRequestApprovalPostRespons
     /**
      * Successful Response
      */
-    200: ApprovalBatchResponse;
+    200: CampaignApprovalRequestResponse;
 };
 
 export type RequestCampaignApprovalCampaignsCampaignIdRequestApprovalPostResponse = RequestCampaignApprovalCampaignsCampaignIdRequestApprovalPostResponses[keyof RequestCampaignApprovalCampaignsCampaignIdRequestApprovalPostResponses];
@@ -9901,7 +10060,7 @@ export type PutSettingsOverrideCampaignsCampaignIdSettingsOverridePutResponses =
     /**
      * Successful Response
      */
-    200: SettingOverrideResponse;
+    200: SettingOverrideRequestResponse;
 };
 
 export type PutSettingsOverrideCampaignsCampaignIdSettingsOverridePutResponse = PutSettingsOverrideCampaignsCampaignIdSettingsOverridePutResponses[keyof PutSettingsOverrideCampaignsCampaignIdSettingsOverridePutResponses];
@@ -12852,6 +13011,52 @@ export type DisconnectMailboxConnectionsMailboxIdDisconnectPostResponses = {
 };
 
 export type DisconnectMailboxConnectionsMailboxIdDisconnectPostResponse = DisconnectMailboxConnectionsMailboxIdDisconnectPostResponses[keyof DisconnectMailboxConnectionsMailboxIdDisconnectPostResponses];
+
+export type MakePrimaryMailboxConnectionsMailboxIdMakePrimaryPostData = {
+    body?: never;
+    path: {
+        /**
+         * Mailbox Id
+         */
+        mailbox_id: string;
+    };
+    query?: never;
+    url: '/mailbox-connections/{mailbox_id}/make-primary';
+};
+
+export type MakePrimaryMailboxConnectionsMailboxIdMakePrimaryPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No mailbox of the caller has that id.
+     */
+    404: ConnectionProblemResponse;
+    /**
+     * The mailbox is switched off or not connected.
+     */
+    409: ConnectionProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type MakePrimaryMailboxConnectionsMailboxIdMakePrimaryPostError = MakePrimaryMailboxConnectionsMailboxIdMakePrimaryPostErrors[keyof MakePrimaryMailboxConnectionsMailboxIdMakePrimaryPostErrors];
+
+export type MakePrimaryMailboxConnectionsMailboxIdMakePrimaryPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: OwnConnectionResponse;
+};
+
+export type MakePrimaryMailboxConnectionsMailboxIdMakePrimaryPostResponse = MakePrimaryMailboxConnectionsMailboxIdMakePrimaryPostResponses[keyof MakePrimaryMailboxConnectionsMailboxIdMakePrimaryPostResponses];
 
 export type ListNotificationsNotificationsGetData = {
     body?: never;

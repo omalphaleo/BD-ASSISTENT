@@ -1061,6 +1061,31 @@ Writes or checks `BD_BACKEND/openapi.json` so the frontend has one stable contra
 | `NotificationType` (enum) | failed_send, new_reply, draft_needs_attention, sla_reminder. | Single source for the type CHECK. The list is an assumption. |
 | `Notification` (`notifications`) | `user_id` (CASCADE), `type`, `title`, optional `link`, optional campaign / queue row / reply pointers (SET NULL), `read_at` (not before `created_at`), `emailed_at`, `created_at`; partial index on unread rows. | The bell and its email copy. |
 | `SlaReminder` (`sla_reminders`) | One per reply (unique, CASCADE), `user_id` (CASCADE), `due_at`, `last_reminded_at`, `reminder_count` (matches the time, CHECK), `handled_at`; partial index on open reminders. | Hourly reminders until the rep handles the reply (D-032). |
+| `ApprovalEmailDelivery` (`approval_email_deliveries`, migration 0042, T-577) | `request_key`, `admin_id` (CASCADE), optional `mailbox_id` (SET NULL), `sent_at`; unique (`request_key`, `admin_id`). | Idempotency record of the rep-to-admin approval email: a retried job skips an admin already emailed. |
+
+### `app/notifications/approval_email.py` (T-577)
+**Purpose:** emails the active admins from the rep's own approved mailbox when a rep submits an approval request (lead, whole campaign, setting override, paused-campaign changes). Needed so admins learn of a waiting request without watching the bell and get a link to the exact page. The request is always saved first; failures only produce a notice and a log line.
+
+| Name | What it does | Why it is used |
+|---|---|---|
+| `ApprovalKind` (enum) | The four request kinds. | Picks the subject label, link and summary text. |
+| `ApprovalEmailNotice` | `email_notification_sent` plus a fixed `reason`. | What the endpoint tells the rep without failing the request. |
+| `find_sender_mailbox()` | The rep's own active mailbox (campaign mailbox first); in graph mode only an approved one. | The mail must leave from the rep's mailbox, never a system address. |
+| `admin_recipients()` | Active admins except the requester. | Who is emailed. |
+| `recipient_address()` | The admin's primary connected mailbox address, else any approved or pending one, else the login email (T-579). | The login email (for example a seeded admin address) is often not a real inbox. |
+| `review_link()` | `FRONTEND_ORIGIN` + `/campaigns/<id>` (`/monitor` for pause changes). | Direct action link, no hardcoded host. |
+| `build_approval_email()` | Subject, HTML-escaped HTML body with button, plain-text body with raw URL. | Stops HTML injection and header injection. |
+| `queue_approval_email()` | Cheap checks, then defers `notifications.send_approval_email`; never raises. | Keeps the HTTP response independent of Microsoft. |
+| `deliver_approval_emails()` | Sends to each admin not yet in `approval_email_deliveries`, committing per admin; revoked token or refusal is logged and stops; temporary errors propagate. | The job body; safe to retry. |
+
+### `app/notifications/approval_email_tasks.py` (T-577)
+**Purpose:** the Procrastinate job `notifications.send_approval_email` (5 attempts, 60 s apart): `send_approval_email_task()` parses the kind and calls `deliver_approval_emails()`; an unknown kind is logged and ignored. Registered in `app/worker.py` `import_paths`.
+
+### `app/outreach/approval_notice_schemas.py` (T-577)
+**Purpose:** `ApprovalEmailNotice` mixin and four response models (`SequenceApprovalRequestResponse`, `CampaignApprovalRequestResponse`, `SettingOverrideRequestResponse`, `SubmitChangesResponse`) that add `email_notification_sent` / `email_notification_reason` to the request endpoints only, leaving the shared read and approve models unchanged. `outreach/control_api.py` now calls `queue_approval_email()` after the commit in the four request endpoints.
+
+### `migrations/versions/0042_approval_email_deliveries.py` and `tests/test_approval_email.py` (T-577)
+**Purpose:** creates `approval_email_deliveries`; tests cover subject, link, escaping, recipients, idempotency, revoked token, temporary error, missing mailbox, queue failure and two endpoints. `tests/test_m5_imports.py` and `test_m6_imports.py` allow the two new import seams (`outreach` to `notifications.approval_email`, `notifications` to `mail.graph_tokens`); `openapi.json` regenerated.
 
 ### `app/core/schemas.py`
 **Purpose:** strict shapes for the auth API so the boundary validates input and never serializes the `User` object (which holds the password hash). Used by `core/api.py`.
@@ -2181,6 +2206,7 @@ Files edited while resolving the merge; no file was added, moved or deleted by t
 | `BD_BACKEND/app/mail/connections_api.py` (filled) | `/mailbox-connections`: `GET /` (own list), `POST /connect` (returns the Microsoft URL), `GET /api/mail/oauth/callback` on a second router, `callback_router` (Azure redirect URI, always redirects to the frontend `/mailboxes`), `POST /{mailbox_id}/disconnect`. |
 | `BD_BACKEND/tests/test_mail_connections.py` | Service: status by role, address rules, state failures, mock mode, permissions, disconnect, derived reconnect flag, no secrets in logs or audit. |
 | `BD_BACKEND/tests/test_mail_connections_api.py` | Routes: sign-in, Manager refused, CSRF on connect, the full flow, fixed callback reasons, own-mailbox only, response fields. |
+| `BD_BACKEND/app/mail/connections.py`, `connections_api.py`, `tests/test_mailbox_primary.py` (T-578) | `set_primary()` makes one of the user's own connected mailboxes primary (clears the others in one transaction, audits `mailbox.primary_set`, 404 for another user's mailbox, `MailboxNotConnectedError` for a switched-off or unconnected one); `disconnect()` clears the flag; `POST /mailbox-connections/{id}/make-primary`; `OwnConnectionResponse.is_primary`. `notifications/approval_email.find_sender_mailbox()` now prefers the primary, then the campaign mailbox. Migration `0043_mailbox_is_primary.py`. Frontend: `canMakePrimary()`, `makePrimaryMailbox()`, a Primary badge and a Make primary button in `OwnMailboxTable`/`MailboxesScreen` (rep and admin view). | One place to choose the sending account for staff mail when a user has several mailboxes |
 | `BD_BACKEND/tests/matrix_routes_m7_a.py` (filled) | The four routes, all `connect_own_mailbox`. |
 | `BD_BACKEND/tests/test_m7_scaffold.py` (edited) | The connections router now has routes. |
 

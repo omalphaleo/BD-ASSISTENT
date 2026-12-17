@@ -73,6 +73,8 @@ class OwnConnectionResponse(BaseModel):
     connected_at: datetime | None
     status_note: str | None
     needs_reconnect: bool
+    # True for the owner's chosen main mailbox: staff emails (approval requests) leave from it.
+    is_primary: bool
 
 
 class OwnConnectionListResponse(BaseModel):
@@ -121,6 +123,7 @@ def _item(connection: OwnConnection) -> OwnConnectionResponse:
         connected_at=mailbox.connected_at,
         status_note=mailbox.status_note,
         needs_reconnect=connection.needs_reconnect,
+        is_primary=mailbox.is_primary,
     )
 
 
@@ -191,3 +194,27 @@ def disconnect(mailbox_id: uuid.UUID, request: Request, owner: MailboxOwner, db:
     except connections.MailboxNotFoundError:
         return _problem(NOT_FOUND, "mailbox_not_found", "Mailbox not found")
     return _item(OwnConnection(mailbox=mailbox, needs_reconnect=False))
+
+
+@router.post(
+    "/{mailbox_id}/make-primary",
+    response_model=OwnConnectionResponse,
+    responses={
+        **DISCONNECT_RESPONSES,
+        CONFLICT: {
+            "model": ConnectionProblemResponse,
+            "description": "The mailbox is switched off or not connected.",
+        },
+    },
+)
+def make_primary(mailbox_id: uuid.UUID, request: Request, owner: MailboxOwner, db: Db) -> Any:
+    """Make one of the caller's connected mailboxes the primary one (staff mail leaves from it)."""
+    try:
+        mailbox = connections.set_primary(db, owner, mailbox_id, ip_address=_client_ip(request))
+    except connections.MailboxNotFoundError:
+        return _problem(NOT_FOUND, "mailbox_not_found", "Mailbox not found")
+    except connections.MailboxNotConnectedError:
+        return _problem(CONFLICT, "mailbox_not_connected", "The mailbox is not connected")
+    # Re-read so `needs_reconnect` is the same value the list shows.
+    own = next(c for c in connections.list_own_connections(db, owner) if c.mailbox.id == mailbox.id)
+    return _item(own)

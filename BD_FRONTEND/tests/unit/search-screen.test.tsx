@@ -751,7 +751,9 @@ describe("SearchScreen", () => {
 
     await userEvent.click(within(menu).getByRole("menuitem", { name: "Industry" }));
     expect(await screen.findByRole("checkbox", { name: "Pharma" })).toBeInTheDocument();
-    // Escape inside the second list closes it and keeps the first open.
+    // Escape inside the second list closes it and keeps the first open. A click leaves focus on the
+    // parent row (where Escape closes the whole menu), so focus the option first, as Tab/Arrow would.
+    (await screen.findByRole("checkbox", { name: "Pharma" })).focus();
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("checkbox", { name: "Pharma" })).not.toBeInTheDocument());
     expect(screen.getByRole("menu", { name: "Filter by" })).toBeInTheDocument();

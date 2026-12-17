@@ -12,5 +12,6 @@ export {
   connectMailboxConnectionsConnectPost,
   disconnectMailboxConnectionsMailboxIdDisconnectPost,
   listOwnConnectionsMailboxConnectionsGet,
+  makePrimaryMailboxConnectionsMailboxIdMakePrimaryPost,
 } from "@/lib/api/sdk.gen";
 export type { MailboxConnectionStatus, OwnConnectionResponse } from "@/lib/api/types.gen";

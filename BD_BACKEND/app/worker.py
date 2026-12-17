@@ -33,5 +33,7 @@ app = procrastinate.App(
         "app.notifications.sla_tasks",
         # M7: mailbox connection alerts (B4); holds no task until M7-B4.
         "app.notifications.mailbox_tasks",
+        # Rep-to-admin approval request emails, sent from the rep's mailbox.
+        "app.notifications.approval_email_tasks",
     ],
 )

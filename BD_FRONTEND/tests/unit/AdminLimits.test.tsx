@@ -61,7 +61,7 @@ describe("read-only mode for a rep (T-547)", () => {
 
   it("time zone: shows the zone, the input is read-only and there is no Save button", async () => {
     render(<DefaultTimezoneField readOnly />);
-    const zone = await screen.findByRole("textbox", { name: /^Default time zone/ });
+    const zone = await screen.findByLabelText(/^Default time zone \(IANA/);
 
     expect(zone).toHaveValue("Asia/Kolkata");
     expect(zone).toHaveAttribute("readonly");

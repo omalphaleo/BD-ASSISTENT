@@ -116,7 +116,7 @@ describe("active state", () => {
     nav.pathname = "/users";
     renderShell(ADMIN);
 
-    // The Settings menu opens by itself while one of its pages is current.
+    // The Settings menu opens by itself while one of its pages is current (Setup was "Admin").
     expect(within(main()).getByRole("button", { name: "Settings menu" })).toHaveAttribute("aria-expanded", "true");
     expect(within(main()).getByRole("link", { name: "Setup" })).toHaveAttribute("aria-current", "page");
     expect(within(main()).getByRole("link", { name: "Dev testing" })).not.toHaveAttribute("aria-current");
@@ -124,15 +124,14 @@ describe("active state", () => {
 });
 
 describe("role visibility", () => {
-  it("rep: the Settings menu holds Settings and Setup (T-547); no Dev testing and no Admin", async () => {
+  it("rep: the Settings menu holds Settings and Setup (T-547); there is no Dev testing", async () => {
     renderShell(REP);
 
-    // A rep sees two entries, so Settings is a group; open it to reach its links.
+    // A rep sees two entries (Settings, Setup), so they sit in the closed "Settings menu" group.
     await userEvent.click(within(main()).getByRole("button", { name: "Settings menu" }));
     expect(within(main()).getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/content/voice");
     expect(within(main()).getByRole("link", { name: "Setup" })).toHaveAttribute("href", "/admin");
     expect(screen.queryByRole("link", { name: "Dev testing" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Admin" })).not.toBeInTheDocument();
   });
 });
 
