@@ -14,6 +14,7 @@ import { formatDateIST } from "@/lib/datetime";
 import {
   canConnect,
   canDisconnect,
+  canMakePrimary,
   decisionNote,
   providerLabel,
   statusLabel,
@@ -40,6 +41,7 @@ export default function OwnMailboxTable({
   disconnectStyle,
   onConnect,
   onDisconnect,
+  onMakePrimary,
 }: Readonly<{
   items: readonly OwnConnectionResponse[];
   /** Who owns every row (the signed-in user), already formatted. */
@@ -52,7 +54,12 @@ export default function OwnMailboxTable({
   disconnectStyle: "link" | "button";
   onConnect: () => void;
   onDisconnect: (item: OwnConnectionResponse) => void;
+  /** Makes this mailbox the one approval-request emails are sent from. */
+  onMakePrimary: (item: OwnConnectionResponse) => void;
 }>) {
+  const connectedCount = items.filter(
+    (item) => item.connection_status === "pending_approval" || item.connection_status === "approved",
+  ).length;
   return (
     <div className="campaign-table-scroll">
       <table className="data-table ui-data-table">
@@ -86,7 +93,8 @@ export default function OwnMailboxTable({
                 <td>{providerLabel(item.connection_status)}</td>
                 <td>
                   <Badge tone={statusTone(item.connection_status)}>{statusLabel(item.connection_status)}</Badge>{" "}
-                  {item.needs_reconnect && <Badge tone="warning">Needs reconnect</Badge>}
+                  {item.needs_reconnect && <Badge tone="warning">Needs reconnect</Badge>}{" "}
+                  {item.is_primary && <Badge tone="info">Primary</Badge>}
                 </td>
                 <td>
                   <div className="row-actions">
@@ -95,6 +103,12 @@ export default function OwnMailboxTable({
                       <Button size="sm" variant="primary" disabled={busy} onClick={onConnect}>
                         Reconnect Outlook
                         <span className="visually-hidden"> for {item.address}</span>
+                      </Button>
+                    )}
+                    {canMakePrimary(item, connectedCount) && (
+                      <Button size="sm" variant="secondary" disabled={busy} onClick={() => onMakePrimary(item)}>
+                        Make primary
+                        <span className="visually-hidden"> {item.address}</span>
                       </Button>
                     )}
                     {canDisconnect(item) && (

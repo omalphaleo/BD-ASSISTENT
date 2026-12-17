@@ -108,6 +108,12 @@ class Mailbox(TimestampMixin, Base):
     # Microsoft's stable id of the signed-in account (from /me). Unique, so one Microsoft account
     # maps to exactly one mailbox row (T-471 decision 12).
     microsoft_account_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # The owner's chosen main mailbox (T-578): staff emails such as the approval-request email
+    # leave from it. At most one per owner (partial unique index below); none set means "use the
+    # first usable mailbox". Changed only through `mail.connections.set_primary`.
+    is_primary: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
 
     __table_args__ = (
         CheckConstraint("address = lower(address)", name="ck_mailboxes_address_lowercase"),
@@ -119,6 +125,13 @@ class Mailbox(TimestampMixin, Base):
         UniqueConstraint("address", name="uq_mailboxes_address"),
         UniqueConstraint("microsoft_account_id", name="uq_mailboxes_microsoft_account_id"),
         Index("ix_mailboxes_owner_id", "owner_id"),
+        # One primary mailbox per owner; shared mailboxes (no owner) never have one.
+        Index(
+            "uq_mailboxes_owner_primary",
+            "owner_id",
+            unique=True,
+            postgresql_where=text("is_primary"),
+        ),
     )
 
 

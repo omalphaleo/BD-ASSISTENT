@@ -1085,6 +1085,7 @@ Added by migration 0008 (task A5). Tables only: the eligibility service, opt-out
 | `approved_at` | DateTime (timezone), optional | When that decision was made. |
 | `status_note` | Text (500), optional | The reason the admin gave when rejecting or revoking, shown to the owner. |
 | `microsoft_account_id` | Text (64), optional, unique | Microsoft's stable id of the signed-in account, so one Microsoft account maps to one mailbox (many rows may be empty). |
+| `is_primary` | Boolean, required, default false (T-578, migration 0043) | The owner's chosen main mailbox: staff emails such as the approval-request email leave from it. At most one per owner (partial unique index `uq_mailboxes_owner_primary`); changed only by "Make primary" (rep or admin) and cleared on disconnect. |
 | `created_at` | DateTime (timezone), required | From `TimestampMixin`. |
 | `updated_at` | DateTime (timezone), required | From `TimestampMixin`. |
 
@@ -1483,6 +1484,22 @@ When any of these are added, add their sections here in the same task.
 | `created_at` | DateTime (timezone), required | When it was created (application clock). |
 | `expires_at` | DateTime (timezone), required, after `created_at` | After this time the sign-in is refused. Indexed for cleanup. |
 | `used_at` | DateTime (timezone), optional | Set when the callback consumes it; a second use is refused. |
+
+## 66. ApprovalEmailDelivery
+
+**Model Overview:** One record that an approval-request email was already sent to one admin, so a retry never emails them twice.
+
+**File Location:** `BD_BACKEND/app/notifications/models.py` (class `ApprovalEmailDelivery`, table `approval_email_deliveries`; migration 0042, T-577).
+
+**Purpose:** When a rep asks for approval (a lead, the whole campaign, custom sending settings, or paused-campaign changes), the job `notifications.send_approval_email` emails every other active admin from the rep's own mailbox. The job can be retried by the worker, so each successful send is recorded here and the job skips any (request, admin) pair already stored. Example: request key `campaign_approval:<campaign id>:2026-12-17T09:00:00+00:00` and admin Ada; a retry finds the row and does not send again. A later request has a new key, so it is emailed again.
+
+| Field Name | Type | Description |
+|---|---|---|
+| `id` | UUID (primary key) | Unique id. |
+| `request_key` | Text (255), required | Identifies one request: `<kind>:<campaign id>:<UTC time the rep asked>`. Unique together with `admin_id`. |
+| `admin_id` | UUID, required, foreign key to `users.id` (CASCADE) | The admin who was emailed. Indexed. |
+| `mailbox_id` | UUID, optional, foreign key to `mailboxes.id` (SET NULL) | The rep's mailbox the email left from. |
+| `sent_at` | DateTime (timezone), required | When it was recorded (application clock). |
 
 # Keeping this file current
 

@@ -65,6 +65,16 @@ export function canDisconnect(item: OwnConnectionResponse): boolean {
   return item.connection_status !== "not_connected";
 }
 
+/**
+ * True when "Make primary" is offered: the mailbox is connected, switched on and not already the
+ * primary one, and the user has more than one connected mailbox (otherwise there is no choice).
+ * The server re-checks all of it.
+ */
+export function canMakePrimary(item: OwnConnectionResponse, connectedCount: number): boolean {
+  const connected = item.connection_status === "pending_approval" || item.connection_status === "approved";
+  return connected && item.is_active && !item.is_primary && connectedCount > 1;
+}
+
 /** The admin's note is only worth showing for a decision against the mailbox. */
 export function decisionNote(item: OwnConnectionResponse): string | null {
   const against = item.connection_status === "rejected" || item.connection_status === "revoked";

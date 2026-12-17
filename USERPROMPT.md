@@ -8673,3 +8673,43 @@ Status: Needs input
 Summary: Changed the api port mapping in docker-compose.yml to 0.0.0.0:8000:8000. User sets FRONTEND_ORIGIN and NEXT_PUBLIC_API_BASE_URL in their env files, then restarts.
 
 Status update: Needs input (2026-12-17).
+
+## T-577: Email admins from the rep's mailbox on approval requests (2026-12-17)
+
+Prompt: Implement automated email notifications from the rep's connected mailbox whenever a rep submits an approval request (campaign/lead approval, setting override, pause-governance changes). Audit first; enqueue an async job that never blocks the HTTP response; send from the rep's own mailbox to the admins; subject "[Approval Required] <Entity Type>: <Entity Name> — requested by <Rep Name>"; escaped HTML + plain text with a "Review & Approve Request" link built from the configured base URL; if no mailbox or token revoked, still save the request, log approval_request_id and rep_id, return a non-blocking flag (email_notification_sent false, reason mailbox_not_connected) or fall back to the in-app alert; idempotent on retries; no hardcoded localhost; reuse existing mail helpers and queue; show a plan, wait for approval, then implement with tests. Follow-up: "start" (plan approved; open questions unanswered, so defaults apply: reuse frontend_origin, existing campaign routes, skip the D-081 test-recipient list like invites).
+
+Status: Completed
+
+Summary: Added `notifications/approval_email.py` and `approval_email_tasks.py` (job `notifications.send_approval_email`), table `approval_email_deliveries` (migration 0042) for idempotency, and calls from the four request endpoints in `outreach/control_api.py`; they answer with `email_notification_sent` / `email_notification_reason` and never fail on a missing mailbox. Added `tests/test_approval_email.py` (14 tests), updated two exact-body tests, two import guard allow-lists and `openapi.json`; full backend suite 4143 passed (run in the api container), ruff clean. Frontend client not regenerated.
+
+Status update: Completed (2026-12-17).
+
+## T-578: Primary mailbox for approval emails, chosen by admin and rep (2026-12-17)
+
+Prompt: instead of sending on user account send on primary connected mailbox give admin a choice to make it mailbox primary if he has multople accounts same with rep it also give rep to make it mail primary
+
+Status: Completed
+
+Summary: Added `mailboxes.is_primary` (migration 0043, one per owner), `connections.set_primary()` and `POST /mailbox-connections/{id}/make-primary` for reps and admins (audited, owner-only), a Primary badge and "Make primary" button on the Mailboxes screen (shown only with 2+ connected mailboxes), and the approval email now leaves from the primary mailbox (fallback: campaign mailbox, then oldest usable). Backend suite 4154 passed, Vitest 1083 passed (Node 24 container, local Node is too old), tsc/eslint/ruff clean; openapi.json and the generated client regenerated.
+
+Status update: Completed (2026-12-17).
+
+## T-580: Question: where does the screen show the primary account? (2026-12-17)
+
+Prompt: [screenshot of Admin > Mailboxes] where it show this is primary account ?
+
+Status: Completed
+
+Summary: Explained that no mailbox is marked primary yet and the badge and "Make primary" button only appear with 2+ connected mailboxes (and after a rebuild); offered to show an implicit Primary badge.
+
+Status update: Completed (2026-12-17).
+
+## T-579: Approval email must go to the admin's connected mailbox, not the login email (2026-12-17)
+
+Prompt: still went to admin@admin.com [screenshot of Admin > Mailboxes: the admin's connected mailbox is om.s@alphaleo.tech] not to om.s@alphaleo.tech
+
+Status: Completed
+
+Summary: The approval email was addressed to each admin's login email. Added `recipient_address()` in `notifications/approval_email.py`: it now goes to the admin's primary connected mailbox (else any approved or pending one), falling back to the login email only when none is connected. One new test; the approval and primary-mailbox tests pass (25).
+
+Status update: Completed (2026-12-17).

@@ -248,5 +248,5 @@ def test_list_shows_only_own_mailboxes_and_no_credentials(
     assert items[0]["needs_reconnect"] is True  # approved but no token stored
     assert set(items[0]) == {
         "mailbox_id", "address", "display_name", "is_active", "connection_status",
-        "connected_at", "status_note", "needs_reconnect",
+        "connected_at", "status_note", "needs_reconnect", "is_primary",
     }  # fmt: skip

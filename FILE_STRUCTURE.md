@@ -194,6 +194,12 @@ Names inside `BD_BACKEND/app/` and `BD_FRONTEND/src/` are proposals from the pla
 - `BD_BACKEND/app/mail/mailbox_approval_api.py` (exists, M7-B3, was an empty stub): `GET /mailbox-approvals` and the approve, reject and revoke POST routes (admin only).
 - `BD_BACKEND/tests/test_mailbox_approval.py` (exists, M7-B3): service, queueing and route tests; `tests/matrix_routes_m7_b.py` now lists the four routes.
 - `BD_BACKEND/app/notifications/mailbox_alerts.py` (exists, M7-B4): recipient rules and unread-dedupe for mailbox gate and connection alerts.
+- `BD_BACKEND/app/notifications/approval_email.py` (exists, T-577): emails admins from the rep's mailbox on an approval request.
+- `BD_BACKEND/app/notifications/approval_email_tasks.py` (exists, T-577): the `notifications.send_approval_email` job.
+- `BD_BACKEND/app/outreach/approval_notice_schemas.py` (exists, T-577): request-endpoint responses with the email notice.
+- `BD_BACKEND/migrations/versions/0042_approval_email_deliveries.py` (exists, T-577): table `approval_email_deliveries`.
+- `BD_BACKEND/tests/test_approval_email.py` (exists, T-577): tests of the approval email.
+- `BD_BACKEND/migrations/versions/0043_mailbox_is_primary.py` and `BD_BACKEND/tests/test_mailbox_primary.py` (exist, T-578): `mailboxes.is_primary` and its tests.
 - `BD_BACKEND/app/notifications/mailbox_tasks.py` (exists, M7-B4, was an empty stub): the `notifications.notify_mailbox_event` job.
 - `BD_BACKEND/tests/test_mailbox_alerts.py` (exists, M7-B4): service and task tests.
 - `BD_FRONTEND/src/lib/admin/mailboxes-api.ts` and `mailboxes.ts` (exists, M7-B6): the approvals client door and the pure helpers (labels, filters, note limit, error text).

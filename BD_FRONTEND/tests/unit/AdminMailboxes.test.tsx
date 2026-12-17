@@ -151,7 +151,7 @@ describe("All mailboxes directory", () => {
     render(<AllMailboxesCard users={USERS} onChanged={vi.fn()} />);
 
     expect(await screen.findByText("3 configured")).toBeInTheDocument();
-    const row = screen.getByText("rep-ok@example.test").closest("tr") as HTMLElement;
+    const row = screen.getByRole("cell", { name: "rep-ok@example.test" }).closest("tr") as HTMLElement;
     expect(within(row).getByText("Rita Rep")).toBeInTheDocument();
     expect(within(row).getByText("Representative")).toBeInTheDocument();
     expect(within(row).getByText("Microsoft 365 (OAuth)")).toBeInTheDocument();
@@ -162,11 +162,11 @@ describe("All mailboxes directory", () => {
     render(<AllMailboxesCard users={USERS} onChanged={vi.fn()} />);
     await screen.findByText("3 configured");
 
-    const pending = screen.getByText("rep-box@example.test").closest("tr") as HTMLElement;
+    const pending = screen.getByRole("cell", { name: "rep-box@example.test" }).closest("tr") as HTMLElement;
     expect(within(pending).getByRole("button", { name: "Approve" })).toBeInTheDocument();
     expect(within(pending).getByRole("button", { name: "Reject" })).toBeInTheDocument();
     expect(within(pending).queryByRole("button", { name: /Deactivate/ })).not.toBeInTheDocument();
-    const approved = screen.getByText("rep-ok@example.test").closest("tr") as HTMLElement;
+    const approved = screen.getByRole("cell", { name: "rep-ok@example.test" }).closest("tr") as HTMLElement;
     expect(within(approved).getByRole("button", { name: /Deactivate/ })).toBeInTheDocument();
     expect(within(approved).getByRole("button", { name: /Disconnect/ })).toBeInTheDocument();
   });
@@ -177,7 +177,7 @@ describe("All mailboxes directory", () => {
     render(<AllMailboxesCard users={USERS} onChanged={onChanged} />);
     await screen.findByText("3 configured");
 
-    const approved = screen.getByText("rep-ok@example.test").closest("tr") as HTMLElement;
+    const approved = screen.getByRole("cell", { name: "rep-ok@example.test" }).closest("tr") as HTMLElement;
     await userEvent.click(within(approved).getByRole("button", { name: /Deactivate/ }));
 
     await waitFor(() =>
@@ -192,7 +192,7 @@ describe("All mailboxes directory", () => {
     render(<AllMailboxesCard users={USERS} onChanged={vi.fn()} />);
     await screen.findByText("3 configured");
 
-    const approved = screen.getByText("rep-ok@example.test").closest("tr") as HTMLElement;
+    const approved = screen.getByRole("cell", { name: "rep-ok@example.test" }).closest("tr") as HTMLElement;
     await userEvent.click(within(approved).getByRole("button", { name: /Disconnect/ }));
     const dialog = await screen.findByRole("dialog");
     await userEvent.type(within(dialog).getByLabelText(/Reason/), "Left the team");
@@ -208,7 +208,7 @@ describe("All mailboxes directory", () => {
     render(<AllMailboxesCard users={USERS} onChanged={vi.fn()} />);
     await screen.findByText("3 configured");
 
-    const own = screen.getByText("adm-box@example.test").closest("tr") as HTMLElement;
+    const own = screen.getByRole("cell", { name: "adm-box@example.test" }).closest("tr") as HTMLElement;
     await userEvent.click(within(own).getByRole("button", { name: /Disconnect/ }));
     await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Disconnect" }));
 

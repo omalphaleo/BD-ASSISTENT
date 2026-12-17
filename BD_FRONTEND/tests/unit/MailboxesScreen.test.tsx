@@ -15,8 +15,13 @@ const mocks = vi.hoisted(() => ({
   list: vi.fn(),
   connect: vi.fn(),
   disconnect: vi.fn(),
+  makePrimary: vi.fn(),
   replace: vi.fn(),
-  user: { id: "u1", role: "rep" } as { id: string; role: string },
+  user: { id: "u1", role: "rep", email: "rep-one@example.test" } as {
+    id: string;
+    role: string;
+    email: string;
+  },
 }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: mocks.replace }) }));
@@ -26,6 +31,7 @@ vi.mock("@/lib/mailboxes/api", () => ({
   listOwnConnectionsMailboxConnectionsGet: mocks.list,
   connectMailboxConnectionsConnectPost: mocks.connect,
   disconnectMailboxConnectionsMailboxIdDisconnectPost: mocks.disconnect,
+  makePrimaryMailboxConnectionsMailboxIdMakePrimaryPost: mocks.makePrimary,
 }));
 
 const row = (overrides: Record<string, unknown> = {}) => ({
@@ -37,6 +43,7 @@ const row = (overrides: Record<string, unknown> = {}) => ({
   connected_at: null,
   status_note: null,
   needs_reconnect: false,
+  is_primary: false,
   ...overrides,
 });
 const answer = (...items: Record<string, unknown>[]) => mocks.list.mockResolvedValue({ data: { items } });
@@ -48,7 +55,7 @@ const realLocation = window.location;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.user = { id: "u1", role: "rep" };
+  mocks.user = { id: "u1", role: "rep", email: "rep-one@example.test" };
   // jsdom cannot navigate; a stub with `assign` records where the browser would go.
   Object.defineProperty(window, "location", { value: { ...realLocation, assign }, writable: true });
 });
@@ -235,7 +242,7 @@ describe("disconnect", () => {
   });
 
   it("an admin does not see the re-approval sentence", async () => {
-    mocks.user = { id: "u2", role: "admin" };
+    mocks.user = { id: "u2", role: "admin", email: "admin-two@example.test" };
     answer(row({ connection_status: "approved" }));
     renderScreen();
     await userEvent.click(await screen.findByRole("button", { name: /Disconnect/ }));
@@ -253,9 +260,50 @@ describe("disconnect", () => {
   });
 });
 
+describe("primary mailbox", () => {
+  const two = () => [
+    row({ mailbox_id: "m1", address: "one@example.test", connection_status: "approved", is_primary: true }),
+    row({ mailbox_id: "m2", address: "two@example.test", connection_status: "approved" }),
+  ];
+
+  it("with two connected mailboxes only the non-primary one offers Make primary, and the primary shows a badge", async () => {
+    answer(...two());
+    renderScreen();
+    expect(await screen.findByText("Primary")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /Make primary/ })).toHaveLength(1);
+    expect(screen.getByRole("button", { name: /Make primary\s*two@example.test/ })).toBeInTheDocument();
+  });
+
+  it("a single connected mailbox offers no choice", async () => {
+    answer(row({ connection_status: "approved" }));
+    renderScreen();
+    await screen.findByText("Approved");
+    expect(screen.queryByRole("button", { name: /Make primary/ })).not.toBeInTheDocument();
+  });
+
+  it("Make primary calls the server, says so and reloads the list", async () => {
+    answer(...two());
+    mocks.makePrimary.mockResolvedValue({ data: row({ mailbox_id: "m2", is_primary: true }) });
+    renderScreen();
+    await userEvent.click(await screen.findByRole("button", { name: /Make primary\s*two@example.test/ }));
+    expect(mocks.makePrimary).toHaveBeenCalledWith({ path: { mailbox_id: "m2" } });
+    expect(await screen.findByRole("status")).toHaveTextContent("two@example.test is now your primary mailbox");
+    await waitFor(() => expect(mocks.list).toHaveBeenCalledTimes(2));
+  });
+
+  it("a server refusal shows an error and no success message", async () => {
+    answer(...two());
+    mocks.makePrimary.mockResolvedValue({ error: {}, response: { status: 409 } });
+    renderScreen();
+    await userEvent.click(await screen.findByRole("button", { name: /Make primary\s*two@example.test/ }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+});
+
 describe("roles", () => {
   it("a manager sees the not-available state and no request is sent (M7-D14)", () => {
-    mocks.user = { id: "u3", role: "manager" };
+    mocks.user = { id: "u3", role: "manager", email: "mgr-three@example.test" };
     renderScreen();
     expect(screen.getByText("Not available for your role")).toBeInTheDocument();
     expect(mocks.list).not.toHaveBeenCalled();

@@ -30,7 +30,7 @@ describe("approvals helpers", () => {
   });
 
   it("labels and colours every status", () => {
-    expect(statusLabel("pending_approval")).toBe("Waiting for approval");
+    expect(statusLabel("pending_approval")).toBe("Pending Approval");
     expect(statusLabel("not_connected")).toBe("Not connected");
     expect(statusTone("approved")).toBe("success");
     expect(statusTone("rejected")).toBe("danger");

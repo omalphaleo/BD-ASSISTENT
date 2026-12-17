@@ -167,7 +167,7 @@ def test_edit_forces_admin_approval_and_resume_stays_blocked(
     submitted = client.post(
         f"/campaigns/{campaign.id}/pause-review/submit", json={"overall_change_note": "Fix"}
     )
-    assert submitted.json() == {"status": "pending_admin_approval"}
+    assert submitted.json()["status"] == "pending_admin_approval"
     blocked = client.post(f"/campaigns/{campaign.id}/resume")
     assert (blocked.status_code, blocked.json()["code"]) == (409, "approval_pending")
 
