@@ -30,7 +30,7 @@ import {
   MAILBOX_ROLES,
 } from "@/lib/mailboxes/mailboxes";
 import type { OwnConnectionResponse } from "@/lib/mailboxes/api";
-import { disconnectMailbox, startConnect, useOwnMailboxes } from "@/lib/mailboxes/use-mailboxes";
+import { disconnectMailbox, makePrimaryMailbox, startConnect, useOwnMailboxes } from "@/lib/mailboxes/use-mailboxes";
 
 const MAILBOXES_PATH = "/mailboxes";
 const INFO_NOTICE = "Connected mailboxes require Admin approval before they can be used in outbound campaigns.";
@@ -94,6 +94,22 @@ export default function MailboxesScreen({
     }
   }
 
+  async function makePrimary(item: OwnConnectionResponse) {
+    setBusy(true);
+    setBanner(null);
+    const result = await makePrimaryMailbox(item.mailbox_id);
+    if (result.ok) {
+      setBanner({ kind: "success", text: `${item.address} is now your primary mailbox.` });
+      // The old primary row changes too, so reload the whole list.
+      setRows({});
+      mailboxes.reload();
+      onRefresh?.();
+    } else {
+      setBanner({ kind: "error", text: result.error });
+    }
+    setBusy(false);
+  }
+
   async function confirmDisconnect() {
     if (!pending) return;
     setBusy(true);
@@ -139,6 +155,7 @@ export default function MailboxesScreen({
         disconnectStyle={isAdminView ? "button" : "link"}
         onConnect={connect}
         onDisconnect={setPending}
+        onMakePrimary={makePrimary}
       />
     ) : null;
   const status = (

@@ -11,6 +11,7 @@ import type { OwnConnectionResponse } from "@/lib/mailboxes/api";
 import {
   canConnect,
   canDisconnect,
+  canMakePrimary,
   decisionNote,
   describeConnectFailure,
   describeMailboxFailure,
@@ -30,6 +31,7 @@ const row = (overrides: Partial<OwnConnectionResponse>): OwnConnectionResponse =
   connected_at: null,
   status_note: null,
   needs_reconnect: false,
+  is_primary: false,
   ...overrides,
 });
 
@@ -45,6 +47,20 @@ describe("status labels and tones", () => {
     expect(statusTone("approved")).toBe("success");
     expect(statusTone("rejected")).toBe("danger");
     expect(statusTone("revoked")).toBe("danger");
+  });
+});
+
+describe("make primary", () => {
+  it("is offered for a connected, active, non-primary mailbox when the user has more than one", () => {
+    expect(canMakePrimary(row({ connection_status: "approved" }), 2)).toBe(true);
+    expect(canMakePrimary(row({ connection_status: "pending_approval" }), 2)).toBe(true);
+  });
+
+  it("is hidden for the primary one, a single mailbox, an unconnected or switched-off one", () => {
+    expect(canMakePrimary(row({ connection_status: "approved", is_primary: true }), 2)).toBe(false);
+    expect(canMakePrimary(row({ connection_status: "approved" }), 1)).toBe(false);
+    expect(canMakePrimary(row({ connection_status: "revoked" }), 2)).toBe(false);
+    expect(canMakePrimary(row({ connection_status: "approved", is_active: false }), 2)).toBe(false);
   });
 });
 

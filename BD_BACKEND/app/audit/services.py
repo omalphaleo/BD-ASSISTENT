@@ -122,6 +122,8 @@ class AuditAction(StrEnum):
     MAILBOX_REJECTED = "mailbox.rejected"
     MAILBOX_REVOKED = "mailbox.revoked"
     MAILBOX_DISCONNECTED = "mailbox.disconnected"
+    # The owner chose which of their mailboxes is primary (T-578). Ids only.
+    MAILBOX_PRIMARY_SET = "mailbox.primary_set"
     MAILBOX_TOKEN_REFRESH_FAILED = "mailbox.token_refresh_failed"
     # A rep picked which of their own mailboxes sends a campaign. Ids only, never addresses.
     CAMPAIGN_MAILBOX_ASSIGNED = "campaign.mailbox_assigned"

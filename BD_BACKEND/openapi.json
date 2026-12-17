@@ -1197,6 +1197,51 @@
         "title": "BulkAssignOwnerRequest",
         "type": "object"
       },
+      "CampaignApprovalRequestResponse": {
+        "description": "Answer of the whole-campaign request-approval action.",
+        "properties": {
+          "campaign": {
+            "$ref": "#/components/schemas/CampaignResponse"
+          },
+          "changed_count": {
+            "title": "Changed Count",
+            "type": "integer"
+          },
+          "email_notification_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Notification Reason"
+          },
+          "email_notification_sent": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Notification Sent"
+          },
+          "skipped_count": {
+            "title": "Skipped Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "campaign",
+          "changed_count",
+          "skipped_count"
+        ],
+        "title": "CampaignApprovalRequestResponse",
+        "type": "object"
+      },
       "CampaignCreate": {
         "additionalProperties": false,
         "description": "A new campaign: a name, where the leads come from and an optional target date.\n\nGive exactly one lead source: `segment_id` (a saved segment the caller can see), `filters`\n(the search the rep has on screen; every match is selected, \"select all matching\") or\n`person_ids` (the leads the rep ticked on the Leads page). Ids are never trusted: the server\nlooks each one up, ignores any that does not exist and runs the rest through the same\neligibility reasons as a search, so opted-out or ineligible people are kept as excluded.",
@@ -7264,6 +7309,10 @@
             "title": "Is Active",
             "type": "boolean"
           },
+          "is_primary": {
+            "title": "Is Primary",
+            "type": "boolean"
+          },
           "mailbox_id": {
             "format": "uuid",
             "title": "Mailbox Id",
@@ -7293,7 +7342,8 @@
           "connection_status",
           "connected_at",
           "status_note",
-          "needs_reconnect"
+          "needs_reconnect",
+          "is_primary"
         ],
         "title": "OwnConnectionResponse",
         "type": "object"
@@ -10196,6 +10246,60 @@
         "title": "SendingStatusResponse",
         "type": "object"
       },
+      "SequenceApprovalRequestResponse": {
+        "description": "Answer of the per-lead request-approval action.",
+        "properties": {
+          "email_notification_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Notification Reason"
+          },
+          "email_notification_sent": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Notification Sent"
+          },
+          "emails": {
+            "items": {
+              "$ref": "#/components/schemas/EmailDetail"
+            },
+            "title": "Emails",
+            "type": "array"
+          },
+          "guidance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GuidanceResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "summary": {
+            "$ref": "#/components/schemas/SequenceSummary"
+          }
+        },
+        "required": [
+          "summary",
+          "emails",
+          "guidance"
+        ],
+        "title": "SequenceApprovalRequestResponse",
+        "type": "object"
+      },
       "SequenceDetail": {
         "description": "A whole sequence for review: summary, the three emails and the applied guidance.",
         "properties": {
@@ -10532,6 +10636,194 @@
           "custom_settings"
         ],
         "title": "SettingOverrideRequest",
+        "type": "object"
+      },
+      "SettingOverrideRequestResponse": {
+        "description": "Answer of PUT settings-override (set or re-request).",
+        "properties": {
+          "bounds": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/FieldBounds"
+            },
+            "description": "Allowed range per limit field (T-361).",
+            "title": "Bounds",
+            "type": "object"
+          },
+          "campaign_id": {
+            "format": "uuid",
+            "title": "Campaign Id",
+            "type": "string"
+          },
+          "custom_day_offsets": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custom Day Offsets"
+          },
+          "custom_settings": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custom Settings"
+          },
+          "email_notification_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Notification Reason"
+          },
+          "email_notification_sent": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Notification Sent"
+          },
+          "global_day_offsets": {
+            "description": "Days from launch per step, e.g. 0,3,10.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Global Day Offsets",
+            "type": "array"
+          },
+          "global_settings": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "title": "Global Settings",
+            "type": "object"
+          },
+          "min_gap_business_days": {
+            "default": 1,
+            "description": "Global minimum days between emails; the cadence must respect it.",
+            "title": "Min Gap Business Days",
+            "type": "integer"
+          },
+          "person_contact_limit": {
+            "default": 3,
+            "description": "Global emails per contact in 30 days; caps the cadence length.",
+            "title": "Person Contact Limit",
+            "type": "integer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "review_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Note"
+          },
+          "reviewed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed At"
+          },
+          "reviewed_by_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed By Id"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null, pending_approval, approved or rejected.",
+            "title": "Status"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "campaign_id",
+          "status",
+          "global_settings",
+          "custom_settings",
+          "global_day_offsets",
+          "custom_day_offsets",
+          "reason",
+          "reviewed_by_id",
+          "reviewed_at",
+          "review_note"
+        ],
+        "title": "SettingOverrideRequestResponse",
         "type": "object"
       },
       "SettingOverrideResponse": {
@@ -11384,6 +11676,42 @@
           "overall_change_note"
         ],
         "title": "SubmitChangesRequest",
+        "type": "object"
+      },
+      "SubmitChangesResponse": {
+        "description": "Answer of the paused-campaign submit-changes action.",
+        "properties": {
+          "email_notification_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Notification Reason"
+          },
+          "email_notification_sent": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Notification Sent"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "SubmitChangesResponse",
         "type": "object"
       },
       "TargetFieldResponse": {
@@ -13212,7 +13540,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SequenceDetail"
+                  "$ref": "#/components/schemas/SequenceApprovalRequestResponse"
                 }
               }
             },
@@ -15540,7 +15868,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PauseChangesResponse"
+                  "$ref": "#/components/schemas/SubmitChangesResponse"
                 }
               }
             },
@@ -15834,7 +16162,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApprovalBatchResponse"
+                  "$ref": "#/components/schemas/CampaignApprovalRequestResponse"
                 }
               }
             },
@@ -16440,7 +16768,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SettingOverrideResponse"
+                  "$ref": "#/components/schemas/SettingOverrideRequestResponse"
                 }
               }
             },
@@ -21499,6 +21827,90 @@
           }
         },
         "summary": "Disconnect",
+        "tags": [
+          "mailbox-connections"
+        ]
+      }
+    },
+    "/mailbox-connections/{mailbox_id}/make-primary": {
+      "post": {
+        "description": "Make one of the caller's connected mailboxes the primary one (staff mail leaves from it).",
+        "operationId": "make_primary_mailbox_connections__mailbox_id__make_primary_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mailbox_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Mailbox Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnConnectionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionProblemResponse"
+                }
+              }
+            },
+            "description": "No mailbox of the caller has that id."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionProblemResponse"
+                }
+              }
+            },
+            "description": "The mailbox is switched off or not connected."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Make Primary",
         "tags": [
           "mailbox-connections"
         ]

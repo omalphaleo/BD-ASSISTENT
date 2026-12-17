@@ -13,6 +13,7 @@ import {
   connectMailboxConnectionsConnectPost,
   disconnectMailboxConnectionsMailboxIdDisconnectPost,
   listOwnConnectionsMailboxConnectionsGet,
+  makePrimaryMailboxConnectionsMailboxIdMakePrimaryPost,
   type OwnConnectionResponse,
 } from "./api";
 import { describeConnectFailure, describeMailboxFailure, isSafeAuthorizeUrl } from "./mailboxes";
@@ -76,6 +77,19 @@ export async function startConnect(): Promise<ActionResult> {
     return { ok: true };
   } catch {
     return { ok: false, error: describeConnectFailure(undefined) };
+  }
+}
+
+/** Makes one own mailbox the primary one (approval emails leave from it); returns the updated row. */
+export async function makePrimaryMailbox(mailboxId: string): Promise<ActionResult> {
+  try {
+    const result = await makePrimaryMailboxConnectionsMailboxIdMakePrimaryPost({
+      path: { mailbox_id: mailboxId },
+    });
+    if (result.data) return { ok: true, row: result.data };
+    return { ok: false, error: describeMailboxFailure(result.response?.status) };
+  } catch {
+    return { ok: false, error: describeMailboxFailure(undefined) };
   }
 }
 

@@ -234,10 +234,16 @@ def test_stale_versions_are_refused(db_session: Session) -> None:
 
 @pytest.mark.parametrize("role", [UserRole.REP, UserRole.MANAGER])
 def test_only_an_admin_may_read_or_change_limits(db_session: Session, role: UserRole) -> None:
-    """Rep and manager are refused by the service itself (object-level re-check)."""
+    """Rep and manager cannot change limits or recipients; only a manager is refused the view.
+
+    A rep may read the limits (T-547) but every write stays admin-only.
+    """
     user = make_user(db_session, role=role)
-    with pytest.raises(PermissionDeniedError):
-        settings.get_limits(db_session, user)
+    if role is UserRole.REP:
+        settings.get_limits(db_session, user)  # read-only view is allowed for a rep
+    else:
+        with pytest.raises(PermissionDeniedError):
+            settings.get_limits(db_session, user)
     with pytest.raises(PermissionDeniedError):
         settings.update_limits(db_session, user, DEFAULT_VALUES, {})
     with pytest.raises(PermissionDeniedError):

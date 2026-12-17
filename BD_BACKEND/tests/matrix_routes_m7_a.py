@@ -12,4 +12,5 @@ M7_A_EXPECTED_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/mailbox-connections/connect"): "connect_own_mailbox",
     ("GET", "/api/mail/oauth/callback"): "connect_own_mailbox",
     ("POST", "/mailbox-connections/{mailbox_id}/disconnect"): "connect_own_mailbox",
+    ("POST", "/mailbox-connections/{mailbox_id}/make-primary"): "connect_own_mailbox",
 }

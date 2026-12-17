@@ -37,6 +37,7 @@ __all__ = [
     "AccountInUseError",
     "ConnectionFlowError",
     "GraphNotEnabledError",
+    "MailboxNotConnectedError",
     "MailboxNotFoundError",
     "MailboxOwnedElsewhereError",
     "OwnConnection",
@@ -45,6 +46,7 @@ __all__ = [
     "complete_connect",
     "disconnect",
     "list_own_connections",
+    "set_primary",
 ]
 
 Status = MailboxConnectionStatus
@@ -88,6 +90,12 @@ class TokenStorageError(ConnectionFlowError):
     """The refresh token could not be encrypted (no usable key); an operator must fix the key."""
 
     reason = "token_storage_failed"
+
+
+class MailboxNotConnectedError(ConnectionFlowError):
+    """Only a connected mailbox (pending approval or approved) can be made primary (T-578)."""
+
+    reason = "mailbox_not_connected"
 
 
 @dataclass(frozen=True)
@@ -291,6 +299,8 @@ def disconnect(
     mailbox.approved_at = None
     mailbox.status_note = None
     mailbox.microsoft_account_id = None
+    # A mailbox that is no longer connected cannot be the main one; the owner picks again.
+    mailbox.is_primary = False
     db.flush()
     record(
         db,
@@ -299,6 +309,53 @@ def disconnect(
         object_type="mailbox",
         object_id=str(mailbox.id),
         summary={"from": str(previous), "to": str(Status.NOT_CONNECTED)},
+        ip_address=ip_address,
+    )
+    db.commit()
+    return mailbox
+
+
+def set_primary(
+    db: Session, user: User, mailbox_id: uuid.UUID, *, ip_address: str | None = None
+) -> Mailbox:
+    """Make one of the user's own connected mailboxes their primary one (T-578).
+
+    The primary mailbox is the one staff emails (for example the approval-request email to the
+    admins) are sent from when the user has several. Any other primary mailbox of the same
+    owner is cleared in the same transaction, so there is never more than one. Choosing the
+    mailbox that is already primary changes nothing and writes no audit row.
+
+    Raises:
+        PermissionDeniedError: the user may not connect a mailbox.
+        MailboxNotFoundError: no such mailbox, or it belongs to someone else (same answer).
+        MailboxNotConnectedError: the mailbox is inactive or has no live Microsoft connection.
+    """
+    _require(user)
+    # Lock every mailbox of the owner so two quick clicks cannot both end up primary.
+    owned = list(db.scalars(select(Mailbox).where(Mailbox.owner_id == user.id).with_for_update()))
+    mailbox = next((m for m in owned if m.id == mailbox_id), None)
+    if mailbox is None:
+        raise MailboxNotFoundError
+    if not mailbox.is_active or mailbox.connection_status not in (
+        Status.PENDING_APPROVAL,
+        Status.APPROVED,
+    ):
+        raise MailboxNotConnectedError
+    if mailbox.is_primary:
+        return mailbox
+    for other in owned:
+        other.is_primary = False
+    # Flush the clearing before the set, so the partial unique index never sees two rows.
+    db.flush()
+    mailbox.is_primary = True
+    db.flush()
+    record(
+        db,
+        action=AuditAction.MAILBOX_PRIMARY_SET,
+        actor_user_id=user.id,
+        object_type="mailbox",
+        object_id=str(mailbox.id),
+        summary={},
         ip_address=ip_address,
     )
     db.commit()

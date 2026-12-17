@@ -24,7 +24,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from app.campaigns import review
-from app.campaigns.models import Campaign, ValidatorCheck
+from app.campaigns.models import Campaign, SettingOverrideStatus, ValidatorCheck
 from app.campaigns.review import (
     ApprovalNotRequestableError,
     ApprovalNotRequestedError,
@@ -38,7 +38,6 @@ from app.campaigns.review_schemas import (
     EmailAiAssistRequest,
     EmailAiAssistResponse,
     IgnoreCheckRequest,
-    SequenceDetail,
 )
 from app.campaigns.schemas import ApprovalBatchResponse
 from app.campaigns.services import CampaignNotFoundError, get_campaign
@@ -52,6 +51,7 @@ from app.campaigns.wiring import (
 from app.core.models import User
 from app.core.permissions import Permission, is_owner, require_permission
 from app.db import get_session
+from app.notifications.approval_email import ApprovalKind, queue_approval_email
 from app.notifications.services import notify_approval_requested
 from app.outreach import (
     campaign_changes,
@@ -62,6 +62,12 @@ from app.outreach import (
     progress,
     results,
     start_slots,
+)
+from app.outreach.approval_notice_schemas import (
+    CampaignApprovalRequestResponse,
+    SequenceApprovalRequestResponse,
+    SettingOverrideRequestResponse,
+    SubmitChangesResponse,
 )
 from app.outreach.calendar import is_valid_zone_name, load_zone
 from app.outreach.campaign_changes import (
@@ -370,7 +376,7 @@ def _map_errors(handler: Callable[..., Any]) -> Callable[..., Any]:
 
 @router.post(
     "/sequences/{sequence_id}/request-approval",
-    response_model=SequenceDetail,
+    response_model=SequenceApprovalRequestResponse,
     responses=RESPONSES,
 )
 @_map_errors
@@ -397,12 +403,21 @@ def request_approval(
     )
     notify_approval_requested(db, campaign)
     db.commit()
-    return review.get_sequence(db, requester, sequence_id)
+    detail = review.get_sequence(db, requester, sequence_id)
+    # After the commit: a missing mailbox or queue problem only sets the notice (never fails).
+    notice = queue_approval_email(
+        db, ApprovalKind.LEAD_APPROVAL, campaign, requester, detail_id=sequence_id
+    )
+    return SequenceApprovalRequestResponse(
+        **detail.model_dump(),
+        email_notification_sent=notice.email_notification_sent,
+        email_notification_reason=notice.reason,
+    )
 
 
 @router.post(
     "/{campaign_id}/request-approval",
-    response_model=ApprovalBatchResponse,
+    response_model=CampaignApprovalRequestResponse,
     responses=RESPONSES,
 )
 @_map_errors
@@ -420,10 +435,13 @@ def request_campaign_approval(
     )
     notify_approval_requested(db, batch.campaign)
     db.commit()
-    return ApprovalBatchResponse(
+    notice = queue_approval_email(db, ApprovalKind.CAMPAIGN_APPROVAL, batch.campaign, requester)
+    return CampaignApprovalRequestResponse(
         campaign=get_campaign(db, requester, campaign_id),
         changed_count=batch.changed,
         skipped_count=batch.skipped,
+        email_notification_sent=notice.email_notification_sent,
+        email_notification_reason=notice.reason,
     )
 
 
@@ -499,7 +517,9 @@ def get_settings_override(campaign_id: CampaignId, viewer: CampaignViewer, db: D
 
 
 @router.put(
-    "/{campaign_id}/settings-override", response_model=SettingOverrideResponse, responses=RESPONSES
+    "/{campaign_id}/settings-override",
+    response_model=SettingOverrideRequestResponse,
+    responses=RESPONSES,
 )
 @_map_errors
 def put_settings_override(
@@ -521,7 +541,15 @@ def put_settings_override(
         body.reason,
         ip_address=_client_ip(request),
     )
-    return _override_response(campaign_id, view)
+    answer = _override_response(campaign_id, view).model_dump()
+    campaign = db.get(Campaign, campaign_id)
+    # set_override has committed. A request that needs no approval (same as global settings)
+    # leaves the status empty, so no email is queued for it.
+    if campaign is not None and view.status is SettingOverrideStatus.PENDING_APPROVAL:
+        notice = queue_approval_email(db, ApprovalKind.SETTING_OVERRIDE, campaign, author)
+        answer["email_notification_sent"] = notice.email_notification_sent
+        answer["email_notification_reason"] = notice.reason
+    return SettingOverrideRequestResponse(**answer)
 
 
 @router.delete(
@@ -971,7 +999,7 @@ def get_pause_review(
 
 @router.post(
     "/{campaign_id}/pause-review/submit",
-    response_model=PauseChangesResponse,
+    response_model=SubmitChangesResponse,
     responses=RESPONSES,
 )
 @_map_errors
@@ -990,7 +1018,17 @@ def submit_changes(
         body.overall_change_note,
         ip_address=_client_ip(request),
     )
-    return PauseChangesResponse(status=status.value)
+    campaign = db.get(Campaign, campaign_id)
+    notice = (
+        queue_approval_email(db, ApprovalKind.PAUSE_CHANGES, campaign, operator)
+        if campaign is not None
+        else None
+    )
+    return SubmitChangesResponse(
+        status=status.value,
+        email_notification_sent=notice.email_notification_sent if notice else None,
+        email_notification_reason=notice.reason if notice else None,
+    )
 
 
 @router.post(

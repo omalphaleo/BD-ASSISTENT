@@ -151,3 +151,41 @@ class SlaReminder(TimestampMixin, Base):
         Index("ix_sla_reminders_open_due", "due_at", postgresql_where=text("handled_at IS NULL")),
         Index("ix_sla_reminders_user_id", "user_id"),
     )
+
+
+class ApprovalEmailDelivery(Base):
+    """One approval-request email already handed to Microsoft for one admin (idempotency record).
+
+    Needed so a retried `notifications.send_approval_email` job never emails the same admin
+    twice about the same request: the job skips any (request_key, admin) pair stored here.
+    The row is written only after the send succeeded.
+    """
+
+    __tablename__ = "approval_email_deliveries"
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    # Identifies one request: "<kind>:<campaign id>:<UTC time the rep asked>". A later request
+    # gets a new key, so a repeated ask after a rejection is emailed again.
+    request_key: Mapped[str] = mapped_column(String(255), nullable=False)
+    admin_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey(
+            "users.id", ondelete="CASCADE", name="fk_approval_email_deliveries_admin_id_users"
+        ),
+        nullable=False,
+    )
+    # The rep's mailbox the email left from; SET NULL keeps the record if the mailbox is removed.
+    mailbox_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey(
+            "mailboxes.id", ondelete="SET NULL", name="fk_approval_email_deliveries_mailbox_id"
+        ),
+        nullable=True,
+    )
+    # Time comes only from core.clock.now(), so no server-side default.
+    sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=now)
+
+    __table_args__ = (
+        UniqueConstraint(
+            "request_key", "admin_id", name="uq_approval_email_deliveries_request_admin"
+        ),
+        Index("ix_approval_email_deliveries_admin_id", "admin_id"),
+    )
