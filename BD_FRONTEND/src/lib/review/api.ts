@@ -15,6 +15,7 @@ export {
   editEmailSequencesSequenceIdEmailsStepPatch,
   getSequenceSequencesSequenceIdGet,
   listSequencesSequencesGet,
+  previewEmailSequencesSequenceIdEmailsStepPreviewGet,
   regenerateSequenceSequencesSequenceIdRegeneratePost,
   rejectSequenceSequencesSequenceIdRejectPost,
   sendBackSequenceSequencesSequenceIdSendBackPost,
@@ -24,6 +25,7 @@ export {
 export type {
   CheckResultResponse,
   CheckStatus,
+  DraftPreviewResponse,
   DraftValidationStatus,
   EmailAiAssistRequest,
   EmailAiAssistResponse,

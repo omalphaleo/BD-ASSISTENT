@@ -6,6 +6,8 @@ regenerated once when a check fails (Q-CONTENT-09) and stored with its outcome. 
 task in tasks.py is a thin wrapper over run_draft(). The whole result is written in one
 transaction, so a provider outage never leaves a half-written sequence, and a repeated job is a
 no-op. W2 only stores what the engine returns: the engine decides pass, warning or fail.
+T-523: the rep's signature details now include the company details setting (website, LinkedIn
+page, location, tagline, default title), read when a sequence is drafted or an email is edited.
 """
 
 import logging
@@ -27,6 +29,7 @@ from app.ai.contracts import (
     ValidationRequest,
 )
 from app.ai.contracts import CheckStatus as EngineCheckStatus
+from app.audit.services import AuditAction, record_best_effort
 from app.campaigns.models import (
     Campaign,
     CampaignLead,
@@ -40,6 +43,8 @@ from app.campaigns.models import (
     ValidatorCheck,
 )
 from app.campaigns.signoff import refresh_campaign_status
+from app.content.company_profile import CompanyProfile, read_company_profile
+from app.content.company_rules import COMPANY_LINE
 from app.content.models import EmailStructureStep
 from app.core.models import User
 from app.leads.models import Company, Person
@@ -48,7 +53,7 @@ logger = logging.getLogger(__name__)
 
 # The company line of the fixed signature (Q-CONTENT-07). [ASSUMPTION] a constant until a rep
 # profile exists (m4.md section 23, known gap); the real engine's composer owns the final layout.
-SIGNATURE_COMPANY_LINE = "Alphaleo"
+SIGNATURE_COMPANY_LINE = COMPANY_LINE
 
 # Step number (1 to 3) to the stored step value, in sequence order.
 STEPS = (
@@ -95,16 +100,37 @@ def build_lead_facts(person: Person, company: Company | None) -> LeadFacts:
     )
 
 
-def build_rep_signature(owner: User) -> RepSignature:
-    """Build the signature details of the campaign owner.
+def rep_display_name(owner: User) -> str:
+    """The name a rep signs with: the email's local part, capitalised ("ada.lovelace@x" gives
+    "Ada Lovelace"). Shared by drafting and by the send-time signature so both print the same.
 
-    [ASSUMPTION] Users hold only an email today, so the name comes from its local part and the
-    title and phone stay empty until rep profile fields exist (m4.md section 23, known gap).
+    [ASSUMPTION] The name comes from the email until rep profile fields exist (m4.md section 23,
+    known gap); `users.name` is not used here yet.
     """
     local_part = owner.email.split("@", 1)[0]
     name = " ".join(word.capitalize() for word in local_part.replace(".", " ").split())
+    return name or owner.email
+
+
+def build_rep_signature(owner: User, profile: CompanyProfile | None = None) -> RepSignature:
+    """Build the signature details of the campaign owner.
+
+    Args:
+        owner: The campaign owner.
+        profile: The company details (T-523). The title is the company-wide default title, since
+            reps have no profile of their own; the phone stays empty. None means no company
+            details (an empty website, LinkedIn, location, tagline and title).
+    """
+    details = profile or CompanyProfile("", "", "", "", "", "")
     return RepSignature(
-        name=name or owner.email, title=None, company_line=SIGNATURE_COMPANY_LINE, phone=None
+        name=rep_display_name(owner),
+        title=details.default_title or None,
+        company_line=SIGNATURE_COMPANY_LINE,
+        phone=None,
+        company_website=details.website or None,
+        company_linkedin=details.linkedin_url or None,
+        company_location=details.location or None,
+        company_tagline=details.tagline or None,
     )
 
 
@@ -216,6 +242,22 @@ def _store(session: Session, sequence: EmailSequence, attempt: _Attempt) -> None
         )
 
 
+def _check_counts(session: Session, sequence_id: uuid.UUID) -> tuple[int, int]:
+    """How many checks of the sequence's drafts failed and how many gave a warning."""
+    counts = dict(
+        session.execute(
+            select(ValidationResult.status, func.count())
+            .join(EmailDraft, EmailDraft.id == ValidationResult.draft_id)
+            .where(
+                EmailDraft.sequence_id == sequence_id,
+                ValidationResult.status.in_([CheckStatus.FAILED, CheckStatus.WARNING]),
+            )
+            .group_by(ValidationResult.status)
+        ).all()
+    )
+    return counts.get(CheckStatus.FAILED, 0), counts.get(CheckStatus.WARNING, 0)
+
+
 def finalize_campaign(session: Session, campaign_id: uuid.UUID) -> bool:
     """Move the campaign to awaiting_review once no sequence is still generating.
 
@@ -242,6 +284,13 @@ def finalize_campaign(session: Session, campaign_id: uuid.UUID) -> bool:
     if remaining:
         return False
     campaign.status = CampaignStatus.AWAITING_REVIEW
+    # Activity timeline (T-537): "drafting finished". Best effort, so it never blocks the move.
+    record_best_effort(
+        session,
+        action=AuditAction.CAMPAIGN_DRAFTING_FINISHED,
+        object_type="campaign",
+        object_id=str(campaign.id),
+    )
     # A regenerated lead may sit beside approved or waiting ones (T-224): use their status.
     refresh_campaign_status(session, campaign)
     return True
@@ -289,7 +338,9 @@ def run_draft(
         return None
     company = session.get(Company, person.company_id) if person.company_id else None
     request = DraftRequest(
-        lead=build_lead_facts(person, company), rep=build_rep_signature(owner), feedback=feedback
+        lead=build_lead_facts(person, company),
+        rep=build_rep_signature(owner, read_company_profile(session)),
+        feedback=feedback,
     )
 
     try:
@@ -312,6 +363,22 @@ def run_draft(
     sequence.approval_request_scope = None
     sequence.approval_request_note = None
     session.flush()
+    # Activity timeline (T-537): one row per lead with the validation counts (ids and counts only).
+    failed_checks, warning_checks = _check_counts(session, sequence.id)
+    record_best_effort(
+        session,
+        action=AuditAction.CAMPAIGN_SEQUENCE_DRAFTED,
+        object_type="campaign",
+        object_id=str(campaign.id),
+        summary={
+            "sequence_id": str(sequence.id),
+            "person_id": str(lead.person_id),
+            "status": sequence.status.value,
+            "emails": len(attempt.sequence.emails) if attempt.sequence else 0,
+            "failed_checks": failed_checks,
+            "warning_checks": warning_checks,
+        },
+    )
     finalize_campaign(session, campaign.id)
     session.commit()
     logger.info(

@@ -102,10 +102,17 @@ beforeEach(() => {
     data: {
       items: [
         {
+          id: "audit:1",
           at: "2026-12-07T10:01:00Z",
-          action: "campaign.paused",
+          group: "sending",
+          kind: "campaign_paused",
+          title: "Campaign paused",
+          actor_name: "Rep One",
+          details: { held_messages: 90 },
+          backfilled: false,
+          action: "campaign_paused",
           actor_email: "rep@example.test",
-          detail: "90 emails held",
+          detail: "Campaign paused",
         },
       ],
     },
@@ -566,7 +573,7 @@ describe("MonitorScreen", () => {
     mocks.monitor.mockResolvedValue(monitorOf("paused", { can_resume: true }));
     render(<MonitorScreen campaignId="c1" />);
     expect(await screen.findByText("Campaign paused")).toBeInTheDocument();
-    expect(screen.getByText(/by rep@example.test/)).toBeInTheDocument();
+    expect(screen.getByText(/by Rep One/)).toBeInTheDocument();
   });
 
   it("a due scheduled email shows Sending, and its row turns Sent after the next refresh", async () => {

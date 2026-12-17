@@ -5,42 +5,6 @@ export type ClientOptions = {
 };
 
 /**
- * ActivityEntry
- *
- * One line of the audit and activity log.
- */
-export type ActivityEntry = {
-    /**
-     * Action
-     */
-    action: string;
-    /**
-     * Actor Email
-     */
-    actor_email: string | null;
-    /**
-     * At
-     */
-    at: string;
-    /**
-     * Detail
-     */
-    detail: string | null;
-};
-
-/**
- * ActivityResponse
- *
- * The campaign's activity log, newest first.
- */
-export type ActivityResponse = {
-    /**
-     * Items
-     */
-    items: Array<ActivityEntry>;
-};
-
-/**
  * AddNoteRequest
  *
  * Body of POST /people/{id}/notes.
@@ -66,6 +30,18 @@ export type AddOptOutRequest = {
      * Reason
      */
     reason?: string | null;
+};
+
+/**
+ * AddedLead
+ *
+ * One person attached to the campaign.
+ */
+export type AddedLead = {
+    /**
+     * Person Id
+     */
+    person_id: string;
 };
 
 /**
@@ -911,6 +887,37 @@ export type CampaignLeadResponse = {
 };
 
 /**
+ * CampaignLeadsAdd
+ *
+ * The people to add to an existing draft campaign (T-459).
+ *
+ * The ids are never trusted: the server looks each one up and runs it through the same
+ * eligibility reasons as campaign creation. A repeated id in one request is refused (422).
+ */
+export type CampaignLeadsAdd = {
+    /**
+     * Person Ids
+     */
+    person_ids: Array<string>;
+};
+
+/**
+ * CampaignLeadsAddResponse
+ *
+ * What an "add leads" request did: who was attached and who was skipped.
+ */
+export type CampaignLeadsAddResponse = {
+    /**
+     * Added
+     */
+    added: Array<AddedLead>;
+    /**
+     * Skipped
+     */
+    skipped: Array<SkippedLead>;
+};
+
+/**
  * CampaignListResponse
  *
  * Every campaign the caller may see, newest first.
@@ -1371,6 +1378,80 @@ export type CompanyPersonResponse = {
      * Title
      */
     title: string | null;
+};
+
+/**
+ * CompanyProfileResponse
+ *
+ * The company details as the Email structures screen shows them.
+ */
+export type CompanyProfileResponse = {
+    /**
+     * Default Title
+     */
+    default_title: string;
+    /**
+     * Linkedin Url
+     */
+    linkedin_url: string;
+    /**
+     * Location
+     */
+    location: string;
+    /**
+     * Logo Url
+     */
+    logo_url: string;
+    /**
+     * Tagline
+     */
+    tagline: string;
+    /**
+     * Version
+     */
+    version: number;
+    /**
+     * Website
+     */
+    website: string;
+};
+
+/**
+ * CompanyProfileUpdate
+ *
+ * A complete set of company details plus the version the admin saw (PUT, admin only).
+ *
+ * An empty string clears a value (its signature line or the logo is then left out).
+ */
+export type CompanyProfileUpdate = {
+    /**
+     * Default Title
+     */
+    default_title: string;
+    /**
+     * Linkedin Url
+     */
+    linkedin_url: string;
+    /**
+     * Location
+     */
+    location: string;
+    /**
+     * Logo Url
+     */
+    logo_url: string;
+    /**
+     * Tagline
+     */
+    tagline: string;
+    /**
+     * Version
+     */
+    version: number;
+    /**
+     * Website
+     */
+    website: string;
 };
 
 /**
@@ -1890,6 +1971,28 @@ export type DefaultTimezoneUpdate = {
      * Version
      */
     version: number;
+};
+
+/**
+ * DraftPreviewResponse
+ *
+ * A saved draft rendered as the recipient will receive it (T-527); nothing is stored.
+ */
+export type DraftPreviewResponse = {
+    /**
+     * Html Body
+     *
+     * Show only in a sandboxed iframe, never inject it raw.
+     */
+    html_body: string;
+    /**
+     * Subject
+     */
+    subject: string;
+    /**
+     * Text Body
+     */
+    text_body: string;
 };
 
 /**
@@ -6623,6 +6726,26 @@ export type SizeProfileResponse = {
 };
 
 /**
+ * SkippedLead
+ *
+ * One person that was not attached, and why.
+ *
+ * `reason` is an EligibilityReason value (opted_out, no_usable_email, replied,
+ * qualified_or_handed_off, possible_duplicate, cooling_off, contact_limit), or
+ * "already_in_campaign", or "not_found" (no such person).
+ */
+export type SkippedLead = {
+    /**
+     * Person Id
+     */
+    person_id: string;
+    /**
+     * Reason
+     */
+    reason: string;
+};
+
+/**
  * SocialProfileResponse
  *
  * One social profile link of a lead.
@@ -7092,6 +7215,73 @@ export type ThreadEntry = {
 };
 
 /**
+ * TimelineEntry
+ *
+ * One human-readable history row of a campaign.
+ */
+export type TimelineEntry = {
+    /**
+     * Action
+     *
+     * Same as `kind`.
+     */
+    action: string;
+    /**
+     * Actor Email
+     */
+    actor_email: string | null;
+    /**
+     * Actor Name
+     *
+     * The acting user, or null for the system.
+     */
+    actor_name: string | null;
+    /**
+     * At
+     */
+    at: string;
+    /**
+     * Backfilled
+     *
+     * True when rebuilt from older rows, not recorded live.
+     */
+    backfilled: boolean;
+    /**
+     * Detail
+     *
+     * Same as `title`.
+     */
+    detail: string | null;
+    /**
+     * Details
+     *
+     * Ids, counts, step names, reasons and reviewer feedback only.
+     */
+    details: {
+        [key: string]: unknown;
+    };
+    group: TimelineGroup;
+    /**
+     * Id
+     *
+     * Stable id: an audit row id or a derived-row key.
+     */
+    id: string;
+    /**
+     * Kind
+     *
+     * Stable machine name of the event, e.g. email_sent.
+     */
+    kind: string;
+    /**
+     * Title
+     *
+     * The sentence shown to the user; no personal data.
+     */
+    title: string;
+};
+
+/**
  * TimelineEntryResponse
  *
  * One event on a lead's timeline.
@@ -7124,28 +7314,11 @@ export type TimelineEntryResponse = {
 };
 
 /**
- * TimelineResponse
+ * TimelineGroup
  *
- * One page of a lead's timeline, newest first.
+ * The filter tabs of the Activity tab; `all` is a filter value only, never an entry's group.
  */
-export type TimelineResponse = {
-    /**
-     * Items
-     */
-    items: Array<TimelineEntryResponse>;
-    /**
-     * Limit
-     */
-    limit: number;
-    /**
-     * Offset
-     */
-    offset: number;
-    /**
-     * Total
-     */
-    total: number;
-};
+export type TimelineGroup = 'all' | 'setup' | 'drafting' | 'approvals' | 'sending' | 'replies';
 
 /**
  * UnassignedLeadResponse
@@ -7671,6 +7844,58 @@ export type WorksheetResponse = {
     selectable: boolean;
 };
 
+/**
+ * TimelineResponse
+ *
+ * One page of a lead's timeline, newest first.
+ */
+export type AppLeadsRecordSchemasTimelineResponse = {
+    /**
+     * Items
+     */
+    items: Array<TimelineEntryResponse>;
+    /**
+     * Limit
+     */
+    limit: number;
+    /**
+     * Offset
+     */
+    offset: number;
+    /**
+     * Total
+     */
+    total: number;
+};
+
+/**
+ * TimelineResponse
+ *
+ * One page of the campaign timeline, newest first.
+ */
+export type AppMailTimelineSchemasTimelineResponse = {
+    /**
+     * Has More
+     */
+    has_more: boolean;
+    /**
+     * Items
+     */
+    items: Array<TimelineEntry>;
+    /**
+     * Limit
+     */
+    limit: number;
+    /**
+     * Offset
+     */
+    offset: number;
+    /**
+     * Total
+     */
+    total: number;
+};
+
 export type GetReplySettingsAdminReplySettingsGetData = {
     body?: never;
     path?: never;
@@ -8138,7 +8363,17 @@ export type GetActivityCampaignsCampaignIdActivityGetData = {
          */
         campaign_id: string;
     };
-    query?: never;
+    query?: {
+        group?: TimelineGroup;
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+    };
     url: '/campaigns/{campaign_id}/activity';
 };
 
@@ -8154,11 +8389,7 @@ export type GetActivityCampaignsCampaignIdActivityGetErrors = {
     /**
      * No such campaign, or another rep's.
      */
-    404: ControlProblemResponse;
-    /**
-     * Wrong state, or nothing to plan.
-     */
-    409: ControlProblemResponse;
+    404: unknown;
     /**
      * Validation error
      */
@@ -8171,7 +8402,7 @@ export type GetActivityCampaignsCampaignIdActivityGetResponses = {
     /**
      * Successful Response
      */
-    200: ActivityResponse;
+    200: AppMailTimelineSchemasTimelineResponse;
 };
 
 export type GetActivityCampaignsCampaignIdActivityGetResponse = GetActivityCampaignsCampaignIdActivityGetResponses[keyof GetActivityCampaignsCampaignIdActivityGetResponses];
@@ -8565,6 +8796,52 @@ export type ListCampaignLeadsCampaignsCampaignIdLeadsGetResponses = {
 };
 
 export type ListCampaignLeadsCampaignsCampaignIdLeadsGetResponse = ListCampaignLeadsCampaignsCampaignIdLeadsGetResponses[keyof ListCampaignLeadsCampaignsCampaignIdLeadsGetResponses];
+
+export type AddCampaignLeadsCampaignsCampaignIdLeadsPostData = {
+    body: CampaignLeadsAdd;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+    };
+    query?: never;
+    url: '/campaigns/{campaign_id}/leads';
+};
+
+export type AddCampaignLeadsCampaignsCampaignIdLeadsPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such campaign, or another rep's.
+     */
+    404: unknown;
+    /**
+     * The campaign is no longer a draft.
+     */
+    409: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type AddCampaignLeadsCampaignsCampaignIdLeadsPostError = AddCampaignLeadsCampaignsCampaignIdLeadsPostErrors[keyof AddCampaignLeadsCampaignsCampaignIdLeadsPostErrors];
+
+export type AddCampaignLeadsCampaignsCampaignIdLeadsPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: CampaignLeadsAddResponse;
+};
+
+export type AddCampaignLeadsCampaignsCampaignIdLeadsPostResponse = AddCampaignLeadsCampaignsCampaignIdLeadsPostResponses[keyof AddCampaignLeadsCampaignsCampaignIdLeadsPostResponses];
 
 export type AssignCampaignMailboxCampaignsCampaignIdMailboxPutData = {
     body: CampaignMailboxUpdate;
@@ -10140,6 +10417,72 @@ export type AiAssistSectionContentAiAssistSectionPostResponses = {
 };
 
 export type AiAssistSectionContentAiAssistSectionPostResponse = AiAssistSectionContentAiAssistSectionPostResponses[keyof AiAssistSectionContentAiAssistSectionPostResponses];
+
+export type GetCompanyProfileContentCompanyProfileGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/content/company-profile';
+};
+
+export type GetCompanyProfileContentCompanyProfileGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+};
+
+export type GetCompanyProfileContentCompanyProfileGetError = GetCompanyProfileContentCompanyProfileGetErrors[keyof GetCompanyProfileContentCompanyProfileGetErrors];
+
+export type GetCompanyProfileContentCompanyProfileGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: CompanyProfileResponse;
+};
+
+export type GetCompanyProfileContentCompanyProfileGetResponse = GetCompanyProfileContentCompanyProfileGetResponses[keyof GetCompanyProfileContentCompanyProfileGetResponses];
+
+export type UpdateCompanyProfileContentCompanyProfilePutData = {
+    body: CompanyProfileUpdate;
+    path?: never;
+    query?: never;
+    url: '/content/company-profile';
+};
+
+export type UpdateCompanyProfileContentCompanyProfilePutErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * The details changed since they were loaded.
+     */
+    409: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type UpdateCompanyProfileContentCompanyProfilePutError = UpdateCompanyProfileContentCompanyProfilePutErrors[keyof UpdateCompanyProfileContentCompanyProfilePutErrors];
+
+export type UpdateCompanyProfileContentCompanyProfilePutResponses = {
+    /**
+     * Successful Response
+     */
+    200: CompanyProfileResponse;
+};
+
+export type UpdateCompanyProfileContentCompanyProfilePutResponse = UpdateCompanyProfileContentCompanyProfilePutResponses[keyof UpdateCompanyProfileContentCompanyProfilePutResponses];
 
 export type ListIndustryProfilesContentProfilesIndustryGetData = {
     body?: never;
@@ -13747,7 +14090,7 @@ export type GetTimelinePeoplePersonIdTimelineGetResponses = {
     /**
      * Successful Response
      */
-    200: TimelineResponse;
+    200: AppLeadsRecordSchemasTimelineResponse;
 };
 
 export type GetTimelinePeoplePersonIdTimelineGetResponse = GetTimelinePeoplePersonIdTimelineGetResponses[keyof GetTimelinePeoplePersonIdTimelineGetResponses];
@@ -15453,6 +15796,56 @@ export type SetCheckIgnoredSequencesSequenceIdEmailsStepChecksCheckIgnorePutResp
 };
 
 export type SetCheckIgnoredSequencesSequenceIdEmailsStepChecksCheckIgnorePutResponse = SetCheckIgnoredSequencesSequenceIdEmailsStepChecksCheckIgnorePutResponses[keyof SetCheckIgnoredSequencesSequenceIdEmailsStepChecksCheckIgnorePutResponses];
+
+export type PreviewEmailSequencesSequenceIdEmailsStepPreviewGetData = {
+    body?: never;
+    path: {
+        /**
+         * Sequence Id
+         */
+        sequence_id: string;
+        /**
+         * Step
+         */
+        step: number;
+    };
+    query?: never;
+    url: '/sequences/{sequence_id}/emails/{step}/preview';
+};
+
+export type PreviewEmailSequencesSequenceIdEmailsStepPreviewGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * No such sequence or email, or another rep's.
+     */
+    404: OutboxProblemResponse;
+    /**
+     * The draft has no text yet.
+     */
+    409: OutboxProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type PreviewEmailSequencesSequenceIdEmailsStepPreviewGetError = PreviewEmailSequencesSequenceIdEmailsStepPreviewGetErrors[keyof PreviewEmailSequencesSequenceIdEmailsStepPreviewGetErrors];
+
+export type PreviewEmailSequencesSequenceIdEmailsStepPreviewGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: DraftPreviewResponse;
+};
+
+export type PreviewEmailSequencesSequenceIdEmailsStepPreviewGetResponse = PreviewEmailSequencesSequenceIdEmailsStepPreviewGetResponses[keyof PreviewEmailSequencesSequenceIdEmailsStepPreviewGetResponses];
 
 export type RegenerateSequenceSequencesSequenceIdRegeneratePostData = {
     /**

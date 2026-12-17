@@ -179,6 +179,13 @@ def test_every_default_footer_keeps_the_unsubscribe_line() -> None:
         assert FOOTER_REQUIRED_WORD in footer.content.lower()
 
 
+def test_default_footer_wording_is_the_click_unsubscribe_sentence() -> None:
+    """T-529: each default footer reads "To opt out, click Unsubscribe." (the word is linked)."""
+    for structure in DEFAULT_STRUCTURES:
+        footer = next(s for s in structure.sections if s.name == FOOTER_SECTION_NAME)
+        assert footer.content == "Alphaleo Technologies. To opt out, click Unsubscribe."
+
+
 def test_default_fixed_text_uses_only_known_placeholders() -> None:
     """Every {token} in a default fixed section is one the composer knows."""
     for structure in DEFAULT_STRUCTURES:
@@ -207,12 +214,13 @@ def test_industry_mapping_names_are_real_naics_sectors() -> None:
 
 
 def test_config_version_type_names_are_stable() -> None:
-    """The four snapshot kinds the services write exist as ConfigType values."""
+    """The five snapshot kinds the services write exist as ConfigType values (T-523 added one)."""
     assert {kind.value for kind in ConfigType} == {
         "voice",
         "size_profile",
         "industry_profile",
         "email_structure",
+        "company_profile",
     }
 
 

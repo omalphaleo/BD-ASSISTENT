@@ -43,6 +43,10 @@ W1_EXPECTED_ROUTES: dict[tuple[str, str], str] = {
     ("PATCH", "/content/structures/{step}"): "edit_content_config",
     ("POST", "/content/structures/{step}/restore-default"): "edit_content_config",
     ("GET", "/content/structures/{step}/versions"): "view_content_config",
+    # T-523: the company details of the email signature (public company data: every role reads,
+    # only the admin writes).
+    ("GET", "/content/company-profile"): "view_content_config",
+    ("PUT", "/content/company-profile"): "edit_content_config",
     # M4: AI help for the voice and profile cards (app/ai/field_assist_api.py) is listed first
     # in this dict ("/content/ai-assist-section"); admin only, like the edits it fills in.
 }

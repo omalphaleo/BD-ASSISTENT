@@ -23,14 +23,30 @@ from app.content.models import (
 # The only {tokens} a fixed section may contain. They mirror the lead's first name and the
 # RepSignature fields of app.ai.contracts; any other brace text would reach the prospect as a
 # leftover placeholder (validator 3), so structures.py rejects it when an admin saves.
+# {rep_title_line} is "<title> - <company>" (or just the company without a title) and the four
+# {company_*} tokens come from the company details (content/company_profile.py, T-523). There is
+# deliberately no logo token: the logo is used only by the HTML signature built at send time.
 FIRST_NAME_TOKEN = "{first_name}"
 ALLOWED_FIXED_TOKENS: frozenset[str] = frozenset(
-    {FIRST_NAME_TOKEN, "{rep_name}", "{rep_title}", "{company_line}", "{rep_phone}"}
+    {
+        FIRST_NAME_TOKEN,
+        "{rep_name}",
+        "{rep_title}",
+        "{rep_title_line}",
+        "{company_line}",
+        "{rep_phone}",
+        "{company_website}",
+        "{company_linkedin}",
+        "{company_location}",
+        "{company_tagline}",
+    }
 )
 TOKEN_PATTERN = re.compile(r"\{[^{}]*\}")
 
 # Stable section names; the composer, validators and review screens identify sections by name.
 FOOTER_SECTION_NAME = "footer"
+# The section the word limits stop at: only the text before it counts (T-523 follow-up).
+SIGNATURE_SECTION_NAME = "signature"
 # D-079: every email must carry the opt-out line, so a footer must keep this word (M4-A2
 # decision 9b). Compared case-insensitively.
 FOOTER_REQUIRED_WORD = "unsubscribe"
@@ -233,11 +249,20 @@ DEFAULT_INDUSTRY_PROFILES: tuple[IndustryProfileDefaults, ...] = (
 )
 
 _GREETING_TEXT = f"Hi {FIRST_NAME_TOKEN},"
-# The composer drops a signature line whose value is missing (for example no phone).
-_SIGNATURE_CONTENT = "{rep_name}\n{rep_title}\n{company_line}\n{rep_phone}"
+# The composer drops a signature line whose value is missing (for example no tagline), so the
+# quote marks around the tagline never stay behind alone. Existing rows keep their old text until
+# an admin edits them or uses "Restore default" (T-523).
+_SIGNATURE_CONTENT = (
+    "{rep_name}\n"
+    "{rep_title_line}\n"
+    "Website: {company_website}\n"
+    "LinkedIn: {company_linkedin}\n"
+    "{company_location}\n"
+    '"{company_tagline}"'
+)
 # Wording is the Q-COMP-04 opt-out line; the final text and postal address (Q-COMP-05,
 # Q-COMP-06) are still open and are gated before real sending (D-081).
-_FOOTER_CONTENT = "Alphaleo Technologies. Reply with 'unsubscribe' to opt out."
+_FOOTER_CONTENT = "Alphaleo Technologies. To opt out, click Unsubscribe."
 
 DEFAULT_STRUCTURES: tuple[StructureDefaults, ...] = (
     StructureDefaults(

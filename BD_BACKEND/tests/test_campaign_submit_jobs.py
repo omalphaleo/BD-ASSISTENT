@@ -27,6 +27,8 @@ from procrastinate.testing import InMemoryConnector
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.audit.models import AuditLog
+from app.audit.services import AuditAction
 from app.campaigns import tasks
 from app.campaigns.api import get_sequence_queue
 from app.campaigns.models import (
@@ -111,6 +113,25 @@ def test_submit_creates_one_sequence_per_eligible_lead_and_queues_them(
     assert len(sequences) == 3
     assert {sequence.status for sequence in sequences} == {SequenceStatus.GENERATING}
     assert sorted(queue.queued) == sorted(sequence.id for sequence in sequences)
+
+
+def test_submit_records_one_drafting_started_event_for_the_campaign(
+    db_session: Session, app: FastAPI
+) -> None:
+    """Submit writes one campaign.submitted audit row (T-537) with the campaign id as object."""
+    rep = make_user(db_session)
+    campaign_id = _draft_campaign(db_session, rep, eligible=2)
+
+    response = _client(db_session, app, rep).post(f"{CAMPAIGNS_URL}/{campaign_id}/submit")
+
+    assert response.status_code == 200
+    rows = db_session.scalars(
+        select(AuditLog).where(AuditLog.action == AuditAction.CAMPAIGN_SUBMITTED.value)
+    ).all()
+    assert [(row.object_type, row.object_id, row.actor_user_id) for row in rows] == [
+        ("campaign", str(campaign_id), rep.id)
+    ]
+    assert rows[0].summary == {"eligible_count": 2, "sequences": 2}
 
 
 def test_second_submit_adds_no_sequences_and_queues_nothing(

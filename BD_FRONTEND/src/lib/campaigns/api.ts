@@ -10,7 +10,9 @@
 import "@/lib/api-client";
 
 export {
+  addCampaignLeadsCampaignsCampaignIdLeadsPost,
   approveAllLeadsCampaignsCampaignIdApproveAllPost,
+  searchLeadsSearchLeadsPost,
   assignCampaignMailboxCampaignsCampaignIdMailboxPut,
   approveSettingsOverrideCampaignsCampaignIdSettingsOverrideApprovePost,
   createCampaignCampaignsPost,
@@ -34,6 +36,9 @@ export {
   uploadCampaignAttachmentCampaignsCampaignIdAttachmentsPost,
 } from "@/lib/api/sdk.gen";
 export type {
+  CampaignLeadsAddResponse,
+  SearchRow,
+  SkippedLead,
   AttachmentListResponse,
   AttachmentResponse,
   CampaignCreate,

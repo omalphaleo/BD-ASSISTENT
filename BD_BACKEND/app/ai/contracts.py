@@ -88,12 +88,20 @@ class LeadFacts:
 
 @dataclass(frozen=True, slots=True)
 class RepSignature:
-    """The sending rep's details that fixed sections (signature) need; not sent to the AI."""
+    """The sending rep's details that fixed sections (signature) need; not sent to the AI.
+
+    The four company_* fields come from the company details setting (T-523); None or empty
+    means the signature line that uses them is dropped.
+    """
 
     name: str
     title: str | None
     company_line: str
     phone: str | None
+    company_website: str | None = None
+    company_linkedin: str | None = None
+    company_location: str | None = None
+    company_tagline: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

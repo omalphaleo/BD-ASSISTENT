@@ -164,7 +164,7 @@ export const getCampaignCampaignsCampaignIdGet = <ThrowOnError extends boolean =
 /**
  * Get Activity
  *
- * Start, pause, edit, approval and resume events of the campaign, newest first.
+ * The merged history of the campaign, newest first, optionally one tab's group.
  */
 export const getActivityCampaignsCampaignIdActivityGet = <ThrowOnError extends boolean = false>(options: Options<GetActivityCampaignsCampaignIdActivityGetData, ThrowOnError>): RequestResult<GetActivityCampaignsCampaignIdActivityGetResponses, GetActivityCampaignsCampaignIdActivityGetErrors, ThrowOnError> => (options.client ?? client).get<GetActivityCampaignsCampaignIdActivityGetResponses, GetActivityCampaignsCampaignIdActivityGetErrors, ThrowOnError>({ url: '/campaigns/{campaign_id}/activity', ...options });
 
@@ -241,6 +241,20 @@ export const getEstimateCampaignsCampaignIdEstimateGet = <ThrowOnError extends b
  * One page of the campaign's leads with their eligibility and drafting progress.
  */
 export const listCampaignLeadsCampaignsCampaignIdLeadsGet = <ThrowOnError extends boolean = false>(options: Options<ListCampaignLeadsCampaignsCampaignIdLeadsGetData, ThrowOnError>): RequestResult<ListCampaignLeadsCampaignsCampaignIdLeadsGetResponses, ListCampaignLeadsCampaignsCampaignIdLeadsGetErrors, ThrowOnError> => (options.client ?? client).get<ListCampaignLeadsCampaignsCampaignIdLeadsGetResponses, ListCampaignLeadsCampaignsCampaignIdLeadsGetErrors, ThrowOnError>({ url: '/campaigns/{campaign_id}/leads', ...options });
+
+/**
+ * Add Campaign Leads
+ *
+ * Add leads to the caller's draft campaign; ineligible ones are skipped with a reason.
+ */
+export const addCampaignLeadsCampaignsCampaignIdLeadsPost = <ThrowOnError extends boolean = false>(options: Options<AddCampaignLeadsCampaignsCampaignIdLeadsPostData, ThrowOnError>): RequestResult<AddCampaignLeadsCampaignsCampaignIdLeadsPostResponses, AddCampaignLeadsCampaignsCampaignIdLeadsPostErrors, ThrowOnError> => (options.client ?? client).post<AddCampaignLeadsCampaignsCampaignIdLeadsPostResponses, AddCampaignLeadsCampaignsCampaignIdLeadsPostErrors, ThrowOnError>({
+    url: '/campaigns/{campaign_id}/leads',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
 
 /**
  * Assign Campaign Mailbox
@@ -606,6 +620,27 @@ export const getSendingModeComplianceSendingModeGet = <ThrowOnError extends bool
  */
 export const aiAssistSectionContentAiAssistSectionPost = <ThrowOnError extends boolean = false>(options: Options<AiAssistSectionContentAiAssistSectionPostData, ThrowOnError>): RequestResult<AiAssistSectionContentAiAssistSectionPostResponses, AiAssistSectionContentAiAssistSectionPostErrors, ThrowOnError> => (options.client ?? client).post<AiAssistSectionContentAiAssistSectionPostResponses, AiAssistSectionContentAiAssistSectionPostErrors, ThrowOnError>({
     url: '/content/ai-assist-section',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get Company Profile
+ *
+ * The company details used in the email signature (public company data; every role reads).
+ */
+export const getCompanyProfileContentCompanyProfileGet = <ThrowOnError extends boolean = false>(options?: Options<GetCompanyProfileContentCompanyProfileGetData, ThrowOnError>): RequestResult<GetCompanyProfileContentCompanyProfileGetResponses, GetCompanyProfileContentCompanyProfileGetErrors, ThrowOnError> => (options?.client ?? client).get<GetCompanyProfileContentCompanyProfileGetResponses, GetCompanyProfileContentCompanyProfileGetErrors, ThrowOnError>({ url: '/content/company-profile', ...options });
+
+/**
+ * Update Company Profile
+ *
+ * Save the company details (admin only); a stale version answers 409.
+ */
+export const updateCompanyProfileContentCompanyProfilePut = <ThrowOnError extends boolean = false>(options: Options<UpdateCompanyProfileContentCompanyProfilePutData, ThrowOnError>): RequestResult<UpdateCompanyProfileContentCompanyProfilePutResponses, UpdateCompanyProfileContentCompanyProfilePutErrors, ThrowOnError> => (options.client ?? client).put<UpdateCompanyProfileContentCompanyProfilePutResponses, UpdateCompanyProfileContentCompanyProfilePutErrors, ThrowOnError>({
+    url: '/content/company-profile',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -1849,6 +1884,13 @@ export const setCheckIgnoredSequencesSequenceIdEmailsStepChecksCheckIgnorePut = 
         ...options.headers
     }
 });
+
+/**
+ * Preview Email
+ *
+ * The saved draft as the recipient will see it (show the HTML only in a sandboxed iframe).
+ */
+export const previewEmailSequencesSequenceIdEmailsStepPreviewGet = <ThrowOnError extends boolean = false>(options: Options<PreviewEmailSequencesSequenceIdEmailsStepPreviewGetData, ThrowOnError>): RequestResult<PreviewEmailSequencesSequenceIdEmailsStepPreviewGetResponses, PreviewEmailSequencesSequenceIdEmailsStepPreviewGetErrors, ThrowOnError> => (options.client ?? client).get<PreviewEmailSequencesSequenceIdEmailsStepPreviewGetResponses, PreviewEmailSequencesSequenceIdEmailsStepPreviewGetErrors, ThrowOnError>({ url: '/sequences/{sequence_id}/emails/{step}/preview', ...options });
 
 /**
  * Regenerate Sequence

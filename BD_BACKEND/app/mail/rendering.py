@@ -6,6 +6,13 @@ email with threading identifiers and the Unsubscribe button (D-079). The send pa
 (senders.deliver_message) and the Outbox preview both depend on it. Pure functions: no database,
 no clock, no network, so every rule is unit-tested alone.
 
+T-529: the first whole word "unsubscribe" of the footer paragraph is also a link to the same
+mailto, so the footer reads "... click Unsubscribe" with a ready reply; the button stays.
+
+T-523: when the caller passes the company signature data, the signature paragraph of the stored
+body (the one before the footer, starting with the rep's name) is replaced by the logo, links
+and tagline block from mail/signature.py, in HTML and plain text; the stored draft is not changed.
+
 Rules (M5-A6 plan, decisions 2 to 5):
 - The footer is NOT added here: it is part of the stored body. Only the Unsubscribe mailto button
   and its plain-text twin are appended (D-079). No List-Unsubscribe header (Graph cannot set it).
@@ -15,11 +22,13 @@ Rules (M5-A6 plan, decisions 2 to 5):
 """
 
 import html
+import re
 import uuid
 from collections.abc import Sequence
 from typing import Final
 
 from app.mail.contracts import EmailAttachment, RenderedEmail
+from app.mail.signature import SignatureData, build_signature
 
 UNSUBSCRIBE_SUBJECT: Final = "Unsubscribe"
 _UNRESERVED: Final = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
@@ -34,7 +43,14 @@ _BUTTON_STYLE: Final = (
     "display:inline-block;padding:6px 12px;border:1px solid #6b7280;border-radius:4px;"
     "color:#374151;text-decoration:none;font-size:13px"
 )
+# The opt-out word inside the footer sentence becomes a link (T-529): same colour as the button,
+# but plain underlined inline text.
+_FOOTER_LINK_STYLE: Final = "color:#374151;text-decoration:underline"
 _BODY_STYLE: Final = "font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5"
+# The stored body ends "signature, footer" (T-523): the footer is found by its opt-out word.
+_FOOTER_WORD: Final = "unsubscribe"
+_FOOTER_WORD_PATTERN: Final = re.compile(rf"(?<!\w){_FOOTER_WORD}(?!\w)", re.IGNORECASE)
+_MIN_PARAGRAPHS_WITH_SIGNATURE: Final = 2
 
 
 def _percent_encode(text: str, keep: str = "") -> str:
@@ -78,22 +94,99 @@ def unsubscribe_mailto(mailbox_address: str, recipient_address: str) -> str:
     return f"mailto:{_percent_encode(mailbox_address, keep='@')}?subject={subject}&body={body}"
 
 
-def render_html(body_text: str, mailto: str) -> str:
+def _paragraph_html(paragraph: str) -> str:
+    """One paragraph of the stored body as escaped HTML (single line breaks become <br>)."""
+    return f"<p>{html.escape(paragraph.strip()).replace(chr(10), '<br>')}</p>"
+
+
+def _footer_html(paragraph: str, href: str) -> str:
+    """The footer paragraph as escaped HTML with its first "unsubscribe" turned into a mailto link.
+
+    The paragraph is escaped first and the link added afterwards, so only the word we match can
+    become markup; `href` must already be attribute-escaped. Only the first whole-word,
+    case-insensitive occurrence is linked, whatever the footer wording (the old "Reply with
+    'unsubscribe' to opt out" and the new "To opt out, click Unsubscribe" both work). With no such
+    word the paragraph is returned as a normal paragraph, unchanged.
+    """
+    escaped = html.escape(paragraph.strip()).replace(chr(10), "<br>")
+    linked = _FOOTER_WORD_PATTERN.sub(
+        lambda match: f'<a href="{href}" style="{_FOOTER_LINK_STYLE}">{match.group(0)}</a>',
+        escaped,
+        count=1,
+    )
+    return f"<p>{linked}</p>"
+
+
+def _paragraphs(body_text: str) -> list[str]:
+    """The stored body's paragraphs (blocks separated by a blank line), blanks dropped."""
+    return [p for p in body_text.strip().split(_PARAGRAPH_SEPARATOR) if p.strip()]
+
+
+def _split_around_signature(
+    paragraphs: list[str], signature: SignatureData | None
+) -> tuple[list[str], str] | None:
+    """Split the body into (paragraphs before the signature, the footer) when it has the shape
+    "..., signature, footer"; None when it does not (the body is then rendered as stored).
+
+    The shape is: the last paragraph is the footer (it holds "unsubscribe", D-079) and the one
+    before it is the signature, whose first line is the rep's name. The name check keeps an
+    email without a signature section (or an unusual layout) from losing a real paragraph.
+    """
+    if signature is None or len(paragraphs) < _MIN_PARAGRAPHS_WITH_SIGNATURE:
+        return None
+    footer, candidate = paragraphs[-1], paragraphs[-2]
+    if _FOOTER_WORD not in footer.lower():
+        return None
+    if candidate.strip().splitlines()[0].strip() != " ".join(signature.rep_name.split()):
+        return None
+    return paragraphs[:-2], footer
+
+
+def render_html(body_text: str, mailto: str, signature: SignatureData | None = None) -> str:
     """HTML version of the plain body plus the Unsubscribe button.
 
     Every character of the body is escaped (lead and AI text is never trusted as markup); the
-    only link is the mailto, with its attribute escaped. No images, scripts or tracking.
+    only links are the mailto (the button, and the first "unsubscribe" word of the footer
+    sentence, T-529), with the attribute escaped. No scripts or tracking.
+
+    When `signature` is given and the body ends "signature, footer", the signature paragraph is
+    replaced by the company signature block (logo, bold name and title, links, tagline; T-523),
+    built by signature.build_signature with every value escaped. Otherwise the body is rendered
+    exactly as stored.
     """
-    paragraphs = [p for p in body_text.strip().split(_PARAGRAPH_SEPARATOR) if p.strip()]
-    rendered = [f"<p>{html.escape(p.strip()).replace(chr(10), '<br>')}</p>" for p in paragraphs]
+    paragraphs = _paragraphs(body_text)
     href = html.escape(mailto, quote=True)
+    split = _split_around_signature(paragraphs, signature)
+    if split is None or signature is None:
+        rendered = [_paragraph_html(p) for p in paragraphs]
+        # The footer is the last paragraph when it holds the opt-out word (D-079); it gets the link.
+        if paragraphs and _FOOTER_WORD in paragraphs[-1].lower():
+            rendered[-1] = _footer_html(paragraphs[-1], href)
+    else:
+        before, footer = split
+        rendered = [
+            *(_paragraph_html(p) for p in before),
+            build_signature(signature).html,
+            _footer_html(footer, href),
+        ]
     button = f'<p><a href="{href}" style="{_BUTTON_STYLE}">Unsubscribe</a></p>'
     return f'<div style="{_BODY_STYLE}">{"".join(rendered)}{button}</div>'
 
 
-def render_text(body_text: str, mailto: str) -> str:
-    """Plain-text version: the stored body plus the same unsubscribe mailto as a line."""
-    return f"{body_text.strip()}{_PARAGRAPH_SEPARATOR}Unsubscribe: {mailto}"
+def render_text(body_text: str, mailto: str, signature: SignatureData | None = None) -> str:
+    """Plain-text version: the stored body plus the same unsubscribe mailto as a line.
+
+    With a `signature` and a body that ends "signature, footer", the signature paragraph is
+    replaced by the plain-text twin of the HTML signature (same lines, full addresses, no logo).
+    """
+    split = _split_around_signature(_paragraphs(body_text), signature)
+    if split is None or signature is None:
+        return f"{body_text.strip()}{_PARAGRAPH_SEPARATOR}Unsubscribe: {mailto}"
+    before, footer = split
+    body = _PARAGRAPH_SEPARATOR.join(
+        [*(p.strip() for p in before), build_signature(signature).text, footer.strip()]
+    )
+    return f"{body}{_PARAGRAPH_SEPARATOR}Unsubscribe: {mailto}"
 
 
 def build_email(  # noqa: PLR0913 - one flat call keeps the rendering free of database types
@@ -108,6 +201,7 @@ def build_email(  # noqa: PLR0913 - one flat call keeps the rendering free of da
     conversation_id: str,
     earlier_message_ids: Sequence[str] = (),
     attachments: Sequence[EmailAttachment] = (),
+    signature: SignatureData | None = None,
 ) -> RenderedEmail:
     """Assemble the finished email for the Sender contract.
 
@@ -122,6 +216,7 @@ def build_email(  # noqa: PLR0913 - one flat call keeps the rendering free of da
         conversation_id: Groups the three steps of one sequence.
         earlier_message_ids: Message-IDs already in the thread, oldest first; empty for step 1.
         attachments: Files to send with the email (step 1 only, T-218).
+        signature: Plain values of the company signature (T-523); None keeps the body as stored.
     """
     mailto = unsubscribe_mailto(mailbox_address, to_address)
     earlier = tuple(earlier_message_ids)
@@ -129,8 +224,8 @@ def build_email(  # noqa: PLR0913 - one flat call keeps the rendering free of da
         mailbox_id=mailbox_id,
         to_address=to_address,
         subject=subject,
-        html_body=render_html(body_text, mailto),
-        text_body=render_text(body_text, mailto),
+        html_body=render_html(body_text, mailto, signature),
+        text_body=render_text(body_text, mailto, signature),
         message_id=message_id,
         in_reply_to=earlier[-1] if earlier else None,
         references=earlier,

@@ -1,7 +1,9 @@
 /**
  * Component tests for the campaign list screen (task M4-B2).
  *
- * Needed so the table, the empty state and the failure message cannot regress unnoticed. The
+ * Needed so the table, the empty state and the failure message cannot regress unnoticed, and (T-536)
+ * so the status tabs with counts, search, sort, the status badge icon, the Edit/View/Review action,
+ * the "..." menu, the paging and the identical layout for a rep and an admin stay as designed. The
  * generated API client is faked, so no request is sent, and every row below is synthetic.
  */
 import { act, render, screen, within } from "@testing-library/react";
@@ -13,7 +15,10 @@ import CampaignList from "@/components/campaigns/CampaignList";
 const mocks = vi.hoisted(() => ({ list: vi.fn(), role: { current: "rep" } }));
 
 vi.mock("@/lib/campaigns/api", () => ({ listCampaignsCampaignsGet: mocks.list }));
-vi.mock("@/lib/auth-context", () => ({ useCurrentUser: () => ({ role: mocks.role.current }) }));
+// The signed-in person: id u1 owns the sample campaign, so a draft of theirs gets "Edit", not "View".
+vi.mock("@/lib/auth-context", () => ({
+  useCurrentUser: () => ({ id: "u1", role: mocks.role.current }),
+}));
 
 const campaign = {
   id: "c1",
@@ -211,5 +216,163 @@ describe("CampaignList", () => {
     expect(screen.getByText("No campaigns match.")).toBeInTheDocument();
     await userEvent.click(screen.getAllByRole("button", { name: "Clear filters" })[0]);
     expect(screen.getByRole("link", { name: "Q1 push" })).toBeInTheDocument();
+  });
+
+  /** The campaign names in the table, in display order. */
+  function tableNames(): string[] {
+    return within(screen.getByRole("table"))
+      .getAllByRole("row")
+      .slice(1)
+      .map((tableRow) => within(tableRow).getAllByRole("cell")[0].textContent ?? "");
+  }
+
+  it("T-536: the status badge has an icon and there is no Clicked column (the list has no such data)", async () => {
+    mocks.list.mockResolvedValue({ data: { items: [campaign] } });
+    render(<CampaignList />);
+    await screen.findByRole("link", { name: "Q1 push" });
+
+    const badge = within(screen.getByRole("table")).getByText("In review");
+    expect(badge.querySelector("svg")).not.toBeNull();
+    const headers = screen.getAllByRole("columnheader").map((header) => header.textContent);
+    expect(headers).toEqual([
+      "Name",
+      "Status",
+      "Owner",
+      "Mailbox",
+      "Eligible / selected",
+      "Excluded",
+      "Target date (planned)",
+      "Created",
+      "Action",
+    ]);
+    expect(screen.queryByRole("columnheader", { name: "Clicked" })).not.toBeInTheDocument();
+  });
+
+  it("T-536: the New campaign button has a plus icon", async () => {
+    mocks.list.mockResolvedValue({ data: { items: [campaign] } });
+    render(<CampaignList />);
+
+    const button = await screen.findByRole("link", { name: "New campaign" });
+    expect(button.querySelector("svg")).not.toBeNull();
+  });
+
+  it("T-536: a draft you own has Edit, someone else's draft View, any later campaign Review", async () => {
+    mocks.role.current = "admin";
+    mocks.list.mockResolvedValue({
+      data: {
+        items: [
+          campaign,
+          { ...campaign, id: "c2", name: "Mine draft", status: "draft" },
+          { ...campaign, id: "c3", name: "Theirs draft", status: "draft", owner: { id: "u9", email: "other@example.com" } },
+        ],
+      },
+    });
+    render(<CampaignList />);
+    await screen.findByRole("link", { name: "Q1 push" });
+
+    expect(screen.getByRole("link", { name: "Review Q1 push" })).toHaveAttribute("href", "/review?campaign=c1");
+    expect(screen.getByRole("link", { name: "Edit Mine draft" })).toHaveAttribute("href", "/campaigns/c2");
+    expect(screen.getByRole("link", { name: "View Theirs draft" })).toHaveAttribute("href", "/campaigns/c3");
+  });
+
+  it("T-536: the ... menu holds only links to existing pages, depending on the status", async () => {
+    const user = userEvent.setup();
+    mocks.list.mockResolvedValue({
+      data: {
+        items: [
+          campaign,
+          { ...campaign, id: "c2", name: "Live one", status: "running" },
+          { ...campaign, id: "c3", name: "Fresh draft", status: "draft" },
+        ],
+      },
+    });
+    render(<CampaignList />);
+    await screen.findByRole("link", { name: "Q1 push" });
+    const items = () => screen.getAllByRole("menuitem").map((item) => [item.textContent, item.getAttribute("href")]);
+
+    await user.click(screen.getByRole("button", { name: "More actions for Q1 push" }));
+    expect(items()).toEqual([
+      ["Open campaign", "/campaigns/c1"],
+      ["Review emails", "/review?campaign=c1"],
+    ]);
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "More actions for Live one" }));
+    expect(items()).toEqual([
+      ["Open campaign", "/campaigns/c2"],
+      ["Review emails", "/review?campaign=c2"],
+      ["Open execution monitor", "/campaigns/c2/monitor"],
+    ]);
+    await user.click(screen.getByRole("button", { name: "More actions for Fresh draft" }));
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Open campaign"]);
+  });
+
+  it("T-536: Sort by defaults to Recent and also orders by name, oldest, most leads and target date", async () => {
+    const user = userEvent.setup();
+    mocks.list.mockResolvedValue({
+      data: {
+        items: [
+          { ...campaign, id: "c1", name: "Bravo", created_at: "2026-11-01T10:00:00Z", lead_count: 5, target_completion_date: null },
+          { ...campaign, id: "c2", name: "Alpha", created_at: "2026-11-20T10:00:00Z", lead_count: 50, target_completion_date: "2026-12-20" },
+          { ...campaign, id: "c3", name: "Charlie", created_at: "2026-11-10T10:00:00Z", lead_count: 20, target_completion_date: "2026-12-05" },
+        ],
+      },
+    });
+    render(<CampaignList />);
+    await screen.findByRole("link", { name: "Bravo" });
+    const sort = screen.getByRole("combobox", { name: "Sort by" });
+
+    expect(sort).toHaveValue("recent");
+    expect(tableNames()).toEqual(["Alpha", "Charlie", "Bravo"]);
+    await user.selectOptions(sort, "oldest");
+    expect(tableNames()).toEqual(["Bravo", "Charlie", "Alpha"]);
+    await user.selectOptions(sort, "name");
+    expect(tableNames()).toEqual(["Alpha", "Bravo", "Charlie"]);
+    await user.selectOptions(sort, "leads");
+    expect(tableNames()).toEqual(["Alpha", "Charlie", "Bravo"]);
+    await user.selectOptions(sort, "target");
+    expect(tableNames()).toEqual(["Charlie", "Alpha", "Bravo"]); // no target date goes last
+  });
+
+  it("T-536: pages 18 campaigns at a time with the numbered pager and 'Showing a-b of n campaigns'", async () => {
+    const user = userEvent.setup();
+    const items = Array.from({ length: 20 }, (_, index) => ({
+      ...campaign,
+      id: `k${index}`,
+      name: `Campaign ${String(index).padStart(2, "0")}`,
+      created_at: `2026-11-${String(index + 1).padStart(2, "0")}T10:00:00Z`,
+    }));
+    mocks.list.mockResolvedValue({ data: { items } });
+    render(<CampaignList />);
+    await screen.findByRole("link", { name: "Campaign 19" });
+
+    expect(tableNames()).toHaveLength(18);
+    expect(screen.getByText(/Showing 1–18 of 20 campaigns/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Page 2" }));
+
+    expect(tableNames()).toEqual(["Campaign 01", "Campaign 00"]);
+    expect(screen.getByText(/Showing 19–20 of 20 campaigns/)).toBeInTheDocument();
+  });
+
+  it("T-536: a rep and an admin see the same layout, each with the campaigns the server returned", async () => {
+    const own = { ...campaign, name: "Own" };
+    const rows: Record<string, string[]> = {};
+    for (const [role, items] of [
+      ["rep", [own]],
+      ["admin", [own, { ...campaign, id: "c2", name: "Rep two's", owner: { id: "u2", email: "rep2@example.com" } }]],
+    ] as const) {
+      mocks.role.current = role;
+      mocks.list.mockResolvedValue({ data: { items } });
+      const { unmount } = render(<CampaignList />);
+      await screen.findByRole("link", { name: "Own" });
+      rows[role] = screen.getAllByRole("columnheader").map((header) => header.textContent ?? "");
+      expect(screen.getByRole("group", { name: "Filter by campaign status" })).toBeInTheDocument();
+      expect(screen.getByRole("combobox", { name: "Sort by" })).toBeInTheDocument();
+      expect(screen.getByRole("textbox", { name: "Search campaigns" })).toBeInTheDocument();
+      expect(screen.getAllByRole("link", { name: /^Review / })).toHaveLength(items.length);
+      unmount();
+    }
+    expect(rows.admin).toEqual(rows.rep);
   });
 });

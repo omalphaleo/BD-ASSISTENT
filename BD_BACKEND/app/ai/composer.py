@@ -5,48 +5,22 @@ the app and never written by the AI or edited by a rep (D-084, D-112): the AI an
 only AI sections, and this module is the single place that turns them into the email W2 stores.
 compose_email() backs the engine's draft_sequence and render_email; any section name that is not
 an AI section of the step is refused, which is the server-side guard against a crafted request.
-Fixed text takes the five placeholders of app.content.defaults; a line whose value is missing
-(a rep without a phone) is dropped, matching what validator 1 expects.
+Fixed text takes the placeholders of app.content.defaults (the rep's name and title line, the
+company details of the signature); a line whose value is missing (no phone, no tagline) is
+dropped, matching what validator 1 expects; both use app.ai.fixed_text (T-525).
 """
 
 from collections.abc import Mapping
 
 from app.ai.contracts import DraftedEmail, LeadFacts, RepSignature
-from app.ai.validators import SUBJECT_SECTION_NAME, StructureSpec
-from app.content.defaults import FIRST_NAME_TOKEN
+from app.ai.fixed_text import fill_tokens, token_values
+from app.ai.validators import SUBJECT_SECTION_NAME, StructureSpec, words_before_signature
 from app.content.models import EmailStructureStep, SectionKind
 
 # The key of each email in the AI's answer and in the engine's output, in step order.
 STEP_KEYS: tuple[str, ...] = tuple(step.value for step in EmailStructureStep)
 # Blocks (sections) are separated by a blank line, as in the validators' own test renderer.
 BLOCK_SEPARATOR = "\n\n"
-
-
-def _token_values(lead: LeadFacts, rep: RepSignature) -> dict[str, str | None]:
-    """The text each fixed-section placeholder stands for."""
-    return {
-        FIRST_NAME_TOKEN: lead.first_name,
-        "{rep_name}": rep.name,
-        "{rep_title}": rep.title,
-        "{company_line}": rep.company_line,
-        "{rep_phone}": rep.phone,
-    }
-
-
-def _fill_tokens(content: str, values: Mapping[str, str | None]) -> str:
-    """Substitute placeholders line by line, dropping a line whose placeholder has no value."""
-    lines: list[str] = []
-    for line in content.splitlines():
-        rendered = line
-        missing = False
-        for token, value in values.items():
-            if token in rendered:
-                if not value:
-                    missing = True
-                rendered = rendered.replace(token, value or "")
-        if not missing:
-            lines.append(rendered)
-    return "\n".join(lines)
 
 
 def compose_email(
@@ -82,11 +56,11 @@ def compose_email(
         raise ValueError(f"Sections not editable for this email: {', '.join(not_allowed)}")
 
     cleaned = {name: text.strip() for name, text in ai_sections.items()}
-    values = _token_values(lead, rep)
+    values = token_values(lead, rep)
     blocks: list[str] = []
     for section in structure.sections:
         if section.kind == SectionKind.FIXED:
-            blocks.append(_fill_tokens(section.content, values))
+            blocks.append(fill_tokens(section.content, values))
         elif section.name != SUBJECT_SECTION_NAME and cleaned.get(section.name):
             blocks.append(cleaned[section.name])
     subject = " ".join(cleaned.get(SUBJECT_SECTION_NAME, "").split())
@@ -101,5 +75,11 @@ def compose_email(
 
 
 def fixed_word_count(structure: StructureSpec, lead: LeadFacts, rep: RepSignature) -> int:
-    """How many words the fixed sections add to the body (the email with no AI text)."""
-    return len(compose_email(structure, 0, {}, lead, rep).body.split())
+    """How many words the fixed sections add to the counted body (the email with no AI text).
+
+    Counted the way check 2 counts (validators.words_before_signature): the greeting and the
+    call to action, not the signature or the footer. The AI's word budget is the limit minus
+    this, so the budget and the check always agree.
+    """
+    body = compose_email(structure, 0, {}, lead, rep).body
+    return words_before_signature(body, structure)

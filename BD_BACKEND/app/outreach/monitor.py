@@ -16,8 +16,6 @@ from typing import Final
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.audit.models import AuditLog
-from app.audit.services import AuditAction
 from app.campaigns import review
 from app.campaigns.drafting import STEPS
 from app.campaigns.models import Campaign, CampaignStatus, EmailDraft
@@ -33,8 +31,6 @@ from app.outreach.campaign_changes import (
 )
 from app.outreach.models import OutreachMessage, OutreachMessageStatus
 from app.outreach.monitor_schemas import (
-    ActivityEntry,
-    ActivityResponse,
     InspectResponse,
     InspectStep,
     MessageDetail,
@@ -50,20 +46,6 @@ from app.outreach.throttle import SEND_GAP_MAX_SECONDS, SEND_GAP_MIN_SECONDS, SL
 Status = OutreachMessageStatus
 # Emails that still have to go out and are not paused (the "Queued" tab and counter).
 QUEUED_STATUSES: Final = (Status.PLANNED, Status.SCHEDULED, Status.SENDING, Status.DEFERRED)
-ACTIVITY_LIMIT: Final = 100
-# The audit actions the activity log shows, with a plain-words label built by `_detail`.
-ACTIVITY_ACTIONS: Final = (
-    AuditAction.CAMPAIGN_STARTED,
-    AuditAction.CAMPAIGN_PAUSED,
-    AuditAction.CAMPAIGN_RESUMED,
-    AuditAction.CAMPAIGN_MESSAGE_EDITED,
-    AuditAction.CAMPAIGN_LEAD_REMOVED,
-    AuditAction.CAMPAIGN_CHANGES_SUBMITTED,
-    AuditAction.CAMPAIGN_CHANGES_APPROVED,
-    AuditAction.CAMPAIGN_CHANGES_REJECTED,
-)
-
-
 class QueueFilter(enum.StrEnum):
     """The tabs of the job queue table."""
 
@@ -244,59 +226,6 @@ def get_message(
         subject=draft.subject,
         body=draft.body,
         editable=campaign.status in EDITABLE_CAMPAIGN_STATUSES and message.status is Status.HELD,
-    )
-
-
-def _detail(action: str, summary: dict[str, object] | None) -> str | None:
-    """A short plain-words description from the audit summary (counts and field names only)."""
-    data = summary or {}
-    if action == AuditAction.CAMPAIGN_STARTED:
-        return f"{data.get('created_messages', 0)} emails queued"
-    if action == AuditAction.CAMPAIGN_PAUSED:
-        return f"{data.get('held_messages', 0)} emails held"
-    if action == AuditAction.CAMPAIGN_RESUMED:
-        return f"{data.get('resumed_messages', 0)} emails resumed"
-    if action == AuditAction.CAMPAIGN_MESSAGE_EDITED:
-        fields = data.get("fields")
-        return "edited " + ", ".join(fields) if isinstance(fields, list) else "edited an email"
-    if action == AuditAction.CAMPAIGN_LEAD_REMOVED:
-        return f"removed a lead and {data.get('removed_messages', 0)} unsent emails"
-    if action == AuditAction.CAMPAIGN_CHANGES_SUBMITTED:
-        return f"{data.get('changes', 0)} changes sent for approval"
-    if action == AuditAction.CAMPAIGN_CHANGES_REJECTED:
-        return "changes sent back by an admin"
-    return None
-
-
-def get_activity(db: Session, viewer: User, campaign_id: uuid.UUID) -> ActivityResponse:
-    """The campaign's start, pause, edit, approval and resume events, newest first.
-
-    Raises:
-        PermissionDeniedError: the viewer's role may not view the outbox.
-        CampaignNotFoundError: no such campaign, or it is another rep's.
-    """
-    campaign = load_visible_campaign(db, viewer, campaign_id, Permission.VIEW_OUTBOX)
-    rows = db.execute(
-        select(AuditLog, User.email)
-        .outerjoin(User, User.id == AuditLog.actor_user_id)
-        .where(
-            AuditLog.object_type == "campaign",
-            AuditLog.object_id == str(campaign.id),
-            AuditLog.action.in_([action.value for action in ACTIVITY_ACTIONS]),
-        )
-        .order_by(AuditLog.occurred_at.desc(), AuditLog.id)
-        .limit(ACTIVITY_LIMIT)
-    ).all()
-    return ActivityResponse(
-        items=[
-            ActivityEntry(
-                at=event.occurred_at,
-                action=event.action,
-                actor_email=email,
-                detail=_detail(event.action, event.summary),
-            )
-            for event, email in rows
-        ]
     )
 
 

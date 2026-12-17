@@ -300,7 +300,9 @@ def test_validate_email_fails_an_email_whose_fixed_text_was_changed(db_session: 
     seed_defaults(db_session)
     person = make_eligible_person(db_session)
     clean = make_email(1)
-    tampered = dataclasses.replace(clean, body=clean.body.replace("unsubscribe", "stay"))
+    # The default footer says "To opt out, click Unsubscribe." (T-529), with a capital U.
+    tampered = dataclasses.replace(clean, body=clean.body.replace("Unsubscribe", "stay"))
+    assert tampered.body != clean.body
 
     outcomes = _engine().validate_email(
         db_session, make_validation_request(person.id, email=tampered)

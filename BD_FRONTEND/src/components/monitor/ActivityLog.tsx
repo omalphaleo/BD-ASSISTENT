@@ -3,16 +3,16 @@
  *
  * Needed so everyone can see when the campaign was started, paused and resumed, who edited an
  * unsent email and which admin approved the changes. The entries come from the server's audit
- * log, so this list can never disagree with what really happened; email text is never shown.
+ * log and the queue, so this list can never disagree with what really happened; the server
+ * writes each sentence (`title`), and email text is never shown.
  */
 import { formatWhen } from "@/lib/outbox/outbox";
-import type { ActivityResponse } from "@/lib/monitor/api";
-import { activityLabel } from "@/lib/monitor/monitor";
+import type { CampaignTimelineEntry, CampaignTimelineResponse } from "@/lib/monitor/api";
 
 export default function ActivityLog({
   activity,
-}: Readonly<{ activity: ActivityResponse | null }>) {
-  const items = activity?.items ?? [];
+}: Readonly<{ activity: CampaignTimelineResponse | null }>) {
+  const items: CampaignTimelineEntry[] = activity?.items ?? [];
   return (
     <details className="card monitor-activity">
       <summary>Audit &amp; activity log ({items.length})</summary>
@@ -20,15 +20,14 @@ export default function ActivityLog({
         <p className="campaign-empty-note">Nothing has happened yet.</p>
       ) : (
         <ol className="monitor-log">
-          {items.map((entry) => (
-            <li key={`${entry.at}-${entry.action}-${entry.actor_email ?? ""}`}>
+          {items.map((entry: CampaignTimelineEntry) => (
+            <li key={entry.id}>
               <time dateTime={entry.at}>{formatWhen(entry.at)}</time>
               <span className="monitor-log-action">
-                {activityLabel(entry.action)}
+                {entry.title}
               </span>
               <span className="monitor-muted">
-                {entry.actor_email ? `by ${entry.actor_email}` : ""}
-                {entry.detail ? ` · ${entry.detail}` : ""}
+                {entry.actor_name ? `by ${entry.actor_name}` : "System"}
               </span>
             </li>
           ))}

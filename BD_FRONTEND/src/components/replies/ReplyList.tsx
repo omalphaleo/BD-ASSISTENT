@@ -16,7 +16,6 @@ import Button from "@/components/ui/Button";
 import Checkbox from "@/components/ui/Checkbox";
 import EmptyState from "@/components/ui/EmptyState";
 import PageHeader from "@/components/ui/PageHeader";
-import Select from "@/components/ui/Select";
 import Skeleton from "@/components/ui/Skeleton";
 import { BANDED_TABLE_CLASS } from "@/components/ui/bandedTable";
 import {
@@ -54,11 +53,10 @@ export default function ReplyList({ filters }: Readonly<{ filters: ReplyFilters 
         description="Prospect replies to your emails. Answer in Outlook, then mark the reply handled here."
       />
 
-      <form className="card outbox-filter-card" onSubmit={(event) => event.preventDefault()}>
-        <div className="outbox-filter-row">
-          <Select
-            label="Campaign"
-            wrapperClassName="outbox-filter-field"
+      <form className="toolbar outbox-toolbar" aria-label="Filter replies" onSubmit={(event) => event.preventDefault()}>
+        <label className="field filter-campaign">
+          <span>Campaign</span>
+          <select
             value={filters.campaign ?? ""}
             onChange={(event) => change({ campaign: event.target.value || undefined })}
           >
@@ -68,10 +66,11 @@ export default function ReplyList({ filters }: Readonly<{ filters: ReplyFilters 
                 {campaign.name}
               </option>
             ))}
-          </Select>
-          <Select
-            label="Category"
-            wrapperClassName="outbox-filter-field"
+          </select>
+        </label>
+        <label className="field filter-select">
+          <span>Category</span>
+          <select
             value={filters.category ?? ""}
             onChange={(event) =>
               change({ category: (event.target.value || undefined) as ReplyCategory | undefined })
@@ -83,10 +82,11 @@ export default function ReplyList({ filters }: Readonly<{ filters: ReplyFilters 
                 {categoryLabel(category)}
               </option>
             ))}
-          </Select>
-          <Select
-            label="Status"
-            wrapperClassName="outbox-filter-field"
+          </select>
+        </label>
+        <label className="field filter-select">
+          <span>Status</span>
+          <select
             value={filters.status ?? ""}
             onChange={(event) =>
               change({ status: (event.target.value || undefined) as HandledFilter | undefined })
@@ -95,16 +95,16 @@ export default function ReplyList({ filters }: Readonly<{ filters: ReplyFilters 
             <option value="">All</option>
             <option value="open">Not handled</option>
             <option value="handled">Handled</option>
-          </Select>
-          <Checkbox
-            checked={filters.needsLabel}
-            onChange={(event) => change({ needsLabel: event.target.checked })}
-          >
-            Needs a label
-          </Checkbox>
-          <Button className="outbox-refresh-btn" onClick={reload}>
-            Refresh
-          </Button>
+          </select>
+        </label>
+        <Checkbox
+          checked={filters.needsLabel}
+          onChange={(event) => change({ needsLabel: event.target.checked })}
+        >
+          Needs a label
+        </Checkbox>
+        <div className="outbox-toolbar-actions">
+          <Button onClick={reload}>Refresh</Button>
         </div>
       </form>
 

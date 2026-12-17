@@ -10,6 +10,8 @@
  */
 import { useCallback, useEffect, useState } from "react";
 
+import { listCampaignsCampaignsGet } from "@/lib/campaigns/api";
+import type { CampaignInfo } from "@/lib/review/campaign-rows";
 import {
   getSequenceSequencesSequenceIdGet,
   listSequencesSequencesGet,
@@ -125,4 +127,38 @@ export function useSequence(sequenceId: string): SequenceView {
 
   const reload = useCallback(() => setReloadCount((count) => count + 1), []);
   return { detail, error, loading, setDetail, reload };
+}
+
+/**
+ * The status and creation date of each campaign the person may see (T-535), for the Review rows.
+ *
+ * Read from the campaign list endpoint, which applies the same visibility as the review queue.
+ * A failed read is not an error for the page: the rows then show no status badge and no date.
+ */
+export function useCampaignInfo(): ReadonlyMap<string, CampaignInfo> {
+  const [info, setInfo] = useState<ReadonlyMap<string, CampaignInfo>>(new Map());
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      try {
+        const result = await listCampaignsCampaignsGet();
+        if (cancelled || !result.data) return;
+        setInfo(
+          new Map(
+            result.data.items.map((campaign) => [
+              campaign.id,
+              { id: campaign.id, status: campaign.status, createdAt: campaign.created_at },
+            ]),
+          ),
+        );
+      } catch {
+        // Presentation extras only; the queue itself reports its own errors.
+      }
+    }
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  return info;
 }

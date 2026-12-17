@@ -7,10 +7,13 @@
  * existing leads endpoint of the campaign and shows only what that endpoint returns (name, job
  * title, company and the lead's status in this campaign; the endpoint deliberately has no email,
  * industry or location). Search and sort work on the page already loaded; paging asks the server.
- * There is no "Add contact" button: no endpoint adds leads to an existing campaign.
+ * T-467: while the campaign is a draft and the viewer may edit it (`canAdd`, decided by the page),
+ * an "Add contact" button opens the Add contacts dialog; the server still decides each add.
  */
 import { useEffect, useMemo, useState } from "react";
 
+import AddContactsDialog from "@/components/campaigns/detail/AddContactsDialog";
+import Button from "@/components/ui/Button";
 import DataTable, { type Column, type SortState } from "@/components/ui/DataTable";
 import EmptyState from "@/components/ui/EmptyState";
 import SearchField from "@/components/ui/SearchField";
@@ -50,11 +53,23 @@ const COLUMNS: readonly Column<CampaignLeadResponse>[] = [
 ];
 
 /** Renders the campaign's leads table. */
-export default function CampaignContactsTab({ campaignId }: Readonly<{ campaignId: string }>) {
+export default function CampaignContactsTab({
+  campaignId,
+  canAdd = false,
+  onAdded,
+}: Readonly<{
+  campaignId: string;
+  /** True for a draft campaign the viewer may edit; shows the Add contact button. */
+  canAdd?: boolean;
+  /** Runs after contacts were added, so the page can refresh its counts. */
+  onAdded?: () => void;
+}>) {
   const [page, setPage] = useState(1);
   const [data, setData] = useState<CampaignLeadListResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [reloadCount, setReloadCount] = useState(0);
   const [sort, setSort] = useState<SortState>({ key: "name", direction: "asc" });
 
   useEffect(() => {
@@ -80,7 +95,7 @@ export default function CampaignContactsTab({ campaignId }: Readonly<{ campaignI
     return () => {
       cancelled = true;
     };
-  }, [campaignId, page]);
+  }, [campaignId, page, reloadCount]);
 
   const rows = useMemo(() => {
     const found = filterLeadsBySearch(data?.items ?? [], search);
@@ -103,14 +118,24 @@ export default function CampaignContactsTab({ campaignId }: Readonly<{ campaignI
   return (
     <section className="camp-detail-tab" aria-label="Campaign contacts">
       <div className="camp-detail-toolbar">
-        <div className="camp-search">
-          <SearchField
-            label="Search contacts"
-            hideLabel
-            placeholder="Search name, title or company"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
+        <p className="camp-contact-count">
+          {data.total} {data.total === 1 ? "contact" : "contacts"}
+        </p>
+        <div className="camp-contact-tools">
+          <div className="camp-contact-search">
+            <SearchField
+              label="Search contacts"
+              hideLabel
+              placeholder="Search name, title or company"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </div>
+          {canAdd && (
+            <Button variant="primary" aria-haspopup="dialog" onClick={() => setAdding(true)}>
+              Add contact
+            </Button>
+          )}
         </div>
       </div>
       <div className="card ui-table-card camp-card">
@@ -128,6 +153,7 @@ export default function CampaignContactsTab({ campaignId }: Readonly<{ campaignI
             }))
           }
           noun={["contact", "contacts"]}
+          hideCount
           pagination={{ page, pageSize: PAGE_SIZE, total: data.total, onPageChange: setPage, variant: "numbered" }}
           empty={
             <EmptyState
@@ -137,6 +163,17 @@ export default function CampaignContactsTab({ campaignId }: Readonly<{ campaignI
           }
         />
       </div>
+      {adding && (
+        <AddContactsDialog
+          campaignId={campaignId}
+          onClose={() => setAdding(false)}
+          onAdded={() => {
+            setPage(1);
+            setReloadCount((count) => count + 1);
+            onAdded?.();
+          }}
+        />
+      )}
     </section>
   );
 }

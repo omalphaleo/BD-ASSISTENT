@@ -6,6 +6,7 @@ mailto must be correctly encoded (D-079), follow-up subjects must read "Re: ..."
 the Message-ID must be repeatable (decision 3). No database; data is synthetic.
 """
 
+import html
 import uuid
 
 from app.mail.rendering import (
@@ -133,3 +134,70 @@ def test_follow_up_replies_to_the_last_email_and_references_all() -> None:
     )
     assert email.in_reply_to == "<two@alphaleo.example>"
     assert email.references == ("<one@alphaleo.example>", "<two@alphaleo.example>")
+
+
+NEW_FOOTER = "Alphaleo Technologies. To opt out, click Unsubscribe."
+
+
+def _link(mailto: str) -> str:
+    """The opening tag of the footer link as render_html writes it (T-529)."""
+    href = html.escape(mailto, quote=True)
+    return f'<a href="{href}" style="color:#374151;text-decoration:underline">'
+
+
+def test_the_footer_word_is_a_link_with_the_unsubscribe_mailto() -> None:
+    """T-529: the new footer sentence ends in a linked Unsubscribe that opens the ready mailto."""
+    email = _email(body_text=f"Hi Ada,\n\nA short opening.\n\n{NEW_FOOTER}")
+    mailto = unsubscribe_mailto(MAILBOX, "ada@acme.example")
+
+    assert f"<p>Alphaleo Technologies. To opt out, click {_link(mailto)}Unsubscribe</a>.</p>" in (
+        email.html_body
+    )
+
+
+def test_the_old_quoted_footer_still_gets_a_link() -> None:
+    """Drafts written with the old footer keep working: the quoted word becomes the link."""
+    email = _email()
+    mailto = unsubscribe_mailto(MAILBOX, "ada@acme.example")
+
+    assert f"Reply with &#x27;{_link(mailto)}unsubscribe</a>&#x27; to opt out." in email.html_body
+
+
+def test_only_the_first_occurrence_in_the_footer_is_linked() -> None:
+    """A second "unsubscribe" in the footer stays plain text."""
+    footer = "To unsubscribe, click here. Unsubscribe is easy."
+    email = _email(body_text=f"Hi Ada,\n\nOpening.\n\n{footer}")
+
+    footer_html = email.html_body.split("<p>To ")[1].split("</p>")[0]
+
+    assert footer_html.count("<a ") == 1
+    assert footer_html.endswith("Unsubscribe is easy.")
+    assert ">unsubscribe</a>, click here." in footer_html
+
+
+def test_the_footer_stays_escaped_around_the_link() -> None:
+    """Markup in the footer is escaped; only the matched word becomes a link."""
+    footer = "Acme <b>& Co</b>. To opt out, click Unsubscribe."
+    email = _email(body_text=f"Hi Ada,\n\nOpening.\n\n{footer}")
+
+    assert "Acme &lt;b&gt;&amp; Co&lt;/b&gt;. To opt out, click <a " in email.html_body
+    assert "<b>" not in email.html_body
+
+
+def test_a_last_paragraph_without_the_word_is_not_linked() -> None:
+    """Without the opt-out word the paragraph is rendered unchanged; only the button links."""
+    email = _email(body_text="Hi Ada,\n\nA short opening.\n\nThanks, Rep")
+
+    assert "<p>Thanks, Rep</p>" in email.html_body
+    assert email.html_body.count("<a ") == 1  # the button
+
+
+def test_the_button_and_the_plain_text_are_unchanged_by_the_footer_link() -> None:
+    """The button stays, and the plain text is the stored body plus the Unsubscribe: line."""
+    email = _email(body_text=f"Hi Ada,\n\nA short opening.\n\n{NEW_FOOTER}")
+    mailto = unsubscribe_mailto(MAILBOX, "ada@acme.example")
+
+    assert email.html_body.count("<a ") == 2  # footer word + button
+    assert email.html_body.endswith("Unsubscribe</a></p></div>")
+    stored = f"Hi Ada,\n\nA short opening.\n\n{NEW_FOOTER}"
+    assert email.text_body == f"{stored}\n\nUnsubscribe: {mailto}"

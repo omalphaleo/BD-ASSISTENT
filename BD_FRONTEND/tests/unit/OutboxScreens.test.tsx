@@ -156,15 +156,21 @@ describe("OutboxDetail", () => {
     });
     const { container } = render(<OutboxDetail messageId="m1" />);
     const frame = await screen.findByTitle("Email as the recipient sees it");
-    // An empty sandbox attribute switches every permission off.
-    expect(frame).toHaveAttribute("sandbox", "");
+    // Scripts, forms and popups stay off; only same-origin is allowed, so the page can read the height (T-457).
+    expect(frame).toHaveAttribute("sandbox", "allow-same-origin");
     expect(frame.getAttribute("srcdoc")).toContain("<p>Hello</p>");
     // Nothing of the email body is part of the page itself.
     expect(container.querySelector("#injected")).toBeNull();
     expect(container.querySelector("script")).toBeNull();
-    expect(screen.getByText("Hello plain")).toBeInTheDocument();
-    expect(screen.getByText("<m1@acme.example>")).toBeInTheDocument();
-    expect(screen.getByText("X-Match-Token")).toBeInTheDocument();
+    // T-455: the page shows only the recipient's view, no plain-text copy and no headers table
+    // (the API still returns them).
+    expect(screen.queryByText("Plain text")).not.toBeInTheDocument();
+    expect(screen.queryByText("Headers")).not.toBeInTheDocument();
+    expect(screen.queryByText("Hello plain")).not.toBeInTheDocument();
+    expect(screen.queryByText("<m1@acme.example>")).not.toBeInTheDocument();
+    expect(screen.queryByText("X-Match-Token")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "As the recipient sees it" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to the Outbox" })).toHaveAttribute("href", "/outbox");
   });
 
   it("says so when the email was not sent yet (409)", async () => {

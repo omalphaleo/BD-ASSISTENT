@@ -151,8 +151,8 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  width: var(--control-height-md);
-  height: var(--control-height-md);
+  width: var(--target-height-md);
+  height: var(--target-height-md);
   padding: 0;
   color: var(--text-primary);
   background: transparent;
@@ -162,8 +162,11 @@
 }
 
 .iconButton.sizeSm {
-  width: var(--control-height-sm);
-  height: var(--control-height-sm);
+  /* T-531: icon buttons are click targets, not form boxes, so they keep 32px (the generic
+     .sizeSm min-height grew with the other small controls). */
+  min-height: var(--target-height-sm);
+  width: var(--target-height-sm);
+  height: var(--target-height-sm);
 }
 
 .iconButton:hover:not(:disabled) {
@@ -272,7 +275,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: var(--control-height-sm);
+  min-height: var(--target-height-sm);
   font-size: var(--text-sm);
   color: var(--text-primary);
   cursor: pointer;
@@ -326,7 +329,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: var(--control-height-sm);
+  min-height: var(--target-height-sm);
   padding: 0 var(--space-3);
   font: inherit;
   font-size: var(--text-xs);
@@ -420,12 +423,14 @@
   margin: 0;
   font-size: var(--text-title);
   font-weight: 700;
-  line-height: 32px;
+  /* T-532: a unitless line height follows the font size (a fixed 32px was shorter than the
+     title's own text and made the subtitle touch it). */
+  line-height: 1.25;
   color: var(--text-primary);
 }
 
 .pageDescription {
-  margin: var(--space-1) 0 0;
+  margin: var(--title-subtitle-gap) 0 0; /* T-532: the standard gap under the title */
   font-size: var(--text-sm);
   line-height: 20px;
   color: var(--text-secondary);
@@ -820,6 +825,17 @@ table.bandTable thead th {
   border-radius: var(--radius-lg) 0 0 var(--radius-lg);
 }
 
+/* T-467: a dialog for a lead table, 720px on screen (720 / zoom page pixels), never wider than 90vw;
+   its content scrolls inside it. */
+.dialogList {
+  width: min(calc(720px / var(--app-zoom)), 90vw);
+}
+
+/* T-455: a drawer 20% wider than the default one (28rem x 1.2), never wider than 90vw. */
+.drawer.drawerWide {
+  width: min(33.6rem, 90vw);
+}
+
 .backdrop:has(.drawer) {
   justify-content: flex-end;
   padding: 0;
@@ -1003,7 +1019,7 @@ table.bandTable thead th {
   align-items: center;
   gap: var(--space-3);
   width: 100%;
-  min-height: var(--control-height-md);
+  min-height: var(--target-height-md);
   padding: var(--space-2) var(--space-4);
   font: inherit;
   font-size: var(--text-section);

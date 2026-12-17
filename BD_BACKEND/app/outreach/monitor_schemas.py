@@ -164,18 +164,3 @@ class ApproveChangesResponse(BaseModel):
     """Campaign status after the admin approved the changes."""
 
     status: str
-
-
-class ActivityEntry(BaseModel):
-    """One line of the audit and activity log."""
-
-    at: datetime
-    action: str
-    actor_email: str | None
-    detail: str | None
-
-
-class ActivityResponse(BaseModel):
-    """The campaign's activity log, newest first."""
-
-    items: list[ActivityEntry]

@@ -2034,6 +2034,84 @@ Files edited while resolving the merge; no file was added, moved or deleted by t
 | `BD_FRONTEND/src/components/monitor/MonitorScreen.tsx` | New optional props `initialMessageId` (opens that email's editor on arrival) and `backToEmailsTab` ("Back to campaign" goes to `?tab=emails`). |
 | `BD_FRONTEND/tests/unit/CampaignEmailsTab.test.tsx` | New: checks the link hrefs and labels and that no dialog opens. |
 
+## T-455 Outbox preview width and detail page (2026-12-15)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/ui/Dialog.tsx`, `ui/ui.module.css` | New `size="drawerWide"`: a drawer 20% wider (28rem to 33.6rem, max 90vw). |
+| `BD_FRONTEND/src/components/outbox/OutboxPreviewPanel.tsx` | Uses `size="drawerWide"`. |
+| `BD_FRONTEND/src/components/outbox/OutboxDetail.tsx` | Plain text and Headers sections no longer rendered (data still fetched). |
+| `BD_FRONTEND/src/components/outbox/SandboxedEmail.tsx` | Frame: full content width up to 880px, height 70vh (zoom-adjusted), scrolls inside. |
+| `BD_FRONTEND/tests/unit/OutboxScreens.test.tsx` | Detail test asserts no Plain text or Headers and the heading and Back link. |
+
+## T-457 Readable, fitted email frame (2026-12-15)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/outbox/SandboxedEmail.tsx` | Now a client component: cancels the app zoom inside the frame with a style tag before the email, up to 900px wide, height measured from the email (200px minimum, 75vh cap), sandbox `allow-same-origin` only. |
+| `BD_FRONTEND/tests/unit/OutboxScreens.test.tsx` | Sandbox assertion updated to `allow-same-origin`. |
+
+## T-459 Add leads to a draft campaign (backend, 2026-12-15)
+
+| File | What changed and why |
+|---|---|
+| `BD_BACKEND/app/campaigns/api.py` | New route `POST /campaigns/{campaign_id}/leads` (`add_campaign_leads`): owner rep only (CREATE_CAMPAIGN, then owner re-checked), 404 / 403 / 409 (fixed text "Leads can only be added while the campaign is a draft.") / 422. |
+| `BD_BACKEND/app/campaigns/services.py` | `add_leads` (draft check under a row lock, eligibility from `select_leads_by_ids`, attach eligible ones, skip the rest with a reason, one audit entry) and the shared `_campaign_lead_row` that `create_campaign` now also uses (behaviour unchanged). |
+| `BD_BACKEND/app/campaigns/schemas.py` | `CampaignLeadsAdd` (1 to 500 ids, no repeats), `AddedLead`, `SkippedLead`, `CampaignLeadsAddResponse`. |
+| `BD_BACKEND/app/audit/services.py` | New action `campaign.leads_added`. |
+| `BD_BACKEND/tests/matrix_routes_w2.py` | Registers the route as `create_campaign`. |
+| `BD_BACKEND/tests/test_campaign_add_leads.py` | New tests for the route (adds, skip reasons, non-draft 409, owner only, bad bodies, audit, create unchanged). |
+
+## T-460 Outbox detail recipient view (2026-12-15)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/outbox/SandboxedEmail.tsx` | New `fullPage` prop: no height cap and no inner scroll (240px minimum), re-measured on load, resize, fonts, images and layout change; the panel keeps its capped, scrolling frame. Rounded corners with `--radius-control`. |
+| `BD_FRONTEND/src/components/outbox/OutboxDetail.tsx` | Heading, email and Back button sit in one `.outbox-recipient-view` column and the frame uses `fullPage`. |
+| `BD_FRONTEND/src/app/globals.css` | `.outbox-recipient-view`: centred, 820px on screen (820 / zoom page pixels), never wider than the content area. |
+
+## T-462 Recipient view sizing (2026-12-15)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/outbox/SandboxedEmail.tsx` | Full-page height = max(490 on-screen px / zoom, full content height + 24px); content height from `fullContentHeight` (root and body scroll heights, body box plus margins and padding); also watches the body and the frame itself; html and body overflow hidden inside the frame (full page only). |
+| `BD_FRONTEND/src/app/globals.css` | `.outbox-recipient-view` max width 820px to 900px on screen. |
+
+## T-463 Recipient view height (2026-12-15)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/outbox/SandboxedEmail.tsx` | Full page: the email is wrapped in `#email-root` (`display: flow-root`) and that block is measured (rounded up, plus 16px, minimum 120px) instead of the document, so the frame can shrink; updates only when the height changes by more than 1px; the 490px minimum and 24px buffer are gone. |
+
+## T-465 Recipient view width and padding (2026-12-15)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/app/globals.css` | `.outbox-recipient-view` max width 900px to 990px on screen. |
+| `BD_FRONTEND/src/components/outbox/SandboxedEmail.tsx` | Full-page `#email-root` gets `padding: 24px 32px` (border-box) in the frame's base style, so the measured height includes it. |
+
+## T-466 Outbox and Replies filter bars (2026-12-15)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/outbox/OutboxList.tsx` | Filter bar rebuilt with the Knowledge base markup (`form.toolbar`, `label.field`, native input and selects); Search got a visible "Search recipient" label; shared Select, TextField and SearchField imports removed. |
+| `BD_FRONTEND/src/components/replies/ReplyList.tsx` | Same markup for Campaign, Category, Status; Checkbox and Refresh kept; shared Select import removed. |
+| `BD_FRONTEND/src/app/globals.css` | `.outbox-toolbar` now only sets minimum widths (on-screen px divided by zoom: search 280, campaign 200, selects 160, dates 150) and button height; the T-253 card toolbar rules and T-255/T-256 fixed widths are removed. |
+
+## T-467 Lint fix and Add contact (2026-12-15)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/outbox/SandboxedEmail.tsx` | The zoom is read with `useSyncExternalStore` (server snapshot 1) instead of state set in an effect (react-hooks/set-state-in-effect). |
+| `BD_FRONTEND/src/lib/campaigns/add-leads.ts` | New: lead search for the dialog (title and company matches merged), member ids, candidate state, skipped-reason wording, confirmation text. |
+| `BD_FRONTEND/src/components/campaigns/detail/AddContactsDialog.tsx` | New: the Add contacts dialog; sends the ticked ids to `addCampaignLeadsCampaignsCampaignIdLeadsPost`. |
+| `BD_FRONTEND/src/components/campaigns/detail/CampaignContactsTab.tsx` | Count on the left, search and the Add contact button on the right (`canAdd`, `onAdded`); reloads after an add. |
+| `BD_FRONTEND/src/components/campaigns/CampaignDetail.tsx` | Passes `canAdd` (rep, owner, draft) and `reload` to the Contacts tab. |
+| `BD_FRONTEND/src/lib/campaigns/api.ts` | Re-exports the add route, the lead search and their types. |
+| `BD_FRONTEND/src/components/ui/Dialog.tsx`, `ui/ui.module.css` | New `size="list"` (720px on screen, max 90vw). |
+| `BD_FRONTEND/src/app/globals.css` | Contacts row and dialog layout classes. |
+| `BD_FRONTEND/tests/unit/AddContactsDialog.test.tsx` | New: button visibility, ticked ids, toast with skipped reasons, 409 shown in the dialog. |
+
 ## M7-A1 token encryption and store (T-474, 2026-12-15)
 
 | File | Purpose |
@@ -2246,3 +2324,195 @@ Files edited while resolving the merge; no file was added, moved or deleted by t
 
 No backend file changed: the connect, disconnect, approve, reject, revoke and `is_active` routes already existed (`/mailbox-connections`, `/mailbox-approvals`, `/sending/mailboxes`).
 <!-- T-548 end -->
+
+## T-579: Fix of the Stage A test failures (shared fixed-text rules, tests)
+
+Cause: check 1 (`validators._fixed_line_patterns`) skipped only signature lines made purely of placeholders, while the composer drops any line whose placeholder is empty. The new default signature has lines such as `Website: {company_website}` and `"{company_tagline}"`, so a draft without those details failed with "Fixed text missing or changed: signature". The fill and drop rules now live in one module used by both.
+
+| File | What changed and why | Functions |
+|---|---|---|
+| `BD_BACKEND/app/ai/fixed_text.py` (new) | One home for how fixed text is filled and which lines may be absent, used by the composer and by check 1. | `token_values`, `fill_tokens`, `line_may_be_dropped`, `OPTIONAL_LINE_TOKENS` |
+| `BD_BACKEND/app/ai/composer.py` (edited) | Uses `fixed_text.token_values` and `fill_tokens`; its private copies are removed. | `compose_email` |
+| `BD_BACKEND/app/ai/validators.py` (edited) | A fixed line holding a droppable placeholder is optional (accepted when absent); every other fixed line must still match unchanged. | `_fixed_line_patterns` (now returns pattern and optional flag), `check_required_sections` |
+| `BD_BACKEND/tests/test_fixed_text.py` (new) | Composer output passes check 1 for all 16 combinations of company details; a changed greeting still fails. | |
+| `BD_BACKEND/tests/test_ai_composer_render.py`, `tests/fixtures/validators/cases.json` (edited) | The phone assertion became title-line and company-line checks; the phone-dropped case became a title-line-dropped case. | |
+| `BD_BACKEND/tests/test_company_profile_migration.py`, `tests/test_m4_lane_isolation.py` (edited) | Downgrade asserts no `company_profile` rows and the voice row kept; the campaigns lane may import `content.company_profile` and `content.company_rules`. | |
+
+## T-577: Company signature (logo, website, LinkedIn, location, tagline) on outgoing emails, backend
+
+The signature text of a draft is still written by the composer (plain text, stored in `email_drafts.body`). At send time the renderer replaces that signature paragraph by the company signature block, in HTML and plain text, from the admin-edited company details. The stored draft is never changed. Nothing about sending rules, eligibility, approvals or opt-outs changed. (First logged as T-470, renumbered to T-523 because T-470 was already used on main.)
+
+| File | What it does and why | Functions and classes |
+|---|---|---|
+| `BD_BACKEND/app/content/company_rules.py` (new) | Pure rules for the company details: https-only links, LinkedIn host check, image-only logo, plain text without markup, braces or control characters. Used when saving and again when rendering, so an unsafe value never reaches an email. | `validate_https_url` (https, host, no user info, length cap), `validate_linkedin_url` (linkedin.com or a subdomain), `validate_logo_url` (.png, .jpg, .jpeg, .gif, .webp, query allowed), `validate_plain_text`, `signature_title_line` ("title - company", or just the company), `InvalidCompanyValueError`, the length caps and fixed messages. |
+| `BD_BACKEND/app/content/company_profile.py` (new) | Typed read and admin write of the six `company.*` settings (no new table). A missing or unusable stored value falls back to the code default (the approved website, LinkedIn page, logo and "Hyderabad, Telangana"; tagline and title empty). History and audit through `record_config_change` with `ConfigType.COMPANY_PROFILE`; the first save also stores the pre-change values as version 1. | `CompanyProfile`, `CompanyProfileState`, `DEFAULT_COMPANY_PROFILE`, `read_company_profile` (no permission check; drafting and sending use it), `get_company_profile` (every role), `update_company_profile` (admin only, optimistic version check, a no-op writes nothing), `CompanyProfileConflictError`, `COMPANY_PROFILE_ID`. |
+| `BD_BACKEND/app/content/config_api.py` (edited) | New `GET` and `PUT /content/company-profile` (every role reads, admin writes, 409 on a stale version, 422 with a fixed message). | `get_company_profile`, `update_company_profile`, `_company_response`; `_map_errors` also maps the conflict to 409. |
+| `BD_BACKEND/app/content/config_schemas.py` (edited) | Request and response shapes of the company details. | `CompanyProfileUpdate` (six strings plus `version`, extra fields forbidden), `CompanyProfileResponse`. |
+| `BD_BACKEND/app/content/models.py` (edited) | New `ConfigType.COMPANY_PROFILE`. | enum value only. |
+| `BD_BACKEND/migrations/versions/0042_config_type_company_profile.py` (new) | Replaces the CHECK on `config_versions.config_type` so it allows `company_profile` (the column is VARCHAR plus CHECK, not a native enum). Downgrade deletes the company history rows first. | `upgrade`, `downgrade`. |
+| `BD_BACKEND/app/content/defaults.py` (edited) | Allowed placeholders gain `{rep_title_line}`, `{company_website}`, `{company_linkedin}`, `{company_location}`, `{company_tagline}` (no logo token). The built-in signature template is now name, title line, `Website:`, `LinkedIn:`, location, quoted tagline. Existing database rows keep their old text until an admin edits them or uses Restore default. New `SIGNATURE_SECTION_NAME`. | `ALLOWED_FIXED_TOKENS`, `_SIGNATURE_CONTENT`, `SIGNATURE_SECTION_NAME`. |
+| `BD_BACKEND/app/ai/contracts.py` (edited) | `RepSignature` gains four optional company fields (default empty). | `RepSignature`. |
+| `BD_BACKEND/app/ai/composer.py` (edited) | Fills the new placeholders; `{rep_title_line}` is built with `signature_title_line`. A line with an empty value is dropped, so an empty tagline leaves no lone quote marks. `fixed_word_count` now counts only the fixed words before the signature, the same way check 2 does. | `_token_values`, `fixed_word_count`. |
+| `BD_BACKEND/app/ai/validators.py` (edited) | The word limits (check 2, minimum and maximum) count the body before its signature, not the signature or footer, so a longer signature never uses the writer's budget. A body without that shape (no signature section, or no footer with the opt-out word) is counted whole, as before. | `words_before_signature` (new), `check_length_limits`. |
+| `BD_BACKEND/app/ai/payloads.py` (edited) | Docstring only: the AI's word budget is the limit minus the fixed words before the signature. | `_step_block`. |
+| `BD_BACKEND/app/campaigns/drafting.py` (edited) | `build_rep_signature` takes the company details and uses the default title; new `rep_display_name` (the name from the email, unchanged behaviour, shared with the sender); `run_draft` reads the details. | `rep_display_name`, `build_rep_signature`, `run_draft`. |
+| `BD_BACKEND/app/campaigns/review.py` (edited) | A rep's edit rebuilds the email with the same company details. | `_apply_edit`. |
+| `BD_BACKEND/app/mail/signature.py` (new) | Builds the signature HTML (two-cell table: logo image left, bold name and title, Website, LinkedIn, location; quoted tagline below; inline styles, system fonts) and the plain text (one item per line, full URLs, no logo) from one list of lines, so they cannot drift. Escapes every value and re-checks every address. Pure: no database, no network, no `urllib`. | `SignatureData`, `RenderedSignature`, `build_signature`, `_lines`, `_short_address`. |
+| `BD_BACKEND/app/mail/rendering.py` (edited) | `render_html`, `render_text` and `build_email` accept optional signature data. When the stored body ends with a signature paragraph (first line is the rep's name) and a footer (contains "unsubscribe"), the signature paragraph is replaced; any other shape is rendered exactly as before. Footer and Unsubscribe button unchanged. | `_split_around_signature`, `_paragraphs`, `_paragraph_html`, `render_html`, `render_text`, `build_email`. |
+| `BD_BACKEND/app/mail/senders.py` (edited) | `prepare_email` loads the company details and the campaign owner's name and hands them to the renderer as plain data. | `_signature_data`, `prepare_email`. |
+| `BD_BACKEND/tests/test_company_rules.py`, `test_company_profile.py`, `test_company_profile_migration.py`, `test_signature_tokens.py`, `test_mail_signature.py`, `test_mail_signature_send.py`, `test_word_limit_signature.py` (new) | Tests of the rules, the service, the routes and permissions, the migration, the placeholders, the renderer, the Outbox copies and the word limits. | one scenario per test, see each docstring. |
+| `BD_BACKEND/tests/matrix_routes_w1.py`, `tests/factories/ai.py`, `tests/test_content_config_seed.py`, `tests/test_ai_composer_render.py`, `tests/fixtures/validators/cases.json` (edited) | The two new routes are in the permission matrix; the reference renderer fills the new placeholders like the composer; the ConfigType test lists five values; the fixed-word-count test and the two "too long" validator cases follow the new counting rule (130 and 90 repeated words). | |
+
+## T-580: Company signature, Stage B frontend (Company details card)
+
+| File | What it does and why | Functions and components |
+|---|---|---|
+| `BD_FRONTEND/src/components/content/CompanyDetailsCard.tsx` (new) | The "Company details" card on the Email structures page: loads `GET /content/company-profile`, six fields two per row (shared `TextField`, helper text), admin edits and saves with `PUT` (complete set plus the version the GET returned), non-admin sees the same fields disabled with a note and no Save. 422 message under its field, 409 message with a Reload button, success notice, 96px logo preview with a text fallback, loading and error (Try again) states. | `CompanyDetailsCard` (load and states), `CompanyForm` (draft, save, errors), `LogoPreview` |
+| `BD_FRONTEND/src/lib/content/companyProfile.ts` (new) | Pure helpers: the field list with labels and helper texts, change check, PUT body, 422-message-to-field mapping, https check for the preview. No business rules; the server validates. | `COMPANY_FIELDS`, `toCompanyDraft`, `hasCompanyChanges`, `buildCompanyUpdate`, `fieldOfCompanyError`, `isHttpsImageLink`, `COMPANY_CONFLICT_MESSAGE` |
+| `BD_FRONTEND/src/lib/content/api.ts` (edited) | Re-exports the two company-profile calls and their types from the generated client (no generated file edited). | exports only |
+| `BD_FRONTEND/src/lib/content/config.ts` (edited) | New list of the placeholders usable in fixed text with a plain meaning each (the five older ones and the five company ones). | `FIXED_TEXT_PLACEHOLDERS` |
+| `BD_FRONTEND/src/components/content/StructuresScreen.tsx` (edited) | Draws the card under the tabs, above the three structures. | `StructuresScreen` |
+| `BD_FRONTEND/src/components/content/StructureCard.tsx` (edited) | An admin's fixed-text box now has the placeholder help list under it, plus "A line whose placeholder has no value is left out of the email." (the page had no such list before). | `StructureCard` |
+| `BD_FRONTEND/src/app/globals.css` (edited) | Classes `company-card`, `company-fields`, `company-logo-row`, `company-logo-preview`, `placeholder-help`. | |
+| `BD_FRONTEND/tests/unit/company-details-card.test.tsx`, `company-profile-helpers.test.ts` (new) | Card: six values, preview and fallback, Save disabled until change, PUT body with version, 422 under field, 409 and Reload, read-only for non-admin, load error. Helpers: change check, body, error mapping. | |
+| `BD_FRONTEND/tests/unit/content-config-screens.test.tsx` (edited) | Mocks the company GET; the two rep "no textbox" checks are scoped to the structure form (the card has disabled boxes); new tests for the placeholder list and the card on the page. | |
+
+## T-581: Preview as recipient, Stage 1 backend
+
+`GET /sequences/{sequence_id}/emails/{step}/preview` returns the saved draft rendered as the recipient will receive it, using the same rendering functions as sending. Read-only: no commit, thread, outbox row, audit event or status change. Frontend is a later stage.
+
+| File | What it does and why | Functions and classes |
+|---|---|---|
+| `BD_BACKEND/app/mail/draft_preview.py` (new) | Service: loads the saved draft through `review.get_sequence` (same permission and 404 rules as the review page), builds the signature data from the campaign owner and the company details, and renders HTML and text with `render_html` and `render_text`. Follow-ups use `reply_subject(first subject)`. The unsubscribe link points at the campaign's mailbox, else the owner's address. | `preview_email`, `DraftPreview`, `PreviewEmailNotFoundError`, `PreviewNotReadyError` |
+| `BD_BACKEND/app/mail/draft_preview_api.py` (new) | Thin route under `/sequences`, permission `VIEW_CAMPAIGNS`; step must be 1 to 3 (else 422); 404 for an unknown or another rep's sequence, 409 when the draft has no text. In `mail` because campaigns must not import mail. | `preview_email` (route) |
+| `BD_BACKEND/app/mail/schemas.py` (edited) | Response shape of the preview. | `DraftPreviewResponse` |
+| `BD_BACKEND/app/mail/senders.py` (edited) | The owner-to-signature part is now public so sending and previewing share it; sending behaviour is unchanged. | `signature_data_for_owner` (new), `_signature_data` (now calls it) |
+| `BD_BACKEND/app/main.py` (edited) | Registers the preview router. | |
+| `BD_BACKEND/tests/test_draft_preview.py` (new) | Permissions (owner, other rep, manager, admin, anonymous), unchanged row counts, preview equals the send pipeline's HTML, text and subject, follow-up subject, invalid step, unknown sequence and empty draft, cleared company details. | one scenario per test |
+| `BD_BACKEND/tests/matrix_routes_m5.py` (edited) | Permission-matrix row for the new route (`view_campaigns`). | |
+
+## T-582: Preview as recipient, Stage 2 frontend
+
+| File | What it does and why | Functions and components |
+|---|---|---|
+| `BD_FRONTEND/src/components/review/RecipientPreviewDialog.tsx` (new) | Dialog (shared `Dialog`, wide) that asks `GET /sequences/{id}/emails/{step}/preview` when it mounts and shows the subject, the email in the sandboxed `SandboxedEmail` frame (full page) and the line "Shows the saved draft. Save your edits first." States: loading, error with Try again (the server's 409 text is shown as is), Close. It is mounted only while open, so every open fetches again. | `RecipientPreviewDialog` |
+| `BD_FRONTEND/src/components/review/EmailCard.tsx` (edited) | A "Preview as recipient" button under the plain-text preview of an opened card, shown only on the review page (the monitor passes no sequence id); opens the dialog for that email's step. Visible to every role that can open the draft. | `EmailCard` |
+| `BD_FRONTEND/src/lib/review/api.ts` (edited) | Re-exports the generated preview call and `DraftPreviewResponse`. | exports only |
+| `BD_FRONTEND/src/lib/review/review.ts` (edited) | Plain-language failure text of the preview (409 shows the server's message). | `describePreviewFailure` |
+| `BD_FRONTEND/tests/unit/RecipientPreviewDialog.test.tsx` (new) | Button on an opened card, call with the right sequence id and step, subject and frame content, 409 message, Try again refetches, close and reopen refetch, manager sees the button, failure texts. | |
+
+## T-583: Unsubscribe link inside the footer sentence
+
+The HTML footer sentence now carries a clickable "Unsubscribe" that opens the same pre-filled mailto as the button. Opt-out detection, eligibility, compliance, the separate button and the plain-text version are unchanged.
+
+| File | What changed and why | Functions |
+|---|---|---|
+| `BD_BACKEND/app/mail/rendering.py` (edited) | The footer paragraph (the last one when it holds "unsubscribe") is escaped first, then its first whole-word, case-insensitive "unsubscribe" is wrapped in a link to the existing mailto (underlined, button colour, href escaped with `quote=True`). Works for the old wording ("Reply with 'unsubscribe' to opt out") and the new one; a paragraph without the word is rendered as before. | `_footer_html` (new), `render_html` |
+| `BD_BACKEND/app/content/defaults.py` (edited) | Default footer text is now "Alphaleo Technologies. To opt out, click Unsubscribe." (still keeps the word "unsubscribe", D-079). Existing database rows are not rewritten; an admin applies it with Restore default. | `_FOOTER_CONTENT` |
+| `BD_BACKEND/tests/test_mail_rendering.py` (edited) | New tests: link with the right mailto, old quoted footer, first occurrence only, escaping, no word, button and plain text unchanged. | |
+| `BD_BACKEND/tests/test_mail_signature.py`, `test_content_config_seed.py`, `test_ai_payload_privacy.py` (edited) | The footer HTML assertion now expects the link; a test pins the new default wording; the privacy test also checks the new footer wording is never sent to the AI. | |
+
+## T-584: Check 1 matches fixed text section by section
+
+Cause of the two failing tests: not the validator. T-529 changed the default footer to "To opt out, click Unsubscribe." (capital U); the tests replaced the lowercase word "unsubscribe", which no longer occurs, so the body stayed unchanged and correctly passed. The tests now replace "Unsubscribe". In addition, check 1 was hardened so an optional signature line can never reach into the footer or another section.
+
+| File | What changed and why | Functions |
+|---|---|---|
+| `BD_BACKEND/app/ai/validators.py` (edited) | Each fixed section is now one paragraph of the body, matched line by line with its own lines only (placeholders match any text on their line, case and spacing tolerant, whole-line match). Only lines with a droppable placeholder may be absent; the section must end where the paragraph ends. A section whose every line is optional may be absent. Greeting, call to action and footer have no optional lines, so they must match exactly. | `_FixedLine` (new), `_fixed_lines` (replaces `_fixed_line_patterns`), `_matches_block` (new), `_find_fixed_block` (new), `check_required_sections` |
+| `BD_BACKEND/tests/test_fixed_text.py` (edited) | Old and new default templates, short and full signatures: unchanged passes, six footer rewordings and a missing footer fail, the exact old-template body passes. | |
+| `BD_BACKEND/tests/fixtures/validators/cases.json`, `tests/test_ai_engine_sequence.py` (edited) | The footer replacements target "Unsubscribe"; new cases: reworded footer fails, title line dropped passes. | |
+
+## T-585: Form controls 20 percent taller, except the Leads page
+
+Height only (font size, text, behaviour and permissions unchanged), done once in the shared tokens so every page follows.
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/app/globals.css` (edited) | Tokens: `--field-height` and `--control-height` 40px to 48px, `--control-height-md` 40px to 48px, `--control-height-sm` 32px to 38px. New `--target-height-sm` (32px) and `--target-height-md` (40px) for click targets that are not form boxes and keep their size: icon buttons, table icons, navigation items, checkbox rows, download and preview icons. Two hard-coded heights now use the tokens so they grow with their kind: `.settings-decision .button` (40px) and the second `.button-small` rule (32px). |
+| `BD_FRONTEND/src/components/ui/ui.module.css` (edited) | Inputs, selects (`.control`), buttons (`.sizeMd`, `.sizeSm`), tabs (`.tab`), segments, pagination input and page number follow the new tokens; `.iconButton`, `.checkbox`, `.chip` and `.accordionButton` use the target tokens so they keep their size; `.iconButton.sizeSm` also sets its own `min-height` so the grown `.sizeSm` does not stretch it. |
+| `BD_FRONTEND/src/app/(app)/leads/page.tsx` (edited) | Renders a `<style>` that sets the four old height tokens back on `:root` while the Leads page is shown (no flash; also covers its dialogs and flyouts, which are drawn outside the page element; removed when the user navigates away). Only this page uses the search components; other Leads sub-pages (profile, import, duplicates, quarantine, unassigned) are separate routes and do grow. |
+
+## T-586: One standard gap between a page title and its subtitle
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/app/globals.css` (edited) | New token `--title-subtitle-gap: 6px`. New rule `h1:has(+ p)` gives every page title that is directly followed by its subtitle paragraph that gap below it (pages that write their own `<h1>` and `<p>`: Knowledge base, Structures, Voice and profiles, Unassigned leads, Opt-outs, Duplicates, Quarantine, Outbox detail, Reply settings and the placeholder pages). `.monitor-title` uses the token too. Space below the subtitle is unchanged (the paragraph's own margin). |
+| `BD_FRONTEND/src/components/ui/ui.module.css` (edited) | The shared `PageHeader`: `.pageDescription` top margin is the token (was 4px) and `.pageTitle` line height is a unitless 1.25 (was a fixed 32px, shorter than the 36px title text, which made the two lines touch). Font sizes and colours are unchanged. This covers every page that uses `PageHeader`, including Leads. |
+
+## T-587: New campaign page only: spacing rhythm and 20 percent taller controls
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/campaigns/CampaignWizard.tsx` (edited) | Both steps' `<section>` carry the page class `campaign-wizard`; the name, mailbox and target-date fields pass `wrapperClassName="campaign-wizard-field"` so the label-to-box gap can be set for this page only. No logic, text or behaviour changed. |
+| `BD_FRONTEND/src/app/globals.css` (edited) | New block after `.campaign-handoff p`, every selector under `.campaign-wizard`: the three height tokens set to 58px on the page element (48px x 1.2, so only controls inside this page grow); title-to-subtitle 6px with line-height 1.25; subtitle-to-form 20px; field groups 20px apart; label-to-box 6px; sending-settings box with 20px padding and 12px between lines; 24px above the submit button (20px gap plus 4px); 24px above the review step's submit button. |
+
+## T-588: Title-to-subtitle gap raised to 8px on every page
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/app/globals.css` (edited) | `--title-subtitle-gap` 6px to 8px (the one value read by the shared `PageHeader` description, the `h1:has(+ p)` rule and `.monitor-title`). The three title rules that had their own 6px (`.lead-page-header h1`, `.review-lead-name`, `.ui-page-title`) now read the token, so the Lead profile and the Review page follow it too. The New campaign pages keep their own 10px from `.campaign-wizard`. |
+
+## T-589: Review list redesigned (status cards, search and sort, expandable campaign rows)
+
+UI only. The layout follows the written description of the reference image (the file `C:\Users\srustib\reference\review-reference.png` did not exist, see `USERPROMPT.md` T-535); colours, fonts, tokens, shared components and button styles are the app's own.
+
+| File | What changed and why | Functions |
+|---|---|---|
+| `BD_FRONTEND/src/components/review/ReviewQueue.tsx` (edited) | Page: header (title and subtitle unchanged), the status cards, a search and "Sort by" row, the campaign rows and the numbered pager; keeps the loading, empty, no-match, truncated and error states, the remembered view and the single-campaign view (`/review?campaign=`) | `ReviewQueue()` |
+| `BD_FRONTEND/src/components/review/ReviewStatusCards.tsx` (new) | The six cards (icon, label, big count) that replace the status tabs; `aria-pressed` marks the chosen one | `ReviewStatusCards()` |
+| `BD_FRONTEND/src/components/review/CampaignReviewRowList.tsx` (new) | The white list card with thin dividers | `CampaignReviewRowList()` |
+| `BD_FRONTEND/src/components/review/ReviewCampaignRow.tsx` (new) | One campaign line: chevron, name, "N sequences, Created on date", status badge, Review (first sequence in review order) and Open campaign buttons; renders the details only when open | `ReviewCampaignRow()` |
+| `BD_FRONTEND/src/components/review/ReviewRowDetails.tsx` (new) | Lead details, Email preview and Validation results of the row's first sequence, loaded when the row opens through the existing sequence endpoint | `ReviewRowDetails()`, `summarizeValidation()` |
+| `BD_FRONTEND/src/components/review/CampaignSequenceTable.tsx` (new; replaces `CampaignReviewCard.tsx`, deleted) | The old per-lead table, kept for the single-campaign view so every lead stays reachable | `CampaignSequenceTable()` |
+| `BD_FRONTEND/src/components/review/ReviewIcons.tsx` (new) | Inline status, chevron and eye icons | `ReviewIcon()` |
+| `BD_FRONTEND/src/components/ui/NumberedPager.tsx` (new), `DataTable.tsx` (edited) | The "Showing X-Y of N" numbered pager moved out of `DataTable` so the Review list uses the same one; `DataTable` renders it and re-exports `pageWindow` | `NumberedPager()`, `pageWindow()` |
+| `BD_FRONTEND/src/lib/review/campaign-rows.ts` (new) | Row building (counts ignore the status card), the card list, sort options, page slicing, row text | `buildCampaignRows`, `sortCampaignRows`, `parseSort`, `pageOfRows`, `rowMetaLine`, `sequenceCountLabel` |
+| `BD_FRONTEND/src/lib/review/use-review.ts`, `use-review-view.ts` (edited) | `useCampaignInfo()` reads each campaign's status and creation date from the campaign list endpoint; the saved view also keeps the sort | `useCampaignInfo()` |
+| `BD_FRONTEND/src/app/globals.css` (edited) | New `review-status-card*`, `review-toolbar`, `review-row*`, `review-panel*` styles replace the old accordion list styles | |
+| `BD_FRONTEND/tests/unit/ReviewQueue.test.tsx` (rewritten), `review-campaign-rows.test.ts` (new) | Cards and counts, card filter, search, sort, lazy expand, buttons' routes, paging, admin layout, states; helper tests | |
+
+## T-590: Campaigns list restyled (sort, action column, "..." menu, paging)
+
+UI only. The reference image `C:\Users\srustib\reference\campaigns-reference.png` did not exist (the folder holds only `vitest-full.txt`), so the layout follows the written description; colours, fonts, tokens and shared components are the app's own.
+
+| File | What changed and why | Functions |
+|---|---|---|
+| `BD_FRONTEND/src/components/campaigns/CampaignList.tsx` (edited) | Plus icon on New campaign, "Sort by" next to the search, status badge with icon, new Action column (small Edit/View/Review button and the "..." menu), 18 rows per page with the shared numbered pager; status tabs, search, owner filter, admin auto-refresh, states unchanged | `CampaignList()` |
+| `BD_FRONTEND/src/components/campaigns/CampaignRowMenu.tsx` (new) | The "..." menu: only links, closes on Escape, outside click and after a choice | `CampaignRowMenu()` |
+| `BD_FRONTEND/src/lib/campaigns/campaign-list.ts` (new) | Sort options, page slicing, the row action, the menu items and the status icons | `sortCampaigns`, `pageOfCampaigns`, `rowActionFor`, `rowMenuItems`, `campaignStatusIcon` |
+| `BD_FRONTEND/src/lib/campaigns/campaigns.ts`, `components/campaigns/CampaignDetail.tsx` (edited) | `MONITOR_STATUSES` moved into the lib so the list menu and the detail page share it | |
+| `BD_FRONTEND/src/components/review/ReviewIcons.tsx` (edited) | New icons: draft, play, pause, plus, more | |
+| `BD_FRONTEND/src/app/globals.css` (edited) | `camp-new-button`, `camp-sort`, `camp-status-badge`, `camp-actions`, `camp-menu*`; on screens 1100px and wider the table container no longer clips the menu | |
+| `BD_FRONTEND/tests/unit/CampaignList.test.tsx` (extended), `campaign-list-helpers.test.ts` (new) | Icons, columns, Edit/View/Review, the menu, sort, paging, rep and admin layout; helper tests | |
+
+## T-591: Campaign activity timeline, stage 1 backend (no migration)
+
+| File | Purpose | Functions |
+|---|---|---|
+| `BD_BACKEND/app/mail/timeline_schemas.py` (new) | Response shapes of the timeline; keeps the old `at`, `action`, `actor_email`, `detail` fields so existing readers work | `TimelineGroup`, `TimelineEntry`, `TimelineResponse` |
+| `BD_BACKEND/app/mail/timeline_sources.py` (new) | The event sources: audit rows (campaign and lead-sequence objects) mapped by `AUDIT_RULES`; per-email rows derived from `outreach_messages` and `send_attempts`; replies, unsubscribes and bounces from the mail tables; a flagged read-time backfill. Details are whitelisted (ids, counts, step names, reasons, reviewer feedback) | `audit_count`, `audit_events`, `message_count`, `message_events`, `reply_count`, `reply_events`, `backfill_events`, `Event`, `AuditRule` |
+| `BD_BACKEND/app/mail/timeline.py` (new) | Merges the sources newest first, pages and filters by group; same visibility as the campaign detail | `get_timeline` |
+| `BD_BACKEND/app/mail/timeline_api.py` (new) | `GET /campaigns/{id}/activity` (`group`, `limit`, `offset`); replaces the audit-only route that lived in `outreach/control_api.py` (it lives in `mail` because replies and bounces are `mail` tables) | `get_activity` |
+| `BD_BACKEND/app/audit/services.py` (edited) | New actions `campaign.submitted`, `drafting_retried`, `sequence_drafted`, `drafting_finished`, `completed`, `lead_skipped`; `record_best_effort` writes inside a SAVEPOINT and swallows a failure so a timeline event can never fail its action | `record_best_effort` |
+| `BD_BACKEND/app/campaigns/services.py`, `campaigns/drafting.py`, `outreach/sending.py` (edited) | Record submit, retry, per-lead drafted (with failed and warning check counts), drafting finished, completed and the compliance-skip event | `submit_campaign`, retry, `run_draft`, `finalize_campaign`, `complete_campaign_if_done`, `_process_claimed`, `_check_counts` |
+| `BD_BACKEND/app/campaigns/review.py` (edited) | The approval-request audit row now carries `scope` and `has_note`; the changes-requested row carries the reviewer's feedback text | `_mark_requested`, request-changes service |
+| `BD_BACKEND/app/outreach/monitor.py`, `monitor_schemas.py`, `control_api.py`, `app/main.py` (edited) | Old audit-only activity reader, schemas and route removed; new router mounted | |
+| `BD_BACKEND/tests/test_campaign_timeline.py` (new), `test_campaign_submit_jobs.py`, `test_campaign_monitor.py`, `test_campaign_remove_lead.py` (edited) | Recording, derived rows, paging, group filter, privacy, backfill, permissions | |
+
+## T-592: Login page redesign (UI only, no logic change)
+
+| File | Purpose | Functions |
+|---|---|---|
+| `BD_FRONTEND/src/components/login/LoginShell.tsx` (new) | Page frame: soft gradient background with CSS blobs and an SVG wave (aria-hidden), brand, two-line headline, sub text, three feature rows, paper-plane illustration, "Secure & Trusted" footer; wraps the form. No state, no API calls | `LoginShell()`, `Background()` |
+| `BD_FRONTEND/src/components/login/LoginIcons.tsx` (new) | Inline SVG icons (mail, lock, eye, eye-off, arrow, bar chart, bolt, shield-check), the "A" brand mark and the paper-plane illustration with its dashed path | `MailIcon`, `LockIcon`, `EyeIcon`, `EyeOffIcon`, `ArrowRightIcon`, `BarChartIcon`, `BoltIcon`, `ShieldCheckIcon`, `BrandMark`, `PaperPlaneIllustration` |
+| `BD_FRONTEND/src/components/login/login.module.css` (new) | All login-page styles, scoped by the CSS module; explicit light colors and `color-scheme: light` so the page ignores the dark theme; stacks below 900px, hides features and illustration below 600px | |
+| `BD_FRONTEND/src/components/LoginForm.tsx` (edited) | New card markup: Welcome Back title, icon inputs with placeholders, show/hide password button (`aria-label` "Show password"/"Hide password"), "Sign In" gradient button with arrow; sign-in logic, messages, CSRF, redirects unchanged. No "Forgot Password?" (no reset flow exists) | `LoginForm()` |
+| `BD_FRONTEND/src/app/login/page.tsx` (edited) | Renders `LoginShell` around `LoginForm` instead of `auth-page` | `LoginPage()` |
+| `BD_FRONTEND/tests/unit/LoginForm.test.tsx` (edited), `LoginShell.test.tsx` (new) | Button is now "Sign In"; placeholders, eye toggle, autocomplete and no-Google tests; shell content and no Forgot Password link | |
+
+The global `.auth-page` and `.auth-card` rules stay in `globals.css` because the change-password page still uses them.
+
+T-592 follow-up: `login.module.css` now divides viewport lengths by `--app-zoom` (the app is shown at CSS zoom 0.6, which does not scale `vh` and `vw`), lays the page out in two 40% columns with the card centred at 60% of the window, and sizes the card 30% larger; `LoginForm.tsx` icon sizes follow.
+
+T-592 follow-up 2: the left block of the login page (`login.module.css`, `LoginShell.tsx`, `LoginIcons.tsx` `BrandMark` default size) is 30% bigger; headline and sub text are `clamp()`ed on the zoom-corrected window width so they never reach the card.
+

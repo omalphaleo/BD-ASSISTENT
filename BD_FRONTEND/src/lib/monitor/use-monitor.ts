@@ -23,7 +23,7 @@ import {
   rejectChangesCampaignsCampaignIdRejectChangesPost,
   resumeCampaignCampaignsCampaignIdResumePost,
   submitChangesCampaignsCampaignIdPauseReviewSubmitPost,
-  type ActivityResponse,
+  type CampaignTimelineResponse,
   type MonitorResponse,
   type PauseReviewResponse,
   type QueueFilter,
@@ -52,7 +52,7 @@ type Result = Readonly<{
 export function useMonitor(campaignId: string) {
   const [monitor, setMonitor] = useState<MonitorResponse | null>(null);
   const [queue, setQueue] = useState<QueueResponse | null>(null);
-  const [activity, setActivity] = useState<ActivityResponse | null>(null);
+  const [activity, setActivity] = useState<CampaignTimelineResponse | null>(null);
   const [review, setReview] = useState<PauseReviewResponse | null>(null);
   // The review's "show unchanged emails" toggle; it changes what the server returns.
   const [showUnchanged, setShowUnchanged] = useState(false);

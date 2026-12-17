@@ -19,12 +19,9 @@ import Button from "@/components/ui/Button";
 import DataTable, { type Column } from "@/components/ui/DataTable";
 import EmptyState from "@/components/ui/EmptyState";
 import PageHeader from "@/components/ui/PageHeader";
-import SearchField from "@/components/ui/SearchField";
-import Select from "@/components/ui/Select";
 import Skeleton from "@/components/ui/Skeleton";
 import Tabs from "@/components/ui/Tabs";
 import TestModeBanner from "@/components/ui/TestModeBanner";
-import TextField from "@/components/ui/TextField";
 import type { OutboxItem } from "@/lib/outbox/api";
 import {
   deferLabel,
@@ -168,58 +165,62 @@ export default function OutboxList({ filters }: Readonly<{ filters: OutboxFilter
         }
       />
 
-      <form className="card outbox-toolbar" onSubmit={(event) => event.preventDefault()}>
-        <div className="outbox-toolbar-search">
-          <SearchField
-            label="Search recipient"
-            hideLabel
+      <form className="toolbar outbox-toolbar" aria-label="Filter emails" onSubmit={(event) => event.preventDefault()}>
+        <label className="field filter-search">
+          <span>Search recipient</span>
+          <input
+            type="text"
             placeholder="Search recipient name or email"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
-        </div>
-        <Select
-          label="Campaign"
-          wrapperClassName="outbox-filter-field"
-          value={filters.campaign ?? ""}
-          onChange={(event) => change({ campaign: event.target.value || undefined })}
-        >
-          <option value="">All campaigns</option>
-          {campaigns.map((campaign) => (
-            <option key={campaign.id} value={campaign.id}>
-              {campaign.name}
-            </option>
-          ))}
-        </Select>
-        <Select
-          label="Status"
-          wrapperClassName="outbox-filter-field"
-          value={filters.status ?? ""}
-          onChange={(event) =>
-            change({ status: (event.target.value || undefined) as OutboxFilters["status"] })
-          }
-        >
-          <option value="">Any status</option>
-          {STATUS_OPTIONS.map((status) => (
-            <option key={status} value={status}>
-              {statusLabel(status)}
-            </option>
-          ))}
-        </Select>
-        <TextField
-          label="From"
-          type="date"
-          wrapperClassName="outbox-filter-field outbox-filter-date"
-          value={filters.dateFrom ?? ""}
-          onChange={(event) => change({ dateFrom: event.target.value || undefined })}
-        />
-        <TextField
-          label="To"
-          type="date"
-          wrapperClassName="outbox-filter-field outbox-filter-date"
-          value={filters.dateTo ?? ""}
-          onChange={(event) => change({ dateTo: event.target.value || undefined })}
-        />
+        </label>
+        <label className="field filter-campaign">
+          <span>Campaign</span>
+          <select
+            value={filters.campaign ?? ""}
+            onChange={(event) => change({ campaign: event.target.value || undefined })}
+          >
+            <option value="">All campaigns</option>
+            {campaigns.map((campaign) => (
+              <option key={campaign.id} value={campaign.id}>
+                {campaign.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field filter-select">
+          <span>Status</span>
+          <select
+            value={filters.status ?? ""}
+            onChange={(event) =>
+              change({ status: (event.target.value || undefined) as OutboxFilters["status"] })
+            }
+          >
+            <option value="">Any status</option>
+            {STATUS_OPTIONS.map((status) => (
+              <option key={status} value={status}>
+                {statusLabel(status)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field filter-date">
+          <span>From</span>
+          <input
+            type="date"
+            value={filters.dateFrom ?? ""}
+            onChange={(event) => change({ dateFrom: event.target.value || undefined })}
+          />
+        </label>
+        <label className="field filter-date">
+          <span>To</span>
+          <input
+            type="date"
+            value={filters.dateTo ?? ""}
+            onChange={(event) => change({ dateTo: event.target.value || undefined })}
+          />
+        </label>
         <div className="outbox-toolbar-actions">
           <Button onClick={refresh}>Refresh</Button>
           <Button disabled={items.length === 0} onClick={() => downloadOutboxCsv(items)}>

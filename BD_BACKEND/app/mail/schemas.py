@@ -57,3 +57,11 @@ class OutboxProblemResponse(BaseModel):
 
     detail: str
     code: str
+
+
+class DraftPreviewResponse(BaseModel):
+    """A saved draft rendered as the recipient will receive it (T-527); nothing is stored."""
+
+    subject: str
+    html_body: str = Field(description="Show only in a sandboxed iframe, never inject it raw.")
+    text_body: str

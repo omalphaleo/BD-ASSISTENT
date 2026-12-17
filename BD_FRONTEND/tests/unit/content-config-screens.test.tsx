@@ -18,6 +18,7 @@ import VoiceScreen from "@/components/content/VoiceScreen";
 const mocks = vi.hoisted(() => ({
   role: "admin",
   getVoice: vi.fn(),
+  getCompany: vi.fn(), // the Company details card of the Structures page (T-526)
   updateVoice: vi.fn(),
   restoreVoice: vi.fn(),
   assist: vi.fn(),
@@ -44,6 +45,7 @@ vi.mock("@/lib/auth-context", () => ({ useCurrentUser: () => ({ role: mocks.role
 vi.mock("@/lib/content/api", () => ({
   aiAssistSectionContentAiAssistSectionPost: mocks.assist,
   getVoiceContentVoiceGet: mocks.getVoice,
+  getCompanyProfileContentCompanyProfileGet: mocks.getCompany,
   updateVoiceContentVoicePatch: mocks.updateVoice,
   restoreVoiceDefaultContentVoiceRestoreDefaultPost: mocks.restoreVoice,
   getVoiceVersionsContentVoiceVersionsGet: mocks.voiceVersions,
@@ -137,6 +139,17 @@ beforeEach(() => {
   vi.resetAllMocks();
   mocks.role = "admin";
   mocks.getVoice.mockResolvedValue(ok(voice));
+  mocks.getCompany.mockResolvedValue(
+    ok({
+      website: "https://alphaleo.tech/",
+      linkedin_url: "https://www.linkedin.com/company/alphaleo/home/",
+      logo_url: "",
+      location: "Hyderabad, Telangana",
+      tagline: "",
+      default_title: "",
+      version: 0,
+    }),
+  );
   mocks.voiceVersions.mockResolvedValue(ok(versions));
   mocks.listSizes.mockResolvedValue(ok({ profiles: [sizeProfile, enterprise] }));
   mocks.listIndustries.mockResolvedValue(ok({ profiles: [industryProfile] }));
@@ -476,7 +489,8 @@ describe("Structures screen", () => {
     const form = await screen.findByRole("form", { name: "Edit First email" });
     await openSection(user, form, "subject");
     expect(screen.getByText(/Instruction to the AI: Write a subject\./)).toBeInTheDocument();
-    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    // Scoped to the structure: the Company details card above it also has (disabled) boxes.
+    expect(within(form).queryByRole("textbox")).not.toBeInTheDocument();
   });
 
   it("sends only the changed word limit, fixed text and AI limit", async () => {
@@ -557,7 +571,39 @@ describe("Structures screen", () => {
     await user.click(screen.getByRole("button", { name: /First email/ }));
     expect(await screen.findByText(/80 to 120 words/)).toBeInTheDocument();
     expect(screen.getByText("Hi {first_name},")).toBeInTheDocument();
-    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    const editForm = screen.getByRole("form", { name: "Edit First email" });
+    expect(within(editForm).queryByRole("textbox")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Save|Restore/ })).not.toBeInTheDocument();
+  });
+
+  it("lists the placeholders, including the company ones, under an admin's fixed text", async () => {
+    const user = userEvent.setup();
+    render(<StructuresScreen />);
+    await user.click(await screen.findByRole("button", { name: /First email/ }));
+    const form = await screen.findByRole("form", { name: "Edit First email" });
+    await openSection(user, form, "greeting");
+
+    for (const token of [
+      "{first_name}",
+      "{rep_name}",
+      "{rep_title}",
+      "{rep_title_line}",
+      "{company_line}",
+      "{rep_phone}",
+      "{company_website}",
+      "{company_linkedin}",
+      "{company_location}",
+      "{company_tagline}",
+    ]) {
+      expect(within(form).getByText(token)).toBeInTheDocument();
+    }
+    expect(within(form).getByText(/has no value is left out of the email/)).toBeInTheDocument();
+  });
+
+  it("shows the Company details card above the structures", async () => {
+    render(<StructuresScreen />);
+
+    expect(await screen.findByRole("heading", { name: "Company details" })).toBeInTheDocument();
+    expect(await screen.findByLabelText("Website")).toHaveValue("https://alphaleo.tech/");
   });
 });

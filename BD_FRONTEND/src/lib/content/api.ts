@@ -13,6 +13,7 @@ export {
   aiAssistSectionContentAiAssistSectionPost,
   approveKnowledgeItemKnowledgeItemsItemIdApprovePost,
   createKnowledgeItemKnowledgeItemsPost,
+  getCompanyProfileContentCompanyProfileGet,
   getIndustryProfileVersionsContentProfilesIndustryKeyVersionsGet,
   getSizeProfileVersionsContentProfilesSizeKeyVersionsGet,
   getStructureVersionsContentStructuresStepVersionsGet,
@@ -31,6 +32,7 @@ export {
   restoreVoiceDefaultContentVoiceRestoreDefaultPost,
   restoreVoiceVersionContentVoiceVersionsVersionNumberRestorePost,
   retireKnowledgeItemKnowledgeItemsItemIdRetirePost,
+  updateCompanyProfileContentCompanyProfilePut,
   updateIndustryProfileContentProfilesIndustryKeyPatch,
   updateKnowledgeItemKnowledgeItemsItemIdPatch,
   updateSizeProfileContentProfilesSizeKeyPatch,
@@ -39,6 +41,8 @@ export {
 } from "@/lib/api/sdk.gen";
 export type {
   AssistSection,
+  CompanyProfileResponse,
+  CompanyProfileUpdate,
   ConfigVersionListResponse,
   ConfigVersionResponse,
   EmailStructureStep,

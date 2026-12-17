@@ -32,6 +32,14 @@ export const WAITING_FOR_ADMIN_TEXT = "Waiting for the admin to approve or rejec
 /** Leads shown per page on the detail screen. */
 export const LEAD_PAGE_SIZE = 50;
 
+/** Campaign states that have a live execution monitor page (shared by the detail page and the list menu). */
+export const MONITOR_STATUSES: readonly string[] = [
+  "running",
+  "paused",
+  "pending_admin_approval",
+  "completed",
+];
+
 /** Shown wherever the target date is, because the completion estimate arrives with sending (M5). */
 export const PLANNED_NOTE = "planned: the completion estimate arrives with sending";
 
