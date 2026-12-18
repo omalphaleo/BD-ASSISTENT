@@ -14738,7 +14738,7 @@
         ]
       },
       "post": {
-        "description": "Add leads to the caller's draft campaign; ineligible ones are skipped with a reason.",
+        "description": "Add leads to the caller's campaign; ineligible ones are skipped with a reason.\n\nAllowed while the campaign is a draft, in review, waiting for approval or approved. Past\ndrafting, only the new leads are drafted (the campaign shows \"generating\" until they are\ndone) and nobody else's drafts or approvals change. Refused once every lead is approved.",
         "operationId": "add_campaign_leads_campaigns__campaign_id__leads_post",
         "parameters": [
           {
@@ -14797,7 +14797,7 @@
             "description": "No such campaign, or another rep's."
           },
           "409": {
-            "description": "The campaign is no longer a draft."
+            "description": "Adding is not possible in the campaign's stage (generating, running, paused, pending admin approval, completed or cancelled), or every lead is already approved or sending is scheduled."
           },
           "422": {
             "content": {

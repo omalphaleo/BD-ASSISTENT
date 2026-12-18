@@ -1,0 +1,360 @@
+/*
+ * Styles for the finished-import report (ImportReport.tsx, StatGrid.tsx): header status pill,
+ * the Totals tiles and the "Why rows failed" card.
+ *
+ * Needed so the report gets its dashboard look without touching shared global classes. The header
+ * (back arrow, title) reuses importProgress.module.css. The blue, green, purple, amber and teal
+ * tints are local custom properties on each tone class, with the shared tokens as fallbacks.
+ */
+
+.page {
+  --ir-card-radius: 18px;
+  --ir-blue: #1d4ed8;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* ---------- header status pill ---------- */
+.fileLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-1) 0 0;
+  color: var(--text-secondary);
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px var(--space-3);
+  font-weight: 600;
+  border-radius: 999px;
+}
+
+.pillOk {
+  color: var(--ok, #146c43);
+  background: var(--ok-soft, #e4f5ec);
+}
+
+.pillRunning {
+  color: var(--info, #1b5e9f);
+  background: var(--info-soft, #e6f0fa);
+}
+
+.pillFailed {
+  color: var(--danger, #b42318);
+  background: var(--danger-soft, #fdecea);
+}
+
+.pillNeutral {
+  color: var(--neutral, #44546a);
+  background: var(--neutral-soft, #eef1f5);
+}
+
+/* ---------- two columns ---------- */
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 55fr) minmax(0, 45fr);
+  gap: var(--space-4);
+  align-items: stretch;
+}
+
+.card {
+  min-width: 0;
+  padding: var(--space-5);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--ir-card-radius);
+  box-shadow: var(--shadow-sm);
+}
+
+.cardHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.cardTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.warnCircle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  color: var(--danger, #b42318);
+  background: var(--danger-soft, #fdecea);
+  border-radius: 50%;
+}
+
+.viewAll {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--ir-blue);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.viewAll:hover {
+  text-decoration: underline;
+}
+
+.viewAll:focus-visible,
+.open:focus-visible,
+.download:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* ---------- Totals tiles ---------- */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+}
+
+/* First row three tiles (2 of 6 columns each), then four tiles two per row (3 columns each). */
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  grid-column: span 3;
+  gap: var(--space-2);
+  min-height: 140px;
+  padding: var(--space-5) var(--space-3);
+  text-align: center;
+  background: var(--tint);
+  border: 1px solid var(--edge);
+  border-radius: var(--ir-card-radius);
+}
+
+.tile:nth-child(-n + 3) {
+  grid-column: span 2;
+  min-height: 150px;
+}
+
+.toneBlue {
+  --tint: #eaf1fe;
+  --edge: #c7d9f8;
+  --ink: #2563eb;
+}
+
+.toneGreen {
+  --tint: #e6f6ee;
+  --edge: #bfe5d0;
+  --ink: #15803d;
+}
+
+.tonePurple {
+  --tint: #f1ebfb;
+  --edge: #d9cbf2;
+  --ink: #7c3aed;
+}
+
+.toneAmber {
+  --tint: #fdf0e2;
+  --edge: #f5d3a8;
+  --ink: #c2610c;
+}
+
+.toneTeal {
+  --tint: #e3f6f4;
+  --edge: #b7e4df;
+  --ink: #0f857d;
+}
+
+.toneNeutral {
+  --tint: #eef2f7;
+  --edge: #d3dce8;
+  --ink: #51637c;
+}
+
+.tileIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: auto;
+  color: var(--ink);
+  background: var(--bg-surface);
+  border-radius: 50%;
+}
+
+.tile dd {
+  margin: 0;
+  font-size: calc(var(--text-xl) * 1.15);
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text-primary);
+}
+
+.tile dt {
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+}
+
+/* Small round white download button in the top-right corner. */
+.download {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  color: var(--ir-blue);
+  background: var(--bg-surface);
+  border: 1px solid var(--edge);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.download:hover:not(:disabled) {
+  box-shadow: var(--shadow-sm);
+}
+
+.download:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* The label of a clickable tile is a real button that looks like text. */
+.open {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.tileClickable {
+  cursor: pointer;
+  transition: box-shadow 0.15s ease;
+}
+
+.tileClickable:hover {
+  box-shadow: var(--shadow-md);
+}
+
+.tileClickable:hover .open,
+.open:hover {
+  color: var(--ir-blue);
+  text-decoration: underline;
+}
+
+/* A zero tile: muted, no pointer, no hover, its download button disabled. */
+.tileDisabled {
+  color: var(--text-disabled);
+  background: var(--bg-muted);
+  border-color: var(--border-subtle);
+  cursor: not-allowed;
+}
+
+.tileDisabled .tileIcon,
+.tileDisabled dd,
+.tileDisabled dt {
+  color: var(--text-disabled);
+}
+
+/* ---------- Why rows failed table ---------- */
+.reasons {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.reasons th {
+  padding: var(--space-3);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-align: left;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  background: #eaf1fe;
+}
+
+.reasons th:last-child,
+.reasons td:last-child {
+  text-align: right;
+}
+
+.reasons td {
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+}
+
+.reasonCell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.reasonIcon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  color: var(--ir-blue);
+  background: #eaf1fe;
+  border-radius: 50%;
+}
+
+.count {
+  font-weight: 600;
+}
+
+/* ---------- responsive ---------- */
+@media (max-width: 1100px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .tile,
+  .tile:nth-child(-n + 3) {
+    grid-column: span 3;
+  }
+}
+
+@media (max-width: 420px) {
+  .tile,
+  .tile:nth-child(-n + 3) {
+    grid-column: span 6;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tileClickable {
+    transition: none;
+  }
+}

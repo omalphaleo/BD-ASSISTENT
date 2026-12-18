@@ -1,13 +1,14 @@
 "use client";
 
 /**
- * The "Add contacts" dialog of a draft campaign's Contacts tab (T-467).
+ * The "Add contacts" dialog, opened from the campaign header and the Contacts tab (T-467, T-203).
  *
- * Needed so the owner can add more leads to a campaign that is still a draft: it searches the
+ * Needed so the owner can add more leads to a campaign until it is fully approved: it searches the
  * existing lead search, marks leads that are already in the campaign or ineligible (by what the
  * search returns), and sends the ticked ids to POST /campaigns/{id}/leads. It does not pre-filter
  * what the server would say: the server decides, and its skipped reasons are shown afterwards. A
- * refusal (not a draft, not permitted) is shown inside the dialog, which stays open.
+ * refusal (stage not allowed, fully approved, not permitted) is shown inside the dialog, which
+ * stays open. Past the draft stage a short line says the new contacts are drafted right away.
  */
 import { useCallback, useEffect, useState } from "react";
 
@@ -33,12 +34,25 @@ import {
 import { describeCampaignFailure } from "@/lib/campaigns/campaigns";
 import { displayName } from "@/lib/search/format";
 
-/** Renders the dialog; mount it only while it is open. `onAdded` runs after a successful save. */
+/** Shown at the top of the dialog once the campaign is past the draft stage (T-203). */
+export const DRAFTED_RIGHT_AWAY_NOTE =
+  "New contacts are drafted right away. The campaign shows Generating for a moment and approvals pause until their drafts are ready.";
+
+/**
+ * Renders the dialog; mount it only while it is open. `onAdded` runs after a successful save.
+ * `draftedRightAway` is true for a campaign that is not a draft (the new leads are drafted at once).
+ */
 export default function AddContactsDialog({
   campaignId,
   onClose,
   onAdded,
-}: Readonly<{ campaignId: string; onClose: () => void; onAdded: () => void }>) {
+  draftedRightAway = false,
+}: Readonly<{
+  campaignId: string;
+  onClose: () => void;
+  onAdded: () => void;
+  draftedRightAway?: boolean;
+}>) {
   const toast = useToast();
   const [text, setText] = useState("");
   const [rows, setRows] = useState<SearchRow[]>([]);
@@ -132,8 +146,8 @@ export default function AddContactsDialog({
         onAdded();
         onClose();
       } else {
-        // The server's own message (for example "Leads can only be added while the campaign is a
-        // draft."), never the raw error object.
+        // The server's own message (for example "All leads are already approved, so contacts can
+        // no longer be added."), never the raw error object.
         setSaveError(describeCampaignFailure(result.response?.status, result.error));
       }
     } catch {
@@ -184,6 +198,7 @@ export default function AddContactsDialog({
       }
     >
       <div className="add-contacts">
+        {draftedRightAway && <p className="notice notice-info">{DRAFTED_RIGHT_AWAY_NOTE}</p>}
         <SearchField
           label="Search leads"
           placeholder="Search by job title or company"

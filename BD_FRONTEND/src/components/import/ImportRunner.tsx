@@ -76,7 +76,14 @@ export default function ImportRunner({ importId }: Props) {
   if (stage === "progress") {
     return (
       <section className="fit-page">
-        <ImportProgress importId={importId} canAssign={canAssignOwners(user.role)} />
+        <ImportProgress
+          importId={importId}
+          canAssign={canAssignOwners(user.role)}
+          filename={imported?.filename}
+          uploadedAt={imported?.created_at}
+          worksheet={imported?.worksheet}
+          defaultCountry={imported?.default_country}
+        />
       </section>
     );
   }

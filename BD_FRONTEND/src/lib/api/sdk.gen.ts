@@ -245,7 +245,11 @@ export const listCampaignLeadsCampaignsCampaignIdLeadsGet = <ThrowOnError extend
 /**
  * Add Campaign Leads
  *
- * Add leads to the caller's draft campaign; ineligible ones are skipped with a reason.
+ * Add leads to the caller's campaign; ineligible ones are skipped with a reason.
+ *
+ * Allowed while the campaign is a draft, in review, waiting for approval or approved. Past
+ * drafting, only the new leads are drafted (the campaign shows "generating" until they are
+ * done) and nobody else's drafts or approvals change. Refused once every lead is approved.
  */
 export const addCampaignLeadsCampaignsCampaignIdLeadsPost = <ThrowOnError extends boolean = false>(options: Options<AddCampaignLeadsCampaignsCampaignIdLeadsPostData, ThrowOnError>): RequestResult<AddCampaignLeadsCampaignsCampaignIdLeadsPostResponses, AddCampaignLeadsCampaignsCampaignIdLeadsPostErrors, ThrowOnError> => (options.client ?? client).post<AddCampaignLeadsCampaignsCampaignIdLeadsPostResponses, AddCampaignLeadsCampaignsCampaignIdLeadsPostErrors, ThrowOnError>({
     url: '/campaigns/{campaign_id}/leads',

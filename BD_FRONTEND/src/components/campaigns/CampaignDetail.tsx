@@ -18,6 +18,7 @@ import { useState } from "react";
 
 import AttachmentsPanel from "@/components/campaigns/AttachmentsPanel";
 import CampaignActivityTab from "@/components/campaigns/detail/CampaignActivityTab";
+import AddContactsDialog from "@/components/campaigns/detail/AddContactsDialog";
 import CampaignContactsTab from "@/components/campaigns/detail/CampaignContactsTab";
 import CampaignEmailsTab from "@/components/campaigns/detail/CampaignEmailsTab";
 import CampaignSummary from "@/components/campaigns/CampaignSummary";
@@ -63,6 +64,7 @@ import {
   ESTIMATE_STATUSES,
   PANEL_STATUSES,
 } from "@/lib/campaigns/operation/helpers";
+import { canAddContacts } from "@/lib/campaigns/can-add-contacts";
 import { useCampaignOperation } from "@/lib/campaigns/operation/use-operation";
 import { useCampaign } from "@/lib/campaigns/use-campaign";
 import Button from "@/components/ui/Button";
@@ -97,6 +99,10 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
   const [search, setSearch] = useState("");
   // Whether the attachments panel is open; the paperclip button in the Leads card header toggles it.
   const [showAttachments, setShowAttachments] = useState(false);
+  // One Add contacts dialog serves the header button and the Contacts tab button (T-203);
+  // `contactsKey` makes the Contacts tab read its list again after an add.
+  const [addingContacts, setAddingContacts] = useState(false);
+  const [contactsKey, setContactsKey] = useState(0);
   const op = useCampaignOperation({ campaignId, onChanged: reload });
   const router = useRouter();
   const pathname = usePathname();
@@ -222,6 +228,8 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
     : 0;
   // Rep: the whole-campaign request was sent and the admin has not decided yet.
   const campaignRequestPending = isRep && (campaign.waiting_campaign_count ?? 0) > 0;
+  // The one rule for both "Add contact" buttons (owning rep, four stages, not fully approved).
+  const canAdd = canAddContacts(campaign, user, approvalsDone);
 
   return (
     <section className="campaign-detail-page">
@@ -279,6 +287,20 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
           <ButtonLink variant="primary" href={`/review?campaign=${campaign.id}`}>
             Review the drafts
           </ButtonLink>
+        )}
+        {canAdd && (
+          <Button aria-haspopup="dialog" onClick={() => setAddingContacts(true)}>
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
+              <path
+                d="M8 3v10M3 8h10"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+              />
+            </svg>
+            Add contact
+          </Button>
         )}
         {/* Rep's whole-campaign request, beside "Review the drafts" (T-249). The count only decides
             whether to show it; it is never in the label. */}
@@ -403,6 +425,17 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
         />
       )}
 
+      {addingContacts && (
+        <AddContactsDialog
+          campaignId={campaignId}
+          draftedRightAway={campaign.status !== "draft"}
+          onClose={() => setAddingContacts(false)}
+          onAdded={() => {
+            reload(); // the campaign (it may now be Generating) and its counts
+            setContactsKey((key) => key + 1); // the Contacts tab list
+          }}
+        />
+      )}
       <Tabs
         label="Campaign sections"
         tabs={DETAIL_TABS}
@@ -412,8 +445,9 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
       {tab === "contacts" && (
         <CampaignContactsTab
           campaignId={campaignId}
-          canAdd={isRep && campaign.status === "draft" && campaign.owner.id === user.id}
-          onAdded={reload}
+          canAdd={canAdd}
+          onAdd={() => setAddingContacts(true)}
+          refreshKey={contactsKey}
         />
       )}
       {tab === "emails" && <CampaignEmailsTab campaignId={campaignId} />}

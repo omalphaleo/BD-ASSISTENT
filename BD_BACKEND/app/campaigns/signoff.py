@@ -17,6 +17,7 @@ from app.campaigns.models import (
     Campaign,
     CampaignLead,
     CampaignStatus,
+    EligibilityResult,
     EmailSequence,
     SequenceStatus,
 )
@@ -89,6 +90,30 @@ def refresh_campaign_status(db: Session, campaign: Campaign) -> None:
         campaign.status = CampaignStatus.APPROVED
     else:
         campaign.status = CampaignStatus.AWAITING_REVIEW
+
+
+def is_fully_approved(db: Session, campaign_id: uuid.UUID) -> bool:
+    """True when every active lead has an Approved sequence and at least one exists (T-202).
+
+    Same rule the scheduling step applies (`outreach.campaign_control.count_unapproved_leads`
+    and `has_approved_lead`): excluded leads are never sent, so they do not count, and every
+    other lead's sequence must be Approved. It lives here because `campaigns` may not import
+    `outreach` (the dependency direction in ARCHITECTURE.md); keep the two rules in step.
+    Adding contacts is refused once this is true, because the admin has nothing left to decide.
+    """
+    counts = dict(
+        db.execute(
+            select(EmailSequence.status, func.count())
+            .join(CampaignLead, CampaignLead.id == EmailSequence.campaign_lead_id)
+            .where(
+                CampaignLead.campaign_id == campaign_id,
+                CampaignLead.eligibility_result != EligibilityResult.EXCLUDED,
+            )
+            .group_by(EmailSequence.status)
+        ).all()
+    )
+    approved = counts.pop(SequenceStatus.APPROVED, 0)
+    return approved > 0 and not any(counts.values())
 
 
 def _withdraw(sequence: EmailSequence, actor: User) -> bool:

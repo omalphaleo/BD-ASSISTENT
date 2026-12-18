@@ -32,6 +32,7 @@ from app.campaigns.selection import (
 )
 from app.campaigns.services import (
     CampaignNameConflictError,
+    CampaignFullyApprovedError,
     CampaignNotDraftError,
     CampaignNotFoundError,
     CampaignNotGeneratingError,
@@ -58,7 +59,8 @@ NO_SELECTED_LEADS = "None of the selected leads were found"
 INVALID_TARGET_DATE = "The target date cannot be in the past"
 INVALID_CUSTOM_SETTINGS = "The custom sending settings are not valid"
 NOT_A_DRAFT = "The campaign was already submitted"
-LEADS_DRAFT_ONLY = "Leads can only be added while the campaign is a draft."
+LEADS_NOT_ADDABLE = "Contacts cannot be added to the campaign in its current stage."
+LEADS_FULLY_APPROVED = "All leads are already approved, so contacts can no longer be added."
 NO_ELIGIBLE_LEADS = "The campaign has no eligible leads"
 NOT_GENERATING = "The campaign is not generating, so there is nothing to retry"
 DEFAULT_PAGE_SIZE = 50
@@ -152,22 +154,40 @@ def submit_campaign(campaign_id: uuid.UUID, author: Author, db: Db, queue: Queue
     responses={
         403: {"description": "Not the campaign's owner (a manager or admin is read-only)."},
         404: {"description": "No such campaign, or another rep's."},
-        409: {"description": "The campaign is no longer a draft."},
+        409: {
+            "description": (
+                "Adding is not possible in the campaign's stage (generating, running, paused, "
+                "pending admin approval, completed or cancelled), or every lead is already "
+                "approved or sending is scheduled."
+            )
+        },
         422: {"description": "No ids, more than 500, or a repeated id."},
     },
 )
 def add_campaign_leads(
-    campaign_id: uuid.UUID, body: CampaignLeadsAdd, request: Request, author: Author, db: Db
+    campaign_id: uuid.UUID,
+    body: CampaignLeadsAdd,
+    request: Request,
+    author: Author,
+    db: Db,
+    queue: Queue,
 ) -> Any:
-    """Add leads to the caller's draft campaign; ineligible ones are skipped with a reason."""
+    """Add leads to the caller's campaign; ineligible ones are skipped with a reason.
+
+    Allowed while the campaign is a draft, in review, waiting for approval or approved. Past
+    drafting, only the new leads are drafted (the campaign shows "generating" until they are
+    done) and nobody else's drafts or approvals change. Refused once every lead is approved.
+    """
     try:
         return services.add_leads(
-            db, author, campaign_id, body.person_ids, ip_address=_client_ip(request)
+            db, author, campaign_id, body.person_ids, queue=queue, ip_address=_client_ip(request)
         )
     except CampaignNotFoundError:
         return _error(status.HTTP_404_NOT_FOUND, CAMPAIGN_NOT_FOUND)
     except CampaignNotDraftError:
-        return _error(status.HTTP_409_CONFLICT, LEADS_DRAFT_ONLY)
+        return _error(status.HTTP_409_CONFLICT, LEADS_NOT_ADDABLE)
+    except CampaignFullyApprovedError:
+        return _error(status.HTTP_409_CONFLICT, LEADS_FULLY_APPROVED)
 
 
 @router.post(

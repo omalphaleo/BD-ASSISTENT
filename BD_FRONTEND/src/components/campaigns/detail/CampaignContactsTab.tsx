@@ -7,12 +7,12 @@
  * existing leads endpoint of the campaign and shows only what that endpoint returns (name, job
  * title, company and the lead's status in this campaign; the endpoint deliberately has no email,
  * industry or location). Search and sort work on the page already loaded; paging asks the server.
- * T-467: while the campaign is a draft and the viewer may edit it (`canAdd`, decided by the page),
- * an "Add contact" button opens the Add contacts dialog; the server still decides each add.
+ * T-467, T-203: when the page says the viewer may add (`canAdd`, from canAddContacts), an
+ * "Add contact" button calls `onAdd`; the page owns the one Add contacts dialog, and `refreshKey`
+ * reloads this list after an add. The server still decides each add.
  */
 import { useEffect, useMemo, useState } from "react";
 
-import AddContactsDialog from "@/components/campaigns/detail/AddContactsDialog";
 import Button from "@/components/ui/Button";
 import DataTable, { type Column, type SortState } from "@/components/ui/DataTable";
 import EmptyState from "@/components/ui/EmptyState";
@@ -56,20 +56,27 @@ const COLUMNS: readonly Column<CampaignLeadResponse>[] = [
 export default function CampaignContactsTab({
   campaignId,
   canAdd = false,
-  onAdded,
+  onAdd,
+  refreshKey = 0,
 }: Readonly<{
   campaignId: string;
-  /** True for a draft campaign the viewer may edit; shows the Add contact button. */
+  /** True when the viewer may add contacts now (canAddContacts); shows the Add contact button. */
   canAdd?: boolean;
-  /** Runs after contacts were added, so the page can refresh its counts. */
-  onAdded?: () => void;
+  /** Opens the page's Add contacts dialog. */
+  onAdd?: () => void;
+  /** Changes after contacts were added, so the list is read again. */
+  refreshKey?: number;
 }>) {
   const [page, setPage] = useState(1);
   const [data, setData] = useState<CampaignLeadListResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [adding, setAdding] = useState(false);
-  const [reloadCount, setReloadCount] = useState(0);
+  // After an add (refreshKey changes) go back to the first page, where the new rows are.
+  const [seenRefreshKey, setSeenRefreshKey] = useState(refreshKey);
+  if (seenRefreshKey !== refreshKey) {
+    setSeenRefreshKey(refreshKey);
+    setPage(1);
+  }
   const [sort, setSort] = useState<SortState>({ key: "name", direction: "asc" });
 
   useEffect(() => {
@@ -95,7 +102,7 @@ export default function CampaignContactsTab({
     return () => {
       cancelled = true;
     };
-  }, [campaignId, page, reloadCount]);
+  }, [campaignId, page, refreshKey]);
 
   const rows = useMemo(() => {
     const found = filterLeadsBySearch(data?.items ?? [], search);
@@ -132,7 +139,7 @@ export default function CampaignContactsTab({
             />
           </div>
           {canAdd && (
-            <Button variant="primary" aria-haspopup="dialog" onClick={() => setAdding(true)}>
+            <Button variant="primary" aria-haspopup="dialog" onClick={onAdd}>
               Add contact
             </Button>
           )}
@@ -163,17 +170,6 @@ export default function CampaignContactsTab({
           }
         />
       </div>
-      {adding && (
-        <AddContactsDialog
-          campaignId={campaignId}
-          onClose={() => setAdding(false)}
-          onAdded={() => {
-            setPage(1);
-            setReloadCount((count) => count + 1);
-            onAdded?.();
-          }}
-        />
-      )}
     </section>
   );
 }

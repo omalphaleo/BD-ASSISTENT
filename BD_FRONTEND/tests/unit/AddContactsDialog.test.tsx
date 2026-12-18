@@ -1,5 +1,5 @@
 /**
- * Component tests for the Add contact button and dialog on the campaign Contacts tab (T-467).
+ * Component tests for the Add contact button and dialog on the campaign Contacts tab (T-467, T-203).
  *
  * Needed so the button shows only when the page allows it (a draft the viewer owns), the dialog
  * sends the ticked ids to the new add route, disables leads already in the campaign or ineligible,
@@ -105,9 +105,21 @@ describe("AddContactsDialog", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it("past the draft stage shows the drafted-right-away line, and not for a draft", async () => {
+    const { rerender } = render(
+      <AddContactsDialog campaignId="c1" onClose={vi.fn()} onAdded={vi.fn()} draftedRightAway />,
+    );
+    expect(
+      await screen.findByText(/New contacts are drafted right away\. The campaign shows Generating/),
+    ).toBeInTheDocument();
+
+    rerender(<AddContactsDialog campaignId="c1" onClose={vi.fn()} onAdded={vi.fn()} />);
+    expect(screen.queryByText(/drafted right away/)).not.toBeInTheDocument();
+  });
+
   it("shows the server's refusal inside the dialog and stays open (409)", async () => {
     mocks.add.mockResolvedValue({
-      error: { detail: "Leads can only be added while the campaign is a draft." },
+      error: { detail: "All leads are already approved, so contacts can no longer be added." },
       response: { status: 409 },
     });
     const onClose = vi.fn();
@@ -117,7 +129,7 @@ describe("AddContactsDialog", () => {
     await userEvent.click(screen.getByRole("button", { name: "Add 1 contact" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Leads can only be added while the campaign is a draft.",
+      "All leads are already approved, so contacts can no longer be added.",
     );
     expect(onClose).not.toHaveBeenCalled();
     expect(mocks.toast).not.toHaveBeenCalled();
