@@ -3,7 +3,7 @@
 /**
  * The Unassigned leads screen: list, select and assign an owner (task M3-B3, D-075).
  *
- * Needed so a manager or admin can hand out leads that imports left without an owner. Works from
+ * Needed so an admin can hand out leads that imports left without an owner. Works from
  * its own list, not from the search selection. The screen only calls the generated client and
  * shows the server's answer: it is shown to every signed-in user and the server allows or refuses
  * (a refusal appears as a message); the server also checks that the owner is an active user and

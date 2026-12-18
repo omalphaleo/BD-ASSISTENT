@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The owner control of one lead: shows the owner and lets a manager or admin change it (M3-B5).
+ * The owner control of one lead: shows the owner and lets an admin change it (M3-B5).
  *
  * Needed so the lead page can assign an owner without going through the Unassigned list. It
  * only calls the generated client and shows the server's answer: the control is shown to every

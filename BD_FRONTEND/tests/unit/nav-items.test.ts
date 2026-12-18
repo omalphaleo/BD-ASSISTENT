@@ -30,22 +30,6 @@ const COMMON_LABELS = [
   "My mailboxes",
   "My profile",
 ];
-// Managers also review duplicates (REVIEW_DUPLICATES: manager and admin).
-const MANAGER_LABELS = [
-  "Dashboard",
-  "Leads",
-  "Import",
-  "Quarantine",
-  "Duplicates",
-  "Unassigned",
-  "Opt-outs",
-  "Campaigns",
-  "Review",
-  "Outbox",
-  "Replies",
-  ...CONTENT_LABELS,
-  "My profile",
-];
 // Menu order matters: Admin screens and Users sit before "My profile", which is always last.
 const ADMIN_LABELS = [
   "Dashboard",
@@ -81,9 +65,6 @@ describe("NAV_ITEMS", () => {
     expect(labelsFor("rep")).toEqual(COMMON_LABELS);
   });
 
-  it("manager: sees the common links plus Duplicates and Unassigned, and no Setup or Users link", () => {
-    expect(labelsFor("manager")).toEqual(MANAGER_LABELS);
-  });
 
   it("admin: sees every link, including the Admin screens and Users", () => {
     expect(labelsFor("admin")).toEqual(ADMIN_LABELS);

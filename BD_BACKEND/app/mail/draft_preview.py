@@ -6,7 +6,7 @@ pipeline uses (`render_html`, `render_text`, `signature_data_for_owner`, `reply_
 preview cannot show something different from what is sent. Strictly read-only: it never commits,
 creates a thread or outbox row, writes an audit event or changes a draft or status, and it shows
 the SAVED draft only (an unsaved edit must be saved first). Who may look is decided by
-`review.get_sequence`: the owner, or read-only for a manager or admin; anyone else gets "not found".
+`review.get_sequence`: the owner, or read-only for an admin; anyone else gets "not found".
 """
 
 import uuid

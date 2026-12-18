@@ -524,7 +524,7 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
                 </button>
               )}
             </div>
-            {/* Admins and reps attach files here; managers only see the list (T-218). */}
+            {/* Admins and reps attach files here; others only see the list (T-218). */}
             <button
               className="icon-button"
               type="button"

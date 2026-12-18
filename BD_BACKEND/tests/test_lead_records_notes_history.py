@@ -285,7 +285,7 @@ def test_anonymous_callers_are_refused(app: FastAPI, db_session: Session) -> Non
 def test_every_role_can_add_and_read_notes(
     app: FastAPI, db_session: Session, role: UserRole
 ) -> None:
-    """Rep, manager and admin may add a note (201) and read the list (200)."""
+    """Rep and admin may add a note (201) and read the list (200)."""
     person = make_person(db_session)
     client = _client(db_session, app, role)
 

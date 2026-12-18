@@ -172,9 +172,9 @@ def test_stale_version_is_a_conflict_and_saves_nothing(db_session: Session) -> N
     assert read_company_profile(db_session).location == "Pune"
 
 
-@pytest.mark.parametrize("role", [UserRole.REP, UserRole.MANAGER])
+@pytest.mark.parametrize("role", [UserRole.REP])
 def test_only_an_admin_may_save(db_session: Session, role: UserRole) -> None:
-    """A rep or manager is refused by the service itself, not only by the route."""
+    """A rep is refused by the service itself, not only by the route."""
     with pytest.raises(PermissionDeniedError):
         update_company_profile(db_session, make_user(db_session, role=role), VALID, 0)
 
@@ -230,7 +230,7 @@ def test_cleared_value_stays_empty_instead_of_the_default(db_session: Session) -
 
 
 def test_every_role_may_read_and_anonymous_may_not(db_session: Session, app: FastAPI) -> None:
-    """GET works for rep, manager and admin (public company data); no session answers 401."""
+    """GET works for rep and admin (public company data); no session answers 401."""
     for role in UserRole:
         response = _client(db_session, app, make_user(db_session, role=role)).get(URL)
         assert response.status_code == 200
@@ -240,9 +240,9 @@ def test_every_role_may_read_and_anonymous_may_not(db_session: Session, app: Fas
 
 
 def test_put_is_admin_only(db_session: Session, app: FastAPI) -> None:
-    """PUT answers 403 for a rep, a manager and an anonymous caller (CSRF first); saves nothing."""
+    """PUT answers 403 for a rep and an anonymous caller (CSRF first); saves nothing."""
     body = {**VALID, "version": 0, "location": "Pune"}
-    for role in (UserRole.REP, UserRole.MANAGER):
+    for role in (UserRole.REP,):
         client = _client(db_session, app, make_user(db_session, role=role))
         assert client.put(URL, json=body).status_code == 403
     assert _client(db_session, app, None).put(URL, json=body).status_code == 403

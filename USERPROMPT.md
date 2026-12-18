@@ -9275,5 +9275,56 @@ Prompt: STAGE 2, FRONTEND: "Add contact" beside "Review the drafts". No git writ
 Status: Completed
 
 Summary: Added the header "Add contact" button beside "Review the drafts" using one rule (`lib/campaigns/can-add-contacts.ts`) shared with the Contacts tab; `CampaignDetail.tsx` now owns the single `AddContactsDialog` (new drafted-right-away line for non-draft campaigns) and the tab takes `onAdd` and `refreshKey`. New `can-add-contacts.test.ts`; `AddContactsDialog.test.tsx` updated. Not run or viewed in a browser.
+## T-598: Users page missing Add user button for admin with no role (2026-12-18)
+
+Prompt: http://localhost:3000/users in this page in admin no role there is no add user button
+
+Status: Needs input
+
+Summary: The button exists in `UsersPanel.tsx` but only rendered after the user list loaded; a failed list call (e.g. 403) showed only an error line. The error state now keeps the header and Add user button. Root cause for the reporter's account not confirmed. Not viewed in a browser.
+
+Status update: Needs input (2026-12-18).
+
+Follow-up prompts (same cause found): invisible primary button fixed (`--accent-gradient` was undefined, now solid logo navy in `ui.module.css`), frontend image rebuilt. Status: Completed.
+
+## T-599: Add user as a pop-up instead of a right-side panel (2026-12-18)
+
+Prompt: instead of showing add user on right sidebar make it like a pop-up and do styling according to our application
+
+Status: Completed
+
+Summary: `CreateUserDrawer.tsx` no longer passes `placement="right"` to the shared `Dialog`, so Add user opens as the same centred pop-up as Edit user (same fields, buttons and theme). Frontend image rebuilt. Not viewed in a browser.
+
+Status update: Completed (2026-12-18).
+
+Follow-ups under T-599: pop-up made wide, then changed to a compact near-square "compact" Dialog size (34rem) with stacked, evenly spaced fields. Status: Completed.
+
+## T-600: Remove the manager role everywhere (2026-12-18)
+
+Prompt: remove manager role from entire application and also change documentation where i write about it for now i dont want manager role for this application i only need admin and user role
+
+Status: Completed
+
+Summary: Removed `UserRole.MANAGER`; every manager capability (assign leads, duplicates, remove opt-outs, see all campaigns/imports/replies/outbox/dashboard) is now admin only. Migration 0045 turns existing managers into reps and rebuilds the `user_role` enum as (rep, admin); the OpenAPI file and generated client were regenerated. The non-admin role keeps the internal value `rep` and is labelled "User" in the screens. About 85 backend and about 30 frontend test files were updated, and the docs (Q-A, plan, ARCHITECTURE, database, filedescription, milestones) were amended with T-600 notes. Backend pytest: 4270 passed, 1 unrelated failure (`test_company_profile_migration`); frontend vitest: 1 unrelated failure (`AppShell` sidebar separator).
+
+Status update: Completed (2026-12-18).
+
+## T-601: Leads filter Industry list shows only "Information" (2026-12-18)
+
+Prompt: [screenshot: Leads page, Filter by > Industry shows a single option "Information"] why here is show only information industry
+
+Status: Completed
+
+Summary: Question only, no code change. The Industry filter lists the distinct industries found on the imported leads' companies (`get_filter_options` in `search.py`); the database has one company with an industry ("Information"), so that is the only option.
+
+Status update: Completed (2026-12-18).
+
+## T-602: Fix failing test_company_profile_migration (2026-12-18)
+
+Prompt: [pytest failure: test_upgrade_accepts_company_profile_and_downgrade_removes_those_rows, DID NOT RAISE IntegrityError] fix this andd dont run pytest i will do myself just fix it or just run onlt those file which has error no all
+
+Status: Completed
+
+Summary: The company_profile migration was renumbered to 0043 (down_revision 0042), but its test still used 0043 as the "before" state and 0044 as the "after" state, so the CHECK already allowed company_profile. Retargeted the test to 0042 (before) and 0043 (after), renamed its fixture and database suffix to 0043, and fixed the migration path in FILE_STRUCTURE.md. Tests not run, as asked.
 
 Status update: Completed (2026-12-18).

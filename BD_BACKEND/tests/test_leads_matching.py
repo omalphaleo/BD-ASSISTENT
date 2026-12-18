@@ -211,7 +211,7 @@ def test_record_possible_duplicate_is_not_raised_twice(db_session: Session) -> N
 
 
 def test_not_a_duplicate_decision_is_remembered(db_session: Session) -> None:
-    """A pair a manager marked "not a duplicate" is never reopened by a later import."""
+    """A pair an admin marked "not a duplicate" is never reopened by a later import."""
     pair = make_duplicate_candidate(
         db_session, status=DuplicateStatus.NOT_DUPLICATE, decided_at=DECIDED_AT
     )

@@ -62,7 +62,7 @@ def test_anonymous_user_gets_401(db_session: Session, app: FastAPI) -> None:
 
 @pytest.mark.parametrize("role", list(UserRole))
 def test_every_signed_in_role_can_search(db_session: Session, app: FastAPI, role: UserRole) -> None:
-    """Reps, managers and admins all see every lead (D-001, D-026): 200 for each role."""
+    """Reps and admins both see every lead (D-001, D-026): 200 for each role."""
     user = make_user(db_session, role=role)
     person = make_person(db_session, first_name="Visible")
     client = _client(db_session, app, user)

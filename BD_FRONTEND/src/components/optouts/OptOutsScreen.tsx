@@ -4,7 +4,7 @@
  * The Opt-outs screen: search, add and remove (task M3-B1, D-066, D-067).
  *
  * Needed so any BD user can see which addresses must never be contacted, add one, and so a
- * manager or admin can remove one with a reason. The screen only calls the generated client and
+ * admin can remove one with a reason. The screen only calls the generated client and
  * shows the server's answer: every button is shown to every signed-in user, the server allows
  * or refuses (a refusal appears as a message), and the server normalizes the address and
  * requires the reason. A removal needs a second click.
@@ -150,7 +150,7 @@ export default function OptOutsScreen() {
       <h1>Opt-outs</h1>
       <p>
         Addresses on this list are never contacted. Anyone can add one; removing one needs a
-        reason and is allowed for managers and admins only. A removed opt-out stays on record.
+        reason and is allowed for admins only. A removed opt-out stays on record.
       </p>
 
       <form className="toolbar" onSubmit={(e) => void handleAdd(e)} aria-label="Add opt-out">

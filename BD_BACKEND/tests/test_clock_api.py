@@ -113,9 +113,9 @@ def test_changes_while_real_sending_is_on_are_409(db_session: Session, app: Fast
     assert client.get("/test-clock").json()["changes_allowed"] is False
 
 
-@pytest.mark.parametrize("role", [UserRole.REP, UserRole.MANAGER])
+@pytest.mark.parametrize("role", [UserRole.REP])
 def test_non_admins_get_403_everywhere(db_session: Session, app: FastAPI, role: UserRole) -> None:
-    """Reps and managers cannot read or change the clock."""
+    """Reps cannot read or change the clock."""
     client = _client(db_session, app, make_user(db_session, role=role))
     assert client.get("/test-clock").status_code == 403
     assert client.put("/test-clock", json={"offset_seconds": 1}).status_code == 403

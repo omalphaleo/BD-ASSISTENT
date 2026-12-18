@@ -4,7 +4,7 @@ Needed because spreadsheets name the lead's owner as text ("Jane Doe") while the
 leads to users. users have no name column, so a name is matched against the user's email:
 either the full email, or the local part split into words ("jane.doe@..." is "Jane Doe").
 The pipeline calls build_owner_index() once per run and resolve_owner() per row; an ambiguous
-or unknown name returns None, which leaves the lead in the Unassigned pool for a manager.
+or unknown name returns None, which leaves the lead in the Unassigned pool for an admin.
 """
 
 import re
@@ -68,7 +68,7 @@ def assign_owner_if_empty(db: Session, person_id: uuid.UUID, user_id: uuid.UUID)
     """Set the person's owner only when none is set, so an import never takes a lead away.
 
     Ownership is for assignment and notifications, not a lock (D-001, D-075); the conditional
-    UPDATE keeps an owner chosen by a manager or by an earlier import.
+    UPDATE keeps an owner chosen by an admin or by an earlier import.
     """
     db.execute(
         update(Person)

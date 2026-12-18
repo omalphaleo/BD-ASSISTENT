@@ -129,7 +129,7 @@ describe("describeReviewFailure", () => {
 });
 
 describe("review list helpers (T-211)", () => {
-  it("counts the statuses that wait for a rep versus a manager or admin", () => {
+  it("counts the statuses that wait for a rep versus an admin", () => {
     expect(actionStatusesFor("rep")).toEqual(["ready", "needs_attention"]);
     expect(actionStatusesFor("admin")).toContain("waiting_for_approval");
   });

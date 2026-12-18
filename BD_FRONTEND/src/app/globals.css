@@ -2407,6 +2407,13 @@ form.profile-dialog-form .editable-field textarea[readonly] {
   min-width: 0;
 }
 
+/* Fields of a short pop-up form: stacked with even spacing between them. */
+.dialog-form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
 .admin-form-span {
   grid-column: 1 / -1;
 }

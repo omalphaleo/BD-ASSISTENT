@@ -7,7 +7,7 @@
  * Needed so BD sees how many leads match and how many are chosen, can widen the choice to every
  * lead matching the filters (the filter is kept, not a list of leads, so the count is never stale)
  * and can start a campaign from the selection ("Add to campaign", which only calls the handler the
- * screen passes). Managers and admins can also assign the selected leads to an active rep. A
+ * screen passes). admins can also assign the selected leads to an active rep. A
  * disabled action explains itself in a tooltip that opens on hover and on keyboard focus, and an
  * info icon beside the count explains the green and amber rows. Assigned view uses page-scoped
  * selection so a campaign handoff cannot widen beyond the rep's explicitly selected rows. It holds
@@ -55,7 +55,7 @@ export default function SelectionBar({
   onAddToCampaign: () => void;
   /** Only a rep creates campaigns, so everyone else does not see the button. */
   canAddToCampaign: boolean;
-  /** Assignment is available to managers and admins; the backend remains authoritative. */
+  /** Assignment is available to admins; the backend remains authoritative. */
   canAssignLeads: boolean;
   assignableUsers: readonly AssignableUserResponse[];
   assignableUsersStatus: "loading" | "ready" | "error";

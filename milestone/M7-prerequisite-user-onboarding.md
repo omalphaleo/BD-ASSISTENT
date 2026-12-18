@@ -93,7 +93,7 @@ Replace the placeholder `/admin/users` screen with a complete Admin User Managem
 - **Service Functions (`app/core/services.py`):**
   - `list_users()`: Returns all users with role, active status, `must_change_password`, linked mailbox info, and timestamps.
   - `create_user(admin_user, name, email, role, mailbox_id=None)`:
-    - Validates unique normalized email and valid role (`Representative`, `Manager`, `Admin`).
+    - Validates unique normalized email and valid role (`Representative`, `Admin`).
     - Generates temporary password, saves hashed password with `must_change_password = True` and 48h expiry.
     - Optionally links an unassigned `Mailbox` if provided.
     - Records `AuditLog` event (`user.created`, without the password).
@@ -129,13 +129,13 @@ The Sending limits, Mailboxes and Mappings tabs are reachable by reps under the 
 - **Backend (`core.permissions`):**
   - New `VIEW_SENDING_LIMITS` (rep, admin): `GET /sending/limits` and `GET /sending/default-timezone`. `MANAGE_SENDING_LIMITS` stays admin-only for every `PUT` and the test-recipient routes, and each service re-checks it.
   - New `MANAGE_REFERENCE_MAPPINGS` (rep, admin): `/reference-mappings` list, create and edit (industries and states), and `PATCH /source-profiles/{id}` for name and layout. Changing `is_active` (deactivate or reactivate) stays admin-only through `MANAGE_SOURCE_PROFILES`, re-checked in `imports.profiles.update_profile`.
-  - Mailboxes need no new capability: reps use `CONNECT_OWN_MAILBOX` (`/mailbox-connections`: list own, connect, disconnect); only `MANAGE_MAILBOXES` (admin) lists all mailboxes and approves, rejects or revokes. Managers get none of these.
+  - Mailboxes need no new capability: reps use `CONNECT_OWN_MAILBOX` (`/mailbox-connections`: list own, connect, disconnect); only `MANAGE_MAILBOXES` (admin) lists all mailboxes and approves, rejects or revokes. Reps get none of these.
 - **Frontend:** the "Admin" menu link is now "Setup" for rep and admin; `lib/admin/tabs.ts` gives each tab a role list and the tab row shows reps Sending limits, Mailboxes and Mappings only. Sending limits renders read-only for a rep (inputs disabled, Save buttons hidden). The Mailboxes tab shows the caller's own mailboxes with the status badge (Pending approval, Approved, Rejected) and Connect Outlook; an admin also gets the all-mailboxes table and the approve / reject card. Mappings is unchanged for both roles.
-- **Tests:** permission-matrix entries for the two new capabilities; a rep reads but cannot `PUT` limits and the default zone (403); a manager gets 403 on both; a rep lists, creates and edits industry and state mappings; a rep renames a source profile but gets 403 sending `is_active`; Vitest for the role-aware tab row, the read-only limits form and zone field, and the shared Mailboxes tab.
+- **Tests:** permission-matrix entries for the two new capabilities; a rep reads but cannot `PUT` limits and the default zone (403); an admin gets 403 on both; a rep lists, creates and edits industry and state mappings; a rep renames a source profile but gets 403 sending `is_active`; Vitest for the role-aware tab row, the read-only limits form and zone field, and the shared Mailboxes tab.
 
 ### Step 5: Automated Tests & Verification
 - **Backend (`pytest`):**
-  - Permission matrix tests: verify `Representative` and `Manager` receive `403` on all `/api/users` endpoints.
+  - Permission matrix tests: verify `Representative` receives `403` on all `/api/users` endpoints.
   - User creation test: verifies DB row, `must_change_password=True`, audit log written, no plain-text password in DB/audit/logs, and invite email appears in `OutboxMessage` (via `MockSender`) addressed from the Admin's mailbox with the login link.
   - First-login enforcement test: verify user with `must_change_password=True` gets `403 PASSWORD_CHANGE_REQUIRED` on `/api/leads` and `/api/campaigns`, succeeds on `/api/auth/change-password`, and then accesses `/api/leads` normally.
   - Expired temporary password test using `core.clock` offset (+49 hours).

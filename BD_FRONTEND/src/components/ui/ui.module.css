@@ -42,13 +42,13 @@
 /* One primary action per view: solid teal. */
 .primary {
   color: var(--accent-fg);
-  background: var(--accent-gradient);
+  background: var(--accent-primary);
   background-origin: border-box;
   border-color: transparent;
 }
 
 .primary:hover:not(:disabled) {
-  background: var(--accent-gradient-hover);
+  background: var(--accent-hover);
   border-color: transparent;
 }
 
@@ -930,6 +930,24 @@ table.bandTable thead th {
   gap: var(--space-2);
   padding: var(--space-3) var(--space-5) var(--space-4);
   border-top: 1px solid var(--border-subtle);
+}
+
+/* A small, near-square form pop-up (about 34rem wide), only as tall as its content, with roomier
+   padding than the default dialog. Used by short forms such as Add user. */
+.dialogCompact {
+  width: min(34rem, 90vw);
+}
+
+.dialogCompact .dialogHeader {
+  padding: var(--space-6) var(--space-6) var(--space-2);
+}
+
+.dialogCompact .dialogBody {
+  padding: var(--space-4) var(--space-6) var(--space-6);
+}
+
+.dialogCompact .dialogFooter {
+  padding: var(--space-4) var(--space-6);
 }
 
 /* Stat card. */

@@ -2,8 +2,8 @@
 
 Needed so reps and admins can see every message of a campaign, why one waits, and exactly what
 a sent email looked like (D-081, D-083). Business rules live here; outbox_api.py is a thin
-wrapper. Scope (M5-A6 decision 7): a rep sees the messages of the campaigns they own; managers
-and admins see all, read-only (Q-ROLES-03). Another rep's message is "not found", never
+wrapper. Scope (M5-A6 decision 7): a rep sees the messages of the campaigns they own; admins
+see all, read-only (Q-ROLES-03). Another rep's message is "not found", never
 "forbidden", so its existence is not revealed. Reads only: nothing is audited.
 """
 
@@ -77,7 +77,7 @@ def _base_query(actor: User) -> Select[Any]:
         .join(Person, Person.id == OutreachMessage.person_id)
         .outerjoin(OutboxMessage, OutboxMessage.outreach_message_id == OutreachMessage.id)
     )
-    if actor.role not in (UserRole.MANAGER, UserRole.ADMIN):
+    if actor.role != UserRole.ADMIN:
         query = query.where(Campaign.owner_id.in_(viewable_owner_ids(actor)))
     return query
 

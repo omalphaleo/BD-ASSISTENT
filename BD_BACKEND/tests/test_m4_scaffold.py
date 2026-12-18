@@ -85,7 +85,7 @@ def test_create_campaign_is_rep_only() -> None:
 
 
 def test_view_campaigns_is_granted_to_every_role() -> None:
-    """VIEW_CAMPAIGNS is open to rep, manager and admin; the rep-sees-own rule is object-level."""
+    """VIEW_CAMPAIGNS is open to rep and admin; the rep-sees-own rule is object-level."""
     assert PERMISSION_ROLES[Permission.VIEW_CAMPAIGNS] == frozenset(UserRole)
 
 

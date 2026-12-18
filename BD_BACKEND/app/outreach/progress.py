@@ -3,7 +3,7 @@
 Needed so the campaign operation panel and the results CSV can answer "what happened to each
 lead's three emails" without the browser grouping queue rows (no business rules in the
 frontend). Lives in outreach because `campaigns` may not import it. Read-only: the owning rep
-sees own campaigns, managers and admins see all (Q-ROLES-03); another rep's campaign is "not
+sees own campaigns, admins see all (Q-ROLES-03); another rep's campaign is "not
 found", never "forbidden". The step cell shows the send time if sent, else the scheduled time,
 else the planned time, plus the defer reason.
 """

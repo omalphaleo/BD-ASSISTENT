@@ -1,6 +1,6 @@
 """Import-scoped owner assignment and assigned-lead views (M2-A4, D-075).
 
-Needed because source owners may not match app users, so managers assign those leads, and later
+Needed because source owners may not match app users, so admins assign those leads, and later
 need to review current ownership and contact progress. Both unmatched and assigned views derive
 from raw rows and current lead records rather than stored snapshots; imports.assignment_api calls
 these functions. Assignment only fills empty owners (D-001), while assigned summaries follow
@@ -68,7 +68,7 @@ class AssignmentResult:
 
 @dataclass(frozen=True, slots=True)
 class AssignableUser:
-    """An active rep a manager or admin can assign leads to."""
+    """An active rep an admin can assign leads to."""
 
     id: uuid.UUID
     email: str
@@ -160,7 +160,7 @@ def list_unmatched_owners(db: Session, actor: User, import_id: uuid.UUID) -> lis
     """List the owner texts of an import that left leads without an owner, biggest group first.
 
     Empty before the import starts processing. Reps cannot reach this (the route needs
-    ASSIGN_LEADS); managers and admins see every import (imports.access).
+    ASSIGN_LEADS); admins see every import (imports.access).
 
     Raises:
         ImportNotFoundError: If the import does not exist or the actor may not see it.

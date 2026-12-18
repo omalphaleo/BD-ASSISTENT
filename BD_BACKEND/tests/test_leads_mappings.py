@@ -271,19 +271,6 @@ def test_routes_need_a_session(db_session: Session, app: FastAPI, method: str, p
     assert response.status_code in ({401} if method == "get" else {401, 403})
 
 
-def test_manager_gets_403_on_the_routes(db_session: Session, app: FastAPI) -> None:
-    """A manager gets 403 on a read and on a write (only rep and admin, T-547)."""
-    client = _client(db_session, app, make_user(db_session, role=UserRole.MANAGER))
-
-    assert client.get(f"{BASE_URL}/industries").status_code == 403
-    assert (
-        client.post(
-            f"{BASE_URL}/industries", json={"source_name": "a", "standard_industry": "b"}
-        ).status_code
-        == 403
-    )
-
-
 def test_rep_may_list_create_and_edit_mappings(db_session: Session, app: FastAPI) -> None:
     """T-547: a rep lists, adds and edits an industry mapping and lists states (200/201)."""
     client = _client(db_session, app, make_user(db_session, role=UserRole.REP))

@@ -3,7 +3,7 @@
 /**
  * One sent email as the recipient would see it (task M5-A8).
  *
- * Needed so a rep, manager or admin can check the exact email: the HTML in a sandboxed iframe
+ * Needed so a rep, admin can check the exact email: the HTML in a sandboxed iframe
  * (never injected raw). T-455: the plain-text copy and the headers are no longer shown here (the
  * API still returns them). A message that was not sent yet has no copy; the server answers 409
  * and the screen says so.

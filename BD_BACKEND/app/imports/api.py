@@ -162,7 +162,7 @@ def list_imports(
     limit: Annotated[int, Query(ge=1, le=MAX_HISTORY_LIMIT)] = DEFAULT_HISTORY_LIMIT,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> ImportHistoryResponse:
-    """Upload history, newest first. Reps see their own files; managers and admins see all."""
+    """Upload history, newest first. Reps see their own files; admins see all."""
     rows, total = list_imports_for_viewer(db, actor, limit=limit, offset=offset)
     return ImportHistoryResponse(
         items=[ImportHistoryItem.from_rows(file, report) for file, report in rows],
@@ -234,7 +234,7 @@ async def upload_import_file(
     responses={404: {"description": "No such import, or not visible to you."}},
 )
 def get_import_status(import_id: uuid.UUID, actor: Importer, db: SettingsDb) -> Any:
-    """Return an import's state. Reps see their own imports; managers and admins see all."""
+    """Return an import's state. Reps see their own imports; admins see all."""
     try:
         import_file = get_import_for_viewer(db, actor, import_id)
     except ImportNotFoundError:

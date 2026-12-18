@@ -130,11 +130,11 @@ def count_exclusions(leads: Sequence[SelectedLead]) -> Counter[EligibilityReason
 
 
 def can_view_campaign(actor: User, campaign: Campaign) -> bool:
-    """Whether the actor may know the campaign exists: its owner, a manager, an admin, or a rep
+    """Whether the actor may know the campaign exists: its owner, an admin, or a rep
     who was granted read-only view of the owner (T-220)."""
     return (
         is_owner(actor, campaign.owner_id)
-        or actor.role in (UserRole.MANAGER, UserRole.ADMIN)
+        or actor.role == UserRole.ADMIN
         or campaign.owner_id in viewable_owner_ids(actor)
     )
 
@@ -534,7 +534,7 @@ def submit_campaign(
 
     Raises:
         CampaignNotFoundError: No such campaign, or it is another rep's.
-        PermissionDeniedError: A manager or admin can see it but may not submit (read-only).
+        PermissionDeniedError: An admin can see it but may not submit (read-only).
         CampaignNotDraftError: The campaign was already submitted.
         NoEligibleLeadsError: Every selected lead is excluded, so nothing could be drafted.
     """
@@ -577,7 +577,7 @@ def retry_campaign(
 
     Raises:
         CampaignNotFoundError: No such campaign, or it is another rep's.
-        PermissionDeniedError: A manager or admin can see it but may not retry (read-only).
+        PermissionDeniedError: An admin can see it but may not retry (read-only).
         CampaignNotGeneratingError: The campaign is not generating, so there is nothing to retry.
     """
     campaign = _load_visible(db, actor, campaign_id)
@@ -608,11 +608,11 @@ def retry_campaign(
 def list_campaigns(db: Session, actor: User) -> CampaignListResponse:
     """List the campaigns the actor may see, newest first.
 
-    A rep sees their own and, read-only, those of reps granted to them (T-220); managers and
-    admins see every campaign, read-only.
+    A rep sees their own and, read-only, those of reps granted to them (T-220); admins
+    see every campaign, read-only.
     """
     stmt = select(Campaign, User).join(User, User.id == Campaign.owner_id)
-    if actor.role not in (UserRole.MANAGER, UserRole.ADMIN):
+    if actor.role != UserRole.ADMIN:
         stmt = stmt.where(Campaign.owner_id.in_(viewable_owner_ids(actor)))
     rows = db.execute(stmt.order_by(Campaign.created_at.desc(), Campaign.id)).all()
     ids = [campaign.id for campaign, _ in rows]

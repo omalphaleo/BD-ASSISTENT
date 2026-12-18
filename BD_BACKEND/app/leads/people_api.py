@@ -1,6 +1,6 @@
 """Lead record routes under /people: flags, assignment, notes and contact history (M3-B2 to B4).
 
-Needed so BD users can see, set and clear the business flags of a lead (D-101), a manager or
+Needed so BD users can see, set and clear the business flags of a lead (D-101), an admin or
 admin can hand out unassigned leads (D-075), anyone can read and add notes, and every rep can
 see a lead's contact history and the same-account note (D-026, D-027). Thin handlers: the
 rules live in leads.flags, leads.assignment, leads.notes and leads.history. Every route
@@ -93,7 +93,7 @@ def list_unassigned(
     limit: Limit = DEFAULT_PAGE_SIZE,
     offset: Offset = 0,
 ) -> Any:
-    """List leads that have no owner (manager and admin)."""
+    """List leads that have no owner (admin)."""
     rows, total = assignment.list_unassigned(db, actor, search=search, limit=limit, offset=offset)
     return UnassignedListResponse(
         items=[

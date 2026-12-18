@@ -63,11 +63,11 @@ def _audit_actions(session: Session) -> list[str]:
     return [row.action for row in rows]
 
 
-@pytest.mark.parametrize("role", [UserRole.REP, UserRole.MANAGER], ids=lambda r: r.value)
+@pytest.mark.parametrize("role", [UserRole.REP], ids=lambda r: r.value)
 def test_non_admin_is_refused_on_every_admin_endpoint(
     app: FastAPI, db_session: Session, role: UserRole
 ) -> None:
-    """Rep and manager get the fixed 403 on list, create, edit, deactivate and reactivate."""
+    """A rep gets the fixed 403 on list, create, edit, deactivate and reactivate."""
     caller = _make_user(db_session, role)
     target = _make_user(db_session, UserRole.REP, name="target")
     client = _client(db_session, app, caller)
@@ -77,7 +77,7 @@ def test_non_admin_is_refused_on_every_admin_endpoint(
         client.get("/users"),
         client.post("/users", json=new_user),
         client.post(f"/users/{target.id}/resend-invite"),
-        client.patch(f"/users/{target.id}", json={"role": "manager"}),
+        client.patch(f"/users/{target.id}", json={"role": "admin"}),
         client.post(f"/users/{target.id}/deactivate"),
         client.post(f"/users/{target.id}/reactivate"),
     ]
@@ -127,18 +127,31 @@ def test_admin_lists_users_ordered_by_email(app: FastAPI, db_session: Session) -
 
 
 def test_change_role_updates_and_audits_before_and_after(app: FastAPI, db_session: Session) -> None:
-    """Promoting a rep to manager returns 200 and audits the old and new role."""
+    """Promoting a rep to admin returns 200 and audits the old and new role."""
     admin = _make_user(db_session, UserRole.ADMIN)
     rep = _make_user(db_session, UserRole.REP, name="rep1")
 
-    response = _client(db_session, app, admin).patch(f"/users/{rep.id}", json={"role": "manager"})
+    response = _client(db_session, app, admin).patch(f"/users/{rep.id}", json={"role": "admin"})
 
     assert response.status_code == 200
-    assert response.json()["role"] == "manager"
+    assert response.json()["role"] == "admin"
     row = db_session.execute(
         select(AuditLog).where(AuditLog.action == AuditAction.USER_ROLE_CHANGED.value)
     ).scalar_one()
-    assert row.summary == {"from": "rep", "to": "manager"}
+    assert row.summary == {"from": "rep", "to": "admin"}
+
+
+def test_the_removed_manager_role_is_rejected_with_422(app: FastAPI, db_session: Session) -> None:
+    """T-600: the API only knows rep and admin, so role "manager" is a 422 and changes nothing."""
+    admin = _make_user(db_session, UserRole.ADMIN)
+    rep = _make_user(db_session, UserRole.REP, name="rep1")
+    client = _client(db_session, app, admin)
+
+    response = client.patch(f"/users/{rep.id}", json={"role": "manager"})
+
+    assert response.status_code == 422
+    db_session.refresh(rep)
+    assert rep.role is UserRole.REP
 
 
 def test_change_to_same_role_writes_no_audit(app: FastAPI, db_session: Session) -> None:

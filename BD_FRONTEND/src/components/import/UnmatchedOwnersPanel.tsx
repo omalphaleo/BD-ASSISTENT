@@ -3,7 +3,7 @@
 /**
  * Owner assignment panel for a completed import (task M2-A4 UI; D-075).
  *
- * Needed so a manager can give the leads whose source owner text matched no user to an app
+ * Needed so an admin can give the leads whose source owner text matched no user to an app
  * user, one owner text at a time. The server lists the groups, only fills empty owners and
  * audits the change; this component shows its answers (including how many leads already had an
  * owner and were left alone) and holds no rules. Owner texts come from the uploaded file, so they

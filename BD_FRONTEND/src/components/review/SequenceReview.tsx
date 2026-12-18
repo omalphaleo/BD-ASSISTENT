@@ -8,7 +8,7 @@
  * per lead (T-224): the rep requests it from the campaign's Leads table; here the admin approves
  * the lead or rejects it with feedback, and the rep sees that feedback. Editing an approved lead
  * that has not been sent is allowed and takes its approval away on the server. Admins edit and use
- * the AI assistant like the rep (T-206); managers see the page read-only. Every action calls the
+ * the AI assistant like the rep (T-206); an admin who does not own the campaign may only edit and regenerate. Every action calls the
  * server and shows its answer.
  */
 import Link from "next/link";

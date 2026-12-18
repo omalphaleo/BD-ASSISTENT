@@ -296,12 +296,12 @@ def test_a_new_edit_after_submitting_reopens_the_session(db_session: Session, ap
 def test_only_an_admin_decides_and_the_rep_never_approves(
     db_session: Session, app: FastAPI
 ) -> None:
-    """Role matrix for decisions: rep and manager get 403 on approve and reject."""
+    """Role matrix for decisions: the owning rep and another rep get 403 on approve and reject."""
     campaign, client = _paused(db_session, app)
     _edit(client, campaign, _message(db_session, campaign, 2))
     _submit(client, campaign)
-    manager = _client(db_session, app, make_user(db_session, role=UserRole.MANAGER))
-    for who in (client, manager):
+    other_rep = _client(db_session, app, make_user(db_session, role=UserRole.REP))
+    for who in (client, other_rep):
         assert who.post(f"/campaigns/{campaign.id}/approve-changes").status_code == 403
         assert (
             who.post(

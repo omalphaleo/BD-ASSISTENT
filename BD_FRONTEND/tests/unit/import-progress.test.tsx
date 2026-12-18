@@ -108,7 +108,7 @@ describe("ImportProgress", () => {
 
   it("a completed import shows no owner panel while the section is hidden (T-177)", async () => {
     // SHOW_UNMATCHED_OWNERS_UI is false in ImportProgress, so neither role sees the panel. When
-    // the flag is turned back on, restore the "managers and admins only" check here.
+    // the flag is turned back on, restore the "admins only" check here.
     mocks.progress.mockResolvedValue({
       data: { ...BASE, status: "completed", finished: true, percent: 100 },
       response: { status: 200 },
@@ -163,7 +163,6 @@ describe("progress helpers", () => {
 
   it("statusText and canAssignOwners: wording and the cosmetic role check", () => {
     expect(statusText("processing")).toBe("Importing");
-    expect(canAssignOwners("manager")).toBe(true);
     expect(canAssignOwners("admin")).toBe(true);
     expect(canAssignOwners("rep")).toBe(false);
   });

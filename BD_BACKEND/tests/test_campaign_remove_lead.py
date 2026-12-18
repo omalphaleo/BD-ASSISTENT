@@ -230,16 +230,12 @@ def test_a_running_campaign_refuses_removal_and_hides_the_button(
 def test_inspect_tells_the_screen_whether_removal_is_possible(
     db_session: Session, app: FastAPI
 ) -> None:
-    """Owner: can_remove true, then false with a reason once an email was sent; manager: hidden."""
+    """Owner: can_remove true, then false with a reason once an email was sent."""
     campaign, client = _started(db_session, app)
     message = _first_message(db_session, campaign)
     url = f"/campaigns/{campaign.id}/messages/{message.id}/inspect"
     view = client.get(url).json()
     assert (view["can_remove"], view["remove_block_reason"]) == (True, None)
-
-    manager = _client(db_session, app, make_user(db_session, role=UserRole.MANAGER))
-    seen = manager.get(url).json()
-    assert (seen["can_remove"], seen["remove_block_reason"]) == (False, None)
 
     message.status = OutreachMessageStatus.SENT
     message.scheduled_for = message.sent_at = now()
@@ -250,7 +246,7 @@ def test_inspect_tells_the_screen_whether_removal_is_possible(
 
 
 def test_only_the_owner_or_an_admin_may_remove_a_lead(db_session: Session, app: FastAPI) -> None:
-    """Manager 403, another rep 404, admin allowed; an unknown email is 404."""
+    """Another rep 404, admin allowed; an unknown email is 404."""
     campaign, owner_client = _started(db_session, app, leads=3)
     messages = list(
         db_session.scalars(
@@ -259,10 +255,8 @@ def test_only_the_owner_or_an_admin_may_remove_a_lead(db_session: Session, app: 
             .order_by(OutreachMessage.created_at, OutreachMessage.id)
         )
     )
-    manager = _client(db_session, app, make_user(db_session, role=UserRole.MANAGER))
     other_rep = _client(db_session, app, make_user(db_session))
     admin = _client(db_session, app, make_user(db_session, role=UserRole.ADMIN))
-    assert _remove(manager, campaign, messages[0]).status_code == 403
     assert _remove(other_rep, campaign, messages[0]).status_code == 404
     assert (
         owner_client.post(

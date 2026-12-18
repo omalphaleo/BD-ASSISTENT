@@ -2,7 +2,7 @@
  * Component tests for "Preview as recipient" on the review page (T-528).
  *
  * Needed so the button and its dialog cannot regress: the button sits on each opened email card
- * (also for a read-only manager), a click fetches the preview for that sequence and step, the
+ * (also for a read-only admin), a click fetches the preview for that sequence and step, the
  * subject and the email frame appear with the "saved draft" note, the server's 409 message and a
  * retry work, and every reopen fetches again instead of reusing a stale preview. The generated
  * API client and the signed-in user are faked, so no request is sent; all content is synthetic.
@@ -152,8 +152,8 @@ describe("Preview as recipient", () => {
     await waitFor(() => expect(mocks.preview).toHaveBeenCalledTimes(2));
   });
 
-  it("is also shown to a read-only manager", async () => {
-    mocks.role.current = "manager";
+  it("is also shown to a read-only admin", async () => {
+    mocks.role.current = "admin";
     const user = userEvent.setup();
     render(<SequenceReview sequenceId="s1" />);
 

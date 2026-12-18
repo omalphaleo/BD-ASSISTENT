@@ -42,8 +42,8 @@ from app.core.permissions import (
 from app.db import get_session
 from app.main import app as real_app
 
-REP, MANAGER, ADMIN = UserRole.REP.value, UserRole.MANAGER.value, UserRole.ADMIN.value
-ALL = {REP, MANAGER, ADMIN}
+REP, ADMIN = UserRole.REP.value, UserRole.ADMIN.value
+ALL = {REP, ADMIN}
 
 # Hand-written from plan.md section 4 on purpose: deriving it from PERMISSION_ROLES would only
 # test the table against itself. Capability -> roles that may use it.
@@ -52,26 +52,26 @@ EXPECTED_MATRIX: dict[str, set[str]] = {
     "import_leads": ALL,
     "view_own_leads": ALL,
     "view_all_leads": ALL,
-    "assign_leads": {MANAGER, ADMIN},
+    "assign_leads": {ADMIN},
     "view_assigned_import_leads": {ADMIN},
     "fix_quarantine": ALL,
     "discard_quarantine": ALL,
     "set_lead_status_flag": ALL,
     "manage_source_profiles": {ADMIN},
     "manage_import_profiles": ALL,  # D-114
-    "review_duplicates": {MANAGER, ADMIN},
+    "review_duplicates": {ADMIN},
     "export_csv": ALL,
     "download_import_files": ALL,
     "create_segment": ALL,
-    "create_campaign": {REP},  # M4-0; whether managers and admins may author is open (U21)
+    "create_campaign": {REP},  # M4-0; whether admins may author is open (U21)
     "view_campaigns": ALL,  # M4-0; a rep sees own, others read-only (object-level, not here)
     "edit_draft": {REP, ADMIN},
     "approve_draft": {ADMIN},  # T-222: the admin is the approver
     "request_campaign_approval": {REP},  # T-222; owner-only is object-level
     "reject_drafts": {ADMIN},  # T-222
     "manage_campaign_attachments": {REP, ADMIN},  # T-218; owner-or-admin is object-level
-    "view_all_drafts": {MANAGER, ADMIN},
-    "operate_campaign": {REP},  # M5-A0; whether managers and admins may operate is open (U21)
+    "view_all_drafts": {ADMIN},
+    "operate_campaign": {REP},  # M5-A0; whether admins may operate is open (U21)
     "control_campaign_run": {REP, ADMIN},  # T-337: pause/resume/edit; owner-or-admin: object-level
     "approve_campaign_changes": {ADMIN},  # execution monitor: admin signs off paused-run edits
     "review_setting_override": {ADMIN},  # T-358: admin approves/rejects a campaign's settings
@@ -80,7 +80,7 @@ EXPECTED_MATRIX: dict[str, set[str]] = {
     "add_opt_out": ALL,
     "view_opt_outs": ALL,
     "add_note": ALL,
-    "remove_opt_out": {MANAGER, ADMIN},
+    "remove_opt_out": {ADMIN},
     "erase_person": {ADMIN},
     "activate_real_sending": {ADMIN},
     "view_content_config": ALL,
@@ -90,7 +90,7 @@ EXPECTED_MATRIX: dict[str, set[str]] = {
     "view_sending_limits": {REP, ADMIN},  # T-547: rep reads the limits, never writes
     "manage_reference_mappings": {REP, ADMIN},  # T-547: view, add, edit mappings
     "manage_mailboxes": {ADMIN},
-    "connect_own_mailbox": {REP, ADMIN},  # M7 (T-471 decision 6): managers never send
+    "connect_own_mailbox": {REP, ADMIN},  # M7 (T-471 decision 6)
     "manage_test_clock": {ADMIN},
     "view_replies": ALL,  # M6-A0; a rep sees own, others read-only (object-level, not here)
     "handle_reply": {REP},  # M6-A0, D-105; sending rep or lead owner is object-level
@@ -154,7 +154,7 @@ M1_TO_M3_REAL_ROUTES = {
     ("PATCH", "/source-profiles/{profile_id}"): "manage_reference_mappings",
     ("POST", "/source-profiles/{profile_id}/remove-columns"): "manage_import_profiles",
     # M2-B2: quarantine endpoints. Any BD user may list, fix and release (D-107); discard is
-    # further limited to the importer, a manager or an admin inside leads.quarantine
+    # further limited to the importer or an admin inside leads.quarantine
     # (tests/test_leads_quarantine.py), which this role matrix does not model.
     ("POST", "/search/leads"): "view_all_leads",  # M3-A2, D-001, D-026
     ("POST", "/search/assigned"): "view_all_leads",  # Rep self-scoped Leads view
@@ -170,7 +170,7 @@ M1_TO_M3_REAL_ROUTES = {
     ("PATCH", "/quarantine/{record_id}"): "fix_quarantine",
     ("POST", "/quarantine/{record_id}/release"): "fix_quarantine",
     ("POST", "/quarantine/{record_id}/discard"): "discard_quarantine",
-    # M2-B5: duplicate review (manager and admin only, D-108).
+    # M2-B5: duplicate review (admin only, D-108).
     ("GET", "/duplicates"): "review_duplicates",
     ("GET", "/duplicates/{candidate_id}"): "review_duplicates",
     ("POST", "/duplicates/{candidate_id}/merge"): "review_duplicates",
@@ -182,7 +182,7 @@ M1_TO_M3_REAL_ROUTES = {
     ("GET", "/reference-mappings/states"): "manage_reference_mappings",
     ("POST", "/reference-mappings/states"): "manage_reference_mappings",
     ("PATCH", "/reference-mappings/states/{mapping_id}"): "manage_reference_mappings",
-    # M3-B1: opt-outs (list and add for every role, remove for manager and admin, D-066, D-067).
+    # M3-B1: opt-outs (list and add for every role, remove for admin only, D-066, D-067).
     ("GET", "/opt-outs"): "view_opt_outs",
     ("POST", "/opt-outs"): "add_opt_out",
     ("POST", "/opt-outs/{opt_out_id}/remove"): "remove_opt_out",
@@ -190,7 +190,7 @@ M1_TO_M3_REAL_ROUTES = {
     ("GET", "/people/{person_id}/flags"): "view_all_leads",
     ("POST", "/people/{person_id}/flags"): "set_lead_status_flag",
     ("DELETE", "/people/{person_id}/flags/{flag_type}"): "set_lead_status_flag",
-    # M3-B3: assignment and the Unassigned pool (manager and admin, D-075).
+    # M3-B3: assignment and the Unassigned pool (admin only, D-075).
     ("GET", "/people/unassigned"): "assign_leads",
     ("POST", "/people/owner"): "assign_leads",
     ("POST", "/people/{person_id}/owner"): "assign_leads",

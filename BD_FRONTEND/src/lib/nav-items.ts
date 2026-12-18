@@ -14,7 +14,7 @@ export type NavItem = {
   roles: readonly UserRole[];
 };
 
-const ALL_ROLES: readonly UserRole[] = ["rep", "manager", "admin"];
+const ALL_ROLES: readonly UserRole[] = ["rep", "admin"];
 
 export const NAV_ITEMS: readonly NavItem[] = [
   // M5 entry (M5-A0): the activity page starts the day; mirrors VIEW_DASHBOARD (all roles, the
@@ -25,10 +25,10 @@ export const NAV_ITEMS: readonly NavItem[] = [
   // MANAGE_SOURCE_PROFILES in the backend; the server still enforces them.
   { label: "Import", path: "/leads/import", roles: ALL_ROLES },
   { label: "Quarantine", path: "/leads/quarantine", roles: ALL_ROLES },
-  { label: "Duplicates", path: "/leads/duplicates", roles: ["manager", "admin"] },
-  // M3 entries (M3-0): Unassigned mirrors ASSIGN_LEADS (manager and admin); Opt-outs mirrors
+  { label: "Duplicates", path: "/leads/duplicates", roles: ["admin"] },
+  // M3 entries (M3-0): Unassigned mirrors ASSIGN_LEADS (admin); Opt-outs mirrors
   // VIEW_OPT_OUTS (all roles). The server still enforces both.
-  { label: "Unassigned", path: "/leads/unassigned", roles: ["manager", "admin"] },
+  { label: "Unassigned", path: "/leads/unassigned", roles: ["admin"] },
   { label: "Opt-outs", path: "/opt-outs", roles: ALL_ROLES },
   { label: "Campaigns", path: "/campaigns", roles: ALL_ROLES },
   { label: "Review", path: "/review", roles: ALL_ROLES },

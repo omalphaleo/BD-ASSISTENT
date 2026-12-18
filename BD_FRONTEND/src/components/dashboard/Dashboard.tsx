@@ -3,7 +3,7 @@
 /**
  * The dashboard: the simple activity page of D-102 (task M5-A10), on the shared components.
  *
- * Needed so a rep starts the day on their own figures and a manager or admin sees team totals.
+ * Needed so a rep starts the day on their own figures and an admin sees team totals.
  * The server decides the scope and counts every figure; this screen only shows what it returns:
  * five stat cards that each link to their detail screen, and replies by category. Refresh reloads
  * (no polling) and keeps the old figures visible meanwhile. A failed load shows an error with Retry,

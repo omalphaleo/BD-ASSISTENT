@@ -80,7 +80,7 @@ describe("Approval queue", () => {
     render(<ApprovalsCard users={USERS} onDecided={vi.fn()} />);
 
     expect(await within(queue()).findByText("rep-box@example.test")).toBeInTheDocument();
-    expect(within(queue()).getByText("Rita Rep (Representative)")).toBeInTheDocument();
+    expect(within(queue()).getByText("Rita Rep (User)")).toBeInTheDocument();
     expect(within(queue()).getByText("Pending Approval")).toBeInTheDocument();
     expect(await screen.findByText("1 pending")).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: /Pending \(1\)/ })).toBeInTheDocument();
@@ -153,7 +153,7 @@ describe("All mailboxes directory", () => {
     expect(await screen.findByText("3 configured")).toBeInTheDocument();
     const row = screen.getByRole("cell", { name: "rep-ok@example.test" }).closest("tr") as HTMLElement;
     expect(within(row).getByText("Rita Rep")).toBeInTheDocument();
-    expect(within(row).getByText("Representative")).toBeInTheDocument();
+    expect(within(row).getByText("User")).toBeInTheDocument();
     expect(within(row).getByText("Microsoft 365 (OAuth)")).toBeInTheDocument();
     expect(within(row).getByText("Approved")).toBeInTheDocument();
   });

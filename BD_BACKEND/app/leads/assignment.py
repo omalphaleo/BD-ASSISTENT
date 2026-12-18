@@ -1,7 +1,7 @@
 """Service for lead ownership: the Unassigned pool and assigning owners (M3-B3, D-075).
 
 Needed because imports leave a lead without an owner when the source owner matches no user, and
-a manager or admin must hand those leads out. This module lists the leads that have no owner
+an admin must hand those leads out. This module lists the leads that have no owner
 and assigns one owner to one or many leads in a single all-or-nothing step. Ownership is for
 assignment and notifications, not a lock: every BD user still sees and works every lead (D-001).
 Each assignment writes an `owner.assigned` timeline event per changed lead and one
@@ -82,7 +82,7 @@ def list_unassigned(
     The search matches inside the first name, last name, job title and company name.
 
     Raises:
-        PermissionDeniedError: If the actor lacks ASSIGN_LEADS (manager and admin only).
+        PermissionDeniedError: If the actor lacks ASSIGN_LEADS (admin only).
     """
     _require(actor, Permission.ASSIGN_LEADS)
     conditions = [Person.owner_id.is_(None)]
@@ -138,7 +138,7 @@ def assign_owner(
     A lead that already has this owner is left alone (counted as unchanged); a lead that has a
     different owner requires `confirm_reassign=True` and is otherwise rejected with
     `OwnerConflictError`. Duplicate ids are ignored. The lead rows are locked in id order so two
-    managers assigning overlapping leads cannot deadlock.
+    admins assigning overlapping leads cannot deadlock.
 
     Raises:
         PermissionDeniedError: If the actor lacks ASSIGN_LEADS.

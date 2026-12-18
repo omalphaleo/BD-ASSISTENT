@@ -1,7 +1,7 @@
 """Service for the opt-out list: add, soft-remove, list and search (M3-B1, D-066, D-067).
 
 Needed because an opt-out is the only suppression the app enforces with no override: an address
-on the list is never contacted. Any BD user may add an address; only a manager or admin may
+on the list is never contacted. Any BD user may add an address; only an admin may
 remove one, and must say why. A removal is soft (the row stays with who, when and why), and the
 partial unique index lets the same address opt out again later as a new row. Rows are keyed by
 the normalized address, never linked to a person, so they survive erase-person (D-099).
@@ -147,7 +147,7 @@ def remove_opt_out(
     """Soft-remove an opt-out: keep the row and record when, by whom and why (D-066).
 
     Raises:
-        PermissionDeniedError: If the actor lacks REMOVE_OPT_OUT (manager and admin only).
+        PermissionDeniedError: If the actor lacks REMOVE_OPT_OUT (admin only).
         OptOutReasonError: If the reason is blank.
         OptOutNotFoundError: If the id does not exist.
         OptOutAlreadyRemovedError: If it was removed earlier.
@@ -156,7 +156,7 @@ def remove_opt_out(
     cleaned_reason = _clean(reason)
     if cleaned_reason is None:
         raise OptOutReasonError
-    # Locked so two managers removing at once cannot both succeed.
+    # Locked so two admins removing at once cannot both succeed.
     opt_out = db.get(OptOut, opt_out_id, with_for_update=True)
     if opt_out is None:
         raise OptOutNotFoundError

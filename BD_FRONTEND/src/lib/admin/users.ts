@@ -27,12 +27,11 @@ export const STATUS_PRESENTATION: Record<
 /** Plain role names for the table and the pickers. */
 export const ROLE_LABELS: Record<UserRole, string> = {
   admin: "Admin",
-  manager: "Manager",
-  rep: "Rep",
+  rep: "User",
 };
 
 /** Roles in the order the create and edit forms offer them. */
-export const ROLE_OPTIONS: readonly UserRole[] = ["rep", "manager", "admin"];
+export const ROLE_OPTIONS: readonly UserRole[] = ["rep", "admin"];
 
 /**
  * The text of a failed users call: the server's own sentence for a 409 or 400, otherwise the

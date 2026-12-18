@@ -72,5 +72,5 @@ def test_m3_audit_actions_exist_with_agreed_values() -> None:
     "permission", [Permission.ADD_OPT_OUT, Permission.VIEW_OPT_OUTS, Permission.ADD_NOTE]
 )
 def test_new_m3_permissions_are_granted_to_every_role(permission: Permission) -> None:
-    """ADD_OPT_OUT (D-066), VIEW_OPT_OUTS (D-067) and ADD_NOTE are open to rep, manager, admin."""
+    """ADD_OPT_OUT (D-066), VIEW_OPT_OUTS (D-067) and ADD_NOTE are open to rep and admin."""
     assert PERMISSION_ROLES[permission] == frozenset(UserRole)

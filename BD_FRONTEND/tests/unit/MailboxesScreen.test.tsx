@@ -2,7 +2,7 @@
  * Component tests for the own-Mailboxes screen (task M7-B5).
  *
  * Needed so each status card, the connect redirect and return, the error states, the disconnect
- * confirmation and the Manager "not available" state cannot regress unnoticed. The generated API
+ * confirmation and the role-based states cannot regress unnoticed. The generated API
  * client, the router and the signed-in user are faked, so no request is sent. All data is synthetic.
  */
 import { render, screen, waitFor, within } from "@testing-library/react";
@@ -301,12 +301,3 @@ describe("primary mailbox", () => {
   });
 });
 
-describe("roles", () => {
-  it("a manager sees the not-available state and no request is sent (M7-D14)", () => {
-    mocks.user = { id: "u3", role: "manager", email: "mgr-three@example.test" };
-    renderScreen();
-    expect(screen.getByText("Not available for your role")).toBeInTheDocument();
-    expect(mocks.list).not.toHaveBeenCalled();
-    expect(screen.queryByRole("button", { name: /Connect/ })).not.toBeInTheDocument();
-  });
-});

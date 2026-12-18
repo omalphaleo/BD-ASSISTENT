@@ -228,7 +228,7 @@ Answered by: User | Date: 2026-11-02
 
 **Q-OWN-01** — Can the same lead be contacted by two different reps? If
 not, how is ownership established — first rep to send claims it, first
-rep to add to a list claims it, manager assigns, or no restriction in v1?
+rep to add to a list claims it, an admin assigns, or no restriction in v1?
 Suggested default offered: first rep to actually send wins (not first to
 add to a draft list), to avoid lead hoarding.
 Status: Answered
@@ -579,7 +579,7 @@ different people (D-001, D-075).
 Suggested default: the sending rep, plus the lead owner if different.
 Status: Answered
 Answer: The rep whose campaign sent the email is notified, and the
-lead's owner too if that is someone else (in-app and by email). Managers
+lead's owner too if that is someone else (in-app and by email). Admins
 see all replies on their overview but don't receive individual alerts.
 Answered by: User | Date: 2026-11-02
 
@@ -589,7 +589,7 @@ Answered by: User | Date: 2026-11-02
 
 **Q-ROLES-01** — Confirming three roles: BD rep (builds lists,
 reviews/sends own emails), BD manager (visibility across reps, can
-reassign/manage), Admin (manages knowledge base, sending limits,
+reassign/manage; role removed 2026-12-18, T-600, its duties moved to Admin), Admin (manages knowledge base, sending limits,
 integrations). Correct, or is a role missing/different (e.g. a
 Sales/handoff role)?
 Status: Answered
@@ -597,28 +597,29 @@ Answer: Confirmed as described. No separate Sales/handoff role added for
 v1.
 Answered by: User | Date: 2026-10-21
 BD team confirmation (2026-10-27): Confirmed — "The three roles are enough
-for v1: BD rep, BD manager, and Admin. A separate Sales/handoff role is
+for v1: BD rep, BD manager, and Admin (the manager role was removed on
+2026-12-18, T-600; only rep and Admin remain). A separate Sales/handoff role is
 not needed."
 
 **Q-ROLES-02** — Who can turn on auto-send (skip-review) for a campaign —
-manager grants it per rep, open to every rep by default, or admin-only
+an admin grants it per rep (formerly the manager), open to every rep by default, or admin-only
 globally toggled?
 Status: Answered
-Answer: A BD manager explicitly grants auto-send capability per rep
+Answer: An admin explicitly grants auto-send capability per rep
 (earned/trust permission) — not open to every rep by default, not
 admin-only/global.
 Answered by: User | Date: 2026-10-22
-BD team confirmation (2026-10-27): Confirmed — "The BD manager should grant
+BD team confirmation (2026-10-27): Confirmed — "The BD manager (now an admin, T-600) should grant
 auto-send permission to individual reps based on trust. It should not be
 enabled for everyone by default."
 
-**Q-ROLES-03** — Can a BD manager edit another rep's draft
+**Q-ROLES-03** — Can an admin edit another rep's draft
 emails/campaigns, or only view their status?
 Status: Answered
-Answer: View only — manager sees status/progress across all reps but can't
+Answer: View only — an admin sees status/progress across all reps but can't
 modify another rep's drafts; keeps ownership clear.
 Answered by: User | Date: 2026-10-22
-BD team confirmation (2026-10-27): Confirmed — managers can view status and
+BD team confirmation (2026-10-27): Confirmed — admins (formerly managers) can view status and
 progress of all reps' campaigns/drafts, but cannot edit another rep's
 drafts.
 
@@ -642,7 +643,7 @@ affect every future import of that source.
 Suggested default: any BD user can upload using an existing profile;
 only admins create or edit saved profiles and mappings.
 Status: Answered
-Answer: Any BD user (rep, manager or admin) can upload a file using an
+Answer: Any BD user (rep or admin) can upload a file using an
 existing source profile and fix or reassign headers for that file
 (D-049). Only admins can create or edit saved source profiles and the
 industry and state mappings.
@@ -653,10 +654,10 @@ rows?
 Why it matters: releasing makes a row a usable lead; discarding loses it
 from the working data (the raw row is still kept, D-063).
 Suggested default: any BD user can fix and release; discard only by the
-importer, a manager or an admin.
+importer, an admin.
 Status: Answered
 Answer: Any BD user can fix and release a quarantined row. Discarding is
-limited to the user who ran that import, a BD manager, or an admin.
+limited to the user who ran that import, an admin.
 Answered by: User | Date: 2026-11-02
 
 ---
@@ -844,10 +845,10 @@ Answered by: User | Date: 2026-11-02
 data (quarantined rows, change summaries)?
 Why it matters: downloaded files leave the app's controls (GDPR,
 D-033).
-Suggested default: the importer, managers and admins, with every
+Suggested default: the importer and admins, with every
 download logged.
 Status: Answered
-Answer: The user who ran the import, BD managers and admins can download
+Answer: The user who ran the import, admins can download
 the quarantined-rows and change-summary files. Each download is
 recorded in the audit log.
 Answered by: User | Date: 2026-11-02
@@ -857,15 +858,15 @@ Answered by: User | Date: 2026-11-02
 ## 11. Reporting & Success Metrics (REPORT)
 
 **Q-REPORT-01** — Should reporting/analytics be available to every BD rep
-for their own activity, or only to managers/admins?
+for their own activity, or only to admins?
 Status: Answered
 Answer: Both — each rep gets a personal dashboard (their own
-sends/replies/metrics); managers/admins get an aggregate view across the
+sends/replies/metrics); admins get an aggregate view across the
 team.
 Answered by: User | Date: 2026-10-22
 BD team confirmation (2026-10-27): Confirmed — "Each BD rep should have a
-dashboard to track their own emails, replies, and performance. Managers
-and admins should be able to view the overall team's activity and
+dashboard to track their own emails, replies, and performance. Admins
+should be able to view the overall team's activity and
 performance."
 
 **Q-REPORT-02** — What is the current Apollo.io cost figure (monthly/
@@ -879,13 +880,13 @@ Parked (not needed to build the MVP, only to report savings afterwards).
 
 **Q-REPORT-03** — Should reporting (D-023) be part of the MVP, given the
 MVP scope (D-052) doesn't list it?
-Why it matters: BD and managers need basic visibility from day one, but
+Why it matters: BD and admins need basic visibility from day one, but
 full dashboards add build time.
 Suggested default: a simple activity page in the MVP; charts and trends
 later.
 Status: Answered
 Answer: Yes, a simple activity page in the MVP: each rep sees their own
-figures and managers see team totals — emails sent, replies by category,
+figures and admins see team totals — emails sent, replies by category,
 drafts awaiting review, failed sends, and missed same-day follow-ups.
 Charts, trends and richer dashboards come later.
 Answered by: User | Date: 2026-11-02
@@ -1299,7 +1300,7 @@ Status: Answered
 Answer: Stored per email address, with date, reason, and source (reply,
 import, or manual). A check at send time blocks opted-out addresses
 across all sources and future imports; BD cannot override it. Any BD
-user can add an opt-out; only a manager or admin can remove one, with a
+user can add an opt-out; only an admin can remove one, with a
 recorded reason.
 Answered by: User | Date: 2026-10-29
 
@@ -1370,7 +1371,7 @@ Answered by: User | Date: 2026-10-29
 **Q-IMPORT-22** — How are lead owners from source files handled?
 Status: Answered
 Answer: Map source owner fields to app users where names match;
-unmatched leads go to an "Unassigned" pool for a BD manager to assign.
+unmatched leads go to an "Unassigned" pool for an admin to assign.
 Answered by: User | Date: 2026-10-29
 
 **Q-IMPORT-23** — How are industry names standardized across sources?
@@ -1409,19 +1410,19 @@ Suggested default: import them as separate records flagged "Possible
 duplicate", kept out of campaigns until reviewed.
 Status: Answered
 Answer: Uncertain matches are imported as separate records flagged
-"Possible duplicate". They are excluded from campaigns until a BD manager
+"Possible duplicate". They are excluded from campaigns until an admin
 or admin either merges them with the existing record or marks them "not
 a duplicate" on a review screen. Imports never wait for this review.
 Answered by: User | Date: 2026-11-02
 
-**Q-IMPORT-27** — When a manager merges two duplicate records, which
+**Q-IMPORT-27** — When an admin merges two duplicate records, which
 values are kept?
 Why it matters: the merged record is what BD will email.
 Suggested default: most recent source pre-selected per field, editable;
 all email addresses kept.
 Status: Answered
 Answer: For each field, the value from the most recent source is
-pre-selected (D-046) and the manager can choose the other value. Email
+pre-selected (D-046) and the admin can choose the other value. Email
 addresses from both records are kept, with their types. Campaign history
 and timelines are combined on the surviving record.
 Answered by: User | Date: 2026-11-02
@@ -1700,7 +1701,8 @@ the app re-check do-not-contact status again immediately before sending.
 
 **D-012** (2026-10-21, Q-ROLES-01) — Roles: confirmed as described — BD
 rep, BD manager, Admin; no separate Sales/handoff role in v1. Confirmed by
-BD team, 2026-10-27.
+BD team, 2026-10-27. Amended 2026-12-18 (T-600): the manager role was removed;
+only rep (shown as User in the UI) and Admin remain, and manager duties are admin-only.
 
 **D-013** (2026-10-21, Q-SEND-02b) — Default sending identity when an
 admin doesn't explicitly configure a campaign: each rep's own mailbox.
@@ -1726,17 +1728,19 @@ with backoff (~2–3 attempts, increasing delay, over about a day), then
 surface to BD as "failed." Confirmed by BD team, 2026-10-27.
 Related (2026-11-02): exact timing set by D-097 (30 min, 4 h, 20 h).
 
-**D-019** (2026-10-22, Q-ROLES-02) — Bulk/auto-send permission: manager
+**D-019** (2026-10-22, Q-ROLES-02) — Bulk/auto-send permission: an admin
 grants it per rep (earned/trust permission), not open-by-default or
-admin-only/global. Confirmed by BD team, 2026-10-27.
+admin-only/global. Confirmed by BD team, 2026-10-27. Amended 2026-12-18
+(T-600): the manager role was removed, so the granting role is admin.
 
 **D-020** (2026-10-22, Q-RULES-01) — Contact frequency limit: yes,
 admin-configurable default (e.g. ~3 touches per lead per 30 days with a
 minimum gap). Confirmed by BD team, 2026-10-27.
 
-**D-021** (2026-10-22, Q-ROLES-03) — Manager edit rights: view only — a
-BD manager can see status/progress across all reps but cannot edit another
-rep's drafts or campaigns. Confirmed by BD team, 2026-10-27.
+**D-021** (2026-10-22, Q-ROLES-03) — Admin edit rights (formerly manager): view only — an
+admin can see status/progress across all reps but cannot edit another
+rep's drafts or campaigns. Confirmed by BD team, 2026-10-27. Amended 2026-12-18
+(T-600): the manager role was removed; its read-only visibility is now admin.
 
 **D-022** (2026-10-22, Q-NOTIFY-03) — Post-reply lead handoff: a simple
 in-app status tag ("Qualified"/"Handed Off to Sales") for tracking and
@@ -1745,7 +1749,7 @@ Salesforce integration needed. Confirmed by BD team, 2026-10-27, with exact
 label wording specified.
 
 **D-023** (2026-10-22, Q-REPORT-01) — Reporting scope: both — individual
-BD reps see their own activity dashboard; managers/admins see an aggregate
+BD reps see their own activity dashboard; admins see an aggregate
 view across the team. Confirmed by BD team, 2026-10-27.
 
 **D-024** (2026-10-27, Q-DATA-06) — Apollo-replacement scope: BD currently
@@ -2041,7 +2045,7 @@ partner, competitor). Supersedes D-039.
 **D-066** (2026-10-29, Q-IMPORT-14) — Opt-outs are the only enforced
 suppression: stored per email address with date, reason, and source; a
 send-time check blocks them across all sources and future imports with
-no BD override; any BD user can add one; only a manager/admin can remove
+no BD override; any BD user can add one; only a admin can remove
 one, with a recorded reason. Refines D-004 (opt-out is per address).
 
 **D-067** (2026-10-29, Q-IMPORT-15) — Opt-out visibility: badge and
@@ -2081,7 +2085,7 @@ Apollo's Qualify Contact flag are stored but not used in the MVP; source
 stage/status and lists are kept (lists as tags). Supersedes D-048.
 
 **D-075** (2026-10-29, Q-IMPORT-22) — Source owners map to app users by
-name; unmatched leads go to an "Unassigned" pool for a BD manager to
+name; unmatched leads go to an "Unassigned" pool for an admin to
 assign. Ownership is for assignment and notifications, not a lock
 (D-001 still applies).
 
@@ -2177,7 +2181,7 @@ one at a time. Not auto-send (D-019 stays deferred).
 
 **D-092** (2026-11-02, Q-IMPORT-26) — Uncertain matches are imported as
 separate records flagged "Possible duplicate", excluded from campaigns
-until a manager or admin merges them or marks them "not a duplicate".
+until an admin merges them or marks them "not a duplicate".
 Refines D-077.
 
 **D-093** (2026-11-02, Q-REPLY-06) — Out-of-office replies are recorded
@@ -2190,8 +2194,8 @@ sequence stops and the rep is notified. Replies that can't be classified
 (AI unavailable) are handled the same way as "Unclassified".
 
 **D-095** (2026-11-02, Q-NOTIFY-04) — Reply alerts go to the sending rep
-and, if different, the lead's owner; managers see replies in their
-overview without individual alerts.
+and, if different, the lead's owner; admins see replies in their
+overview without individual alerts (manager role removed, T-600, 2026-12-18).
 
 **D-096** (2026-11-02, Q-SEND-08) — Permanent bounce → address invalid
 at once and sequence stopped; temporary bounce → one retry the next
@@ -2218,7 +2222,7 @@ before go-live.
 with D-001 and D-022.
 
 **D-102** (2026-11-02, Q-REPORT-03) — The MVP includes a simple activity
-page (rep's own figures; team totals for managers): sent, replies by
+page (rep's own figures; team totals for admins): sent, replies by
 category, drafts awaiting review, failed sends, missed same-day
 follow-ups. Richer dashboards later. Adds to D-052; implements D-023 in
 a minimal form.
@@ -2241,7 +2245,7 @@ opted-out ones by default, with eligibility badges; "Eligible only" is
 an optional filter. Refines D-011 together with D-067.
 
 **D-107** (2026-11-02, Q-ROLES-06) — Any BD user can fix and release
-quarantined rows; only the importer, a manager or an admin can discard
+quarantined rows; only the importer or an admin can discard
 them.
 
 **D-108** (2026-11-02, Q-IMPORT-27) — Duplicate merge: most recent source
@@ -2256,7 +2260,7 @@ anyway.
 50,000 rows or 20 MB, one sheet per import.
 
 **D-111** (2026-11-02, Q-COMP-10) — Quarantined-row and change-summary
-downloads are limited to the importer, managers and admins, and every
+downloads are limited to the importer and admins, and every
 download is audit-logged.
 
 **D-112** (2026-11-04, Q-CONTENT-11) — BD customises drafts by editing the
@@ -2271,13 +2275,13 @@ segment guidance, email structures and knowledge items read-only; only
 admins edit them. The review screen shows each lead's applicable guidance.
 Refines D-085 and D-112.
 
-**D-114** (2026-12-03, T-241) — Any BD user (rep, manager, admin) can create, select, and save column mappings into source profiles from the import "Map the columns" step. Renaming, relabelling and deactivating a shared profile, and the industry and state manual mappings, stay admin-only. Supersedes the source-profile part of D-104.
+**D-114** (2026-12-03, T-241) — Any BD user (rep or admin) can create, select, and save column mappings into source profiles from the import "Map the columns" step. Renaming, relabelling and deactivating a shared profile, and the industry and state manual mappings, stay admin-only. Supersedes the source-profile part of D-104.
 
 **D-115** (2026-12-07, T-338) — A rep may connect and use several mailboxes under one Rep ID. When creating a campaign the rep selects which of their own active mailboxes sends it (required when they have two or more; a single one is preselected). The admin still manages mailboxes and may deactivate one (D-002); a campaign's mailbox is fixed once it starts. Refines D-002 and D-013: the own-mailbox default now applies only when the rep has exactly one active mailbox.
 
 **D-116** (2026-12-07, T-341) — From the Inspect view, the owning rep or an admin may remove a lead, with a confirmation, only while the campaign is paused (T-342: the button is hidden otherwise) and only while no email to that lead has been sent or is being sent. Removal deletes the lead's campaign record and all its unsent emails (First email, Follow-up 1, Follow-up 2) in one transaction, so Selected, Eligible and Queued counts drop, and writes an audit event (who, which campaign, when). The lead's cooling-off is unchanged because only a real send sets it. No admin approval is needed.
 
-**D-117** (2026-12-16, T-547) — The Setup area (Sending limits, Mailboxes, Mappings tabs) is open to reps. Sending limits: a rep reads the global limits and the default time zone; only an admin saves them. Mailboxes: a rep connects and sees their own mailboxes with their approval status (Pending approval, Approved, Rejected); only an admin sees every mailbox and approves, rejects or revokes. Mappings: a rep and an admin both view, add and edit the industry and state mappings and rename or relabel a source profile; deactivating or reactivating a source profile stays admin-only. The Users tab stays admin-only and its screen is not extended for now. Supersedes the admin-only mappings part of D-104 and D-114; managers still see none of these tabs.
+**D-117** (2026-12-16, T-547) — The Setup area (Sending limits, Mailboxes, Mappings tabs) is open to reps. Sending limits: a rep reads the global limits and the default time zone; only an admin saves them. Mailboxes: a rep connects and sees their own mailboxes with their approval status (Pending approval, Approved, Rejected); only an admin sees every mailbox and approves, rejects or revokes. Mappings: a rep and an admin both view, add and edit the industry and state mappings and rename or relabel a source profile; deactivating or reactivating a source profile stays admin-only. The Users tab stays admin-only and its screen is not extended for now. Supersedes the admin-only mappings part of D-104 and D-114. The manager role was removed (T-600, 2026-12-18); only reps and admins exist.
 
 ---
 
@@ -2363,8 +2367,8 @@ Refines D-085 and D-112.
   `QA.md`) into this single tracked file per the new cross-project Q&A
   tracking convention; those files are now superseded.
 - 2026-10-22: 3 more decisions logged (D-021–D-023): manager edit rights
-  (view only), post-reply in-app qualified/hand-off status tag, and
-  reporting scope (reps see own activity, managers see all). Q-SEND-01
+  (view only; manager role later removed, T-600), post-reply in-app qualified/hand-off status tag, and
+  reporting scope (reps see own activity, admins see all; originally managers, role removed T-600). Q-SEND-01
   (per-mailbox daily send cap) moved to Parked, awaiting BD team input
   alongside the CONTENT-theme questions.
 - 2026-10-23 – BD questionnaire generated (Round 1): BD-Questionnaire-2026-10-23-R1.docx.

@@ -339,23 +339,23 @@ def test_reject_needs_a_note_then_the_rep_can_re_request(db_session: Session, ap
 
 
 def test_only_the_owner_rep_can_set_or_clear_an_override(db_session: Session, app: FastAPI) -> None:
-    """Another rep gets 404, a manager and an admin get 403 on PUT and DELETE."""
+    """Another rep gets 404, an admin gets 403 on PUT and DELETE."""
     campaign = make_startable_campaign(db_session)
     body = {"custom_settings": CUSTOM}
     other_rep = _client(db_session, app, make_user(db_session))
     assert other_rep.put(_url(campaign), json=body).status_code == 404
-    for role in (UserRole.MANAGER, UserRole.ADMIN):
+    for role in (UserRole.ADMIN,):
         client = _client(db_session, app, make_user(db_session, role=role))
         assert client.put(_url(campaign), json=body).status_code == 403
         assert client.delete(_url(campaign)).status_code == 403
 
 
 def test_only_an_admin_can_approve_or_reject(db_session: Session, app: FastAPI) -> None:
-    """A rep (even the owner) and a manager get 403 on approve and reject."""
+    """A rep (even the owner) and another rep get 403 on approve and reject."""
     campaign = make_startable_campaign(db_session)
     owner = db_session.get(User, campaign.owner_id)
     campaign_settings.set_override(db_session, owner, campaign.id, CUSTOM, None)
-    for user in (owner, make_user(db_session, role=UserRole.MANAGER)):
+    for user in (owner, make_user(db_session, role=UserRole.REP)):
         client = _client(db_session, app, user)
         assert client.post(_url(campaign, "/approve"), json={}).status_code == 403
         assert client.post(_url(campaign, "/reject"), json={"note": "no"}).status_code == 403
@@ -363,18 +363,14 @@ def test_only_an_admin_can_approve_or_reject(db_session: Session, app: FastAPI) 
     assert campaign.setting_override_status is SettingOverrideStatus.PENDING_APPROVAL
 
 
-def test_a_rep_can_read_the_global_defaults_but_a_manager_cannot(
-    db_session: Session, app: FastAPI
-) -> None:
-    """The prefill endpoint gives a rep the cadence and its day offsets; a manager gets 403."""
+def test_a_rep_can_read_the_global_defaults(db_session: Session, app: FastAPI) -> None:
+    """The prefill endpoint gives a rep the cadence and its day offsets."""
     rep_response = _client(db_session, app, make_user(db_session)).get(
         "/campaigns/sending-defaults"
     )
     assert rep_response.status_code == 200
     assert rep_response.json()["global_settings"]["sequence_day_gaps"] == "0,3,7"
     assert rep_response.json()["global_day_offsets"] == [0, 3, 10]
-    manager = make_user(db_session, role=UserRole.MANAGER)
-    assert _client(db_session, app, manager).get("/campaigns/sending-defaults").status_code == 403
 
 
 def test_only_an_admin_can_edit_the_global_cadence(db_session: Session, app: FastAPI) -> None:

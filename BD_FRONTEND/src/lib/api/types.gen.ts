@@ -272,7 +272,7 @@ export type AssignOwnerResponse = {
 /**
  * AssignableUserResponse
  *
- * An active rep a manager or admin can assign leads to.
+ * An active rep an admin can assign leads to.
  */
 export type AssignableUserResponse = {
     /**
@@ -7683,7 +7683,7 @@ export type UserListItemResponse = {
  *
  * Roles a user can hold; the lowercase value is what PostgreSQL stores.
  */
-export type UserRole = 'rep' | 'manager' | 'admin';
+export type UserRole = 'rep' | 'admin';
 
 /**
  * ValidationErrorItem

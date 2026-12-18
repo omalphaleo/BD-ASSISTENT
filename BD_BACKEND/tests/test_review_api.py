@@ -1,7 +1,7 @@
 """Tests for reading and editing sequences through /sequences on a real PostgreSQL (M4-B4).
 
 Needed because the review is where the server protects the drafts: a rep sees only own sequences
-(managers and admins read everything but change nothing), an edit carries AI sections only and
+(admins read everything and edit, never reject), an edit carries AI sections only and
 the final text is rebuilt by the engine, a crafted request that names a fixed section changes
 nothing, and every edit re-runs the checks and keeps the earlier text on record. A scripted fake
 engine stands in for W1's engine (never Gemini); users and leads are synthetic.
@@ -140,18 +140,6 @@ def test_queue_lists_only_own_sequences_with_counts(db_session: Session, app: Fa
     only_ready = client.get(SEQUENCES_URL, params={"status": "ready"}).json()
     assert only_ready["total"] == 2
     assert client.get(SEQUENCES_URL, params={"status": "approved"}).json()["total"] == 0
-
-
-def test_manager_reads_everything_but_changes_nothing(db_session: Session, app: FastAPI) -> None:
-    """A manager lists and opens any sequence, but every change answers 403."""
-    sequence = make_reviewable_sequence(db_session)
-    client = _client(db_session, app, make_user(db_session, role=UserRole.MANAGER))
-
-    assert client.get(SEQUENCES_URL).json()["total"] >= 1
-    assert client.get(f"{SEQUENCES_URL}/{sequence.id}").status_code == 200
-    assert _edit(client, sequence, opening="x").status_code == 403
-    assert client.post(f"{SEQUENCES_URL}/{sequence.id}/reject").status_code == 403
-    assert client.post(f"{SEQUENCES_URL}/{sequence.id}/regenerate", json={}).status_code == 403
 
 
 def test_admin_edits_and_regenerates_but_never_rejects_a_sequence(

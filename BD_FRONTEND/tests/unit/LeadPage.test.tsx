@@ -208,7 +208,7 @@ describe("EraseAction", () => {
 
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("Not permitted");
-    expect(alert.textContent).not.toMatch(/rep|manager|admin/i);
+    expect(alert.textContent).not.toMatch(/rep|admin/i);
     expect(onErased).not.toHaveBeenCalled();
   });
 

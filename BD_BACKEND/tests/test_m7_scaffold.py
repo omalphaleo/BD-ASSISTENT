@@ -111,7 +111,7 @@ def test_worker_lists_the_mailbox_alert_task_module() -> None:
 
 
 def test_connect_own_mailbox_is_for_reps_and_admins_only() -> None:
-    """CONNECT_OWN_MAILBOX is granted to Rep and Admin, not Manager (T-471 decision 6)."""
+    """CONNECT_OWN_MAILBOX is granted to Rep and Admin, the only two roles (T-471, T-600)."""
     assert PERMISSION_ROLES[Permission.CONNECT_OWN_MAILBOX] == frozenset(
         {UserRole.REP, UserRole.ADMIN}
     )

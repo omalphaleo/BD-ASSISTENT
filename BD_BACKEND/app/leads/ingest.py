@@ -197,7 +197,7 @@ def _ingest(session: Session, row: SourceRow, ctx: ImportContext) -> RowOutcome:
         return RowOutcome(kind, person_id=person.id)
 
     # New person. A possible match (same name at the same company domain) is not merged: the
-    # row is imported as a separate record and flagged for a manager (D-092).
+    # row is imported as a separate record and flagged for an admin (D-092).
     person = Person(
         first_name=validation.first_name,
         last_name=parsed.last_name,

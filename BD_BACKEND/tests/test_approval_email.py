@@ -104,7 +104,7 @@ def graph(monkeypatch: pytest.MonkeyPatch) -> None:
 def _world(db: Session) -> tuple[User, Campaign, list[User]]:
     """A rep with an approved mailbox, their campaign, and the admins who should be emailed.
 
-    Also adds three people who must NOT be emailed: an inactive admin, a manager and a rep.
+    Also adds two people who must NOT be emailed: an inactive admin and another rep.
     """
     rep = make_user(db, name="Rita Rep", email="rita@example.com")
     campaign = make_campaign(db, owner=rep, name="Spring Push")
@@ -114,7 +114,6 @@ def _world(db: Session) -> tuple[User, Campaign, list[User]]:
         make_user(db, role=UserRole.ADMIN, email="a2@example.com"),
     ]
     make_user(db, role=UserRole.ADMIN, is_active=False, email="gone@example.com")
-    make_user(db, role=UserRole.MANAGER, email="mgr@example.com")
     make_user(db, email="other.rep@example.com")
     db.commit()
     return rep, campaign, admins
@@ -185,7 +184,7 @@ def test_user_text_is_escaped_and_the_subject_stays_one_line(db_session: Session
 def test_job_sends_from_the_reps_mailbox_to_each_active_admin_only(
     db_session: Session, graph: None
 ) -> None:
-    """Both active admins get the email; the inactive admin, manager and other rep do not."""
+    """Both active admins get the email; the inactive admin and other rep do not."""
     rep, campaign, admins = _world(db_session)
     client = FakeGraphClient()
 

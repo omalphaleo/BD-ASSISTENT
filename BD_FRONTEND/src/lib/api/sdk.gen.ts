@@ -100,7 +100,7 @@ export const meAuthMeGet = <ThrowOnError extends boolean = false>(options?: Opti
 /**
  * List Campaigns
  *
- * List the campaigns the caller may see: a rep's own, or all of them for a manager or admin.
+ * List the campaigns the caller may see: a rep's own, or all of them for an admin.
  */
 export const listCampaignsCampaignsGet = <ThrowOnError extends boolean = false>(options?: Options<ListCampaignsCampaignsGetData, ThrowOnError>): RequestResult<ListCampaignsCampaignsGetResponses, ListCampaignsCampaignsGetErrors, ThrowOnError> => (options?.client ?? client).get<ListCampaignsCampaignsGetResponses, ListCampaignsCampaignsGetErrors, ThrowOnError>({ url: '/campaigns', ...options });
 
@@ -231,7 +231,7 @@ export const downloadCampaignAttachmentCampaignsCampaignIdAttachmentsAttachmentI
 /**
  * Get Estimate
  *
- * When the campaign can finish under the limits (an approximation; read-only for managers).
+ * When the campaign can finish under the limits (an approximation; read-only for admins).
  */
 export const getEstimateCampaignsCampaignIdEstimateGet = <ThrowOnError extends boolean = false>(options: Options<GetEstimateCampaignsCampaignIdEstimateGetData, ThrowOnError>): RequestResult<GetEstimateCampaignsCampaignIdEstimateGetResponses, GetEstimateCampaignsCampaignIdEstimateGetErrors, ThrowOnError> => (options.client ?? client).get<GetEstimateCampaignsCampaignIdEstimateGetResponses, GetEstimateCampaignsCampaignIdEstimateGetErrors, ThrowOnError>({ url: '/campaigns/{campaign_id}/estimate', ...options });
 
@@ -507,7 +507,7 @@ export const retryCampaignCampaignsCampaignIdRetryPost = <ThrowOnError extends b
 /**
  * Get Sending Status
  *
- * Per-lead status of the three emails and the campaign totals (read-only for managers).
+ * Per-lead status of the three emails and the campaign totals (read-only for admins).
  */
 export const getSendingStatusCampaignsCampaignIdSendingStatusGet = <ThrowOnError extends boolean = false>(options: Options<GetSendingStatusCampaignsCampaignIdSendingStatusGetData, ThrowOnError>): RequestResult<GetSendingStatusCampaignsCampaignIdSendingStatusGetResponses, GetSendingStatusCampaignsCampaignIdSendingStatusGetErrors, ThrowOnError> => (options.client ?? client).get<GetSendingStatusCampaignsCampaignIdSendingStatusGetResponses, GetSendingStatusCampaignsCampaignIdSendingStatusGetErrors, ThrowOnError>({ url: '/campaigns/{campaign_id}/sending-status', ...options });
 
@@ -872,14 +872,14 @@ export const healthHealthGet = <ThrowOnError extends boolean = false>(options?: 
 /**
  * List Imports
  *
- * Upload history, newest first. Reps see their own files; managers and admins see all.
+ * Upload history, newest first. Reps see their own files; admins see all.
  */
 export const listImportsImportsGet = <ThrowOnError extends boolean = false>(options?: Options<ListImportsImportsGetData, ThrowOnError>): RequestResult<ListImportsImportsGetResponses, ListImportsImportsGetErrors, ThrowOnError> => (options?.client ?? client).get<ListImportsImportsGetResponses, ListImportsImportsGetErrors, ThrowOnError>({ url: '/imports', ...options });
 
 /**
  * Get Assignable Users
  *
- * List active reps a manager or admin may assign leads to (id and email only).
+ * List active reps an admin may assign leads to (id and email only).
  */
 export const getAssignableUsersImportsAssignableUsersGet = <ThrowOnError extends boolean = false>(options?: Options<GetAssignableUsersImportsAssignableUsersGetData, ThrowOnError>): RequestResult<GetAssignableUsersImportsAssignableUsersGetResponses, GetAssignableUsersImportsAssignableUsersGetErrors, ThrowOnError> => (options?.client ?? client).get<GetAssignableUsersImportsAssignableUsersGetResponses, GetAssignableUsersImportsAssignableUsersGetErrors, ThrowOnError>({ url: '/imports/assignable-users', ...options });
 
@@ -920,7 +920,7 @@ export const uploadImportFileImportsUploadPost = <ThrowOnError extends boolean =
 /**
  * Get Import Status
  *
- * Return an import's state. Reps see their own imports; managers and admins see all.
+ * Return an import's state. Reps see their own imports; admins see all.
  */
 export const getImportStatusImportsImportIdGet = <ThrowOnError extends boolean = false>(options: Options<GetImportStatusImportsImportIdGetData, ThrowOnError>): RequestResult<GetImportStatusImportsImportIdGetResponses, GetImportStatusImportsImportIdGetErrors, ThrowOnError> => (options.client ?? client).get<GetImportStatusImportsImportIdGetResponses, GetImportStatusImportsImportIdGetErrors, ThrowOnError>({ url: '/imports/{import_id}', ...options });
 
@@ -1238,7 +1238,7 @@ export const listNotificationsNotificationsGet = <ThrowOnError extends boolean =
 /**
  * Get Dashboard
  *
- * The activity figures: a rep's own, or team totals for a manager or admin.
+ * The activity figures: a rep's own, or team totals for an admin.
  */
 export const getDashboardNotificationsDashboardGet = <ThrowOnError extends boolean = false>(options?: Options<GetDashboardNotificationsDashboardGetData, ThrowOnError>): RequestResult<GetDashboardNotificationsDashboardGetResponses, GetDashboardNotificationsDashboardGetErrors, ThrowOnError> => (options?.client ?? client).get<GetDashboardNotificationsDashboardGetResponses, GetDashboardNotificationsDashboardGetErrors, ThrowOnError>({ url: '/notifications/dashboard', ...options });
 
@@ -1322,7 +1322,7 @@ export const assignOwnerInBulkPeopleOwnerPost = <ThrowOnError extends boolean = 
 /**
  * List Unassigned
  *
- * List leads that have no owner (manager and admin).
+ * List leads that have no owner (admin).
  */
 export const listUnassignedPeopleUnassignedGet = <ThrowOnError extends boolean = false>(options?: Options<ListUnassignedPeopleUnassignedGetData, ThrowOnError>): RequestResult<ListUnassignedPeopleUnassignedGetResponses, ListUnassignedPeopleUnassignedGetErrors, ThrowOnError> => (options?.client ?? client).get<ListUnassignedPeopleUnassignedGetResponses, ListUnassignedPeopleUnassignedGetErrors, ThrowOnError>({ url: '/people/unassigned', ...options });
 
@@ -1471,7 +1471,7 @@ export const fixQuarantineRecordQuarantineRecordIdPatch = <ThrowOnError extends 
 /**
  * Discard Quarantine Record
  *
- * Discard an open record. Only the importer, a manager or an admin may (D-107).
+ * Discard an open record. Only the importer or an admin may (D-107).
  */
 export const discardQuarantineRecordQuarantineRecordIdDiscardPost = <ThrowOnError extends boolean = false>(options: Options<DiscardQuarantineRecordQuarantineRecordIdDiscardPostData, ThrowOnError>): RequestResult<DiscardQuarantineRecordQuarantineRecordIdDiscardPostResponses, DiscardQuarantineRecordQuarantineRecordIdDiscardPostErrors, ThrowOnError> => (options.client ?? client).post<DiscardQuarantineRecordQuarantineRecordIdDiscardPostResponses, DiscardQuarantineRecordQuarantineRecordIdDiscardPostErrors, ThrowOnError>({ url: '/quarantine/{record_id}/discard', ...options });
 
@@ -1555,7 +1555,7 @@ export const updateStateMappingReferenceMappingsStatesMappingIdPatch = <ThrowOnE
 /**
  * List Replies
  *
- * Classified replies, newest first: a rep sees own, managers and admins see all.
+ * Classified replies, newest first: a rep sees own, admins see all.
  */
 export const listRepliesRepliesGet = <ThrowOnError extends boolean = false>(options?: Options<ListRepliesRepliesGetData, ThrowOnError>): RequestResult<ListRepliesRepliesGetResponses, ListRepliesRepliesGetErrors, ThrowOnError> => (options?.client ?? client).get<ListRepliesRepliesGetResponses, ListRepliesRepliesGetErrors, ThrowOnError>({ url: '/replies', ...options });
 
@@ -1829,7 +1829,7 @@ export const putTestRecipientsSendingTestRecipientsPut = <ThrowOnError extends b
 /**
  * List Sequences
  *
- * The review queue: own sequences for a rep, all of them (read-only) for a manager or admin.
+ * The review queue: own sequences for a rep, all of them (read-only) for an admin.
  */
 export const listSequencesSequencesGet = <ThrowOnError extends boolean = false>(options?: Options<ListSequencesSequencesGetData, ThrowOnError>): RequestResult<ListSequencesSequencesGetResponses, ListSequencesSequencesGetErrors, ThrowOnError> => (options?.client ?? client).get<ListSequencesSequencesGetResponses, ListSequencesSequencesGetErrors, ThrowOnError>({ url: '/sequences', ...options });
 

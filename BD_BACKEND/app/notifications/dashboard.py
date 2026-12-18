@@ -1,9 +1,9 @@
 """Dashboard figures: the simple activity page of D-102 (M5-A10).
 
-Needed so a rep sees own numbers and a manager or admin sees team totals (D-023, Q-REPORT-03):
+Needed so a rep sees own numbers and an admin sees team totals (D-023, Q-REPORT-03):
 emails sent, leads awaiting review, failed sends, follow-ups past their due day and replies by
 category. Read-only counts; the role only decides the owner filter (a rep is limited to own
-campaigns, managers and admins see all). It sits above outreach and mail, so it may read their
+campaigns, admins see all). It sits above outreach and mail, so it may read their
 models; outreach must never import it (guard: tests/test_m5_imports.py). Time comes from
 core.clock.now(), so the admin test clock moves the figures too.
 """
@@ -57,10 +57,10 @@ def _day_start(day: date, zone: ZoneInfo) -> datetime:
 
 
 def _scope_for(actor: User) -> DashboardScope:
-    """A rep's figures are their own; a manager or admin sees team totals (D-023)."""
+    """A rep's figures are their own; an admin sees team totals (D-023)."""
     return (
         DashboardScope.TEAM
-        if actor.role in (UserRole.MANAGER, UserRole.ADMIN)
+        if actor.role == UserRole.ADMIN
         else DashboardScope.OWN
     )
 
@@ -226,7 +226,7 @@ def _missed_reply_follow_ups(db: Session, owner: ColumnElement[bool], current: d
 
 
 def get_dashboard(db: Session, actor: User) -> DashboardResponse:
-    """The activity figures for the actor: own campaigns for a rep, all for a manager or admin.
+    """The activity figures for the actor: own campaigns for a rep, all for an admin.
 
     Args:
         db: Open session (read only).

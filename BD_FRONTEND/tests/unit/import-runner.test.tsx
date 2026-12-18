@@ -13,7 +13,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import ImportRunner from "@/components/import/ImportRunner";
 import ImportWizard from "@/components/import/ImportWizard";
 
-const mocks = vi.hoisted(() => ({ status: vi.fn(), push: vi.fn(), role: { value: "manager" } }));
+const mocks = vi.hoisted(() => ({ status: vi.fn(), push: vi.fn(), role: { value: "admin" } }));
 
 vi.mock("@/lib/api-client", () => ({}));
 vi.mock("@/lib/api/sdk.gen", () => ({ getImportStatusImportsImportIdGet: mocks.status }));
@@ -58,7 +58,7 @@ function importWith(status: string, extra: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  mocks.role.value = "manager";
+  mocks.role.value = "admin";
 });
 
 describe("ImportRunner", () => {
