@@ -5,7 +5,7 @@
  * states, paging and sorting calls, the filter panel and chips, the Rep Assigned view and its
  * scoped status filtering, row rendering (assignment status,
  * badges, the exact lead link and hostile text shown as text), selection, "select all matching",
- * campaign handoff and manager/admin bulk assignment. The generated API client is faked, so no
+ * campaign handoff and admin bulk assignment. The generated API client is faked, so no
  * request is sent, and every lead below is synthetic.
  */
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -441,9 +441,9 @@ describe("SearchScreen", () => {
     expect(screen.getByText("Leads assigned to you will show up here.")).toBeInTheDocument();
   });
 
-  it("lets a manager assign selected leads to an active rep and refreshes the table", async () => {
-    // Managers retain D-075 access and the result refresh shows the new owner status.
-    auth.role = "manager";
+  it("lets an admin assign selected leads to an active rep and refreshes the table", async () => {
+    // Admins have D-075 access and the result refresh shows the new owner status.
+    auth.role = "admin";
     searchMock
       .mockResolvedValueOnce(
         answer([
@@ -475,7 +475,7 @@ describe("SearchScreen", () => {
     await userEvent.click(screen.getByRole("button", { name: "rep@example.com" }));
 
     // Lead 1 belongs to another rep, so the screen asks before overwriting (12-07 ownership check);
-    // nothing is sent until the manager confirms.
+    // nothing is sent until the admin confirms.
     expect(await screen.findByText("Reassign leads owned by another rep?")).toBeInTheDocument();
     expect(assignOwnerMock).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Reassign anyway" }));
@@ -635,9 +635,9 @@ describe("SearchScreen", () => {
     });
   });
 
-  it("hides Add to campaign for an admin and a manager: only a rep creates campaigns", async () => {
+  it("hides Add to campaign for an admin: only a rep creates campaigns", async () => {
     searchMock.mockResolvedValue(answer([row("1")]));
-    for (const role of ["admin", "manager"]) {
+    for (const role of ["admin"]) {
       auth.role = role;
       const { unmount } = render(<SearchScreen />);
       await screen.findByRole("link", { name: "First1 Last" });
@@ -952,7 +952,7 @@ describe("SearchScreen", () => {
 
   describe("slim toolbar row (T-212)", () => {
     it("shows the count and the actions in one row, with no selection box or helper line", async () => {
-      auth.role = "manager";
+      auth.role = "admin";
       searchMock.mockResolvedValue(answer([row("1"), row("2")], 5868));
       render(<SearchScreen />);
       await screen.findByRole("link", { name: "First1 Last" });
@@ -971,7 +971,7 @@ describe("SearchScreen", () => {
     });
 
     it("explains a disabled Assign to in a tooltip that opens from the keyboard, then goes away once a lead is ticked", async () => {
-      auth.role = "manager";
+      auth.role = "admin";
       searchMock.mockResolvedValue(answer([row("1")]));
       render(<SearchScreen />);
       await screen.findByRole("link", { name: "First1 Last" });

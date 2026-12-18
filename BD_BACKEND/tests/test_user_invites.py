@@ -414,11 +414,19 @@ def test_failed_delivery_rolls_the_whole_creation_back(
     [
         {"name": "A", "email": "no-at-sign", "role": "rep"},
         {"name": "A", "email": "a@example.com", "role": "superuser"},
+        {"name": "A", "email": "a@example.com", "role": "manager"},  # removed role (T-600)
         {"email": "a@example.com", "role": "rep"},
         {"name": "   ", "email": "a@example.com", "role": "rep"},
         {"name": "A", "email": "a@example.com", "role": "rep", "password": "chosen-by-admin-1"},
     ],
-    ids=["no-at", "bad-role", "no-name", "blank-name", "password-field-refused"],
+    ids=[
+        "no-at",
+        "bad-role",
+        "manager-role-removed",
+        "no-name",
+        "blank-name",
+        "password-field-refused",
+    ],
 )
 def test_create_user_invalid_body_is_422_without_echoing_values(
     app: FastAPI, db_session: Session, emailed: list[InviteEmail], body: dict[str, object]
@@ -597,12 +605,12 @@ def test_patch_name_and_role_together(app: FastAPI, db_session: Session) -> None
     db_session.commit()
 
     response = _client(db_session, app, admin).patch(
-        f"/users/{rep.id}", json={"name": "New Name", "role": "manager"}
+        f"/users/{rep.id}", json={"name": "New Name", "role": "admin"}
     )
 
     assert response.status_code == 200
     assert response.json()["name"] == "New Name"
-    assert response.json()["role"] == "manager"
+    assert response.json()["role"] == "admin"
     assert len(_audit_rows(db_session, AuditAction.USER_UPDATED)) == 1
     assert len(_audit_rows(db_session, AuditAction.USER_ROLE_CHANGED)) == 1
 

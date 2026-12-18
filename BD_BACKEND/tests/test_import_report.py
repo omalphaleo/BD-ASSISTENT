@@ -2,7 +2,7 @@
 
 Needed because the report is how a user trusts an import (D-050): totals and reasons must be
 read back correctly, the change list must page, the failed-rows file must keep the uploaded
-columns and hide nothing dangerous, and every download must be limited to the importer, managers
+columns and hide nothing dangerous, and every download must be limited to the importer
 and admins and audited (D-111). The rows an import wrote are built with factories, because W2's
 ingest_row and merge code do not exist yet. All data is synthetic.
 """
@@ -180,18 +180,17 @@ def test_import_without_a_report_row_is_not_finished(db_session: Session, app: F
 # --- who may read ------------------------------------------------------------------------------
 
 
-def test_other_rep_gets_404_but_managers_and_admins_can_read_and_download(
+def test_other_rep_gets_404_but_admins_can_read_and_download(
     db_session: Session, app: FastAPI
 ) -> None:
-    """D-111: the importer, managers and admins see the report and files; another rep gets 404."""
+    """D-111: the importer and admins see the report and files; another rep gets 404."""
     owner = make_user(db_session)
     import_file, _ = _finished_import(db_session, owner)
     other = make_user(db_session)
-    manager = make_user(db_session, role=UserRole.MANAGER)
     admin = make_user(db_session, role=UserRole.ADMIN)
     paths = ("report", "changes", "download/failed-rows.csv", "download/changes.csv")
 
-    for allowed in (owner, manager, admin):
+    for allowed in (owner, admin):
         client = _client(db_session, app, allowed)
         assert all(client.get(f"/imports/{import_file.id}/{p}").status_code == 200 for p in paths)
     denied = _client(db_session, app, other)

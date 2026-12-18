@@ -23,7 +23,7 @@ const STATUS_TEXT: Record<ImportStatus, string> = {
 };
 
 /** Roles that see the owner assignment panel (mirrors ASSIGN_LEADS; the server enforces it). */
-const ASSIGNER_ROLES: readonly UserRole[] = ["manager", "admin"];
+const ASSIGNER_ROLES: readonly UserRole[] = ["admin"];
 
 /** Readable text for an import status. */
 export function statusText(status: ImportStatus): string {

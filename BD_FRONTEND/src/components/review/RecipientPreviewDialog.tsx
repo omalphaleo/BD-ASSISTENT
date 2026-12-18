@@ -3,7 +3,7 @@
 /**
  * The "Preview as recipient" dialog of the review page (T-528).
  *
- * Needed so a rep, manager or admin can check the logo, the styled signature and the footer of
+ * Needed so a rep, admin can check the logo, the styled signature and the footer of
  * a saved draft before anything is sent. It asks the server for the rendered email (the same
  * code as sending) every time it opens, shows the subject and the HTML in the sandboxed email
  * frame, and says that only the saved draft is shown. Mount it only while open, so a reopen

@@ -180,9 +180,8 @@ describe("ClockBanner", () => {
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
-  it("makes no request and shows nothing for a rep or a manager", () => {
-    const { container, rerender } = render(<ClockBanner role="rep" />);
-    rerender(<ClockBanner role="manager" />);
+  it("makes no request and shows nothing for a rep", () => {
+    const { container } = render(<ClockBanner role="rep" />);
     expect(container).toBeEmptyDOMElement();
     expect(mocks.getClock).not.toHaveBeenCalled();
   });

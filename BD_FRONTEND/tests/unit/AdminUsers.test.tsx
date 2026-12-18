@@ -120,6 +120,14 @@ describe("Add user drawer", () => {
     expect(within(form).queryByLabelText(/mailbox/i)).toBeNull();
   });
 
+  it("offers only User and Admin in the Role dropdown", async () => {
+    renderPanel();
+    await userEvent.click(await screen.findByRole("button", { name: "Add user" }));
+    const form = await screen.findByRole("form", { name: "Add user" });
+    const options = within(within(form).getByLabelText("Role")).getAllByRole("option");
+    expect(options.map((option) => option.textContent)).toEqual(["User", "Admin"]);
+  });
+
   it("sends only name, email and role, then reloads the list", async () => {
     mocks.create.mockResolvedValue({ data: person("u-new", "New Person", "pending") });
     renderPanel();
@@ -127,11 +135,11 @@ describe("Add user drawer", () => {
     const form = await screen.findByRole("form", { name: "Add user" });
     await userEvent.type(within(form).getByLabelText("Name"), "  New Person ");
     await userEvent.type(within(form).getByLabelText("Email"), "new@example.test");
-    await userEvent.selectOptions(within(form).getByLabelText("Role"), "manager");
+    await userEvent.selectOptions(within(form).getByLabelText("Role"), "admin");
     await userEvent.click(screen.getByRole("button", { name: "Create and send invite" }));
     await waitFor(() =>
       expect(mocks.create).toHaveBeenCalledWith({
-        body: { name: "New Person", email: "new@example.test", role: "manager" },
+        body: { name: "New Person", email: "new@example.test", role: "admin" },
       }),
     );
     await waitFor(() => expect(mocks.users).toHaveBeenCalledTimes(2));

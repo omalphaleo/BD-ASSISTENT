@@ -4,7 +4,7 @@ Needed because a human gate must stand between AI drafts and anything that could
 (D-090, D-091). The admin is that approver, lead by lead: the owning rep reviews and edits a
 lead's emails, then requests approval for that lead; the admin approves it or sends it back with
 feedback; only an approved lead can be sent to. Other leads are never affected. Every rule lives
-here and is re-checked on each call: the owner alone changes a sequence (a manager only reads), an
+here and is re-checked on each call: the owner alone changes a sequence (an admin only reads), an
 edit carries AI sections only and the final text is always rebuilt by the drafting engine's
 composer (never concatenated here), every edit is re-validated, and a failed check blocks
 approval. The engine is reached only through the contract (`DraftingEngine`); the routes in
@@ -323,7 +323,7 @@ def _detail(db: Session, ctx: _Context) -> SequenceDetail:
 
 
 def get_sequence(db: Session, actor: User, sequence_id: uuid.UUID) -> SequenceDetail:
-    """Return one sequence for review (the owner, or read-only for a manager or admin).
+    """Return one sequence for review (the owner, or read-only for an admin).
 
     Raises:
         SequenceNotFoundError: No such sequence, or it is another rep's.
@@ -340,7 +340,7 @@ def list_sequences(
     limit: int,
     offset: int,
 ) -> SequenceListResponse:
-    """One page of the review queue: a rep's own sequences, or all of them for a manager or admin.
+    """One page of the review queue: a rep's own sequences, or all of them for an admin.
 
     Args:
         db: Open session.
@@ -351,7 +351,7 @@ def list_sequences(
         offset: Rows to skip.
     """
     conditions = []
-    if actor.role not in (UserRole.MANAGER, UserRole.ADMIN):
+    if actor.role != UserRole.ADMIN:
         conditions.append(Campaign.owner_id.in_(viewable_owner_ids(actor)))
     if campaign_id is not None:
         conditions.append(Campaign.id == campaign_id)
@@ -514,7 +514,7 @@ def _require_reviewable(
             still be changed; the change takes its approval away (T-224).
 
     Raises:
-        PermissionDeniedError: A manager, an admin on an owner-only action, or another user.
+        PermissionDeniedError: An admin on an owner-only action, or another user.
         SequenceNotReviewableError: The sequence is generating, waiting (for the rep), approved
             and not reopenable, or rejected.
     """
@@ -539,7 +539,7 @@ def _require_owner_or_admin(actor: User, ctx: _Context) -> None:
     """Monitor edits of a held email: the owner rep or any admin (T-337).
 
     Raises:
-        PermissionDeniedError: a manager, or a rep who does not own the campaign.
+        PermissionDeniedError: an admin, or a rep who does not own the campaign.
     """
     if actor.role is not UserRole.ADMIN:
         require_owner(actor, ctx.campaign.owner_id)
@@ -653,7 +653,7 @@ def request_approval_all(
 
     Raises:
         CampaignNotFoundError: No such campaign, or it is another rep's.
-        PermissionDeniedError: Only the owner may request (admins and managers may not).
+        PermissionDeniedError: Only the owner may request (admins may not).
         SignOffNotPossibleError: The campaign is not in the approval flow.
         ApprovalNotRequestableError: No lead is Ready, so nothing could be requested.
     """
@@ -703,7 +703,7 @@ def request_approval(
 
     Raises:
         SequenceNotFoundError: No such sequence, or it is another rep's.
-        PermissionDeniedError: Only the owner may request (admins and managers may not).
+        PermissionDeniedError: Only the owner may request (admins may not).
         SignOffNotPossibleError: The campaign is not in the approval flow.
         ApprovalNotRequestableError: The lead is approved or not Ready.
     """
@@ -733,7 +733,7 @@ def approve_sequence(
 ) -> SequenceDetail:
     """Admin approval of one lead: its emails are re-checked and the rep may send to it (T-224).
 
-    A rep's lead needs an open request first. A lead of a campaign owned by an admin or manager
+    A rep's lead needs an open request first. A lead of a campaign owned by an admin
     has no request step, so an admin may approve a Ready one directly; the audit event records
     `self_approved` when the admin owns the campaign. The re-check at approval time (D-091) can
     fail a draft, for example when the lead opted out since drafting: the lead is then not
@@ -743,7 +743,7 @@ def approve_sequence(
 
     Raises:
         SequenceNotFoundError: No such sequence.
-        PermissionDeniedError: Only an admin may approve (not the rep, not a manager).
+        PermissionDeniedError: Only an admin may approve (not the rep).
         SignOffNotPossibleError: The campaign is not in the approval flow.
         ApprovalNotRequestedError: A rep's lead has no open request, or the lead is not Ready.
         ApprovalBlockedError: The re-check failed a draft (the results are saved).
@@ -830,7 +830,7 @@ def approve_all(
 
     Raises:
         CampaignNotFoundError: No such campaign.
-        PermissionDeniedError: Only an admin may approve (not the rep, not a manager).
+        PermissionDeniedError: Only an admin may approve (not the rep).
         SignOffNotPossibleError: The campaign is not in the approval flow.
         ApprovalNotRequestedError: No lead of the campaign is waiting for approval.
     """
@@ -928,7 +928,7 @@ def edit_email(
 
     Raises:
         SequenceNotFoundError: No such sequence, or it is another rep's.
-        PermissionDeniedError: A manager may not edit (an admin may, T-206).
+        PermissionDeniedError: An admin may not edit (an admin may, T-206).
         SequenceNotReviewableError: The sequence is generating, approved or rejected.
         DraftNotFoundError: The sequence has no draft for that step.
         SectionNotEditableError: A section is fixed or unknown for that email.
@@ -958,7 +958,7 @@ def set_check_ignored(
 
     Raises:
         SequenceNotFoundError: No such sequence, or it is another rep's.
-        PermissionDeniedError: A manager, or a rep who does not own the campaign.
+        PermissionDeniedError: An admin, or a rep who does not own the campaign.
         SequenceNotReviewableError: The sequence is generating, approved or rejected.
         DraftNotFoundError: The sequence has no draft for that step.
         CheckNotIgnorableError: Ignoring a hard-blocking check (1 or 9) or one that passed.
@@ -1166,7 +1166,7 @@ def reject_sequence(
 
     Raises:
         SequenceNotFoundError: No such sequence, or it is another rep's.
-        PermissionDeniedError: A manager or admin may not reject.
+        PermissionDeniedError: An admin may not reject.
         SequenceNotReviewableError: The sequence is generating, approved or rejected.
     """
     ctx = _load(db, actor, sequence_id, lock=True)
@@ -1199,7 +1199,7 @@ def undo_rejection(
 
     Raises:
         SequenceNotFoundError: No such sequence, or it is another rep's.
-        PermissionDeniedError: Only the owning rep may undo (a manager or admin may not).
+        PermissionDeniedError: Only the owning rep may undo (an admin may not).
         NotRejectedError: The sequence is not cancelled.
         UndoAfterStartError: The campaign is running, paused or completed.
     """
@@ -1243,7 +1243,7 @@ def regenerate_sequence(
 
     Raises:
         SequenceNotFoundError: No such sequence, or it is another rep's.
-        PermissionDeniedError: A manager may not regenerate (an admin may, T-206).
+        PermissionDeniedError: An admin may not regenerate (an admin may, T-206).
         SequenceNotReviewableError: The sequence is generating, approved or rejected.
     """
     ctx = _load(db, actor, sequence_id, lock=True)
@@ -1292,7 +1292,7 @@ def assist_email(
 
     Raises:
         SequenceNotFoundError: No such sequence, or it belongs to another rep.
-        PermissionDeniedError: A manager may not edit (an admin may, T-206).
+        PermissionDeniedError: An admin may not edit (an admin may, T-206).
         SequenceNotReviewableError: The sequence is generating, approved or rejected.
         DraftNotFoundError: The sequence has no draft for that step.
         SectionNotEditableError: Any target or current section is fixed or unknown for this email.

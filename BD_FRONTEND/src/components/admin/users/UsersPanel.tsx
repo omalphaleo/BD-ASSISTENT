@@ -51,10 +51,31 @@ export default function UsersPanel() {
 
   if (users.loading) return <p aria-live="polite">Loading the users…</p>;
   if (!users.data) {
+    // Keep "Add user" reachable when the list cannot load; the server still enforces permission.
     return (
-      <p className="notice notice-error" role="alert">
-        {users.error}
-      </p>
+      <section className="admin-panel-stack" aria-label="Users">
+        <div className="card ui-table-card">
+          <div className="campaign-card-head">
+            <h2 className="campaign-card-title">Users</h2>
+            <Button variant="primary" onClick={() => setCreating(true)}>
+              Add user
+            </Button>
+          </div>
+          <p className="notice notice-error" role="alert">
+            {users.error}
+          </p>
+        </div>
+        {creating && (
+          <CreateUserDrawer
+            onClose={() => setCreating(false)}
+            onCreated={(created) => {
+              setCreating(false);
+              notify(`An invite was emailed to ${created.email}.`, "success");
+              users.reload();
+            }}
+          />
+        )}
+      </section>
     );
   }
 

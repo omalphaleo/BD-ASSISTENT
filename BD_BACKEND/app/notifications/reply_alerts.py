@@ -2,7 +2,7 @@
 
 Needed because a rep must learn of a reply within minutes without opening the app (D-032, D-095).
 The notify job (reply_tasks.py) calls notify_new_reply() with only the reply's id, so everything
-else is read from the stored rows. Managers get no individual alert (D-095); out-of-office
+else is read from the stored rows. Admins get no individual alert (D-095); out-of-office
 replies get none either (M6 decision 4). Titles hold the campaign name and the category only,
 never an address, lead name or reply text. Never commits: the caller owns the transaction.
 """

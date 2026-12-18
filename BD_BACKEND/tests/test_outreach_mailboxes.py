@@ -54,13 +54,13 @@ def test_create_stores_trimmed_lowercase_address_and_audits_without_it(db_sessio
 
 
 def test_create_with_owner_and_display_name(db_session: Session) -> None:
-    """An active user of any role may own a mailbox (here a manager)."""
+    """An active user of any role may own a mailbox (here a rep)."""
     admin = _admin(db_session)
-    manager = make_user(db_session, role=UserRole.MANAGER)
+    owner = make_user(db_session, role=UserRole.REP)
     mailbox = mailboxes.create_mailbox(
-        db_session, admin, "m@example.com", display_name="Team", owner_id=manager.id
+        db_session, admin, "m@example.com", display_name="Team", owner_id=owner.id
     )
-    assert (mailbox.owner_id, mailbox.display_name) == (manager.id, "Team")
+    assert (mailbox.owner_id, mailbox.display_name) == (owner.id, "Team")
 
 
 @pytest.mark.parametrize("address", ["", "nope", "a@b", "a b@example.com", "@example.com"])
@@ -187,9 +187,9 @@ def test_unknown_mailbox_is_not_found(db_session: Session) -> None:
         mailboxes.update_mailbox(db_session, _admin(db_session), uuid.uuid4(), MailboxChanges())
 
 
-@pytest.mark.parametrize("role", [UserRole.REP, UserRole.MANAGER])
+@pytest.mark.parametrize("role", [UserRole.REP])
 def test_only_an_admin_manages_mailboxes(db_session: Session, role: UserRole) -> None:
-    """The service itself refuses rep and manager, for reads and writes."""
+    """The service itself refuses a rep, for reads and writes."""
     user = make_user(db_session, role=role)
     mailbox = make_mailbox(db_session)
     with pytest.raises(PermissionDeniedError):
@@ -216,8 +216,8 @@ def test_a_rep_lists_only_their_own_active_mailboxes(db_session: Session) -> Non
 
 
 def test_only_a_rep_lists_own_mailboxes(db_session: Session) -> None:
-    """Admin and manager are refused (the picker belongs to campaign authors)."""
-    for role in (UserRole.ADMIN, UserRole.MANAGER):
+    """An admin is refused (the picker belongs to campaign authors)."""
+    for role in (UserRole.ADMIN,):
         with pytest.raises(PermissionDeniedError):
             mailboxes.list_own_mailboxes(db_session, make_user(db_session, role=role))
 
@@ -272,10 +272,8 @@ def test_another_rep_cannot_assign_a_mailbox_to_the_campaign(db_session: Session
         mailboxes.assign_campaign_mailbox(db_session, other, campaign.id, mailbox.id)
 
 
-@pytest.mark.parametrize("role", [UserRole.ADMIN, UserRole.MANAGER])
-def test_admin_and_manager_cannot_assign_a_campaign_mailbox(
-    db_session: Session, role: UserRole
-) -> None:
+@pytest.mark.parametrize("role", [UserRole.ADMIN])
+def test_admin_cannot_assign_a_campaign_mailbox(db_session: Session, role: UserRole) -> None:
     """Only the authoring rep chooses the sender; the service refuses other roles."""
     campaign = make_campaign(db_session)
     with pytest.raises(PermissionDeniedError):

@@ -247,7 +247,7 @@ def find_duplicate_decision(
 
 
 def is_marked_not_duplicate(db: Session, person_id: uuid.UUID, other_person_id: uuid.UUID) -> bool:
-    """True when a manager already decided these two people are different (D-092)."""
+    """True when an admin already decided these two people are different (D-092)."""
     decision = find_duplicate_decision(db, person_id, other_person_id)
     return decision is not None and decision.status == DuplicateStatus.NOT_DUPLICATE
 
@@ -258,7 +258,7 @@ def record_possible_duplicate(
     other_person_id: uuid.UUID,
     reason: str = NAME_AND_COMPANY_DOMAIN_REASON,
 ) -> DuplicateCandidate | None:
-    """Flag two people as a possible duplicate for a manager to review (D-092).
+    """Flag two people as a possible duplicate for an admin to review (D-092).
 
     Called by ingest_row after it has imported the uncertain row as a separate person. The
     pair is stored once, smallest id first. A pair that already has a row is left alone, so

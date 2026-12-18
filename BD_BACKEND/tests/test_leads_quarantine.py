@@ -2,7 +2,7 @@
 
 Needed because quarantine is how a bad row stays fixable instead of lost (D-068): parking a
 row once per raw row, listing and filtering, fixing with revalidation, releasing through
-ingest_row, and discarding by the importer, a manager or an admin (D-107). Each rule has its
+ingest_row, and discarding by the importer or an admin (D-107). Each rule has its
 own test, including that audit events never carry lead values and the raw row never changes.
 """
 
@@ -442,9 +442,9 @@ def test_release_twice_is_refused(db_session: Session) -> None:
 # --- discard -----------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("role", [UserRole.MANAGER, UserRole.ADMIN])
-def test_manager_and_admin_may_discard_any_record(db_session: Session, role: UserRole) -> None:
-    """A manager or an admin may discard a record someone else imported (D-107)."""
+@pytest.mark.parametrize("role", [UserRole.ADMIN])
+def test_admin_may_discard_any_record(db_session: Session, role: UserRole) -> None:
+    """An admin may discard a record someone else imported (D-107)."""
     importer = _user(db_session, UserRole.REP)
     actor = _user(db_session, role)
     record, _, _ = _parked(db_session, importer=importer)
@@ -480,7 +480,7 @@ def test_another_rep_may_not_discard(db_session: Session) -> None:
 
 
 def test_rep_may_not_discard_when_the_importer_is_unknown(db_session: Session) -> None:
-    """If the uploader's account was deleted, only a manager or an admin may discard."""
+    """If the uploader's account was deleted, only an admin may discard."""
     rep = _user(db_session, UserRole.REP)
     record, _, _ = _parked(db_session, importer=None)
 

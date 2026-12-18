@@ -137,7 +137,7 @@ def _possible_duplicate_sql(ctx: EligibilityContext) -> ColumnElement[bool]:
 
     A pair raised by the name-plus-company rule does not block (T-354): both records may be
     contacted, they count as one person for the company cap, and the pair resolves itself if one
-    address bounces. Any other reason still blocks until a manager decides (D-092).
+    address bounces. Any other reason still blocks until an admin decides (D-092).
     """
     return exists().where(
         DuplicateCandidate.status == DuplicateStatus.OPEN,

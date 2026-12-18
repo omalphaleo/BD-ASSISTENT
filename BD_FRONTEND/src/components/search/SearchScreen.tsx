@@ -7,7 +7,7 @@
  * Salesforce use and status flags, and pick some or all of them (D-024, D-025, D-106). It joins
  * the filter panel, chips, results table, pager and selection bar. Reps can switch to a backend-
  * scoped Assigned view with Done/Pending contact-history filters. It decides nothing: the server
- * builds the query, hides opted-out leads by default and attaches the badges. Managers and admins
+ * builds the query, hides opted-out leads by default and attaches the badges. admins
  * can assign selected leads to an active rep through the existing bulk endpoint. Filters, order,
  * page and selection live in page state only; changing filters or views clears the selection and
  * returns to page 1. CSV export remains limited to the global view. The sentence box (M3-A6) only
@@ -150,7 +150,7 @@ export default function SearchScreen() {
   const currentUser = { id: currentUserId, email: currentUserEmail };
   // Only a rep creates campaigns, so only a rep sees "Add to campaign".
   const canAddToCampaign = role === "rep";
-  const canAssignLeads = role === "admin" || role === "manager";
+  const canAssignLeads = role === "admin";
   const [assignedView, setAssignedView] = useState(false);
   const [assignedStatus, setAssignedStatus] = useState<AssignedStatusFilter>("all");
   const showingAssigned = role === "rep" && assignedView;

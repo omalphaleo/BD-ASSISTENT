@@ -122,7 +122,7 @@ def test_anonymous_gets_401_on_every_import_endpoint(app: FastAPI, db_session: S
 
 @pytest.mark.parametrize("role", list(UserRole), ids=lambda r: r.value)
 def test_every_role_may_upload(app: FastAPI, db_session: Session, role: UserRole) -> None:
-    """IMPORT_LEADS is granted to rep, manager and admin, so each gets 201."""
+    """IMPORT_LEADS is granted to rep and admin, so each gets 201."""
     client = _client(db_session, app, _make_user(db_session, role))
     assert _upload(client, sample_csv()).status_code == 201
 
@@ -202,7 +202,7 @@ def test_same_file_twice_warns_with_earlier_date_and_user_and_stores_nothing(
 ) -> None:
     """The second identical upload is 409 with who and when; no new row and no new file."""
     first = _upload(_client(db_session, app, rep), sample_csv())
-    other = _make_user(db_session, UserRole.MANAGER)
+    other = _make_user(db_session, UserRole.ADMIN)
 
     second = _upload(_client(db_session, app, other), sample_csv(), "renamed.csv")
 
@@ -408,13 +408,12 @@ def test_duplicate_error_carries_the_earlier_upload(
 
 
 def test_visibility_by_role(app: FastAPI, db_session: Session, rep: User) -> None:
-    """Uploader, manager and admin see it; another rep gets the same 404 as for a missing one."""
+    """Uploader and admin see it; another rep gets the same 404 as for a missing one."""
     import_id = _upload(_client(db_session, app, rep), sample_csv()).json()["id"]
     other_rep = _make_user(db_session, UserRole.REP, name="other-rep")
-    manager = _make_user(db_session, UserRole.MANAGER)
     admin = _make_user(db_session, UserRole.ADMIN)
 
-    for viewer in (rep, manager, admin):
+    for viewer in (rep, admin):
         response = _client(db_session, app, viewer).get(f"/imports/{import_id}")
         assert response.status_code == 200 and response.json()["id"] == import_id
         assert "storage_key" not in response.json()
@@ -490,19 +489,19 @@ def test_oversized_worksheet_cannot_be_chosen(
 def test_only_the_uploader_may_choose_and_others_cannot_see_it(
     app: FastAPI, db_session: Session, rep: User
 ) -> None:
-    """A manager can view but not change the import (409); another rep gets 404."""
+    """An admin can view but not change the import (409); another rep gets 404."""
     import_id = _multi_sheet(app, db_session, rep)
-    manager = _make_user(db_session, UserRole.MANAGER)
+    admin = _make_user(db_session, UserRole.ADMIN)
     other_rep = _make_user(db_session, UserRole.REP, name="other-rep")
 
-    by_manager = _client(db_session, app, manager).post(
+    by_admin = _client(db_session, app, admin).post(
         f"/imports/{import_id}/worksheet", json={"worksheet": "Alpha"}
     )
     by_other = _client(db_session, app, other_rep).post(
         f"/imports/{import_id}/worksheet", json={"worksheet": "Alpha"}
     )
 
-    assert by_manager.status_code == 409 and by_manager.json()["code"] == "not_editable"
+    assert by_admin.status_code == 409 and by_admin.json()["code"] == "not_editable"
     assert by_other.status_code == 404
 
 

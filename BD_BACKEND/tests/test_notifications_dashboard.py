@@ -1,7 +1,7 @@
 """Tests of the dashboard figures in app.notifications.dashboard on a real PostgreSQL (M5-A10).
 
 Needed because D-102's activity page must count the right rows per figure, keep a rep to their
-own campaigns while managers and admins see team totals (D-023), and follow the default-zone
+own campaigns while admins see team totals (D-023), and follow the default-zone
 calendar day (the same day as the daily cap) under the admin test clock. Data is synthetic;
 the clock is frozen at noon IST on 2026-12-02 so "today" starts at 2026-12-01 18:30 UTC.
 """
@@ -223,7 +223,7 @@ def test_replies_are_counted_per_category_in_the_visible_campaigns(db_session: S
         make_reply_classification(db_session, inbound=inbound, category=category)
 
     rep_figures = dashboard.get_dashboard(db_session, _owner(db_session, campaign))
-    team = make_user(db_session, role=UserRole.MANAGER)
+    team = make_user(db_session, role=UserRole.ADMIN)
     team_figures = dashboard.get_dashboard(db_session, team)
 
     rep_counts = {item.category: item.count for item in rep_figures.replies}
@@ -232,11 +232,11 @@ def test_replies_are_counted_per_category_in_the_visible_campaigns(db_session: S
     assert (team_counts[ReplyCategory.NOT_NOW], team_counts[ReplyCategory.INTERESTED]) == (2, 1)
 
 
-@pytest.mark.parametrize("role", [UserRole.MANAGER, UserRole.ADMIN])
-def test_managers_and_admins_see_team_totals_and_a_rep_only_their_own(
+@pytest.mark.parametrize("role", [UserRole.ADMIN])
+def test_admins_see_team_totals_and_a_rep_only_their_own(
     db_session: Session, role: UserRole
 ) -> None:
-    """Two reps each sent one email today: a rep sees 1, a manager or admin sees 2."""
+    """Two reps each sent one email today: a rep sees 1, an admin sees 2."""
     campaign_a, _, rows_a = make_planned_messages(db_session)
     campaign_b, _, rows_b = make_planned_messages(db_session)
     _mark_sent(rows_a[0], NOW)

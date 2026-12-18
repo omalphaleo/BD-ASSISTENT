@@ -1,6 +1,6 @@
 """Reply routes under /replies: list, detail, mark handled, relabel and simulate (M6-A7).
 
-Needed so reps (own replies) and managers and admins (read-only) can work the replies the
+Needed so reps (own replies) and admins (read-only) can work the replies the
 pipeline stored, and so the admin can inject a fake reply under the mock sender. Thin handlers:
 the rules, scoping and audit are in replies.py. Permissions: VIEW_REPLIES to read, HANDLE_REPLY
 to mark handled or relabel (then campaign owner or lead owner, object-level), SIMULATE_REPLY to
@@ -97,7 +97,7 @@ def list_replies(
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> Any:
-    """Classified replies, newest first: a rep sees own, managers and admins see all."""
+    """Classified replies, newest first: a rep sees own, admins see all."""
     filters = ReplyFilters(
         campaign_id=campaign_id,
         category=category,

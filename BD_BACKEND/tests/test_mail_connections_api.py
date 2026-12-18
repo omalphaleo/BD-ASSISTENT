@@ -1,6 +1,6 @@
 """Tests of the Microsoft mailbox connection routes (M7-A7).
 
-Needed to prove the routes are thin and safe: sign-in required, Managers refused, `POST /connect`
+Needed to prove the routes are thin and safe: sign-in required, `POST /connect`
 needs the CSRF token, the callback always redirects to the frontend `/mailboxes` page with a fixed
 reason and never echoes input, disconnect is limited to the caller's own mailbox, and no response
 carries a credential. Microsoft is replaced by a fake sign-in result, the job queue by a recorder
@@ -106,15 +106,6 @@ def test_every_route_needs_a_signed_in_user(app: FastAPI) -> None:
     assert client.get(BASE).status_code == 401
     assert client.get(CALLBACK_PATH).status_code == 401
     assert client.post(f"{BASE}/connect").status_code == 403
-    assert client.post(f"{BASE}/{uuid.uuid4()}/disconnect").status_code == 403
-
-
-def test_manager_is_refused_on_every_route(db_session: Session, app: FastAPI) -> None:
-    """A Manager has no CONNECT_OWN_MAILBOX: 403 everywhere."""
-    client = _client(db_session, app, make_user(db_session, role=UserRole.MANAGER))
-    assert client.get(BASE).status_code == 403
-    assert client.post(f"{BASE}/connect").status_code == 403
-    assert client.get(CALLBACK_PATH).status_code == 403
     assert client.post(f"{BASE}/{uuid.uuid4()}/disconnect").status_code == 403
 
 

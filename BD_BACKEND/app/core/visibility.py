@@ -17,7 +17,7 @@ from app.core.models import RepViewAccess, User, UserRole
 def viewable_owner_ids(actor: User) -> frozenset[uuid.UUID]:
     """The owners whose campaigns a REP may read: themselves and every rep granted to them.
 
-    Managers and admins see everything through their role, so they are not handled here. The
+    admins see everything through their role, so they are not handled here. The
     session is taken from the user object (it always comes from a request session); a user with
     no session simply gets their own id.
     """

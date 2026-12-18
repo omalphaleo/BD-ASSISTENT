@@ -212,7 +212,7 @@ def test_private_segment_of_someone_else_is_404(db_session: Session, app: FastAP
     assert db_session.get(Segment, segment.id).name == "Secret list"
 
 
-def test_shared_segment_of_someone_else_is_403_for_rep_manager_and_admin(
+def test_shared_segment_of_someone_else_is_403_for_rep_and_admin(
     db_session: Session, app: FastAPI
 ) -> None:
     """Decision 3 and 2: a visible shared segment with a live owner is 403 for every other role."""
@@ -220,7 +220,7 @@ def test_shared_segment_of_someone_else_is_403_for_rep_manager_and_admin(
     segment = make_owned_segment(db_session, owner, shared=True, name="Team list")
     url = f"{SEGMENTS_URL}/{segment.id}"
 
-    for role in (UserRole.REP, UserRole.MANAGER, UserRole.ADMIN):
+    for role in (UserRole.REP, UserRole.ADMIN):
         client = _client(db_session, app, make_user(db_session, role=role))
         assert client.patch(url, json={"name": "Hijack"}).status_code == 403
         assert client.delete(url).status_code == 403

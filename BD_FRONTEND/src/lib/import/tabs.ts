@@ -2,8 +2,7 @@
  * Sub-tab definitions of the Import area (task T-173).
  *
  * Needed so the Import screen and its three review screens share one tab list. The `roles` list
- * only decides which tabs are shown (it mirrors REVIEW_DUPLICATES and ASSIGN_LEADS: manager and
- * admin); it is not access control, the server enforces every request.
+ * only decides which tabs are shown (it mirrors REVIEW_DUPLICATES and ASSIGN_LEADS: admin); it is not access control, the server enforces every request.
  */
 import type { UserRole } from "@/lib/api-client";
 
@@ -16,8 +15,8 @@ export type ImportTab = {
   roles: readonly UserRole[];
 };
 
-const ALL_ROLES: readonly UserRole[] = ["rep", "manager", "admin"];
-const REVIEW_ROLES: readonly UserRole[] = ["manager", "admin"];
+const ALL_ROLES: readonly UserRole[] = ["rep", "admin"];
+const REVIEW_ROLES: readonly UserRole[] = ["admin"];
 
 export const IMPORT_TABS: readonly ImportTab[] = [
   { id: "upload", label: "Upload", path: "/leads/import", roles: ALL_ROLES },

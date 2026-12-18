@@ -118,11 +118,11 @@ def test_another_rep_gets_404_and_anonymous_is_refused(db_session: Session, app:
     assert _client(db_session, app, None).get(_url(sequence)).status_code == 401
 
 
-@pytest.mark.parametrize("role", [UserRole.MANAGER, UserRole.ADMIN])
-def test_a_manager_and_an_admin_may_preview_any_sequence(
+@pytest.mark.parametrize("role", [UserRole.ADMIN])
+def test_an_admin_may_preview_any_sequence(
     db_session: Session, app: FastAPI, role: UserRole
 ) -> None:
-    """Managers and admins read any rep's sequence, so the preview answers 200 for them too."""
+    """Admins read any rep's sequence, so the preview answers 200 for them too."""
     rep = make_user(db_session)
     sequence = make_reviewable_sequence(db_session, owner=rep)
     _sign_drafts(db_session, sequence, rep)

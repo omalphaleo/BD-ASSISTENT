@@ -85,9 +85,9 @@ def test_scoped_ai_assist_returns_only_requested_fields_without_saving(
 def test_scoped_ai_assist_rejects_fixed_or_unknown_fields_and_non_owners(
     db_session: Session, app: FastAPI
 ) -> None:
-    """Fixed sections give 422; managers/admins get 403; approved sequences get 409."""
+    """Fixed sections give 422; another rep gets 404; approved sequences get 409."""
     rep = make_user(db_session, role=UserRole.REP)
-    manager = make_user(db_session, role=UserRole.MANAGER)
+    other_rep = make_user(db_session, role=UserRole.REP)
     campaign = make_campaign(db_session, owner=rep)
     seq = make_reviewable_sequence(db_session, campaign=campaign)
     db_session.commit()
@@ -98,11 +98,11 @@ def test_scoped_ai_assist_rejects_fixed_or_unknown_fields_and_non_owners(
     )
     assert bad_field.status_code == 422
 
-    forbidden = _client(db_session, app, manager).post(
+    hidden = _client(db_session, app, other_rep).post(
         f"/sequences/{seq.id}/emails/1/ai-assist",
         json={"instruction": "Shorter", "target_fields": ["opening"]},
     )
-    assert forbidden.status_code == 403
+    assert hidden.status_code == 404
 
     seq.status = SequenceStatus.APPROVED
     db_session.commit()

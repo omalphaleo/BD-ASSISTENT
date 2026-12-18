@@ -61,7 +61,7 @@ def test_invalid_address_is_rejected(db_session: Session) -> None:
 
 
 def test_removed_opt_out_allows_a_new_one(db_session: Session) -> None:
-    """After a manager removed the opt-out, a new unsubscribe reply creates a fresh active row."""
+    """After an admin removed the opt-out, a new unsubscribe reply creates a fresh active row."""
     from app.core.clock import now
 
     first = record_reply_opt_out(db_session, email="jane@acme.example", inbound_message_id=None)

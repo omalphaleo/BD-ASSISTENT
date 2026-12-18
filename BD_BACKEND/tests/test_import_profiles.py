@@ -306,18 +306,16 @@ def test_rep_may_rename_but_not_deactivate(db_session: Session, app: FastAPI) ->
     assert profile.is_active is True
 
 
-@pytest.mark.parametrize("role", [UserRole.REP, UserRole.MANAGER])
+@pytest.mark.parametrize("role", [UserRole.REP])
 def test_non_admins_may_list_create_and_trim(
     db_session: Session, app: FastAPI, role: UserRole
 ) -> None:
-    """D-114: a rep and a manager can list, create and remove-columns; a manager's PATCH is 403."""
+    """D-114: a rep can list, create and remove-columns."""
     client = _client(db_session, app, make_user(db_session, role=role))
     profile = make_source_profile(db_session)
 
     assert client.get("/source-profiles").status_code == 200
     assert client.post("/source-profiles", json={"name": "N", "layout": "x"}).status_code == 201
-    if role is UserRole.MANAGER:
-        assert client.patch(f"/source-profiles/{profile.id}", json={"name": "Z"}).status_code == 403
     # An unknown header is refused with 422 (not 403): the caller is allowed in.
     assert (
         client.post(

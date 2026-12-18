@@ -143,15 +143,13 @@ def _approved_lead(session: Session, app: FastAPI, rep: User) -> tuple[Campaign,
 
 
 def test_only_the_owning_rep_can_request(db_session: Session, app: FastAPI) -> None:
-    """Another rep gets 404, an admin and a manager get 403; the lead stays Ready."""
+    """Another rep gets 404, an admin gets 403; the lead stays Ready."""
     rep = make_user(db_session)
     campaign = _review_campaign(db_session, rep)
     (sequence,) = _sequences(db_session, campaign)
 
     assert _request(_client(db_session, app, make_user(db_session)), sequence).status_code == 404
     assert _request(_client(db_session, app, _admin(db_session)), sequence).status_code == 403
-    manager = make_user(db_session, role=UserRole.MANAGER)
-    assert _request(_client(db_session, app, manager), sequence).status_code == 403
     assert _sequences(db_session, campaign)[0].status is SequenceStatus.READY
 
 
@@ -306,15 +304,15 @@ def test_admin_approves_their_own_lead_directly_and_it_is_audited(
     assert event.summary["self_approved"] is True
 
 
-def test_reps_and_managers_cannot_approve_or_reject(db_session: Session, app: FastAPI) -> None:
-    """The owning rep and a manager get 403 on approve and send-back; the request stays open."""
+def test_reps_cannot_approve_or_reject(db_session: Session, app: FastAPI) -> None:
+    """The owning rep and another rep get 403 on approve and send-back; the request stays open."""
     rep = make_user(db_session)
     campaign = _review_campaign(db_session, rep)
     (sequence,) = _sequences(db_session, campaign)
     _request(_client(db_session, app, rep), sequence)
-    manager = make_user(db_session, role=UserRole.MANAGER)
+    other_rep = make_user(db_session, role=UserRole.REP)
 
-    for user in (rep, manager):
+    for user in (rep, other_rep):
         client = _client(db_session, app, user)
         assert _approve(client, sequence).status_code == 403
         assert _send_back(client, sequence).status_code == 403

@@ -2,7 +2,7 @@
 
 Needed because an opt-out is the only suppression with no override: addresses must be stored
 normalized, a second active opt-out for one address must be refused, a removal must be soft
-and carry a reason, only a manager or admin may remove, and every change must be audited
+and carry a reason, only an admin may remove, and every change must be audited
 without copying the address or the reason into the audit log. Runs on the real test database
 with a rolled-back session. All data is synthetic.
 """
@@ -88,11 +88,11 @@ def test_add_refuses_an_address_that_is_already_opted_out(db_session: Session) -
 
 def test_add_again_after_a_removal_makes_a_new_row(db_session: Session) -> None:
     """A removed address can opt out again; the earlier removal stays on record."""
-    manager = _user(db_session, UserRole.MANAGER)
-    first = opt_outs.add_opt_out(db_session, manager, email="back@example.com", reason=None)
-    opt_outs.remove_opt_out(db_session, manager, first.id, reason="agreed by phone")
+    admin = _user(db_session, UserRole.ADMIN)
+    first = opt_outs.add_opt_out(db_session, admin, email="back@example.com", reason=None)
+    opt_outs.remove_opt_out(db_session, admin, first.id, reason="agreed by phone")
 
-    second = opt_outs.add_opt_out(db_session, manager, email="back@example.com", reason="again")
+    second = opt_outs.add_opt_out(db_session, admin, email="back@example.com", reason="again")
 
     assert second.id != first.id
     assert first.removed_at is not None
@@ -119,8 +119,8 @@ def test_add_writes_an_audit_event_without_the_address(db_session: Session) -> N
 # --- remove --------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("role", [UserRole.MANAGER, UserRole.ADMIN])
-def test_manager_and_admin_can_remove_softly(db_session: Session, role: UserRole) -> None:
+@pytest.mark.parametrize("role", [UserRole.ADMIN])
+def test_admin_can_remove_softly(db_session: Session, role: UserRole) -> None:
     """Removal keeps the row and records when, by whom and why."""
     actor = _user(db_session, role)
     row = make_opt_out(db_session)
@@ -150,7 +150,7 @@ def test_remove_needs_a_reason(db_session: Session, reason: str) -> None:
 
     with pytest.raises(OptOutReasonError):
         opt_outs.remove_opt_out(
-            db_session, _user(db_session, UserRole.MANAGER), row.id, reason=reason
+            db_session, _user(db_session, UserRole.ADMIN), row.id, reason=reason
         )
 
     assert row.removed_at is None

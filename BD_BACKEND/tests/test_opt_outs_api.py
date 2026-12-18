@@ -1,7 +1,7 @@
 """Tests for the /opt-outs routes (M3-B1, D-066, D-067).
 
 Needed so the routes' access rules and fixed answers cannot drift: everyone signed in may list
-and add, only a manager or admin may remove (a rep gets 403), anonymous callers get 401, and
+and add, only an admin may remove (a rep gets 403), anonymous callers get 401, and
 errors use fixed messages that never echo what was sent. The tests use the real app with the
 test's rolled-back session. All data is synthetic.
 """
@@ -61,7 +61,7 @@ def test_anonymous_callers_get_401(app: FastAPI, db_session: Session) -> None:
 
 @pytest.mark.parametrize("role", list(UserRole))
 def test_every_role_can_list_and_add(app: FastAPI, db_session: Session, role: UserRole) -> None:
-    """Rep, manager and admin may list (200) and add (201)."""
+    """Rep and admin may list (200) and add (201)."""
     client = _client(db_session, app, role)
 
     assert client.get(BASE_URL).status_code == 200
@@ -127,9 +127,9 @@ def test_a_rep_cannot_remove(app: FastAPI, db_session: Session) -> None:
     assert row.removed_at is None
 
 
-@pytest.mark.parametrize("role", [UserRole.MANAGER, UserRole.ADMIN])
-def test_manager_and_admin_can_remove(app: FastAPI, db_session: Session, role: UserRole) -> None:
-    """A manager or admin removes with a reason; the row comes back inactive with the reason."""
+@pytest.mark.parametrize("role", [UserRole.ADMIN])
+def test_admin_can_remove(app: FastAPI, db_session: Session, role: UserRole) -> None:
+    """An admin removes with a reason; the row comes back inactive with the reason."""
     row = make_opt_out(db_session)
     client = _client(db_session, app, role)
 
@@ -144,7 +144,7 @@ def test_manager_and_admin_can_remove(app: FastAPI, db_session: Session, role: U
 def test_remove_errors_use_fixed_messages(app: FastAPI, db_session: Session) -> None:
     """Missing id is 404, a blank reason is 422 and a second removal is 409."""
     row = make_opt_out(db_session)
-    client = _client(db_session, app, UserRole.MANAGER)
+    client = _client(db_session, app, UserRole.ADMIN)
 
     missing = client.post(f"{BASE_URL}/{uuid.uuid4()}/remove", json={"reason": "x"})
     blank = client.post(f"{BASE_URL}/{row.id}/remove", json={"reason": "   "})

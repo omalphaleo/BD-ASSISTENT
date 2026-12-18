@@ -81,7 +81,7 @@ def _reset_clock_offset() -> Iterator[None]:
 def test_record_stores_all_fields(session: Session) -> None:
     """record() stores every field; occurred_at is tz-aware, summary round-trips, row is visible."""
     actor = uuid.uuid4()
-    summary = {"role": {"before": "rep", "after": "manager"}, "tags": ["a", "b"]}
+    summary = {"role": {"before": "rep", "after": "admin"}, "tags": ["a", "b"]}
 
     entry = record(
         session,

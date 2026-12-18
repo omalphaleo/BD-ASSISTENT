@@ -3,7 +3,7 @@
 Needed so BD can review import rows held for a problem (D-068), correct them, and either
 release them into the lead database or discard them (D-107). Thin handlers: the rules live in
 leads.quarantine. Fix and release need FIX_QUARANTINE (any BD user); discard needs
-DISCARD_QUARANTINE and the service then checks the importer-or-manager rule. Every state
+DISCARD_QUARANTINE and the service then checks the importer-or-admin rule. Every state
 change is audited by the service.
 """
 
@@ -187,7 +187,7 @@ def release_quarantine_record(
 def discard_quarantine_record(
     record_id: uuid.UUID, request: Request, actor: Discarder, db: Db
 ) -> Any:
-    """Discard an open record. Only the importer, a manager or an admin may (D-107)."""
+    """Discard an open record. Only the importer or an admin may (D-107)."""
     try:
         item = quarantine.discard_item(db, actor, record_id, ip_address=_client_ip(request))
     except QuarantineNotFoundError:

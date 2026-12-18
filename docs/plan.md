@@ -5,6 +5,7 @@
 **Change in v0.2:** added end-to-end workflow (section 20), implementation approach (21), testing plan (22), deployment plan (23), post-deployment operations (24) and extra decisions (25).
 **Changes in v0.3:** stack changed from Django + HTMX to FastAPI + Next.js (sections 4, 5, 13, 16, 19 and 21 to 24 updated); section 2 (repository inspection) removed, other section numbers unchanged; ER diagram redrawn as three corrected diagrams (6.1); Screens lines removed from modules C and D (section 14); `app.design` pin dependency removed from M1.
 **Changes in v0.4:** `docs/requirements/Q-A.md` (decisions D-001 to D-113) adopted as the requirements source of truth. Decision numbers are cited in the text. Main changes: lead change history removed (D-008); channel-agnostic `Touch` history, status flags and Qualified / Handed Off added (D-034, D-065, D-022); erasure now also removes raw rows and keeps the plain opt-out address (D-099); unsubscribe-by-subject exception, Unclear and bounce rules added to reply handling (D-080, D-094, D-096); nine validation checks replaced with Q-CONTENT-09's list; permissions, import rules, size bands, structures, Graph restriction method and AI privacy updated; section 17 and 18 rewritten to show only what is still open.
+**Change 2026-12-18 (T-600):** the manager role was removed. Roles are now admin and rep (shown as User in the UI). Everything a manager did (assign leads, review and merge duplicates, remove opt-outs, read-only views of all leads, drafts, outbox, replies, campaigns and dashboard totals, discard quarantine records, receive duplicate flags) is admin-only. The `user_role` DB enum value `manager` is dropped by migration 0045; existing managers become `rep`.
 
 ---
 
@@ -42,8 +43,7 @@ Alphaleo BD is an internal, standalone web application (own database, no Salesfo
 
 ### 1.2 Users
 - **Representative:** about five people initially. They own leads and campaigns, review and approve AI drafts, and handle real replies in Outlook.
-- **Manager:** sees team campaigns, drafts and statistics. Reviews duplicates. Can remove opt-outs with a reason. Cannot edit others' drafts.
-- **Admin:** manages system-wide configuration, content, mailboxes, limits, compliance, and real-sending activation.
+- **Admin:** also sees team campaigns, drafts and statistics (read-only), reviews and merges duplicates, assigns leads, removes opt-outs with a reason, and manages system-wide configuration, content, mailboxes, limits, compliance, and real-sending activation.
 
 ### 1.3 Problem solved
 Reps spend time on repetitive work: cleaning spreadsheets, finding eligible leads, writing personalized emails, spacing follow-ups, watching inboxes and keeping suppression lists correct. The app automates these while **humans stay in control** (every sequence is reviewed and approved before sending; no auto-send).
@@ -104,40 +104,40 @@ All functionality in the brief is mapped to a milestone in section 16. Anything 
 
 All checks are enforced server-side in a central permission layer (`core.permissions`), never only by hiding buttons. `[AGREED]`
 
-| Capability | Rep | Manager | Admin |
-|---|---|---|---|
-| Log in / out | ✔ | ✔ | ✔ |
-| Import leads (existing source profile) | ✔ (D-104) | ✔ | ✔ |
-| View own leads | ✔ | ✔ | ✔ |
-| View all leads, with who contacted them and when | ✔ (D-001, D-026) | ✔ | ✔ |
-| Assign / reassign leads (Unassigned pool) | ✖ | ✔ (D-075) | ✔ |
-| Edit own campaigns / drafts | ✔ (owner only) | ✖ | ✖ |
-| View others' campaigns and drafts | ✖ | ✔ (read-only) | ✔ (read-only) |
-| Approve / reject drafts | owner only | ✖ | ✖ |
-| Quarantine fix / release | ✔ | ✔ | ✔ |
-| Quarantine discard | importer only | ✔ | ✔ |
-| Set Qualified / Handed Off on any lead (logged) | ✔ (D-101) | ✔ | ✔ |
-| Create source profiles and save mappings into them (import mapping step) | ✔ (D-114) | ✔ | ✔ |
-| View, add and edit industry / state mappings; rename / relabel source profiles (Setup > Mappings) | ✔ (D-117) | ✖ | ✔ (D-117) |
-| Deactivate / reactivate source profiles | ✖ | ✖ | ✔ (D-104, D-114) |
-| Duplicate review (merge / not-a-duplicate) | ✖ | ✔ | ✔ |
-| Remove opt-out (reason required) | ✖ | ✔ | ✔ |
-| Erase person | ✖ | ✖ | ✔ (D-099) |
-| Edit voice / profiles / KB / structures | read-only | read-only | ✔ |
-| Sending limits (global limits, default time zone): view | read-only (D-117) | ✖ | ✔ |
-| Sending limits: change | ✖ | ✖ | ✔ |
-| Mailboxes: connect own Outlook mailbox, view own mailboxes and approval status (Pending approval, Approved, Rejected) | ✔ (M7, D-117) | ✖ | ✔ (auto-approved) |
-| Mailboxes: view all, add / edit, approve / reject / revoke | ✖ | ✖ | ✔ |
-| Users (Users tab; screen work paused, D-117) | ✖ | ✖ | ✔ |
-| Test clock, test recipients (Dev testing) | ✖ | ✖ | ✔ |
-| Activate real sending | ✖ | ✖ | ✔ (compliance gate) |
-| Private / shared segments | create own, may share with team (D-098) | same | all |
-| CSV export (search results, campaign results) | ✔ (audited, within own visibility, D-087) | ✔ | ✔ |
-| Download import quarantine / change-summary files | importer only (audited, D-111) | ✔ | ✔ |
+| Capability | Rep | Admin |
+|---|---|---|
+| Log in / out | ✔ | ✔ |
+| Import leads (existing source profile) | ✔ (D-104) | ✔ |
+| View own leads | ✔ | ✔ |
+| View all leads, with who contacted them and when | ✔ (D-001, D-026) | ✔ |
+| Assign / reassign leads (Unassigned pool) | ✖ | ✔ |
+| Edit own campaigns / drafts | ✔ (owner only) | ✖ |
+| View others' campaigns and drafts | ✖ | ✔ (read-only) |
+| Approve / reject drafts | owner only | ✖ |
+| Quarantine fix / release | ✔ | ✔ |
+| Quarantine discard | importer only | ✔ |
+| Set Qualified / Handed Off on any lead (logged) | ✔ (D-101) | ✔ |
+| Create source profiles and save mappings into them (import mapping step) | ✔ (D-114) | ✔ |
+| View, add and edit industry / state mappings; rename / relabel source profiles (Setup > Mappings) | ✔ (D-117) | ✔ (D-117) |
+| Deactivate / reactivate source profiles | ✖ | ✔ (D-104, D-114) |
+| Duplicate review (merge / not-a-duplicate) | ✖ | ✔ |
+| Remove opt-out (reason required) | ✖ | ✔ |
+| Erase person | ✖ | ✔ (D-099) |
+| Edit voice / profiles / KB / structures | read-only | ✔ |
+| Sending limits (global limits, default time zone): view | read-only (D-117) | ✔ |
+| Sending limits: change | ✖ | ✔ |
+| Mailboxes: connect own Outlook mailbox, view own mailboxes and approval status (Pending approval, Approved, Rejected) | ✔ (M7, D-117) | ✔ (auto-approved) |
+| Mailboxes: view all, add / edit, approve / reject / revoke | ✖ | ✔ |
+| Users (Users tab; screen work paused, D-117) | ✖ | ✔ |
+| Test clock, test recipients (Dev testing) | ✖ | ✔ |
+| Activate real sending | ✖ | ✔ (compliance gate) |
+| Private / shared segments | create own, may share with team (D-098) | all |
+| CSV export (search results, campaign results) | ✔ (audited, within own visibility, D-087) | ✔ |
+| Download import quarantine / change-summary files | importer only (audited, D-111) | ✔ |
 
 **Setup area (T-547, D-117).** The Sending limits, Mailboxes and Mappings tabs sit under one menu link, "Setup" (path `/admin`), visible to reps and admins; the Users tab inside it is shown to admins only. Capabilities (`core.permissions`): `VIEW_SENDING_LIMITS` (rep, admin; guards `GET /sending/limits` and `GET /sending/default-timezone`), `MANAGE_SENDING_LIMITS` (admin; every write and the test-recipient routes), `MANAGE_REFERENCE_MAPPINGS` (rep, admin; `/reference-mappings` read, add, edit, and `PATCH /source-profiles/{id}` for name and layout), `MANAGE_SOURCE_PROFILES` (admin; changing a profile's `is_active`), `CONNECT_OWN_MAILBOX` (rep, admin; own mailboxes and the Microsoft sign-in), `MANAGE_MAILBOXES` (admin; all mailboxes, approve, reject, revoke), `MANAGE_USERS` (admin). Hiding a tab or a Save button is cosmetic; each route and service re-checks the capability. The Users screen (`/users`) is not being extended for now.
 
-All rows are `[AGREED]` from the brief or Q-A. Auto-send is deferred (D-019, D-091). A manager-granted per-rep auto-send permission is a later phase.
+All rows are `[AGREED]` from the brief or Q-A. Auto-send is deferred (D-019, D-091). An admin-granted per-rep auto-send permission is a later phase.
 
 Design: individual accounts with the role stored on the user. Permission helpers such as `can_edit_campaign(user, campaign)`, used by FastAPI route dependencies, services and tests. Object-level checks on every service entry point, not just route handlers. The Next.js frontend may hide buttons for convenience but is never trusted for access control. `[SUGGESTION]`
 
@@ -554,7 +554,7 @@ flowchart TD
 
 - Categories: Interested, Not now, Not interested, Out of office, Wrong person, Unsubscribe. Plus Unclear for low confidence. `[AGREED]`
 - Threshold default 0.7, admin-adjustable. If the AI is unavailable the reply is saved as "Unclassified" with the same safe handling. `[AGREED]` (D-094)
-- Alerts go to the sending rep and, if different, the lead owner, in-app and by email. Managers see replies in their overview without individual alerts. `[AGREED]` (D-095)
+- Alerts go to the sending rep and, if different, the lead owner, in-app and by email. Admins see replies in their overview without individual alerts. `[AGREED]` (D-095)
 - Matching uses conversation ID, `In-Reply-To`/`References` headers, and a custom message header. Unmatched mail is dropped without storing body. `[AGREED]` (rule 13) The only exception is the fixed unsubscribe rule (D-080): a new email with the subject "Unsubscribe" from an address the app has emailed.
 - SLA: same-business-day follow-up, hourly reminders until handled. `[AGREED]` Exact rule for replies arriving late in the day or at weekends `[UNRESOLVED]`.
 - Reply-based opt-out: the fixed rule above, keyword rules before AI, and a confident "Unsubscribe" category. Every email footer says "Reply with 'unsubscribe' to opt out" and carries an "Unsubscribe" button that opens a pre-filled email to the sending rep's mailbox (D-079). `[AGREED]`
@@ -567,7 +567,7 @@ flowchart TD
 
 - Individual accounts, login and logout. `[AGREED]` Implementation: passwords hashed with argon2, server-side sessions stored in PostgreSQL, delivered to the browser as an HttpOnly, Secure, SameSite=Lax cookie. `[SUGGESTION]` (JWTs are not needed for a single first-party frontend.)
 - Login method (password only? Microsoft 365 SSO?) `[UNRESOLVED]`. `[ASSUMPTION]` Password login for MVP, with a note that SSO could be added later.
-- Roles: Representative, Manager, Admin. `[AGREED]`
+- Roles: Representative or Admin. `[AGREED]`
 - Central permission module. FastAPI route dependencies (for example `Depends(require_permission(...))`) call it. Services re-check object ownership so a background job or a different route cannot bypass rules. Next.js route guards are only a UX convenience; the API enforces access.
 - Tests: a role-by-endpoint matrix test that fails if a new API route is added without a declared permission. `[SUGGESTION]`
 - Session security: secure cookies, CSRF protection for cookie auth (anti-CSRF token header sent by the Next.js client, plus Origin checks), CORS limited to the frontend origin, lockout or throttling on login. `[SUGGESTION]`
@@ -586,7 +586,7 @@ Format per module: **Screens** / **Backend** / **DB** / **Rules** / **Jobs** / *
 - **DB:** `User`, role, `Mailbox` link.
 - **Rules:** server-side enforcement everywhere. Owner-only draft editing.
 - **Jobs / AI / Integrations:** none.
-- **Tests:** role × endpoint matrix; owner-only edit; manager read-only.
+- **Tests:** role × endpoint matrix; owner-only edit; admin read-only.
 
 ### B. Lead import (M2)
 - **Screens:** upload, worksheet picker, source profile, default country, column mapping, missing-header fix, preview, estimate, progress, report, CSV download.
@@ -602,7 +602,7 @@ Format per module: **Screens** / **Backend** / **DB** / **Rules** / **Jobs** / *
 - **Tests:** each quarantine reason, release revalidates, discard audited.
 
 ### D. Matching and deduplication (M2)
-- **Rules:** person match order: source record ID → normalized email → LinkedIn URL → name + company domain. Company: Apollo Account ID → domain → normalized name. Latest-source-wins merge at field level. Latest values only, no change history (D-008); each import shows a one-time "what changed" summary (D-050). Uncertain matches are imported as separate "Possible duplicate" records, excluded from campaigns until a manager or admin merges them or marks them "not a duplicate" (D-092). A merge pre-selects the most recent value per field (editable), keeps all email addresses, and combines campaign history and timelines (D-108). `[AGREED]`
+- **Rules:** person match order: source record ID → normalized email → LinkedIn URL → name + company domain. Company: Apollo Account ID → domain → normalized name. Latest-source-wins merge at field level. Latest values only, no change history (D-008); each import shows a one-time "what changed" summary (D-050). Uncertain matches are imported as separate "Possible duplicate" records, excluded from campaigns until an admin merges them or marks them "not a duplicate" (D-092). A merge pre-selects the most recent value per field (editable), keeps all email addresses, and combines campaign history and timelines (D-108). `[AGREED]`
 - **Assumptions:** "latest" means latest import time, and blank incoming values do not erase existing data. `[ASSUMPTION]` Name + domain matches only produce a *possible* duplicate, not an automatic merge. `[ASSUMPTION]` Confidence scoring `[UNRESOLVED]`.
 - **Tests:** each match path, merge precedence, merge keeps all emails and combined timelines, "not a duplicate" is remembered.
 
@@ -623,14 +623,14 @@ Format per module: **Screens** / **Backend** / **DB** / **Rules** / **Jobs** / *
 ### G. Eligibility and compliance (M3)
 - **Rules:** checks for opt-out, invalid email, previous reply, cooling-off, contact limits, possible-duplicate status, Qualified / Handed Off status. There is no separate customer or competitor suppression list; BD filters on status flags, and opt-outs are the only enforced suppression (D-065, D-066). One service used in search, campaign creation, drafting and sending. `[AGREED]`
 - **Technical risk:** search needs a bulk (SQL) version of the rules, while sending needs a per-lead version. Two implementations can drift. `[SUGGESTION]` Define each rule once as a pair (queryset expression + record check), with a parity test that compares both across generated data.
-- **Features:** manual, imported and reply opt-outs; manager/admin removal with reason (audited); any BD user can add an opt-out; Opt-outs page (searchable: date, reason, source), "Opted out" badge, lead-detail banner and campaign-builder exclusion counts (D-067); footer and mailto Unsubscribe button (D-079); erase-person.
+- **Features:** manual, imported and reply opt-outs; admin removal with reason (audited); any BD user can add an opt-out; Opt-outs page (searchable: date, reason, source), "Opted out" badge, lead-detail banner and campaign-builder exclusion counts (D-067); footer and mailto Unsubscribe button (D-079); erase-person.
 - **Real-sending gate (D-081):** the admin can switch on real sending only when Microsoft 365 sending is connected, a working unsubscribe has been tested, the footer wording is saved and the postal address is saved. Until then email goes only to an admin-maintained test-recipient list. Activation is audited.
 - **Erasure (D-099):** removes the person's details from leads, the original imported rows, and stored emails and replies, but keeps the email address on the opt-out list so it is never contacted again, including through future imports. Each erasure is audited. `[AGREED]` Retention periods for other data remain `[UNRESOLVED]`.
 - **Tests:** every reason code, no-bypass tests at each call site, send-time recheck, removal needs reason.
 
 ### H. Campaign management (M4 creation, M5 operation)
 - **Screens:** create wizard (leads, exclusion counts, mailbox (set by the admin per campaign, default the rep's own, D-002 / D-013), sequence, target date, estimate), list, detail, pause/resume, per-lead status, sending history, results CSV.
-- **Rules:** owner-only edit/approve/reject. Managers view only.
+- **Rules:** owner-only edit/approve/reject. Admins view only.
 - **Tests:** ownership, exclusion counts match eligibility, pause/resume, estimate.
 
 ### I. AI email generation (M4)
@@ -669,7 +669,7 @@ Nine deterministic checks (Q-CONTENT-09, D-086). `[AGREED]`
 
 ### M. Review queue (M4)
 - **Screens:** sequence view, email preview, edit AI sections (fixed ones read-only), regenerate, approve, reject, undo approval, validation results, writing guidance for the lead, bulk-approve clean sequences.
-- **Rules:** bulk approve only for sequences with zero warnings/failures. Undo while no message from the sequence has been sent. `[ASSUMPTION]` Managers/admins view-only.
+- **Rules:** bulk approve only for sequences with zero warnings/failures. Undo while no message from the sequence has been sent. `[ASSUMPTION]` Admins view-only.
 - **Tests:** fixed-section protection server-side (tampered POST rejected), bulk approval gating, undo window, permissions.
 
 ### N. Sending queue and scheduler (M5)
@@ -688,8 +688,8 @@ See section 11. **Tests:** every limit with boundary cases, time zone and DST, f
 See section 12. In M6 the pipeline runs on simulated replies and the MockSender's outbox. **Tests:** each category, threshold, OOO continues sequence, other replies stop it, unsubscribe detected before AI, bounce types, unmatched mail ignored and not stored.
 
 ### R. Notifications and dashboard (M5 basic dashboard, M6 notifications)
-- **Screens:** notification bell and list, rep dashboard, manager/admin dashboard.
-- **Rules:** types: failed send, new reply, draft needs attention, SLA reminder. Notifications go to the sending rep and the lead owner (in-app and email); managers see replies in their overview without individual alerts (D-095). Simple activity page: reps see their own figures and managers see team totals (emails sent, replies by category, drafts awaiting review, failed sends, missed same-day follow-ups, D-102).
+- **Screens:** notification bell and list, rep dashboard, admin dashboard.
+- **Rules:** types: failed send, new reply, draft needs attention, SLA reminder. Notifications go to the sending rep and the lead owner (in-app and email); admins see replies in their overview without individual alerts (D-095). Simple activity page: reps see their own figures and admins see team totals (emails sent, replies by category, drafts awaiting review, failed sends, missed same-day follow-ups, D-102).
 - **Tests:** counts, read state, deep links, dashboard queries respect role.
 
 ### S. Audit and history (built from M1, extended each milestone)
@@ -752,7 +752,7 @@ General rules for every milestone: ruff, tsc and ESLint clean, pytest and fronte
 - **Files:** `BD_BACKEND/app/imports/*`, `BD_BACKEND/app/leads/{services,matching,merge}.py`, frontend pages for quarantine and duplicate review.
 - **Depends on:** M1.
 - **Output:** a real Apollo/Excel/CSV file loads into clean People and Companies, with problems quarantined.
-- **Acceptance:** re-uploading the same file is flagged; a file with 10% bad rows still imports the 90%; every raw row is retrievable unchanged; second import with changed data merges per latest-wins and produces a what-changed summary (no permanent history); possible duplicates reach the manager screen.
+- **Acceptance:** re-uploading the same file is flagged; a file with 10% bad rows still imports the 90%; every raw row is retrievable unchanged; second import with changed data merges per latest-wins and produces a what-changed summary (no permanent history); possible duplicates reach the admin screen.
 - **Tests:** each match path; merge precedence; quarantine reasons; large-file import; idempotent re-run after worker crash.
 - **Demo:** import sample files, show preview, quarantine, release a fixed record, merge a duplicate, view the import change summary.
 
@@ -841,7 +841,7 @@ Pull a **minimal Gemini adapter and fake provider** forward to M3 (already inclu
 | U18 | Data retention periods and legal basis | Open: agree before go-live (D-100). Erasure behaviour settled (D-099) | M3/M8 |
 | U19 | What is sent to Gemini; reply redaction | Mostly closed: first name, company and reply text are sent; paid key before real data (D-062). Open: redaction of reply text | M4/M6 |
 | U20 | Apollo terms of service on exporting data (Q-COMP-03), Apollo cost baseline (Q-REPORT-02), 800–1,000 per day per mailbox validation (D-029) | Parked or flagged in Q-A | Pre-go-live |
-| U21 | Can a manager or admin author and approve their own campaigns and drafts? Section 4 says only reps edit and approve (so `EDIT_DRAFT` and `APPROVE_DRAFT` are rep-only in `core/permissions.py`, M1 A6); Q-ROLES-03 only says a manager cannot edit another rep's drafts | Open: confirm with the BD team before M4 if managers should also run outreach (a one-line change to the capability table) | M4 |
+| U21 | Can an admin author and approve their own campaigns and drafts? Section 4 says only reps edit and approve (so `EDIT_DRAFT` and `APPROVE_DRAFT` are rep-only in `core/permissions.py`, M1 A6); Q-ROLES-03 only says an admin cannot edit another rep's drafts (the manager role was removed, T-600) | Open: confirm with the BD team before M4 if admins should also run outreach (a one-line change to the capability table) | M4 |
 | U22 | Relabeling an unclear or unclassified reply to out-of-office after the sequence was stopped | Open [ASSUMPTION]: M6-A5 records the label and a timeline event only; cancelled steps are not restored. Restoring them needs new scheduling rules (contact limits, send slots). M6-A7 decision 3 (2026-12-14): the reply API only relabels unclear or unclassified replies; correcting a real category (for example interested to not interested) is out of scope and would need rules for undoing an opt-out or a stopped sequence | M6 |
 
 ---# Alphaleo BD: Implementation Plan
@@ -888,8 +888,7 @@ Alphaleo BD is an internal, standalone web application (own database, no Salesfo
 
 ### 1.2 Users
 - **Representative:** about five people initially. They own leads and campaigns, review and approve AI drafts, and handle real replies in Outlook.
-- **Manager:** sees team campaigns, drafts and statistics. Reviews duplicates. Can remove opt-outs with a reason. Cannot edit others' drafts.
-- **Admin:** manages system-wide configuration, content, mailboxes, limits, compliance, and real-sending activation.
+- **Admin:** also sees team campaigns, drafts and statistics (read-only), reviews and merges duplicates, assigns leads, removes opt-outs with a reason, and manages system-wide configuration, content, mailboxes, limits, compliance, and real-sending activation.
 
 ### 1.3 Problem solved
 Reps spend time on repetitive work: cleaning spreadsheets, finding eligible leads, writing personalized emails, spacing follow-ups, watching inboxes and keeping suppression lists correct. The app automates these while **humans stay in control** (every sequence is reviewed and approved before sending; no auto-send).
@@ -950,32 +949,32 @@ All functionality in the brief is mapped to a milestone in section 16. Anything 
 
 All checks are enforced server-side in a central permission layer (`core.permissions`), never only by hiding buttons. `[AGREED]`
 
-| Capability | Rep | Manager | Admin |
-|---|---|---|---|
-| Log in / out | ✔ | ✔ | ✔ |
-| Import leads (existing source profile) | ✔ (D-104) | ✔ | ✔ |
-| View own leads | ✔ | ✔ | ✔ |
-| View all leads, with who contacted them and when | ✔ (D-001, D-026) | ✔ | ✔ |
-| Assign / reassign leads (Unassigned pool) | ✖ | ✔ (D-075) | ✔ |
-| Edit own campaigns / drafts | ✔ (owner only) | ✖ | ✖ |
-| View others' campaigns and drafts | ✖ | ✔ (read-only) | ✔ (read-only) |
-| Approve / reject drafts | owner only | ✖ | ✖ |
-| Quarantine fix / release | ✔ | ✔ | ✔ |
-| Quarantine discard | importer only | ✔ | ✔ |
-| Set Qualified / Handed Off on any lead (logged) | ✔ (D-101) | ✔ | ✔ |
-| Create source profiles and save mappings into them (import mapping step) | ✔ (D-114) | ✔ | ✔ |
-| Rename / deactivate source profiles; edit industry / state mappings | ✖ | ✖ | ✔ (D-104, D-114) |
-| Duplicate review (merge / not-a-duplicate) | ✖ | ✔ | ✔ |
-| Remove opt-out (reason required) | ✖ | ✔ | ✔ |
-| Erase person | ✖ | ✖ | ✔ (D-099) |
-| Edit voice / profiles / KB / structures | read-only | read-only | ✔ |
-| Sending limits, mailboxes, users, test clock | ✖ | ✖ | ✔ |
-| Activate real sending | ✖ | ✖ | ✔ (compliance gate) |
-| Private / shared segments | create own, may share with team (D-098) | same | all |
-| CSV export (search results, campaign results) | ✔ (audited, within own visibility, D-087) | ✔ | ✔ |
-| Download import quarantine / change-summary files | importer only (audited, D-111) | ✔ | ✔ |
+| Capability | Rep | Admin |
+|---|---|---|
+| Log in / out | ✔ | ✔ |
+| Import leads (existing source profile) | ✔ (D-104) | ✔ |
+| View own leads | ✔ | ✔ |
+| View all leads, with who contacted them and when | ✔ (D-001, D-026) | ✔ |
+| Assign / reassign leads (Unassigned pool) | ✖ | ✔ |
+| Edit own campaigns / drafts | ✔ (owner only) | ✖ |
+| View others' campaigns and drafts | ✖ | ✔ (read-only) |
+| Approve / reject drafts | owner only | ✖ |
+| Quarantine fix / release | ✔ | ✔ |
+| Quarantine discard | importer only | ✔ |
+| Set Qualified / Handed Off on any lead (logged) | ✔ (D-101) | ✔ |
+| Create source profiles and save mappings into them (import mapping step) | ✔ (D-114) | ✔ |
+| Rename / deactivate source profiles; edit industry / state mappings | ✖ | ✔ (D-104, D-114) |
+| Duplicate review (merge / not-a-duplicate) | ✖ | ✔ |
+| Remove opt-out (reason required) | ✖ | ✔ |
+| Erase person | ✖ | ✔ (D-099) |
+| Edit voice / profiles / KB / structures | read-only | ✔ |
+| Sending limits, mailboxes, users, test clock | ✖ | ✔ |
+| Activate real sending | ✖ | ✔ (compliance gate) |
+| Private / shared segments | create own, may share with team (D-098) | all |
+| CSV export (search results, campaign results) | ✔ (audited, within own visibility, D-087) | ✔ |
+| Download import quarantine / change-summary files | importer only (audited, D-111) | ✔ |
 
-All rows are `[AGREED]` from the brief or Q-A. Auto-send is deferred (D-019, D-091). A manager-granted per-rep auto-send permission is a later phase.
+All rows are `[AGREED]` from the brief or Q-A. Auto-send is deferred (D-019, D-091). An admin-granted per-rep auto-send permission is a later phase.
 
 Design: individual accounts with the role stored on the user. Permission helpers such as `can_edit_campaign(user, campaign)`, used by FastAPI route dependencies, services and tests. Object-level checks on every service entry point, not just route handlers. The Next.js frontend may hide buttons for convenience but is never trusted for access control. `[SUGGESTION]`
 
@@ -1392,7 +1391,7 @@ flowchart TD
 
 - Categories: Interested, Not now, Not interested, Out of office, Wrong person, Unsubscribe. Plus Unclear for low confidence. `[AGREED]`
 - Threshold default 0.7, admin-adjustable. If the AI is unavailable the reply is saved as "Unclassified" with the same safe handling. `[AGREED]` (D-094)
-- Alerts go to the sending rep and, if different, the lead owner, in-app and by email. Managers see replies in their overview without individual alerts. `[AGREED]` (D-095)
+- Alerts go to the sending rep and, if different, the lead owner, in-app and by email. Admins see replies in their overview without individual alerts. `[AGREED]` (D-095)
 - Matching uses conversation ID, `In-Reply-To`/`References` headers, and a custom message header. Unmatched mail is dropped without storing body. `[AGREED]` (rule 13) The only exception is the fixed unsubscribe rule (D-080): a new email with the subject "Unsubscribe" from an address the app has emailed.
 - SLA: same-business-day follow-up, hourly reminders until handled. `[AGREED]` Exact rule for replies arriving late in the day or at weekends `[UNRESOLVED]`.
 - Reply-based opt-out: the fixed rule above, keyword rules before AI, and a confident "Unsubscribe" category. Every email footer says "Reply with 'unsubscribe' to opt out" and carries an "Unsubscribe" button that opens a pre-filled email to the sending rep's mailbox (D-079). `[AGREED]`
@@ -1405,7 +1404,7 @@ flowchart TD
 
 - Individual accounts, login and logout. `[AGREED]` Implementation: passwords hashed with argon2, server-side sessions stored in PostgreSQL, delivered to the browser as an HttpOnly, Secure, SameSite=Lax cookie. `[SUGGESTION]` (JWTs are not needed for a single first-party frontend.)
 - Login method (password only? Microsoft 365 SSO?) `[UNRESOLVED]`. `[ASSUMPTION]` Password login for MVP, with a note that SSO could be added later.
-- Roles: Representative, Manager, Admin. `[AGREED]`
+- Roles: Representative or Admin. `[AGREED]`
 - Central permission module. FastAPI route dependencies (for example `Depends(require_permission(...))`) call it. Services re-check object ownership so a background job or a different route cannot bypass rules. Next.js route guards are only a UX convenience; the API enforces access.
 - Tests: a role-by-endpoint matrix test that fails if a new API route is added without a declared permission. `[SUGGESTION]`
 - Session security: secure cookies, CSRF protection for cookie auth (anti-CSRF token header sent by the Next.js client, plus Origin checks), CORS limited to the frontend origin, lockout or throttling on login. `[SUGGESTION]`
@@ -1424,7 +1423,7 @@ Format per module: **Screens** / **Backend** / **DB** / **Rules** / **Jobs** / *
 - **DB:** `User`, role, `Mailbox` link.
 - **Rules:** server-side enforcement everywhere. Owner-only draft editing.
 - **Jobs / AI / Integrations:** none.
-- **Tests:** role × endpoint matrix; owner-only edit; manager read-only.
+- **Tests:** role × endpoint matrix; owner-only edit; admin read-only.
 
 ### B. Lead import (M2)
 - **Screens:** upload, worksheet picker, source profile, default country, column mapping, missing-header fix, preview, estimate, progress, report, CSV download.
@@ -1440,7 +1439,7 @@ Format per module: **Screens** / **Backend** / **DB** / **Rules** / **Jobs** / *
 - **Tests:** each quarantine reason, release revalidates, discard audited.
 
 ### D. Matching and deduplication (M2)
-- **Rules:** person match order: source record ID → normalized email → LinkedIn URL → name + company domain. Company: Apollo Account ID → domain → normalized name. Latest-source-wins merge at field level. Latest values only, no change history (D-008); each import shows a one-time "what changed" summary (D-050). Uncertain matches are imported as separate "Possible duplicate" records, excluded from campaigns until a manager or admin merges them or marks them "not a duplicate" (D-092). A merge pre-selects the most recent value per field (editable), keeps all email addresses, and combines campaign history and timelines (D-108). `[AGREED]`
+- **Rules:** person match order: source record ID → normalized email → LinkedIn URL → name + company domain. Company: Apollo Account ID → domain → normalized name. Latest-source-wins merge at field level. Latest values only, no change history (D-008); each import shows a one-time "what changed" summary (D-050). Uncertain matches are imported as separate "Possible duplicate" records, excluded from campaigns until an admin merges them or marks them "not a duplicate" (D-092). A merge pre-selects the most recent value per field (editable), keeps all email addresses, and combines campaign history and timelines (D-108). `[AGREED]`
 - **Assumptions:** "latest" means latest import time, and blank incoming values do not erase existing data. `[ASSUMPTION]` Name + domain matches only produce a *possible* duplicate, not an automatic merge. `[ASSUMPTION]` Confidence scoring `[UNRESOLVED]`.
 - **Tests:** each match path, merge precedence, merge keeps all emails and combined timelines, "not a duplicate" is remembered.
 
@@ -1461,14 +1460,14 @@ Format per module: **Screens** / **Backend** / **DB** / **Rules** / **Jobs** / *
 ### G. Eligibility and compliance (M3)
 - **Rules:** checks for opt-out, invalid email, previous reply, cooling-off, contact limits, possible-duplicate status, Qualified / Handed Off status. There is no separate customer or competitor suppression list; BD filters on status flags, and opt-outs are the only enforced suppression (D-065, D-066). One service used in search, campaign creation, drafting and sending. `[AGREED]`
 - **Technical risk:** search needs a bulk (SQL) version of the rules, while sending needs a per-lead version. Two implementations can drift. `[SUGGESTION]` Define each rule once as a pair (queryset expression + record check), with a parity test that compares both across generated data.
-- **Features:** manual, imported and reply opt-outs; manager/admin removal with reason (audited); any BD user can add an opt-out; Opt-outs page (searchable: date, reason, source), "Opted out" badge, lead-detail banner and campaign-builder exclusion counts (D-067); footer and mailto Unsubscribe button (D-079); erase-person.
+- **Features:** manual, imported and reply opt-outs; admin removal with reason (audited); any BD user can add an opt-out; Opt-outs page (searchable: date, reason, source), "Opted out" badge, lead-detail banner and campaign-builder exclusion counts (D-067); footer and mailto Unsubscribe button (D-079); erase-person.
 - **Real-sending gate (D-081):** the admin can switch on real sending only when Microsoft 365 sending is connected, a working unsubscribe has been tested, the footer wording is saved and the postal address is saved. Until then email goes only to an admin-maintained test-recipient list. Activation is audited.
 - **Erasure (D-099):** removes the person's details from leads, the original imported rows, and stored emails and replies, but keeps the email address on the opt-out list so it is never contacted again, including through future imports. Each erasure is audited. `[AGREED]` Retention periods for other data remain `[UNRESOLVED]`.
 - **Tests:** every reason code, no-bypass tests at each call site, send-time recheck, removal needs reason.
 
 ### H. Campaign management (M4 creation, M5 operation)
 - **Screens:** create wizard (leads, exclusion counts, mailbox (set by the admin per campaign, default the rep's own, D-002 / D-013), sequence, target date, estimate), list, detail, pause/resume, per-lead status, sending history, results CSV.
-- **Rules:** owner-only edit/approve/reject. Managers view only.
+- **Rules:** owner-only edit/approve/reject. Admins view only.
 - **Tests:** ownership, exclusion counts match eligibility, pause/resume, estimate.
 
 ### I. AI email generation (M4)
@@ -1507,7 +1506,7 @@ Nine deterministic checks (Q-CONTENT-09, D-086). `[AGREED]`
 
 ### M. Review queue (M4)
 - **Screens:** sequence view, email preview, edit AI sections (fixed ones read-only), regenerate, approve, reject, undo approval, validation results, writing guidance for the lead, bulk-approve clean sequences.
-- **Rules:** bulk approve only for sequences with zero warnings/failures. Undo while no message from the sequence has been sent. `[ASSUMPTION]` Managers/admins view-only.
+- **Rules:** bulk approve only for sequences with zero warnings/failures. Undo while no message from the sequence has been sent. `[ASSUMPTION]` Admins view-only.
 - **Tests:** fixed-section protection server-side (tampered POST rejected), bulk approval gating, undo window, permissions.
 
 ### N. Sending queue and scheduler (M5)
@@ -1526,8 +1525,8 @@ See section 11. **Tests:** every limit with boundary cases, time zone and DST, f
 See section 12. In M6 the pipeline runs on simulated replies and the MockSender's outbox. **Tests:** each category, threshold, OOO continues sequence, other replies stop it, unsubscribe detected before AI, bounce types, unmatched mail ignored and not stored.
 
 ### R. Notifications and dashboard (M5 basic dashboard, M6 notifications)
-- **Screens:** notification bell and list, rep dashboard, manager/admin dashboard.
-- **Rules:** types: failed send, new reply, draft needs attention, SLA reminder. Notifications go to the sending rep and the lead owner (in-app and email); managers see replies in their overview without individual alerts (D-095). Simple activity page: reps see their own figures and managers see team totals (emails sent, replies by category, drafts awaiting review, failed sends, missed same-day follow-ups, D-102).
+- **Screens:** notification bell and list, rep dashboard, admin dashboard.
+- **Rules:** types: failed send, new reply, draft needs attention, SLA reminder. Notifications go to the sending rep and the lead owner (in-app and email); admins see replies in their overview without individual alerts (D-095). Simple activity page: reps see their own figures and admins see team totals (emails sent, replies by category, drafts awaiting review, failed sends, missed same-day follow-ups, D-102).
 - **Tests:** counts, read state, deep links, dashboard queries respect role.
 
 ### S. Audit and history (built from M1, extended each milestone)
@@ -1590,7 +1589,7 @@ General rules for every milestone: ruff, tsc and ESLint clean, pytest and fronte
 - **Files:** `BD_BACKEND/app/imports/*`, `BD_BACKEND/app/leads/{services,matching,merge}.py`, frontend pages for quarantine and duplicate review.
 - **Depends on:** M1.
 - **Output:** a real Apollo/Excel/CSV file loads into clean People and Companies, with problems quarantined.
-- **Acceptance:** re-uploading the same file is flagged; a file with 10% bad rows still imports the 90%; every raw row is retrievable unchanged; second import with changed data merges per latest-wins and produces a what-changed summary (no permanent history); possible duplicates reach the manager screen.
+- **Acceptance:** re-uploading the same file is flagged; a file with 10% bad rows still imports the 90%; every raw row is retrievable unchanged; second import with changed data merges per latest-wins and produces a what-changed summary (no permanent history); possible duplicates reach the admin screen.
 - **Tests:** each match path; merge precedence; quarantine reasons; large-file import; idempotent re-run after worker crash.
 - **Demo:** import sample files, show preview, quarantine, release a fixed record, merge a duplicate, view the import change summary.
 
@@ -1677,13 +1676,13 @@ Pull a **minimal Gemini adapter and fake provider** forward to M3 (already inclu
 | U18 | Data retention periods and legal basis | Open: agree before go-live (D-100). Erasure behaviour settled (D-099) | M3/M8 |
 | U19 | What is sent to Gemini; reply redaction | Mostly closed: first name, company and reply text are sent; paid key before real data (D-062). Open: redaction of reply text | M4/M6 |
 | U20 | Apollo terms of service on exporting data (Q-COMP-03), Apollo cost baseline (Q-REPORT-02), 800–1,000 per day per mailbox validation (D-029) | Parked or flagged in Q-A | Pre-go-live |
-| U21 | Can a manager or admin author and approve their own campaigns and drafts? Section 4 says only reps edit and approve (so `EDIT_DRAFT` and `APPROVE_DRAFT` are rep-only in `core/permissions.py`, M1 A6); Q-ROLES-03 only says a manager cannot edit another rep's drafts | Open: confirm with the BD team before M4 if managers should also run outreach (a one-line change to the capability table) | M4 |
+| U21 | Can an admin author and approve their own campaigns and drafts? Section 4 says only reps edit and approve (so `EDIT_DRAFT` and `APPROVE_DRAFT` are rep-only in `core/permissions.py`, M1 A6); Q-ROLES-03 only says an admin cannot edit another rep's drafts (the manager role was removed, T-600) | Open: confirm with the BD team before M4 if admins should also run outreach (a one-line change to the capability table) | M4 |
 
 ---
 
 ## 18. Decisions I need from you
 
-**A. Settled by Q-A (no decision needed):** rep permissions to import, fix quarantine, export and view all leads (D-104, D-107, D-087, D-001); manager assignment (D-075); admin-only erase (D-099); latest source wins per field (D-046); uncertain matches become possible duplicates, never auto-merged (D-092); confidence threshold admin-adjustable, default 0.7 (D-094).
+**A. Settled by Q-A (no decision needed):** rep permissions to import, fix quarantine, export and view all leads (D-104, D-107, D-087, D-001); admin assignment (D-075); admin-only erase (D-099); latest source wins per field (D-046); uncertain matches become possible duplicates, never auto-merged (D-092); confidence threshold admin-adjustable, default 0.7 (D-094).
 
 **A. Please confirm or correct my assumptions**
 1. "Latest" means latest import time; blank incoming values do not overwrite existing data.
@@ -1738,7 +1737,6 @@ This section follows one batch of leads from a spreadsheet to a handled reply, n
 sequenceDiagram
   autonumber
   actor Rep as Representative
-  actor Mgr as Manager
   actor Adm as Admin
   participant App as Web app
   participant W as Worker
@@ -1751,7 +1749,7 @@ sequenceDiagram
   Rep->>App: Upload file, map columns, confirm
   App->>W: Queue import
   W->>App: Raw rows, clean leads, quarantine, duplicates
-  Mgr->>App: Review duplicates, assign leads
+  Adm->>App: Review duplicates, assign leads
   Rep->>App: Search (filters or natural language), select leads
   Rep->>App: Create campaign
   App->>W: Queue drafting per lead
@@ -1779,10 +1777,10 @@ sequenceDiagram
 | 2 | Upload file | Rep | Store file, compute SHA-256, detect duplicate file | `ImportFile` = uploaded | Same hash seen: warn with the earlier date and user; cancel or import anyway (D-109) | M2 |
 | 3 | Map and preview | Rep | Pick worksheet, source profile, default country; map columns; fix missing headers; show preview and estimate | `ImportFile` = ready | Unmapped required columns: block confirm | M2 |
 | 4 | Import | Worker | Save every row raw, normalize, validate | Raw rows kept; valid rows continue; invalid rows to quarantine | Row errors never fail the file; worker crash resumes from last chunk | M2 |
-| 5 | Quarantine handling | Rep / Manager | List by issue; edit, fix and release, or discard; download | Released rows re-enter step 4 logic; discarded rows audited | Fixed record still invalid: stays quarantined | M2 |
+| 5 | Quarantine handling | Rep | List by issue; edit, fix and release, or discard; download | Released rows re-enter step 4 logic; discarded rows audited | Fixed record still invalid: stays quarantined | M2 |
 | 6 | Match and merge | Worker | Person and company matching; field-level latest-wins merge; per-import change summary; uncertain matches imported as "Possible duplicate" and kept out of campaigns | New or updated People and Companies | Ambiguous match becomes a *possible duplicate*, never an auto-merge | M2 |
-| 7 | Duplicate review | Manager | Compare side by side; merge or mark not-a-duplicate | Merged record (all emails kept, timelines combined), or a remembered "not a duplicate" | Merged record had an opt-out: the opt-out survives the merge | M2 |
-| 8 | Assign | Manager | Assign owners, singly or in bulk; unassigned view on dashboard | `owner` set; audit entry | None significant | M3 |
+| 7 | Duplicate review | Admin | Compare side by side; merge or mark not-a-duplicate | Merged record (all emails kept, timelines combined), or a remembered "not a duplicate" | Merged record had an opt-out: the opt-out survives the merge | M2 |
+| 8 | Assign | Admin | Assign owners, singly or in bulk; unassigned view on dashboard | `owner` set; audit entry | None significant | M3 |
 | 9 | Search | Rep | Structured filters, or natural-language text translated to filters; user sees and edits interpreted filters; run; paginate | Result list with eligibility shown | AI unavailable: structured filters still work; invented fields are dropped and reported | M3 |
 | 10 | Select | Rep | Select individual leads or "all matching" (stores the filter) | Selection | None significant | M3 |
 | 11 | Create campaign | Rep | Run eligibility on selection; show eligible and excluded counts with reasons; choose mailbox, sequence config, target date; show completion estimate | `Campaign` = draft | Estimate shows target unreachable: warn, let the rep adjust | M4 |
@@ -1897,15 +1895,14 @@ Alternative branch: the prospect replies "Interested" on Tuesday. The sequence s
 | Draft fails twice | Needs Attention. Rep edits or regenerates. Notification sent. |
 | Duplicate file uploaded | Warned with the earlier date and user; the user cancels or imports anyway. |
 | Unrelated mail in a rep's inbox | Ignored and never stored. |
-| Manager opens another rep's draft | Read-only. Edit and approve actions are refused server-side. |
+| Admin opens another rep's draft | Read-only. Edit and approve actions are refused server-side. |
 
 ### 20.6 Daily and weekly operating rhythm
 
 | Role | Typical use |
 |---|---|
 | Representative | Morning: dashboard (replies to handle, drafts to review, failed sends). Review and approve sequences. Handle replies in Outlook and mark handled. Weekly: build next campaign. |
-| Manager | Weekly: duplicate review, assign new leads, check team statistics, spot-check drafts, review unhandled replies. |
-| Admin | As needed: maintain content and limits, user changes. Weekly: check failed jobs and audit highlights. |
+| Admin | As needed: maintain content and limits, user changes. Weekly: duplicate review, assign new leads, check team statistics, spot-check drafts, review unhandled replies, check failed jobs and audit highlights. |
 
 ---
 
@@ -2001,7 +1998,7 @@ Source profiles (three layouts), industry and state mappings, personal-domain an
 | Property-based | Rules with many inputs | Hypothesis `[SUGGESTION]` | Limits never exceeded for any generated schedule |
 | Integration | Jobs + services + fakes | pytest | Import end to end; approve to Outbox; reply to notification |
 | Contract | Sender and AI adapters | Recorded responses | Graph send, delta, errors; Gemini structured output |
-| API / permission | Role × endpoint matrix | httpx / FastAPI TestClient | Rep cannot edit manager view; every route has a declared permission |
+| API / permission | Role × endpoint matrix | httpx / FastAPI TestClient | Rep cannot edit admin view; every route has a declared permission |
 | Frontend component | Forms, filter chips, review editor, protected-section display | Vitest + React Testing Library `[SUGGESTION]` | Fixed sections are read-only in the UI (the server test is the real check) |
 | UI end-to-end | Key journeys in a browser | Playwright `[SUGGESTION]` | Import wizard, review queue, Outbox view |
 | Security | Authorization, input, secrets | pytest, manual review, dependency audit | See 22.5 |
@@ -2044,7 +2041,7 @@ Each stage in 20.2 has at least one happy-path and one failure-path test. Three 
 Additional: OWASP-style review (CSRF, XSS in the React frontend, IDOR, injection, upload handling including file type and size limits and formula injection in CSV exports). Email previews and the Outbox render HTML from generated content, so they must be shown in a sandboxed iframe or sanitised, never injected raw into the page, dependency vulnerability audit, and an authorization review before go-live. `[SUGGESTION]`
 
 ### 22.6 User acceptance testing
-- Run with the five representatives, a manager and an admin on staging or a controlled production setup with test recipients.
+- Run with the five representatives and an admin on staging or a controlled production setup with test recipients.
 - Scripted scenarios from section 20, plus free exploration.
 - Defects triaged as Blocker / Major / Minor. No Blockers and no open Majors affecting compliance or sending to proceed.
 - Sign-off recorded (who, date, version).
@@ -2182,7 +2179,7 @@ Name an **operations owner** (application health), a **content owner** (KB, voic
 | Messages stuck in Sending | Beyond timeout |
 | Graph | Repeated 401 or 403 (expired secret, permission change); throttling |
 | Mailbox polling | A mailbox has not been polled successfully for 15 minutes |
-| Reply SLA | Unhandled replies past SLA (rep reminders per brief; also summarised for managers) |
+| Reply SLA | Unhandled replies past SLA (rep reminders per brief; also summarised for admins) |
 | Gemini | Error or latency spike; quota nearing |
 | Database | Disk, connections, long locks, backup failure, replication if used |
 | Bounce and unsubscribe rates | Sudden increase |
@@ -2194,9 +2191,9 @@ Logs are structured and scrubbed of personal data and credentials (rule 14).
 
 | Cadence | Task | Owner |
 |---|---|---|
-| Daily | Check dashboard of failed jobs, failed sends, Needs Attention, unhandled replies | Ops / manager |
-| Weekly | Review audit highlights (exports, opt-out removals, merges, settings); duplicate queue; quarantine backlog | Manager / admin |
-| Weekly | Review bounce, unsubscribe and reply stats; any limit adjustments | Manager |
+| Daily | Check dashboard of failed jobs, failed sends, Needs Attention, unhandled replies | Ops / admin |
+| Weekly | Review audit highlights (exports, opt-out removals, merges, settings); duplicate queue; quarantine backlog | Admin |
+| Weekly | Review bounce, unsubscribe and reply stats; any limit adjustments | Admin |
 | Monthly | Apply security and dependency updates; review AI quality sample; review storage growth | Ops |
 | Monthly | Backup restore check on a copy | Ops |
 | Quarterly | Access review (users, roles, mailboxes, security group); content review (retire stale KB items); disaster recovery drill; review retention rules | Admin / compliance |
@@ -2242,12 +2239,12 @@ Housekeeping jobs are scheduled and logged. Database maintenance (vacuum/analyze
 ### 24.8 Change management
 - Small fixes: normal pull request flow and release procedure (23.4).
 - Configuration changes by admins (limits, profiles, structures) are audited and versioned, and never need a deploy.
-- **Sending limit changes** are reviewed by the manager and compliance owner, because they affect deliverability and compliance.
+- **Sending limit changes** are reviewed by an admin and the compliance owner, because they affect deliverability and compliance.
 - **Backlog for deferred features** (A/B testing, Apollo API sync, public unsubscribe pages, auto-send, AI reply suggestions, analytics, WhatsApp, LinkedIn) is kept separately. Each needs its own design and a decision before work starts.
 - Post-go-live reviews at 2, 4 and 12 weeks: usage, defects, performance, reply handling quality, rep feedback, whether the limits and templates need tuning.
 
 ### 24.9 Documentation to hand over
-Setup and deployment guide, architecture and data model, configuration reference (all environment variables), runbooks (worker down, Graph auth failure, stuck messages, restore, kill switch, leaver process, incident), admin guide, rep guide, manager guide, testing guide, decision log, and an up-to-date list of unresolved items.
+Setup and deployment guide, architecture and data model, configuration reference (all environment variables), runbooks (worker down, Graph auth failure, stuck messages, restore, kill switch, leaver process, incident), admin guide, rep guide, testing guide, decision log, and an up-to-date list of unresolved items.
 
 ---
 
@@ -2277,7 +2274,7 @@ Setup and deployment guide, architecture and data model, configuration reference
 
 ## 18. Decisions I need from you
 
-**A. Settled by Q-A (no decision needed):** rep permissions to import, fix quarantine, export and view all leads (D-104, D-107, D-087, D-001); manager assignment (D-075); admin-only erase (D-099); latest source wins per field (D-046); uncertain matches become possible duplicates, never auto-merged (D-092); confidence threshold admin-adjustable, default 0.7 (D-094).
+**A. Settled by Q-A (no decision needed):** rep permissions to import, fix quarantine, export and view all leads (D-104, D-107, D-087, D-001); admin assignment (D-075); admin-only erase (D-099); latest source wins per field (D-046); uncertain matches become possible duplicates, never auto-merged (D-092); confidence threshold admin-adjustable, default 0.7 (D-094).
 
 **A. Please confirm or correct my assumptions**
 1. "Latest" means latest import time; blank incoming values do not overwrite existing data.
@@ -2332,7 +2329,6 @@ This section follows one batch of leads from a spreadsheet to a handled reply, n
 sequenceDiagram
   autonumber
   actor Rep as Representative
-  actor Mgr as Manager
   actor Adm as Admin
   participant App as Web app
   participant W as Worker
@@ -2345,7 +2341,7 @@ sequenceDiagram
   Rep->>App: Upload file, map columns, confirm
   App->>W: Queue import
   W->>App: Raw rows, clean leads, quarantine, duplicates
-  Mgr->>App: Review duplicates, assign leads
+  Adm->>App: Review duplicates, assign leads
   Rep->>App: Search (filters or natural language), select leads
   Rep->>App: Create campaign
   App->>W: Queue drafting per lead
@@ -2373,10 +2369,10 @@ sequenceDiagram
 | 2 | Upload file | Rep | Store file, compute SHA-256, detect duplicate file | `ImportFile` = uploaded | Same hash seen: warn with the earlier date and user; cancel or import anyway (D-109) | M2 |
 | 3 | Map and preview | Rep | Pick worksheet, source profile, default country; map columns; fix missing headers; show preview and estimate | `ImportFile` = ready | Unmapped required columns: block confirm | M2 |
 | 4 | Import | Worker | Save every row raw, normalize, validate | Raw rows kept; valid rows continue; invalid rows to quarantine | Row errors never fail the file; worker crash resumes from last chunk | M2 |
-| 5 | Quarantine handling | Rep / Manager | List by issue; edit, fix and release, or discard; download | Released rows re-enter step 4 logic; discarded rows audited | Fixed record still invalid: stays quarantined | M2 |
+| 5 | Quarantine handling | Rep | List by issue; edit, fix and release, or discard; download | Released rows re-enter step 4 logic; discarded rows audited | Fixed record still invalid: stays quarantined | M2 |
 | 6 | Match and merge | Worker | Person and company matching; field-level latest-wins merge; per-import change summary; uncertain matches imported as "Possible duplicate" and kept out of campaigns | New or updated People and Companies | Ambiguous match becomes a *possible duplicate*, never an auto-merge | M2 |
-| 7 | Duplicate review | Manager | Compare side by side; merge or mark not-a-duplicate | Merged record (all emails kept, timelines combined), or a remembered "not a duplicate" | Merged record had an opt-out: the opt-out survives the merge | M2 |
-| 8 | Assign | Manager | Assign owners, singly or in bulk; unassigned view on dashboard | `owner` set; audit entry | None significant | M3 |
+| 7 | Duplicate review | Admin | Compare side by side; merge or mark not-a-duplicate | Merged record (all emails kept, timelines combined), or a remembered "not a duplicate" | Merged record had an opt-out: the opt-out survives the merge | M2 |
+| 8 | Assign | Admin | Assign owners, singly or in bulk; unassigned view on dashboard | `owner` set; audit entry | None significant | M3 |
 | 9 | Search | Rep | Structured filters, or natural-language text translated to filters; user sees and edits interpreted filters; run; paginate | Result list with eligibility shown | AI unavailable: structured filters still work; invented fields are dropped and reported | M3 |
 | 10 | Select | Rep | Select individual leads or "all matching" (stores the filter) | Selection | None significant | M3 |
 | 11 | Create campaign | Rep | Run eligibility on selection; show eligible and excluded counts with reasons; choose mailbox, sequence config, target date; show completion estimate | `Campaign` = draft | Estimate shows target unreachable: warn, let the rep adjust | M4 |
@@ -2491,15 +2487,14 @@ Alternative branch: the prospect replies "Interested" on Tuesday. The sequence s
 | Draft fails twice | Needs Attention. Rep edits or regenerates. Notification sent. |
 | Duplicate file uploaded | Warned with the earlier date and user; the user cancels or imports anyway. |
 | Unrelated mail in a rep's inbox | Ignored and never stored. |
-| Manager opens another rep's draft | Read-only. Edit and approve actions are refused server-side. |
+| Admin opens another rep's draft | Read-only. Edit and approve actions are refused server-side. |
 
 ### 20.6 Daily and weekly operating rhythm
 
 | Role | Typical use |
 |---|---|
 | Representative | Morning: dashboard (replies to handle, drafts to review, failed sends). Review and approve sequences. Handle replies in Outlook and mark handled. Weekly: build next campaign. |
-| Manager | Weekly: duplicate review, assign new leads, check team statistics, spot-check drafts, review unhandled replies. |
-| Admin | As needed: maintain content and limits, user changes. Weekly: check failed jobs and audit highlights. |
+| Admin | As needed: maintain content and limits, user changes. Weekly: duplicate review, assign new leads, check team statistics, spot-check drafts, review unhandled replies, check failed jobs and audit highlights. |
 
 ---
 
@@ -2595,7 +2590,7 @@ Source profiles (three layouts), industry and state mappings, personal-domain an
 | Property-based | Rules with many inputs | Hypothesis `[SUGGESTION]` | Limits never exceeded for any generated schedule |
 | Integration | Jobs + services + fakes | pytest | Import end to end; approve to Outbox; reply to notification |
 | Contract | Sender and AI adapters | Recorded responses | Graph send, delta, errors; Gemini structured output |
-| API / permission | Role × endpoint matrix | httpx / FastAPI TestClient | Rep cannot edit manager view; every route has a declared permission |
+| API / permission | Role × endpoint matrix | httpx / FastAPI TestClient | Rep cannot edit admin view; every route has a declared permission |
 | Frontend component | Forms, filter chips, review editor, protected-section display | Vitest + React Testing Library `[SUGGESTION]` | Fixed sections are read-only in the UI (the server test is the real check) |
 | UI end-to-end | Key journeys in a browser | Playwright `[SUGGESTION]` | Import wizard, review queue, Outbox view |
 | Security | Authorization, input, secrets | pytest, manual review, dependency audit | See 22.5 |
@@ -2638,7 +2633,7 @@ Each stage in 20.2 has at least one happy-path and one failure-path test. Three 
 Additional: OWASP-style review (CSRF, XSS in the React frontend, IDOR, injection, upload handling including file type and size limits and formula injection in CSV exports). Email previews and the Outbox render HTML from generated content, so they must be shown in a sandboxed iframe or sanitised, never injected raw into the page, dependency vulnerability audit, and an authorization review before go-live. `[SUGGESTION]`
 
 ### 22.6 User acceptance testing
-- Run with the five representatives, a manager and an admin on staging or a controlled production setup with test recipients.
+- Run with the five representatives and an admin on staging or a controlled production setup with test recipients.
 - Scripted scenarios from section 20, plus free exploration.
 - Defects triaged as Blocker / Major / Minor. No Blockers and no open Majors affecting compliance or sending to proceed.
 - Sign-off recorded (who, date, version).
@@ -2776,7 +2771,7 @@ Name an **operations owner** (application health), a **content owner** (KB, voic
 | Messages stuck in Sending | Beyond timeout |
 | Graph | Repeated 401 or 403 (expired secret, permission change); throttling |
 | Mailbox polling | A mailbox has not been polled successfully for 15 minutes |
-| Reply SLA | Unhandled replies past SLA (rep reminders per brief; also summarised for managers) |
+| Reply SLA | Unhandled replies past SLA (rep reminders per brief; also summarised for admins) |
 | Gemini | Error or latency spike; quota nearing |
 | Database | Disk, connections, long locks, backup failure, replication if used |
 | Bounce and unsubscribe rates | Sudden increase |
@@ -2788,9 +2783,9 @@ Logs are structured and scrubbed of personal data and credentials (rule 14).
 
 | Cadence | Task | Owner |
 |---|---|---|
-| Daily | Check dashboard of failed jobs, failed sends, Needs Attention, unhandled replies | Ops / manager |
-| Weekly | Review audit highlights (exports, opt-out removals, merges, settings); duplicate queue; quarantine backlog | Manager / admin |
-| Weekly | Review bounce, unsubscribe and reply stats; any limit adjustments | Manager |
+| Daily | Check dashboard of failed jobs, failed sends, Needs Attention, unhandled replies | Ops / admin |
+| Weekly | Review audit highlights (exports, opt-out removals, merges, settings); duplicate queue; quarantine backlog | Admin |
+| Weekly | Review bounce, unsubscribe and reply stats; any limit adjustments | Admin |
 | Monthly | Apply security and dependency updates; review AI quality sample; review storage growth | Ops |
 | Monthly | Backup restore check on a copy | Ops |
 | Quarterly | Access review (users, roles, mailboxes, security group); content review (retire stale KB items); disaster recovery drill; review retention rules | Admin / compliance |
@@ -2836,12 +2831,12 @@ Housekeeping jobs are scheduled and logged. Database maintenance (vacuum/analyze
 ### 24.8 Change management
 - Small fixes: normal pull request flow and release procedure (23.4).
 - Configuration changes by admins (limits, profiles, structures) are audited and versioned, and never need a deploy.
-- **Sending limit changes** are reviewed by the manager and compliance owner, because they affect deliverability and compliance.
+- **Sending limit changes** are reviewed by an admin and the compliance owner, because they affect deliverability and compliance.
 - **Backlog for deferred features** (A/B testing, Apollo API sync, public unsubscribe pages, auto-send, AI reply suggestions, analytics, WhatsApp, LinkedIn) is kept separately. Each needs its own design and a decision before work starts.
 - Post-go-live reviews at 2, 4 and 12 weeks: usage, defects, performance, reply handling quality, rep feedback, whether the limits and templates need tuning.
 
 ### 24.9 Documentation to hand over
-Setup and deployment guide, architecture and data model, configuration reference (all environment variables), runbooks (worker down, Graph auth failure, stuck messages, restore, kill switch, leaver process, incident), admin guide, rep guide, manager guide, testing guide, decision log, and an up-to-date list of unresolved items.
+Setup and deployment guide, architecture and data model, configuration reference (all environment variables), runbooks (worker down, Graph auth failure, stuck messages, restore, kill switch, leaver process, incident), admin guide, rep guide, testing guide, decision log, and an up-to-date list of unresolved items.
 
 ---
 

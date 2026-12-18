@@ -2,7 +2,7 @@
 
 Needed because attachments reach leads, so every rule must hold on the server: only PDF, DOCX,
 XLSX, PPTX, PNG and JPG pass; macros, embedded objects, PDF JavaScript and links are refused; at
-most 5 files and 10 MB; owners and admins (not managers or other reps) change files; any change
+most 5 files and 10 MB; owners and admins (not other reps) change files; any change
 clears the admin sign-off so the campaign cannot start or resume until it is approved again;
 files lock while running; the first email carries them and follow-ups do not. Files are built in
 memory and stored in a temporary directory; all data is synthetic.
@@ -238,18 +238,16 @@ def _audit(session: Session, action: str) -> list[AuditLog]:
     return list(session.scalars(select(AuditLog).where(AuditLog.action == action)))
 
 
-def test_owner_and_admin_can_attach_and_a_manager_or_other_rep_cannot(
+def test_owner_and_admin_can_attach_and_another_rep_cannot(
     db_session: Session, app: FastAPI
 ) -> None:
-    """Owner and admin upload (201); a manager is refused (403) and another rep sees 404."""
+    """Owner and admin upload (201); another rep sees 404."""
     rep = make_user(db_session)
     campaign = make_campaign(db_session, owner=rep, status=CampaignStatus.AWAITING_REVIEW)
     admin = make_user(db_session, role=UserRole.ADMIN)
-    manager = make_user(db_session, role=UserRole.MANAGER)
 
     assert _upload(_client(db_session, app, rep), campaign).status_code == 201
     assert _upload(_client(db_session, app, admin), campaign, "b.png").status_code == 201
-    assert _upload(_client(db_session, app, manager), campaign).status_code == 403
     assert _upload(_client(db_session, app, make_user(db_session)), campaign).status_code == 404
     assert len(_audit(db_session, "campaign.attachment_added")) == 2
 
@@ -331,7 +329,7 @@ def test_files_are_locked_while_running_but_editable_while_paused(
     assert _upload(client, paused).status_code == 201
 
 
-def test_download_returns_the_file_as_an_attachment_for_a_manager_too(
+def test_download_returns_the_file_as_an_attachment_for_an_admin_too(
     db_session: Session, app: FastAPI
 ) -> None:
     """Any role that can see the campaign downloads it, never rendered inline."""
@@ -339,7 +337,7 @@ def test_download_returns_the_file_as_an_attachment_for_a_manager_too(
     campaign = make_campaign(db_session, owner=rep, status=CampaignStatus.AWAITING_REVIEW)
     attachment_id = _upload(_client(db_session, app, rep), campaign).json()["id"]
 
-    answer = _client(db_session, app, make_user(db_session, role=UserRole.MANAGER)).get(
+    answer = _client(db_session, app, make_user(db_session, role=UserRole.ADMIN)).get(
         f"/campaigns/{campaign.id}/attachments/{attachment_id}/download"
     )
 

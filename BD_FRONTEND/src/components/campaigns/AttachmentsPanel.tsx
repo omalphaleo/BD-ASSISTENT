@@ -5,7 +5,7 @@
  *
  * Needed so the owning rep and any admin can attach files that go out with the first email of
  * every lead. Shows the accepted types and the size limit, marks each file "Not scanned" (no
- * scanner yet), and warns that changing files needs the admin to approve again. Managers see the
+ * scanner yet), and warns that changing files needs the admin to approve again. Only users who may edit see the
  * list read-only. Every rule is enforced by the server; this only shows its answers.
  */
 import { useEffect, useRef, useState } from "react";
@@ -40,7 +40,7 @@ function saveBlob(blob: Blob, name: string) {
   URL.revokeObjectURL(url);
 }
 
-/** Renders the panel; `canEdit` is false for a manager, `onChanged` reloads the campaign. */
+/** Renders the panel; `canEdit` is false for a user who may not edit, `onChanged` reloads the campaign. */
 export default function AttachmentsPanel({
   campaignId,
   canEdit,

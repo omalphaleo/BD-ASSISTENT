@@ -281,9 +281,9 @@ def test_the_audit_event_holds_counts_and_ids_only(db_session: Session) -> None:
 # --- refusals change nothing ---------------------------------------------------------------
 
 
-@pytest.mark.parametrize("role", [UserRole.REP, UserRole.MANAGER])
+@pytest.mark.parametrize("role", [UserRole.REP])
 def test_only_an_admin_may_erase(db_session: Session, role: UserRole) -> None:
-    """A rep or manager gets PermissionDeniedError and the person stays."""
+    """A rep gets PermissionDeniedError and the person stays."""
     person = _rich_person(db_session)
 
     with pytest.raises(PermissionDeniedError):
@@ -334,18 +334,15 @@ def test_every_foreign_key_to_people_cascades_or_is_erased_explicitly() -> None:
 
 
 def test_route_access_is_admin_only(app: FastAPI, db_session: Session) -> None:
-    """Anonymous callers are refused; a rep and a manager get 403 and nothing is erased."""
+    """Anonymous callers are refused; a rep gets 403 and nothing is erased."""
     person = _rich_person(db_session)
     body = {"reason": "Request received"}
 
     anonymous = _client(db_session, app, None).post(f"/people/{person.id}/erase", json=body)
     rep = _client(db_session, app, UserRole.REP).post(f"/people/{person.id}/erase", json=body)
-    manager = _client(db_session, app, UserRole.MANAGER).post(
-        f"/people/{person.id}/erase", json=body
-    )
 
     assert anonymous.status_code in {401, 403}
-    assert (rep.status_code, manager.status_code) == (403, 403)
+    assert rep.status_code == 403
     assert db_session.get(Person, person.id) is not None
 
 

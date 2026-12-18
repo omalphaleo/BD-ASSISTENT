@@ -4,7 +4,7 @@ PUT /campaigns/{id}/mailbox lets the owning rep choose which of their own mailbo
 campaign before it starts (a rep may hold several mailboxes).
 
 Needed so the owning rep can start, pause and resume a campaign and see when it can finish
-(D-015, D-083), and a manager or admin can read the estimate. M5-A8 adds the per-lead
+(D-015, D-083), and an admin can read the estimate. M5-A8 adds the per-lead
 sending-status read and the results CSV download (D-087). Lives in outreach because campaigns
 may not import outreach. Thin handlers: the rules are in campaign_control.py, progress.py and
 results.py. Start, pause and resume need OPERATE_CAMPAIGN (rep only), the estimate and the status
@@ -181,7 +181,7 @@ CampaignId = Annotated[uuid.UUID, Path()]
 SequenceId = Annotated[uuid.UUID, Path()]
 
 RESPONSES: dict[int | str, dict[str, Any]] = {
-    403: {"description": "Not the campaign's owner (a manager or admin is read-only)."},
+    403: {"description": "Not the campaign's owner (an admin is read-only)."},
     NOT_FOUND: {
         "model": ControlProblemResponse,
         "description": "No such campaign, or another rep's.",
@@ -736,7 +736,7 @@ def resume_campaign(
 @router.get("/{campaign_id}/estimate", response_model=CampaignEstimateResponse, responses=RESPONSES)
 @_map_errors
 def get_estimate(campaign_id: CampaignId, viewer: Viewer, db: Db) -> Any:
-    """When the campaign can finish under the limits (an approximation; read-only for managers)."""
+    """When the campaign can finish under the limits (an approximation; read-only for admins)."""
     estimate = campaign_control.estimate_campaign(db, viewer, campaign_id)
     return CampaignEstimateResponse(
         status=estimate.status.value,
@@ -764,7 +764,7 @@ def get_sending_status(
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> Any:
-    """Per-lead status of the three emails and the campaign totals (read-only for managers)."""
+    """Per-lead status of the three emails and the campaign totals (read-only for admins)."""
     return progress.get_sending_status(db, viewer, campaign_id, limit=limit, offset=offset)
 
 

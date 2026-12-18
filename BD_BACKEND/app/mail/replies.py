@@ -3,7 +3,7 @@
 Needed so reps can work their replies (D-105) and the admin can try the pipeline without a real
 inbox. Business rules live here; replies_api.py is a thin wrapper. Scope (M6-A7 decisions 2, 6, 7):
 - Reading: a rep sees replies of campaigns they own or were granted a view of, and of leads they
-  own; managers and admins see all, read-only. Another rep's reply is "not found", never
+  own; admins see all, read-only. Another rep's reply is "not found", never
   "forbidden", so its existence is not revealed.
 - Acting (mark handled, relabel): only the campaign owner or the lead owner. Everyone else,
   including a view-granted rep, gets "not found".
@@ -71,8 +71,8 @@ class ReplyFilters:
 
 
 def _is_privileged(actor: User) -> bool:
-    """Managers and admins read every reply (read-only)."""
-    return actor.role in (UserRole.MANAGER, UserRole.ADMIN)
+    """admins read every reply (read-only)."""
+    return actor.role == UserRole.ADMIN
 
 
 def _base_query(actor: User) -> Select[Any]:

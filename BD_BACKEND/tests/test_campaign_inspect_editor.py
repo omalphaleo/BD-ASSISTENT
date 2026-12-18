@@ -193,25 +193,22 @@ def test_a_running_campaign_cannot_be_edited(db_session: Session, app: FastAPI) 
     assert response.status_code == 409
 
 
-def test_a_manager_may_inspect_but_not_edit(db_session: Session, app: FastAPI) -> None:
-    """Managers are read-only here: inspect works, saving and AI assist give 403."""
+def test_another_rep_cannot_inspect_or_edit(db_session: Session, app: FastAPI) -> None:
+    """A rep who does not own the campaign gets 404 on inspect, saving and AI assist."""
     campaign, owner_client = _paused(db_session, app)
     view = _inspect(owner_client, campaign, db_session)
     message_id = _step(view, 1)["message_id"]
-    manager_client = _client(db_session, app, make_user(db_session, role=UserRole.MANAGER))
-    assert (
-        manager_client.get(f"/campaigns/{campaign.id}/messages/{message_id}/inspect").status_code
-        == 200
-    )
-    patch = manager_client.patch(
+    other_client = _client(db_session, app, make_user(db_session, role=UserRole.REP))
+    inspect = other_client.get(f"/campaigns/{campaign.id}/messages/{message_id}/inspect")
+    patch = other_client.patch(
         f"/campaigns/{campaign.id}/messages/{message_id}/sections",
         json={"ai_sections": {"opening": "x"}, "change_reason": "Test edit"},
     )
-    assist = manager_client.post(
+    assist = other_client.post(
         f"/campaigns/{campaign.id}/messages/{message_id}/ai-assist",
         json={"instruction": "x", "target_fields": ["opening"]},
     )
-    assert (patch.status_code, assist.status_code) == (403, 403)
+    assert (inspect.status_code, patch.status_code, assist.status_code) == (404, 404, 404)
 
 
 def test_an_admin_may_inspect_edit_and_use_ai_assist(db_session: Session, app: FastAPI) -> None:
@@ -275,12 +272,12 @@ def test_hard_blocking_and_passing_checks_cannot_be_ignored_from_inspect(
     assert response.json()["code"] == "check_not_ignorable"
 
 
-def test_a_manager_cannot_ignore_a_check_from_inspect(db_session: Session, app: FastAPI) -> None:
-    """The monitor is read-only for a manager: ignoring answers 403."""
+def test_another_rep_cannot_ignore_a_check_from_inspect(db_session: Session, app: FastAPI) -> None:
+    """A rep who does not own the campaign cannot ignore a check: 404."""
     campaign, client = _paused(db_session, app)
     step1 = _step(_inspect(client, campaign, db_session), 1)
-    manager = _client(db_session, app, make_user(db_session, role=UserRole.MANAGER))
+    other = _client(db_session, app, make_user(db_session, role=UserRole.REP))
 
-    response = manager.put(_ignore_url(campaign, step1, "formatting"), json={"ignored": True})
+    response = other.put(_ignore_url(campaign, step1, "formatting"), json={"ignored": True})
 
-    assert response.status_code == 403
+    assert response.status_code == 404

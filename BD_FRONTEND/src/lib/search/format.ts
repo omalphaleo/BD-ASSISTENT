@@ -64,11 +64,11 @@ export function ineligibleTooltip(row: SearchRow): string {
 /**
  * Tooltips for the badges that need explaining. A possible duplicate (same name at the same
  * company, different work email) is still eligible for outreach and resolves itself if one
- * address bounces; a manager or admin can still merge it or mark it "not a duplicate" (T-354).
+ * address bounces; an admin can still merge it or mark it "not a duplicate" (T-354).
  */
 export const BADGE_TITLES: Partial<Record<Badge, string>> = {
   possible_duplicate:
-    "Same name at the same company with a different email. Eligible for outreach; it will be merged automatically if one email bounces. A manager can still merge it or mark it not a duplicate.",
+    "Same name at the same company with a different email. Eligible for outreach; it will be merged automatically if one email bounces. An admin can still merge it or mark it not a duplicate.",
 };
 
 /** Columns the user can sort by, with their header text (the API's `SortField` values). */

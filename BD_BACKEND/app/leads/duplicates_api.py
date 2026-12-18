@@ -1,8 +1,8 @@
 """Duplicate review routes under /duplicates (M2-B5, D-092, D-108).
 
-Needed so a manager or admin can list possible duplicate pairs, merge two people or mark a
+Needed so an admin can list possible duplicate pairs, merge two people or mark a
 pair "not a duplicate". Thin handlers: the rules live in leads.duplicates. Every route needs
-REVIEW_DUPLICATES (manager and admin); the service audits each decision. Errors use fixed
+REVIEW_DUPLICATES (admin); the service audits each decision. Errors use fixed
 messages and never echo submitted values.
 """
 

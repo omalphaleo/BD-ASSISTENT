@@ -194,7 +194,7 @@ class Person(TimestampMixin, Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
     # Matching keys, in D-077 order. Not unique: uncertain matches are imported as separate
-    # records until a manager merges them (D-092).
+    # records until an admin merges them (D-092).
     source_record_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     linkedin_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
     # First name is one of the two mandatory fields (D-069).
@@ -208,7 +208,7 @@ class Person(TimestampMixin, Base):
     country: Mapped[str | None] = mapped_column(String(128), nullable=True)
     # IANA zone name; the rep's zone is used when it is missing (D-014, D-078).
     timezone: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    # NULL means the "Unassigned" pool for a manager to assign (D-075). SET NULL keeps the
+    # NULL means the "Unassigned" pool for an admin to assign (D-075). SET NULL keeps the
     # lead when its owner is deleted.
     owner_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL", name="fk_people_owner_id_users"),
@@ -419,7 +419,7 @@ class QuarantineRecord(TimestampMixin, Base):
 
 
 class DuplicateCandidate(TimestampMixin, Base):
-    """A pair of people flagged as a possible duplicate, awaiting a manager's decision (D-092).
+    """A pair of people flagged as a possible duplicate, awaiting an admin's decision (D-092).
 
     The pair is stored once with person_a_id < person_b_id so (A, B) and (B, A) cannot both
     exist.

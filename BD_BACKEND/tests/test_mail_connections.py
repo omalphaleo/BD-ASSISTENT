@@ -343,20 +343,20 @@ def test_mock_mode_refuses_connect_but_not_the_list(
     assert list_own_connections(db_session, rep) == []
 
 
-def test_manager_role_may_not_connect(db_session: Session) -> None:
-    """The service re-checks CONNECT_OWN_MAILBOX: a Manager is refused on every operation."""
-    manager = make_user(db_session, role=UserRole.MANAGER)
-    session_id = make_user_session(db_session, user=manager).id
-    mailbox = make_mailbox(db_session, owner=manager)
+def test_inactive_user_may_not_connect(db_session: Session) -> None:
+    """The service re-checks CONNECT_OWN_MAILBOX: a deactivated user is refused everywhere."""
+    inactive = make_user(db_session, is_active=False)
+    session_id = make_user_session(db_session, user=inactive).id
+    mailbox = make_mailbox(db_session, owner=inactive)
 
     with pytest.raises(PermissionDeniedError):
-        begin_connect(db_session, manager, session_id)
+        begin_connect(db_session, inactive, session_id)
     with pytest.raises(PermissionDeniedError):
-        complete_connect(db_session, manager, session_id, code="c", state="s")
+        complete_connect(db_session, inactive, session_id, code="c", state="s")
     with pytest.raises(PermissionDeniedError):
-        disconnect(db_session, manager, mailbox.id)
+        disconnect(db_session, inactive, mailbox.id)
     with pytest.raises(PermissionDeniedError):
-        list_own_connections(db_session, manager)
+        list_own_connections(db_session, inactive)
 
 
 def test_begin_connect_returns_the_microsoft_url_with_a_fresh_state(db_session: Session) -> None:

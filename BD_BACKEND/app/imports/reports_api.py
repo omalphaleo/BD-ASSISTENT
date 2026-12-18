@@ -1,10 +1,10 @@
 """Report, change-summary and download routes under /imports (M2-A5, D-050, D-111).
 
-Needed so the frontend can show what an import did and let the importer, managers and admins
+Needed so the frontend can show what an import did and let the importer, admins
 download the problem rows. Thin handlers over imports.reports and imports.downloads. The report
 and change routes require IMPORT_LEADS (same as the progress route); the CSV downloads require
 DOWNLOAD_IMPORT_FILES. Visibility is the object-level rule in imports.access (reps: own
-imports; managers and admins: all), applied by the services. All routes answer 409 until the
+imports; admins: all), applied by the services. All routes answer 409 until the
 import is COMPLETED or FAILED.
 """
 

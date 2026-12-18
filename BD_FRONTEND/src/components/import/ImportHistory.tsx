@@ -5,7 +5,7 @@
  *
  * Needed so users can see earlier uploads, their state and the stored outcome counts, and open
  * one to continue or review it. It only calls the generated `GET /imports` function; which
- * imports a user sees is decided by the server (reps: own, managers and admins: all). Reloads
+ * imports a user sees is decided by the server (reps: own, admins: all). Reloads
  * whenever `refreshKey` changes, which the host bumps after a successful upload.
  */
 import Link from "next/link";

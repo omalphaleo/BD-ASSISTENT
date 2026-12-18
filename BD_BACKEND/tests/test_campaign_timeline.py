@@ -343,11 +343,9 @@ def test_another_rep_gets_404_and_anonymous_is_refused(db_session: Session, app:
     assert stranger.get(f"/campaigns/{uuid.uuid4()}/activity").status_code == 404
 
 
-@pytest.mark.parametrize("role", [UserRole.MANAGER, UserRole.ADMIN])
-def test_manager_and_admin_can_read_any_campaign(
-    db_session: Session, app: FastAPI, role: UserRole
-) -> None:
-    """Manager and admin read the timeline of a rep's campaign (read-only route)."""
+@pytest.mark.parametrize("role", [UserRole.ADMIN])
+def test_admin_can_read_any_campaign(db_session: Session, app: FastAPI, role: UserRole) -> None:
+    """An admin reads the timeline of a rep's campaign (read-only route)."""
     campaign, _ = _started(db_session, app)
     reader = _client(db_session, app, make_user(db_session, role=role))
 

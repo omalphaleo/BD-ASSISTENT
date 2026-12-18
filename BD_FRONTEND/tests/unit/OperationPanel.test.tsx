@@ -111,8 +111,8 @@ describe("visibility", () => {
     expect(mocks.estimate).not.toHaveBeenCalled();
   });
 
-  it("shows managers and admins the information but no action buttons", async () => {
-    mocks.role.current = "manager";
+  it("shows admins the information but no action buttons", async () => {
+    mocks.role.current = "admin";
     panel("running");
     expect(await screen.findByText("Completion estimate")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Pause" })).toBeNull();

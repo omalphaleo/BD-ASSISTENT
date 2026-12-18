@@ -2,7 +2,7 @@
  * Component tests for the Voice, Profiles and Structures screens (task M4-A5, D-085, D-112, D-113).
  *
  * Needed so the admin editors (per-field AI assist, send only what changed, restore default with a
- * confirm step, the server's 422 and 403 messages), the read-only layout for reps and managers and
+ * confirm step, the server's 422 and 403 messages), the read-only layout for reps and
  * the on-demand version history cannot regress unnoticed. The generated API client and the
  * signed-in user are faked, so no request is sent; all content is synthetic. Permissions and
  * content rules stay on the server: the role only decides which layout is drawn.
@@ -443,8 +443,8 @@ describe("Profiles screen", () => {
     await waitFor(() => expect(mocks.restoreIndustry).toHaveBeenCalledWith({ path: { key: "general" } }));
   });
 
-  it("shows read-only text and no forms to a manager", async () => {
-    mocks.role = "manager";
+  it("shows read-only text and no forms to a rep", async () => {
+    mocks.role = "rep";
     const user = userEvent.setup();
     render(<ProfilesScreen />);
     await user.click(await screen.findByRole("button", { name: /SMB/ })); // rows start closed

@@ -121,7 +121,6 @@ class Permission(enum.StrEnum):
 
 
 _ALL_ROLES = frozenset(UserRole)
-_MANAGER_UP = frozenset({UserRole.MANAGER, UserRole.ADMIN})
 _ADMIN_ONLY = frozenset({UserRole.ADMIN})
 _REP_ONLY = frozenset({UserRole.REP})
 
@@ -131,14 +130,14 @@ PERMISSION_ROLES: dict[Permission, frozenset[UserRole]] = {
     Permission.IMPORT_LEADS: _ALL_ROLES,  # D-104
     Permission.VIEW_OWN_LEADS: _ALL_ROLES,
     Permission.VIEW_ALL_LEADS: _ALL_ROLES,  # D-001, D-026
-    Permission.ASSIGN_LEADS: _MANAGER_UP,  # D-075
+    Permission.ASSIGN_LEADS: _ADMIN_ONLY,  # D-075
     Permission.VIEW_ASSIGNED_IMPORT_LEADS: _ADMIN_ONLY,
     Permission.FIX_QUARANTINE: _ALL_ROLES,
     Permission.DISCARD_QUARANTINE: _ALL_ROLES,
     Permission.SET_LEAD_STATUS_FLAG: _ALL_ROLES,  # D-101
     Permission.MANAGE_SOURCE_PROFILES: _ADMIN_ONLY,  # D-104: rename/deactivate, industry/state
     Permission.MANAGE_IMPORT_PROFILES: _ALL_ROLES,  # D-114 supersedes D-104 for profiles
-    Permission.REVIEW_DUPLICATES: _MANAGER_UP,
+    Permission.REVIEW_DUPLICATES: _ADMIN_ONLY,
     Permission.EXPORT_CSV: _ALL_ROLES,  # D-087
     Permission.DOWNLOAD_IMPORT_FILES: _ALL_ROLES,  # D-111
     Permission.CREATE_SEGMENT: _ALL_ROLES,  # D-098
@@ -150,7 +149,7 @@ PERMISSION_ROLES: dict[Permission, frozenset[UserRole]] = {
     Permission.REQUEST_CAMPAIGN_APPROVAL: _REP_ONLY,
     Permission.REJECT_DRAFTS: _ADMIN_ONLY,
     Permission.MANAGE_CAMPAIGN_ATTACHMENTS: frozenset({UserRole.REP, UserRole.ADMIN}),
-    Permission.VIEW_ALL_DRAFTS: _MANAGER_UP,  # read-only
+    Permission.VIEW_ALL_DRAFTS: _ADMIN_ONLY,  # read-only
     Permission.OPERATE_CAMPAIGN: _REP_ONLY,  # owner only (Q-ROLES-03, D-015); U21 may widen this
     Permission.CONTROL_CAMPAIGN_RUN: frozenset({UserRole.REP, UserRole.ADMIN}),  # T-337
     Permission.APPROVE_CAMPAIGN_CHANGES: _ADMIN_ONLY,
@@ -164,7 +163,7 @@ PERMISSION_ROLES: dict[Permission, frozenset[UserRole]] = {
     Permission.ADD_OPT_OUT: _ALL_ROLES,  # D-066
     Permission.VIEW_OPT_OUTS: _ALL_ROLES,  # D-067
     Permission.ADD_NOTE: _ALL_ROLES,
-    Permission.REMOVE_OPT_OUT: _MANAGER_UP,
+    Permission.REMOVE_OPT_OUT: _ADMIN_ONLY,
     Permission.ERASE_PERSON: _ADMIN_ONLY,  # D-099
     Permission.ACTIVATE_REAL_SENDING: _ADMIN_ONLY,  # compliance gate
     Permission.VIEW_CONTENT_CONFIG: _ALL_ROLES,
@@ -174,7 +173,7 @@ PERMISSION_ROLES: dict[Permission, frozenset[UserRole]] = {
     Permission.VIEW_SENDING_LIMITS: frozenset({UserRole.REP, UserRole.ADMIN}),  # T-547
     Permission.MANAGE_REFERENCE_MAPPINGS: frozenset({UserRole.REP, UserRole.ADMIN}),  # T-547
     Permission.MANAGE_MAILBOXES: _ADMIN_ONLY,
-    # M7 (T-471 decision 6): reps and admins connect; managers never send, so they do not.
+    # M7 (T-471 decision 6): reps and admins connect; the admin role is the only other role.
     Permission.CONNECT_OWN_MAILBOX: frozenset({UserRole.REP, UserRole.ADMIN}),
     Permission.MANAGE_TEST_CLOCK: _ADMIN_ONLY,
 }

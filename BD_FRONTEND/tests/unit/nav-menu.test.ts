@@ -35,17 +35,6 @@ describe("buildNavModel", () => {
     expect(paths(model.userMenu)).toEqual(["/mailboxes", "/profile"]);
   });
 
-  it("manager: same as a rep (Duplicates and Unassigned are Import tabs, not menu entries)", () => {
-    const model = buildNavModel("manager");
-
-    expect(paths(model.adminMenu)).toEqual(["/content/voice"]);
-    // M7-D14: managers get no My mailboxes entry.
-    expect(paths(model.userMenu)).toEqual(["/profile"]);
-    expect(paths(model.allItems)).not.toContain("/mailboxes");
-    expect(paths(model.allItems)).not.toContain("/admin");
-    expect(paths(model.allItems)).not.toContain("/users");
-    expect(paths(model.allItems)).not.toContain("/dev-testing");
-  });
 
   it("admin: the admin menu holds Settings, Setup and Dev testing in that order", () => {
     const model = buildNavModel("admin");

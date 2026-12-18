@@ -1,7 +1,7 @@
 """Campaign results CSV: one row per recipient with each step's status and date (M5-A8).
 
-Needed so a rep can hand a manager the outcome of a campaign (Q-DATA-07, D-087). All roles may
-export within what they can already see (the owning rep, or any manager or admin). Every cell
+Needed so a rep can hand the admin the outcome of a campaign (Q-DATA-07, D-087). All roles may
+export within what they can already see (the owning rep, or any admin). Every cell
 is neutralised against spreadsheet formula injection (core.csv_safety). One audit event per
 download holds the campaign id and the row count, never addresses or names. The `reply_category`
 column stays empty until replies are classified (M6).

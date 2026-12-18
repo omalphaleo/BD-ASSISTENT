@@ -2,7 +2,7 @@
 
 Needed because the Upload tab shows earlier uploads: the list must be newest first, carry the
 stored report counts (null before processing), and keep the visibility rule (reps see only
-their own files, managers see all). It drives the real app with synthetic users and files.
+their own files, admins see all). It drives the real app with synthetic users and files.
 """
 
 from datetime import timedelta
@@ -25,7 +25,7 @@ def test_anonymous_gets_401(app, db_session: Session) -> None:  # noqa: F811
 
 def test_list_is_newest_first_with_report_counts(app, db_session: Session) -> None:  # noqa: F811
     """A processed import shows its stored counts; an unprocessed one shows nulls; newest first."""
-    manager = _make_user(db_session, UserRole.MANAGER)
+    admin = _make_user(db_session, UserRole.ADMIN)
     older = make_import_file(
         db_session,
         status=ImportStatus.COMPLETED,
@@ -35,7 +35,7 @@ def test_list_is_newest_first_with_report_counts(app, db_session: Session) -> No
     make_import_report(db_session, import_file=older, imported=7, quarantined=2, duplicates_found=1)
     newer = make_import_file(db_session, status=ImportStatus.UPLOADED, row_count=3)
 
-    body = _client(db_session, app, manager).get(HISTORY_URL).json()
+    body = _client(db_session, app, admin).get(HISTORY_URL).json()
 
     assert body["total"] == 2
     assert [item["id"] for item in body["items"]] == [str(newer.id), str(older.id)]

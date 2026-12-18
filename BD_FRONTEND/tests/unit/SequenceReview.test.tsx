@@ -429,20 +429,6 @@ describe("SequenceReview", () => {
     }
   });
 
-  it("is read-only for a manager: the emails show but no edit form and no buttons", async () => {
-    mocks.role.current = "manager";
-    const user = userEvent.setup();
-    render(<SequenceReview sequenceId="s1" />);
-
-    await expandEmail(user, "First email");
-    expect(screen.queryByRole("form", { name: "Edit First email" })).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("complementary", { name: "AI assistant for First email" }),
-    ).not.toBeInTheDocument();
-    for (const name of ["Approve", "Cancel"]) {
-      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
-    }
-  });
 
   it("shows a message when the sequence cannot be loaded", async () => {
     mocks.get.mockResolvedValue({

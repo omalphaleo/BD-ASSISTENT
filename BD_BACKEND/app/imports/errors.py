@@ -92,7 +92,7 @@ class AssignErrorKind(enum.StrEnum):
 
 
 class AssignRejectedError(Exception):
-    """An owner assignment was refused for a reason the manager can act on.
+    """An owner assignment was refused for a reason the admin can act on.
 
     Attributes:
         kind: The category of the refusal.

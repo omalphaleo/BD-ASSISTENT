@@ -1,6 +1,6 @@
 """Outbox routes under /outbox: the queue list and the as-the-recipient-sees-it view (M5-A6).
 
-Needed so reps (own campaigns) and managers and admins (read-only) can watch what is queued,
+Needed so reps (own campaigns) and admins (read-only) can watch what is queued,
 why a message waits and what a sent email looked like (D-081, D-083). Thin handlers: the rules
 and the role scoping are in outbox.py. Both routes need VIEW_OUTBOX. Errors use fixed messages:
 404 unknown message or another rep's, 409 the email was not sent yet.

@@ -180,17 +180,14 @@ def test_request_all_in_a_campaign_outside_the_approval_flow_answers_409(
 
 
 def test_request_all_permissions(db_session: Session, app: FastAPI) -> None:
-    """Another rep gets 404; an admin, a manager get 403; nothing changes."""
+    """Another rep gets 404; an admin gets 403; nothing changes."""
     rep = make_user(db_session)
     campaign = _campaign_with(db_session, rep, ready=1)
 
     other = _request_all(_client(db_session, app, make_user(db_session)), campaign)
     admin = _request_all(_client(db_session, app, _admin(db_session)), campaign)
-    manager = _request_all(
-        _client(db_session, app, make_user(db_session, role=UserRole.MANAGER)), campaign
-    )
 
-    assert (other.status_code, admin.status_code, manager.status_code) == (404, 403, 403)
+    assert (other.status_code, admin.status_code) == (404, 403)
     assert _sequences(db_session, campaign)[0].status is SequenceStatus.READY
 
 
@@ -296,19 +293,15 @@ def test_approve_all_with_nothing_waiting_answers_409(db_session: Session, app: 
 
 
 def test_approve_all_permissions(db_session: Session, app: FastAPI) -> None:
-    """The rep and a manager get 403, another rep gets 404 (or 403); leads keep waiting."""
+    """The rep gets 403, another rep gets 404 (or 403); leads keep waiting."""
     rep = make_user(db_session)
     campaign = _campaign_with(db_session, rep, ready=1)
     assert _request_all(_client(db_session, app, rep), campaign).status_code == 200
 
     own_rep = _approve_all(_client(db_session, app, rep), campaign)
-    manager = _approve_all(
-        _client(db_session, app, make_user(db_session, role=UserRole.MANAGER)), campaign
-    )
     other = _approve_all(_client(db_session, app, make_user(db_session)), campaign)
 
     assert own_rep.status_code == 403
-    assert manager.status_code == 403
     assert other.status_code in (403, 404)  # blocked by the permission before the lookup
     assert _sequences(db_session, campaign)[0].status is SequenceStatus.WAITING_FOR_APPROVAL
 

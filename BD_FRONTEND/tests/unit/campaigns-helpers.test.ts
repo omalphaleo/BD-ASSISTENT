@@ -212,11 +212,10 @@ describe("approval helpers (T-224)", () => {
     expect(cell({}, "generating")).toBe("none");
   });
 
-  it("leadApprovalCell (admin and manager): Asking for approval only for an open request", () => {
+  it("leadApprovalCell (admin): Asking for approval only for an open request", () => {
     const waiting = approvalLead({ sequence_status: "waiting_for_approval", approval_state: "requested" });
     expect(leadApprovalCell(waiting, "waiting_for_approval", "admin")).toBe("asking");
     expect(leadApprovalCell(approvalLead({}), "awaiting_review", "admin")).toBe("none");
-    expect(leadApprovalCell(waiting, "waiting_for_approval", "manager")).toBe("none");
   });
 
   it("adminCanDecideLead: an open request, or a Ready lead of the admin's own campaign", () => {

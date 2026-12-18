@@ -3,7 +3,7 @@
 Needed because merging two people is the one place lead data is combined by hand (D-108): the
 most recent value must be pre-selected, a blank must never erase, every email and all history
 must survive, the absorbed person must leave a snapshot, "not a duplicate" must be remembered
-(D-092), and only a manager or admin may decide. Each rule has its own test; the API tests use
+(D-092), and only an admin may decide. Each rule has its own test; the API tests use
 the real app with the test's rolled-back session. All data is synthetic.
 """
 
@@ -80,9 +80,9 @@ def _client(session: Session, app: FastAPI, user: User | None) -> TestClient:
     return client
 
 
-def _manager(session: Session) -> User:
-    """A synthetic manager."""
-    return make_user(session, role=UserRole.MANAGER)
+def _admin(session: Session) -> User:
+    """A synthetic admin."""
+    return make_user(session, role=UserRole.ADMIN)
 
 
 def _pair(
@@ -143,7 +143,7 @@ def test_list_without_a_status_shows_open_and_decided_pairs(db_session: Session)
     """Status None ("all", for tracking): an open pair and a not-a-duplicate pair both appear."""
     open_pair, _, _ = _pair(db_session)
     decided, _, _ = _pair(db_session)
-    duplicates.mark_not_duplicate(db_session, _manager(db_session), decided.id)
+    duplicates.mark_not_duplicate(db_session, _admin(db_session), decided.id)
 
     views, _ = duplicates.list_candidates(db_session, status=None, limit=200, offset=0)
 
@@ -163,12 +163,12 @@ def test_get_unknown_pair_is_not_found(db_session: Session) -> None:
 def test_not_a_duplicate_is_recorded_audited_and_remembered(db_session: Session) -> None:
     """The pair is decided, audited, and a later import cannot raise it again (D-092)."""
     candidate, older, newer = _pair(db_session)
-    manager = _manager(db_session)
+    admin = _admin(db_session)
 
-    view = duplicates.mark_not_duplicate(db_session, manager, candidate.id)
+    view = duplicates.mark_not_duplicate(db_session, admin, candidate.id)
 
     assert view.candidate.status == DuplicateStatus.NOT_DUPLICATE
-    assert view.candidate.decided_by == manager.id
+    assert view.candidate.decided_by == admin.id
     assert view.candidate.decided_at is not None
     assert record_possible_duplicate(db_session, newer.id, older.id) is None
     event = db_session.scalars(
@@ -176,21 +176,19 @@ def test_not_a_duplicate_is_recorded_audited_and_remembered(db_session: Session)
             AuditLog.action == "duplicate.marked_distinct", AuditLog.object_id == str(candidate.id)
         )
     ).one()
-    assert event.actor_user_id == manager.id
+    assert event.actor_user_id == admin.id
 
 
 def test_a_decided_pair_cannot_be_decided_again(db_session: Session) -> None:
     """Marking or merging a pair that was already decided is a conflict."""
     candidate, older, _ = _pair(db_session)
-    manager = _manager(db_session)
-    duplicates.mark_not_duplicate(db_session, manager, candidate.id)
+    admin = _admin(db_session)
+    duplicates.mark_not_duplicate(db_session, admin, candidate.id)
 
     with pytest.raises(DuplicateNotOpenError):
-        duplicates.mark_not_duplicate(db_session, manager, candidate.id)
+        duplicates.mark_not_duplicate(db_session, admin, candidate.id)
     with pytest.raises(DuplicateNotOpenError):
-        duplicates.merge_candidate(
-            db_session, manager, candidate.id, survivor_id=older.id, values={}
-        )
+        duplicates.merge_candidate(db_session, admin, candidate.id, survivor_id=older.id, values={})
 
 
 # --- merge ---------------------------------------------------------------------------------
@@ -206,7 +204,7 @@ def test_merge_applies_the_reviewers_choice_and_defaults_to_latest(db_session: S
 
     duplicates.merge_candidate(
         db_session,
-        _manager(db_session),
+        _admin(db_session),
         candidate.id,
         survivor_id=older.id,
         values={"first_name": "Jane"},
@@ -234,7 +232,7 @@ def test_merge_keeps_every_email_with_one_primary(db_session: Session) -> None:
     make_person_email(db_session, person=newer, normalized_address="same@acme.example")
 
     duplicates.merge_candidate(
-        db_session, _manager(db_session), candidate.id, survivor_id=older.id, values={}
+        db_session, _admin(db_session), candidate.id, survivor_id=older.id, values={}
     )
 
     emails = db_session.scalars(select(PersonEmail).where(PersonEmail.person_id == older.id)).all()
@@ -258,7 +256,7 @@ def test_merge_combines_history_onto_the_survivor(db_session: Session) -> None:
     make_lead_status_flag(db_session, person=newer, flag_type="partner")
 
     duplicates.merge_candidate(
-        db_session, _manager(db_session), candidate.id, survivor_id=older.id, values={}
+        db_session, _admin(db_session), candidate.id, survivor_id=older.id, values={}
     )
 
     assert len(db_session.scalars(select(Touch).where(Touch.person_id == older.id)).all()) == 2
@@ -282,17 +280,17 @@ def test_merge_writes_a_snapshot_a_timeline_event_and_an_audit_row(db_session: S
     make_person_email(
         db_session, person=newer, address="s@acme.example", normalized_address="s@acme.example"
     )
-    manager = _manager(db_session)
+    admin = _admin(db_session)
 
     record = duplicates.merge_candidate(
-        db_session, manager, candidate.id, survivor_id=older.id, values={}
+        db_session, admin, candidate.id, survivor_id=older.id, values={}
     )
 
     stored = db_session.get(MergeRecord, record.id)
     assert stored is not None
     assert stored.survivor_id == older.id
     assert stored.absorbed_person_id == newer.id
-    assert stored.merged_by == manager.id
+    assert stored.merged_by == admin.id
     assert stored.snapshot["first_name"] == "Secret"  # type: ignore[index]
     assert stored.snapshot["emails"] == ["s@acme.example"]  # type: ignore[index]
     event = db_session.scalars(
@@ -318,7 +316,7 @@ def test_merge_combines_contact_dates_and_lists(db_session: Session) -> None:
     )
 
     duplicates.merge_candidate(
-        db_session, _manager(db_session), candidate.id, survivor_id=older.id, values={}
+        db_session, _admin(db_session), candidate.id, survivor_id=older.id, values={}
     )
 
     survivor = db_session.get(Person, older.id)
@@ -334,7 +332,7 @@ def test_merge_moves_raw_rows_to_the_survivor(db_session: Session) -> None:
     raw_row = make_raw_row(db_session, import_file=make_import_file(db_session), person_id=newer.id)
 
     duplicates.merge_candidate(
-        db_session, _manager(db_session), candidate.id, survivor_id=older.id, values={}
+        db_session, _admin(db_session), candidate.id, survivor_id=older.id, values={}
     )
 
     db_session.refresh(raw_row)
@@ -349,7 +347,7 @@ def test_merge_moves_other_pairs_and_drops_self_pairs(db_session: Session) -> No
     assert other_pair is not None
 
     duplicates.merge_candidate(
-        db_session, _manager(db_session), candidate.id, survivor_id=older.id, values={}
+        db_session, _admin(db_session), candidate.id, survivor_id=older.id, values={}
     )
 
     moved = db_session.scalars(
@@ -362,27 +360,25 @@ def test_merge_moves_other_pairs_and_drops_self_pairs(db_session: Session) -> No
 def test_merged_pair_is_gone_and_cannot_be_merged_twice(db_session: Session) -> None:
     """After a merge the pair no longer exists, so a second merge is not found."""
     candidate, older, _ = _pair(db_session)
-    manager = _manager(db_session)
-    duplicates.merge_candidate(db_session, manager, candidate.id, survivor_id=older.id, values={})
+    admin = _admin(db_session)
+    duplicates.merge_candidate(db_session, admin, candidate.id, survivor_id=older.id, values={})
 
     with pytest.raises(DuplicateNotFoundError):
-        duplicates.merge_candidate(
-            db_session, manager, candidate.id, survivor_id=older.id, values={}
-        )
+        duplicates.merge_candidate(db_session, admin, candidate.id, survivor_id=older.id, values={})
 
 
 def test_merge_rejects_a_survivor_outside_the_pair_and_unknown_fields(db_session: Session) -> None:
     """The survivor must be one of the two; only listed fields may be set."""
     candidate, older, _ = _pair(db_session)
-    manager = _manager(db_session)
+    admin = _admin(db_session)
 
     with pytest.raises(DuplicateSurvivorError):
         duplicates.merge_candidate(
-            db_session, manager, candidate.id, survivor_id=uuid.uuid4(), values={}
+            db_session, admin, candidate.id, survivor_id=uuid.uuid4(), values={}
         )
     with pytest.raises(DuplicateFieldError):
         duplicates.merge_candidate(
-            db_session, manager, candidate.id, survivor_id=older.id, values={"owner_id": "x"}
+            db_session, admin, candidate.id, survivor_id=older.id, values={"owner_id": "x"}
         )
     assert db_session.get(Person, older.id) is not None
 
@@ -408,17 +404,15 @@ def test_routes_need_a_session(db_session: Session, app: FastAPI, method: str, p
     assert response.status_code in ({401} if method == "get" else {401, 403})
 
 
-def test_a_rep_is_refused_and_manager_and_admin_may_review(
-    db_session: Session, app: FastAPI
-) -> None:
-    """Reps get 403 on every route; managers and admins may list (D-108)."""
+def test_a_rep_is_refused_and_admin_may_review(db_session: Session, app: FastAPI) -> None:
+    """Reps get 403 on every route; admins may list (D-108)."""
     candidate, _, _ = _pair(db_session)
     rep = _client(db_session, app, make_user(db_session, role=UserRole.REP))
 
     assert rep.get(BASE_URL).status_code == 403
     assert rep.get(f"{BASE_URL}/{candidate.id}").status_code == 403
     assert rep.post(f"{BASE_URL}/{candidate.id}/not-duplicate").status_code == 403
-    for role in (UserRole.MANAGER, UserRole.ADMIN):
+    for role in (UserRole.ADMIN,):
         client = _client(db_session, app, make_user(db_session, role=role))
         assert client.get(BASE_URL).status_code == 200
 
@@ -426,7 +420,7 @@ def test_a_rep_is_refused_and_manager_and_admin_may_review(
 def test_get_returns_both_people_and_the_suggestion(db_session: Session, app: FastAPI) -> None:
     """The detail holds both people's fields, their addresses and the suggested side per field."""
     candidate, _, _ = _pair(db_session, {"title": "Engineer"}, {"title": "CTO"})
-    client = _client(db_session, app, _manager(db_session))
+    client = _client(db_session, app, _admin(db_session))
 
     body = client.get(f"{BASE_URL}/{candidate.id}").json()
 
@@ -440,7 +434,7 @@ def test_get_returns_both_people_and_the_suggestion(db_session: Session, app: Fa
 def test_merge_through_the_api(db_session: Session, app: FastAPI) -> None:
     """POST merge keeps the survivor, returns the record ids and removes the other person."""
     candidate, older, newer = _pair(db_session, {"title": "Engineer"}, {"title": "CTO"})
-    client = _client(db_session, app, _manager(db_session))
+    client = _client(db_session, app, _admin(db_session))
 
     response = client.post(
         f"{BASE_URL}/{candidate.id}/merge",
@@ -458,7 +452,7 @@ def test_merge_through_the_api(db_session: Session, app: FastAPI) -> None:
 def test_not_duplicate_then_conflict_through_the_api(db_session: Session, app: FastAPI) -> None:
     """Marking a pair distinct works once; a second decision answers 409 with a fixed message."""
     candidate, older, _ = _pair(db_session)
-    client = _client(db_session, app, _manager(db_session))
+    client = _client(db_session, app, _admin(db_session))
 
     first = client.post(f"{BASE_URL}/{candidate.id}/not-duplicate")
     second = client.post(f"{BASE_URL}/{candidate.id}/not-duplicate")
@@ -477,7 +471,7 @@ def test_not_duplicate_then_conflict_through_the_api(db_session: Session, app: F
 def test_api_error_cases(db_session: Session, app: FastAPI) -> None:
     """404 for an unknown pair; 422 for a survivor outside the pair or an unmergeable field."""
     candidate, older, _ = _pair(db_session)
-    client = _client(db_session, app, _manager(db_session))
+    client = _client(db_session, app, _admin(db_session))
 
     missing = client.get(f"{BASE_URL}/{uuid.uuid4()}")
     bad_survivor = client.post(

@@ -299,18 +299,9 @@ describe("CampaignDetail", () => {
     expect(screen.getByRole("link", { name: "Review the drafts" })).toBeInTheDocument();
   });
 
-  it("a manager sees no Approval column at all", async () => {
-    mocks.role.current = "manager";
-    mocks.get.mockResolvedValue({ data: { ...campaign, status: "waiting_for_approval" } });
-    mocks.leads.mockResolvedValue({ data: approvalPage("requested") });
-    render(<CampaignDetail campaignId="c1" />);
 
-    await screen.findByText("Ada Ready");
-    expect(screen.queryByRole("columnheader", { name: "Approval" })).toBeNull();
-  });
-
-  it("hides Submit and Retry for an admin and a manager: only the rep submits", async () => {
-    for (const role of ["admin", "manager"]) {
+  it("hides Submit and Retry for an admin: only the rep submits", async () => {
+    for (const role of ["admin"]) {
       mocks.role.current = role;
       mocks.get.mockResolvedValue({ data: campaign });
       const { unmount } = render(<CampaignDetail campaignId="c1" />);

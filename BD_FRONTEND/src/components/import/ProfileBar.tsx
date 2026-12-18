@@ -3,7 +3,7 @@
 /**
  * Source profile bar shown above the column-mapping table (D-114, D-040, D-078).
  *
- * Needed so every BD user (rep, manager, admin) can pick a saved source profile right where they
+ * Needed so every BD user (rep or admin) can pick a saved source profile right where they
  * map columns. Top-right is the "Use existing profile" button with the active profile's name
  * beside it; it opens a picker and is disabled while no profile exists. After a successful mapping
  * save, CreateProfileSection offers to create a source profile from that mapping and hands the new

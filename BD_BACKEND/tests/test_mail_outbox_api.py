@@ -1,7 +1,7 @@
 """Tests of GET /outbox and GET /outbox/{id} on a real PostgreSQL (M5-A6).
 
 Needed because the Outbox shows what is queued, why a message waits and what a sent email looked
-like, and must keep a rep to their own campaigns while managers and admins read all (M5-A6
+like, and must keep a rep to their own campaigns while admins read all (M5-A6
 decision 7, Q-ROLES-03). Also covers the filters, paging, the "would be blocked in real mode"
 badge (decision 6, D-081) and the fixed 404 and 409 answers. Users sign in through a real
 session cookie; data is synthetic.
@@ -65,7 +65,7 @@ def test_list_requires_a_session(db_session: Session, app: FastAPI) -> None:
 def test_a_rep_sees_only_own_campaigns_and_others_see_all(
     db_session: Session, app: FastAPI
 ) -> None:
-    """The owner sees their 3 messages, another rep none, a manager and an admin all 6."""
+    """The owner sees their 3 messages, another rep none, an admin all 6."""
     first, _, _ = make_planned_messages(db_session)
     make_planned_messages(db_session)
     mine = _client(db_session, app, _owner(db_session, first)).get("/outbox").json()
@@ -73,7 +73,7 @@ def test_a_rep_sees_only_own_campaigns_and_others_see_all(
     assert {item["campaign_id"] for item in mine["items"]} == {str(first.id)}
     stranger = _client(db_session, app, make_user(db_session)).get("/outbox").json()
     assert stranger["total"] == 0
-    for role in (UserRole.MANAGER, UserRole.ADMIN):
+    for role in (UserRole.ADMIN,):
         viewer = make_user(db_session, role=role)
         assert _client(db_session, app, viewer).get("/outbox").json()["total"] == 6
 
@@ -154,7 +154,7 @@ def test_detail_before_the_send_is_409_and_after_it_shows_the_email(
 def test_detail_of_another_reps_message_is_404_and_unknown_id_too(
     db_session: Session, app: FastAPI
 ) -> None:
-    """Another rep's message looks exactly like an unknown one; a manager can open it."""
+    """Another rep's message looks exactly like an unknown one; an admin can open it."""
     campaign, _, messages = make_planned_messages(db_session)
     deliver_message(db_session, messages[0])
     stranger = _client(db_session, app, make_user(db_session))
@@ -162,8 +162,8 @@ def test_detail_of_another_reps_message_is_404_and_unknown_id_too(
     assert (denied.status_code, denied.json()["code"]) == (404, "message_not_found")
     unknown = stranger.get("/outbox/00000000-0000-0000-0000-000000000000")
     assert unknown.json() == denied.json()
-    manager = _client(db_session, app, make_user(db_session, role=UserRole.MANAGER))
-    assert manager.get(f"/outbox/{messages[0].id}").status_code == 200
+    admin = _client(db_session, app, make_user(db_session, role=UserRole.ADMIN))
+    assert admin.get(f"/outbox/{messages[0].id}").status_code == 200
 
 
 def test_real_mode_badge_follows_the_test_recipient_list(db_session: Session, app: FastAPI) -> None:

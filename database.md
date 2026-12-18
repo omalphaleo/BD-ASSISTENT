@@ -122,7 +122,7 @@ The compliance tables stand apart on purpose: `opt_outs` is matched to people by
 
 ## 1. User
 
-**Model Overview:** A person who can sign in to BD Assistant (a sales rep, a manager or an admin).
+**Model Overview:** A person who can sign in to BD Assistant (a sales rep or an admin).
 
 **File Location:** `BD_BACKEND/app/core/models.py` (class `User`, table `users`; enum `UserRole`).
 
@@ -134,7 +134,7 @@ The compliance tables stand apart on purpose: `opt_outs` is matched to people by
 | `email` | String(320), required | Sign-in email. Always lowercase; unique regardless of case. |
 | `password_hash` | Text, required | Argon2id hash of the password. The plain password is never stored. |
 | `name` | String(255), optional (migration 0040, A7) | The person's display name for the user list and the invite greeting. Empty for seeded and older users; screens then show the email. The create-user API (planned, A7 Step 3) requires it. |
-| `role` | PostgreSQL enum `user_role`, required | One of `rep`, `manager`, `admin`. Controls permissions. |
+| `role` | PostgreSQL enum `user_role`, required | One of `rep` (shown as User in the UI) or `admin`. Controls permissions. The `manager` value was removed by migration 0045 (T-600, 2026-12-18); existing managers became `rep`. |
 | `is_active` | Boolean, required, default `true` | `false` means the user was deactivated and cannot sign in (users who wrote notes are deactivated, not deleted). |
 | `must_change_password` | Boolean, required, default `false` (migration 0039, A7) | `true` while the user holds an admin-issued temporary password. The server then blocks every route except logout, `/auth/me` and change-password (planned, A7 Step 2). Seeded and existing users are `false`. |
 | `temp_password_expires_at` | DateTime (timezone), optional (0039) | When the temporary password stops working (planned: 48 hours after the invite). Only allowed while `must_change_password` is `true` (CHECK `ck_users_temp_expiry_needs_pending_change`); cleared when the user sets their own password. |
@@ -286,7 +286,7 @@ The leads tables are the "unified lead layer": the import module (M2) will write
 | Field Name | Type | Description |
 |---|---|---|
 | `id` | UUID (primary key) | Unique id of the person. |
-| `source_record_id` | String(64), optional | The person's id in the source system (first matching key). Not unique: uncertain matches import as separate records until a manager merges them (D-092). Indexed. |
+| `source_record_id` | String(64), optional | The person's id in the source system (first matching key). Not unique: uncertain matches import as separate records until an admin merges them (D-092). Indexed. |
 | `linkedin_url` | String(512), optional | LinkedIn profile URL (second matching key). Indexed. |
 | `first_name` | String(128), required | First name (mandatory field, D-069). |
 | `last_name` | String(128), optional | Last name. |
@@ -297,7 +297,7 @@ The leads tables are the "unified lead layer": the import module (M2) will write
 | `state` | String(128), optional | State of the person. |
 | `country` | String(128), optional | Country. Indexed together with `state`. |
 | `timezone` | String(64), optional | IANA time zone name (e.g. `America/Chicago`) used for scheduling; the rep's zone is used when empty (D-014, D-078). |
-| `owner_id` | UUID, optional, foreign key to `users.id` (SET NULL) | The rep who owns the lead. Empty means the "Unassigned" pool for a manager to assign (D-075). Indexed. |
+| `owner_id` | UUID, optional, foreign key to `users.id` (SET NULL) | The rep who owns the lead. Empty means the "Unassigned" pool for an admin to assign (D-075). Indexed. |
 | `company_id` | UUID, optional, foreign key to `companies.id` (SET NULL) | The person's company. Indexed. |
 | `source_status` | String(128), optional | Status exactly as imported (free text). |
 | `source_stage` | String(128), optional | Stage exactly as imported (free text). |
@@ -388,7 +388,7 @@ The leads tables are the "unified lead layer": the import module (M2) will write
 
 **File Location:** `BD_BACKEND/app/leads/models.py` (class `QuarantineRecord`, table `quarantine_records`; enum `QuarantineStatus`).
 
-**Purpose:** Rows that fail checks (for example only a personal email, D-072) are not turned into leads; they wait here (D-068, D-107). BD edits the `payload` copy; the untouched original stays in `raw_rows` (D-099). Example: a row with only `dana@gmail.com` gets issues `["personal_email_only"]` and status `open`; a manager releases it, status `released`.
+**Purpose:** Rows that fail checks (for example only a personal email, D-072) are not turned into leads; they wait here (D-068, D-107). BD edits the `payload` copy; the untouched original stays in `raw_rows` (D-099). Example: a row with only `dana@gmail.com` gets issues `["personal_email_only"]` and status `open`; an admin releases it, status `released`.
 
 | Field Name | Type | Description |
 |---|---|---|
@@ -408,7 +408,7 @@ The leads tables are the "unified lead layer": the import module (M2) will write
 
 **File Location:** `BD_BACKEND/app/leads/models.py` (class `DuplicateCandidate`, table `duplicate_candidates`; enum `DuplicateStatus`).
 
-**Purpose:** When matching is uncertain, both records are kept and the pair is flagged for a manager to decide (D-092). The pair is stored once, with `person_a_id` smaller than `person_b_id`, so (A,B) and (B,A) cannot both exist. Example: two "Dana Lee" rows at `acme.com` flagged with reason `name_and_company_domain`.
+**Purpose:** When matching is uncertain, both records are kept and the pair is flagged for an admin to decide (D-092). The pair is stored once, with `person_a_id` smaller than `person_b_id`, so (A,B) and (B,A) cannot both exist. Example: two "Dana Lee" rows at `acme.com` flagged with reason `name_and_company_domain`.
 
 | Field Name | Type | Description |
 |---|---|---|
@@ -417,7 +417,7 @@ The leads tables are the "unified lead layer": the import module (M2) will write
 | `person_b_id` | UUID, required, foreign key to `people.id` (CASCADE) | Second person of the pair. Indexed. |
 | `reason` | String(255), required | Matching rule that raised the pair, e.g. `name_and_company_domain`. |
 | `status` | Text with CHECK (`open`, `merged`, `not_duplicate`), required, default `open` | Review state. Indexed. |
-| `decided_by` | UUID, optional, foreign key to `users.id` (SET NULL) | Manager who decided. |
+| `decided_by` | UUID, optional, foreign key to `users.id` (SET NULL) | Admin who decided. |
 | `decided_at` | DateTime (timezone), optional | When decided. Empty exactly when status is `open` (CHECK). |
 | `created_at` | DateTime (timezone), required | From `TimestampMixin`. |
 | `updated_at` | DateTime (timezone), required | From `TimestampMixin`. |
@@ -703,7 +703,7 @@ Added by migration 0008 (task A5). Tables only: the eligibility service, opt-out
 
 **File Location:** `BD_BACKEND/app/compliance/models.py` (class `OptOut`, table `opt_outs`).
 
-**Purpose:** The only enforced suppression (D-066). It is stored per email address and deliberately has no link to `people`, so it still works after erase-person (D-099) and for addresses that have no lead yet. Removing an opt-out does not delete the row: it sets `removed_at` with a reason (manager/admin only). The same address can then opt out again as a new row, so the history stays. A partial unique index allows only one active row (`removed_at` empty) per address. Example: `dana@acme.com`, source `reply`, reason "Asked to stop in reply".
+**Purpose:** The only enforced suppression (D-066). It is stored per email address and deliberately has no link to `people`, so it still works after erase-person (D-099) and for addresses that have no lead yet. Removing an opt-out does not delete the row: it sets `removed_at` with a reason (admin only). The same address can then opt out again as a new row, so the history stays. A partial unique index allows only one active row (`removed_at` empty) per address. Example: `dana@acme.com`, source `reply`, reason "Asked to stop in reply".
 
 | Field Name | Type | Description |
 |---|---|---|

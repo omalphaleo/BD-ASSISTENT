@@ -232,18 +232,14 @@ def test_stale_versions_are_refused(db_session: Session) -> None:
     assert settings.read_sending_limits(db_session).mailbox_daily_cap == 40
 
 
-@pytest.mark.parametrize("role", [UserRole.REP, UserRole.MANAGER])
+@pytest.mark.parametrize("role", [UserRole.REP])
 def test_only_an_admin_may_read_or_change_limits(db_session: Session, role: UserRole) -> None:
-    """Rep and manager cannot change limits or recipients; only a manager is refused the view.
+    """A rep cannot change limits or recipients.
 
     A rep may read the limits (T-547) but every write stays admin-only.
     """
     user = make_user(db_session, role=role)
-    if role is UserRole.REP:
-        settings.get_limits(db_session, user)  # read-only view is allowed for a rep
-    else:
-        with pytest.raises(PermissionDeniedError):
-            settings.get_limits(db_session, user)
+    settings.get_limits(db_session, user)  # read-only view is allowed for a rep
     with pytest.raises(PermissionDeniedError):
         settings.update_limits(db_session, user, DEFAULT_VALUES, {})
     with pytest.raises(PermissionDeniedError):

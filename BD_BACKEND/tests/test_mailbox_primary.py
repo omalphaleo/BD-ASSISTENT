@@ -133,17 +133,6 @@ def test_a_mailbox_that_is_not_connected_cannot_be_primary(
     assert _primaries(db_session, owner) == []
 
 
-def test_a_manager_is_refused(db_session: Session, api: FastAPI) -> None:
-    """Managers have no mailboxes to connect, so the route is 403 for them."""
-    manager = make_user(db_session, role=UserRole.MANAGER)
-
-    answer = _client(db_session, api, manager).post(
-        f"{BASE}/00000000-0000-0000-0000-000000000001/make-primary"
-    )
-
-    assert answer.status_code == 403
-
-
 def test_disconnecting_the_primary_clears_the_flag(
     db_session: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:

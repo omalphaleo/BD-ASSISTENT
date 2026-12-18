@@ -9,7 +9,7 @@
  * `?error=<reason>`, then cleans the address bar) and asks before a disconnect. The `admin`
  * variant titles the page "Mailboxes", shows the table as the "My Admin Mailbox" section and
  * renders `children` (the approval queue and the master directory) below it. Contains no business
- * rules; a Manager sees a plain "not available" state and no request is sent (M7-D14).
+ * rules; a non-admin user sees the own-mailbox view (M7-D14).
  */
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";

@@ -1,7 +1,7 @@
 """Tests of the new-reply alerts and the notify job (M6-B1, D-095, M6 decisions 3, 4, 6, 7).
 
 Needed because a reply must reach the campaign owner and a different lead owner exactly once,
-never a manager, never for out-of-office, and never with an address or reply text in the title.
+never an admin, never for out-of-office, and never with an address or reply text in the title.
 Real PostgreSQL, synthetic rows built with the factories (the triage that creates them in
 production is M6-A5, not yet built).
 """
@@ -84,14 +84,14 @@ def test_one_person_who_is_both_owners_gets_a_single_alert(db_session: Session) 
     assert notify_new_reply(db_session, inbound.id) == 1
 
 
-def test_a_manager_gets_no_alert(db_session: Session) -> None:
-    """Managers see replies in the overview only: a manager who is neither owner is not alerted."""
-    manager = make_user(db_session, role=UserRole.MANAGER)
+def test_an_admin_gets_no_alert(db_session: Session) -> None:
+    """Admins see replies in the overview only: an admin who is neither owner is not alerted."""
+    admin = make_user(db_session, role=UserRole.ADMIN)
     inbound = _reply(db_session, owner=make_user(db_session))
 
     notify_new_reply(db_session, inbound.id)
 
-    assert manager.id not in {a.user_id for a in _alerts(db_session, inbound)}
+    assert admin.id not in {a.user_id for a in _alerts(db_session, inbound)}
 
 
 def test_a_deactivated_owner_is_skipped_without_a_fallback(db_session: Session) -> None:

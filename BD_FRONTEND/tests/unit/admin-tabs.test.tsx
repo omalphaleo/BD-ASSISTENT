@@ -81,10 +81,9 @@ function renderTabs(role: "rep" | "admin") {
 }
 
 describe("adminTabsFor", () => {
-  it("keeps Users admin only and gives a manager no tab", () => {
+  it("keeps Users admin only", () => {
     expect(adminTabsFor("admin").map((tab) => tab.id)).toEqual(["limits", "mailboxes", "mappings", "users"]);
     expect(adminTabsFor("rep").map((tab) => tab.id)).toEqual(["limits", "mailboxes", "mappings"]);
-    expect(adminTabsFor("manager")).toEqual([]);
   });
 });
 
