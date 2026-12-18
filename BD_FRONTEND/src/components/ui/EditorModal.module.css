@@ -1,0 +1,355 @@
+/* The wide edit modal (T-595): header, three scrolling columns, footer. Sizes are in screen pixels
+   divided by the page zoom, like the other dialogs; vw/vh are not scaled by zoom. */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  background: color-mix(in srgb, #000 45%, transparent);
+}
+
+.modal {
+  display: flex;
+  flex-direction: column;
+  width: min(calc(1150px / var(--app-zoom, 1)), calc(95vw / var(--app-zoom, 1)));
+  max-height: calc(90vh / var(--app-zoom, 1));
+  overflow: hidden;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+}
+
+.modal:focus {
+  outline: none;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.headerTile {
+  display: grid;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  color: var(--accent-primary);
+  background: var(--accent-soft);
+  border-radius: var(--radius-control);
+}
+
+.headerText {
+  flex: 1;
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-section);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.description {
+  margin: 2px 0 0;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.close {
+  width: 2rem;
+  height: 2rem;
+  font-size: var(--text-2xl);
+  line-height: 1;
+  color: var(--text-secondary);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-control);
+}
+
+.close:hover {
+  color: var(--text-primary);
+  background: var(--bg-hover);
+}
+
+.body {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  font-size: var(--text-sm);
+}
+
+.threeColumns {
+  grid-template-columns: 38fr 34fr 28fr;
+}
+
+.twoColumns {
+  grid-template-columns: 52fr 48fr;
+}
+
+/* Each column scrolls on its own; thin dividers sit between them. */
+.pane {
+  min-width: 0;
+  min-height: 0;
+  padding: var(--space-3) var(--space-4);
+  overflow-y: auto;
+}
+
+.previewPane,
+.historyPane {
+  border-left: 1px solid var(--border-subtle);
+  background: color-mix(in srgb, var(--bg-muted) 45%, var(--bg-surface));
+}
+
+.paneTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-base, 1rem);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.paneTitle svg {
+  color: var(--accent-primary);
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.footerStart,
+.footerEnd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.footerEnd {
+  margin-left: auto;
+}
+
+/* Narrow windows: columns stack (form, preview, history) and the whole modal scrolls. */
+@media (max-width: 900px) {
+  .modal {
+    width: 100%;
+    overflow-y: auto;
+  }
+
+  .body {
+    display: block;
+    flex: none;
+  }
+
+  .pane {
+    overflow: visible;
+  }
+
+  .previewPane,
+  .historyPane {
+    border-top: 1px solid var(--border-subtle);
+    border-left: 0;
+  }
+}
+
+/* ---- Slot content shared by both editors ---- */
+
+/* Read-only preview card. */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-sm);
+}
+
+.cardTitle {
+  margin: 0;
+  font-size: var(--text-section);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.cardMeta {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+
+.fieldList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.fieldList dt {
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.fieldList dd {
+  margin: 2px 0 0;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.chipList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.chipItem {
+  padding: 3px 10px;
+  font-size: var(--text-xs);
+  color: var(--accent-primary);
+  background: var(--accent-soft);
+  border-radius: 999px;
+}
+
+/* Version history list. */
+.versionList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.versionCard {
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+}
+
+.versionCardSelected {
+  background: var(--accent-soft);
+  border-color: var(--accent-primary);
+}
+
+.versionRow {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.versionPick {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+
+.radio {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  border: 2px solid var(--border-strong);
+  border-radius: 50%;
+}
+
+.radioOn {
+  border-color: var(--accent-primary);
+  background: radial-gradient(circle, var(--accent-primary) 0 40%, transparent 45%);
+}
+
+.versionName {
+  display: block;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.versionDate,
+.versionNote {
+  display: block;
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+
+.chevron {
+  flex: none;
+  padding: 2px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-control);
+  transition: transform 0.15s;
+}
+
+.chevronOpen {
+  transform: rotate(180deg);
+}
+
+.versionDetails {
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.versionActions {
+  margin-top: var(--space-2);
+}
+
+.infoBox {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: var(--space-3);
+  font-size: var(--text-xs);
+  color: var(--text-primary);
+  background: var(--accent-soft);
+  border-radius: var(--radius-control);
+}
+
+/* Form column. */
+.formStack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.previewHint {
+  margin: 0;
+  color: var(--text-secondary);
+}

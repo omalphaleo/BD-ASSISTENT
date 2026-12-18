@@ -10,10 +10,11 @@
  * here is therefore divided by the zoom (`--vw`, and the min-height calc below).
  */
 .page {
-  --login-navy: #0b1b3f;
-  --login-slate: #3d4a66;
-  --login-blue: #0a4fd6;
-  --login-border: #d5dbe6;
+  /* T-596: the values now live in the global brand tokens (same numbers, fallbacks kept). The shadow and focus values stay literal: the dark theme overrides those tokens and the login is light only. */
+  --login-navy: var(--brand-navy, #0b1b3f);
+  --login-slate: var(--brand-slate, #3d4a66);
+  --login-blue: var(--brand-blue, #0a4fd6);
+  --login-border: var(--brand-border, #d5dbe6);
   --vw: calc(1vw / var(--app-zoom, 1));
   position: relative;
   display: flex;
@@ -23,7 +24,7 @@
   overflow: hidden;
   color-scheme: light;
   color: var(--login-navy);
-  background: linear-gradient(160deg, #f3f7fd 0%, #ffffff 70%);
+  background: var(--page-bg, linear-gradient(160deg, #f3f7fd 0%, #ffffff 70%));
 }
 
 /* ---- background ---- */
@@ -118,6 +119,7 @@
   margin: 31px 0 0;
   font-size: clamp(20px, calc(1.35 * var(--vw)), 29px);
   line-height: 1.5;
+  font-weight: 700;
   color: var(--login-slate);
 }
 .features {
@@ -133,6 +135,7 @@
   align-items: center;
   gap: 23px;
   font-size: 25px;
+  font-weight: 700;
   color: var(--login-navy);
 }
 .featureIcon {
@@ -142,7 +145,7 @@
   width: 62px;
   height: 62px;
   border-radius: 18px;
-  background: #dbe8fb;
+  background: var(--brand-tint, #dbe8fb);
   color: var(--login-blue);
 }
 .plane {
@@ -163,7 +166,7 @@
   padding: 57px 62px 73px;
   background: #ffffff;
   border-top: 4px solid var(--login-blue);
-  border-radius: 26px;
+  border-radius: var(--card-radius, 26px);
   box-shadow: 0 39px 91px rgba(30, 70, 140, 0.16), 0 5px 18px rgba(30, 70, 140, 0.06);
   color: var(--login-navy);
 }
@@ -255,7 +258,7 @@
   margin-top: 36px;
   border: 0;
   border-radius: 16px;
-  background: linear-gradient(90deg, #1f5fe0, #1fa2f0);
+  background: var(--brand-gradient, linear-gradient(90deg, #1f5fe0, #1fa2f0));
   box-shadow: 0 8px 18px rgba(31, 95, 224, 0.32);
   color: #ffffff;
   font: inherit;

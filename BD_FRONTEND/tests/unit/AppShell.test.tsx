@@ -160,8 +160,8 @@ describe("AppShell", () => {
     const { container } = renderShell(REP);
     const handle = screen.getByRole("separator", { name: "Resize sidebar" });
     const frame = container.querySelector(".app-shell") as HTMLElement;
-    expect(handle).toHaveAttribute("aria-valuenow", "162");
-    expect(frame.style.getPropertyValue("--sidebar-width")).toBe("162px");
+    expect(handle).toHaveAttribute("aria-valuenow", "178");
+    expect(frame.style.getPropertyValue("--sidebar-width")).toBe("178px");
 
     handle.focus();
     await userEvent.keyboard("{ArrowRight}");
@@ -175,7 +175,7 @@ describe("AppShell", () => {
     expect(handle).toHaveAttribute("aria-valuenow", String(SIDEBAR_MAX_WIDTH));
 
     await userEvent.dblClick(handle);
-    expect(handle).toHaveAttribute("aria-valuenow", "162");
+    expect(handle).toHaveAttribute("aria-valuenow", "178");
     window.localStorage.clear();
   });
 

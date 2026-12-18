@@ -2349,7 +2349,7 @@ The signature text of a draft is still written by the composer (plain text, stor
 | `BD_BACKEND/app/content/config_api.py` (edited) | New `GET` and `PUT /content/company-profile` (every role reads, admin writes, 409 on a stale version, 422 with a fixed message). | `get_company_profile`, `update_company_profile`, `_company_response`; `_map_errors` also maps the conflict to 409. |
 | `BD_BACKEND/app/content/config_schemas.py` (edited) | Request and response shapes of the company details. | `CompanyProfileUpdate` (six strings plus `version`, extra fields forbidden), `CompanyProfileResponse`. |
 | `BD_BACKEND/app/content/models.py` (edited) | New `ConfigType.COMPANY_PROFILE`. | enum value only. |
-| `BD_BACKEND/migrations/versions/0042_config_type_company_profile.py` (new) | Replaces the CHECK on `config_versions.config_type` so it allows `company_profile` (the column is VARCHAR plus CHECK, not a native enum). Downgrade deletes the company history rows first. | `upgrade`, `downgrade`. |
+| `BD_BACKEND/migrations/versions/0044_config_type_company_profile.py` (new) | Replaces the CHECK on `config_versions.config_type` so it allows `company_profile` (the column is VARCHAR plus CHECK, not a native enum). Downgrade deletes the company history rows first. | `upgrade`, `downgrade`. |
 | `BD_BACKEND/app/content/defaults.py` (edited) | Allowed placeholders gain `{rep_title_line}`, `{company_website}`, `{company_linkedin}`, `{company_location}`, `{company_tagline}` (no logo token). The built-in signature template is now name, title line, `Website:`, `LinkedIn:`, location, quoted tagline. Existing database rows keep their old text until an admin edits them or uses Restore default. New `SIGNATURE_SECTION_NAME`. | `ALLOWED_FIXED_TOKENS`, `_SIGNATURE_CONTENT`, `SIGNATURE_SECTION_NAME`. |
 | `BD_BACKEND/app/ai/contracts.py` (edited) | `RepSignature` gains four optional company fields (default empty). | `RepSignature`. |
 | `BD_BACKEND/app/ai/composer.py` (edited) | Fills the new placeholders; `{rep_title_line}` is built with `signature_title_line`. A line with an empty value is dropped, so an empty tagline leaves no lone quote marks. `fixed_word_count` now counts only the fixed words before the signature, the same way check 2 does. | `_token_values`, `fixed_word_count`. |
@@ -2516,3 +2516,32 @@ T-592 follow-up: `login.module.css` now divides viewport lengths by `--app-zoom`
 
 T-592 follow-up 2: the left block of the login page (`login.module.css`, `LoginShell.tsx`, `LoginIcons.tsx` `BrandMark` default size) is 30% bigger; headline and sub text are `clamp()`ed on the zoom-corrected window width so they never reach the card.
 
+## T-594: Login blue theme app-wide and a 10% bigger sidebar
+
+| File | Purpose | Functions |
+|---|---|---|
+| `BD_FRONTEND/src/app/globals.css` (edited) | Global tokens now use the login palette (text, accent, surfaces, borders, focus ring), new `--accent-gradient` and `--accent-gradient-hover` for `.button` and the current sidebar item, navy gradient `--navbar-bg`; dark theme gets a lighter blue accent; sidebar fonts, padding, brand and toggle ~10% larger, `--sidebar-width` fallback 196px | |
+| `BD_FRONTEND/src/components/ShellFrame.tsx` (edited) | `SIDEBAR_DEFAULT_WIDTH` 162 to 178 | |
+| `BD_FRONTEND/src/components/NavIcons.tsx` (edited) | Sidebar icons 22 to 24px | `NavIcon()` |
+| `BD_FRONTEND/tests/unit/AppShell.test.tsx` (edited) | Default width expectations 178 | |
+
+## T-595: Wide editor modal for the profile and segment editors
+
+| File | Purpose | Functions |
+|---|---|---|
+| `BD_FRONTEND/src/components/ui/EditorModal.tsx` (new) | Shared wide modal in a portal (about 1150px, 95vw max, 90vh max): header with edit icon, title, close X; body with form, "Live preview" and optional "Version history" columns (two columns when `history` is omitted); footer with a left slot and a right slot. Same focus trap, Escape, focus return and `aria-labelledby` as `Dialog`; holds no data | `EditorModal()`, `SaveIcon()`, icon helpers |
+| `BD_FRONTEND/src/components/ui/EditorModal.module.css` (new) | Layout (38/34/28 columns, dividers, per-column scroll, stacked under 900px) and the shared slot styles: preview card, chips, version cards, info box | |
+| `BD_FRONTEND/src/components/content/ProfileEditorModal.tsx` (new) | Profile editor modal: loads versions with the same call as before, newest first, radio cards ("Version N (Current)", date, chevron with the changed fields), selecting one shows its saved texts in the preview (never changes the form); admin "Restore vN" keeps its two-step confirmation. Info box "Click on a version to view its content in the preview." | `ProfileEditorModal()`, `VersionCard()`, `PreviewCard()` |
+| `BD_FRONTEND/src/components/content/ProfileCard.tsx` (edited) | Opens `ProfileEditorModal` instead of `Dialog`; the inline `VersionHistory` moved into the modal's history column; Restore default is the footer's left action; Cancel/Close on the right. Per-field Edit/Save and AI assist unchanged | `ProfileCard()` |
+| `BD_FRONTEND/src/components/content/VersionHistory.tsx` (edited) | `RestoreCell` is now exported for the new history column | `RestoreCell()` |
+| `BD_FRONTEND/src/components/search/SegmentEditorModal.tsx` (new) | Segment rename editor: name box, preview (name, shared/private, saved filter rules as chips), Cancel and "Save name"; no history column because segments have no versions | `SegmentEditorModal()` |
+| `BD_FRONTEND/src/components/search/SegmentPanel.tsx` (edited) | Rename opens `SegmentEditorModal` instead of the inline box | `SegmentRow()` |
+| `BD_FRONTEND/src/app/globals.css` (edited) | Profile form label row may wrap in the narrow column; rounded bordered text boxes | |
+
+## T-596: App-wide theme from the Login page
+
+| File | Purpose | Functions |
+|---|---|---|
+| `BD_FRONTEND/src/app/globals.css` (edited) | New brand tokens (`--brand-*`, `--page-bg`, `--card-radius`, `--card-shadow`, `--focus-glow`, `--focus-ring-strong`); accent, link, focus, input-border tokens now use them; backdrop gets the login blobs and a wave; secondary buttons blue-outlined; inputs rounder with a blue glow; `.card` uses the login radius and shadow | |
+| `BD_FRONTEND/src/components/ui/ui.module.css` (edited) | Shared Button `primary` uses the brand gradient, `secondary` the blue outline; strong focus outline on buttons | |
+| `BD_FRONTEND/src/components/login/login.module.css` (edited) | Reads the brand tokens (same values and fallbacks), so its look is unchanged | |

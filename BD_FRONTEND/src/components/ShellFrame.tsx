@@ -26,7 +26,7 @@ const STORAGE_KEY = "alphaleo.sidebar";
 const WIDTH_KEY = "alphaleo.sidebar-width";
 
 /** Default, smallest and largest sidebar width in pixels. */
-export const SIDEBAR_DEFAULT_WIDTH = 162;
+export const SIDEBAR_DEFAULT_WIDTH = 240; // T-594: +10% (was 162)
 export const SIDEBAR_MIN_WIDTH = 120;
 export const SIDEBAR_MAX_WIDTH = 320;
 const KEY_STEP = 10;

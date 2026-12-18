@@ -36,8 +36,8 @@ from app.mail.connections_api import router as mailbox_connections_router
 from app.mail.draft_preview_api import router as draft_preview_router
 from app.mail.mailbox_approval_api import router as mailbox_approvals_router
 from app.mail.outbox_api import router as outbox_router
-from app.mail.timeline_api import router as campaign_timeline_router
 from app.mail.replies_api import router as replies_router
+from app.mail.timeline_api import router as campaign_timeline_router
 from app.mail.user_invites_api import router as user_invites_router
 from app.notifications.notifications_api import router as notifications_router
 from app.notifications.reply_settings_api import router as reply_settings_router

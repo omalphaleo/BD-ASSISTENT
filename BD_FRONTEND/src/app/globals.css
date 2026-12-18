@@ -5,11 +5,10 @@
  * and shared screen pieces (forms, buttons, tables, badges, tabs, dropzone, responsive campaign
  * review headers).
  *
- * Theming: every colour is a semantic custom property. `:root` holds the shared light palette and
- * `[data-theme="dark"]` the dark one. `data-theme` is set on <html> by the inline script in
- * `app/layout.tsx` before first paint (stored choice, else the OS setting) and changed by
- * `ThemeToggle`. Never write a raw hex colour or a browser-default link colour outside the two
- * palette blocks: use a token, so both themes stay readable (WCAG AA for text).
+ * Theming: every colour is a semantic custom property held in `:root` (one light palette; the
+ * dark theme and its toggle were removed in T-588). Never write a raw hex colour or a
+ * browser-default link colour outside the palette block: use a token, so text stays readable
+ * (WCAG AA).
  * The older names (--bg, --fg, --muted, --border, --accent, --error) stay as aliases because
  * the CSS modules of the search screens still use them.
  *
@@ -36,18 +35,18 @@
   --text-primary: #183153;
   --text-secondary: #4a5b73;
   --text-disabled: #6b6b6b;
-  --text-link: #005f66;
+  --text-link: #0f234b;
 
   /* Lines */
   --border-subtle: #d9e3ef;
   --border-strong: #c7d5e3;
 
-  /* Accent: primary #007A82 (white text 5.1:1, 4.8:1 as text on the page background) */
-  --accent-primary: #007a82;
-  --accent-hover: #00656b;
+  /* Accent (T-587): the logo navy #0F234B (white text about 15:1, as text on the page about 14:1) */
+  --accent-primary: #0f234b;
+  --accent-hover: #18346b;
   --accent-fg: #ffffff;
-  --accent-soft: #e3f2f3;
-  --focus-ring: #007a82; /* 4.8:1 on the page, so above the 3:1 focus minimum */
+  --accent-soft: #e0ecff;
+  --focus-ring: #0f234b; /* navy: above 3:1 on the page */
 
   /* Navbar stays navy in either theme, as in the shared page design. */
   --navbar-bg: #142b45;
@@ -182,72 +181,6 @@
   --login-shadow: rgba(0, 0, 0, 0.12);
 }
 
-[data-theme="dark"] {
-  color-scheme: dark;
-
-  --bg-primary: #0e1014;
-  --bg-surface: #161a20;
-  --bg-elevated: #1d222a;
-  --bg-muted: #232831;
-  --bg-hover: #1f242d;
-
-  --text-primary: #e8eaee;
-  --text-secondary: #a9b0bc;
-  --text-disabled: #9097a3;
-  --text-link: #7fdde3;
-
-  --border-subtle: #2b303a;
-  --border-strong: #404755;
-
-  /* Primary in dark: a lighter teal of the same hue so text (9:1) and focus rings (10:1) stay readable */
-  --accent-primary: #35c0c8;
-  --accent-hover: #6fd8de;
-  --accent-fg: #04181a;
-  --accent-soft: #12363a;
-  --focus-ring: #4fd0d7;
-
-  --neutral: #b6bdc9;
-  --neutral-soft: #262b34;
-  --neutral-border: #7c8ba1;
-  --info: #8fb8ff;
-  --info-soft: #14233d;
-  --info-border: #4f7fc4;
-  --ok: #5fd39a;
-  --ok-soft: #14301f;
-  --ok-border: #3b9a6c;
-  --warn: #ffb74d;
-  --warn-soft: #382a10;
-  --warn-border: #b97d1c;
-  --danger: #ff8f85;
-  --danger-hover: #ffb0a8;
-  --danger-soft: #3a1c1a;
-  --danger-border: #c8534a;
-  --warn-btn-bg: #ffb74d;
-  --warn-btn-hover: #ffc978;
-  --warn-btn-fg: #1f1300;
-  --danger-fg: #1a0605; /* dark text on the light danger red (8.9:1) */
-
-  --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.45);
-
-  /* Keep form controls and cards legible in dark mode. */
-  --bg-selected: color-mix(in srgb, var(--accent-primary) 7%, var(--bg-surface));
-  --input-bg: var(--bg-surface);
-  --input-border: #7c8ba1; /* 5.0:1 on the surface, 4.6:1 on the elevated surface */
-  --input-focus-bg: var(--bg-elevated);
-  --card-border: var(--border-subtle);
-  --card-border-width: 2px;
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.6);
-  --heading-bg: #2b5183; /* lighter navy so the band stands out from the near-black page */
-
-  --login-bg-from: #0d1b45;
-  --login-bg-to: #05081a;
-  --login-dot: rgba(122, 162, 255, 0.18);
-  --login-glow-a: rgba(122, 162, 255, 0.22);
-  --login-glow-b: rgba(99, 91, 255, 0.2);
-  --login-card-border: var(--border-subtle);
-  --login-shadow: rgba(0, 0, 0, 0.6);
-}
 
 * {
   box-sizing: border-box;
@@ -482,11 +415,6 @@ select,
   text-overflow: ellipsis;
 }
 
-[data-theme="dark"] select,
-[data-theme="dark"] .field select {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23a3a9b4' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
-}
-
 textarea {
   min-height: var(--field-textarea-height);
 }
@@ -562,18 +490,6 @@ input[type="checkbox"]:indeterminate {
 
 input[type="radio"]:checked {
   background-image: radial-gradient(circle, #ffffff 0 32%, transparent 36%);
-}
-
-[data-theme="dark"] input[type="checkbox"]:checked {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%230b1020' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-6.5'/%3E%3C/svg%3E");
-}
-
-[data-theme="dark"] input[type="checkbox"]:indeterminate {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%230b1020' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M4 8h8'/%3E%3C/svg%3E");
-}
-
-[data-theme="dark"] input[type="radio"]:checked {
-  background-image: radial-gradient(circle, #0b1020 0 32%, transparent 36%);
 }
 
 input[type="checkbox"]:focus-visible,
@@ -2401,6 +2317,29 @@ form.profile-dialog-form .editable-field-title {
 
 form.profile-dialog-form .history-toggle {
   margin: 12px 0 0;
+}
+
+/* T-595: the form now lives in the narrow left column of the editor modal, so the label row may
+   wrap (label and AI assist, then Edit and Save) and the boxes are rounded and bordered. */
+form.profile-dialog-form .editable-field-head,
+form.profile-dialog-form .editable-field-title {
+  flex-wrap: wrap;
+  row-gap: 4px;
+  white-space: normal;
+}
+
+form.profile-dialog-form .editable-field-title label {
+  font-weight: 700;
+}
+
+form.profile-dialog-form textarea {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+}
+
+form.profile-dialog-form .editable-field textarea[readonly] {
+  background: var(--bg-muted);
 }
 
 .settings-form .card-footer {
@@ -4731,16 +4670,6 @@ form.profile-dialog-form .history-toggle {
 
 .field-error-callout-text {
   flex: 1 1 14rem;
-}
-
-[data-theme="dark"] .field-error-callout {
-  color: #fecaca;
-  background: #3a1c1a;
-  border-color: #7f1d1d;
-}
-
-[data-theme="dark"] .campaign-submit-hint {
-  color: #fbbf24;
 }
 
 /* The "N leads selected" text and the "Use a saved segment instead" button get air between them. */

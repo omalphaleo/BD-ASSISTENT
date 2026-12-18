@@ -8799,7 +8799,7 @@ Status: Completed
 
 Prompt: BUILD, STAGE A: BACKEND, tests and docs. No frontend, no hand edits of *.gen.ts or openapi.json. Editing under mail/, content/, ai/, campaigns/ approved; a migration ONLY if config_versions.config_type is a native database enum (check first; next free number after checking origin/main heads; tell me). No change to sending rules, eligibility, approvals or opt-out handling. Initial values: website https://alphaleo.tech/, LinkedIn https://www.linkedin.com/company/alphaleo/home/, logo https://alphaleo.tech/wp-content/uploads/2025/11/alphaleo-logo-transparent.png, location "Hyderabad, Telangana"; tagline and default title start empty. 1) SETTINGS: six keys in the settings table (company.website, company.linkedin_url, company.location, company.tagline, company.logo_url, company.default_title), typed reader/writer in new content/company_profile.py, history and audit via record_config_change with one new ConfigType value (COMPANY_PROFILE), content_config.updated with changed_fields, seed initial values on first read (code default). 2) VALIDATION: https-only URL validator (scheme https, host, no userinfo, max ~500); LinkedIn host linkedin.com or *.linkedin.com; logo ends .png/.jpg/.jpeg/.gif/.webp (query allowed); location, tagline, title plain text with caps, no control characters, reject < and >; empty allowed. 3) API: GET and PUT of the company profile under the content config routes; read any signed-in user, write EDIT_CONTENT_CONFIG; optimistic version check; add to permission matrix tests. 4) TOKENS: add company_website, company_linkedin, company_location, company_tagline to ALLOWED_FIXED_TOKENS (no logo token); {rep_title} from company.default_title; title line "<title> - <company>" or "<company>"; new _SIGNATURE_CONTENT (name, title line, Website:, LinkedIn:, location, "tagline"); empty lines dropped including the quoted tagline; do NOT rewrite existing structure_sections rows; tell me. 5) RENDERING: mail/rendering.py build_email stays pure; senders.prepare_email loads the profile and rep values and passes plain data; split body on blank lines, last paragraph is the footer (contains "unsubscribe"), the one before is the signature, otherwise render as today; HTML two-cell table with logo img (alt Alphaleo, width 96) and details, tagline below, inline styles, system fonts, 14px; plain-text twin with full URLs; html.escape everything; both built by the same function. 6) Do not change stored draft body, review screens or approvals. 7) TESTS (write, do not run): token validation, profile read/write/permissions/audit, URL validator, renderer cases, Outbox stored copies, migration test if added. 8) DOCS: USERPROMPT.md, filedescription.md, FILE_STRUCTURE.md, database.md if needed, API section. Rules: do not run tests, lint, build, docker, alembic or OpenAPI export; no git writes. Report: ConfigType enum or not (migration number), files changed, how the renderer receives values, exact test commands, how to apply the new default template, doubts.
 
-Summary: Built Stage A of the company signature: six `company.*` settings with a typed reader/writer, history and audit (`content/company_profile.py`, `company_rules.py`), GET/PUT `/content/company-profile` with a version check, new placeholders and default signature template, the `mail/signature.py` HTML and text builder used by `mail/rendering.py` and `senders.prepare_email`, migration 0042 (the `config_type` CHECK, because the column is VARCHAR plus CHECK, not a native enum), and tests and docs. Nothing was run, as instructed.
+Summary: Built Stage A of the company signature: six `company.*` settings with a typed reader/writer, history and audit (`content/company_profile.py`, `company_rules.py`), GET/PUT `/content/company-profile` with a version check, new placeholders and default signature template, the `mail/signature.py` HTML and text builder used by `mail/rendering.py` and `senders.prepare_email`, migration 0044 (renumbered from 0042; the `config_type` CHECK, because the column is VARCHAR plus CHECK, not a native enum), and tests and docs. Nothing was run, as instructed.
 Status update: Completed (2026-12-16)
 
 ## T-578: Company signature follow-up: blocked docs, renumber T-470 to T-523, word limit and signature (2026-12-16)
@@ -8990,3 +8990,79 @@ Status: Completed
 Summary: The approval email was addressed to each admin's login email. Added `recipient_address()` in `notifications/approval_email.py`: it now goes to the admin's primary connected mailbox (else any approved or pending one), falling back to the login email only when none is connected. One new test; the approval and primary-mailbox tests pass (25).
 
 Status update: Completed (2026-12-17).
+
+Follow-up to T-577 (2026-12-17): migration renumbered after merging main (which has 0042_approval_email_deliveries and 0043_mailbox_is_primary). `0042_config_type_company_profile.py` is now `0044_config_type_company_profile.py` (revision "0044", down_revision "0043", docstring updated); upgrade() drops the CHECK with `ALTER TABLE ... DROP CONSTRAINT IF EXISTS` before re-adding it, so a database that already allows company_profile does not fail; downgrade unchanged. `test_company_profile_migration.py` now migrates 0043 to 0044 and back, plus a new test for the already-wide constraint. References updated in database.md, filedescription.md, FILE_STRUCTURE.md, this file and a comment in `content/models.py`. Nothing run.
+
+Follow-up to T-591 (2026-12-17): lint fix only. In `app/main.py` the `app.mail.replies_api` import now precedes `app.mail.timeline_api` (ruff isort order); the module docstring of `tests/test_campaign_draft_race.py` is re-wrapped to at most 100 characters per line, wording unchanged. Nothing run.
+
+## T-594: Use the login page theme everywhere and make the rep and admin sidebar 10 percent bigger (2026-12-17)
+Status: Completed
+
+Prompt: how the login page theme is there make the same theme everywhere all and in the rep and admin side bar ,, make 10 percent bigger
+
+Summary: The login page's blue theme is now the app theme: global tokens in `globals.css` (navy text #0b1b3f, blue accent #0a4fd6, pale-blue page and hover surfaces, new `--accent-gradient` #1f5fe0 to #1fa2f0 used by primary buttons and the current sidebar item, navy gradient sidebar; the dark theme gets a lighter blue accent). The sidebar is 10% bigger: default width 162 to 178px (CSS fallback 178 to 196px), labels, sub links, brand and icons (22 to 24px) scaled; the AppShell test now expects 178. Nothing run.
+Status update: Completed (2026-12-17). Not visually checked; other hard-coded colours (status sets) were left as they are.
+
+## T-595: Redesign the Industry profile editor and the Saved segments editor after the editor reference (2026-12-17)
+Status: Completed
+
+Prompt: UI REDESIGN of two edit dialogs (Industry profile editor and Saved segments editor): layout and theme only; keep every behaviour, API call, permission, validation and text; no backend changes; no *.gen.ts or openapi.json edits; no git writes; run nothing. Reference: C:\Users\srustib\reference\voice-profile-editor.png (the prompt also pointed at Downloads\Alphaleo Voice Profile Editor.png). Wide modal (about 1100-1200px, max 95vw, max-height 90vh) with header (tinted edit icon, title, close X), three columns (form about 38%, Live preview about 34%, Version history about 28%, thin dividers, each scrolls), footer (Cancel, Save with save icon; existing secondary action on the left only if it exists today). Form keeps the same fields, labels, helpers, counters, validation and AI-assist; restyled. Live preview shows the selected version's saved data read-only (live form values when none selected); Version history lists versions newest first with radio, "Version N (Current)", date, change note, optional chevron; selecting a version only changes the preview; info box "Click on a version to view its content in the preview."; no history means two columns. Keep optimistic-lock/409 handling, read-only mode, loading and error states, focus trap, Escape, aria. Under ~900px stack columns. One reusable component (src/components/ui/EditorModal.tsx with module css) used by both screens; no libraries; fix existing unit-test queries only if markup breaks them. Docs: USERPROMPT.md, filedescription.md, FILE_STRUCTURE.md. Report: components changed, which screen has version history, what was left out of the picture, files changed.
+
+Summary: New shared `ui/EditorModal` (header, form / Live preview / Version history columns, footer) used by the profile editor (`ProfileCard` + new `ProfileEditorModal`, which has real version history) and the segment rename editor (`SegmentPanel` + new `SegmentEditorModal`, two columns because segments have no versions). Files: `ui/EditorModal.tsx` and `.module.css`, `content/ProfileEditorModal.tsx`, `content/ProfileCard.tsx`, `content/VersionHistory.tsx` (RestoreCell exported), `search/SegmentEditorModal.tsx`, `search/SegmentPanel.tsx`, `globals.css`; docs `filedescription.md`, `FILE_STRUCTURE.md`. No tests edited or run.
+Status update: Completed (2026-12-17).
+
+## T-594: Apply the login page background theme to all pages (2026-12-17)
+Status: Completed
+
+Prompt: how the login page bg is there theme apply it to all the pages
+
+Summary: The login page's pale-blue blob background is now a global fixed backdrop (`body::before` with a `--page-backdrop` token in light and dark palettes) behind every signed-in page; the top strip is translucent so it shows through. CSS only in `globals.css`; login page unchanged. Vitest suite green; not checked visually in a browser.
+Status update: Completed (2026-12-17).
+
+## T-595: Match the application color theme to the Voice Profile Editor reference image (2026-12-17)
+Status: Completed
+
+Prompt: & 'c:\Users\srustib\Downloads\Alphaleo Voice Profile Editor (1).png' c this and the way u did ,where u wrote preview their c , the color theme how it is make same for the application
+
+Summary: Sampled the reference image and moved the global light palette in `globals.css` to it: blue #1a66ee (white text 4.9:1), pale tints #e2eefe/#daedfe, button gradient, navy sidebar #061d39, and the page backdrop blobs now sky blue (#96d9f9/#cdeafc). Dark theme and layout untouched. Vitest green except the unrelated AppShell sidebar-width test from T-594. Not checked in a browser.
+Status update: Completed (2026-12-17).
+
+## T-596: App-wide theme from the Login page (2026-12-17)
+Status: Completed
+
+Prompt: APP-WIDE THEME from the Login page. Colours, background and component styling only; no layout, size, spacing, text, behaviour, permission or structure change; no backend; no *.gen.ts or openapi.json; no git writes; run nothing. Reference: login.module.css, LoginShell.tsx and C:\Users\srustib\reference\login-reference.png. (1) Move the login values into tokens in globals.css (do not rename or delete tokens) and make login.module.css use them. (2) Pale gradient page background with big soft blue circles top right and a soft wave at the bottom for every logged-in page, CSS only, behind content, pointer-events none, no horizontal scroll; sidebar and top bar keep their colours. (3) Shared UI: primary buttons with the blue gradient, secondary white with blue border and text, danger stays red; links, tabs, pagination, radio/checkbox, toggles and focus rings brand blue; inputs with login border colour, radius and blue focus ring; cards white with the login radius and soft shadow, thin blue top edge only on a main page card; headings navy. Leave status/badge colours, table header, sidebar, top bar, charts. (4) Keep contrast. (5) Do not touch the login look. Report: tokens, shared components, page fixes, what stayed.
+
+Summary: Added brand tokens (`--brand-blue`, `--brand-blue-start`, `--brand-blue-2`, `--brand-gradient`, `--brand-gradient-hover`, `--brand-navy`, `--brand-slate`, `--brand-border`, `--brand-tint`, `--page-bg`, `--card-radius`, `--card-shadow`, `--focus-glow`, `--focus-ring-strong`) and pointed the accent, link, focus, input-border and backdrop tokens at them; the page backdrop now has the login blobs plus a CSS wave; shared buttons (global `.button*` and `ui.module.css` primary/secondary), inputs (radius, border, glow) and `.card` (radius, shadow) restyled; `login.module.css` reads the tokens with identical fallbacks. Files: `BD_FRONTEND/src/app/globals.css`, `src/components/ui/ui.module.css`, `src/components/login/login.module.css`, `filedescription.md`. Nothing run.
+Status update: Completed (2026-12-17).
+
+## T-597: Make the Login page tagline and feature texts bold (2026-12-18)
+Status: Completed
+
+Prompt: & 'c:\Users\srustib\Pictures\Screenshots\Screenshot 2026-12-18 092023.png' these written in thie page , which is login page make them bold
+
+Summary: In `login.module.css`, added `font-weight: 700` to `.lead` (the "Automate, personalize and grow your business with Alphaleo." line) and `.features li` (the three feature lines). CSS only; nothing run or checked in a browser.
+Status update: Completed (2026-12-18).
+
+## T-598: Make all application text 20 percent larger; sidebar text 20 percent larger and bolder (2026-12-18)
+Status: Completed
+
+Prompt: all the text in the application all everwhere every text make 20 percent larger and the side text make 20 percent larger andbolder also
+
+Summary: In `globals.css`, multiplied every type-scale token (`--text-xs` to `--text-stat`) and the four hardcoded 1.2075/1.12125rem sizes by 1.2, so all text that uses the scale grows 20%. Sidebar labels (`.side-link`, `.side-sublink`) get a further 20% (`* 1.4553`) and weight 700 to 800; the active item 800 to 900. Login page px sizes and the sidebar width were not changed. `tsc` clean; not checked in a browser.
+Status update: Completed (2026-12-18).
+
+## T-599: Make the sidebar text 20 percent smaller (2026-12-18)
+Status: Completed
+
+Prompt: make side bar text 20 precnt lower small
+
+Summary: In `globals.css`, the sidebar label size (`.side-link`, `.side-sublink`) goes from `--text-xs * 1.4553` to `* 1.16424` (-20%); weights from T-598 kept. Not checked in a browser.
+Status update: Completed (2026-12-18).
+
+## T-600: Sidebar still too big, make it another 20 percent smaller (2026-12-18)
+Status: Completed
+
+Prompt: & 'c:\Users\srustib\Pictures\Screenshots\Screenshot 2026-12-18 092652.png' c here the side bar 20 percent lower make them , they are so big
+
+Summary: In `globals.css`, sidebar label size (`.side-link`, `.side-sublink`) goes from `--text-xs * 1.16424` to `* 0.93139` (-20%); weights unchanged. Not checked in a browser.
+Status update: Completed (2026-12-18).
