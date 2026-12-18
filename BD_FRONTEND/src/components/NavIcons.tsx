@@ -20,13 +20,32 @@ const STROKE = {
 } as const;
 
 const DRAWINGS: Readonly<Record<string, ReactNode>> = {
-  // Dashboard: four tiles.
+  // Dashboard: house outline (T-583, matches the reference sidebar).
   "/dashboard": (
     <>
-      <rect x="4" y="4" width="7" height="7" rx="1.5" />
-      <rect x="13" y="4" width="7" height="7" rx="1.5" />
-      <rect x="4" y="13" width="7" height="7" rx="1.5" />
-      <rect x="13" y="13" width="7" height="7" rx="1.5" />
+      <path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19v-8.5Z" />
+      <path d="M9.5 20.5v-6h5v6" />
+    </>
+  ),
+  // Import: arrow down into a tray.
+  "/leads/import": (
+    <>
+      <path d="M12 4v10M8 10.5l4 4 4-4" />
+      <path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15" />
+    </>
+  ),
+  // Opt-outs: circle with a slash.
+  "/opt-outs": (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="m6 6 12 12" />
+    </>
+  ),
+  // Replies: reply arrow.
+  "/replies": (
+    <>
+      <path d="M9.5 7 4 12l5.5 5" />
+      <path d="M4 12h9a7 7 0 0 1 7 7" />
     </>
   ),
   // Leads: two people.
@@ -38,33 +57,30 @@ const DRAWINGS: Readonly<Record<string, ReactNode>> = {
       <path d="M16.5 14.2c2.4 0 4 1.6 4 4.3" />
     </>
   ),
-  // Campaigns: paper plane.
+  // Campaigns: megaphone.
   "/campaigns": (
     <>
-      <path d="M21 4 10 14" />
-      <path d="M21 4l-6.5 16-4.5-6-6-4.5L21 4Z" />
+      <path d="M4 10v4h3l8 4.5v-13L7 10H4Z" />
+      <path d="M7 14l1.2 5h2.3l-1-4.5" />
+      <path d="M18.5 9.5a3.5 3.5 0 0 1 0 5" />
     </>
   ),
-  // Review: check in a box.
+  // Review: star.
   "/review": (
-    <>
-      <rect x="4" y="4" width="16" height="16" rx="2.5" />
-      <path d="m8.5 12.3 2.4 2.4 4.6-5" />
-    </>
+    <path d="m12 3.8 2.5 5.1 5.6.8-4.05 3.95.95 5.6L12 16.6l-5 2.65.95-5.6L3.9 9.7l5.6-.8L12 3.8Z" />
   ),
-  // Outbox: tray with an arrow.
+  // Outbox: envelope.
   "/outbox": (
     <>
-      <path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" />
-      <path d="M4 14h4.5l1 2h5l1-2H20" />
-      <path d="M12 4v7M9 7l3-3 3 3" />
+      <rect x="3.5" y="5.5" width="17" height="13" rx="2" />
+      <path d="m4 7 8 6 8-6" />
     </>
   ),
-  // Knowledge base: open book.
+  // Knowledge base: book standing on a shelf line.
   "/content/knowledge": (
     <>
-      <path d="M12 6.5C10.5 5.3 8.3 5 4 5v13c4.3 0 6.5.3 8 1.5 1.5-1.2 3.7-1.5 8-1.5V5c-4.3 0-6.5.3-8 1.5Z" />
-      <path d="M12 6.5v13" />
+      <path d="M6.5 3.5h11a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1h-11a2 2 0 0 1-2-2V5.5a2 2 0 0 1 2-2Z" />
+      <path d="M4.5 17.5a2 2 0 0 1 2-2h12" />
     </>
   ),
   // Settings: sliders.
@@ -87,9 +103,10 @@ const DRAWINGS: Readonly<Record<string, ReactNode>> = {
     </>
   ),
   [ADMIN_MENU_ICON_KEY]: (
+    // Gear (T-583): a toothed ring around a small circle.
     <>
-      <circle cx="12" cy="12" r="3" />
-      <path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4 18 18M18 6l-1.6 1.6M7.6 16.4 6 18" />
+      <circle cx="12" cy="12" r="2.8" />
+      <path d="M10.4 3.8h3.2l.5 2.1 1.6.9 2.1-.6 1.6 2.8-1.5 1.6v1.8l1.5 1.6-1.6 2.8-2.1-.6-1.6.9-.5 2.1h-3.2l-.5-2.1-1.6-.9-2.1.6-1.6-2.8 1.5-1.6v-1.8L4.6 9l1.6-2.8 2.1.6 1.6-.9.5-2.1Z" />
     </>
   ),
 };

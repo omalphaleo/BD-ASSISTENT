@@ -328,9 +328,7 @@ def _keep(summary: Mapping[str, object] | None, keys: tuple[str, ...]) -> dict[s
     return {key: data[key] for key in keys if key in data}
 
 
-def audit_events(
-    db: Session, campaign: Campaign, group: TimelineGroup, limit: int
-) -> list[Event]:
+def audit_events(db: Session, campaign: Campaign, group: TimelineGroup, limit: int) -> list[Event]:
     """The newest `limit` recorded events of the tab, with the actor's name."""
     rows = db.execute(
         select(AuditLog, User.name, User.email)
@@ -405,17 +403,17 @@ def message_count(db: Session, campaign: Campaign, group: TimelineGroup) -> int:
     queued = db.scalar(select(func.count()).select_from(OutreachMessage).where(base)) or 0
     sent = (
         db.scalar(
-            select(func.count()).select_from(OutreachMessage).where(
-                base, OutreachMessage.sent_at.is_not(None)
-            )
+            select(func.count())
+            .select_from(OutreachMessage)
+            .where(base, OutreachMessage.sent_at.is_not(None))
         )
         or 0
     )
     failed = (
         db.scalar(
-            select(func.count()).select_from(OutreachMessage).where(
-                base, OutreachMessage.status == OutreachMessageStatus.FAILED
-            )
+            select(func.count())
+            .select_from(OutreachMessage)
+            .where(base, OutreachMessage.status == OutreachMessageStatus.FAILED)
         )
         or 0
     )
@@ -554,9 +552,7 @@ def reply_count(db: Session, campaign: Campaign, group: TimelineGroup) -> int:
     return (replies or 0) + (bounces or 0)
 
 
-def reply_events(
-    db: Session, campaign: Campaign, group: TimelineGroup, limit: int
-) -> list[Event]:
+def reply_events(db: Session, campaign: Campaign, group: TimelineGroup, limit: int) -> list[Event]:
     """The newest `limit` reply, unsubscribe and bounce events."""
     if group not in (TimelineGroup.ALL, TimelineGroup.REPLIES):
         return []
@@ -612,9 +608,7 @@ def backfill_events(db: Session, campaign: Campaign, group: TimelineGroup) -> li
     """
     recorded = set(
         db.scalars(
-            select(AuditLog.action)
-            .where(_audit_filter(campaign.id, TimelineGroup.ALL))
-            .distinct()
+            select(AuditLog.action).where(_audit_filter(campaign.id, TimelineGroup.ALL)).distinct()
         )
     )
 

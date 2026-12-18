@@ -26,7 +26,7 @@ const STORAGE_KEY = "alphaleo.sidebar";
 const WIDTH_KEY = "alphaleo.sidebar-width";
 
 /** Default, smallest and largest sidebar width in pixels. */
-export const SIDEBAR_DEFAULT_WIDTH = 240; // T-594: +10% (was 162)
+export const SIDEBAR_DEFAULT_WIDTH = 240;
 export const SIDEBAR_MIN_WIDTH = 120;
 export const SIDEBAR_MAX_WIDTH = 320;
 const KEY_STEP = 10;
@@ -116,6 +116,30 @@ export function SidebarToggle() {
         <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
         <path d="M9.5 4.5v15" />
       </svg>
+    </button>
+  );
+}
+
+/**
+ * The bare company mark at the top of the half-width sidebar rail, rendered only while the sidebar
+ * is minimised (T-593, was a top-bar button in T-592). Clicking it opens the full sidebar again.
+ * The lion-only image is `public/brand/alphaleo-mark.png`; CSS shows it on wide screens only
+ * (narrow screens use the drawer) and draws no box around it.
+ */
+export function SidebarLogoButton() {
+  const { open, toggle } = useContext(SidebarContext);
+  if (open) return null;
+  return (
+    <button
+      type="button"
+      className="sidebar-logo-button"
+      aria-label="Open sidebar menu"
+      title="Open sidebar"
+      aria-controls="app-sidebar"
+      onClick={toggle}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element -- fixed local logo, no optimisation needed */}
+      <img src="/brand/alphaleo-mark.png" alt="" />
     </button>
   );
 }

@@ -104,7 +104,8 @@ function SideGroup({ label, href, iconKey, items, activePath }: GroupProps) {
                 className="side-sublink"
                 aria-current={item.path === activePath ? "page" : undefined}
               >
-                {item.label}
+                <NavIcon iconKey={item.path} />
+                <span className="side-label">{item.label}</span>
               </Link>
             </li>
           ))}
