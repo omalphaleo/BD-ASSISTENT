@@ -7,7 +7,9 @@
  * per-field AI assist, edit and save, restore default, history) without nine copies of the form.
  * The calls are passed in, so the same card serves size and industry profiles. The server enforces
  * who may save or restore, and a refusal appears as a message. T-234: the row stays compact and its
- * form opens in the shared Dialog instead of expanding below the row.
+ * form opens in the shared Dialog instead of expanding below the row. T-595: the dialog is now the
+ * three-column EditorModal (form, live preview, version history) via ProfileEditorModal; the
+ * history moved from the form into its right column with the same restore call.
  */
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
@@ -15,8 +17,7 @@ import EditableField from "@/components/content/EditableField";
 import FieldAiAssist from "@/components/content/FieldAiAssist";
 import Notice, { type NoticeMessage } from "@/components/content/Notice";
 import RestoreDefaultButton from "@/components/content/RestoreDefaultButton";
-import VersionHistory from "@/components/content/VersionHistory";
-import Dialog from "@/components/ui/Dialog";
+import ProfileEditorModal from "@/components/content/ProfileEditorModal";
 import type { ConfigVersionListResponse, ProfileGuidanceUpdate } from "@/lib/content/api";
 import { changedFields, PROFILE_FIELDS } from "@/lib/content/config";
 import { describeContentFailure } from "@/lib/content/messages";
@@ -210,29 +211,16 @@ export default function ProfileCard<P extends ProfileTexts & { name: string }>({
         ))}
       </div>
       <Notice message={notice} />
-      <VersionHistory
-        load={calls.versions}
-        refreshKey={String(historyKey)}
-        inline
-        flyout
-        busy={busy}
-        onRestore={(versionNumber) =>
-          void run(calls.restoreVersion(versionNumber), `${profile.name} restored to v${versionNumber}.`)
-        }
-      />
     </form>
   ) : (
-    <>
-      <dl className="read-only">
-        {PROFILE_FIELDS.map((field) => (
-          <div key={field.name}>
-            <dt>{field.label}</dt>
-            <dd>{saved[field.name] || <span className="empty-value">Not set</span>}</dd>
-          </div>
-        ))}
-      </dl>
-      <VersionHistory load={calls.versions} refreshKey={String(historyKey)} inline flyout />
-    </>
+    <dl className="read-only">
+      {PROFILE_FIELDS.map((field) => (
+        <div key={field.name}>
+          <dt>{field.label}</dt>
+          <dd>{saved[field.name] || <span className="empty-value">Not set</span>}</dd>
+        </div>
+      ))}
+    </dl>
   );
 
   return (
@@ -253,35 +241,39 @@ export default function ProfileCard<P extends ProfileTexts & { name: string }>({
         </button>
       </h3>
       {open && (
-        <Dialog
-          title={profile.name}
-          description={groupName}
-          size="wide"
-          closeLabel="Close"
+        <ProfileEditorModal
+          profileName={profile.name}
+          groupName={groupName}
+          draft={draft}
+          isAdmin={isAdmin}
+          busy={busy}
+          form={form}
+          loadVersions={calls.versions}
+          historyKey={historyKey}
+          onRestore={
+            isAdmin
+              ? (versionNumber) =>
+                  void run(calls.restoreVersion(versionNumber), `${profile.name} restored to v${versionNumber}.`)
+              : undefined
+          }
           // Unsaved edits must not be lost to a stray click outside; Escape, X and Cancel discard them.
           dismissOnBackdrop={Object.keys(changes).length === 0}
           onClose={cancel}
-          footer={
+          footerStart={
             isAdmin ? (
-              <>
-                <RestoreDefaultButton
-                  label={`Restore default for ${profile.name}`}
-                  busy={busy}
-                  onConfirm={() => void run(calls.restore(), `${profile.name} restored to the default.`)}
-                />
-                <button className="button button-secondary" type="button" onClick={cancel}>
-                  Cancel
-                </button>
-              </>
-            ) : (
-              <button className="button button-secondary" type="button" onClick={cancel}>
-                Close
-              </button>
-            )
+              <RestoreDefaultButton
+                label={`Restore default for ${profile.name}`}
+                busy={busy}
+                onConfirm={() => void run(calls.restore(), `${profile.name} restored to the default.`)}
+              />
+            ) : undefined
           }
-        >
-          {form}
-        </Dialog>
+          footerEnd={
+            <button className="button button-secondary" type="button" onClick={cancel}>
+              {isAdmin ? "Cancel" : "Close"}
+            </button>
+          }
+        />
       )}
     </article>
   );

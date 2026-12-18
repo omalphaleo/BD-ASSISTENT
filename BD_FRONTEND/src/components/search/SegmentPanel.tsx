@@ -10,9 +10,11 @@
  * whose saved filters are no longer supported is listed with Apply switched off. Names are shown
  * as plain text and never as HTML. The "Your segments" list is folded by default (T-194): its
  * heading is a button with a chevron and the number of segments, and a click shows or hides them.
+ * T-595: Rename opens the shared wide editor modal (SegmentEditorModal) instead of an inline box.
  */
 import { useState } from "react";
 
+import SegmentEditorModal from "@/components/search/SegmentEditorModal";
 import styles from "@/components/search/search.module.css";
 import Button from "@/components/ui/Button";
 import FilterSection from "@/components/ui/FilterSection";
@@ -56,40 +58,25 @@ function SegmentRow({
 
   return (
     <li className={styles.segmentCard}>
-      {renaming ? (
-        <span className={styles.stack}>
-          <input
-            type="text"
-            className={styles.input}
-            aria-label={`New name for ${segment.name}`}
-            maxLength={MAX_SEGMENT_NAME_LENGTH}
-            value={draftName}
-            onChange={(e) => setDraftName(e.target.value)}
-          />
-          <Button
-            size="sm"
-            disabled={busy || !isSaveableName(draftName)}
-            onClick={() => void saveRename()}
-          >
-            Save name
-          </Button>
-          <Button size="sm" onClick={() => setRenaming(false)}>
-            Cancel
-          </Button>
-        </span>
-      ) : (
-        <span className={styles.segmentTop}>
-          <span className={styles.segmentName}>
-            <strong>{segment.name}</strong>
-            {!segment.can_edit && (
-              <span className={styles.hint}>{ownerLabel(segment)}</span>
-            )}
-          </span>
-          <span className={isShared ? "badge badge-ok" : "badge"}>
-            {isShared ? "Shared" : "Private"}
-          </span>
-        </span>
+      {renaming && (
+        <SegmentEditorModal
+          segment={segment}
+          draftName={draftName}
+          busy={busy}
+          onNameChange={setDraftName}
+          onSave={() => void saveRename()}
+          onCancel={() => setRenaming(false)}
+        />
       )}
+      <span className={styles.segmentTop}>
+        <span className={styles.segmentName}>
+          <strong>{segment.name}</strong>
+          {!segment.can_edit && <span className={styles.hint}>{ownerLabel(segment)}</span>}
+        </span>
+        <span className={isShared ? "badge badge-ok" : "badge"}>
+          {isShared ? "Shared" : "Private"}
+        </span>
+      </span>
 
       {!segment.filters_valid && (
         <p className={styles.error} role="status">

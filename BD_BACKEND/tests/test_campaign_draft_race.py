@@ -4,8 +4,8 @@ Needed because each job counts the sequences still generating before it flips th
 awaiting review; without the row lock in finalize_campaign both could see "one left" and the
 campaign would stay Generating forever. This test cannot use the usual rolled-back db_session
 (a second connection would not see its rows), so it commits real rows on two connections and
-deletes them afterwards (audit rows included). The fake engine's validation step waits on a barrier so both jobs hold
-their sequence while the other finishes. Synthetic data only.
+deletes them afterwards (audit rows included). The fake engine's validation step waits on a
+barrier so both jobs hold their sequence while the other finishes. Synthetic data only.
 """
 
 import threading

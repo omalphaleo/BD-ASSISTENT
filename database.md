@@ -933,14 +933,14 @@ Added by migration 0008 (task A5). Tables only: the eligibility service, opt-out
 
 **Model Overview:** A saved snapshot of a voice, profile, structure or the company details.
 
-**File Location:** `BD_BACKEND/app/content/models.py` (class `ConfigVersion`, table `config_versions`; migration 0009; migration 0042 added the `company_profile` type to the CHECK).
+**File Location:** `BD_BACKEND/app/content/models.py` (class `ConfigVersion`, table `config_versions`; migration 0009; migration 0044 (renumbered from 0042) added the `company_profile` type to the CHECK).
 
 **Purpose:** Written on every admin edit so history can be viewed and defaults restored (D-112). `config_id` has no foreign key because it points at one of several tables, chosen by `config_type` (for `company_profile` it is the fixed id `COMPANY_PROFILE_ID`, because the values are rows of the `settings` table). Example: `voice`, version 3, snapshot `{"tone": "clear, practical, peer-to-peer"}`.
 
 | Field Name | Type | Description |
 |---|---|---|
 | `id` | UUID (primary key) | Unique id. |
-| `config_type` | Text, required, one of `voice`, `size_profile`, `industry_profile`, `email_structure`, `company_profile` | Which table `config_id` refers to (CHECK, `ConfigType`; `company_profile` added in migration 0042). |
+| `config_type` | Text, required, one of `voice`, `size_profile`, `industry_profile`, `email_structure`, `company_profile` | Which table `config_id` refers to (CHECK, `ConfigType`; `company_profile` added in migration 0044). |
 | `config_id` | UUID, required | Id of the voice, profile or structure, or the fixed company-details id (no foreign key). |
 | `version_number` | Integer, required, at least 1 | 1 for the first snapshot, then +1 per edit. Unique with `config_type` and `config_id`. |
 | `snapshot` | JSONB, required | The configuration's values at that time. |

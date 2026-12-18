@@ -42,13 +42,14 @@
 /* One primary action per view: solid teal. */
 .primary {
   color: var(--accent-fg);
-  background: var(--accent-primary);
-  border-color: var(--accent-primary);
+  background: var(--accent-gradient);
+  background-origin: border-box;
+  border-color: transparent;
 }
 
 .primary:hover:not(:disabled) {
-  background: var(--accent-hover);
-  border-color: var(--accent-hover);
+  background: var(--accent-gradient-hover);
+  border-color: transparent;
 }
 
 .primary:active:not(:disabled) {
@@ -57,13 +58,13 @@
 
 /* Secondary: outlined. */
 .secondary {
-  color: var(--text-primary);
+  color: var(--accent-primary);
   background: var(--bg-surface);
-  border-color: var(--border-strong);
+  border-color: var(--accent-primary);
 }
 
 .secondary:hover:not(:disabled) {
-  background: var(--bg-hover);
+  background: var(--accent-soft);
   border-color: var(--accent-primary);
 }
 
@@ -109,7 +110,11 @@
   border-color: var(--warn-btn-hover);
 }
 
-.button:focus-visible,
+.button:focus-visible {
+  outline: 4px solid var(--focus-ring-strong);
+  outline-offset: 3px;
+}
+
 .iconButton:focus-visible,
 .chip:focus-visible,
 .headButton:focus-visible {

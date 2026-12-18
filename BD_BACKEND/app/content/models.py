@@ -96,7 +96,7 @@ class ConfigType(enum.StrEnum):
     SIZE_PROFILE = "size_profile"
     INDUSTRY_PROFILE = "industry_profile"
     EMAIL_STRUCTURE = "email_structure"
-    # The company signature details (migration 0042); their values live in the settings table.
+    # The company signature details (migration 0044); their values live in the settings table.
     COMPANY_PROFILE = "company_profile"
 
 

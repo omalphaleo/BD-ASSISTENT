@@ -2319,6 +2319,29 @@ form.profile-dialog-form .history-toggle {
   margin: 12px 0 0;
 }
 
+/* T-595: the form now lives in the narrow left column of the editor modal, so the label row may
+   wrap (label and AI assist, then Edit and Save) and the boxes are rounded and bordered. */
+form.profile-dialog-form .editable-field-head,
+form.profile-dialog-form .editable-field-title {
+  flex-wrap: wrap;
+  row-gap: 4px;
+  white-space: normal;
+}
+
+form.profile-dialog-form .editable-field-title label {
+  font-weight: 700;
+}
+
+form.profile-dialog-form textarea {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+}
+
+form.profile-dialog-form .editable-field textarea[readonly] {
+  background: var(--bg-muted);
+}
+
 .settings-form .card-footer {
   margin-top: var(--space-2);
 }

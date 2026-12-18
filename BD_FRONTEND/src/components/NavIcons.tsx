@@ -114,7 +114,7 @@ const DRAWINGS: Readonly<Record<string, ReactNode>> = {
 /** Renders the icon for a page path (or the Admin menu key); a dot when there is none. */
 export default function NavIcon({ iconKey }: Readonly<{ iconKey: string }>) {
   return (
-    <svg className="side-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" {...STROKE}>
+    <svg className="side-icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" {...STROKE}>
       {DRAWINGS[iconKey] ?? <circle cx="12" cy="12" r="2" />}
     </svg>
   );

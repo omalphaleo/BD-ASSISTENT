@@ -25,8 +25,8 @@ import { buildVersionRows, formatDateTime, PROFILE_FIELDS } from "@/lib/content/
 import { useLoad, type LoadResult } from "@/lib/content/useLoad";
 import { appZoom } from "@/lib/app-zoom";
 
-/** Restore cell of one row: a button, then "Confirm restore" / "Cancel" on the second step. */
-function RestoreCell({
+/** Restore cell of one row: a button, then "Confirm restore" / "Cancel" on the second step. T-595: also used by the profile editor's history column. */
+export function RestoreCell({
   number,
   isCurrent,
   busy,
