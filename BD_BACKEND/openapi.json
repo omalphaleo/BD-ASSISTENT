@@ -426,7 +426,7 @@
         "type": "object"
       },
       "AssignableUserResponse": {
-        "description": "An active rep a manager or admin can assign leads to.",
+        "description": "An active rep an admin can assign leads to.",
         "properties": {
           "email": {
             "title": "Email",
@@ -12800,7 +12800,6 @@
         "description": "Roles a user can hold; the lowercase value is what PostgreSQL stores.",
         "enum": [
           "rep",
-          "manager",
           "admin"
         ],
         "title": "UserRole",
@@ -13522,7 +13521,7 @@
     },
     "/campaigns": {
       "get": {
-        "description": "List the campaigns the caller may see: a rep's own, or all of them for a manager or admin.",
+        "description": "List the campaigns the caller may see: a rep's own, or all of them for an admin.",
         "operationId": "list_campaigns_campaigns_get",
         "responses": {
           "200": {
@@ -14566,7 +14565,7 @@
     },
     "/campaigns/{campaign_id}/estimate": {
       "get": {
-        "description": "When the campaign can finish under the limits (an approximation; read-only for managers).",
+        "description": "When the campaign can finish under the limits (an approximation; read-only for admins).",
         "operationId": "get_estimate_campaigns__campaign_id__estimate_get",
         "parameters": [
           {
@@ -16849,7 +16848,7 @@
     },
     "/campaigns/{campaign_id}/sending-status": {
       "get": {
-        "description": "Per-lead status of the three emails and the campaign totals (read-only for managers).",
+        "description": "Per-lead status of the three emails and the campaign totals (read-only for admins).",
         "operationId": "get_sending_status_campaigns__campaign_id__sending_status_get",
         "parameters": [
           {
@@ -19584,7 +19583,7 @@
     },
     "/imports": {
       "get": {
-        "description": "Upload history, newest first. Reps see their own files; managers and admins see all.",
+        "description": "Upload history, newest first. Reps see their own files; admins see all.",
         "operationId": "list_imports_imports_get",
         "parameters": [
           {
@@ -19661,7 +19660,7 @@
     },
     "/imports/assignable-users": {
       "get": {
-        "description": "List active reps a manager or admin may assign leads to (id and email only).",
+        "description": "List active reps an admin may assign leads to (id and email only).",
         "operationId": "get_assignable_users_imports_assignable_users_get",
         "responses": {
           "200": {
@@ -19907,7 +19906,7 @@
     },
     "/imports/{import_id}": {
       "get": {
-        "description": "Return an import's state. Reps see their own imports; managers and admins see all.",
+        "description": "Return an import's state. Reps see their own imports; admins see all.",
         "operationId": "get_import_status_imports__import_id__get",
         "parameters": [
           {
@@ -22486,7 +22485,7 @@
     },
     "/notifications/dashboard": {
       "get": {
-        "description": "The activity figures: a rep's own, or team totals for a manager or admin.",
+        "description": "The activity figures: a rep's own, or team totals for an admin.",
         "operationId": "get_dashboard_notifications_dashboard_get",
         "responses": {
           "200": {
@@ -23277,7 +23276,7 @@
     },
     "/people/unassigned": {
       "get": {
-        "description": "List leads that have no owner (manager and admin).",
+        "description": "List leads that have no owner (admin).",
         "operationId": "list_unassigned_people_unassigned_get",
         "parameters": [
           {
@@ -24567,7 +24566,7 @@
     },
     "/quarantine/{record_id}/discard": {
       "post": {
-        "description": "Discard an open record. Only the importer, a manager or an admin may (D-107).",
+        "description": "Discard an open record. Only the importer or an admin may (D-107).",
         "operationId": "discard_quarantine_record_quarantine__record_id__discard_post",
         "parameters": [
           {
@@ -25194,7 +25193,7 @@
     },
     "/replies": {
       "get": {
-        "description": "Classified replies, newest first: a rep sees own, managers and admins see all.",
+        "description": "Classified replies, newest first: a rep sees own, admins see all.",
         "operationId": "list_replies_replies_get",
         "parameters": [
           {
@@ -26793,7 +26792,7 @@
     },
     "/sequences": {
       "get": {
-        "description": "The review queue: own sequences for a rep, all of them (read-only) for a manager or admin.",
+        "description": "The review queue: own sequences for a rep, all of them (read-only) for an admin.",
         "operationId": "list_sequences_sequences_get",
         "parameters": [
           {

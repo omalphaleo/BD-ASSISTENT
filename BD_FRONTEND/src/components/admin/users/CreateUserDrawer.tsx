@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The "Add user" drawer of the admin Users screen (A7).
+ * The "Add user" pop-up dialog of the admin Users screen (A7).
  *
  * Needed so an admin can invite someone: name, email and role. There is no password field (the
  * server makes a temporary password and emails it, D5) and no mailbox field (T-470: a new user
@@ -17,7 +17,7 @@ import TextField from "@/components/ui/TextField";
 import { createUserUsersPost, type UserListItemResponse, type UserRole } from "@/lib/admin/api";
 import { describeUserFailure, ROLE_LABELS, ROLE_OPTIONS } from "@/lib/admin/users";
 
-/** Renders the drawer; `onCreated` runs with the saved user after the server accepted it. */
+/** Renders the dialog; `onCreated` runs with the saved user after the server accepted it. */
 export default function CreateUserDrawer({
   onCreated,
   onClose,
@@ -52,8 +52,8 @@ export default function CreateUserDrawer({
 
   return (
     <Dialog
-      placement="right"
       title="Add user"
+      size="compact"
       description="They get an email with a temporary password and must choose their own at first sign-in."
       onClose={onClose}
       footer={
@@ -67,7 +67,7 @@ export default function CreateUserDrawer({
         </>
       }
     >
-      <form id="create-user-form" onSubmit={(event) => void submit(event)} aria-label="Add user">
+      <form className="dialog-form-stack" id="create-user-form" onSubmit={(event) => void submit(event)} aria-label="Add user">
         <TextField
           label="Name"
           value={name}

@@ -54,13 +54,8 @@ def test_inactive_user_has_no_permission() -> None:
     assert has_permission(_user(UserRole.ADMIN, is_active=False), Permission.MANAGE_USERS) is False
 
 
-def test_reps_and_admins_edit_draft_managers_read_only() -> None:
+def test_reps_and_admins_edit_draft() -> None:
     """T-206/T-222: reps and admins edit drafts; only admins approve or reject; reps request."""
-    manager = _user(UserRole.MANAGER)
-    assert has_permission(manager, Permission.VIEW_ALL_DRAFTS)
-    assert not has_permission(manager, Permission.EDIT_DRAFT)
-    assert not has_permission(manager, Permission.APPROVE_DRAFT)
-    assert not has_permission(manager, Permission.REQUEST_CAMPAIGN_APPROVAL)
     admin = _user(UserRole.ADMIN)
     assert has_permission(admin, Permission.VIEW_ALL_DRAFTS)
     assert has_permission(admin, Permission.EDIT_DRAFT)
@@ -90,7 +85,7 @@ def test_require_owner_passes_for_the_owner() -> None:
 
 @pytest.mark.parametrize("role", list(UserRole))
 def test_require_owner_rejects_non_owners_of_every_role(role: UserRole) -> None:
-    """Even a manager or admin is not the owner of someone else's object: PermissionDeniedError."""
+    """Even an admin is not the owner of someone else's object: PermissionDeniedError."""
     with pytest.raises(PermissionDeniedError):
         require_owner(_user(role), uuid.uuid4())
 

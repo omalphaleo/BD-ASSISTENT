@@ -60,7 +60,7 @@ def test_every_route_requires_a_session(db_session: Session, app: FastAPI) -> No
 def test_every_role_can_open_the_dashboard(
     db_session: Session, app: FastAPI, role: UserRole
 ) -> None:
-    """Rep, manager and admin all get the figures; only the scope differs."""
+    """Rep and admin both get the figures; only the scope differs."""
     user = make_user(db_session, role=role)
 
     response = _client(db_session, app, user).get("/notifications/dashboard")

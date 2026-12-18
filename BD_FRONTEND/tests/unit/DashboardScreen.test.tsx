@@ -67,7 +67,7 @@ describe("Dashboard", () => {
     expect(screen.getByRole("button", { name: "Refresh" })).toBeEnabled();
   });
 
-  it("shows managers and admins the team subtitle", async () => {
+  it("shows admins the team subtitle", async () => {
     mocks.dashboard.mockResolvedValue({ data: figures({ scope: "team" }) });
     render(<Dashboard />);
 

@@ -97,7 +97,7 @@ def test_anonymous_export_is_refused(db_session: Session, app: FastAPI) -> None:
 def test_every_role_can_export_and_is_audited(
     db_session: Session, app: FastAPI, role: UserRole
 ) -> None:
-    """Reps, managers and admins may export (D-087): 200, CSV headers, one audit event each."""
+    """Reps and admins may export (D-087): 200, CSV headers, one audit event each."""
     user = make_user(db_session, role=role)
     make_eligible_person(db_session)
     client = _client(db_session, app, user)

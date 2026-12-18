@@ -39,7 +39,6 @@ class UserRole(enum.StrEnum):
     """Roles a user can hold; the lowercase value is what PostgreSQL stores."""
 
     REP = "rep"
-    MANAGER = "manager"
     ADMIN = "admin"
 
 

@@ -77,7 +77,7 @@ def test_anonymous_request_is_refused(db_session: Session, app: FastAPI) -> None
 def test_every_signed_in_role_can_interpret(
     db_session: Session, app: FastAPI, role: UserRole
 ) -> None:
-    """Reps, managers and admins may all use NL search: 200 with the draft filters."""
+    """Reps and admins may both use NL search: 200 with the draft filters."""
     _use_provider(app, FakeProvider([{"titles": ["CFO"], "unrecognised_terms": ["pharma"]}]))
     client = _client(db_session, app, make_user(db_session, role=role))
 

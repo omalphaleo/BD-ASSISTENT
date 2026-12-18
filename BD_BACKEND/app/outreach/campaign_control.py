@@ -4,7 +4,7 @@ Needed because a rep turns an approved campaign into queued messages only by an 
 "Start sending" (decision 1, D-091), may pause it and must explicitly resume it (D-015), and wants
 to know when it can finish under the limits before pressing start (D-083). Lives in outreach
 because `campaigns` may not import it. Only the owning rep operates a campaign (decision 3);
-managers and admins may read the estimate. Every call re-checks permission and ownership, locks
+admins may read the estimate. Every call re-checks permission and ownership, locks
 the campaign row, writes one audit event with ids and counts only, and is safe to repeat: a
 second start, pause or resume on the wrong state is refused and changes nothing.
 
@@ -208,7 +208,7 @@ def _load_for_operation(db: Session, actor: User, campaign_id: uuid.UUID) -> Cam
     """Lock and return the actor's own campaign for start, pause or resume.
 
     Raises:
-        PermissionDeniedError: a manager or admin (read-only, decision 3).
+        PermissionDeniedError: an admin (read-only, decision 3).
         CampaignNotFoundError: no such campaign, or it is another rep's.
     """
     _require(actor, Permission.OPERATE_CAMPAIGN)
@@ -224,7 +224,7 @@ def _load_for_run_control(db: Session, actor: User, campaign_id: uuid.UUID) -> C
     An admin may control any rep's campaign (T-337); the action is audited under the admin.
 
     Raises:
-        PermissionDeniedError: a manager (read-only) or a role without the capability.
+        PermissionDeniedError: an admin (read-only) or a role without the capability.
         CampaignNotFoundError: no such campaign, or it is another rep's and the actor is no admin.
     """
     _require(actor, Permission.CONTROL_CAMPAIGN_RUN)
@@ -328,7 +328,7 @@ def start_campaign(
 
     Raises:
         InvalidStartSlotError: `scheduled_start_at` is not a currently available slot.
-        PermissionDeniedError: a manager or admin may not operate a campaign.
+        PermissionDeniedError: an admin may not operate a campaign.
         CampaignNotFoundError: no such campaign, or it is another rep's.
         CampaignStateError: the campaign is not approved.
         DraftsNotApprovedError: no lead is approved by the admin (T-218, T-224).
@@ -410,7 +410,7 @@ def pause_campaign(
 
     Raises:
         MissingNoteError: the pause reason is blank.
-        PermissionDeniedError: a manager may not pause a campaign.
+        PermissionDeniedError: an admin may not pause a campaign.
         CampaignNotFoundError: no such campaign, or it is another rep's (admins see all).
         CampaignStateError: the campaign is not running.
     """
@@ -512,7 +512,7 @@ def resume_campaign(
 
     Raises:
         InvalidStartSlotError: `scheduled_start_at` is not a currently available slot.
-        PermissionDeniedError: a manager may not resume a campaign.
+        PermissionDeniedError: an admin may not resume a campaign.
         CampaignNotFoundError: no such campaign, or it is another rep's (admins see all).
         CampaignStateError: the campaign is not paused.
         ChangesNotApprovedError: edits or removals made while paused are not approved yet.
@@ -694,7 +694,7 @@ def estimate_campaign(db: Session, actor: User, campaign_id: uuid.UUID) -> Estim
     An approximation (decision 8): it spreads the remaining first emails over business days with
     the mailbox and company caps, then adds the last follow-up's calendar-day offset (rolling
     weekends forward to Monday). It ignores other campaigns' queued load and uses the default zone
-    for the calendar, and says so. Read-only for managers and admins (VIEW_OUTBOX); a rep sees
+    for the calendar, and says so. Read-only for admins (VIEW_OUTBOX); a rep sees
     only their own campaigns.
 
     Raises:

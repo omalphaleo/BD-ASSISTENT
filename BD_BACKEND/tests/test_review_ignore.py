@@ -212,8 +212,8 @@ def test_restoring_a_check_blocks_approval_again(db_session: Session, app: FastA
     assert summary["ignored_count"] == 2
 
 
-def test_a_manager_and_another_rep_cannot_ignore(db_session: Session, app: FastAPI) -> None:
-    """Ignore needs the edit permission and ownership: another rep gets 404, a manager 403."""
+def test_another_rep_cannot_ignore(db_session: Session, app: FastAPI) -> None:
+    """Ignore needs the edit permission and ownership: another rep gets 404."""
     rep = make_user(db_session)
     sequence = _failed_sequence(db_session, rep)
     other_rep = make_user(db_session)

@@ -40,7 +40,7 @@ const STATUS_TONE: Record<MailboxConnectionStatus, BadgeTone> = {
 };
 
 /** Role names as the Mailboxes tables show them (T-548). */
-const ROLE_LABEL: Record<string, string> = { rep: "Representative", manager: "Manager", admin: "Admin" };
+const ROLE_LABEL: Record<string, string> = { rep: "User", admin: "Admin" };
 
 /** Plain-language name of a role; unknown roles are shown as sent. */
 export function roleLabel(role: string): string {

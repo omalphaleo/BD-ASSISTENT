@@ -1,6 +1,6 @@
 """Owner-assignment and assigned-lead routes under /imports (M2-A4, D-075).
 
-Needed so managers can assign leads whose source owner matched no user (D-075), and admins can
+Needed so admins can assign leads whose source owner matched no user (D-075), and admins can
 review leads by current rep and contact history. Assignment routes retain ASSIGN_LEADS; the
 assigned-lead view has a separate admin-only permission. The service re-checks import visibility.
 """
@@ -69,7 +69,7 @@ def _refused(error: AssignRejectedError) -> JSONResponse:
 
 @router.get("/assignable-users", response_model=list[AssignableUserResponse])
 def get_assignable_users(actor: Assigner, db: Db) -> Any:
-    """List active reps a manager or admin may assign leads to (id and email only)."""
+    """List active reps an admin may assign leads to (id and email only)."""
     return [AssignableUserResponse(id=u.id, email=u.email) for u in list_assignable_users(db)]
 
 

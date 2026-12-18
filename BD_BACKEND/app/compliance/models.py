@@ -51,7 +51,7 @@ class OptOut(Base):
 
     Keyed by the normalized address, with no link to people: it must survive erase-person
     (D-099) and cover addresses that have no person yet. A removal sets removed_at (soft
-    removal, manager/admin only, with a reason); the partial unique index then lets the same
+    removal, admin only, with a reason); the partial unique index then lets the same
     address opt out again as a new row, so the earlier removal stays on record.
     """
 

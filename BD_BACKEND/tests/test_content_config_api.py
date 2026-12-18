@@ -124,18 +124,18 @@ def test_anonymous_user_gets_401_on_reads_and_403_on_writes(
     assert client.patch("/content/voice", json={"tone": "x"}).status_code == 403
 
 
-@pytest.mark.parametrize("role", [UserRole.REP, UserRole.MANAGER, UserRole.ADMIN])
+@pytest.mark.parametrize("role", [UserRole.REP, UserRole.ADMIN])
 def test_every_role_can_read_every_setting(
     db_session: Session, app: FastAPI, role: UserRole
 ) -> None:
-    """D-113: reps, managers and admins all read the voice, profiles, structures and history."""
+    """D-113: reps and admins both read the voice, profiles, structures and history."""
     seed_defaults(db_session)
     client = _client(db_session, app, make_user(db_session, role=role))
 
     assert [client.get(url).status_code for url in READ_URLS] == [200] * len(READ_URLS)
 
 
-@pytest.mark.parametrize("role", [UserRole.REP, UserRole.MANAGER])
+@pytest.mark.parametrize("role", [UserRole.REP])
 @pytest.mark.parametrize(("method", "url", "body"), WRITE_REQUESTS)
 def test_only_the_admin_can_write(
     db_session: Session,
@@ -145,7 +145,7 @@ def test_only_the_admin_can_write(
     url: str,
     body: dict[str, object] | None,
 ) -> None:
-    """Reps and managers get 403 on every edit and restore, and no version is saved."""
+    """Reps get 403 on every edit and restore, and no version is saved."""
     seed_defaults(db_session)
     before = _version_count(db_session)
     client = _client(db_session, app, make_user(db_session, role=role))

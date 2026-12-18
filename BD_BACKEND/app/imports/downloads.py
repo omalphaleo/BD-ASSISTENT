@@ -1,6 +1,6 @@
 """CSV downloads of an import's failed rows and of its change summary (M2-A5, D-050, D-111).
 
-Needed so the importer, managers and admins can fix and re-upload the rows that did not become
+Needed so the importer, admins can fix and re-upload the rows that did not become
 leads, and keep a copy of what an import changed. Both files hold personal data, so each
 download is audited (D-111) and every cell is neutralised against spreadsheet formula injection
 (core.csv_safety: a cell starting with = + - @ tab or CR would otherwise run as a formula in

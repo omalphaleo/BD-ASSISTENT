@@ -129,9 +129,9 @@ def test_changes_are_refused_while_real_sending_is_on(db_session: Session) -> No
     assert _audit_rows(db_session) == []
 
 
-@pytest.mark.parametrize("role", [UserRole.REP, UserRole.MANAGER])
+@pytest.mark.parametrize("role", [UserRole.REP])
 def test_non_admin_is_refused(db_session: Session, role: UserRole) -> None:
-    """Service re-checks the capability: reps and managers cannot read or change the clock."""
+    """Service re-checks the capability: reps cannot read or change the clock."""
     user = make_user(db_session, role=role)
     with pytest.raises(PermissionDeniedError):
         clock_service.get_state(db_session, user)

@@ -268,15 +268,15 @@ def test_other_provider_headers_are_suggested_without_any_profile(
 # --- who may do what --------------------------------------------------------------------------
 
 
-def test_only_the_uploader_may_change_the_mapping_but_a_manager_may_view_it(
+def test_only_the_uploader_may_change_the_mapping_but_an_admin_may_view_it(
     db_session: Session, app: FastAPI, rep_client: TestClient, apollo_import: uuid.UUID
 ) -> None:
-    """A manager sees the rep's mapping (200) but cannot save it (409); another rep gets 404."""
-    manager = _client(db_session, app, _make_user(db_session, UserRole.MANAGER))
+    """An admin sees the rep's mapping (200) but cannot save it (409); another rep gets 404."""
+    admin = _client(db_session, app, _make_user(db_session, UserRole.ADMIN))
     other_rep = _client(db_session, app, _make_user(db_session, UserRole.REP, "other"))
 
-    assert manager.get(f"/imports/{apollo_import}/mapping").status_code == 200
-    refused = _put_mapping(manager, apollo_import, {0: "first_name"})
+    assert admin.get(f"/imports/{apollo_import}/mapping").status_code == 200
+    refused = _put_mapping(admin, apollo_import, {0: "first_name"})
     assert refused.status_code == 409
     assert refused.json()["code"] == "not_editable"
     assert other_rep.get(f"/imports/{apollo_import}/mapping").status_code == 404

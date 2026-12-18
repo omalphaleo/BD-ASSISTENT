@@ -244,27 +244,25 @@ def test_an_edit_that_changes_nothing_does_not_trigger_approval(
 
 
 def test_approve_needs_pending_changes_and_an_admin(db_session: Session, app: FastAPI) -> None:
-    """A rep and a manager get 403; an admin with nothing pending gets 409 campaign_state."""
+    """A rep gets 403; an admin with nothing pending gets 409 campaign_state."""
     campaign, owner_client = _running(db_session, app)
     assert owner_client.post(f"/campaigns/{campaign.id}/approve-changes").status_code == 403
-    manager = _client(db_session, app, make_user(db_session, role=UserRole.MANAGER))
-    assert manager.post(f"/campaigns/{campaign.id}/approve-changes").status_code == 403
     admin = _client(db_session, app, make_user(db_session, role=UserRole.ADMIN))
     response = admin.post(f"/campaigns/{campaign.id}/approve-changes")
     assert (response.status_code, response.json()["code"]) == (409, "campaign_state")
 
 
-def test_manager_cannot_edit_unsent_emails(db_session: Session, app: FastAPI) -> None:
-    """A manager is read-only in the monitor: editing answers 403."""
+def test_another_rep_cannot_edit_unsent_emails(db_session: Session, app: FastAPI) -> None:
+    """A rep who does not own the campaign cannot edit its emails (404, like an unknown one)."""
     campaign, client = _running(db_session, app)
     client.post(f"/campaigns/{campaign.id}/pause", json={"pause_reason": "Test pause"})
     target = _messages(db_session, campaign)[0]
-    other = _client(db_session, app, make_user(db_session, role=UserRole.MANAGER))
+    other = _client(db_session, app, make_user(db_session, role=UserRole.REP))
     response = other.patch(
         f"/campaigns/{campaign.id}/messages/{target.id}",
         json={"subject": SUBJECT, "body": BODY, "change_reason": "Test edit"},
     )
-    assert response.status_code == 403
+    assert response.status_code == 404
 
 
 def test_admin_can_pause_edit_and_resume_another_reps_campaign(

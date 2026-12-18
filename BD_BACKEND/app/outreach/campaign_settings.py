@@ -270,7 +270,7 @@ def _load_owned_editable(db: Session, actor: User, campaign_id: uuid.UUID) -> Ca
     """Lock and return the actor's own campaign if its override may still change.
 
     Raises:
-        PermissionDeniedError: not a rep (managers and admins are read-only here).
+        PermissionDeniedError: not a rep (admins are read-only here).
         CampaignNotFoundError: no such campaign, or it is another rep's.
         SettingOverrideStateError: the campaign was already launched or ended.
     """

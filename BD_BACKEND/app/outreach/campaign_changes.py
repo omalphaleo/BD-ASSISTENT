@@ -110,7 +110,7 @@ def _load_editable_message(
     """The paused campaign (owner or admin), one of its held messages and its draft (locked).
 
     Raises:
-        PermissionDeniedError: a manager (read-only).
+        PermissionDeniedError: an admin (read-only).
         CampaignNotFoundError: no such campaign, or it is another rep's and the actor is no admin.
         CampaignStateError: the campaign is not paused (or already waiting for approval).
         MessageNotFoundError: the message is not in this campaign.
@@ -149,7 +149,7 @@ def edit_unsent_sections(
 
     Raises:
         MissingNoteError: the change reason is blank.
-        PermissionDeniedError: a manager (read-only).
+        PermissionDeniedError: an admin (read-only).
         CampaignNotFoundError: no such campaign, or it is another rep's and the actor is no admin.
         CampaignStateError: the campaign is not paused (or already waiting for approval).
         MessageNotFoundError: the message is not in this campaign.
@@ -252,7 +252,7 @@ def set_unsent_check_ignored(
     cannot be ignored. The text does not change, so the campaign needs no new admin approval.
 
     Raises:
-        PermissionDeniedError: a manager (read-only).
+        PermissionDeniedError: an admin (read-only).
         CampaignNotFoundError: no such campaign, or it is another rep's and the actor is no admin.
         CampaignStateError: the campaign is not paused (or already waiting for approval).
         MessageNotFoundError: the message is not in this campaign.
@@ -286,7 +286,7 @@ def assist_unsent_message(
     """AI suggestions for a held email's sections; nothing is saved and the campaign is unchanged.
 
     Raises:
-        PermissionDeniedError: a manager (read-only).
+        PermissionDeniedError: an admin (read-only).
         CampaignNotFoundError: no such campaign, or it is another rep's.
         CampaignStateError: the campaign is not paused (or already waiting for approval).
         MessageNotFoundError: the message is not in this campaign.
@@ -320,7 +320,7 @@ def edit_unsent_message(
 
     Raises:
         MissingNoteError: the change reason is blank.
-        PermissionDeniedError: a manager (read-only).
+        PermissionDeniedError: an admin (read-only).
         CampaignNotFoundError: no such campaign, or it is another rep's and the actor is no admin.
         CampaignStateError: the campaign is not paused (or already waiting for approval).
         MessageNotFoundError: the message is not in this campaign.
@@ -404,7 +404,7 @@ def remove_lead(
 
     Raises:
         MissingNoteError: the change reason is blank.
-        PermissionDeniedError: a manager (read-only).
+        PermissionDeniedError: an admin (read-only).
         CampaignNotFoundError: no such campaign, or it is another rep's and the actor is no admin.
         CampaignStateError: the campaign is not paused.
         MessageNotFoundError: the message is not in this campaign.
@@ -496,7 +496,7 @@ def submit_changes(
 
     Raises:
         MissingNoteError: the overall change note is blank.
-        PermissionDeniedError: a manager (read-only).
+        PermissionDeniedError: an admin (read-only).
         CampaignNotFoundError: no such campaign, or it is another rep's and the actor is no admin.
         NoChangesToSubmitError: nothing was edited or removed during this pause.
         CampaignStateError: the campaign is not paused.

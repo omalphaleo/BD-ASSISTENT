@@ -1,7 +1,7 @@
 """Service for reviewing possible duplicates: merge or "not a duplicate" (M2-B5, D-092, D-108).
 
 Needed because ingest_row never merges an uncertain match by itself: it imports the row as a
-separate person and opens a DuplicateCandidate pair (leads/ingest.py). A manager or admin
+separate person and opens a DuplicateCandidate pair (leads/ingest.py). An admin
 settles each pair here. Merging keeps one person (the survivor), lets the reviewer pick every
 field with the most recent value pre-selected, keeps every email address, and moves the
 absorbed person's history (touches, timeline events, notes, flags, campaign and mail rows, raw

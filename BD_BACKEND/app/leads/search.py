@@ -390,9 +390,9 @@ class RunningCampaign:
 def _may_see_campaign(actor: User, owner_id: UUID, viewable: frozenset[UUID]) -> bool:
     """The campaign visibility rule (campaigns.services.can_view_campaign), unchanged.
 
-    The owner, a manager, an admin, or a rep granted read-only view of the owner may see it.
+    The owner, an admin, or a rep granted read-only view of the owner may see it.
     """
-    return actor.role in (UserRole.MANAGER, UserRole.ADMIN) or owner_id in viewable
+    return actor.role == UserRole.ADMIN or owner_id in viewable
 
 
 def _load_running_campaigns(
@@ -450,7 +450,7 @@ def _load_badges(
         Badge.UNVERIFIED_EMAIL.value
     )
     # Shown for every open pair, also a name-plus-company one that no longer blocks contact
-    # (T-354): the lead is contactable but a manager may still want to merge it.
+    # (T-354): the lead is contactable but an admin may still want to merge it.
     duplicate_column = (
         exists()
         .where(

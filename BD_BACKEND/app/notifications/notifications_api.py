@@ -1,7 +1,7 @@
 """Dashboard and bell routes under /notifications (M5-A10).
 
 Needed so every role can open the activity page (own figures for a rep, team totals for a
-manager or admin, D-102) and the header bell can list and clear the signed-in user's alerts.
+admin, D-102) and the header bell can list and clear the signed-in user's alerts.
 Thin handlers over dashboard.py and services.py. All four routes need VIEW_DASHBOARD (M5-A10
 decision 6); alerts are object-scoped in the service, so another user's alert is a plain 404.
 Marking read is not audited: it is low-sensitivity and m5.md section 7 lists no event for it.
@@ -39,7 +39,7 @@ Viewer = Annotated[User, Depends(require_permission(Permission.VIEW_DASHBOARD))]
 
 @router.get("/dashboard", response_model=DashboardResponse)
 def get_dashboard(viewer: Viewer, db: Db) -> Any:
-    """The activity figures: a rep's own, or team totals for a manager or admin."""
+    """The activity figures: a rep's own, or team totals for an admin."""
     return dashboard.get_dashboard(db, viewer)
 
 

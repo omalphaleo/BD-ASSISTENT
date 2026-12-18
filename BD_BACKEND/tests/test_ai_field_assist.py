@@ -84,9 +84,9 @@ def test_anonymous_request_is_refused(db_session: Session, app: FastAPI) -> None
     assert provider.calls == []
 
 
-@pytest.mark.parametrize("role", [UserRole.REP, UserRole.MANAGER])
+@pytest.mark.parametrize("role", [UserRole.REP])
 def test_only_admins_may_use_it(db_session: Session, app: FastAPI, role: UserRole) -> None:
-    """Reps and managers cannot edit the settings, so they get 403 and no AI call is made."""
+    """Reps cannot edit the settings, so they get 403 and no AI call is made."""
     provider = FakeProvider([GOOD_ANSWER])
     _use_provider(app, provider)
     client = _client(db_session, app, make_user(db_session, role=role))

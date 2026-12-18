@@ -3,7 +3,7 @@
 Needed so the monitor page can show a running campaign live (status, progress, the next send, one
 row per queued email, who did what) without the browser grouping rows or deciding which button is
 allowed (no business rules in the frontend). Read-only: the owning rep sees own campaigns,
-managers and admins see all (Q-ROLES-03); another rep's campaign is "not found". The job queue
+admins see all (Q-ROLES-03); another rep's campaign is "not found". The job queue
 shows recipient addresses, so it needs the same VIEW_OUTBOX capability as the Outbox. The activity
 log is built from the audit log, so it can never disagree with what really happened.
 """

@@ -11,11 +11,11 @@ from app.imports.models import ImportFile
 
 
 def can_view_import(user: User, import_file: ImportFile) -> bool:
-    """Reps see only their own imports; managers and admins see all (decision 2026-11-26).
+    """Reps see only their own imports; admins see all (decision 2026-11-26).
 
-    Users have no team link yet, so "managers within their scope" means every import.
+    Users have no team link yet, so an admin sees every import.
     """
-    if user.role in (UserRole.MANAGER, UserRole.ADMIN):
+    if user.role == UserRole.ADMIN:
         return True
     return import_file.uploaded_by is not None and import_file.uploaded_by == user.id
 
@@ -23,7 +23,7 @@ def can_view_import(user: User, import_file: ImportFile) -> bool:
 def can_change_import(user: User, import_file: ImportFile) -> bool:
     """Only the user who uploaded the file may change it (choose its worksheet).
 
-    Viewing is wider than changing: a manager can watch a rep's import but is not walking its
+    Viewing is wider than changing: an admin can watch a rep's import but is not walking its
     wizard. If the uploader's account was deleted, nobody can change it.
     """
     return import_file.uploaded_by is not None and import_file.uploaded_by == user.id

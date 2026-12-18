@@ -179,15 +179,13 @@ def test_retry_needs_a_generating_campaign(db_session: Session, app: FastAPI) ->
 
 
 def test_retry_is_owner_only(db_session: Session, app: FastAPI) -> None:
-    """Another rep gets 404; a manager or admin, who can see it, gets 403 (read-only)."""
+    """Another rep gets 404; an admin, who can see it, gets 403 (read-only)."""
     campaign = make_campaign(db_session, status=CampaignStatus.GENERATING)
 
     other_rep = _client(db_session, app, make_user(db_session))
-    manager = _client(db_session, app, make_user(db_session, role=UserRole.MANAGER))
     admin = _client(db_session, app, make_user(db_session, role=UserRole.ADMIN))
 
     assert other_rep.post(f"{CAMPAIGNS_URL}/{campaign.id}/retry").status_code == 404
-    assert manager.post(f"{CAMPAIGNS_URL}/{campaign.id}/retry").status_code == 403
     assert admin.post(f"{CAMPAIGNS_URL}/{campaign.id}/retry").status_code == 403
 
 
@@ -232,7 +230,7 @@ def test_lead_list_pages(db_session: Session, app: FastAPI) -> None:
 
 
 def test_lead_list_visibility(db_session: Session, app: FastAPI) -> None:
-    """The owner and any manager or admin may read it; another rep gets 404."""
+    """The owner and any admin may read it; another rep gets 404."""
     campaign = make_campaign(db_session)
 
     assert (
@@ -241,7 +239,7 @@ def test_lead_list_visibility(db_session: Session, app: FastAPI) -> None:
         .status_code
         == 404
     )
-    for role in (UserRole.MANAGER, UserRole.ADMIN):
+    for role in (UserRole.ADMIN,):
         client = _client(db_session, app, make_user(db_session, role=role))
         assert client.get(f"{CAMPAIGNS_URL}/{campaign.id}/leads").status_code == 200
 

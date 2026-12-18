@@ -1,7 +1,7 @@
 """Tests for the /quarantine endpoints on a real PostgreSQL, driven through the real app (M2-B2).
 
 Needed because the route layer enforces who may do what (any BD user lists, fixes and
-releases; only the importer, a manager or an admin discards, D-107), keeps the fixed error
+releases; only the importer or an admin discards, D-107), keeps the fixed error
 bodies (no lead data echoed back), and exposes release as "released: false" when a row is
 still invalid. Users are synthetic and sign in through a real session cookie.
 """
@@ -326,28 +326,26 @@ def test_release_twice_conflicts(db_session: Session, app: FastAPI) -> None:
 # --- discard -----------------------------------------------------------------------------------
 
 
-def test_discard_by_importer_manager_and_admin_but_not_another_rep(
+def test_discard_by_importer_and_admin_but_not_another_rep(
     db_session: Session, app: FastAPI
 ) -> None:
-    """Importer, manager and admin may discard; another rep gets 403 with the fixed body."""
+    """Importer and admin may discard; another rep gets 403 with the fixed body."""
     importer = make_user(db_session)
     other_rep = make_user(db_session)
-    manager = make_user(db_session, role=UserRole.MANAGER)
     admin = make_user(db_session, role=UserRole.ADMIN)
-    records = [_parked(db_session, importer) for _ in range(4)]
+    records = [_parked(db_session, importer) for _ in range(3)]
 
     denied = _client(db_session, app, other_rep).post(f"{BASE_URL}/{records[0].id}/discard")
     by_importer = _client(db_session, app, importer).post(f"{BASE_URL}/{records[0].id}/discard")
-    by_manager = _client(db_session, app, manager).post(f"{BASE_URL}/{records[1].id}/discard")
-    by_admin = _client(db_session, app, admin).post(f"{BASE_URL}/{records[2].id}/discard")
+    by_admin = _client(db_session, app, admin).post(f"{BASE_URL}/{records[1].id}/discard")
 
     assert denied.status_code == 403
     assert denied.json() == {"detail": "Not permitted"}
     assert by_importer.status_code == 200
-    assert by_manager.json()["status"] == "discarded"
     assert by_admin.status_code == 200
-    db_session.refresh(records[3])
-    assert records[3].status == QuarantineStatus.OPEN
+    assert by_admin.json()["status"] == "discarded"
+    db_session.refresh(records[2])
+    assert records[2].status == QuarantineStatus.OPEN
 
 
 def test_discard_unknown_and_twice(db_session: Session, app: FastAPI) -> None:

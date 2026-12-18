@@ -215,7 +215,7 @@ export type CampaignGroup = Readonly<{
 
 /**
  * Which sequence states wait for the person's action (T-211). Display ordering only; the server
- * still decides who may do what. A rep acts on Ready and Needs attention sequences; a manager or
+ * still decides who may do what. A rep acts on Ready and Needs attention sequences; an admin or
  * admin also acts on those waiting for approval.
  */
 export function actionStatusesFor(role: string): readonly SequenceStatus[] {

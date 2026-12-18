@@ -457,13 +457,13 @@ def release_item(
 
 
 def can_discard(actor: User, importer_id: uuid.UUID | None) -> bool:
-    """Only the importer, a manager or an admin may discard (D-107).
+    """Only the importer or an admin may discard (D-107).
 
     Args:
         importer_id: The user who uploaded the file; None when unknown, in which case only
-            a manager or an admin may discard.
+            an admin may discard.
     """
-    if actor.role in (UserRole.MANAGER, UserRole.ADMIN):
+    if actor.role == UserRole.ADMIN:
         return True
     return importer_id is not None and importer_id == actor.id
 
@@ -476,7 +476,7 @@ def discard_item(
     The raw row stays in raw_rows (D-099); only erase-person removes it.
 
     Raises:
-        PermissionDeniedError: If the actor is neither the importer, a manager nor an admin.
+        PermissionDeniedError: If the actor is neither the importer nor an admin.
         QuarantineNotFoundError: If the record does not exist.
         QuarantineNotOpenError: If it was already released or discarded.
     """

@@ -222,7 +222,7 @@ def test_anonymous_callers_are_refused(app: FastAPI, db_session: Session) -> Non
 def test_every_role_can_list_set_and_clear(
     app: FastAPI, db_session: Session, role: UserRole
 ) -> None:
-    """Rep, manager and admin may all list, set and clear flags (D-101)."""
+    """Rep and admin may both list, set and clear flags (D-101)."""
     person = make_person(db_session)
     client = _client(db_session, app, role)
 

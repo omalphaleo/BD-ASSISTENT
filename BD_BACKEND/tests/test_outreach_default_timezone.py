@@ -97,21 +97,21 @@ def test_a_stale_version_is_refused(db_session: Session) -> None:
     assert settings.read_default_timezone(db_session) == "America/New_York"
 
 
-@pytest.mark.parametrize("role", [UserRole.REP, UserRole.MANAGER])
+@pytest.mark.parametrize("role", [UserRole.REP])
 def test_only_an_admin_may_change_the_zone(db_session: Session, role: UserRole) -> None:
-    """A rep or manager may not write the zone: the service itself refuses (object-level)."""
+    """A rep may not write the zone: the service itself refuses (object-level)."""
     user = make_user(db_session, role=role)
     with pytest.raises(PermissionDeniedError):
         settings.update_default_timezone(db_session, user, "Asia/Kolkata", 0)
 
 
-def test_rep_may_read_but_manager_may_not(db_session: Session) -> None:
-    """T-547: the service lets a rep read the zone and refuses a manager."""
+def test_rep_may_read_but_an_inactive_user_may_not(db_session: Session) -> None:
+    """T-547: the service lets a rep read the zone and refuses a deactivated user."""
     rep = make_user(db_session, role=UserRole.REP)
-    manager = make_user(db_session, role=UserRole.MANAGER)
+    inactive = make_user(db_session, role=UserRole.REP, is_active=False)
     assert settings.get_default_timezone(db_session, rep).version == 0
     with pytest.raises(PermissionDeniedError):
-        settings.get_default_timezone(db_session, manager)
+        settings.get_default_timezone(db_session, inactive)
 
 
 # --- API ---
@@ -170,13 +170,11 @@ def test_invalid_name_is_422_and_stale_version_is_409(db_session: Session, app: 
 
 
 def test_non_admins_get_403_and_anonymous_gets_401(db_session: Session, app: FastAPI) -> None:
-    """Reps and managers cannot PUT, a manager cannot GET (a rep can, T-547); signed out is 401."""
+    """A rep cannot PUT but can GET (T-547); signed out is 401."""
     body = {"name": "Asia/Kolkata", "version": 0}
-    for role in (UserRole.REP, UserRole.MANAGER):
-        client = _client(db_session, app, make_user(db_session, role=role))
-        expected_read = 200 if role is UserRole.REP else 403
-        assert client.get("/sending/default-timezone").status_code == expected_read
-        assert client.put("/sending/default-timezone", json=body).status_code == 403
+    client = _client(db_session, app, make_user(db_session, role=UserRole.REP))
+    assert client.get("/sending/default-timezone").status_code == 200
+    assert client.put("/sending/default-timezone", json=body).status_code == 403
     anonymous = _client(db_session, app, None)
     assert anonymous.get("/sending/default-timezone").status_code == 401
     # A signed-out PUT is stopped earlier by the CSRF check (403), so it never changes anything.

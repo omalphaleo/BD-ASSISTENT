@@ -252,7 +252,7 @@ def test_anonymous_callers_are_refused(app: FastAPI, db_session: Session) -> Non
 def test_every_role_can_read_the_record_pages(
     app: FastAPI, db_session: Session, role: UserRole
 ) -> None:
-    """Rep, manager and admin may read the lead, its timeline, the company and its people."""
+    """Rep and admin may read the lead, its timeline, the company and its people."""
     company = make_company(db_session)
     person = make_person(db_session, company_id=company.id)
     client = _client(db_session, app, role)

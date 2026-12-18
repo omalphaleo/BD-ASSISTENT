@@ -1,7 +1,7 @@
 """Upload history: the list of import files a user may see, newest first (T-175).
 
 Needed so the Import > Upload screen can show earlier uploads with their outcome counts. Read
-only; the visibility rule is the one in imports.access (reps: own files; managers and admins:
+only; the visibility rule is the one in imports.access (reps: own files; admins:
 all), applied here in the query so a rep never receives another user's rows.
 """
 
@@ -32,7 +32,7 @@ def list_imports_for_viewer(
         been processed yet); total counts every visible import, not just this page.
     """
     visible = []
-    if actor.role not in (UserRole.MANAGER, UserRole.ADMIN):
+    if actor.role != UserRole.ADMIN:
         visible.append(ImportFile.uploaded_by == actor.id)
 
     total = db.scalar(select(func.count()).select_from(ImportFile).where(*visible)) or 0

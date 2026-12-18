@@ -94,7 +94,7 @@ def test_several_reasons_come_back_in_the_service_order(app: FastAPI, db_session
     person = _clean_lead(db_session, replied_at=now() - timedelta(days=200))
     make_opt_out(db_session, email_normalized=ADDRESS)
 
-    body = _client(db_session, app, UserRole.MANAGER).get(f"/people/{person.id}/eligibility").json()
+    body = _client(db_session, app, UserRole.ADMIN).get(f"/people/{person.id}/eligibility").json()
 
     assert body["reasons"] == [
         EligibilityReason.OPTED_OUT.value,
@@ -114,10 +114,10 @@ def test_unverified_address_warns_without_blocking(app: FastAPI, db_session: Ses
 
 
 def test_every_role_may_read_it(app: FastAPI, db_session: Session) -> None:
-    """Rep, manager and admin all get 200 (D-001)."""
+    """Rep and admin both get 200 (D-001)."""
     person = _clean_lead(db_session)
 
-    for role in (UserRole.REP, UserRole.MANAGER, UserRole.ADMIN):
+    for role in (UserRole.REP, UserRole.ADMIN):
         response = _client(db_session, app, role).get(f"/people/{person.id}/eligibility")
         assert response.status_code == 200
 

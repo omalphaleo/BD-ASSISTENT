@@ -499,7 +499,7 @@ class AssignOwnerResponse(BaseModel):
 
 
 class AssignableUserResponse(BaseModel):
-    """An active rep a manager or admin can assign leads to."""
+    """An active rep an admin can assign leads to."""
 
     id: uuid.UUID
     email: str

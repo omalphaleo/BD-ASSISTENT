@@ -2,7 +2,7 @@
  * Component tests of the campaign attachment panel (T-218).
  *
  * Needed because both reps and admins use it: the list shows each file as "Not scanned", the
- * limits text appears, upload and remove call the server and refresh the campaign, a manager sees
+ * limits text appears, upload and remove call the server and refresh the campaign, a read-only viewer sees
  * no buttons and a locked campaign shows a lock note. The API is mocked; no network.
  */
 import { render, screen } from "@testing-library/react";
@@ -87,7 +87,7 @@ describe("AttachmentsPanel", () => {
     expect(onChanged).toHaveBeenCalled();
   });
 
-  it("is read-only for a manager: no upload and no remove", async () => {
+  it("is read-only without edit rights: no upload and no remove", async () => {
     render(<AttachmentsPanel campaignId="c1" canEdit={false} onChanged={() => {}} />);
 
     await screen.findByText("overview.pdf");

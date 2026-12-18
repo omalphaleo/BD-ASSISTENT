@@ -115,7 +115,7 @@ def test_routes_require_a_session(db_session: Session, app: FastAPI) -> None:
 
 
 def test_a_rep_sees_own_replies_and_others_see_all(db_session: Session, app: FastAPI) -> None:
-    """The owner sees their reply, a stranger none, a manager and an admin both."""
+    """The owner sees their reply, a stranger none, an admin both."""
     first, second = make_sent_sequence(db_session), make_sent_sequence(db_session)
     _reply(db_session, first)
     _reply(db_session, second)
@@ -123,7 +123,7 @@ def test_a_rep_sees_own_replies_and_others_see_all(db_session: Session, app: Fas
     assert mine["total"] == 1
     assert mine["items"][0]["campaign_id"] == str(first.campaign.id)
     assert _client(db_session, app, make_user(db_session)).get("/replies").json()["total"] == 0
-    for role in (UserRole.MANAGER, UserRole.ADMIN):
+    for role in (UserRole.ADMIN,):
         viewer = make_user(db_session, role=role)
         assert _client(db_session, app, viewer).get("/replies").json()["total"] == 2
 
@@ -345,9 +345,9 @@ def test_simulate_stores_the_reply_and_queues_triage(
 
 
 def test_simulate_is_admin_only(db_session: Session, app: FastAPI, queued: list[uuid.UUID]) -> None:
-    """Decision 1: a rep and a manager get 403 and nothing is stored or queued."""
+    """Decision 1: a rep gets 403 and nothing is stored or queued."""
     message_id = _sent_for_simulation(db_session)
-    for role in (UserRole.REP, UserRole.MANAGER):
+    for role in (UserRole.REP,):
         user = make_user(db_session, role=role)
         answer = _client(db_session, app, user).post(
             "/replies/simulate", json={"message_id": str(message_id), "body": "Hi"}

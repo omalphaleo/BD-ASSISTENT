@@ -297,6 +297,6 @@ describe("discard", () => {
 
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("Not permitted");
-    expect(within(alert).queryByText(/rep|manager|admin/i)).toBeNull();
+    expect(within(alert).queryByText(/rep|admin/i)).toBeNull();
   });
 });

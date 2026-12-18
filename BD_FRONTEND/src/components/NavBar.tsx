@@ -155,7 +155,7 @@ export default function NavBar() {
           activePath={activePath}
         />
       )}
-      {/* One entry only (Settings, for a rep or manager): a plain link, not a menu of one. */}
+      {/* One entry only (Settings, for a rep): a plain link, not a menu of one. */}
       {model.adminMenu.length === 1 && (
         <Link
           href={model.adminMenu[0].path}

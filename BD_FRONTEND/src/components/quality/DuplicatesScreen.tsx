@@ -3,7 +3,7 @@
 /**
  * The duplicate review screen (task M2-B5, milestone/m2.md section 19).
  *
- * Needed so a manager or admin can settle the pairs the import flagged as possible duplicates:
+ * Needed so an admin can settle the pairs the import flagged as possible duplicates:
  * open a pair, compare the two people, merge them or say they are different (D-092, D-108).
  * Every action is a call to the generated API client and the screen shows what the server
  * answered. It decides nothing: the buttons are shown to every signed-in user and the server

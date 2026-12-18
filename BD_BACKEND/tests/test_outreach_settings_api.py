@@ -197,11 +197,11 @@ REQUESTS = [
 
 
 @pytest.mark.parametrize(("method", "url", "body"), REQUESTS)
-@pytest.mark.parametrize("role", [UserRole.REP, UserRole.MANAGER])
-def test_rep_and_manager_get_403_everywhere(
+@pytest.mark.parametrize("role", [UserRole.REP])
+def test_rep_gets_403_everywhere(
     db_session: Session, app: FastAPI, role: UserRole, method: str, url: str, body: object
 ) -> None:
-    """Every /sending route is forbidden to a manager; a rep is refused all but GET /limits."""
+    """A rep is refused every /sending route except GET /limits."""
     if role is UserRole.REP and (method, url) == ("get", "/sending/limits"):
         pytest.skip("T-547: a rep may read the limits (see the read-only test below)")
     client = _client(db_session, app, make_user(db_session, role=role))
@@ -212,13 +212,11 @@ def test_rep_and_manager_get_403_everywhere(
 
 
 def test_rep_reads_limits_but_cannot_save_them(db_session: Session, app: FastAPI) -> None:
-    """T-547: a rep gets 200 on GET /sending/limits and 403 on PUT; a manager gets 403 on both."""
+    """T-547: a rep gets 200 on GET /sending/limits and 403 on PUT."""
     rep = _client(db_session, app, make_user(db_session, role=UserRole.REP))
-    manager = _client(db_session, app, make_user(db_session, role=UserRole.MANAGER))
 
     assert rep.get("/sending/limits").status_code == 200
     assert rep.put("/sending/limits", json={"values": VALUES, "versions": {}}).status_code == 403
-    assert manager.get("/sending/limits").status_code == 403
 
 
 @pytest.mark.parametrize(("method", "url", "body"), REQUESTS)

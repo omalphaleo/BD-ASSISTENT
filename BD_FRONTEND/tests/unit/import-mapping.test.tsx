@@ -338,8 +338,8 @@ describe("MappingStep", () => {
     expect(await screen.findByText("No source profiles yet.")).toBeInTheDocument();
   });
 
-  it("rep and manager do not see Manage profiles", async () => {
-    mocks.role.value = "manager";
+  it("a rep does not see Manage profiles", async () => {
+    mocks.role.value = "rep";
     render(<MappingStep importId={IMPORT_ID} onDone={vi.fn()} />);
     await screen.findByText("Map the columns");
 
@@ -347,7 +347,7 @@ describe("MappingStep", () => {
   });
 
   it("does not show an update-mapping action for an already selected profile", async () => {
-    mocks.role.value = "manager";
+    mocks.role.value = "rep";
     render(<MappingStep importId={IMPORT_ID} onDone={vi.fn()} initialProfileId={PROFILE.id} />);
     await screen.findByText("Map the columns");
 

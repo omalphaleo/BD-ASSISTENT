@@ -1,7 +1,7 @@
 """Tests of GET /campaigns/{id}/sending-status and /results.csv on a real PostgreSQL (M5-A8).
 
 Needed because the campaign operation panel and the results download answer "what happened to
-each lead's three emails", must keep a rep to their own campaigns while managers and admins read
+each lead's three emails", must keep a rep to their own campaigns while admins read
 all (Q-ROLES-03), and the CSV must neutralise formula injection and be audited without personal
 data (D-087). Users sign in through a real session cookie; data is synthetic.
 """
@@ -111,11 +111,11 @@ def test_status_pages_by_lead(db_session: Session, app: FastAPI) -> None:
 
 
 def test_status_role_scoping(db_session: Session, app: FastAPI) -> None:
-    """The owner and any manager or admin read it; another rep gets a fixed 404."""
+    """The owner and any admin read it; another rep gets a fixed 404."""
     campaign, _, _ = make_planned_messages(db_session)
     url = f"/campaigns/{campaign.id}/sending-status"
     assert _client(db_session, app, _owner(db_session, campaign)).get(url).status_code == 200
-    for role in (UserRole.MANAGER, UserRole.ADMIN):
+    for role in (UserRole.ADMIN,):
         viewer = make_user(db_session, role=role)
         assert _client(db_session, app, viewer).get(url).status_code == 200
     stranger = _client(db_session, app, make_user(db_session)).get(url)
@@ -183,17 +183,17 @@ def test_results_csv_is_audited_without_personal_data(db_session: Session, app: 
 
 
 def test_results_csv_scoping(db_session: Session, app: FastAPI) -> None:
-    """Another rep gets 404 and no audit row; a manager and an admin may download."""
+    """Another rep gets 404 and no audit row; an admin may download."""
     campaign, _, _ = make_planned_messages(db_session)
     url = f"/campaigns/{campaign.id}/results.csv"
     assert _client(db_session, app, make_user(db_session)).get(url).status_code == 404
-    for role in (UserRole.MANAGER, UserRole.ADMIN):
+    for role in (UserRole.ADMIN,):
         viewer = make_user(db_session, role=role)
         assert _client(db_session, app, viewer).get(url).status_code == 200
     count = db_session.scalars(
         select(AuditLog).where(AuditLog.action == AuditAction.EXPORT_CAMPAIGN_RESULTS_DOWNLOADED)
     ).all()
-    assert len(count) == 2
+    assert len(count) == 1
 
 
 def test_results_csv_refuses_more_than_the_limit(

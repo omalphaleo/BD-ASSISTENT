@@ -2,7 +2,7 @@
 
 Needed so the Activity tab shows the whole history of a campaign, from creation to the last
 follow-up, with one read call (T-537). Reuses the campaign-detail visibility (a rep sees only
-own campaigns, managers and admins read all) and writes nothing.
+own campaigns, admins read all) and writes nothing.
 """
 
 import uuid

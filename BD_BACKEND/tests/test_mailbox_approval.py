@@ -237,7 +237,7 @@ def test_unknown_mailbox_and_non_admin(db_session: Session, queued: list) -> Non
     with pytest.raises(PermissionDeniedError):
         approve_mailbox(db_session, make_user(db_session), mailbox.id)
     with pytest.raises(PermissionDeniedError):
-        list_approvals(db_session, make_user(db_session, role=UserRole.MANAGER))
+        list_approvals(db_session, make_user(db_session, role=UserRole.REP))
 
 
 # --- List ----------------------------------------------------------------------------------------
@@ -366,10 +366,10 @@ def test_routes_errors(db_session: Session, app: FastAPI, queued: list) -> None:
     assert client.post(f"/mailbox-approvals/{pending.id}/reject", json={}).status_code == 422
 
 
-def test_routes_refuse_rep_and_manager(db_session: Session, app: FastAPI) -> None:
-    """A rep and a manager get 403 on the list and on every action."""
+def test_routes_refuse_rep(db_session: Session, app: FastAPI) -> None:
+    """A rep gets 403 on the list and on every action."""
     mailbox = _mailbox(db_session, PENDING)
-    for role in (UserRole.REP, UserRole.MANAGER):
+    for role in (UserRole.REP,):
         client = _client(db_session, app, make_user(db_session, role=role))
         assert client.get("/mailbox-approvals").status_code == 403
         for action in ("approve", "reject", "revoke"):

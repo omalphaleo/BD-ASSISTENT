@@ -2,7 +2,7 @@
 
 Needed because campaign creation must reuse the M3 eligibility service exactly (opted-out leads
 always excluded, exclusion counts equal the service), keep excluded leads with their reason,
-enforce ownership (a rep sees only own campaigns, managers and admins are read-only) and write an
+enforce ownership (a rep sees only own campaigns, admins are read-only) and write an
 audit event without lead data. Users and leads are synthetic; sign-in uses a real session cookie.
 """
 
@@ -427,11 +427,9 @@ def test_too_many_leads_is_rejected_and_nothing_is_saved(
     assert db_session.scalar(select(func.count()).select_from(Campaign)) == before
 
 
-@pytest.mark.parametrize("role", [UserRole.MANAGER, UserRole.ADMIN])
-def test_manager_and_admin_cannot_create_or_submit(
-    db_session: Session, app: FastAPI, role: UserRole
-) -> None:
-    """Only reps create campaigns (owner only); managers and admins get 403 on both writes."""
+@pytest.mark.parametrize("role", [UserRole.ADMIN])
+def test_admin_cannot_create_or_submit(db_session: Session, app: FastAPI, role: UserRole) -> None:
+    """Only reps create campaigns (owner only); admins get 403 on both writes."""
     client = _client(db_session, app, make_user(db_session, role=role))
     campaign = make_campaign(db_session)
 
@@ -503,11 +501,9 @@ def test_rep_cannot_see_or_submit_another_reps_campaign(db_session: Session, app
     assert intruder.get(CAMPAIGNS_URL).json()["items"] == []
 
 
-@pytest.mark.parametrize("role", [UserRole.MANAGER, UserRole.ADMIN])
-def test_manager_and_admin_read_every_campaign(
-    db_session: Session, app: FastAPI, role: UserRole
-) -> None:
-    """Managers and admins list and open campaigns of any rep (read-only)."""
+@pytest.mark.parametrize("role", [UserRole.ADMIN])
+def test_admin_reads_every_campaign(db_session: Session, app: FastAPI, role: UserRole) -> None:
+    """Admins list and open campaigns of any rep (read-only)."""
     campaign = make_campaign(db_session)
     client = _client(db_session, app, make_user(db_session, role=role))
 

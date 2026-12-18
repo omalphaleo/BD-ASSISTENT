@@ -1,8 +1,8 @@
 """Tests of start, pause, resume and the completion estimate on a real PostgreSQL (M5-A4).
 
 Needed because these four actions are how a rep turns an approved campaign into queued mail and
-controls it (D-015, D-083, D-091): only the owning rep may start, pause or resume (managers and
-admins read only), every state change is guarded and audited without recipient data, a pause holds
+controls it (D-015, D-083, D-091): only the owning rep may start, pause or resume (admins
+read only), every state change is guarded and audited without recipient data, a pause holds
 waiting messages and a resume never plans one earlier than now. Data is synthetic.
 """
 
@@ -177,17 +177,6 @@ def test_start_without_a_mailbox_is_refused(db_session: Session) -> None:
     campaign = make_startable_campaign(db_session, with_mailbox=False)
     with pytest.raises(NoMailboxError):
         control.start_campaign(db_session, _owner(db_session, campaign), campaign.id)
-
-
-def test_a_manager_cannot_operate_a_campaign(db_session: Session) -> None:
-    """Start, pause and resume are closed to a manager (decision 3, D-021): PermissionDenied."""
-    campaign = make_startable_campaign(db_session)
-    manager = make_user(db_session, role=UserRole.MANAGER)
-    for action in (control.start_campaign, control.resume_campaign):
-        with pytest.raises(PermissionDeniedError):
-            action(db_session, manager, campaign.id)
-    with pytest.raises(PermissionDeniedError):
-        control.pause_campaign(db_session, manager, campaign.id, pause_reason="Test pause")
 
 
 def test_an_admin_cannot_start_a_campaign(db_session: Session) -> None:
@@ -403,12 +392,12 @@ def test_estimate_for_a_running_campaign_counts_unsent_first_emails(db_session: 
     assert after.estimated_end_date is not None  # counted from the real send of step 1
 
 
-def test_estimate_is_read_only_for_a_manager_and_hidden_from_another_rep(
+def test_estimate_is_readable_by_an_admin_and_hidden_from_another_rep(
     db_session: Session,
 ) -> None:
-    """A manager or admin may read any campaign's estimate; another rep gets 'not found'."""
+    """An admin may read any campaign's estimate; another rep gets 'not found'."""
     campaign = make_startable_campaign(db_session)
-    for role in (UserRole.MANAGER, UserRole.ADMIN):
+    for role in (UserRole.ADMIN,):
         viewer = make_user(db_session, role=role)
         assert (
             control.estimate_campaign(db_session, viewer, campaign.id).remaining_first_emails == 1

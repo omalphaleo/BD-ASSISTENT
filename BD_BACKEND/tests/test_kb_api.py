@@ -115,9 +115,9 @@ def test_anonymous_user_gets_401(db_session: Session, app: FastAPI) -> None:
     assert client.post(URL, json=VALID_BODY).status_code == 403
 
 
-@pytest.mark.parametrize("role", [UserRole.REP, UserRole.MANAGER, UserRole.ADMIN])
+@pytest.mark.parametrize("role", [UserRole.REP, UserRole.ADMIN])
 def test_every_role_can_read(db_session: Session, app: FastAPI, role: UserRole) -> None:
-    """D-113: reps, managers and admins all list and open knowledge items."""
+    """D-113: reps and admins both list and open knowledge items."""
     item = make_knowledge_item(db_session)
     client = _client(db_session, app, make_user(db_session, role=role))
 
@@ -129,9 +129,9 @@ def test_every_role_can_read(db_session: Session, app: FastAPI, role: UserRole) 
     assert detail.status_code == 200
 
 
-@pytest.mark.parametrize("role", [UserRole.REP, UserRole.MANAGER])
+@pytest.mark.parametrize("role", [UserRole.REP])
 def test_only_the_admin_can_write(db_session: Session, app: FastAPI, role: UserRole) -> None:
-    """Reps and managers get 403 on create, edit, approve and retire, and nothing changes."""
+    """Reps get 403 on create, edit, approve and retire, and nothing changes."""
     item = make_knowledge_item(db_session)
     client = _client(db_session, app, make_user(db_session, role=role))
 

@@ -2,7 +2,7 @@
 
 Needed so the owning rep and any admin can attach files to a campaign's first email. Thin
 handlers: every rule lives in campaigns.attachments. Listing and downloading need VIEW_CAMPAIGNS
-(a rep sees own campaigns, managers and admins all); uploading and removing need
+(a rep sees own campaigns, admins all); uploading and removing need
 MANAGE_CAMPAIGN_ATTACHMENTS (reps and admins) and the service re-checks ownership. Errors use
 fixed messages and never echo the file name or content.
 """

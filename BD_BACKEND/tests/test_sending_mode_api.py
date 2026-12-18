@@ -51,7 +51,7 @@ def _client(session: Session, app: FastAPI, role: UserRole | None) -> TestClient
     return client
 
 
-@pytest.mark.parametrize("role", [UserRole.REP, UserRole.MANAGER, UserRole.ADMIN])
+@pytest.mark.parametrize("role", [UserRole.REP, UserRole.ADMIN])
 def test_every_signed_in_role_reads_test_mode_by_default(
     app: FastAPI, db_session: Session, role: UserRole
 ) -> None:

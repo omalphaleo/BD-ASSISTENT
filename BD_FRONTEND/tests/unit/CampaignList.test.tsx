@@ -80,8 +80,8 @@ describe("CampaignList", () => {
     expect(screen.getByText("—")).not.toHaveAttribute("title");
   });
 
-  it("hides the New campaign link for an admin and a manager (only reps create)", async () => {
-    for (const role of ["admin", "manager"]) {
+  it("hides the New campaign link for an admin (only reps create)", async () => {
+    for (const role of ["admin"]) {
       mocks.role.current = role;
       mocks.list.mockResolvedValue({ data: { items: [campaign] } });
       const { unmount } = render(<CampaignList />);

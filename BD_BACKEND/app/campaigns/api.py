@@ -1,7 +1,7 @@
 """Campaign routes under /campaigns: create, submit, retry, list, detail and leads (M4-B1, B3).
 
 Needed so the wizard can create a campaign from a segment or a search and the owner (and, read-only,
-managers and admins) can follow it. Thin handlers: every rule lives in campaigns.services.
+admins) can follow it. Thin handlers: every rule lives in campaigns.services.
 Creating, submitting and retrying need CREATE_CAMPAIGN (reps), reading needs VIEW_CAMPAIGNS
 (all roles); ownership is checked again in the service. Errors use fixed messages and never
 echo input.
@@ -128,7 +128,7 @@ def create_campaign(body: CampaignCreate, request: Request, author: Author, db: 
     "/{campaign_id}/submit",
     response_model=CampaignResponse,
     responses={
-        403: {"description": "Not the campaign's owner (a manager or admin is read-only)."},
+        403: {"description": "Not the campaign's owner (an admin is read-only)."},
         404: {"description": "No such campaign, or another rep's."},
         409: {"description": "The campaign was already submitted."},
         422: {"description": "The campaign has no eligible leads."},
@@ -150,7 +150,7 @@ def submit_campaign(campaign_id: uuid.UUID, author: Author, db: Db, queue: Queue
     "/{campaign_id}/leads",
     response_model=CampaignLeadsAddResponse,
     responses={
-        403: {"description": "Not the campaign's owner (a manager or admin is read-only)."},
+        403: {"description": "Not the campaign's owner (an admin is read-only)."},
         404: {"description": "No such campaign, or another rep's."},
         409: {"description": "The campaign is no longer a draft."},
         422: {"description": "No ids, more than 500, or a repeated id."},
@@ -174,7 +174,7 @@ def add_campaign_leads(
     "/{campaign_id}/retry",
     response_model=CampaignResponse,
     responses={
-        403: {"description": "Not the campaign's owner (a manager or admin is read-only)."},
+        403: {"description": "Not the campaign's owner (an admin is read-only)."},
         404: {"description": "No such campaign, or another rep's."},
         409: {"description": "The campaign is not generating."},
     },
@@ -191,7 +191,7 @@ def retry_campaign(campaign_id: uuid.UUID, author: Author, db: Db, queue: Queue)
 
 @router.get("", response_model=CampaignListResponse)
 def list_campaigns(viewer: Viewer, db: Db) -> CampaignListResponse:
-    """List the campaigns the caller may see: a rep's own, or all of them for a manager or admin."""
+    """List the campaigns the caller may see: a rep's own, or all of them for an admin."""
     return services.list_campaigns(db, viewer)
 
 

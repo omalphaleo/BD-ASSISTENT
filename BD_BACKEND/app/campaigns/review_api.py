@@ -1,8 +1,8 @@
 """Sequence review routes under /sequences: view, edit, regenerate, reject, approve (M4-B4, T-224).
 
-Needed so the rep can work through drafted sequences and a manager or admin can follow them
+Needed so the rep can work through drafted sequences and an admin can follow them
 read-only. Thin handlers: every rule lives in campaigns.review. Reading needs VIEW_CAMPAIGNS (a
-rep sees own sequences, a manager or admin all), editing, regenerating and rejecting need
+rep sees own sequences, an admin all), editing, regenerating and rejecting need
 EDIT_DRAFT; ownership is checked again in the service. Approving a lead and sending it back with
 feedback are admin-only (APPROVE_DRAFT, REJECT_DRAFTS) and act on that one lead (T-224); the rep's
 "Request Approval" lives in outreach/control_api.py because it alerts the admins. Errors use
@@ -106,7 +106,7 @@ def _error(status_code: int, detail: str) -> JSONResponse:
 
 
 _ACTION_RESPONSES: dict[int | str, dict[str, Any]] = {
-    403: {"description": "Not the campaign's owner (a manager or admin is read-only)."},
+    403: {"description": "Not the campaign's owner (an admin is read-only)."},
     404: {"description": "No such sequence, or another rep's."},
     409: {"description": "The sequence is not in a state this action needs."},
 }
@@ -121,7 +121,7 @@ def list_sequences(
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> SequenceListResponse:
-    """The review queue: own sequences for a rep, all of them (read-only) for a manager or admin."""
+    """The review queue: own sequences for a rep, all of them (read-only) for an admin."""
     return review.list_sequences(
         db, viewer, campaign_id=campaign_id, status=status, limit=limit, offset=offset
     )

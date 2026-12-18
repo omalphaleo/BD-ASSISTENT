@@ -3,7 +3,7 @@
 /**
  * Side-by-side comparison of two possible duplicate people, with the merge editor (task M2-B5).
  *
- * Needed so a manager can see both records, pick or type the value to keep for every field (the
+ * Needed so an admin can see both records, pick or type the value to keep for every field (the
  * server pre-selects the most recent one) and merge, or say the two are different people. It
  * decides nothing: it sends the survivor and the chosen texts, and the screen shows the
  * server's answer. Both actions need a second click to confirm.

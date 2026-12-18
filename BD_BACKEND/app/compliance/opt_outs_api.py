@@ -1,8 +1,8 @@
 """Opt-out routes under /opt-outs (M3-B1, D-066, D-067).
 
-Needed so any BD user can list and add opt-outs and a manager or admin can remove one with a
+Needed so any BD user can list and add opt-outs and an admin can remove one with a
 reason. Thin handlers: the rules live in compliance.opt_outs. Permissions: VIEW_OPT_OUTS (list),
-ADD_OPT_OUT (add, all roles) and REMOVE_OPT_OUT (manager and admin); the service re-checks
+ADD_OPT_OUT (add, all roles) and REMOVE_OPT_OUT (admin); the service re-checks
 them and audits each change. Errors use fixed messages and never echo submitted values.
 """
 

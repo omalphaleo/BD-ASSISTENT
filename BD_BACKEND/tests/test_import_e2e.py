@@ -111,9 +111,9 @@ def rep(db_session: Session) -> User:
 
 
 @pytest.fixture
-def manager(db_session: Session) -> User:
-    """A manager: may assign leads and sees every import."""
-    return make_user(db_session, role=UserRole.MANAGER)
+def admin(db_session: Session) -> User:
+    """An admin: may assign leads and sees every import."""
+    return make_user(db_session, role=UserRole.ADMIN)
 
 
 @pytest.fixture
@@ -243,11 +243,11 @@ def test_the_job_audited_start_and_finish_without_lead_data(
     assert all("@" not in str(row.summary) for row in rows if row.summary)
 
 
-def test_a_manager_assigns_the_leads_whose_owner_matched_no_user(
-    db_session: Session, app: FastAPI, manager: User, finished_import: uuid.UUID
+def test_an_admin_assigns_the_leads_whose_owner_matched_no_user(
+    db_session: Session, app: FastAPI, admin: User, finished_import: uuid.UUID
 ) -> None:
-    """ "Zed Smith" matched nobody: the manager assigns that group and the lead gets the owner."""
-    client = _client(db_session, app, manager)
+    """ "Zed Smith" matched nobody: the admin assigns that group and the lead gets the owner."""
+    client = _client(db_session, app, admin)
     target = make_user(db_session, email="target@example.com")
 
     groups = client.get(f"/imports/{finished_import}/unmatched-owners").json()
@@ -266,7 +266,7 @@ def test_a_manager_assigns_the_leads_whose_owner_matched_no_user(
 def test_a_rep_cannot_assign_and_another_rep_cannot_see_the_import(
     db_session: Session, app: FastAPI, rep_client: TestClient, finished_import: uuid.UUID
 ) -> None:
-    """Assigning needs a manager (403 for a rep); a different rep gets 404 for the report."""
+    """Assigning needs an admin (403 for a rep); a different rep gets 404 for the report."""
     other = _client(db_session, app, make_user(db_session))
 
     assert rep_client.get(f"/imports/{finished_import}/unmatched-owners").status_code == 403

@@ -126,7 +126,7 @@ def _require_editable(actor: User, campaign: Campaign) -> None:
     """The owner or an admin may change files, and only while the campaign is not locked.
 
     Raises:
-        PermissionDeniedError: A manager, or a rep who does not own the campaign.
+        PermissionDeniedError: An admin, or a rep who does not own the campaign.
         AttachmentsLockedError: The campaign is running, completed or cancelled.
     """
     if not (actor.role is UserRole.ADMIN or is_owner(actor, campaign.owner_id)):
@@ -144,7 +144,7 @@ class AttachmentListing:
 
 
 def list_attachments(db: Session, actor: User, campaign_id: uuid.UUID) -> AttachmentListing:
-    """The campaign's files in upload order (visible to the owner, managers and admins).
+    """The campaign's files in upload order (visible to the owner, admins).
 
     Raises:
         CampaignNotFoundError: No such campaign, or it is another rep's.
@@ -195,7 +195,7 @@ def add_attachment(
 
     Raises:
         CampaignNotFoundError: No such campaign, or it is another rep's.
-        PermissionDeniedError: A manager, or a rep who does not own the campaign.
+        PermissionDeniedError: An admin, or a rep who does not own the campaign.
         AttachmentsLockedError: The campaign is running, completed or cancelled.
         AttachmentRejectedError: Wrong type, unsafe content, a link, more than 5 files or more
             than 10 MB in total.
@@ -272,7 +272,7 @@ def remove_attachment(
 
     Raises:
         CampaignNotFoundError: No such campaign, or it is another rep's.
-        PermissionDeniedError: A manager, or a rep who does not own the campaign.
+        PermissionDeniedError: An admin, or a rep who does not own the campaign.
         AttachmentsLockedError: The campaign is running, completed or cancelled.
         AttachmentNotFoundError: No such attachment on that campaign.
     """

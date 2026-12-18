@@ -177,11 +177,11 @@ def test_a_job_already_in_the_queue_is_refused(
 def test_only_the_uploader_may_start(
     db_session: Session, app: FastAPI, rep_client: TestClient, queue: RecordingQueue
 ) -> None:
-    """A manager can see the import but cannot start it: 409 not_startable, nothing queued."""
+    """An admin can see the import but cannot start it: 409 not_startable, nothing queued."""
     import_id = _upload_and_map(rep_client, FULL_MAPPING)
-    manager = make_user(db_session, role=UserRole.MANAGER)
+    admin = make_user(db_session, role=UserRole.ADMIN)
 
-    response = _client(db_session, app, manager).post(f"/imports/{import_id}/start")
+    response = _client(db_session, app, admin).post(f"/imports/{import_id}/start")
 
     assert response.status_code == 409
     assert response.json()["code"] == "not_startable"
