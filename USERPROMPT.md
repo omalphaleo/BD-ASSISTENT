@@ -9010,3 +9010,153 @@ Status: Completed
 Summary: Leads page now uses the login page's look: blue accent, navy text, cool grey borders and the soft blue gradient background. Done with a page-scoped token override (`LEADS_LOGIN_THEME` in `leads/page.tsx`), so other pages and dark mode are unchanged. Not checked in a browser.
 
 Status update: Completed (2026-12-17).
+
+## T-583: Build the sidebar from the reference image, with the logo (2026-12-17)
+
+Prompt: [image of the target sidebar: logo, Dashboard, Leads (active navy pill), Import, Opt-outs, Campaigns, Review, Outbox, Replies, rule, Knowledge Base, Settings Menu] i want this side bar please make it and tell me where i place my image in project folder so that can show in file code look same please
+
+Status: Completed
+
+Summary: New `components/shell-theme.css` (light sidebar, one-row items, navy active pill, rule before Knowledge Base, white top bar), new line icons in `NavIcons.tsx` (house, import, opt-out, megaphone, star, envelope, reply, book, gear), icons on the Import and Opt-outs sub-links, and the logo image shown at `/brand/alphaleo-logo.png` (file `BD_FRONTEND/public/brand/alphaleo-logo.png`, to be added by the user). `tsc` and ESLint clean; not viewed in a browser.
+
+Status update: Completed (2026-12-17).
+
+## T-584: Fix sidebar labels wrapping and icon sizes (2026-12-17)
+
+Prompt: [screenshot of the sidebar: "Dashboard", "Campaigns", "Knowledge base", "Settings menu" break across two lines, Knowledge base and Settings icons are tiny] fix structing please
+
+Status: Completed
+
+Summary: In `shell-theme.css` the sidebar labels no longer break mid-word (nowrap with ellipsis), all icons are a fixed 22px (Knowledge base and Settings icons were shrinking), the Settings menu chevron is pinned to the row end, and padding, gap and font are slightly smaller to fit the narrow sidebar. Not viewed in a browser.
+
+Status update: Completed (2026-12-17).
+
+## T-585: Make the sidebar content bigger (2026-12-17)
+
+Prompt: make sidebar content big
+
+Status: Completed
+
+Summary: Sidebar default width 162 to 240 (`ShellFrame.tsx`, tests updated) and larger logo, labels (18px), icons (26px) and row padding in `shell-theme.css`. A width already saved in the browser still wins: double-click the sidebar's right edge to reset. Not viewed in a browser.
+
+Status update: Completed (2026-12-17).
+
+## T-586: Give the sidebar a distinct shade of white (2026-12-17)
+
+Prompt: give different shade of white to sidebar so that we can easily identify which one is the part of component which one is part of sidebar
+
+Status: Completed
+
+Summary: Sidebar background changed from `#f8fafc` to a cooler `#eaf0f8` with a firmer right border (`#d5dee9`) in `shell-theme.css`, so it separates clearly from the page and the white cards. Not viewed in a browser.
+
+Status update: Completed (2026-12-17).
+
+## T-587: Change the green buttons to the logo navy (2026-12-17)
+
+Prompt: [screenshot of the Import page with teal-green Upload button, active tab and links] change all button color from green to company logo color button
+
+Status: Completed
+
+Summary: The light-theme accent tokens in `globals.css` (`--accent-primary`, `--accent-hover`, `--accent-soft`, `--focus-ring`, `--text-link`) changed from teal to the logo navy `#0F234B` (hover `#18346B`), so every button, active tab, link and focus ring that uses them is navy. Dark theme untouched. Not viewed in a browser.
+
+Status update: Completed (2026-12-17).
+
+## T-588: Remove dark mode from the whole app (2026-12-17)
+
+Prompt: remove dark mode from entire app please
+
+Status: Completed
+
+Summary: Dark mode is gone: the toggle button, `lib/theme.ts`, the no-flash init script, every `[data-theme="dark"]` rule in `globals.css`, the `:not([data-theme="dark"])` guards in `shell-theme.css`, and the theme-storage tests. The app is light only. `tsc` and ESLint clean; tests not run (Vitest will not start here).
+
+Status update: Completed (2026-12-17).
+
+## T-589: Sidebar shade that stands apart from the pages (2026-12-17)
+
+Prompt: use different shade in sidebar current one  merge with diff pages show give differenshades
+
+Status: Completed
+
+Summary: Sidebar background changed from `#eaf0f8` to a clearly deeper blue-grey `#dde7f3` with border `#bccbdf` (`shell-theme.css`), so it no longer blends with the page background (`#f4f7fb`) or the white cards. Not viewed in a browser.
+
+Status update: Completed (2026-12-17).
+
+## T-590: Darker separator lines and a right shadow on the sidebar (2026-12-17)
+
+Prompt: and seperation line in b/w sidebar look slightly dark and sidebar give slightly shadow effect on right
+
+Status: Completed
+
+Summary: In `shell-theme.css` the two lines inside the sidebar (under the logo, above Knowledge base) went from `#e2e8f0` to a slightly darker `#b4c3d8`, and the sidebar's right-edge shadow is stronger and wider (`4px 0 14px rgba(15, 35, 75, 0.14)`). Not viewed in a browser.
+
+Status update: Completed (2026-12-17).
+
+## T-591: Login-page background on every signed-in page, behind the content (2026-12-17)
+
+Prompt: use login page background image in all pages and make sure it did not hide our button field data it should be stay behin
+
+Status: Completed
+
+Summary: New `AppBackdrop.tsx` and `app-backdrop.module.css` draw the login page's blobs and wave on every signed-in page, rendered once in `AppShell.tsx`. They are fixed, `z-index: -1` (behind all content, no stacking context created, so dialogs and the sidebar are unaffected) and `pointer-events: none`. `tsc` and ESLint clean; not viewed in a browser.
+
+Status update: Completed (2026-12-17).
+
+## T-592: Transparent top bar, account block at the sidebar bottom, logo button when the sidebar is hidden (2026-12-17)
+
+Prompt: [screenshot of the Replies page: white top bar over the blue background] nav bar should also blend with background and in sidebar in end we should show admin logo and when we minimize side bar it should so logo of button and when we click it open that page and open sidebar and for company logo i put alphaleo lion image seperate with name in brand folder
+
+Status: Needs input
+
+Summary: Top bar is now a light blurred tint that blends with the background (no white block or line). New `SidebarAccount.tsx` pins the signed-in user (avatar, email, role, link to My profile) at the bottom of the sidebar. New `SidebarLogoButton` in `ShellFrame.tsx` shows the company mark in the top bar while the sidebar is hidden; clicking it reopens the sidebar. The lion-only file was not found: `public/brand/` holds only `alphaleo-logo.png`, and the button expects `public/brand/alphaleo-mark.png`. `tsc` and ESLint clean; not viewed in a browser.
+
+Status update: Needs input (2026-12-17): the lion-only image must be saved as `BD_FRONTEND/public/brand/alphaleo-mark.png`.
+
+## T-593: Minimised sidebar becomes a half-width icon rail with the bare logo (2026-12-17)
+
+Prompt: [screenshot of the full sidebar] is should minimize half only should show image like way it is not put in container
+
+Status: Completed
+
+Summary: Minimising the sidebar now leaves a 104px icon rail instead of hiding it: the bare lion mark on top (no box; click reopens the full sidebar), icons only (labels visually hidden, names kept for screen readers), and just the avatar at the bottom. The mark moved from the top bar into the sidebar (`AppShell.tsx`, `ShellFrame.tsx`, `shell-theme.css`). `tsc` and ESLint clean; not viewed in a browser, tests not run.
+
+Status update: Completed (2026-12-17).
+
+## T-594: Bigger lion mark in the rail, account block styled as a button (2026-12-17)
+
+Prompt: [screenshot of the minimised rail with a tiny lion] make it large it to short and where you show account name it should you look like button looks
+
+Status: Completed
+
+Summary: `alphaleo-mark.png` is an 8000x4500 canvas with the lion in the middle, so it rendered tiny. The rail logo is now cropped by CSS (a 64px window, image scaled so the lion fills it) with `mix-blend-mode: multiply` so the white canvas does not show as a box. The sidebar account block is now a navy button (white text, white avatar circle, shadow, darker on hover); in the rail it stays a bare navy avatar. Both in `shell-theme.css`. Not viewed in a browser.
+
+Status update: Completed (2026-12-17).
+
+## T-595: One account button in the sidebar that opens upward (2026-12-17)
+
+Prompt: [screenshot: a second navy account tile mid-sidebar plus the one at the bottom, a stray white box at the top right] fix this please it remove admin from nav and place it in sidebar remove one and while hoveing on sidebar profile mail address go blank and that profile button looks same like upper button while hovering and clicking it color should change and when click it then it should open from down to up two button sign out and my profile
+
+Status: Completed
+
+Summary: Removed the top-bar account menu and my duplicate `SidebarAccount` component, leaving the single `UserMenu` (variant "sidebar") at the bottom of the sidebar. Fixed the blank email on hover (generic dropdown hover made the text navy on the navy tile; all states are now explicitly white), added hover (lighter navy), open/pressed (darker navy, chevron up) states, and a menu that slides up from the button with My profile and Sign out. Account tests updated to the new button name. `tsc` clean; not viewed in a browser, tests not run.
+
+Status update: Completed (2026-12-17).
+
+## T-596: Account tile layout (name beside avatar, email below) and account menu back in the top bar (2026-12-17)
+
+Prompt: [screenshot of the sidebar account tile with the avatar above the email] name should be come beside user logo and mail below logo and also show admin button in nav too
+
+Status: Completed
+
+Summary: The sidebar account tile is now a grid: avatar with the name (the part of the email before "@", the API has no separate name) beside it, and the full email on a second row below. The top-bar account menu is back (`AppShell.tsx`), so the account shows in both places; its tests use the original "(rep)" button name again. `tsc` and ESLint clean; not viewed in a browser, tests not run.
+
+Status update: Completed (2026-12-17).
+
+## T-597: Account dropdown blends with the sidebar (2026-12-17)
+
+Prompt: [screenshot: the opened account menu is a plain white card above the navy tile] and dropdown button should blend like other button while opening
+
+Status: Completed
+
+Summary: The account menu opened from the sidebar tile now uses the sidebar's own look (tinted background, same row size, font, radius, hover tint and navy pressed state as the nav items) instead of a white card, in `shell-theme.css`. Not viewed in a browser.
+
+Status update: Completed (2026-12-17).

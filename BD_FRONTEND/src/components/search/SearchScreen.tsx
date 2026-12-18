@@ -636,7 +636,6 @@ export default function SearchScreen() {
           Export CSV sit in the row under it. */}
       <PageHeader
         title={headingForStatus(applied.lead_status ?? null)}
-        description="Find leads, then tick the ones you want. Opted-out leads are hidden unless you ask for them."
         titleExtra={
           role === "rep" && (
             <Tabs

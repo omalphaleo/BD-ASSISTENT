@@ -1,14 +1,13 @@
 /**
- * Tests for the main-menu rules of the Import area and the theme helpers (task T-173).
+ * Tests for the main-menu rules of the Import area (task T-173; theme tests removed in T-588).
  *
  * Needed so Quarantine, Duplicates and Unassigned stay out of the main menu while Import stays
- * highlighted on their pages, and so the saved theme choice is read and written safely.
+ * highlighted on their pages.
  */
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { activeNavPath, mainMenuItems } from "@/lib/nav-active";
 import { NAV_ITEMS } from "@/lib/nav-items";
-import { readStoredTheme, storeTheme, THEME_STORAGE_KEY } from "@/lib/theme";
 
 describe("main menu", () => {
   it("hides Quarantine, Duplicates and Unassigned, keeps Import and Leads", () => {
@@ -41,32 +40,5 @@ describe("main menu", () => {
     expect(activeNavPath(items, "/leads/import/abc")).toBe("/leads/import");
     expect(activeNavPath(items, "/leads/some-person-id")).toBe("/leads");
     expect(activeNavPath(items, "/nowhere")).toBeNull();
-  });
-});
-
-describe("theme storage", () => {
-  afterEach(() => {
-    window.localStorage.clear();
-    vi.restoreAllMocks();
-  });
-
-  it("saved choice round-trips and an invalid stored value is ignored", () => {
-    storeTheme("dark");
-    expect(readStoredTheme()).toBe("dark");
-
-    window.localStorage.setItem(THEME_STORAGE_KEY, "purple");
-    expect(readStoredTheme()).toBeNull();
-  });
-
-  it("blocked storage: reading returns null and writing does not throw", () => {
-    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
-      throw new Error("blocked");
-    });
-    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-      throw new Error("blocked");
-    });
-
-    expect(readStoredTheme()).toBeNull();
-    expect(() => storeTheme("light")).not.toThrow();
   });
 });

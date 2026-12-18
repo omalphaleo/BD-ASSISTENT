@@ -1,0 +1,442 @@
+/*
+ * Light sidebar and white top bar of the signed-in shell (T-583), after the reference design.
+ *
+ * Needed so the navigation matches the Alphaleo logo colour (#0F234B): logo on top, one row per
+ * item (icon beside a sentence-case label), a solid navy pill on the current page, a thin rule
+ * before Knowledge Base. Presentation only: links, menus and permissions of AppShell, NavBar and
+ * UserMenu are unchanged. The shell's classes are global (globals.css), so this is a plain
+ * stylesheet, not a CSS module (Next.js refuses module selectors that name no local class).
+ * It loads after the base rules. Light theme only: every rule is skipped when
+ * data-theme="dark" is set, so the dark theme keeps its own look.
+ */
+
+/* ---- sidebar frame ---- */
+.app-sidebar {
+  --navbar-bg: #dde7f3;
+  --navbar-fg: #0f234b;
+  --navbar-muted: #1e293b;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-3);
+  border-right: 1px solid #bccbdf;
+  box-shadow: 4px 0 14px rgba(15, 35, 75, 0.14);
+}
+
+/* Logo: left aligned, with a thin rule under it. */
+.app-sidebar .app-brand-logo {
+  padding: 0 var(--space-2) var(--space-4);
+  text-align: left;
+  border-bottom: 1px solid #b4c3d8;
+}
+
+.app-brand-logo img {
+  display: block;
+  width: 100%;
+  max-width: 220px;
+  height: auto;
+}
+
+/* ---- items: one row, icon then label ---- */
+.side-link {
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  font-size: var(--text-lg, 18px);
+  font-weight: 500;
+  letter-spacing: 0;
+  text-align: left;
+  text-transform: none;
+  border-radius: 10px;
+}
+
+/* T-584: labels stay on one line (the base rule broke words anywhere) and every icon keeps the
+   same 22px size; the base button rule let the icon shrink in the narrow sidebar. */
+.side-link .side-label,
+.side-sublink .side-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.side-link .side-icon,
+.side-sublink .side-icon {
+  flex: none;
+  width: 26px;
+  height: 26px;
+}
+
+/* Section arrow (Leads, Settings menu): a fixed small chevron at the row's right end. */
+.side-link-button {
+  position: relative;
+  padding-right: 32px;
+}
+
+.side-link-button .side-chevron {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  flex: none;
+  margin-top: -6px;
+}
+
+/* Inactive hover: a slightly darker tint. */
+.side-link:hover,
+.side-toggle:hover,
+.side-sublink:hover {
+  color: #0f234b;
+  background: rgba(15, 35, 75, 0.06);
+}
+
+/* Current page: solid navy pill, white icon and text, soft shadow. */
+.side-link[aria-current="page"],
+.side-sublink[aria-current="page"],
+.side-group[data-active="true"] > .side-link-button {
+  font-weight: 600;
+  color: #ffffff;
+  background: #0f234b;
+  border-radius: 10px;
+  box-shadow: 0 4px 10px rgba(15, 35, 75, 0.25);
+}
+
+.side-link[aria-current="page"]:hover,
+.side-sublink[aria-current="page"]:hover {
+  color: #ffffff;
+  background: #18346b;
+}
+
+/* Pages inside a section (Import, Opt-outs) look like top-level items: same row, no indent line. */
+.side-sublist {
+  gap: var(--space-1);
+  margin: var(--space-1) 0 0;
+  border-left: 0;
+}
+
+.side-sublink {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  font-size: var(--text-lg, 18px);
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  border-radius: 10px;
+}
+
+/* The small section arrow: centred on its row, white on the navy pill. */
+.side-toggle {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.side-group[data-active="true"] .side-toggle {
+  color: #ffffff;
+}
+
+/* Thin rule above Knowledge Base, separating the working pages from the reference pages. */
+.side-nav > a[href="/content/knowledge"] {
+  position: relative;
+  margin-top: 26px;
+}
+
+.side-nav > a[href="/content/knowledge"]::before {
+  position: absolute;
+  top: -14px;
+  right: 0;
+  left: 0;
+  content: "";
+  border-top: 1px solid #b4c3d8;
+}
+
+.sidebar-resizer:hover,
+.sidebar-resizer-active {
+  background: rgba(15, 35, 75, 0.15);
+}
+
+/* ---- top bar ---- */
+/* T-592: the bar blends with the page background. A very light, blurred tint (not fully clear)
+   keeps text readable when content scrolls under the sticky bar; no border line. */
+.app-topbar {
+  background: rgba(244, 247, 251, 0.55);
+  border-bottom: 0;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.app-brand-compact {
+  color: #0f234b;
+}
+
+.app-user .nav-dropdown-button {
+  color: #0f172a;
+}
+
+.user-avatar {
+  color: #ffffff;
+  background: #0f234b;
+}
+
+.user-role {
+  color: #64748b;
+}
+
+/* ---- T-595: the one account button at the bottom of the sidebar (UserMenu, variant "sidebar") ----
+   Navy like the app's buttons; lighter navy on hover and focus, darker while its menu is open
+   (pressed). All text colours are set explicitly here: the generic dropdown rules would otherwise
+   turn the text navy on hover, which made the email vanish against the navy tile. The menu opens
+   upward (the button sits at the bottom edge) with My profile and Sign out. */
+.sidebar-account {
+  position: relative;
+  flex: none;
+  /* margin-top:auto pushes it to the bottom of the sidebar column. */
+  margin-top: auto;
+}
+
+.sidebar-account .nav-dropdown {
+  display: block;
+  width: 100%;
+}
+
+.sidebar-account .nav-dropdown-button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 12px 14px;
+  color: #ffffff;
+  text-align: left;
+  background: #0f234b;
+  border-radius: 10px;
+  box-shadow: 0 4px 10px rgba(15, 35, 75, 0.25);
+  transition: background-color 0.15s;
+}
+
+.sidebar-account .nav-dropdown-button:hover,
+.sidebar-account .nav-dropdown-button:focus-visible {
+  color: #ffffff;
+  background: #18346b;
+}
+
+/* Menu open (clicked): darker navy, and the chevron points up (the menu is above). */
+.sidebar-account .nav-dropdown-button[aria-expanded="true"] {
+  color: #ffffff;
+  background: #0a1a38;
+}
+
+.sidebar-account .nav-dropdown-button svg {
+  flex: none;
+  margin-left: auto;
+}
+
+.sidebar-account .nav-dropdown-button[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+/* White avatar circle so it stands out on the navy button. */
+.sidebar-account .user-avatar {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  color: #0f234b;
+  background: #ffffff;
+}
+
+/* T-596: tile layout. The button's content is a two-column grid: the avatar and the name side by
+   side on the first row, the email on the second row below them, across the full width. */
+.sidebar-account .nav-dropdown-button > span {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 12px;
+  row-gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+
+.sidebar-account .sidebar-account-name {
+  overflow: hidden;
+  font-size: var(--text-md, 16px);
+  font-weight: 700;
+  color: #ffffff;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-account .sidebar-account-email {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: #c7d5e8;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+
+/* The menu: opens upward from the button, full width, sliding up. T-597: it blends with the
+   sidebar like the nav items do (same tint as the sidebar, same row size, font and corners), with
+   a soft shadow only so it reads as raised. */
+.sidebar-account .nav-dropdown-list {
+  top: auto;
+  right: 0;
+  bottom: calc(100% + 8px);
+  left: 0;
+  min-width: 0;
+  padding: 6px;
+  background: #dde7f3;
+  border: 1px solid #b4c3d8;
+  border-radius: 12px;
+  box-shadow: 0 -6px 16px rgba(15, 35, 75, 0.12);
+  animation: sidebar-menu-up 0.16s ease-out;
+}
+
+@keyframes sidebar-menu-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* My mailboxes / My profile / Sign out: the same rows as the sidebar's nav items. */
+.sidebar-account .nav-dropdown-list a,
+.sidebar-account .nav-menu-action {
+  min-height: 0;
+  padding: 11px 12px;
+  font-size: var(--text-md, 15px);
+  font-weight: 500;
+  color: #1e293b;
+  background: none;
+  border-radius: 10px;
+}
+
+.sidebar-account .nav-dropdown-list a:hover,
+.sidebar-account .nav-menu-action:hover {
+  color: #0f234b;
+  background: rgba(15, 35, 75, 0.06);
+}
+
+/* Current page and pressed: the same solid navy as the active nav item. */
+.sidebar-account .nav-dropdown-list a[aria-current="page"],
+.sidebar-account .nav-dropdown-list a:active,
+.sidebar-account .nav-menu-action:active {
+  font-weight: 600;
+  color: #ffffff;
+  background: #0f234b;
+}
+
+/* ---- T-593: minimised sidebar = half-width icon rail (wide screens only) ----
+   The bare lion mark sits on top (no box around it), then icons only, then the avatar. The
+   labels are visually hidden, not display:none, so every link keeps its accessible name. */
+.sidebar-logo-button {
+  /* T-594: alphaleo-mark.png is an 8000x4500 canvas with the lion in the middle (about 33.6% to
+     66.8% across, 20.7% to 79.4% down). This 64px window shows only the lion: the image is scaled
+     so the lion fills it (193px wide) and shifted left/up to line them up. */
+  position: relative;
+  display: none;
+  flex: none;
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  margin: 0 auto;
+  overflow: hidden;
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+
+.sidebar-logo-button img {
+  position: absolute;
+  top: -22px;
+  left: -64px;
+  display: block;
+  width: 193px;
+  max-width: none;
+  height: auto;
+  /* The canvas is white: multiply makes white vanish on the tinted sidebar (no box), keeps the lion. */
+  mix-blend-mode: multiply;
+}
+
+@media (min-width: 1024px) {
+  .app-shell[data-sidebar="closed"] {
+    grid-template-columns: 104px minmax(0, 1fr);
+  }
+
+  .app-shell[data-sidebar="closed"] .app-sidebar {
+    display: flex;
+    padding: var(--space-5) 12px;
+  }
+
+  /* Top: the full logo gives way to the bare mark; the rule under it shrinks to the rail. */
+  .app-shell[data-sidebar="closed"] .app-brand-logo > img {
+    display: none;
+  }
+
+  .app-shell[data-sidebar="closed"] .sidebar-logo-button {
+    display: block;
+  }
+
+  /* Icons only: centred, labels and arrows hidden (still readable by screen readers). */
+  .app-shell[data-sidebar="closed"] .side-link,
+  .app-shell[data-sidebar="closed"] .side-link-button {
+    justify-content: center;
+    padding: 14px 0;
+  }
+
+  .app-shell[data-sidebar="closed"] .side-label,
+  .app-shell[data-sidebar="closed"] .sidebar-account-name,
+  .app-shell[data-sidebar="closed"] .sidebar-account-email {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .app-shell[data-sidebar="closed"] .side-toggle,
+  .app-shell[data-sidebar="closed"] .side-chevron,
+  .app-shell[data-sidebar="closed"] .side-sublist,
+  .app-shell[data-sidebar="closed"] .sidebar-resizer {
+    display: none;
+  }
+
+  /* Bottom: just the avatar, no card around it. */
+  .app-shell[data-sidebar="closed"] .sidebar-account .nav-dropdown-button {
+    justify-content: center;
+    min-height: 0;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .app-shell[data-sidebar="closed"] .sidebar-account .nav-dropdown-button svg {
+    display: none;
+  }
+
+  .app-shell[data-sidebar="closed"] .sidebar-account .user-avatar {
+    color: #ffffff;
+    background: #0f234b;
+  }
+
+  /* In the narrow rail the menu is wider than the rail and opens to the right of it. */
+  .app-shell[data-sidebar="closed"] .sidebar-account .nav-dropdown-list {
+    right: auto;
+    left: 0;
+    min-width: 200px;
+  }
+
+  /* The plain text brand of the top strip is not needed beside the rail. */
+  .app-shell[data-sidebar="closed"] .app-brand-compact {
+    display: none;
+  }
+}
+
