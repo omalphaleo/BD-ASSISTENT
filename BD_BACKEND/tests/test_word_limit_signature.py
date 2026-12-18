@@ -52,9 +52,9 @@ def test_a_longer_signature_does_not_change_the_count() -> None:
     short = make_email(1, rep=RepSignature("Sam Rivera", None, "Alphaleo", None))
     long = make_email(1, rep=LONG_SIGNATURE_REP)
 
-    assert validators.words_before_signature(
-        short.body, spec
-    ) == validators.words_before_signature(long.body, spec)
+    assert validators.words_before_signature(short.body, spec) == validators.words_before_signature(
+        long.body, spec
+    )
     assert len(long.body.split()) > len(short.body.split())
 
 

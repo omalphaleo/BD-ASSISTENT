@@ -1,0 +1,57 @@
+/*
+ * Styles of the signed-in pages' background (T-591): the same shapes and colours as the login page
+ * (components/login/login.module.css), scoped by this CSS module.
+ *
+ * Needed so the shapes stay strictly behind the page: z-index -1 puts them under every normal
+ * element (no ancestor of the shell has a background or its own stacking context), and
+ * pointer-events none lets clicks pass through. Viewport units are divided by the app zoom
+ * (`--app-zoom`, T-230) like on the login page, because the zoom does not scale vw.
+ */
+.backdrop {
+  --vw: calc(1vw / var(--app-zoom, 1));
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.blob {
+  position: absolute;
+  border-radius: 50%;
+}
+
+.blobTopLeft {
+  top: calc(-16 * var(--vw));
+  left: calc(-14 * var(--vw));
+  width: calc(34 * var(--vw));
+  height: calc(34 * var(--vw));
+  background: radial-gradient(circle at 60% 60%, #e1ecfb, #eef4fc 70%);
+  opacity: 0.9;
+}
+
+.blobTopRight {
+  top: calc(-12 * var(--vw));
+  right: calc(-9 * var(--vw));
+  width: calc(30 * var(--vw));
+  height: calc(30 * var(--vw));
+  background: linear-gradient(145deg, #cfe0fb 0%, #8fb8f7 100%);
+  opacity: 0.55;
+}
+
+.blobBottomRight {
+  right: calc(-18 * var(--vw));
+  bottom: calc(-22 * var(--vw));
+  width: calc(50 * var(--vw));
+  height: calc(50 * var(--vw));
+  background: radial-gradient(circle at 40% 40%, #e7f0fc, #f2f7fd 75%);
+  opacity: 0.8;
+}
+
+.wave {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 62%;
+  height: 34%;
+}

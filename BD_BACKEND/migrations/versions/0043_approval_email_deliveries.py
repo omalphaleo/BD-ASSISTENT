@@ -12,8 +12,8 @@ Risks:
   lost; a request still being retried at that moment could then be emailed again.
 - Never edit this migration after it is applied.
 
-Revision ID: 0042
-Revises: 0041
+Revision ID: 0043
+Revises: 0042
 Create Date: 2026-12-17
 """
 
@@ -22,14 +22,21 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0042"
-down_revision: str | None = "0041"
+revision: str = "0043"
+down_revision: str | None = "0042"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    """Create the table, its unique key (the idempotency guard) and the admin index."""
+    """Create the table, its unique key (the idempotency guard) and the admin index.
+
+    This migration was first numbered 0042, which clashed with `0042_config_type_company_profile`
+    from another branch. A database that already ran it under the old number has the table, so
+    it is skipped there (such a database is re-stamped to 0041 and upgraded again).
+    """
+    if "approval_email_deliveries" in sa.inspect(op.get_bind()).get_table_names():
+        return
     op.create_table(
         "approval_email_deliveries",
         sa.Column(

@@ -17,14 +17,22 @@ import LogoutButton from "./LogoutButton";
 import NavDropdown from "./NavDropdown";
 
 /** Up to two capital letters from the part of the email before the "@" ("ada.lovelace" gives "AL"). */
-function initialsOf(email: string): string {
+export function initialsOf(email: string): string {
   const parts = email.split("@")[0].split(/[._\-\s]+/).filter(Boolean);
   const letters = parts.length > 1 ? parts[0][0] + parts[1][0] : (parts[0] ?? "?").slice(0, 2);
   return letters.toUpperCase();
 }
 
+/** The display name: the part of the email before the "@" (the API returns no separate name). */
+function nameOf(email: string): string {
+  return email.split("@")[0] || email;
+}
+
 /** Renders the account button (avatar, name, chevron) and its menu. */
-export default function UserMenu({ user }: Readonly<{ user: UserResponse }>) {
+export default function UserMenu({
+  user,
+  variant = "topbar",
+}: Readonly<{ user: UserResponse; variant?: "topbar" | "sidebar" }>) {
   const pathname = usePathname() ?? "";
   const model = buildNavModel(user.role);
   const activePath = activeNavPath(model.allItems, pathname);
@@ -37,7 +45,19 @@ export default function UserMenu({ user }: Readonly<{ user: UserResponse }>) {
           <span className="user-avatar" aria-hidden="true">
             {initialsOf(user.email)}
           </span>
-          <span className="user-name">{user.email}</span> <span className="user-role">({user.role})</span>
+          {variant === "sidebar" ? (
+            // T-596: name (the part of the email before "@") beside the avatar, the full email
+            // below them; both are direct children so the sidebar CSS can lay them out in a grid.
+            <>
+              <span className="sidebar-account-name">{nameOf(user.email)}</span>
+              <span className="sidebar-account-email">{user.email}</span>
+            </>
+          ) : (
+            <>
+              <span className="user-name">{user.email}</span>{" "}
+              <span className="user-role">({user.role})</span>
+            </>
+          )}
         </>
       }
       items={model.userMenu}

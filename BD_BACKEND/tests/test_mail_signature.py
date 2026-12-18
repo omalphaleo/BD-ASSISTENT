@@ -64,7 +64,7 @@ def test_html_signature_has_a_logo_cell_and_a_details_cell() -> None:
     assert 'alt="Alphaleo"' in html and 'width="96"' in html and 'border="0"' in html
     assert 'width="110"' in html
     assert '<div style="margin:0;font-weight:bold;">Sam Rivera</div>' in html
-    assert "font-weight:bold;\">Business Development Manager - Alphaleo</div>" in html
+    assert 'font-weight:bold;">Business Development Manager - Alphaleo</div>' in html
     # Links show a short domain as the visible text and the full address in the href.
     assert 'Website: <a href="https://alphaleo.tech/"' in html and ">alphaleo.tech</a>" in html
     assert 'href="https://www.linkedin.com/company/alphaleo/home/"' in html

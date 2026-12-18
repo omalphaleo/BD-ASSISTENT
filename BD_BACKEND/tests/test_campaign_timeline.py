@@ -245,9 +245,7 @@ def test_sent_failed_and_retried_emails_are_derived_from_the_queue(
     assert third.status is not OutreachMessageStatus.SENT
 
 
-def test_reply_unsubscribe_and_bounce_events_are_derived(
-    db_session: Session, app: FastAPI
-) -> None:
+def test_reply_unsubscribe_and_bounce_events_are_derived(db_session: Session, app: FastAPI) -> None:
     """A classified reply, an unsubscribe and a bounce appear on the replies tab."""
     campaign, client = _started(db_session, app)
     message = db_session.scalars(
