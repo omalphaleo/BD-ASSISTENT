@@ -126,9 +126,9 @@ describe("ImportReport", () => {
     render(<ImportReport importId="i1" />);
 
     // Each total is a value (dd) with its label (dt) in the same box (StatGrid, T-177).
-    const newLeads = (await screen.findByText("New leads")).closest(".stat");
+    const newLeads = (await screen.findByText("New leads")).closest("[data-stat]");
     expect(newLeads).toHaveTextContent("5");
-    expect(screen.getByText("Rows received").closest(".stat")).toHaveTextContent("10");
+    expect(screen.getByText("Rows received").closest("[data-stat]")).toHaveTextContent("10");
     expect(screen.getByText("personal email only")).toBeInTheDocument();
     expect(screen.getByText("Unexpected error while processing the row")).toBeInTheDocument();
     expect(screen.getByText("Completed")).toBeInTheDocument();
@@ -174,7 +174,7 @@ describe("ImportReport", () => {
       response: { status: 200 },
     });
     render(<ImportReport importId="i1" />);
-    await waitFor(() => expect(screen.getByText("Quarantined").closest(".stat")).toHaveTextContent("1"));
+    await waitFor(() => expect(screen.getByText("Quarantined").closest("[data-stat]")).toHaveTextContent("1"));
 
     fireEvent.click(await screen.findByRole("button", { name: "Download Quarantined CSV" }));
     await waitFor(() => expect(mocks.rowsCsv).toHaveBeenCalledTimes(1));
@@ -228,7 +228,7 @@ describe("ImportReport", () => {
     });
     render(<ImportReport importId="i1" />);
 
-    const card = (await screen.findByText("Quarantined")).closest(".stat");
+    const card = (await screen.findByText("Quarantined")).closest("[data-stat]");
     await waitFor(() => expect(card).toHaveTextContent("20"));
     fireEvent.click(screen.getByRole("button", { name: "Download Quarantined CSV" }));
 
@@ -246,7 +246,7 @@ describe("ImportReport", () => {
 
     expect(await screen.findByText("No row was rejected or quarantined.")).toBeInTheDocument();
     for (const label of ["Quarantined", "Rejected", "Possible duplicates"]) {
-      const card = screen.getByText(label).closest(".stat");
+      const card = screen.getByText(label).closest("[data-stat]");
       expect(card).toHaveAttribute("aria-disabled", "true");
       expect(card).toHaveAttribute("title", "No rows");
     }
@@ -255,7 +255,7 @@ describe("ImportReport", () => {
     expect(screen.queryByRole("button", { name: "Show the possible duplicates of this import" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Download Quarantined CSV" })).toBeDisabled();
     // Cards with rows stay live.
-    expect(screen.getByText("New leads").closest(".stat")).not.toHaveAttribute("aria-disabled");
+    expect(screen.getByText("New leads").closest("[data-stat]")).not.toHaveAttribute("aria-disabled");
     expect(screen.getByRole("button", { name: "Show the leads this import updated" })).toBeEnabled();
     // Cards without a list link to their CSV: live with rows, disabled at 0 (T-258).
     expect(screen.getByRole("button", { name: "Download the new rows as CSV" })).toBeEnabled();
@@ -284,7 +284,7 @@ describe("ImportReport", () => {
     });
     render(<ImportReport importId="i1" />);
 
-    const card = (await screen.findByText("Possible duplicates")).closest(".stat");
+    const card = (await screen.findByText("Possible duplicates")).closest("[data-stat]");
     await waitFor(() => expect(card).toHaveTextContent("2"));
     fireEvent.click(screen.getByRole("button", { name: "Show the possible duplicates of this import" }));
 

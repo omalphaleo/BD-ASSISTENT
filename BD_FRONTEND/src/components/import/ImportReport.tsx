@@ -18,11 +18,14 @@ import {
   downloadRowsImportsImportIdDownloadRowsCsvGet,
   getImportReportImportsImportIdReportGet,
 } from "@/lib/api/sdk.gen";
-import type { ImportReportResponse } from "@/lib/api/types.gen";
+import type { ImportReportResponse, ImportStatus } from "@/lib/api/types.gen";
 import { errorMessage } from "@/lib/import/errors";
 import { reasonText, saveCsvResult, type CsvKind, type RowsType } from "@/lib/import/report";
 import StatGrid, { type Stat } from "@/components/import/StatGrid";
 import { statusText } from "@/lib/import/progress";
+import * as Icons from "@/components/import/ImportProgressIcons";
+import progressStyles from "@/components/import/importProgress.module.css";
+import styles from "@/components/import/importReport.module.css";
 
 import ImportChangesList from "@/components/import/ImportChangesList";
 import DuplicatesScreen from "@/components/quality/DuplicatesScreen";
@@ -42,6 +45,14 @@ const CARD_VIEW_TITLE: Record<Exclude<CardView, "report">, string> = {
 
 const MESSAGE_FAILED_IMPORT =
   "This import stopped before the end, so the numbers below cover only the rows handled so far.";
+
+/** Pill class and icon for the status next to the file name: green completed, red failed, blue running. */
+function pillClass(status: ImportStatus): string {
+  if (status === "completed") return styles.pillOk;
+  if (status === "failed") return styles.pillFailed;
+  if (status === "processing") return styles.pillRunning;
+  return styles.pillNeutral;
+}
 
 /** Renders the report, or the server's message when it is not available (for example not finished). */
 export default function ImportReport({ importId, inline = false }: Props) {
@@ -217,65 +228,130 @@ export default function ImportReport({ importId, inline = false }: Props) {
   }
 
   return (
-    <section aria-labelledby="report-title">
-      <h2 id="report-title">Import report</h2>
-      <p>
-        {report.filename} — <strong>{statusText(report.status)}</strong>
-      </p>
+    <section aria-labelledby="report-title" className={styles.page}>
+      <header className={progressStyles.header}>
+        {/* The arrow reuses the page's back target; inline there is no such target. */}
+        {!inline && (
+          <Link
+            className={progressStyles.back}
+            href={`/leads/import/${importId}`}
+            aria-label="Back to import"
+          >
+            <Icons.ArrowLeftIcon />
+          </Link>
+        )}
+        <div>
+          <h2 id="report-title" className={progressStyles.title}>
+            Import report
+          </h2>
+          <p className={styles.fileLine}>
+            <span>{report.filename} —</span>
+            <strong className={`${styles.pill} ${pillClass(report.status)}`}>
+              {report.status === "completed" && <Icons.CheckCircleIcon size={16} />}
+              <span>{statusText(report.status)}</span>
+            </strong>
+          </p>
+        </div>
+      </header>
       {report.status === "failed" && <p role="alert">{MESSAGE_FAILED_IMPORT}</p>}
 
-      <div className="report-summary">
-        <div className="card">
-          <h3>Totals</h3>
+      <div className={styles.columns}>
+        <div className={styles.card}>
+          <div className={styles.cardHead}>
+            <h3 className={styles.cardTitle}>Totals</h3>
+          </div>
           <StatGrid
             stats={[
-              { label: "Rows received", value: report.received },
-              withDownloadLink(stat("New leads", report.imported, "new", "New"), "new", "New"),
-              withOpen(
-                stat("Leads updated", report.updated, "updated", "Updated"),
-                "updated",
-                "Show the leads this import updated",
-              ),
-              withDownloadLink(
-                stat("Unchanged", report.unchanged, "unchanged", "Unchanged"),
-                "unchanged",
-                "Unchanged",
-              ),
-              withOpen(
-                stat(
-                  "Possible duplicates",
-                  openDuplicates ?? report.duplicates_found,
+              {
+                label: "Rows received",
+                value: report.received,
+                icon: <Icons.DatabaseIcon size={24} />,
+                tone: "blue",
+              },
+              {
+                ...withDownloadLink(stat("New leads", report.imported, "new", "New"), "new", "New"),
+                icon: <Icons.PeopleIcon size={24} />,
+                tone: "green",
+              },
+              {
+                ...withOpen(
+                  stat("Leads updated", report.updated, "updated", "Updated"),
+                  "updated",
+                  "Show the leads this import updated",
+                ),
+                icon: <Icons.RefreshIcon size={24} />,
+                tone: "purple",
+              },
+              {
+                ...withDownloadLink(
+                  stat("Unchanged", report.unchanged, "unchanged", "Unchanged"),
+                  "unchanged",
+                  "Unchanged",
+                ),
+                icon: <Icons.EqualIcon size={24} />,
+                tone: "neutral",
+              },
+              {
+                ...withOpen(
+                  stat(
+                    "Possible duplicates",
+                    openDuplicates ?? report.duplicates_found,
+                    "duplicates",
+                    "Duplicates",
+                  ),
                   "duplicates",
-                  "Duplicates",
+                  "Show the possible duplicates of this import",
                 ),
-                "duplicates",
-                "Show the possible duplicates of this import",
-              ),
-              withOpen(
-                stat(
-                  "Quarantined",
-                  openQuarantined ?? report.quarantined,
+                icon: <Icons.CopyIcon size={24} />,
+                tone: "neutral",
+              },
+              {
+                ...withOpen(
+                  stat(
+                    "Quarantined",
+                    openQuarantined ?? report.quarantined,
+                    "quarantined",
+                    "Quarantined",
+                  ),
                   "quarantined",
-                  "Quarantined",
+                  "Show the quarantined rows of this import",
                 ),
-                "quarantined",
-                "Show the quarantined rows of this import",
-              ),
-              withDownloadLink(
-                stat("Rejected", report.rejected, "rejected", "Rejected"),
-                "rejected",
-                "Rejected",
-              ),
+                icon: <Icons.WarningIcon size={24} />,
+                tone: "amber",
+              },
+              {
+                ...withDownloadLink(
+                  stat("Rejected", report.rejected, "rejected", "Rejected"),
+                  "rejected",
+                  "Rejected",
+                ),
+                icon: <Icons.XIcon size={24} />,
+                tone: "teal",
+              },
             ]}
           />
         </div>
 
-        <div className="card">
-          <h3>Why rows failed</h3>
+        <div className={styles.card}>
+          <div className={styles.cardHead}>
+            <h3 className={styles.cardTitle}>
+              <span className={styles.warnCircle} aria-hidden="true">
+                <Icons.WarningIcon />
+              </span>
+              Why rows failed
+            </h3>
+            {/* The quarantine list of this import is the one existing place that lists failed rows. */}
+            {(openQuarantined ?? report.quarantined) > 0 && (
+              <button type="button" className={styles.viewAll} onClick={() => setView("quarantined")}>
+                View all
+                <Icons.ArrowRightIcon size={16} />
+              </button>
+            )}
+          </div>
           {report.failure_reasons.length === 0 ? (
             <p className="muted">No row was rejected or quarantined.</p>
           ) : (
-            <table className="data-table reason-table">
+            <table className={styles.reasons}>
               <thead>
                 <tr>
                   <th scope="col">Reason</th>
@@ -285,8 +361,15 @@ export default function ImportReport({ importId, inline = false }: Props) {
               <tbody>
                 {report.failure_reasons.map((reason) => (
                   <tr key={reason.code}>
-                    <td>{reasonText(reason.code)}</td>
-                    <td className="num">{reason.count}</td>
+                    <td>
+                      <div className={styles.reasonCell}>
+                        <span className={styles.reasonIcon} aria-hidden="true">
+                          <Icons.MailIcon size={16} />
+                        </span>
+                        <span>{reasonText(reason.code)}</span>
+                      </div>
+                    </td>
+                    <td className={styles.count}>{reason.count}</td>
                   </tr>
                 ))}
               </tbody>

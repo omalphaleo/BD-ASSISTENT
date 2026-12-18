@@ -9236,6 +9236,45 @@ Summary: The account menu opened from the sidebar tile now uses the sidebar's ow
 
 Status update: Completed (2026-12-17).
 
+## T-200: Import progress page redesign: layout and styling only (2026-12-18)
+
+Prompt: IMPORT PROGRESS PAGE REDESIGN (the page shown while an import is running). Layout and styling only. No backend changes, no new API fields, do not edit *.gen.ts or openapi.json, keep every behaviour, permission and existing text. No git writes. Do not run tests, lint, build, docker or alembic. REFERENCE: C:\Users\srustib\reference\import-progress-reference.png (design target; user then pointed to 'c:\Users\srustib\Downloads\Modern Import Progress Dashboard.png'). Match layout and look but ONLY show data the page really has: header with round back arrow, main card (status, thick progress bar, rows processed), four tiles (Completed, Processed, Remaining, Estimated time), Data Quality and Import Configuration cards only with real data, right column Import Activity timeline and a "Good to know!" box (verify each bullet is true first), responsive below 1100px and 720px, new scoped CSS module, inline SVG icons, keep aria/progressbar semantics, fix only unit-test queries that break, update USERPROMPT.md, filedescription.md, FILE_STRUCTURE.md, and report components changed, data fields per card, what was left out, the "Good to know" check and files changed.
+
+Status: Completed
+
+Summary: Redesigned the running-import view in `ImportProgress.tsx` (header with back arrow, status card and progress bar, four tiles, Data Quality and Import Configuration cards, Import Activity timeline, Good to know note), with new `importProgress.module.css` and `ImportProgressIcons.tsx`; `ImportRunner.tsx` passes file details; two queries fixed in `import-progress.test.tsx`. Not run or viewed in a browser.
+
+Status update: Completed (2026-12-18).
+
+## T-201: Import report page redesign: layout and styling only (2026-12-18)
+
+Prompt: IMPORT REPORT PAGE REDESIGN (the finished import's report: "Totals" and "Why rows failed"). Layout and styling only. Keep every behaviour (links, download icons and handlers, clickable and disabled zero states, routes, permissions, loading and error states, existing text). No backend changes, no new API fields, no *.gen.ts or openapi.json edits, no git writes, do not run tests, lint, build, docker or alembic. Reference image: 'c:\Users\srustib\Downloads\Modern Import Report Dashboard.png'. Header with round back arrow, file name and status pill; two columns (Totals 68%, Why rows failed 32%, stacked below 1100px); seven tinted Totals tiles with round icons and corner download buttons; "Download full report" button and "View all" link only if an existing action or destination exists; Why rows failed table with light-blue header; new scoped CSS module, reuse the progress page's pieces where possible; keep tile names and aria labels.
+
+Status: Completed
+
+Summary: Restyled the top of the import report (header with back arrow and status pill, seven tinted Totals tiles with corner download buttons, "Why rows failed" table) in `ImportReport.tsx` and `StatGrid.tsx`, with new `importReport.module.css`, extra icons in `ImportProgressIcons.tsx`, and `[data-stat]` test queries in `import-report.test.tsx`. Not run or viewed in a browser.
+
+Status update: Completed (2026-12-18).
+
+Follow-up (2026-12-18): layout tweak of the report's top cards in `importReport.module.css` only: columns 55%/45%, 6-column tile grid (first three tiles span 2, the other four two per row), taller tiles (150px / 140px), number 1.15x larger, one tile per row under 420px. No behaviour change; not run or viewed in a browser.
+
+## T-202: Stage 1 backend: add contacts to a campaign after drafting, until fully approved (2026-12-18)
+
+Prompt: STAGE 1, BACKEND: allow adding contacts to a campaign after drafting, until the campaign is fully approved. No git writes; do not run tests, lint, build, docker, alembic or the OpenAPI export; do not edit *.gen.ts or openapi.json by hand; permissions unchanged (owner rep only). POST /campaigns/{id}/leads must accept draft, awaiting_review, waiting_for_approval and approved, refuse every other status with the existing 409 (code kept, message reworded), and refuse with a new 409 error code when the campaign is fully approved or sending is already scheduled or launched (status check after the FOR UPDATE lock). For a non-draft campaign, in one transaction: insert the new rows, create sequences only for the new eligible leads, set the campaign to generating (as regenerate_sequence does), commit, then queue one draft job for only those sequences (copy regenerate_sequence's failed-queue handling). Draft campaigns unchanged. Verify first (finalize_campaign + refresh_campaign_status return to waiting_for_approval or approved; generating does not delete or invalidate approvals, requests or notifications; an earlier-approved lead stays approved and the admin can approve again) and stop and report if any is false. Audit event gets the previous status. Write (do not run) tests in tests/test_campaign_add_leads.py as specified. Update docstrings and route description; docs only if a column or file changed. Report files changed, verification results, new error code and message, exact test commands.
+
+Status: Completed
+
+Summary: `add_leads` now accepts draft, in review, waiting for approval and approved campaigns, refuses a fully approved or scheduled one with a new 409, and past drafting creates sequences only for the new leads, sets generating and queues one job for them (files: `campaigns/services.py`, `signoff.py`, `api.py`, `audit/services.py` comment, `tests/test_campaign_add_leads.py`, `filedescription.md`). The verification of the approval flow passed. Nothing was run.
+
+Status update: Completed (2026-12-18).
+
+## T-203: Stage 2 frontend: "Add contact" beside "Review the drafts" (2026-12-18)
+
+Prompt: STAGE 2, FRONTEND: "Add contact" beside "Review the drafts". No git writes; do not run tests, lint, build, docker or alembic; do not edit *.gen.ts or openapi.json; keep every existing text, behaviour and permission note. Add an "Add contact" button in the CampaignDetail header actions right after "Review the drafts" (secondary look, small plus icon). One shared helper in src/lib/campaigns (canAddContacts) used by both the header button and the Contacts tab button: owning rep only, status draft, awaiting_review, waiting_for_approval or approved, not approvalsDone, no scheduled or launched sending; hidden otherwise. Lift the dialog state so one AddContactsDialog serves both buttons. In a non-draft campaign show one short line at the top of the dialog: "New contacts are drafted right away. The campaign shows Generating for a moment and approvals pause until their drafts are ready." After a successful add refresh the campaign and contacts and show today's message; on a 409 show the server's message in the dialog's error area without closing. Add a unit test for the helper. Docs: USERPROMPT.md, filedescription.md, FILE_STRUCTURE.md. Report files changed and the exact visibility rule.
+
+Status: Completed
+
+Summary: Added the header "Add contact" button beside "Review the drafts" using one rule (`lib/campaigns/can-add-contacts.ts`) shared with the Contacts tab; `CampaignDetail.tsx` now owns the single `AddContactsDialog` (new drafted-right-away line for non-draft campaigns) and the tab takes `onAdd` and `refreshKey`. New `can-add-contacts.test.ts`; `AddContactsDialog.test.tsx` updated. Not run or viewed in a browser.
 ## T-598: Users page missing Add user button for admin with no role (2026-12-18)
 
 Prompt: http://localhost:3000/users in this page in admin no role there is no add user button

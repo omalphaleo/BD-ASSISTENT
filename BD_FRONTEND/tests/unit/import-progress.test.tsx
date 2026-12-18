@@ -58,16 +58,16 @@ describe("ImportProgress", () => {
     mocks.progress.mockResolvedValue({ data: BASE, response: { status: 200 } });
     render(<ImportProgress importId="i" canAssign />);
 
-    expect(await screen.findByText("50 of 200 rows (25%)")).toBeInTheDocument();
+    expect(await screen.findByText("50 of 200 rows processed")).toBeInTheDocument();
     // Only the progress card is shown while running: no report, no "Assigned" block (T-271).
     expect(screen.getByRole("heading", { name: "Import progress" })).toBeInTheDocument();
     expect(screen.queryByText(/full report/)).not.toBeInTheDocument();
     expect(screen.queryByText("Assigned")).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "View the full report" })).not.toBeInTheDocument();
     expect(screen.getByText("Importing")).toBeInTheDocument();
-    // Counters are shown as a labelled grid (T-177): the number sits in the box of its label.
-    expect(screen.getByText("New leads").closest(".stat")).toHaveTextContent("40");
-    expect(screen.getByText("Quarantined").closest(".stat")).toHaveTextContent("1");
+    // Counters are shown as labelled rows in the Data Quality card (T-200): the number sits in the row of its label.
+    expect(screen.getByText("New leads").closest("li")).toHaveTextContent("40");
+    expect(screen.getByText("Quarantined").closest("li")).toHaveTextContent("1");
     expect(screen.queryByText("owners panel")).not.toBeInTheDocument();
   });
 

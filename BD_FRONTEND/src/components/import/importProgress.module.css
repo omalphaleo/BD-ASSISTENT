@@ -1,0 +1,488 @@
+/*
+ * Styles for the running-import progress page (ImportProgress.tsx).
+ *
+ * Needed so the page can have its own dashboard layout (header, main card, tiles, activity
+ * timeline) without touching the shared global classes other pages use. The blue, green, purple
+ * and amber tints of the design are local custom properties on .page because the shared palette
+ * has only the navy accent; everything else uses the shared tokens from globals.css.
+ */
+
+.page {
+  /* Local tints (fallback colours keep the page readable if a token is missing). */
+  --ip-blue: #2563eb;
+  --ip-blue-soft: #e8f0fe;
+  --ip-green: var(--ok, #146c43);
+  --ip-green-soft: var(--ok-soft, #e4f5ec);
+  --ip-purple: #6d3fc4;
+  --ip-purple-soft: #efe9fb;
+  --ip-amber: var(--warn, #8a5300);
+  --ip-amber-soft: var(--warn-soft, #fdf1dc);
+  --ip-card-radius: 18px;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+/* ---------- header ---------- */
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.back {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 50%;
+  box-shadow: var(--shadow-sm);
+  text-decoration: none;
+}
+
+.back:hover {
+  background: var(--bg-hover);
+}
+
+.back:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.subtitle {
+  margin: var(--space-1) 0 0;
+  color: var(--text-secondary);
+}
+
+/* ---------- two-column layout ---------- */
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 68fr) minmax(0, 32fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.main,
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.card {
+  padding: var(--space-5);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--ip-card-radius);
+  box-shadow: var(--shadow-sm);
+}
+
+/* ---------- main card: status row ---------- */
+.statusRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.statusLeft {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.iconTile {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 72px;
+  color: var(--ip-blue);
+  background: var(--ip-blue-soft);
+  border-radius: 20px;
+}
+
+.statusLine {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  background: currentColor;
+  border-radius: 50%;
+}
+
+.toneRunning {
+  color: var(--ip-blue);
+}
+
+.toneDone {
+  color: var(--ip-green);
+}
+
+.toneFailed {
+  color: var(--danger, #b42318);
+}
+
+.statusHint {
+  margin: var(--space-1) 0 0;
+  color: var(--text-secondary);
+}
+
+/* ---------- progress bar ---------- */
+.barRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-top: var(--space-5);
+}
+
+.track {
+  position: relative;
+  flex: 1 1 auto;
+  height: 16px;
+  overflow: hidden;
+  background: var(--ip-blue-soft);
+  border-radius: 999px;
+}
+
+.fill {
+  height: 100%;
+  background: var(--ip-blue);
+  border-radius: 999px;
+  transition: width 0.4s ease;
+}
+
+.fillDone {
+  background: var(--ip-green);
+}
+
+/* Total rows not known yet: a short bar sweeps across instead of a fake percentage. */
+.indeterminate {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 35%;
+  background: var(--ip-blue);
+  border-radius: 999px;
+  animation: sweep 1.4s ease-in-out infinite;
+}
+
+@keyframes sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+
+.percent {
+  flex: none;
+  min-width: 3.5ch;
+  font-size: var(--text-xl);
+  font-weight: 700;
+  text-align: right;
+  color: var(--text-primary);
+}
+
+.rowsText {
+  margin: var(--space-2) 0 0;
+  color: var(--text-secondary);
+}
+
+.alert {
+  margin: var(--space-3) 0 0;
+}
+
+/* ---------- four tiles ---------- */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-4) var(--space-3);
+  text-align: center;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--ip-card-radius);
+  box-shadow: var(--shadow-sm);
+}
+
+.tileBlue {
+  background: var(--ip-blue-soft);
+}
+
+.tileGreen {
+  background: var(--ip-green-soft);
+}
+
+.tilePurple {
+  background: var(--ip-purple-soft);
+}
+
+.tileAmber {
+  background: var(--ip-amber-soft);
+}
+
+.tileIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  background: var(--bg-surface);
+  border-radius: 50%;
+}
+
+.tileBlue .tileIcon {
+  color: var(--ip-blue);
+}
+
+.tileGreen .tileIcon {
+  color: var(--ip-green);
+}
+
+.tilePurple .tileIcon {
+  color: var(--ip-purple);
+}
+
+.tileAmber .tileIcon {
+  color: var(--ip-amber);
+}
+
+.tileValue {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.tileLabel {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+/* ---------- Data Quality and Import Configuration ---------- */
+.infoCards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.cardTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.cardTitleIcon {
+  display: inline-flex;
+  color: var(--ip-blue);
+}
+
+.infoList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.infoItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.infoItem:first-child {
+  border-top: 0;
+}
+
+.infoIcon {
+  display: inline-flex;
+  flex: none;
+  color: var(--ip-blue);
+}
+
+.infoLabel {
+  flex: 1 1 auto;
+  color: var(--text-secondary);
+}
+
+.infoValue {
+  min-width: 0;
+  font-weight: 600;
+  text-align: right;
+  overflow-wrap: anywhere;
+  color: var(--text-primary);
+}
+
+/* ---------- Import Activity timeline ---------- */
+.timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  position: relative;
+  display: flex;
+  gap: var(--space-3);
+  padding-bottom: var(--space-4);
+}
+
+.step:last-child {
+  padding-bottom: 0;
+}
+
+/* The line joining one marker to the next. */
+.step:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: 28px;
+  bottom: 0;
+  left: 13px;
+  width: 2px;
+  background: var(--border-subtle);
+}
+
+.marker {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  color: #fff;
+  background: var(--bg-surface);
+  border: 2px solid var(--border-strong);
+  border-radius: 50%;
+}
+
+.markerDone {
+  background: var(--ip-blue);
+  border-color: var(--ip-blue);
+}
+
+.markerDoneFinal {
+  background: var(--ip-green);
+  border-color: var(--ip-green);
+}
+
+/* Current step: a ring with a solid centre. */
+.markerCurrent {
+  border-color: var(--ip-blue);
+  box-shadow: 0 0 0 3px var(--ip-blue-soft);
+}
+
+.markerCurrent::after {
+  content: "";
+  width: 10px;
+  height: 10px;
+  background: var(--ip-blue);
+  border-radius: 50%;
+}
+
+.stepName {
+  margin: 0;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.stepPending .stepName {
+  color: var(--text-secondary);
+}
+
+.stepDetail {
+  margin: 2px 0 0;
+  color: var(--text-secondary);
+}
+
+/* ---------- Good to know ---------- */
+.note {
+  padding: var(--space-4);
+  background: var(--ip-blue-soft);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+}
+
+.noteTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.noteList {
+  margin: 0;
+  padding-left: var(--space-5);
+  color: var(--text-primary);
+}
+
+/* ---------- responsive ---------- */
+@media (max-width: 1100px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .infoCards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fill {
+    transition: none;
+  }
+
+  /* No sweeping: show a static partial bar instead. */
+  .indeterminate {
+    width: 100%;
+    opacity: 0.5;
+    animation: none;
+  }
+}

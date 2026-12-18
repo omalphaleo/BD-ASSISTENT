@@ -1,4 +1,4 @@
-"""Campaign creation, submit, retry, list and detail (M4-B1, M4-B3).
+"""Campaign creation, submit, retry, add leads, list and detail (M4-B1, M4-B3, T-202).
 
 Needed so a rep can turn a segment or a search into a campaign whose leads carry their M3
 eligibility result (D-065 to D-067), with the default follow-up timing (D-082) and the
@@ -49,7 +49,7 @@ from app.campaigns.selection import (
     select_leads_by_ids,
 )
 from app.campaigns.setting_override import apply_override_at_creation
-from app.campaigns.signoff import approval_state
+from app.campaigns.signoff import approval_state, is_fully_approved
 from app.compliance.contracts import EligibilityReason
 from app.core.clock import now
 from app.core.models import User, UserRole
@@ -71,6 +71,16 @@ DUPLICATE_NAME_MESSAGE = (
 # import of the task) so tests record the calls instead of reaching the job queue.
 SequenceQueue = Callable[[Sequence[uuid.UUID]], int]
 
+# Statuses in which contacts may be added (T-202): before submit, and from "In review" until the
+# campaign is fully approved. Every other status (generating, running, paused, pending admin
+# approval, completed, cancelled) is refused.
+ADD_LEADS_STATUSES = (
+    CampaignStatus.DRAFT,
+    CampaignStatus.AWAITING_REVIEW,
+    CampaignStatus.WAITING_FOR_APPROVAL,
+    CampaignStatus.APPROVED,
+)
+
 # D-082: follow-up 1 at +3 calendar days and follow-up 2 at +7 calendar days (rolling weekends
 # forward to Monday) from the first email's send date. Dict keys keep their legacy names for
 # OpenAPI compatibility; copied onto each campaign so a later settings change never alters it.
@@ -88,6 +98,10 @@ class InvalidTargetDateError(Exception):
 
 class CampaignNotDraftError(Exception):
     """The campaign is no longer a draft, so it cannot be submitted again."""
+
+
+class CampaignFullyApprovedError(Exception):
+    """Every active lead is approved (or sending is scheduled), so no contact can be added."""
 
 
 class NoEligibleLeadsError(Exception):
@@ -355,35 +369,55 @@ def add_leads(
     campaign_id: uuid.UUID,
     person_ids: Sequence[uuid.UUID],
     *,
+    queue: SequenceQueue,
     ip_address: str | None = None,
 ) -> CampaignLeadsAddResponse:
-    """Attach the eligible people among `person_ids` to the actor's DRAFT campaign (T-459).
+    """Attach the eligible people among `person_ids` to the actor's campaign (T-459, T-202).
 
-    Eligibility comes from the same code as create_campaign (`select_leads_by_ids`), so every
-    reason is the one a search or a new campaign would give. Unlike creation, which keeps excluded
-    leads as "excluded" rows for its counts (D-067), a person who is not eligible is skipped with
-    the reason and nothing is stored for them. A lead added here needs no extra step: draft
-    sequences are created for every eligible lead of the campaign when it is submitted, so a lead
-    added now is drafted with the others. No other lead's sequence or approval is touched.
+    Allowed while the campaign is a draft, in review, waiting for approval or approved, and
+    refused once it is fully approved or sending has been scheduled or launched. Eligibility
+    comes from the same code as create_campaign (`select_leads_by_ids`), so every reason is the
+    one a search or a new campaign would give. Unlike creation, which keeps excluded leads as
+    "excluded" rows for its counts (D-067), a person who is not eligible is skipped with the
+    reason and nothing is stored for them.
+
+    A draft campaign needs nothing more: sequences are created for every eligible lead when it is
+    submitted. For a campaign past drafting, in the same transaction, only the newly added
+    eligible leads get a generating sequence and the campaign goes back to "generating" (as in
+    regenerate_sequence), so the draft job accepts them. After the commit one draft job is
+    queued for just those sequences; when it finishes `finalize_campaign` returns the campaign to
+    waiting for approval, approved or in review from the other leads' sequences. No other lead's
+    sequence, drafts, approval or approval request is touched. If queueing fails the new
+    sequences stay "generating" and the owner can use the campaign's retry.
 
     Args:
         db: Open session; committed on success.
         actor: The campaign's owner.
-        campaign_id: The draft campaign to add to.
+        campaign_id: The campaign to add to.
         person_ids: The people to add (the schema caps and de-duplicates the list).
+        queue: Queues the draft jobs for the given sequence ids (only used past drafting).
         ip_address: Client address for the audit event, if known.
 
     Raises:
         CampaignNotFoundError: No such campaign, or it is another rep's.
-        PermissionDeniedError: An admin can see it but may not edit it (read-only).
-        CampaignNotDraftError: The campaign was already submitted; nothing is changed.
+        PermissionDeniedError: A manager or admin can see it but may not edit it (read-only).
+        CampaignNotDraftError: The campaign is in a status that does not allow adding (for
+            example generating, running or completed); nothing is changed.
+        CampaignFullyApprovedError: Every active lead is approved or sending is scheduled;
+            nothing is changed.
     """
     campaign = _load_visible(db, actor, campaign_id)
     require_owner(actor, campaign.owner_id)
-    # Lock the row so a submit that runs at the same moment cannot miss the new leads.
+    # Lock the row so a submit, an approval or a start that runs at the same moment cannot miss
+    # the new leads; every status check below happens after the lock.
     db.refresh(campaign, with_for_update=True)
-    if campaign.status is not CampaignStatus.DRAFT:
+    previous_status = campaign.status
+    if previous_status not in ADD_LEADS_STATUSES:
         raise CampaignNotDraftError
+    if previous_status is not CampaignStatus.DRAFT and (
+        campaign.scheduled_start_at is not None or is_fully_approved(db, campaign.id)
+    ):
+        raise CampaignFullyApprovedError
     try:
         selected = {lead.person_id: lead for lead in select_leads_by_ids(db, person_ids)}
     except NoSelectedLeadsFoundError:
@@ -407,7 +441,14 @@ def add_leads(
             skipped.append(SkippedLead(person_id=person_id, reason=lead.reason.value))
         else:
             added.append(lead)
-    db.add_all(_campaign_lead_row(campaign.id, lead) for lead in added)
+    rows = [_campaign_lead_row(campaign.id, lead) for lead in added]
+    db.add_all(rows)
+    sequence_ids: list[uuid.UUID] = []
+    if added and previous_status is not CampaignStatus.DRAFT:
+        db.flush()  # gives the new rows their ids
+        # Only the new leads: every other sequence of the campaign is left exactly as it is.
+        sequence_ids = _create_sequences(db, campaign.id, lead_ids=[row.id for row in rows])
+        campaign.status = CampaignStatus.GENERATING
     # Ids and counts only: never an address or a name (the campaign id is the object id, so the
     # entry can be found by campaign like the other campaign events).
     record(
@@ -419,25 +460,40 @@ def add_leads(
         summary={
             "added_person_ids": [str(lead.person_id) for lead in added],
             "skipped_count": len(skipped),
+            "previous_status": previous_status.value,
         },
         ip_address=ip_address,
     )
     db.commit()
+    # After the commit, so a worker never meets a sequence that is not saved yet.
+    if sequence_ids:
+        queue(sequence_ids)
     return CampaignLeadsAddResponse(
         added=[AddedLead(person_id=lead.person_id) for lead in added], skipped=skipped
     )
 
 
-def _create_sequences(db: Session, campaign_id: uuid.UUID) -> list[uuid.UUID]:
+def _create_sequences(
+    db: Session, campaign_id: uuid.UUID, lead_ids: Sequence[uuid.UUID] | None = None
+) -> list[uuid.UUID]:
     """Give every eligible lead a generating sequence and return the ids still generating.
 
     Idempotent: a lead that already has a sequence keeps it (one per lead, enforced by a unique
     constraint), so a repeated call never duplicates anything.
+
+    Args:
+        db: Open session; flushed, not committed.
+        campaign_id: The campaign whose eligible leads get sequences.
+        lead_ids: When given, only these campaign-lead rows are considered (adding contacts to a
+            campaign past drafting), so no other lead's sequence is read as new or returned.
     """
-    eligible_leads = select(CampaignLead.id).where(
+    conditions = [
         CampaignLead.campaign_id == campaign_id,
         CampaignLead.eligibility_result == EligibilityResult.ELIGIBLE,
-    )
+    ]
+    if lead_ids is not None:
+        conditions.append(CampaignLead.id.in_(lead_ids))
+    eligible_leads = select(CampaignLead.id).where(*conditions)
     already = set(
         db.scalars(
             select(EmailSequence.campaign_lead_id).where(

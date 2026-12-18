@@ -8823,7 +8823,7 @@ export type AddCampaignLeadsCampaignsCampaignIdLeadsPostErrors = {
      */
     404: unknown;
     /**
-     * The campaign is no longer a draft.
+     * Adding is not possible in the campaign's stage (generating, running, paused, pending admin approval, completed or cancelled), or every lead is already approved or sending is scheduled.
      */
     409: unknown;
     /**
