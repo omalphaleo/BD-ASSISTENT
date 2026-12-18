@@ -15,13 +15,17 @@ Risks:
 - Data loss: downgrade() first deletes every 'company_profile' version row (the old constraint
   would reject them), so the company details' edit history is lost and cannot be restored. The
   current values in the `settings` table are not touched.
+- Renumbered from 0042 to 0044 after merging main, which added 0042 (approval email deliveries)
+  and 0043 (mailbox is_primary). upgrade() drops the CHECK with IF EXISTS, so it also runs on a
+  database where the constraint already allows 'company_profile' (for example one migrated with
+  the earlier numbering): the constraint is simply recreated with the same list.
 - Never edit this migration after it is applied.
 
-Revision ID: 0042
-Revises: 0041
+Revision ID: 0043
+Revises: 0042
 Create Date: 2026-12-16
 """
-    
+
 from collections.abc import Sequence
 
 import sqlalchemy as sa
@@ -43,8 +47,10 @@ def _in_list(column: str, values: Sequence[str]) -> str:
 
 
 def upgrade() -> None:
-    """Widen the config_type CHECK to include 'company_profile'."""
-    op.drop_constraint(CONSTRAINT, "config_versions", type_="check")
+    """Widen the config_type CHECK to include 'company_profile' (safe to run twice)."""
+    # IF EXISTS (and then a fresh add) makes this idempotent: a database whose constraint already
+    # lists company_profile gets the same constraint again instead of failing.
+    op.execute(sa.text(f"ALTER TABLE config_versions DROP CONSTRAINT IF EXISTS {CONSTRAINT}"))
     op.create_check_constraint(
         CONSTRAINT, "config_versions", _in_list("config_type", NEW_CONFIG_TYPES)
     )
