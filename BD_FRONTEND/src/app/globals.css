@@ -3996,6 +3996,52 @@ form.profile-dialog-form .editable-field textarea[readonly] {
   color: var(--text-secondary);
 }
 
+.review-proof-source {
+  margin-top: var(--space-3);
+  padding: 8px 12px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+}
+
+.review-proof-source-title {
+  margin: 0 0 4px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.review-proof-source-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.review-proof-source-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.review-proof-source-name {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.review-proof-source-from,
+.review-proof-source-empty {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+
 .review-emails-section {
   display: flex;
   flex-direction: column;

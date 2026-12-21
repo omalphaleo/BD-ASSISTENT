@@ -83,17 +83,11 @@ function unitFor(field: (typeof INT_LIMIT_FIELDS)[number], value: string): strin
   return value.trim() === "1" ? "day" : "days";
 }
 
-/** One numbered card: "01. Name" as its heading, the fields in two columns inside. */
-function LimitsSection({
-  number,
-  title,
-  children,
-}: Readonly<{ number: string; title: string; children: ReactNode }>) {
+/** One card with its name as the heading, the fields in two columns inside. */
+function LimitsSection({ title, children }: Readonly<{ title: string; children: ReactNode }>) {
   return (
     <section className="admin-form admin-section" aria-label={title}>
-      <h2 className="admin-section-title">
-        {number}. {title}
-      </h2>
+      <h2 className="admin-section-title">{title}</h2>
       <div className="admin-form-grid">{children}</div>
     </section>
   );
@@ -267,18 +261,18 @@ function LimitsEditor({
       )}
       {/* T-547: a disabled fieldset turns every input read-only without touching each field. */}
       <fieldset disabled={readOnly} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
-      {/* T-247: three numbered cards; the fields, ids, hints and validation are the same as before. */}
-      <LimitsSection number="01" title="Sending Limits">
+      {/* T-247: three cards (numbers removed in T-603); the fields, ids, hints and validation are the same as before. */}
+      <LimitsSection title="Sending Limits">
         {renderLimit("mailbox_daily_cap")}
         {renderLimit("mailbox_hourly_cap")}
       </LimitsSection>
-      <LimitsSection number="02" title="Contact Frequency">
+      <LimitsSection title="Contact Frequency">
         {renderLimit("person_contact_limit")}
         {renderLimit("min_gap_business_days")}
         {renderLimit("company_daily_cap")}
         {renderLimit("cooling_off_days")}
       </LimitsSection>
-      <LimitsSection number="03" title="Sending Schedule">
+      <LimitsSection title="Sending Schedule">
       <div className="field-with-hint">
         <label className="field">
           <span>Start Time</span>

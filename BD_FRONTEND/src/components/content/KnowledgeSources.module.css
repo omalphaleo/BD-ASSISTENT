@@ -1,0 +1,177 @@
+/* Layout of the knowledge source screens (T-610): add menu, review rows, sources table. */
+.pageBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: var(--space-3);
+}
+
+.menuWrap {
+  position: relative;
+}
+
+/* T-619: right-aligned to the button so it never clips at the page edge, wide enough that no label
+   wraps, and above the sticky table header. */
+.menu {
+  position: absolute;
+  right: 0;
+  z-index: 50;
+  min-width: 260px;
+  box-shadow: var(--shadow-md);
+  margin-top: 4px;
+  padding: 4px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-card);
+  display: flex;
+  flex-direction: column;
+}
+
+.menuItem {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  white-space: nowrap;
+  text-align: left;
+  padding: 8px 12px;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+
+.menuLabel {
+  font-weight: 600;
+}
+
+.menuHint {
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+
+.menuItem:hover,
+.menuItem:focus-visible {
+  background: var(--accent-soft);
+}
+
+.helper {
+  margin: 0 0 var(--space-3);
+}
+
+.reviewToolbar {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: var(--space-3);
+}
+
+.reviewList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.reviewRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-card);
+}
+
+.reviewBody {
+  flex: 1;
+  min-width: 0;
+}
+
+.proofText {
+  margin: 0 0 4px;
+  font-weight: 600;
+}
+
+.meta {
+  margin: 0;
+}
+
+.excerpt {
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  white-space: pre-wrap;
+  background: var(--accent-soft);
+  border-left: 3px solid var(--accent-primary);
+}
+
+.rowActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: var(--space-3);
+}
+
+.progress {
+  width: 100%;
+}
+
+.counter {
+  text-align: right;
+}
+
+.textArea {
+  width: 100%;
+  min-height: 220px;
+  resize: vertical;
+}
+
+.highlight td {
+  background: var(--accent-soft);
+}
+
+/* Website sources and their pages (T-613). */
+.startUrl {
+  display: block;
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pageCounts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 4px 0 0;
+}
+
+.sourceNote {
+  margin: 6px 0 0;
+  padding: 6px 10px;
+  background: var(--accent-soft);
+  border-left: 3px solid var(--accent-primary);
+  border-radius: 4px;
+}
+
+.pageUrl {
+  display: inline-block;
+  max-width: 340px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}

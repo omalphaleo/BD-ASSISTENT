@@ -78,7 +78,7 @@
   font-weight: 600;
 }
 
-/* ---------- layout: filter panel (about 260px, collapsible) + results ---------- */
+/* ---------- layout: filter panel (240px, collapsible) + results ---------- */
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -89,7 +89,7 @@
 /* Side by side only when the panel is shown and the screen is wide enough for both. */
 @media (min-width: 1000px) {
   .layout[data-sidebar="open"] {
-    grid-template-columns: 320px minmax(0, 1fr);
+    grid-template-columns: 240px minmax(0, 1fr);
   }
 }
 
@@ -848,7 +848,7 @@
 @media (min-width: 1000px) {
   .controlRow {
     display: grid;
-    grid-template-columns: 320px minmax(0, 1fr);
+    grid-template-columns: 240px minmax(0, 1fr);
     column-gap: var(--space-5); /* the same as .layout */
   }
 
@@ -870,9 +870,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: var(--space-2);
-  margin-left: auto;
 }
 
 .selectionText {
@@ -1287,4 +1286,211 @@ tr.rowSelected {
 .actionIcon:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+}
+
+/* ======================= T-624: Leads page polish =======================
+ * Layout, spacing and styling only; every rule uses the existing tokens. The filter column is 240px
+ * (page pixels, so about 240px at 100% zoom), fixed. Shared components (table, tabs, pager) are
+ * styled only through the Leads card or row classes below, so no other page changes.
+ */
+
+/* --- 2. Filter sidebar: one padding everywhere, even gaps, same-size fields --- */
+.sidebar {
+  min-width: 240px;
+}
+
+.sidebarScroll {
+  gap: var(--space-3);
+  padding: var(--space-3);
+}
+
+.sidebar .cardBody,
+.sidebar .sectionBody,
+.cascadeBox {
+  padding: var(--space-3);
+}
+
+.cascadeBox {
+  padding-bottom: 0;
+}
+
+.sidebar .cardBody {
+  gap: var(--space-2);
+}
+
+.sidebar .stack {
+  gap: var(--space-2);
+}
+
+/* Every search box, text box and dropdown in the column: same height, full width. */
+.sidebar select,
+.sidebar input:not([type="checkbox"]):not([type="radio"]) {
+  width: 100%;
+  min-height: var(--control-height-sm);
+  box-sizing: border-box;
+}
+
+/* Placeholder text at full strength (text-secondary on the field background is about 7:1). */
+.sidebar input::placeholder {
+  color: var(--text-secondary);
+  opacity: 1;
+}
+
+/* Apply filters and Clear all: side by side, same height and width. */
+.actions {
+  flex-direction: row;
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+.applyButton,
+.clearButton {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  padding-inline: var(--space-2);
+}
+
+.applyButton .buttonIcon {
+  display: none; /* the 240px column has no room for the icon beside the text */
+}
+
+/* Save segment: a clear disabled state (the explanatory text stays as it was). */
+.fullWidth:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* --- 3. Filter dropdown: same width for both menus, clear border, light shadow --- */
+.cascadeFlyout {
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-sm);
+}
+
+.cascadeChild {
+  width: 240px;
+  min-width: 0;
+  max-width: 240px;
+}
+
+.cascadeFlyout .cascadeItemActive {
+  color: var(--accent-primary);
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent-primary);
+}
+
+.cascadeChild .optionList,
+.cascadeInline .optionList {
+  gap: var(--space-1);
+}
+
+.cascadeChild .option,
+.cascadeInline .option {
+  gap: var(--space-3);
+}
+
+/* --- 4. Leads table --- */
+.tableCard table th {
+  padding: var(--space-2) calc(var(--space-3) * var(--leads-scale));
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  vertical-align: middle;
+}
+
+.tableCard table td {
+  height: calc(var(--control-height-md) * var(--leads-scale));
+  vertical-align: middle;
+}
+
+.tableCard tbody tr:hover td {
+  background: color-mix(in srgb, var(--accent) 6%, var(--row-bg, var(--bg-primary)));
+}
+
+/* One scroll area: the rows scroll inside the card and the scroll never chains to the page. */
+.tableCard div:has(> table) {
+  overscroll-behavior: contain;
+}
+
+/* The Owner as a badge: a quiet chip, shortened with an ellipsis (the full name is its tooltip). */
+.ownerCell {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.ownerCell > span {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+/* --- 5. Top action section --- */
+.page .statusTabs {
+  align-items: center;
+  gap: var(--space-4);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.page .statusTabs > * {
+  align-items: center;
+  min-height: var(--control-height-sm);
+  padding: 0 var(--space-1);
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+}
+
+.page .statusTabs > *:hover {
+  background: var(--bg-hover);
+  border-color: transparent;
+  border-bottom-color: var(--border-strong);
+}
+
+.page .statusTabs > [aria-current="page"],
+.page .statusTabs > [aria-selected="true"],
+.page .statusTabs > [aria-pressed="true"] {
+  color: var(--accent);
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid var(--accent);
+}
+
+.page .statusTabs > [aria-current="page"]:hover,
+.page .statusTabs > [aria-selected="true"]:hover,
+.page .statusTabs > [aria-pressed="true"]:hover {
+  color: var(--accent);
+  background: var(--bg-hover);
+  border: 0;
+  border-bottom: 2px solid var(--accent);
+}
+
+.listBarActions {
+  gap: var(--space-2);
+  margin-left: var(--space-4);
+}
+
+.listBarExport {
+  margin-left: auto;
+}
+
+/* Tabs and the left-hand buttons sit together; Export CSV is pushed to the right edge. */
+.controlMain {
+  justify-content: flex-start;
+}
+
+.listBarActions button:disabled,
+.listBarExport button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+/* --- 6. Pagination: the shared pager, styled inside the Leads card only --- */
+.tableCard nav[aria-label="Pagination"] button {
+  min-height: var(--control-height-sm);
+  padding-inline: var(--space-3);
 }

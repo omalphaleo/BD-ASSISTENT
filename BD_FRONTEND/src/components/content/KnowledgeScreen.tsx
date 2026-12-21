@@ -9,12 +9,25 @@
  * filter; type, size, industry and title filters run in the browser on the loaded items. Admins
  * get the action buttons; everyone else gets a read-only list. The role only chooses the
  * layout: the server enforces the lifecycle and who may act, and a refusal appears as a message.
+ * T-610: admins also get an "Add" menu (upload a document or paste text) and the tabs Items (this
+ * list, unchanged), Review (approve proof points) and Sources; reps see the list only.
+ * T-613: the Add menu also offers "Import from website" (a dialog; success opens Sources).
+ * T-619 (layout only): ONE "Add" menu (Write an item, Upload document, Add text, Import from
+ * website); the item form opens in a dialog instead of inline; underline page tabs and light Status
+ * chips; a banner (Items and Sources) and the Review badge show the waiting proof points; separate
+ * empty states for "no items at all" and "filters matched nothing".
  */
 import { Fragment, useEffect, useState } from "react";
 
 import styles from "./KnowledgeScreen.module.css";
 
+import KnowledgeAddMenu from "@/components/content/KnowledgeAddMenu";
 import KnowledgeItemForm, { type ItemFormValues } from "@/components/content/KnowledgeItemForm";
+import KnowledgeReviewPanel from "@/components/content/KnowledgeReviewPanel";
+import KnowledgeSourcesPanel from "@/components/content/KnowledgeSourcesPanel";
+import KnowledgeTextDialog from "@/components/content/KnowledgeTextDialog";
+import KnowledgeUploadDialog from "@/components/content/KnowledgeUploadDialog";
+import KnowledgeWebsiteDialog from "@/components/content/KnowledgeWebsiteDialog";
 import Notice, { type NoticeMessage } from "@/components/content/Notice";
 import { useCurrentUser } from "@/lib/auth-context";
 import {
@@ -43,12 +56,21 @@ import {
   type KnowledgeFilters,
 } from "@/lib/content/knowledge";
 import { describeContentFailure } from "@/lib/content/messages";
+import { listKnowledgeCandidatesKnowledgeCandidatesGet } from "@/lib/content/knowledgeSources";
 import { useLoad, type LoadResult } from "@/lib/content/useLoad";
+import Button from "@/components/ui/Button";
+import EmptyState from "@/components/ui/EmptyState";
+import SegmentedControl from "@/components/ui/SegmentedControl";
 import Tabs from "@/components/ui/Tabs";
+import { useToast } from "@/components/ui/Toast";
 
 type Tab = KnowledgeItemStatus | "all";
 /** The string "new" while creating, an item id while editing, null when the form is closed. */
 type Editing = string | null;
+
+/** The page tabs an admin sees (T-610). */
+type PageTab = "items" | "review" | "sources";
+type AddDialog = "upload" | "text" | "website" | null;
 
 /** Renders the status tabs, the filters, the item list and (for admins) the actions. */
 export default function KnowledgeScreen() {
@@ -60,6 +82,12 @@ export default function KnowledgeScreen() {
   const [expandedItemId, setExpandedItemId] = useState<string | null>(null);
   const [notice, setNotice] = useState<NoticeMessage | null>(null);
   const [busy, setBusy] = useState(false);
+  const notify = useToast();
+  const [pageTab, setPageTab] = useState<PageTab>("items");
+  const [addDialog, setAddDialog] = useState<AddDialog>(null);
+  // Bumped when a source is added or a decision is made, so the other tabs and the count reload.
+  const [sourcesVersion, setSourcesVersion] = useState(0);
+  const [highlightId, setHighlightId] = useState<string | null>(null);
 
   useEffect(() => {
     if (notice?.kind !== "success") return;
@@ -74,6 +102,36 @@ export default function KnowledgeScreen() {
       }),
     tab,
   );
+  // Waiting proof points for the Review badge. Reps never call the endpoint.
+  const waiting = useLoad<{ total: number }>(
+    async () => (isAdmin ? listKnowledgeCandidatesKnowledgeCandidatesGet({ query: { limit: 1 } }) : {}),
+    `waiting${sourcesVersion}`,
+  );
+  const waitingCount = waiting.data?.total;
+  const showItems = !isAdmin || pageTab === "items";
+  const waitingTotal = waitingCount ?? 0;
+
+  /** A source was added: say so and show it on the Sources tab. */
+  function handleSourceAdded(name: string, isWebsite = false) {
+    setAddDialog(null);
+    notify(
+      isWebsite
+        ? "Website import started"
+        : `"${name}" was added. It is being processed; proof points will appear under Review.`,
+    );
+    setHighlightId(null);
+    setSourcesVersion((version) => version + 1);
+    setPageTab("sources");
+  }
+
+  /** The "Already added" link: open the Sources tab with that source marked. */
+  function showExistingSource(sourceId: string) {
+    setAddDialog(null);
+    setHighlightId(sourceId);
+    setSourcesVersion((version) => version + 1);
+    setPageTab("sources");
+  }
+
   const items = filterKnowledgeItems(data?.items ?? [], filters);
   const editedItem = data?.items.find((item) => item.id === editing) ?? null;
 
@@ -147,25 +205,104 @@ export default function KnowledgeScreen() {
         {isAdmin ? "You can create, edit, approve and retire items." : "Only an admin can change them."}
       </p>
 
-      <div className={styles.toolbar}>
-        <Tabs
-          variant="tablist"
-          label="Item status" look="filter"
-          flush
-          activeId={tab}
-          tabs={STATUS_TABS.map((option) => ({ id: option.value, label: option.label }))}
-          onSelect={(id) => setTab(STATUS_TABS.find((option) => option.value === id)!.value)}
-        />
-        <div className={styles.toolbarGroup}>
-          {isAdmin && editing === null && (
-            <button className="button" type="button" onClick={() => setEditing("new")}>
-              New item
-            </button>
-          )}
+      {isAdmin && (
+        <div className={styles.pageTabsRow}>
+          <Tabs
+            variant="tablist"
+            label="Knowledge sections"
+            flush
+            className={styles.pageTabs}
+            look="filter"
+            activeId={pageTab}
+            tabs={[
+              { id: "items", label: "Items" },
+              {
+                id: "review",
+                label: "Review",
+                badge: waitingCount && waitingCount > 0 ? waitingCount : undefined,
+                ariaLabel: waitingCount ? `Review, ${waitingCount} waiting` : "Review",
+              },
+              { id: "sources", label: "Sources" },
+            ]}
+            onSelect={(id) => {
+              setPageTab(id as PageTab);
+              if (id === "items") reload();
+            }}
+          />
+          <KnowledgeAddMenu
+            onWrite={() => {
+              setNotice(null);
+              setEditing("new");
+            }}
+            onUpload={() => setAddDialog("upload")}
+            onAddText={() => setAddDialog("text")}
+            onImportWebsite={() => setAddDialog("website")}
+          />
         </div>
+      )}
+      {isAdmin && pageTab !== "review" && waitingTotal > 0 && (
+        <div className={styles.banner} role="status">
+          <span>
+            {waitingTotal === 1
+              ? "1 proof point is waiting for review."
+              : `${waitingTotal} proof points are waiting for review.`}
+          </span>
+          <Button variant="primary" size="sm" onClick={() => setPageTab("review")}>
+            Review now
+          </Button>
+        </div>
+      )}
+      {isAdmin && pageTab === "review" && (
+        <KnowledgeReviewPanel
+          refreshKey={sourcesVersion}
+          onChanged={() => setSourcesVersion((version) => version + 1)}
+          onItemsChanged={reload}
+        />
+      )}
+      {isAdmin && pageTab === "sources" && (
+        <KnowledgeSourcesPanel
+          refreshKey={sourcesVersion}
+          highlightId={highlightId}
+          onChanged={() => setSourcesVersion((version) => version + 1)}
+        />
+      )}
+      {isAdmin && addDialog === "upload" && (
+        <KnowledgeUploadDialog
+          onClose={() => setAddDialog(null)}
+          onAdded={(source) => handleSourceAdded(source.name)}
+          onShowSource={showExistingSource}
+        />
+      )}
+      {isAdmin && addDialog === "text" && (
+        <KnowledgeTextDialog
+          onClose={() => setAddDialog(null)}
+          onAdded={(source) => handleSourceAdded(source.name)}
+          onShowSource={showExistingSource}
+        />
+      )}
+
+      {isAdmin && addDialog === "website" && (
+        <KnowledgeWebsiteDialog
+          onClose={() => setAddDialog(null)}
+          onAdded={(source) => handleSourceAdded(source.name, true)}
+          onShowSource={showExistingSource}
+        />
+      )}
+
+      {showItems && (<>
+      <div className={styles.statusRow}>
+        <span className={styles.caption} aria-hidden="true">
+          Status
+        </span>
+        <SegmentedControl
+          label="Item status"
+          value={tab}
+          options={STATUS_TABS.map((option) => ({ id: option.value, label: option.label }))}
+          onChange={(id) => setTab(STATUS_TABS.find((option) => option.value === id)!.value)}
+        />
       </div>
 
-      <form className="toolbar" aria-label="Filter items" onSubmit={(event) => event.preventDefault()}>
+      <form className={`toolbar ${styles.filterForm}`} aria-label="Filter items" onSubmit={(event) => event.preventDefault()}>
         <label className="field">
           <span>Title contains</span>
           <input
@@ -220,13 +357,15 @@ export default function KnowledgeScreen() {
         </label>
       </form>
 
-      <Notice message={notice} onClose={() => setNotice(null)} />
+      {/* While the item dialog is open a refusal is shown inside it, not behind it. */}
+      {!(isAdmin && editing !== null) && <Notice message={notice} onClose={() => setNotice(null)} />}
       {isAdmin && editing !== null && (editing === "new" || editedItem) && (
         <KnowledgeItemForm
           // A different item (or a new one) starts a fresh form.
           key={editing}
           item={editedItem}
           busy={busy}
+          error={notice?.kind === "error" ? notice.text : null}
           onSave={(values) => void handleSave(values)}
           onCancel={() => setEditing(null)}
         />
@@ -238,8 +377,29 @@ export default function KnowledgeScreen() {
           {error}
         </p>
       )}
-      {!loading && data && (
-        <div className="fit-scroll fit-scroll-snug">
+      {!loading && data && data.items.length === 0 && tab === "all" && (
+        <div className={styles.emptyCard}>
+          <EmptyState
+            title={isAdmin ? "No approved items yet." : "No knowledge base items yet."}
+            description={
+              !isAdmin
+                ? undefined
+                : waitingTotal > 0
+                  ? `${waitingTotal} proof point${waitingTotal === 1 ? " is" : "s are"} waiting for your review.`
+                  : "Use Add to upload a document or import your website."
+            }
+            action={
+              isAdmin && waitingTotal > 0 ? (
+                <Button variant="primary" onClick={() => setPageTab("review")}>
+                  Go to Review
+                </Button>
+              ) : undefined
+            }
+          />
+        </div>
+      )}
+      {!loading && data && !(data.items.length === 0 && tab === "all") && (
+        <div className={`fit-scroll fit-scroll-snug ${styles.tableCard}`}>
         <table className={`data-table ${styles.table}`}>
           <caption className="visually-hidden">Knowledge items</caption>
           <thead>
@@ -256,7 +416,7 @@ export default function KnowledgeScreen() {
           <tbody>
             {items.length === 0 ? (
               <tr>
-                <td className="table-empty" colSpan={isAdmin ? 7 : 6}>
+                <td className={`table-empty ${styles.emptyCell}`} colSpan={isAdmin ? 7 : 6}>
                   No knowledge base items match these filters.
                 </td>
               </tr>
@@ -394,6 +554,7 @@ export default function KnowledgeScreen() {
         </table>
         </div>
       )}
+      </>)}
     </section>
   );
 }

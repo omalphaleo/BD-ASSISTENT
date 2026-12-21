@@ -143,6 +143,16 @@ class GuidanceResponse(BaseModel):
     industry_profile: str | None
 
 
+class UsedKnowledgeItem(BaseModel):
+    """A knowledge item the draft used, with where it came from (T-618; shown in Stage 3b)."""
+
+    id: uuid.UUID
+    title: str
+    # Name of the knowledge source the item was approved from; None for an item added by hand
+    # or whose source was deleted.
+    source_name: str | None = None
+
+
 class SequenceSummary(BaseModel):
     """One row of the review queue."""
 
@@ -186,6 +196,8 @@ class SequenceDetail(BaseModel):
     summary: SequenceSummary
     emails: list[EmailDetail]
     guidance: GuidanceResponse | None
+    # The knowledge items the draft used, empty when none (T-618). Additive: old clients ignore it.
+    used_knowledge_items: list[UsedKnowledgeItem] = []
 
 
 class EmailChatTurn(BaseModel):

@@ -88,3 +88,19 @@ def test_only_groq_py_imports_the_sdk() -> None:
     ]
     assert not offenders, offenders
     assert any(m == "groq" or m.startswith("groq.") for m in _imports(SDK_FILE))
+
+
+def test_only_local_embeddings_py_imports_fastembed() -> None:
+    """The fastembed SDK is touched by app/ai/local_embeddings.py and nothing else (T-605)."""
+    sdk_file = APP_DIR / "ai" / "local_embeddings.py"
+
+    def uses_fastembed(path: Path) -> bool:
+        return any(m == "fastembed" or m.startswith("fastembed.") for m in _imports(path))
+
+    offenders = [
+        str(path.relative_to(APP_DIR))
+        for path in APP_DIR.rglob("*.py")
+        if path != sdk_file and uses_fastembed(path)
+    ]
+    assert not offenders, offenders
+    assert uses_fastembed(sdk_file)

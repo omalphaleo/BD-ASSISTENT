@@ -33,6 +33,18 @@ dependencies = [
     # M7-A0 (approved 2026-12-15, T-471): authenticated encryption of the stored Microsoft
     # refresh tokens (app/mail/token_crypto.py, built in M7-A1).
     "cryptography~=51.0",
+    # Stage 0 of the knowledge RAG (approved 2026-12-21, T-605): local embeddings with fastembed
+    # (ONNX, no torch, no API key), used only by app/ai/local_embeddings.py. 0.10 supports
+    # Python 3.12; it pulls in onnxruntime, numpy, tokenizers, huggingface-hub, pillow,
+    # requests, tqdm, loguru, mmh3 and py-rust-stemmers.
+    "fastembed~=0.10.0",
+    # Stage 1 of the knowledge RAG (approved 2026-12-21, T-607): read text from uploaded PDF and
+    # DOCX files (app/content/knowledge_extract.py). Pure Python; nothing else is added.
+    "pypdf~=7.4",
+    "python-docx~=1.2",
+    # T-611 (approved 2026-12-21): HTML text extraction for the website import; lxml (its parser)
+    # is already installed through python-docx.
+    "beautifulsoup4~=4.13",
 ]
 
 [project.optional-dependencies]

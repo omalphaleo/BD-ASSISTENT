@@ -9328,3 +9328,237 @@ Status: Completed
 Summary: The company_profile migration was renumbered to 0043 (down_revision 0042), but its test still used 0043 as the "before" state and 0044 as the "after" state, so the CHECK already allowed company_profile. Retargeted the test to 0042 (before) and 0043 (after), renamed its fixture and database suffix to 0043, and fixed the migration path in FILE_STRUCTURE.md. Tests not run, as asked.
 
 Status update: Completed (2026-12-18).
+
+## T-603: Remove the 01, 02, 03 numbers from the Sending limits page (2026-12-21)
+
+Prompt: [screenshot of the Sending limits page: 01. Sending Limits, 02. Contact Frequency, 03. Sending Schedule] remove that 01,02,03 numbers from this page
+
+Status: Completed
+
+Summary: Removed the 01/02/03 prefixes from the three card headings on the Sending limits page by dropping the `number` prop of `LimitsSection` in `LimitsForm.tsx`. Not run in the browser; no test referenced the numbers.
+
+Status update: Completed (2026-12-21).
+
+## T-604: Investigation only: company knowledge RAG (website, documents, text) for the email writer (2026-12-21)
+
+Prompt: INVESTIGATION ONLY, no file changes. Build later: admin-only company knowledge RAG started from the Knowledge base page (Add menu: Import from website https://alphaleo.tech/, Upload document PDF/DOCX/TXT/MD, Add text or single URL); sources split into chunks stored as draft Knowledge base items, embedded by the existing pipeline, approved by an admin; only approved and embedded items used; proof point (and optionally relevance) in emails drawn from them only when they fit. Answer 13 questions: (1) KB models, API, embedding, statuses, item types; (2) retrieval at compose time; (3) other sections; (4) validation and used-items audit; (5) existing upload/storage; (6) extraction libraries; (7) network, crawling, job queue, HTML libs; (8) chunking and classification; (9) data model and migration after 0044; (10) behaviour: dedupe, replace, retire, audit, limits, status; (11) safety, prompt injection, personal data; (12) frontend placement; (13) staged proposal. End with a list of decisions needed.
+
+Status: Completed
+
+Summary: Read-only investigation of knowledge base, retrieval, validators, uploads, dependencies, network and frontend; answered the 13 questions with a staged proposal and decisions list. No code changed.
+
+Status update: Completed (2026-12-21).
+
+## T-605: Stage 0 of the knowledge RAG: local fastembed embeddings (bge-base-en-v1.5, 768 dims) (2026-12-21)
+
+Prompt: BUILD TASK (Stage 0 of the company knowledge RAG): make embeddings work again with a LOCAL model. Add a separate embedding provider path (build_embedding_provider) leaving the Groq drafting path untouched; LocalEmbeddingProvider with fastembed (BAAI/bge-base-en-v1.5, lazy single load, embed() for documents, query_embed() for queries, 768 floats L2-normalised, dimension assertion, off the event loop, batching, no text or vectors in logs); config settings (provider "local", model name, cache dir) with defaults; update the default stored model name and explain re-embedding of old rows; download the model at image build time for api and worker; keep retry, idempotency and failure bookkeeping; recovery for FAILED or old-model items (admin action or python -m app.content.reembed_all); fake-embedder tests only; update docs. I approve the dependency fastembed only. STOP AND REPORT if a migration is needed, the Groq path is touched, fastembed cannot be installed, or app/ai belongs to another developer's boundary. No git writes; do not run tests, lint, build, docker or alembic.
+
+Status: Completed
+
+Summary: Stopped before any code change: the task needs edits in files outside Developer A's boundary (app/content/, docker-compose.yml) and in files the auto-mode rules forbid me to edit (pyproject.toml, worker.py, models.py); reported to the user.
+
+Status update: Needs input (2026-12-21).
+
+Follow-up prompt (2026-12-21): Option 1. I confirm the following for this task (T-605), and I have lifted the permission blocks myself: you may edit app/ai/* (in scope), app/content/knowledge.py, the new app/content/reembed_all.py, BD_BACKEND/Dockerfile, docker-compose.yml, pyproject.toml (add fastembed, pinned to a version that supports python:3.12-slim), and app/worker.py or app/models.py ONLY if truly needed (say why). The developer-boundary stop condition is cleared; build everything from the Stage 0 prompt. Dockerfile: one build-time model download into an image directory shared by api and worker, build step must fail loudly if Hugging Face is unreachable. Memory: check where embeddings are computed; if only the worker needs the model, load it only in the worker (lazy, never at api start-up) and report. reembed_all: one-off module (python -m app.content.reembed_all), not an admin button; re-queue approved items whose embedding is stale, failed, missing or has the old model name, through the same queueing lock. Do NOT run tests, lint, build, docker or alembic; no git writes. Update USERPROMPT.md (mark T-605 done when finished), filedescription.md / FILE_STRUCTURE.md, database.md if relevant. Report as in the original prompt, plus the exact commands to run.
+Status: Needs input (2026-12-21): the Stage 0 prompt text is only stored in this entry's earlier part, which CLAUDE.md forbids reading; asked the user to paste it.
+
+Follow-up prompt: Option 1. I confirm the following for this task (T-605), and I have lifted the permission blocks myself: you may edit app/ai/* (in scope), app/content/knowledge.py, the new app/content/reembed_all.py, BD_BACKEND/Dockerfile, docker-compose.yml, pyproject.toml (add fastembed, pinned for python:3.12-slim), and app/worker.py or app/models.py ONLY if truly needed. The developer-boundary stop condition is cleared; build everything from the Stage 0 prompt. Dockerfile: one build-time model download into an image directory shared by api and worker, failing loudly if Hugging Face is unreachable. Memory: check where embeddings are computed; load the model only in the worker if only it needs it, lazily, never at api start-up, and report. reembed_all: the one-off module (python -m app.content.reembed_all), not an admin button, re-queueing approved items whose embedding is stale, failed, missing or has the old model name, through the same queueing lock. Do NOT run tests, lint, build, docker or alembic; no git writes; update USERPROMPT.md (mark T-605 done), filedescription.md / FILE_STRUCTURE.md, database.md; report with the exact commands.
+
+Summary: Added the local fastembed embedding path (`app/ai/local_embeddings.py`, `EmbeddingProvider` and `build_embedding_provider` in the adapter, new `EMBEDDING_*` settings), switched the embedding job, the retrieval query and the engine to it (Groq drafting untouched), changed the default stored model name to `BAAI/bge-base-en-v1.5`, added `requeue_embeddings` and `python -m app.content.reembed_all`, baked the model into the backend image, added `fastembed~=0.10.0`, wrote fake-model tests and updated the docs. Nothing was run (no tests, lint or build), as instructed.
+
+Status update: Completed (2026-12-21), unverified until the user runs the tests and the image build.
+
+
+## T-606: Separate early Dockerfile layer for the embedding model download (2026-12-21)
+
+Prompt: Yes, please add the separate early Dockerfile layer for the model download (pin the model/fastembed version in one place so it is not duplicated), so a normal code change does not re-download the model. Edit only the Dockerfile (and pyproject.toml/docs only if needed). No git writes, run nothing. Leave .env.example alone. Report the final Dockerfile layer order.
+
+Status: Completed
+
+Summary: Split the model download into an early layer that copies only pyproject.toml, installs the fastembed version read from it and downloads the model (name pinned once as `ENV EMBEDDING_MODEL_NAME`); the late layer installs the app and verifies offline. `local_embeddings.py` now has `verify_model` (offline) instead of `download_model`; docs updated. Nothing was run.
+
+Status update: Completed (2026-12-21), unverified until the image is built.
+
+## T-606: Fix 3 failing tests (UserRole.MANAGER in add-leads tests, local embedding dimension test) (2026-12-21)
+Status: Completed
+
+Prompt: Fix 3 failing tests. TEST FILES ONLY unless a real bug shows up (then STOP and report before touching app code).
+1. tests/test_campaign_add_leads.py: test_only_the_owner_may_add[draft] and [awaiting_review] fail with AttributeError: type object 'UserRole' has no attribute 'MANAGER'. Migration 0045_drop_manager_role removed that role. Update those tests to use the roles that still exist (the point of the test: a user who is not the campaign owner cannot add leads; use another rep, and an admin only if the real rule in the code says admin may not add; check the rule). Grep tests/ and app/ for any other UserRole.MANAGER use and report them.
+2. tests/test_ai_local_embeddings.py::test_embed_text_still_checks_the_dimension_it_asks_for. Traceback: app/ai/local_embeddings.py:84 _to_unit_vector raises PermanentProviderError("the local embedding model has the wrong vector size"), then app/ai/adapter.py:355 embed_text wraps it as AiUnavailableError("the AI provider rejected the request") from the PermanentProviderError. The test (line ~240) fails with that AiUnavailableError, so it expects a different exception. My diagnosis: the code is right (a wrong dimension is refused, nothing is saved), the test is wrong. Change the test to expect AiUnavailableError AND assert that its __cause__ is the PermanentProviderError whose message mentions the wrong vector size, so the dimension check is still proven. Confirm that no vector is stored in that path. If you disagree with my diagnosis, tell me why before changing anything.
+RULES: no git writes, run no tests, lint, build or docker. Update USERPROMPT.md. Report each change in one line and the exact command to re-run those tests.
+
+Summary: `test_campaign_add_leads.py::test_only_the_owner_may_add` no longer uses the removed `UserRole.MANAGER` (other rep 404, admin 403 stay; admin 403 matches `add_leads` -> `require_owner`). `test_ai_local_embeddings.py::test_embed_text_still_checks_the_dimension_it_asks_for` now expects `AiUnavailableError` with `__cause__` a `PermanentProviderError` ("wrong vector size"); unused `AiInvalidOutputError` import removed. No app code touched; nothing run. Stale docstring noted in `app/campaigns/services.py:403` ("manager or admin").
+Status update: Completed (2026-12-21).
+
+## T-607: Stage 1 of the knowledge RAG, backend only: documents and pasted text to chunks to proof-point candidates (2026-12-21)
+Status: Completed
+
+Prompt: BUILD TASK (Stage 1 of the company knowledge RAG, BACKEND ONLY): documents and pasted text -> chunks -> AI-written, AI-filtered proof-point candidates -> admin review. (Full prompt given in chat: design A-E, DO items 1-8, dependencies pypdf and python-docx approved, STOP AND REPORT conditions, RULES, REPORT. Includes the stop condition "app/content or app/ai belongs to another developer's boundary in CLAUDE.local.md".)
+
+Summary: Stopped before changing any code. The pipeline needs new files and edits in `BD_BACKEND/app/content/` (knowledge items lifecycle, enqueue pattern), which `CLAUDE.local.md` lists as Developer B's path; the T-605 clearance was given "for this task" only.
+Status update: Blocked (2026-12-21). Waiting for the user to clear the boundary for T-607.
+
+Follow-up (2026-12-21): User replied "Option 1": cleared the Developer B boundary for T-607 (app/content, app/ai, tests, pyproject.toml for pypdf and python-docx only, PROMPT.md, docs, new migration 0046 after verifying head). Leave docker-compose.yml, .env.example and the frontend alone. Verify case_study against the real CHECK constraint. Build it, run nothing, report with commands. Status now: In progress.
+
+Summary: Built Stage 1 of the company knowledge RAG (backend only): migration 0046 with `knowledge_sources`, `knowledge_chunks`, `knowledge_candidates` (proof points reuse the existing `case_study` item type, so no CHECK change); upload (PDF, DOCX, TXT, MD, 10 MB) and pasted text; chunking; Groq extract and judge prompts (PROMPT.md); deterministic number-and-name check, duplicate removal and rejection memory; worker job `ai.process_knowledge_source`; admin-only `/knowledge-sources` and `/knowledge-candidates` APIs with audit; `pypdf` and `python-docx` added. Tests, docs (database.md, filedescription.md, FILE_STRUCTURE.md) written; nothing was run (no tests, ruff, build, docker or alembic), so all of it is unverified until the user runs the commands in the report.
+Status update: Completed (2026-12-21), unverified until the user runs the tests, the export_openapi check and the image rebuild. `openapi.json` and the generated TypeScript client were not touched and need regenerating.
+
+## T-608: Fix T-607 models crash: `text` column shadows sqlalchemy `text()` in app/content/models.py (2026-12-21)
+Status: Completed
+
+Prompt: Fix a crash in the T-607 models (docker build: `TypeError: 'MappedColumn' object is not callable` at `KnowledgeChunk` `server_default=text("false")`, because the class has a column named `text`). Alias sqlalchemy's `text` everywhere needed, keep the DB column name and migration 0046 columns, check other new files for the same shadowing, decouple the image build's `python -m app.ai.local_embeddings` step from `app.content.models` (EMBEDDING_DIMENSION), and check `tests/test_kb_extract_chunk_filters.py` and `tests/knowledge_files.py` for collection problems. Run nothing, no git writes. Report files, lines and commands.
+
+Summary: `app/content/models.py` now imports sqlalchemy's function as `sql_text` and uses it in every class (22 calls), so the `text` column in `KnowledgeChunk` and `KnowledgeCandidate` no longer shadows it; DB column names and migration 0046 are unchanged. `EMBEDDING_DIMENSION` moved to `app/config.py` (re-exported by the models), and `python -m app.ai.local_embeddings` now imports it from there, so the image build no longer imports the models. Two test files built PDF/DOCX bytes at collection time; those are now built inside the tests. Nothing run.
+Status update: Completed (2026-12-21), unverified until the user rebuilds and runs the tests.
+
+## T-609: Fix 2 failing T-607 pipeline tests (fourth candidate dropped) and 10 ruff errors (2026-12-21)
+Status: Completed
+
+Prompt: Fix 2 failing tests and 10 ruff errors. A: tests/test_kb_pipeline.py (judge-hides and near-duplicate tests lose the FOURTH candidate; find a per-chunk cap in knowledge_ingest.py/knowledge_pipeline.py; a cap must apply to survivors after judge and dedupe, else change the tests and add a cap test; do not weaken checks). B: ruff: sort imports in app/campaigns/api.py:33; E501 in tests/test_ai_local_embeddings.py (235, 239) and tests/test_campaign_add_leads.py (90, 199, 252, 304, 332, 426, 457). Run nothing, no git writes.
+
+Summary: Cause of A: `MAX_PROOF_POINTS_PER_CHUNK = 3` in `app/ai/knowledge_ingest.py` (line 43; enforced at `texts[:3]`, line 229, and in the response schema) is an intended cap that sizes the AI-call budget, so it stays; the two tests sent four proof points. Tests fixed (no check weakened), plus a new cap test. B: import order in `app/campaigns/api.py` and 9 over-long lines shortened. Nothing run.
+Status update: Completed (2026-12-21), unverified until the user re-runs ruff and pytest.
+
+## T-610: Stage 4 of the knowledge RAG, frontend only: admin screens for the knowledge sources API (2026-12-21)
+Status: In progress
+
+Prompt: BUILD TASK (Stage 4 of the company knowledge RAG, FRONTEND ONLY): admin screens for the new knowledge sources API (T-607). The backend and the regenerated API client already exist. READ the generated client in BD_FRONTEND/src/lib/api/ (do not edit *.gen.ts or openapi.json by hand) and the existing BD_FRONTEND/src/components/content/KnowledgeScreen.tsx, KnowledgeItemForm.tsx and lib/content/api.ts first.
+KEEP: the existing Knowledge base page, its filters and table, and the rep (read-only) view exactly as they are. Everything below is ADMIN ONLY (same admin check as KnowledgeScreen.tsx:55); reps see nothing new.
+BUILD: 1. An "Add" menu button (admin only) on the Knowledge base page with "Upload document" (dialog with drag-and-drop zone reusing components/import/UploadWizard.tsx pattern and styling, hint "PDF, DOCX, TXT or MD, up to 10 MB", upload progress, readable errors: 413 too large, 422 "no text layer, OCR not supported", duplicate (API returns existing source with 200) shown as "Already added" with a link to that source) and "Add text" (name field and large textarea, limit 200000 characters, counter). No "Import from website" yet.
+2. Three tabs (components/ui Tabs): "Items" (existing table, unchanged), "Review" with a count badge of waiting candidates, "Sources".
+3. Review tab: list of candidate proof points that survived automatic filtering. Each row: sentence, source name and location, expandable source excerpt IF the API returns it (if not, STOP and say which field is missing). Checkboxes with "Select all on this page", bulk "Approve selected" / "Reject selected" (bulk endpoints; show applied and skipped counts). Per row: Approve, Edit then approve (small dialog), Reject. Toggle/link "Show auto-rejected" listing hidden candidates with readable reason and a "Rescue" button. Filter by source. Empty state: "No proof points waiting. Upload a document to get started." Helper text: "Approve a proof point once; it is then available to the email writer. Rejected ones will not come back."
+4. Sources tab: DataTable with name, type, status badge (uploaded, extracting, chunked, ready, failed), chunk count, waiting candidates, uploaded by, date. Failed rows show readable error_message and a "Retry" button. "Retire" with confirm dialog including checkbox "Also retire proof points already approved from this source" (retire_approved_items, default off). Poll every few seconds while any source is extracting, stop when none is.
+5. After approving, toast; refresh the Items tab data so new items appear with their Embedding status.
+6. Follow existing styling, tokens, Toast, ConfirmDialog, Dialog, Badge, DataTable. 60% app zoom: use existing sizes. Loading, empty and error states everywhere. Keyboard and aria like existing dialogs.
+7. Vitest + Testing Library tests for: admin sees Add menu and tabs, rep does not; upload errors; review list, single and bulk approve/reject, rescue; sources list with retry and retire; polling stops. Mock the API like existing tests.
+CONSTRAINTS: UI only; no backend changes; no unrelated pages; do not edit *.gen.ts or openapi.json; keep permissions; do not remove or reword existing text. No git writes. Do not run tests, lint, build, docker or npm. Update USERPROMPT.md, filedescription.md / FILE_STRUCTURE.md. ARCHITECTURE.md is write-protected.
+REPORT: files changed with one-line reason each, anything the API lacked, and the exact commands to run (vitest for new tests, npx tsc --noEmit, rebuild frontend with `docker compose --profile frontend up -d --build frontend`).
+
+## T-610: Stage 4 of the knowledge RAG, frontend only: admin screens for the knowledge sources API (2026-12-21)
+Status: Completed
+
+Prompt: BUILD TASK (Stage 4 of the company knowledge RAG, FRONTEND ONLY): admin screens for the new knowledge sources API (T-607). Admin-only "Add" menu (Upload document, Add text), tabs Items / Review (count badge) / Sources on the Knowledge base page, Review tab with approve, edit-then-approve, reject, bulk actions, auto-rejected view and rescue, source filter; Sources tab with status, retry, retire (with retire_approved_items checkbox) and polling; Vitest tests. UI only, no backend changes, no *.gen.ts or openapi.json edits, run nothing, no git writes. (Full prompt given in chat.)
+
+Summary: Not started. `BD_FRONTEND/**` belongs to Developer B per CLAUDE.local.md and the earlier boundary clearances covered T-605 and T-607 only, so I stopped to ask before editing.
+Status update: Needs input (2026-12-21): boundary clearance for T-610.
+
+Follow-up (2026-12-21): "Option 1. I clear the Developer B boundary for T-610 (Stage 4) ... covers T-610 ONLY ... check the generated client for the source chunk text first; if missing STOP and tell me the field." Boundary cleared.
+Result: Checked. `BD_BACKEND/openapi.json` and `BD_FRONTEND/src/lib/api/{sdk,types}.gen.ts` contain no `/knowledge-sources` or `/knowledge-candidates` routes or types, so the client has not been regenerated yet. The backend schema does return `source_text` and `source_location` on each candidate. Stopped without writing any frontend code.
+Status update: Blocked (2026-12-21): waiting for the user to run `export_openapi` and `generate:api`.
+
+Follow-up (2026-12-21): "The generated client has been regenerated ... T-610 clearance stands. Continue and build Stage 4 as specified. Use source_text and source_location from CandidateResponse for the source excerpt."
+Summary: Built the admin knowledge screens (frontend only): Add menu with Upload document and Add text dialogs, Items / Review / Sources tabs on the Knowledge base page, the Review tab (approve, edit then approve, reject, bulk actions, auto-rejected view with Rescue, source filter, source excerpt from `source_text` and `source_location`), and the Sources tab (status, retry, retire with the approved-items checkbox, polling while a source is processing). New Vitest file written, and the existing knowledge test now mocks the count call. Nothing was run (no vitest, tsc, lint, build or docker), so it is all unverified. No backend, generated, package or docker files touched.
+Status update: Completed (2026-12-21), unverified until the user runs vitest and tsc.
+
+## T-611: Stage 2 of the knowledge RAG, backend only: import a company website into the Stage 1 pipeline (2026-12-21)
+Status: Completed
+
+Prompt: BUILD TASK (Stage 2 of the company knowledge RAG, BACKEND ONLY): import a company website into the SAME pipeline Stage 1 built (T-607): pages -> chunks -> AI proof-point candidates -> automatic filtering -> admin review. No frontend, no composer changes, no scheduled re-sync (manual re-sync endpoint only). Clearance for T-611 only: app/content, app/ai, tests, pyproject.toml (beautifulsoup4 only), PROMPT.md, docs, next Alembic migration (expect 0047). Safe fetcher with SSRF guard (allow-list default alphaleo.tech, DNS-rebinding protection, every redirect hop, size and time caps), robots.txt, sitemap, breadth-first crawler with limits, per-page text extraction that strips hidden text, source_type "website", a knowledge_source_pages table, POST /knowledge-sources/website, POST /knowledge-sources/{id}/resync, GET /knowledge-sources/{id}/pages, a job with the same pattern, tests with no real network. No git writes; run nothing. (Full prompt given in chat.)
+
+Summary: Built Stage 2 (backend only): a safe fetcher with an SSRF guard (allow-list default alphaleo.tech), a breadth-first crawler with robots.txt, sitemap and limits, web page text extraction that drops hidden text, the `knowledge_source_pages` table (migration 0047), the three endpoints (`POST /knowledge-sources/website`, `POST .../resync`, `GET .../pages`), the website stage of the Stage 1 pipeline (only new or changed pages reach the AI; vanished pages are flagged, nothing retired automatically) and three new test files with no real network.
+Docs updated: `database.md`, `filedescription.md`, `FILE_STRUCTURE.md`; `ARCHITECTURE.md` note and `.env.example` lines given to the user (protected files).
+Status update: Completed 2026-12-21. Nothing was run (no pytest, ruff, docker or alembic); only `py_compile` and small ad-hoc checks of the URL and HTML helpers. Verification commands are in the report.
+
+## T-612: Fix one failing website-import test: anonymous write status (2026-12-21)
+Status: Completed
+
+Prompt: Fix 1 failing test, test file only: tests/test_kb_web_pipeline_api.py::test_a_rep_cannot_add_or_resync_a_website_but_can_read_its_pages expected 401 for an anonymous POST and got 403. Follow the repo convention for anonymous writes; check the resync route and the rest of the file; fix the docstring; run nothing; no git writes.
+
+Summary: An anonymous write has no session cookie and so no valid CSRF token; the CSRF layer answers 403 before authentication (same convention as test_kb_sources_api.py). The test now expects 403 for anonymous POST /website and POST /resync, keeps 401 for the anonymous GET pages and the rep 403 assertions, and the docstring says so. No security issue found; no app code changed.
+Status update: Completed 2026-12-21. Nothing was run.
+
+## T-613: Stage 2b of the knowledge RAG, frontend only: "Import from website" in the admin Knowledge base screens (2026-12-21)
+Status: Completed
+
+Prompt: BUILD TASK (Stage 2b, FRONTEND ONLY): add "Import from website" to the admin Knowledge base screens from T-610: a third Add menu option with a dialog (URL field, helper text, client-side http/https check, server errors for domain not allowed / invalid URL / other, duplicate shows "Already added" with "Show source", success toast and switch to Sources tab); Sources tab shows the Website type, start URL, progress text, page counts and the source note, extends the 4-second polling to website sources, adds Re-sync (confirm dialog) and Pages buttons; a paged Pages view (URL, state badge, reason, last fetched; loading, empty, error); Vitest tests incl. a rep sees nothing new. Clearance for T-613 (the user's T-612 label) only: BD_FRONTEND/src and BD_FRONTEND/tests, USERPROMPT.md, filedescription.md, FILE_STRUCTURE.md. No new npm packages; stop and report if the generated types lack a field. Run nothing; no git writes. (Full prompt given in chat.)
+
+Summary: Added "Import from website" to the admin Knowledge base screens: a third Add menu option and dialog (validation, server errors, duplicate), website rows on the Sources tab (type, start address, page counts, note and progress text, Re-sync with confirm, Pages), a paged Pages dialog, and tests. The generated client already carried everything needed (the progress text is the source `note`), so nothing was missing. The old Add-menu test that expected no website option was updated.
+Status update: Completed 2026-12-21. Nothing was run (no vitest, tsc, lint, build or docker).
+
+## T-614: Fix failing frontend tests in the knowledge screen test files (2026-12-21)
+Status: Completed
+
+Prompt: Fix 4 failing frontend tests across 3 files (content-knowledge-sources, content-knowledge-website, content-knowledge), test files only: (A) a helper always waits for the Sources table even for an empty list or a failed load; (B) "Something went wrong" is found in several elements. Make the helper wait for the table, the empty state or the error state as the test expects; fix the duplicate-text query or report a component duplicate; do not weaken assertions; run nothing; no git writes.
+
+Summary: A: `openSources` (sources and website test files) now takes "table" | "empty" | "error", waits for the Sources tab to be selected and for the matching state, and asserts no table where none belongs; the empty-state test uses "empty". B: the shared ErrorState draws a title ("Something went wrong") and a message that starts with the same words, so the Pages error test now checks the alert as a whole; a new Sources test covers the error state with no table. The `content-knowledge` test's module mock now keeps the real helpers via importOriginal. No app code changed.
+Status update: Completed 2026-12-21. Nothing was run.
+
+## T-615: Fix one failing website dialog test: invalid address message (2026-12-21)
+Status: Completed
+
+Prompt: Fix 1 failing test, test file only: content-knowledge-website.test.tsx "shows the server's message for an invalid address" expected the server's sentence but got the dialog's client message, because the typed address failed the client http(s) check. Use an address that passes the client check and have the mocked API reject it; keep a separate test that an address without http(s) shows the client message and makes no API call. No app code change; run nothing; no git writes.
+
+Summary: The test now types https://alphaleo.tech:99999/ (passes the client check), the mock returns the server's 422 sentence, and the test also asserts the API was called once. The existing test "refuses an address that does not start with http:// or https://..." already proves the client message and no API call, so it is kept unchanged.
+Status update: Completed 2026-12-21. Nothing was run.
+
+## T-616: Imported feedback and permanent deletion of a knowledge source, backend and frontend (2026-12-21)
+Status: Completed
+
+Prompt: BUILD TASK (the user labelled it T-615, an ID already used, so it is logged as T-616): (A) frontend: the finished source status reads "Imported" instead of "Ready", and a toast "Imported <name>: N proof points ready to review" (or "no proof points found") appears once per source when it finishes while the admin is on the page; (B) permanent delete: DELETE /knowledge-sources/{id}?delete_approved_items=false (EDIT_CONTENT_CONFIG), 409 while in progress, one transaction deleting the source, chunks, pages and candidates; delete_approved_items=true deletes approved items (and embeddings) unless a campaign sequence references them (then they are retired), false keeps approved items approved and detached; stored file removed afterwards best effort; audit action with ids and counts only; frontend Delete button with ConfirmDialog, checkbox and counts toast; tests written not run. Clearance for this task only: app/content, app/ai if needed, app/audit/services.py, tests, BD_FRONTEND/src and tests, docs; no migration unless truly required (stop and report if unsafe); no new dependencies; no hand edits of generated files; run nothing; no git writes. (Full prompt given in chat.)
+
+Summary: Backend: `DELETE /knowledge-sources/{id}?delete_approved_items=false` (new `knowledge_source_delete.py`; 409 while in progress; one transaction; approved items kept, or deleted unless a campaign sequence cites them, then retired; stored file removed after the commit; audit `kb_source.deleted` with counts only; no migration needed because the foreign keys already cascade or set null). Frontend: "Imported" label, a once-only "Imported <name>" toast, and a Delete button with a confirm dialog. Tests written for both sides.
+Status update: Completed 2026-12-21. Nothing was run. The frontend needs the regenerated client before tsc or vitest can pass.
+
+## T-617: Fix one failing delete test: audit summary chunk count (2026-12-21)
+Status: Completed
+
+Prompt: Fix 1 failing test in T-616: test_the_audit_row_holds_ids_and_counts_only_and_outlives_the_source expected chunks_deleted 1 but the code gave 2. Decide which side is wrong by reading the fixtures and the service's count; check the other counts for off-by-ones; run nothing; no git writes.
+
+Summary: The test was wrong. `_source_with_children` creates one chunk, and `_approve_from` calls the candidate factory without a chunk, which creates a second chunk, so the source really has 2 chunks (and 4 candidates). The service counts chunks once, before the delete, with a plain count on the source id, so no code change. The expected value is now 2 with a comment. The other tests in the file do not assert chunk counts after `_approve_from`, and their other counts (candidates 3, pages 2, items) match their fixtures.
+Status update: Completed 2026-12-21. Nothing was run.
+
+## T-618: Stage 3 of the knowledge RAG, backend only: pick the right approved knowledge item per lead, add nothing when nothing fits (2026-12-21)
+Status: Completed
+
+Prompt: BUILD TASK (Stage 3, BACKEND ONLY): retrieval always ranks by cosine similarity with a config threshold (default 0.45); proof candidates are case_study only (top 2), offering candidates solution only (top 1), hard cap 3; nothing supplied when nothing passes; fail closed when the query embedding fails (supply nothing, log a short reason, never block the draft); each supplied item carries its role and its score is logged as a number only; new prompt EMAIL_DRAFT_SEQUENCE@5 in PROMPT.md; updated default proof point and relevance section instructions plus one migration (next after the head, expected 0048) that updates stored text only where it still equals the old default; the draft output contract gets used_knowledge_item_ids (validated against the supplied ids; proof text without a used id fails validation), stored in a new email_sequences.used_knowledge_item_ids JSONB column and exposed with title and source name in the review response (additive); dev tool python -m app.ai.knowledge_probe --lead-id <id> [--campaign-id]; tests with a fake provider and fake embedder. Clearance for T-618 only: app/ai, app/content, app/campaigns (models, schemas, review response as needed), tests, PROMPT.md, docs, next Alembic migration; no new dependencies; leave docker-compose.yml, .env.example and the frontend; no hand edits of generated files; stop and report on the listed conditions; run nothing; no git writes. (Full prompt given in chat.)
+
+Summary: Retrieval now always ranks by cosine similarity, keeps items at or above `KNOWLEDGE_MIN_SIMILARITY` (0.45), supplies the best 2 case studies (proof) and best 1 solution (offering), at most 3, and supplies nothing when none passes or the embedder fails (fail closed). Prompt EMAIL_DRAFT_SEQUENCE@5 (roles, proof-point rule, `used_knowledge_item_ids`), validation of the used ids, new column `email_sequences.used_knowledge_item_ids` (migration 0048, which also updates untouched default instructions), additive review response field, the `knowledge_probe` tool, tests and docs.
+Status update: Completed 2026-12-21. Nothing was run (no tests, ruff, alembic). `openapi.json` and the generated client need regenerating.
+
+## T-619: Knowledge base page UI/UX fixes, frontend only (2026-12-21)
+Status: Completed
+
+Prompt: BUILD TASK (frontend only): fix the UI/UX problems on the Knowledge base page (admin view): step 0 investigate why the create-item form renders inline (compare globals.css dialog/modal/overlay selectors with origin/main; report exact missing selectors, do not invent them); form in a dialog with sticky footer; one Add menu with four options (Write an item, Upload document, Add text, Import from website) with descriptions, min width 260px, no wrapping, right aligned, keyboard support; empty states (none, filters, rep); navigation hierarchy (tabs vs smaller Status chips with caption); bigger Review badge shown only above 0; calm "waiting for review" banner with Review now on Items and Sources tabs, admin only; dialog form width and columns; tests written not run. Clearance for this task only: BD_FRONTEND/src, BD_FRONTEND/tests, USERPROMPT.md, filedescription.md, FILE_STRUCTURE.md; read-only git; no git writes; run nothing. (Full prompt given in chat.)
+
+Summary: Step 0: the item form is rendered inline by design in KnowledgeScreen.tsx (it never used a Dialog, also on origin/main); the dialog styles are intact in ui.module.css and globals.css lacks no dialog selector. Frontend: the form now opens in the shared Dialog; one Add menu with four options and hints; empty states, underline page tabs, Status chips, banner and Review badge; new layout test file plus edits to two existing test files.
+Status update: Completed 2026-12-21. Nothing was run.
+
+## T-620: Fix website crawler redirect loop on trailing-slash redirects (2026-12-21)
+Status: Completed
+
+Prompt: BUG FIX (T-611 website crawler, backend): importing https://alphaleo.tech/ fetched 1 page and skipped 351 with "Too many redirects." because /blog redirects to /blog/ and the fetcher/crawler normalises (strips) the slash before following. Follow redirect targets exactly (after allow-list, scheme, port and SSRF checks); use normalisation only for dedupe/stored keys; record the final URL as the page address; per-page redirect counter; allow slash, http-to-https, apex/www, case redirects; refuse off-allow-list or private targets with a clear reason; "Too many redirects" names host and path only; check the page cap counts fetched pages only (353 rows recorded vs cap 100); tests with the fake transport. Run nothing; no git writes. Clearance: app/content, app/ai, tests. (Full prompt given in chat.)
+
+Summary: Cause: `check_url()` returns the NORMALISED url (trailing slash stripped) and `_request_hop()` built the request from it, so the redirect target /blog/ was requested as /blog again and looped. Added `CheckedUrl.exact_url`, used for requests, redirects and the response address; the crawler requests the exact linked address and uses the normalised form only as key; the "Too many redirects" reason names host and path; loops are recognised early; the page cap counts pages actually read (plus an attempt bound). Tests added to the fetcher and crawler test files.
+Status update: Completed 2026-12-21. Nothing was run.
+
+## T-621: Fix 4 failing tests from the T-618 (Stage 3) work (2026-12-21)
+Status: Completed
+
+Prompt: Fix 4 failing tests from T-618: (1) test_the_prompt_version_is_five_and_registered_in_prompt_md FileNotFoundError '/PROMPT.md' (skip with a clear reason when PROMPT.md is unreachable, like other tests); (2) test_kb_reembed test_an_old_model_item_is_re_embedded_and_becomes_retrievable now gets a RetrievalResult (update to .items/.reason, set the fixture up for the Stage 3 rules, do not weaken); (3) test_used_knowledge_migration "assert 4 == 3" and "assert 3 == 2": data-safety test, find exactly which rows the migration touches and why one more, fix the migration if it touches a row it should not, else fix the test expectation with named untouched/updated rows and byte-for-byte checks of the admin-edited row after upgrade and downgrade. Run nothing; no git writes. Clearance: app/ai, app/content, app/campaigns, tests, migrations. (Full prompt given in chat.)
+
+Summary: (1) the PROMPT.md check now skips with a reason when the file is not reachable (container mounts only BD_BACKEND). (2) test_kb_reembed uses the RetrievalResult shape and also asserts the item's role and that its similarity passes the threshold. (3) The migration is correct: the extra config_versions row is the Retail industry_profile snapshot that migration 0021 creates on every migrated database; the test counted all config types. It now counts email_structure rows only, compares every section row before and after (exactly relevance and proof_point change, an admin-edited row and the same old text under another section key stay byte-for-byte), and checks downgrade restores the original state.
+Status update: Completed 2026-12-21. Nothing was run.
+
+## T-622: Stage 3b: show the proof point source on the campaign review screen (2026-12-21)
+Status: Completed
+
+Prompt: BUILD TASK (Stage 3b of the company knowledge RAG, FRONTEND ONLY): on the campaign review screen, show the reviewer which knowledge item the proof point in a draft came from. Read the generated client first and STOP if fields are missing; clearance for BD_FRONTEND/src and tests plus USERPROMPT.md, filedescription.md, FILE_STRUCTURE.md; read-only git only; compact read-only "Proof point source" block (title, "From: <source>", list for several, "No proof point used in this email.", "This item is no longer available." when the API says so); hidden when no draft; plain text; tests written not run. (Full prompt given in chat.)
+
+Summary: Added `ProofPointSource` (title, "From: source", list, neutral "none" line, plain text) under the first email in `EmailCard` on the sequence review screen, fed by `used_knowledge_items` of the generated client; styles and seven tests added. The API has no "no longer available" flag, so that state is not built.
+Status update: Completed 2026-12-21. Nothing was run.
+
+## T-623: Knowledge pipeline respects the Groq rate limit and never fails because of it (2026-12-21)
+Status: Completed
+
+Prompt: TASK: Knowledge pipeline must respect the Groq rate limit and never fail because of it (the user labelled it T-621; that ID was already used, so it is logged as T-623). Backend clearance for this task only (app/ai/knowledge_*.py, adapter.py only if needed, config.py, content/knowledge_sources.py). No git writes; run nothing; no openapi/gen edits; avoid a migration. Required: (1) KNOWLEDGE_AI_MIN_GAP_SECONDS (default 7, min 1) with one shared pacing helper using a monotonic clock for every knowledge Groq call, retries included; (2) retry on 429 / TransientProviderError after the suggested wait + 1s (else 5,10,20,40,60 s), at most 5 retries, failed attempts not counted as analysed chunks or towards KNOWLEDGE_MAX_AI_CALLS; (3) save progress per chunk and resume, find why successful results were lost (60 ok, 18 x 429, 0 candidates), pause (not Failed) with a note and re-schedule after 120 s up to 30 continuations then Failed "The AI service stayed busy. Use Retry to continue.", check job timeouts; (4) progress note every ~10 chunks; (5) best chunks first and skip unchanged pages on re-sync; (6) report whether the email writer shares the model and its calls per minute at a 7 s gap; give .env.example lines. (Full prompt given in chat.)
+
+Summary: Added the shared AI pacer (gap setting, 429 retries with the provider's hint), per-batch saving with resume (candidates and "done" marks committed together, repeat runs skip finished chunks), best-first ordering, a progress note every 10 chunks, and pause-and-continue (120 s, max 30, then Failed with the Retry message) instead of failing. Cause of the loss: candidates were only written in one final commit and any AI error rolled everything back.
+Status update: Completed 2026-12-21. Nothing was run.
+
+## T-624: Leads page UI polish (layout, spacing, styling only) (2026-12-21)
+Status: Completed
+
+Prompt: TASK: Leads page UI polish (layout, spacing, styling only). Clearance for BD_FRONTEND files of this task only; no git writes; run nothing; no *.gen.ts/openapi.json; no backend, other pages or shared look changes (optional prop or Leads-only class instead); no behaviour change, text change, new colours or tokens; CRLF CSS; 60% zoom. Changes: (1) main navigation sidebar, (2) filter sidebar, (3) filter dropdown, (4) leads table, (5) top action section, (6) pagination, in the priority order given; report files changed and what was not changed. (Full prompt given in chat.)
+
+Summary: Styling-only polish of the Leads page: 240px fixed filter column with one padding, light accent section headers, same-size fields, side-by-side Apply/Clear, same-width filter menus with a selected highlight, proportional table columns with Owner and Unassigned badges, row hover, underline status tabs, Export CSV on the right, and navigation rules scoped to the Leads page. No behaviour or text changed.
+Status update: Completed 2026-12-21. Nothing was run.

@@ -15,6 +15,27 @@ W1_EXPECTED_ROUTES: dict[tuple[str, str], str] = {
     ("PATCH", "/knowledge-items/{item_id}"): "edit_content_config",
     ("POST", "/knowledge-items/{item_id}/approve"): "edit_content_config",
     ("POST", "/knowledge-items/{item_id}/retire"): "edit_content_config",
+    # T-607: company knowledge sources and proof-point candidates. Every role reads (D-113);
+    # only the admin writes.
+    ("GET", "/knowledge-sources"): "view_content_config",
+    ("GET", "/knowledge-sources/{source_id}"): "view_content_config",
+    ("POST", "/knowledge-sources/upload"): "edit_content_config",
+    ("POST", "/knowledge-sources/text"): "edit_content_config",
+    ("POST", "/knowledge-sources/{source_id}/retry"): "edit_content_config",
+    ("POST", "/knowledge-sources/{source_id}/retire"): "edit_content_config",
+    # T-611: website import. The pages list is read-only; adding and re-syncing are admin writes.
+    ("POST", "/knowledge-sources/website"): "edit_content_config",
+    ("POST", "/knowledge-sources/{source_id}/resync"): "edit_content_config",
+    ("GET", "/knowledge-sources/{source_id}/pages"): "view_content_config",
+    # T-616: permanent delete of a source (admin write).
+    ("DELETE", "/knowledge-sources/{source_id}"): "edit_content_config",
+    ("GET", "/knowledge-candidates"): "view_content_config",
+    ("GET", "/knowledge-candidates/{candidate_id}"): "view_content_config",
+    ("POST", "/knowledge-candidates/bulk-approve"): "edit_content_config",
+    ("POST", "/knowledge-candidates/bulk-reject"): "edit_content_config",
+    ("POST", "/knowledge-candidates/{candidate_id}/approve"): "edit_content_config",
+    ("POST", "/knowledge-candidates/{candidate_id}/reject"): "edit_content_config",
+    ("POST", "/knowledge-candidates/{candidate_id}/rescue"): "edit_content_config",
     # M4-A2: voice, profiles and structures. Every role reads (D-113); only the admin writes.
     ("GET", "/content/voice"): "view_content_config",
     ("PATCH", "/content/voice"): "edit_content_config",

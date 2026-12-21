@@ -16,8 +16,9 @@ import EmailAiChat, {
 import HighlightedText, {
   HighlightedTextarea,
 } from "@/components/review/HighlightedText";
+import ProofPointSource from "@/components/review/ProofPointSource";
 import RecipientPreviewDialog from "@/components/review/RecipientPreviewDialog";
-import type { EmailDetail, ValidatorCheck } from "@/lib/review/api";
+import type { EmailDetail, UsedKnowledgeItem, ValidatorCheck } from "@/lib/review/api";
 import {
   checkNumber,
   hasSpans,
@@ -63,6 +64,7 @@ export default function EmailCard({
   assist,
   note,
   beforeSave,
+  usedKnowledge,
   email,
   leadName,
   expanded,
@@ -84,6 +86,11 @@ export default function EmailCard({
    * whether the rep has unsaved edits. The monitor uses it for the mandatory reason (T-253).
    */
   beforeSave?: (hasChanges: boolean) => ReactNode;
+  /**
+   * The knowledge items the draft used (T-622). Pass it (even empty) to show the read-only
+   * "Proof point source" block under the first email; omit it (the monitor) to hide the block.
+   */
+  usedKnowledge?: readonly UsedKnowledgeItem[];
   email: EmailDetail;
   leadName: string;
   expanded: boolean;
@@ -226,6 +233,9 @@ export default function EmailCard({
                 <div className="row-actions">
                   <Button onClick={() => setPreviewOpen(true)}>Preview as recipient</Button>
                 </div>
+              )}
+              {email.step === 1 && usedKnowledge !== undefined && (
+                <ProofPointSource items={usedKnowledge} />
               )}
             </div>
 

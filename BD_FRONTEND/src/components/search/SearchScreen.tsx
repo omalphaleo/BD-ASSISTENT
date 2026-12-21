@@ -630,8 +630,10 @@ export default function SearchScreen() {
 
   const clearAllFilters = () => applyFilters(setLeadStatus(EMPTY_FILTERS, applied.lead_status ?? null));
 
+  // "leads-page" is a plain marker class: the shell stylesheet uses it to style the navigation on
+  // this page only (T-624).
   return (
-    <section className={`${styles.page} fit-page`} data-fullwidth>
+    <section className={`${styles.page} fit-page leads-page`} data-fullwidth>
       {/* Title and description (rep: All leads / Assigned switch); the tabs, sentence search and
           Export CSV sit in the row under it. */}
       <PageHeader

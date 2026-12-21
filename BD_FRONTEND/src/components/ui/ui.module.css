@@ -458,7 +458,8 @@
   box-shadow: var(--shadow-card);
 }
 
-/* The heading band: navy token, white bold uppercase 12px (the look chosen in T-255/T-256). */
+/* The heading band: light accent tint with accent text, bold uppercase 12px (T-624; it was navy in
+   T-255/T-256). FilterSection, its only user, is on the Leads page. */
 .headTitle {
   display: inline-flex;
   align-items: center;
@@ -477,9 +478,9 @@
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--heading-fg);
+  color: var(--accent);
   text-align: left;
-  background: var(--heading-bg);
+  background: var(--accent-soft);
   border: 0;
   border-radius: calc(var(--radius-card) - 2px) calc(var(--radius-card) - 2px) 0 0;
 }
@@ -489,12 +490,12 @@
 }
 
 .headButton:hover {
-  background: color-mix(in srgb, var(--heading-fg) 12%, var(--heading-bg));
+  background: color-mix(in srgb, var(--accent) 8%, var(--accent-soft));
 }
 
-/* The ring is the heading text colour: the teal ring is too faint on navy. */
+/* The ring is the heading text colour. */
 .headButton:focus-visible {
-  outline: 2px solid var(--heading-fg);
+  outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
 
@@ -542,6 +543,10 @@ button.headInline:focus-visible {
   flex: none;
   color: var(--heading-fg);
   transition: transform 0.15s ease;
+}
+
+.head .headChevron {
+  color: var(--accent);
 }
 
 .headChevronOpen {

@@ -54,6 +54,7 @@ from app.campaigns.review_schemas import (
     EmailAiAssistResponse,
     EmailDetail,
     GuidanceResponse,
+    UsedKnowledgeItem,
     SequenceDetail,
     SequenceListResponse,
     SequenceSummary,
@@ -67,6 +68,7 @@ from app.campaigns.signoff import (
 )
 from app.compliance.contracts import EligibilityReason
 from app.content.company_profile import read_company_profile
+from app.content.models import KnowledgeCandidate, KnowledgeItem, KnowledgeSource
 from app.core.clock import now
 from app.core.models import User, UserRole
 from app.core.permissions import PermissionDeniedError, require_owner
@@ -319,7 +321,38 @@ def _detail(db: Session, ctx: _Context) -> SequenceDetail:
         )
         if isinstance(guidance, dict)
         else None,
+        used_knowledge_items=_used_knowledge_items(db, ctx.sequence.used_knowledge_item_ids),
     )
+
+
+def _used_knowledge_items(db: Session, stored_ids: object) -> list[UsedKnowledgeItem]:
+    """Title and source name of each knowledge item the draft used, in the recorded order.
+
+    An id whose item was deleted since is skipped. The source name comes from the candidate the
+    item was approved from; an item added by hand, or whose source was deleted, has none.
+    """
+    if not isinstance(stored_ids, list):
+        return []
+    ids = [uuid.UUID(value) for value in stored_ids if isinstance(value, str)]
+    if not ids:
+        return []
+    title_rows = db.execute(
+        select(KnowledgeItem.id, KnowledgeItem.title).where(KnowledgeItem.id.in_(ids))
+    ).all()
+    titles = {item_id: title for item_id, title in title_rows}
+    source_names: dict[uuid.UUID, str] = {}
+    for item_id, name in db.execute(
+        select(KnowledgeCandidate.knowledge_item_id, KnowledgeSource.name)
+        .join(KnowledgeSource, KnowledgeSource.id == KnowledgeCandidate.source_id)
+        .where(KnowledgeCandidate.knowledge_item_id.in_(ids))
+        .order_by(KnowledgeCandidate.created_at)
+    ).all():
+        source_names.setdefault(item_id, name)
+    return [
+        UsedKnowledgeItem(id=item_id, title=titles[item_id], source_name=source_names.get(item_id))
+        for item_id in ids
+        if item_id in titles
+    ]
 
 
 def get_sequence(db: Session, actor: User, sequence_id: uuid.UUID) -> SequenceDetail:

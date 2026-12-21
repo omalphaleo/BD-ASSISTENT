@@ -440,3 +440,41 @@
   }
 }
 
+/* ---- T-624: navigation polish, on the Leads page only ----
+   `.leads-page` is a marker class on the Leads page (SearchScreen); `:has` scopes these rules to
+   it so no other page's navigation changes. Every item gets the same height with the icon and the
+   label on one line; the current page is a rounded soft-accent tile instead of the navy pill. */
+.app-shell:has(.leads-page) .side-link,
+.app-shell:has(.leads-page) .side-sublink {
+  box-sizing: border-box;
+  align-items: center;
+  min-height: 52px;
+}
+
+.app-shell:has(.leads-page) .side-link[aria-current="page"],
+.app-shell:has(.leads-page) .side-sublink[aria-current="page"],
+.app-shell:has(.leads-page) .side-group[data-active="true"] > .side-link-button {
+  color: var(--accent-primary);
+  background: var(--accent-soft);
+  border-radius: var(--radius-control);
+  box-shadow: none;
+}
+
+.app-shell:has(.leads-page) .side-link[aria-current="page"]:hover,
+.app-shell:has(.leads-page) .side-sublink[aria-current="page"]:hover {
+  color: var(--accent-primary);
+  background: var(--accent-soft);
+}
+
+.app-shell:has(.leads-page) .side-group[data-active="true"] .side-toggle {
+  color: var(--accent-primary);
+}
+
+/* The rule above Knowledge Base and the space around it, from the same spacing tokens. */
+.app-shell:has(.leads-page) .side-nav > a[href="/content/knowledge"] {
+  margin-top: var(--space-6);
+}
+
+.app-shell:has(.leads-page) .side-nav > a[href="/content/knowledge"]::before {
+  top: calc(var(--space-4) * -1);
+}

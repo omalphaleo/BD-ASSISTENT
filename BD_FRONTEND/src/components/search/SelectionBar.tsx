@@ -236,8 +236,8 @@ export default function SelectionBar({
             {selectAllLabel}
           </Button>
         )}
-        {trailing}
-      </div>
+        </div>
+        <div className={styles.listBarExport}>{trailing}</div>
       </div>
     </div>
   );

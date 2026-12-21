@@ -17,6 +17,8 @@ from app.compliance.sending_mode_api import router as sending_mode_router
 from app.config import get_settings
 from app.content.config_api import router as content_config_router
 from app.content.knowledge_api import router as knowledge_router
+from app.content.knowledge_sources_api import candidates_router as knowledge_candidates_router
+from app.content.knowledge_sources_api import sources_router as knowledge_sources_router
 from app.core.api import router as core_router
 from app.core.clock_api import router as test_clock_router
 from app.core.csrf import CSRF_HEADER_NAME, install_csrf_openapi, verify_csrf
@@ -87,6 +89,8 @@ app.include_router(sending_mode_router)
 # M4 routers are mounted empty here once (M4-0) so neither workstream edits main.py again.
 # W1: knowledge items and content configuration. W2: campaigns and sequence review.
 app.include_router(knowledge_router)
+app.include_router(knowledge_sources_router)  # T-607: documents and pasted text
+app.include_router(knowledge_candidates_router)  # T-607: proof-point candidates
 app.include_router(content_config_router)
 # AI assist for the voice and profile cards: URL under /content, code in app/ai because content
 # may not import ai (tests/test_m4_lane_isolation.py).

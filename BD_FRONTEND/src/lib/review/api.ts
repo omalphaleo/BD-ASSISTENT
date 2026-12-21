@@ -36,5 +36,6 @@ export type {
   SequenceListResponse,
   SequenceStatus,
   SequenceSummary,
+  UsedKnowledgeItem,
   ValidatorCheck,
 } from "@/lib/api/types.gen";

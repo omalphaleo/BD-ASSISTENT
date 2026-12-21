@@ -14,6 +14,7 @@ and a log line without the text.
 import json
 import logging
 import random
+import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -47,7 +48,15 @@ class AiInvalidOutputError(AiError):
 
 
 class TransientProviderError(Exception):
-    """Raised by a provider for a failure worth retrying (timeout, 429, 5xx)."""
+    """Raised by a provider for a failure worth retrying (timeout, 429, 5xx).
+
+    `retry_after_seconds` is how long the provider said to wait (rate limits), or None.
+    """
+
+    def __init__(self, message: str = "", *, retry_after_seconds: float | None = None) -> None:
+        """Keep the optional wait hint (T-623) next to the message."""
+        super().__init__(message)
+        self.retry_after_seconds = retry_after_seconds
 
 
 class PermanentProviderError(Exception):
@@ -129,6 +138,31 @@ class EmbeddingTask(StrEnum):
     QUERY = "query"
 
 
+class EmbeddingProvider(Protocol):
+    """What an embedding provider must offer: one call. The local fastembed model implements it.
+
+    Kept apart from AiProvider on purpose: text generation stays on Groq, which has no
+    embeddings, so the two are built, configured and faked separately (T-605).
+    """
+
+    def embed(
+        self,
+        *,
+        model: str,
+        text: str,
+        task: EmbeddingTask,
+        dimension: int,
+        timeout_seconds: float,
+    ) -> list[float]:
+        """Return the embedding vector of `text`, `dimension` numbers long.
+
+        Raises:
+            TransientProviderError: a failure worth retrying (the adapter retries).
+            PermanentProviderError: any failure that retrying cannot fix.
+        """
+        ...
+
+
 def _backoff_seconds(retry_number: int) -> float:
     """Wait before retry number `retry_number` (0-based): exponential, with jitter."""
     base = BACKOFF_BASE_SECONDS * (BACKOFF_FACTOR**retry_number)
@@ -148,6 +182,50 @@ def build_provider(settings: Settings) -> AiProvider:
     from app.ai.groq import GroqProvider
 
     return GroqProvider(api_key=settings.groq_api_key.get_secret_value())
+
+
+# One shared provider per distinct configuration, so the model is loaded once per process.
+_EMBEDDING_PROVIDERS: dict[tuple[str, str, str | None, int, bool], EmbeddingProvider] = {}
+_EMBEDDING_PROVIDERS_LOCK = threading.Lock()
+
+
+def build_embedding_provider(settings: Settings) -> EmbeddingProvider:
+    """Return the configured embedding provider (local fastembed); cheap, loads nothing.
+
+    The same instance is returned for the same settings, and it loads its model lazily on the
+    first embed call, so building one in the API process costs nothing. Every embedding call
+    site (the embedding job and the retrieval query) uses this, never build_provider.
+
+    Raises:
+        AiUnavailableError: the configured provider name is not supported.
+    """
+    if settings.embedding_provider != "local":
+        raise AiUnavailableError("unknown embedding provider")
+    key = (
+        settings.embedding_provider,
+        settings.embedding_model_name,
+        settings.embedding_cache_dir,
+        settings.embedding_batch_size,
+        settings.embedding_local_files_only,
+    )
+    with _EMBEDDING_PROVIDERS_LOCK:
+        provider = _EMBEDDING_PROVIDERS.get(key)
+        if provider is None:
+            # Imported here so the SDK module loads only when embeddings are really used, and
+            # only app/ai/local_embeddings.py ever imports fastembed.
+            from app.ai.local_embeddings import LocalEmbeddingProvider, fastembed_loader
+
+            provider = LocalEmbeddingProvider(
+                model_name=settings.embedding_model_name,
+                loader=fastembed_loader(
+                    settings.embedding_model_name,
+                    settings.embedding_cache_dir,
+                    local_files_only=settings.embedding_local_files_only,
+                ),
+                batch_size=settings.embedding_batch_size,
+            )
+            _EMBEDDING_PROVIDERS[key] = provider
+        return provider
 
 
 def generate_structured[OutputT: BaseModel](
@@ -230,7 +308,7 @@ def generate_structured[OutputT: BaseModel](
 
 def embed_text(
     *,
-    provider: AiProvider,
+    provider: EmbeddingProvider,
     task: str,
     model: str,
     text: str,

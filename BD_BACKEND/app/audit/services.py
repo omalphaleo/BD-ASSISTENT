@@ -70,6 +70,15 @@ class AuditAction(StrEnum):
     KB_ITEM_UPDATED = "kb_item.updated"
     KB_ITEM_APPROVED = "kb_item.approved"
     KB_ITEM_RETIRED = "kb_item.retired"
+    # Company knowledge sources and proof-point candidates (T-607). Ids, counts and statuses
+    # only: never document text, file contents or candidate wording.
+    KB_SOURCE_CREATED = "kb_source.created"
+    KB_SOURCE_RETIRED = "kb_source.retired"
+    KB_SOURCE_RESYNCED = "kb_source.resynced"
+    KB_SOURCE_DELETED = "kb_source.deleted"  # T-616: permanent delete; ids and counts only
+    KB_CANDIDATE_APPROVED = "kb_candidate.approved"
+    KB_CANDIDATE_REJECTED = "kb_candidate.rejected"
+    KB_CANDIDATE_RESCUED = "kb_candidate.rescued"
     # Voice, profile, structure and banned-phrase changes share these two; the kind goes in the
     # summary.
     CONTENT_CONFIG_UPDATED = "content_config.updated"

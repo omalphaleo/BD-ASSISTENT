@@ -18,8 +18,9 @@ from sqlalchemy.orm import Session
 
 from app.compliance.contracts import EligibilityReason
 
-# A knowledge item is retrievable for at most five picks per draft (m4.md section 3.1).
-MAX_KNOWLEDGE_ITEMS = 5
+# Hard cap on the knowledge items one draft receives in total: proof plus offering (T-618,
+# was five in m4.md section 3.1). The per-role counts are settings, never above this cap.
+MAX_KNOWLEDGE_ITEMS = 3
 # Every lead gets the first email plus two follow-ups, drafted together (D-082, D-090).
 SEQUENCE_LENGTH = 3
 
@@ -151,13 +152,17 @@ class DraftedSequence:
 
     Attributes:
         emails: The first email and the two follow-ups, in step order.
-        knowledge_item_ids: Approved knowledge items the draft may cite (at most five).
+        knowledge_item_ids: Approved knowledge items SUPPLIED to the draft (at most three; empty
+            when nothing fitted the lead).
         guidance: The voice and profile guidance that was applied.
+        used_knowledge_item_ids: The supplied items the model reports it actually used (T-618);
+            always a subset of `knowledge_item_ids`, empty when none was used.
     """
 
     emails: tuple[DraftedEmail, ...]
     knowledge_item_ids: tuple[uuid.UUID, ...]
     guidance: GuidanceSummary
+    used_knowledge_item_ids: tuple[uuid.UUID, ...] = ()
 
 
 class SpanField(StrEnum):
