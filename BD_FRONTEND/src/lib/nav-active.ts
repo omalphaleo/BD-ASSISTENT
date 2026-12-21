@@ -13,7 +13,7 @@ import type { NavItem } from "./nav-items";
 
 export const IMPORT_PATH = "/leads/import";
 export const SETTINGS_PATH = "/content/voice";
-export const SETTINGS_LABEL = "Settings";
+export const SETTINGS_LABEL = "Email Settings"; // the Settings menu entry is not called "Voice"
 export const ADMIN_PATH = "/admin";
 export const DEV_TESTING_PATH = "/dev-testing";
 

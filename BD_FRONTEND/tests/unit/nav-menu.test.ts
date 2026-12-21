@@ -29,8 +29,8 @@ describe("buildNavModel", () => {
     expect(leads?.kind === "group" && paths(leads.children)).toEqual(["/leads/import", "/opt-outs"]);
     // Settings is visible to every role (read-only); Setup is rep and admin (T-547); Dev testing is admin only.
     expect(model.adminMenu).toEqual([
-      { label: "Settings", path: "/content/voice" },
-      { label: "Setup", path: "/admin" },
+      { label: "Writing style", path: "/content/voice" },
+      { label: "Configuration", path: "/admin" },
     ]);
     expect(paths(model.userMenu)).toEqual(["/mailboxes", "/profile"]);
   });
@@ -39,7 +39,7 @@ describe("buildNavModel", () => {
   it("admin: the admin menu holds Settings, Setup and Dev testing in that order", () => {
     const model = buildNavModel("admin");
 
-    expect(model.adminMenu.map((item) => item.label)).toEqual(["Settings", "Setup", "Dev testing"]);
+    expect(model.adminMenu.map((item) => item.label)).toEqual(["Writing style", "Configuration", "Dev testing"]);
     expect(paths(model.adminMenu)).toEqual(["/content/voice", "/admin", "/dev-testing"]);
   });
 

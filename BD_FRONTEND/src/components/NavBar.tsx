@@ -5,7 +5,7 @@
  *
  * Needed so every page shares one left-hand menu: the primary pages (Dashboard, Leads with Import
  * and Opt-outs, Campaigns, Review, Outbox, Replies, Knowledge base) and, at the end, the admin pages
- * (Settings, Setup, Dev testing). It keeps the entries, order, role visibility and active-page
+ * (Writing style, Configuration, Dev testing). It keeps the entries, order, role visibility and active-page
  * logic of `buildNavModel` / `activeNavPath`: only the look changed. A group (Leads, Admin menu)
  * is an expandable section: its toggle has `aria-expanded`, and it opens by itself while one of
  * its pages is the current one. Hiding a link is cosmetic, the server enforces access. Below
@@ -130,8 +130,8 @@ export default function NavBar() {
           <SideGroup
             key={entry.path}
             label={entry.label}
-            href={entry.path}
             iconKey={entry.path}
+            href={entry.path}
             items={entry.children}
             activePath={activePath}
           />
@@ -149,7 +149,7 @@ export default function NavBar() {
       )}
       {model.adminMenu.length > 1 && (
         <SideGroup
-          label="Settings menu"
+          label="Settings"
           iconKey={ADMIN_MENU_ICON_KEY}
           items={model.adminMenu}
           activePath={activePath}

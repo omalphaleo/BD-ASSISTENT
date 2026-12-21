@@ -19,12 +19,15 @@ export default function SegmentedControl({
   options,
   value,
   onChange,
+  size = "md",
 }: Readonly<{
   /** Accessible name of the group, for example "View". */
   label: string;
   options: readonly SegmentOption[];
   value: string;
   onChange: (id: string) => void;
+  /** "lg": taller segments of one equal width (status tabs in a card header). */
+  size?: "md" | "lg";
 }>) {
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
 
@@ -47,7 +50,7 @@ export default function SegmentedControl({
   }
 
   return (
-    <div role="radiogroup" aria-label={label} className={styles.segmented}>
+    <div role="radiogroup" aria-label={label} className={`${styles.segmented} ${size === "lg" ? styles.segmentedLarge : ""}`.trim()}>
       {options.map((option, index) => {
         const checked = option.id === value;
         return (

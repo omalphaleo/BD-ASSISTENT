@@ -21,7 +21,8 @@ export default function PageHeader({
   titleExtra,
   back,
 }: Readonly<{
-  title: string;
+  /** Omit on pages whose heading is a breadcrumb drawn above the tab bar. */
+  title?: string;
   description?: ReactNode;
   actions?: ReactNode;
   /** Extra class on the actions row, for page-specific styling or tests. */
@@ -41,10 +42,13 @@ export default function PageHeader({
       )}
       <div className={styles.pageHeaderRow}>
         <div>
-          <div className={styles.pageActions}>
-            <h1 className={styles.pageTitle}>{title}</h1>
-            {titleExtra}
-          </div>
+          {/* No title: the page's h1 is a PageBreadcrumb above the tab bar (Settings pages). */}
+          {title && (
+            <div className={styles.pageActions}>
+              <h1 className={styles.pageTitle}>{title}</h1>
+              {titleExtra}
+            </div>
+          )}
           {description && <p className={styles.pageDescription}>{description}</p>}
         </div>
         {actions && (

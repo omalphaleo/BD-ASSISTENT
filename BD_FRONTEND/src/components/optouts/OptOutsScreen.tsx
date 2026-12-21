@@ -21,6 +21,7 @@ import {
   type OptOutStatus,
 } from "@/lib/api-client";
 import { formatDate, SOURCE_LABELS, sourceLabel, STATUS_OPTIONS } from "@/lib/optouts/optouts";
+import PageBreadcrumb from "@/components/ui/PageBreadcrumb";
 import { describeReviewFailure } from "@/lib/quality/review";
 
 const PAGE_SIZE = 25;
@@ -147,7 +148,7 @@ export default function OptOutsScreen() {
 
   return (
     <div className="fit-page">
-      <h1>Opt-outs</h1>
+      <PageBreadcrumb items={[{ label: "Leads", href: "/leads" }, { label: "Opt-outs" }]} />
       <p>
         Addresses on this list are never contacted. Anyone can add one; removing one needs a
         reason and is allowed for admins only. A removed opt-out stays on record.

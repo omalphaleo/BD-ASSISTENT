@@ -4,8 +4,8 @@ Needed because migration 0009 creates the content tables empty, yet the editing 
 default" and the drafting engine all expect the voice, the three size profiles, the six industry
 profiles and the three structures to exist. Running it twice is safe: anything that already exists
 is skipped, so admin edits are never overwritten (use "restore default" for that). The voice and
-each structure get version 1 of their history; size and industry profiles start empty, so they get
-no version until an admin makes the first real edit (a blank copy is not history).
+each structure get version 1 of their history; size and industry profiles with default wording get
+version 1 too, while an empty one gets none until an admin makes the first real edit.
 Run it once per environment with
 `python -m app.content.seed_defaults` from BD_BACKEND (in Docker:
 `docker compose exec api python -m app.content.seed_defaults`), like seed_reference_data.
@@ -75,11 +75,20 @@ def _seed_size_profiles(session: Session) -> int:
             name=default.name,
             min_employees=default.min_employees,
             max_employees=default.max_employees,
+            pain_points=default.pain_points,
+            offerings=default.offerings,
+            tone=default.tone,
+            avoid=default.avoid,
+            example_phrases=default.example_phrases,
         )
         session.add(profile)
         session.flush()
-        # No version 1 for a profile whose guidance is all empty: a blank copy is not history.
-        # The first real edit becomes version 1.
+        # Only a profile that carries default wording gets version 1; a blank copy is not
+        # history, so an empty one waits for its first real edit.
+        if any(getattr(default, field) for field in PROFILE_GUIDANCE_FIELDS):
+            snapshot_config(
+                session, ConfigType.SIZE_PROFILE, profile.id, profile_snapshot(profile), None
+            )
         added += 1
     return added
 

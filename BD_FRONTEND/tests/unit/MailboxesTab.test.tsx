@@ -20,7 +20,6 @@ vi.mock("@/components/mailboxes/MailboxesScreen", () => ({
     </div>
   ),
 }));
-vi.mock("@/components/admin/mailboxes/ApprovalsCard", () => ({ default: () => <p>approval queue</p> }));
 vi.mock("@/components/admin/mailboxes/AllMailboxesCard", () => ({ default: () => <p>all mailboxes directory</p> }));
 vi.mock("@/lib/admin/api", () => ({ listUsersUsersGet: () => Promise.resolve({ data: [] }) }));
 
@@ -39,15 +38,13 @@ describe("MailboxesTab", () => {
     renderTab("rep");
 
     expect(screen.getByText("own mailboxes screen (rep)")).toBeInTheDocument();
-    expect(screen.queryByText("approval queue")).not.toBeInTheDocument();
     expect(screen.queryByText("all mailboxes directory")).not.toBeInTheDocument();
   });
 
-  it("admin: the admin view with the approval queue and the directory", async () => {
+  it("admin: the admin view with the directory (approvals are its Pending tab)", async () => {
     renderTab("admin");
 
     expect(screen.getByText("own mailboxes screen (admin)")).toBeInTheDocument();
-    expect(await screen.findByText("approval queue")).toBeInTheDocument();
-    expect(screen.getByText("all mailboxes directory")).toBeInTheDocument();
+    expect(await screen.findByText("all mailboxes directory")).toBeInTheDocument();
   });
 });

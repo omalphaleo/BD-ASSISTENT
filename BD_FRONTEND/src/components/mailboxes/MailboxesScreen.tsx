@@ -44,6 +44,7 @@ export default function MailboxesScreen({
   errorReason,
   variant = "rep",
   onRefresh,
+  hideTitle = false,
   children,
 }: Readonly<{
   connected: boolean;
@@ -51,6 +52,8 @@ export default function MailboxesScreen({
   variant?: MailboxesVariant;
   /** Called when Refresh is pressed, so the admin sections below reload too. */
   onRefresh?: () => void;
+  /** True inside the Settings tabs, where the breadcrumb is the page heading (no h1 here). */
+  hideTitle?: boolean;
   /** Admin sections shown under the own mailbox (approval queue, all mailboxes). */
   children?: ReactNode;
 }>) {
@@ -180,7 +183,12 @@ export default function MailboxesScreen({
   return (
     <>
       <PageHeader
-        title={isAdminView ? "Mailboxes" : "My mailboxes"}
+        title={hideTitle ? undefined : isAdminView ? "Mailboxes" : "My mailboxes"}
+        description={
+          isAdminView
+            ? "Manage connected mailboxes and approve connection requests."
+            : "Connect your own mailbox and see its approval status."
+        }
         actions={
           <>
             <Button variant="secondary" onClick={refresh} disabled={mailboxes.loading}>
@@ -198,9 +206,7 @@ export default function MailboxesScreen({
         <>
           <section aria-label="My Admin Mailbox">
             <h2>My Admin Mailbox</h2>
-            <p className="muted">Admin&apos;s personal connection</p>
             <div className="card ui-table-card">
-              <h3 className="campaign-card-title">My connected mailbox</h3>
               {status}
             </div>
           </section>

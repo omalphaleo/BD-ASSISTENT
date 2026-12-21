@@ -7,11 +7,13 @@
  */
 import ImportTabs from "@/components/import/ImportTabs";
 import ImportWizard from "@/components/import/ImportWizard";
+import PageBreadcrumb from "@/components/ui/PageBreadcrumb";
 
-/** Renders the Import sub-tabs and the import wizard (no page heading, T-194). */
+/** Renders the Import sub-tabs and the import wizard (heading is the flat breadcrumb Leads › Import, T-611). */
 export default function ImportPage() {
   return (
     <section>
+      <PageBreadcrumb items={[{ label: "Leads", href: "/leads" }, { label: "Import" }]} />
       <ImportTabs active="upload" />
       <ImportWizard />
     </section>

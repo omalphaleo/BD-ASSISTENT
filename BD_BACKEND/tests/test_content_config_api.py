@@ -19,11 +19,12 @@ from sqlalchemy.orm import Session
 
 from app.audit.models import AuditLog
 from app.config import get_settings
-from app.content.defaults import DEFAULT_VOICE
+from app.content.defaults import DEFAULT_VOICE, SIZE_DEFAULTS_BY_KEY
 from app.content.models import (
     ConfigVersion,
     EmailStructure,
     EmailStructureStep,
+    SizeProfileKey,
     StructureSection,
     VoiceSetting,
 )
@@ -291,15 +292,15 @@ def test_voice_restore_version_returns_to_the_chosen_version(
 def test_restore_to_values_the_history_never_held_saves_a_new_version(
     db_session: Session, app: FastAPI
 ) -> None:
-    """Restore default when no version holds the default values adds a new version."""
+    """Restore default after an edit saves a new version on top of the seeded version 1."""
     client, _ = _admin(db_session, app)
     client.patch("/content/profiles/size/smb", json={"tone": "warm"})
 
     client.post("/content/profiles/size/smb/restore-default")
 
     history = client.get("/content/profiles/size/smb/versions").json()
-    assert [v["version_number"] for v in history["versions"]] == [2, 1]
-    assert history["current_version"] == 2
+    assert [v["version_number"] for v in history["versions"]] == [3, 2, 1]
+    assert history["current_version"] == 3
 
 
 def test_voice_switching_between_versions_never_adds_versions(
@@ -446,17 +447,20 @@ def test_size_profile_edit_changes_guidance_but_never_the_range(
     assert [p["key"] for p in listing] == ["smb", "mid_market", "enterprise"]
 
 
-def test_size_profile_restore_clears_guidance_and_audits(db_session: Session, app: FastAPI) -> None:
-    """Restore empties the edited guidance, saves a new version and audits the restore."""
+def test_size_profile_restore_returns_default_guidance_and_audits(
+    db_session: Session, app: FastAPI
+) -> None:
+    """Restore puts the default guidance back, saves a new version and audits the restore."""
     client, _ = _admin(db_session, app)
     client.patch("/content/profiles/size/enterprise", json={"avoid": "jargon", "tone": "formal"})
 
     response = client.post("/content/profiles/size/enterprise/restore-default")
 
     assert response.status_code == 200
-    assert (response.json()["avoid"], response.json()["tone"]) == ("", "")
+    default = SIZE_DEFAULTS_BY_KEY[SizeProfileKey.ENTERPRISE]
+    assert (response.json()["avoid"], response.json()["tone"]) == (default.avoid, default.tone)
     versions = client.get("/content/profiles/size/enterprise/versions").json()
-    assert [v["version_number"] for v in versions["versions"]] == [2, 1]
+    assert [v["version_number"] for v in versions["versions"]] == [3, 2, 1]
     assert _audit_rows(db_session, "content_config.restored")[0].summary["kind"] == "size_profile"
 
 

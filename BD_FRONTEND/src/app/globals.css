@@ -1809,6 +1809,13 @@ input[type="radio"]:focus-visible {
   font-weight: 600;
 }
 
+/* T-613: every action button of the mailbox table has the same large size. */
+.mailbox-row-actions button {
+  min-width: 128px;
+  min-height: 44px;
+  font-size: var(--text-base);
+}
+
 .row-actions {
   display: flex;
   flex-wrap: wrap;
@@ -6922,6 +6929,20 @@ form.profile-dialog-form .editable-field textarea[readonly] {
   width: auto;
   padding-bottom: 0;
   border-bottom: 0;
+  /* T-608: same heading style as the "Email Voice" page title (PageHeader .pageTitle). */
+  margin: 0;
+  font-size: var(--text-title);
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--text-primary);
+}
+
+/* T-608: the text under "Segment profiles" matches the "Email Voice" subtitle (.pageDescription). */
+.settings-page .profiles-section > p {
+  margin: var(--title-subtitle-gap) 0 var(--space-4);
+  font-size: var(--text-sm);
+  line-height: 20px;
+  color: var(--text-secondary);
 }
 
 .profile-groups {

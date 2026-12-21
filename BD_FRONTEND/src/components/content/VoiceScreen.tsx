@@ -16,6 +16,7 @@ import FieldAiAssist from "@/components/content/FieldAiAssist";
 import Notice, { type NoticeMessage } from "@/components/content/Notice";
 import RestoreDefaultButton from "@/components/content/RestoreDefaultButton";
 import SettingsTabs from "@/components/content/SettingsTabs";
+import PageHeader from "@/components/ui/PageHeader";
 import VersionHistory from "@/components/content/VersionHistory";
 import { useCurrentUser } from "@/lib/auth-context";
 import {
@@ -276,14 +277,20 @@ export default function VoiceScreen() {
 
   return (
     <section>
-      <h1>Voice and profiles</h1>
-      <p>
-        The voice is how Alphaleo sounds in every email the AI writes.{" "}
-        {isAdmin ? "You can edit it here." : "Only an admin can change it."} Segment guidance is on
-        the segment profiles below; the email layouts are on the{" "}
-        <Link href="/content/structures">Email structures tab</Link>.
-      </p>
+      {/* Tab bar first, then the header: same order as the Configuration pages. */}
       <SettingsTabs active="voice" />
+      <p> </p>
+      <PageHeader
+        title="Email Voice"
+        description={
+          <>
+            The voice is how Alphaleo sounds in every email the AI writes.{" "}
+            {isAdmin ? "You can edit it here." : "Only an admin can change it."} Segment guidance is
+            on the segment profiles below; the email layouts are on the{" "}
+            <Link href="/content/structures">Email structures tab</Link>.
+          </>
+        }
+      />
       {loading && <p aria-live="polite">Loading…</p>}
       {error && (
         <p className="notice notice-error" role="alert">
