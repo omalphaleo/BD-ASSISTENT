@@ -440,4 +440,84 @@ describe("SequenceReview", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Sequence not found");
   });
+
+  describe("Proof point source (T-622)", () => {
+    async function openFirst(
+      user: ReturnType<typeof userEvent.setup>,
+      overrides: Record<string, unknown>,
+    ) {
+      mocks.get.mockResolvedValue({ data: detail(overrides) });
+      render(<SequenceReview sequenceId="s1" />);
+      return expandEmail(user, "First email");
+    }
+
+    it("shows the title and the source name of one used item", async () => {
+      const user = userEvent.setup();
+      const card = await openFirst(user, {
+        used_knowledge_items: [{ id: "k1", title: "Acme cut costs 30%", source_name: "Case studies" }],
+      });
+
+      const block = within(card).getByRole("region", { name: "Proof point source" });
+      expect(block).toHaveTextContent("Acme cut costs 30%");
+      expect(block).toHaveTextContent("From: Case studies");
+    });
+
+    it("lists several used items", async () => {
+      const user = userEvent.setup();
+      const card = await openFirst(user, {
+        used_knowledge_items: [
+          { id: "k1", title: "First proof", source_name: "Site" },
+          { id: "k2", title: "Second proof", source_name: null },
+        ],
+      });
+
+      const block = within(card).getByRole("region", { name: "Proof point source" });
+      expect(within(block).getAllByRole("listitem")).toHaveLength(2);
+      expect(block).toHaveTextContent("Second proof");
+      expect(within(block).getAllByText(/^From:/)).toHaveLength(1);
+    });
+
+    it("says no proof point was used when the list is empty", async () => {
+      const user = userEvent.setup();
+      const card = await openFirst(user, { used_knowledge_items: [] });
+
+      expect(within(card).getByText("No proof point used in this email.")).toBeInTheDocument();
+    });
+
+    it("does not crash when the field is missing and treats it as none", async () => {
+      const user = userEvent.setup();
+      const card = await openFirst(user, {});
+
+      expect(within(card).getByText("No proof point used in this email.")).toBeInTheDocument();
+    });
+
+    it("shows a title as literal text, never as HTML", async () => {
+      const user = userEvent.setup();
+      const card = await openFirst(user, {
+        used_knowledge_items: [{ id: "k1", title: "<b>x</b>", source_name: "<i>y</i>" }],
+      });
+
+      const block = within(card).getByRole("region", { name: "Proof point source" });
+      expect(block).toHaveTextContent("<b>x</b>");
+      expect(block.querySelector("b")).toBeNull();
+      expect(block.querySelector("i")).toBeNull();
+    });
+
+    it("is shown only under the first email", async () => {
+      const user = userEvent.setup();
+      mocks.get.mockResolvedValue({ data: detail({ used_knowledge_items: [] }) });
+      render(<SequenceReview sequenceId="s1" />);
+      const second = await expandEmail(user, "Follow-up 1");
+
+      expect(within(second).queryByRole("region", { name: "Proof point source" })).toBeNull();
+    });
+
+    it("is hidden when there is no draft", async () => {
+      mocks.get.mockResolvedValue({ data: detail({ used_knowledge_items: [] }, "generating", []) });
+      render(<SequenceReview sequenceId="s1" />);
+
+      await screen.findByRole("heading", { name: "Ada Doe" });
+      expect(screen.queryByRole("region", { name: "Proof point source" })).toBeNull();
+    });
+  });
 });

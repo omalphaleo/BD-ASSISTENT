@@ -146,25 +146,24 @@ function ActiveCampaignCell({
 }
 
 /**
- * Pixel widths of the columns; Email and Company are the widest so addresses and names fit.
- * T-237/T-241: the body text is bigger (`--leads-scale` in search.module.css) and every cell is one
- * line, so the widths are sized for the full values (about 13px per character at this text size).
- * Owner, Last contacted, Status and Active campaign are never cut; Name, Title, Company, Location
- * and Email end in an ellipsis (with a tooltip) past the characters noted. The table scrolls
- * sideways inside its card; the Action column holds only an icon.
+ * Base pixel widths of the columns (T-624). The table is a fixed layout that always fills its card
+ * (`min-width: 100%`), so these numbers are proportions: on a wide window every column grows in
+ * the same ratio, and only on a narrow one does the table scroll sideways inside its card. Email
+ * and Campaign are the widest, then Title and Company. Text that does not fit ends in an
+ * ellipsis with the full value in a tooltip; the Action column holds only an icon.
  */
 const WIDTHS = {
   check: "52px",
-  name: "320px", // about 22 characters before an ellipsis
-  title: "390px", // about 28 characters
-  company: "390px", // about 28 characters
-  location: "312px", // about 22 characters
-  email: "550px", // about 40 characters
-  owner: "440px", // the whole owner chip with a full email, never cut
-  lastContacted: "190px", // "11 Dec 2026" on one line
-  status: "360px", // every badge on one line
-  campaign: "560px", // the campaign chip with its progress text, plus a cooling chip
-  action: "84px",
+  name: "220px",
+  title: "240px",
+  company: "240px",
+  location: "190px",
+  email: "300px",
+  owner: "220px",
+  lastContacted: "140px",
+  status: "240px",
+  campaign: "320px",
+  action: "72px",
 } as const;
 
 /** Renders the header and one row per lead, including Done/Pending in the Assigned view. */
@@ -254,15 +253,24 @@ export default function ResultsTable({
       header: "Owner",
       width: WIDTHS.owner,
       cell: (row) => {
-        // The API gives the owner's name only; an unowned lead says "Unassigned".
-        if (!row.owner) return <span className={styles.dim}>Unassigned</span>;
+        // The API gives the owner's name only; an unowned lead says "Unassigned" in a warning
+        // badge, an owned one shows the name in a neutral badge (the full name is its tooltip).
+        if (!row.owner) {
+          return (
+            <span className={styles.ownerCell} title="Unassigned">
+              <Badge tone="warning">Unassigned</Badge>
+            </span>
+          );
+        }
         const name = <TruncatedText text={row.owner.name} className={styles.noClip} />;
         return showOtherOwnerCue && currentUser && isOwnedByAnotherRep(row.owner, currentUser) ? (
           <span className={styles.ownerOtherBadge} title="Assigned to another rep">
             {name}
           </span>
         ) : (
-          name
+          <span className={styles.ownerCell} title={row.owner.name}>
+            <Badge tone="neutral">{row.owner.name}</Badge>
+          </span>
         );
       },
     },

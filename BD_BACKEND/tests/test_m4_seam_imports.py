@@ -59,7 +59,7 @@ def test_mirrored_status_enum_equals_the_campaigns_enum() -> None:
 def test_contract_constants_and_setting_keys() -> None:
     """The sequence length, KB limit and the three settings keys are the agreed seam names."""
     assert contracts.SEQUENCE_LENGTH == 3
-    assert contracts.MAX_KNOWLEDGE_ITEMS == 5
+    assert contracts.MAX_KNOWLEDGE_ITEMS == 3
     assert contracts.SETTING_DRAFT_MODEL == "ai.draft_model"
     assert contracts.SETTING_EMBEDDING_MODEL == "ai.embedding_model"
     assert contracts.SETTING_DRAFT_MAX_CONCURRENCY == "ai.draft_max_concurrency"

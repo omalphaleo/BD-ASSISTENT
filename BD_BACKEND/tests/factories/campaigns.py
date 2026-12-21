@@ -225,6 +225,8 @@ class FakeDraftingEngine:
         self.draft_requests: list[contracts.DraftRequest] = []
         self.validation_requests: list[contracts.ValidationRequest] = []
         self.knowledge_item_id = uuid.uuid4()
+        # Items the fake draft reports as used (T-618); empty unless a test sets it.
+        self.used_knowledge_item_ids: tuple[uuid.UUID, ...] = ()
         # Review tests (M4-B4): people the eligibility re-check (check 9) reports as ineligible.
         self.ineligible_person_ids: set[uuid.UUID] = set()
         # Ignore tests (T-347): checks that always come back failed, besides check 1 and 9.
@@ -253,6 +255,7 @@ class FakeDraftingEngine:
             emails=emails,
             knowledge_item_ids=(self.knowledge_item_id,),
             guidance=contracts.GuidanceSummary("warm", "small", "software"),
+            used_knowledge_item_ids=self.used_knowledge_item_ids,
         )
 
     def render_email(

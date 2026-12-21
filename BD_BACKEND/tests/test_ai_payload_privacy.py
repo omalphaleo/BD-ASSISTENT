@@ -196,6 +196,26 @@ def test_knowledge_item_ids_are_not_mistaken_for_phone_numbers() -> None:
     assert json.loads(built.text)["knowledge_items"][0]["id"] == str(item.id)
 
 
+def test_each_knowledge_item_carries_its_role_and_no_score() -> None:
+    """A case study is sent as role proof, a solution as offering; no similarity is in the text."""
+    proof = _item(type=KnowledgeItemType.CASE_STUDY, title="A result")
+    offering = _item()
+
+    built = _build(items=[proof, offering])
+
+    sent = json.loads(built.text)["knowledge_items"]
+    assert [(entry["role"], entry["type"]) for entry in sent] == [
+        ("proof", "case_study"),
+        ("offering", "solution"),
+    ]
+    assert "similarity" not in built.text
+
+
+def test_an_empty_knowledge_list_is_sent_as_an_empty_list() -> None:
+    """When nothing fits the lead the payload says so with an empty list (T-618)."""
+    assert json.loads(_build(items=[]).text)["knowledge_items"] == []
+
+
 def test_the_final_guard_fails_closed_when_redaction_is_skipped(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

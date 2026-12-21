@@ -19,9 +19,31 @@ RUN useradd --create-home --uid 10001 appuser
 # non-root api and worker processes can both write and read it. Matches UPLOAD_DIR's default.
 RUN mkdir -p /srv/uploads && chown appuser:appuser /srv/uploads
 
+# Local embedding model (T-605). Settings first: the model name is pinned HERE, once; the download
+# below and the running app both read it (the app's own default in config.py only serves runs
+# outside Docker). The files live in /srv/models, baked into the image, so a running container
+# never downloads anything: EMBEDDING_LOCAL_FILES_ONLY makes the app refuse to.
+ENV EMBEDDING_MODEL_NAME=BAAI/bge-base-en-v1.5 \
+    EMBEDDING_CACHE_DIR=/srv/models \
+    EMBEDDING_LOCAL_FILES_ONLY=true
+
+# Early layer: only pyproject.toml is copied, so a normal code change does not re-run this step and
+# the model is not downloaded again. The fastembed version is read from pyproject.toml (its one
+# home), never repeated here. Needs internet access to Hugging Face; a failed download fails the
+# build. Ownership is set in this layer so the final chown does not copy the model files again.
+COPY pyproject.toml ./pyproject.toml
+RUN pip install "$(python -c "import tomllib; print(next(d for d in tomllib.load(open('pyproject.toml', 'rb'))['project']['dependencies'] if d.startswith('fastembed')))")" \
+    && mkdir -p "$EMBEDDING_CACHE_DIR" \
+    && python -c "import os; from fastembed import TextEmbedding; TextEmbedding(model_name=os.environ['EMBEDDING_MODEL_NAME'], cache_dir=os.environ['EMBEDDING_CACHE_DIR'])" \
+    && chown -R appuser:appuser /srv/models
+
 COPY . .
+# Late layer: install the app, then prove the baked-in files work offline with the app's own code
+# (loads the model, embeds one text, checks 768 numbers); the build fails if not. The chown skips
+# /srv/models, which already belongs to appuser.
 RUN if [ "$INSTALL_DEV" = "true" ]; then pip install -e ".[dev]"; else pip install -e .; fi \
-    && chown -R appuser:appuser /srv
+    && python -m app.ai.local_embeddings \
+    && find /srv -mindepth 1 -path /srv/models -prune -o -exec chown appuser:appuser {} +
 
 USER appuser
 EXPOSE 8000

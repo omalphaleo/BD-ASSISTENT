@@ -1,0 +1,84 @@
+/*
+ * Styles for the admin Mailboxes page (MailboxesScreen, OwnMailboxSummary, ApprovalsCard,
+ * AllMailboxesCard).
+ *
+ * Needed so the three sections share one header row (title, inline count badge, right-hand
+ * controls), a clear gap between them, a compact summary card for the admin's own mailbox and
+ * larger, easier-to-scan status badges, without touching the shared Badge or table styles.
+ */
+
+/* Gap between the page header and the first section, and between the sections. */
+.section {
+  margin-top: var(--space-5);
+}
+
+/* One header row per section: title and count badge on the left, controls on the right. */
+.sectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.sectionTitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+/* Status chips (Approved, Pending Approval, Rejected, Revoked): a little bigger than the shared pill. */
+.statusBadge.statusBadge {
+  padding: 2px var(--space-3);
+  font-size: var(--text-sm);
+  line-height: 24px;
+}
+
+/* Compact summary of the admin's own mailbox (not a table). */
+.summaryList {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.summaryItem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.summaryItem:first-child {
+  border-top: 0;
+}
+
+.summaryMain {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.summaryAddress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.summaryBadges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}

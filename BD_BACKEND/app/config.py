@@ -7,6 +7,7 @@ environment all read their configuration through get_settings().
 
 import enum
 from functools import lru_cache
+from typing import Literal
 from urllib.parse import urlsplit
 
 from cryptography.fernet import Fernet
@@ -44,6 +45,54 @@ DEFAULT_COOLING_OFF_DAYS = 90
 # 10 s per attempt and at most 2 retries (3 attempts) for timeouts, 429 and 5xx.
 DEFAULT_AI_TIMEOUT_SECONDS = 10
 DEFAULT_AI_MAX_RETRIES = 2
+
+# Local embeddings (Stage 0 of the knowledge RAG, T-605). Embeddings run inside the worker with
+# fastembed (ONNX, no API key); Groq has none. The model is 768-dimensional, which is the size of
+# the stored pgvector column, so no migration is needed. The name is the one fastembed knows and
+# the one saved with every vector (`knowledge_embeddings.model_name`).
+# Size of every stored embedding vector (the pgvector column is vector(768)). Chosen for the
+# embedding model's output size; changing it needs a new migration plus re-embedding (model_name
+# and dimension are stored with each vector so a change is detectable). Lives here, not in
+# app.content.models, so the Docker build check can use it without importing the database models.
+EMBEDDING_DIMENSION = 768
+DEFAULT_EMBEDDING_PROVIDER = "local"
+DEFAULT_EMBEDDING_MODEL_NAME = "BAAI/bge-base-en-v1.5"
+DEFAULT_EMBEDDING_BATCH_SIZE = 32
+
+# Company knowledge sources (Stage 1 of the knowledge RAG, T-607). Documents and pasted text are
+# split into chunks and turned into proof-point candidates by Groq; these values bound the cost,
+# the Groq rate-limit use and the size of one source. Every one is an environment value.
+DEFAULT_KNOWLEDGE_UPLOAD_MAX_BYTES = 10 * BYTES_PER_MEGABYTE
+DEFAULT_KNOWLEDGE_TEXT_MAX_CHARS = 200_000
+DEFAULT_KNOWLEDGE_MAX_CHUNKS_PER_SOURCE = 200
+DEFAULT_KNOWLEDGE_MAX_AI_CALLS_PER_SOURCE = 60
+DEFAULT_KNOWLEDGE_JUDGE_BATCH_SIZE = 8
+# Least seconds between the starts of two knowledge Groq calls (T-623); 10 requests per minute
+# at the provider needs 6 or more.
+DEFAULT_KNOWLEDGE_AI_MIN_GAP_SECONDS = 7.0
+DEFAULT_KNOWLEDGE_MIN_CHUNK_CHARS = 150
+DEFAULT_KNOWLEDGE_NEAR_DUPLICATE_THRESHOLD = 0.8
+
+# Company website import (Stage 2 of the knowledge RAG, T-611). The crawler may only visit hosts
+# under the allowed domains (comma-separated; an admin cannot crawl anything else), and every limit
+# bounds the load put on someone else's server or on Groq. Every one is an environment value.
+DEFAULT_KNOWLEDGE_WEB_ALLOWED_DOMAINS = "alphaleo.tech"
+DEFAULT_KNOWLEDGE_WEB_MAX_PAGES = 100
+# Knowledge retrieval for drafting (T-618): the lowest cosine similarity an item may have to be
+# supplied, and how many proof (case study) and offering (solution) items one draft receives.
+DEFAULT_KNOWLEDGE_MIN_SIMILARITY = 0.45
+DEFAULT_KNOWLEDGE_MAX_PROOF_ITEMS = 2
+DEFAULT_KNOWLEDGE_MAX_OFFERING_ITEMS = 1
+DEFAULT_KNOWLEDGE_WEB_MAX_DEPTH = 3
+DEFAULT_KNOWLEDGE_WEB_REQUESTS_PER_SECOND = 1.0
+DEFAULT_KNOWLEDGE_WEB_TIMEOUT_SECONDS = 10.0
+DEFAULT_KNOWLEDGE_WEB_MAX_PAGE_BYTES = 2 * BYTES_PER_MEGABYTE
+DEFAULT_KNOWLEDGE_WEB_MAX_REDIRECTS = 5
+DEFAULT_KNOWLEDGE_WEB_MAX_TOTAL_SECONDS = 1200.0
+DEFAULT_KNOWLEDGE_WEB_MAX_SITEMAP_URLS = 500
+DEFAULT_KNOWLEDGE_WEB_MAX_CHUNKS = 600
+DEFAULT_KNOWLEDGE_WEB_MAX_AI_CALLS = 150
+DEFAULT_KNOWLEDGE_WEB_USER_AGENT = "AlphaleoKnowledgeBot/1.0"
 
 
 class MailProvider(enum.StrEnum):
@@ -119,6 +168,80 @@ class Settings(BaseSettings):
     groq_api_key: SecretStr | None = None
     ai_timeout_seconds: int = Field(default=DEFAULT_AI_TIMEOUT_SECONDS, gt=0)
     ai_max_retries: int = Field(default=DEFAULT_AI_MAX_RETRIES, ge=0)
+
+    # Embedding provider (env: EMBEDDING_PROVIDER, EMBEDDING_MODEL_NAME, EMBEDDING_CACHE_DIR,
+    # EMBEDDING_BATCH_SIZE, EMBEDDING_LOCAL_FILES_ONLY). Only "local" (fastembed) exists. The cache
+    # directory holds the downloaded model: the Docker image bakes it in at build time and sets
+    # EMBEDDING_LOCAL_FILES_ONLY=true so a running container never downloads anything. Unset, the
+    # directory is fastembed's own default and the model may be downloaded on first use (dev).
+    embedding_provider: Literal["local"] = DEFAULT_EMBEDDING_PROVIDER
+    embedding_model_name: str = Field(default=DEFAULT_EMBEDDING_MODEL_NAME, min_length=1)
+    embedding_cache_dir: str | None = None
+    embedding_batch_size: int = Field(default=DEFAULT_EMBEDDING_BATCH_SIZE, gt=0)
+    embedding_local_files_only: bool = False
+
+    # Company knowledge sources (env: KNOWLEDGE_UPLOAD_MAX_BYTES, KNOWLEDGE_TEXT_MAX_CHARS,
+    # KNOWLEDGE_MAX_CHUNKS_PER_SOURCE, KNOWLEDGE_MAX_AI_CALLS_PER_SOURCE,
+    # KNOWLEDGE_JUDGE_BATCH_SIZE, KNOWLEDGE_MIN_CHUNK_CHARS, KNOWLEDGE_NEAR_DUPLICATE_THRESHOLD).
+    # Documents are stored under UPLOAD_DIR/knowledge. When a cap is hit the source gets a
+    # readable note instead of failing silently.
+    knowledge_upload_max_bytes: int = Field(default=DEFAULT_KNOWLEDGE_UPLOAD_MAX_BYTES, gt=0)
+    knowledge_text_max_chars: int = Field(default=DEFAULT_KNOWLEDGE_TEXT_MAX_CHARS, gt=0)
+    knowledge_max_chunks_per_source: int = Field(
+        default=DEFAULT_KNOWLEDGE_MAX_CHUNKS_PER_SOURCE, gt=0
+    )
+    knowledge_max_ai_calls_per_source: int = Field(
+        default=DEFAULT_KNOWLEDGE_MAX_AI_CALLS_PER_SOURCE, gt=1
+    )
+    knowledge_judge_batch_size: int = Field(default=DEFAULT_KNOWLEDGE_JUDGE_BATCH_SIZE, gt=0)
+    # env: KNOWLEDGE_AI_MIN_GAP_SECONDS (T-623): pacing of every knowledge pipeline AI call.
+    knowledge_ai_min_gap_seconds: float = Field(
+        default=DEFAULT_KNOWLEDGE_AI_MIN_GAP_SECONDS, ge=1
+    )
+    knowledge_min_chunk_chars: int = Field(default=DEFAULT_KNOWLEDGE_MIN_CHUNK_CHARS, gt=0)
+    knowledge_near_duplicate_threshold: float = Field(
+        default=DEFAULT_KNOWLEDGE_NEAR_DUPLICATE_THRESHOLD, gt=0, le=1
+    )
+
+    # Website import (T-611; env KNOWLEDGE_WEB_ALLOWED_DOMAINS, KNOWLEDGE_WEB_MAX_PAGES,
+    # KNOWLEDGE_WEB_MAX_DEPTH, KNOWLEDGE_WEB_REQUESTS_PER_SECOND, KNOWLEDGE_WEB_TIMEOUT_SECONDS,
+    # KNOWLEDGE_WEB_MAX_PAGE_BYTES, KNOWLEDGE_WEB_MAX_REDIRECTS, KNOWLEDGE_WEB_MAX_TOTAL_SECONDS,
+    # KNOWLEDGE_WEB_MAX_SITEMAP_URLS, KNOWLEDGE_WEB_MAX_CHUNKS, KNOWLEDGE_WEB_MAX_AI_CALLS,
+    # KNOWLEDGE_WEB_USER_AGENT). A cap that is hit leaves a readable note on the source.
+    knowledge_web_allowed_domains: str = DEFAULT_KNOWLEDGE_WEB_ALLOWED_DOMAINS
+    knowledge_web_max_pages: int = Field(default=DEFAULT_KNOWLEDGE_WEB_MAX_PAGES, gt=0)
+    knowledge_web_max_depth: int = Field(default=DEFAULT_KNOWLEDGE_WEB_MAX_DEPTH, ge=0)
+    knowledge_web_requests_per_second: float = Field(
+        default=DEFAULT_KNOWLEDGE_WEB_REQUESTS_PER_SECOND, gt=0
+    )
+    knowledge_web_timeout_seconds: float = Field(
+        default=DEFAULT_KNOWLEDGE_WEB_TIMEOUT_SECONDS, gt=0
+    )
+    knowledge_web_max_page_bytes: int = Field(default=DEFAULT_KNOWLEDGE_WEB_MAX_PAGE_BYTES, gt=0)
+    knowledge_web_max_redirects: int = Field(default=DEFAULT_KNOWLEDGE_WEB_MAX_REDIRECTS, ge=0)
+    knowledge_web_max_total_seconds: float = Field(
+        default=DEFAULT_KNOWLEDGE_WEB_MAX_TOTAL_SECONDS, gt=0
+    )
+    knowledge_web_max_sitemap_urls: int = Field(
+        default=DEFAULT_KNOWLEDGE_WEB_MAX_SITEMAP_URLS, gt=0
+    )
+    # Drafting retrieval (T-618; env KNOWLEDGE_MIN_SIMILARITY, KNOWLEDGE_MAX_PROOF_ITEMS,
+    # KNOWLEDGE_MAX_OFFERING_ITEMS). Tune the threshold with `python -m app.ai.knowledge_probe`.
+    knowledge_min_similarity: float = Field(default=DEFAULT_KNOWLEDGE_MIN_SIMILARITY, ge=0, le=1)
+    knowledge_max_proof_items: int = Field(default=DEFAULT_KNOWLEDGE_MAX_PROOF_ITEMS, ge=0)
+    knowledge_max_offering_items: int = Field(default=DEFAULT_KNOWLEDGE_MAX_OFFERING_ITEMS, ge=0)
+    knowledge_web_max_chunks: int = Field(default=DEFAULT_KNOWLEDGE_WEB_MAX_CHUNKS, gt=0)
+    knowledge_web_max_ai_calls: int = Field(default=DEFAULT_KNOWLEDGE_WEB_MAX_AI_CALLS, gt=1)
+    knowledge_web_user_agent: str = Field(
+        default=DEFAULT_KNOWLEDGE_WEB_USER_AGENT, min_length=1, max_length=120
+    )
+
+    @property
+    def knowledge_web_domains(self) -> tuple[str, ...]:
+        """The allowed crawl domains as a tuple: lower case, no dots at the ends, no blanks."""
+        raw = self.knowledge_web_allowed_domains.split(",")
+        parts = (part.strip().strip(".").lower() for part in raw)
+        return tuple(part for part in parts if part)
 
     # Fallback "From" address of staff invite emails (env: SYSTEM_SENDER_EMAIL), used when the
     # inviting admin has no linked mailbox, so user creation works before an admin connects

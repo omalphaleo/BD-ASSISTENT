@@ -13,7 +13,7 @@ import uuid
 from procrastinate import JobContext, RetryStrategy
 from sqlalchemy.orm import sessionmaker
 
-from app.ai.adapter import AiError, build_provider
+from app.ai.adapter import AiError, build_embedding_provider
 from app.ai.embeddings import embed_knowledge_item, mark_embedding_failed
 from app.config import get_settings
 from app.db import get_engine
@@ -51,7 +51,7 @@ def generate_embedding(context: JobContext, item_id: str) -> None:
             outcome = embed_knowledge_item(
                 session,
                 uuid.UUID(item_id),
-                provider=build_provider(settings),
+                provider=build_embedding_provider(settings),
                 settings=settings,
             )
         except AiError as error:

@@ -7,6 +7,7 @@ permanent (rejected key or request). embed() is not supported by Groq and raises
 PermanentProviderError so retrieval falls back cleanly to approval order.
 """
 
+import re
 from typing import Any
 
 from groq import (
@@ -29,6 +30,22 @@ HTTP_SERVER_ERROR_FLOOR = 500
 HTTP_REQUEST_TIMEOUT = 408
 # Used when the caller asks for no temperature: the same input should give the same answer.
 DEFAULT_TEMPERATURE = 0
+# Groq words its rate-limit answer like "Please try again in 6.2s" or "try again in 1m6s".
+_TRY_AGAIN = re.compile(r"try again in (?:(\d+)m)?\s*(?:(\d+(?:\.\d+)?)s)?", re.IGNORECASE)
+
+
+def retry_after_hint(error: APIStatusError) -> float | None:
+    """Seconds Groq asks us to wait: the retry-after header, else the "try again in" text."""
+    header = error.response.headers.get("retry-after") if error.response is not None else None
+    if header:
+        try:
+            return float(header)
+        except ValueError:
+            pass  # an HTTP-date or junk: fall back to the message text
+    match = _TRY_AGAIN.search(str(error.message))
+    if match and (match.group(1) or match.group(2)):
+        return int(match.group(1) or 0) * 60 + float(match.group(2) or 0)
+    return None
 
 
 class GroqProvider:
@@ -79,14 +96,20 @@ class GroqProvider:
                     },
                 },
             )
-        except (APITimeoutError, APIConnectionError, RateLimitError) as error:
+        except (APITimeoutError, APIConnectionError) as error:
             raise TransientProviderError(type(error).__name__) from error
+        except RateLimitError as error:
+            raise TransientProviderError(
+                type(error).__name__, retry_after_seconds=retry_after_hint(error)
+            ) from error
         except APIStatusError as error:
             code = error.status_code
             if code in (HTTP_REQUEST_TIMEOUT, HTTP_TOO_MANY_REQUESTS) or (
                 code >= HTTP_SERVER_ERROR_FLOOR
             ):
-                raise TransientProviderError(f"groq http {code}") from error
+                raise TransientProviderError(
+                    f"groq http {code}", retry_after_seconds=retry_after_hint(error)
+                ) from error
             raise PermanentProviderError(f"groq http {code}") from error
         except Exception as error:  # noqa: BLE001 - the SDK raises transport errors of many types
             raise TransientProviderError(type(error).__name__) from error

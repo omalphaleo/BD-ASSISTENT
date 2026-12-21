@@ -116,6 +116,9 @@ class FakeEmbeddingProvider:
     failures: list[Exception] = field(default_factory=list)
     vectors: dict[str, list[float]] = field(default_factory=dict)
     calls: list[FakeEmbedCall] = field(default_factory=list)
+    # Answer for every text that is not pinned in `vectors` (T-618: lets an engine test place the
+    # lead's query at a known distance from the stored item vectors without knowing the text).
+    default_vector: list[float] | None = None
 
     def generate(
         self,
@@ -143,7 +146,7 @@ class FakeEmbeddingProvider:
         self.calls.append(FakeEmbedCall(model, text, task, dimension, timeout_seconds))
         if len(self.calls) <= len(self.failures):
             raise self.failures[len(self.calls) - 1]
-        return self.vectors.get(text) or fake_vector(text, dimension)
+        return self.vectors.get(text) or self.default_vector or fake_vector(text, dimension)
 
 
 def timeout_error() -> TransientProviderError:
