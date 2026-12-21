@@ -1,0 +1,53 @@
+/* Breadcrumb heading of the Settings pages: bold path with a muted chevron between segments. */
+.breadcrumb {
+  margin: 0 0 var(--space-3);
+}
+
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-size: var(--text-title);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+}
+
+.parent,
+.link,
+.current {
+  margin: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  color: var(--text-primary);
+}
+
+.link {
+  text-decoration: none;
+}
+
+.link:hover {
+  color: var(--accent-primary);
+  text-decoration: underline;
+}
+
+.link:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.separator {
+  font-weight: 400;
+  color: var(--text-muted);
+}

@@ -427,7 +427,7 @@ def update_size_profile(
 def restore_size_profile_default(
     db: Session, actor: User, key: SizeProfileKey, *, ip_address: str | None = None
 ) -> SizeProfileResponse:
-    """Reset one size profile to the built-in default, an empty guidance text (admin only).
+    """Reset one size profile to its built-in default guidance text (admin only).
 
     Raises:
         PermissionDeniedError: the actor may not edit content settings.
@@ -441,6 +441,9 @@ def restore_size_profile_default(
         key,
         SIZE_DEFAULTS_BY_KEY[key].name,
         ip_address,
+        default_texts={
+            field: getattr(SIZE_DEFAULTS_BY_KEY[key], field) for field in PROFILE_GUIDANCE_FIELDS
+        },
     )
     return _size_response(profile)
 

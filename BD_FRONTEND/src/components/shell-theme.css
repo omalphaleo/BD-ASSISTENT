@@ -90,9 +90,9 @@
   background: rgba(15, 35, 75, 0.06);
 }
 
-/* Current page: solid navy pill, white icon and text, soft shadow. */
+/* Top-level items (T-616 restores T-583): the current page, or an active section, is a solid navy
+   pill with white icon and text and a soft shadow. */
 .side-link[aria-current="page"],
-.side-sublink[aria-current="page"],
 .side-group[data-active="true"] > .side-link-button {
   font-weight: 600;
   color: #ffffff;
@@ -101,32 +101,52 @@
   box-shadow: 0 4px 10px rgba(15, 35, 75, 0.25);
 }
 
-.side-link[aria-current="page"]:hover,
-.side-sublink[aria-current="page"]:hover {
+.side-link[aria-current="page"]:hover {
   color: #ffffff;
   background: #18346b;
 }
 
-/* Pages inside a section (Import, Opt-outs) look like top-level items: same row, no indent line. */
+/* Submenu items only (T-614, kept in T-616): the current page is logo-navy text and icon at weight
+   600 on a transparent background, no block. Icons use currentColor, so they follow. */
+.side-sublink[aria-current="page"] {
+  font-weight: 600;
+  color: #0f234b;
+  background: transparent;
+  box-shadow: none;
+}
+
+.side-sublink[aria-current="page"]:hover {
+  color: #0f234b;
+  background: rgba(15, 35, 75, 0.06);
+}
+
+/* T-614: pages inside a section (Import, Opt-outs, Email Settings, Configuration, Dev testing) are
+   visibly nested: indented under a thin guide line, smaller and lighter than top-level rows. */
 .side-sublist {
-  gap: var(--space-1);
-  margin: var(--space-1) 0 0;
-  border-left: 0;
+  gap: 2px;
+  margin: var(--space-1) 0 0 22px;
+  padding-left: 6px;
+  border-left: 1px solid #b4c3d8;
 }
 
 .side-sublink {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 14px 16px;
-  font-size: var(--text-lg, 18px);
+  gap: 10px;
+  padding: 10px 12px;
+  font-size: 16px;
   font-weight: 500;
   letter-spacing: 0;
   text-transform: none;
-  border-radius: 10px;
+  border-radius: 8px;
 }
 
-/* The small section arrow: centred on its row, white on the navy pill. */
+.side-sublink .side-icon {
+  width: 20px;
+  height: 20px;
+}
+
+/* The small section arrow: centred on its row, white on the navy pill of an active section. */
 .side-toggle {
   top: 50%;
   transform: translateY(-50%);

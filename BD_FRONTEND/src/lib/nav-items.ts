@@ -44,8 +44,8 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { label: "Voice and profiles", path: "/content/voice", roles: ALL_ROLES },
   { label: "Structures", path: "/content/structures", roles: ALL_ROLES },
   // T-547: the sending/mailbox/mapping area is open to reps (Sending limits read-only, Mailboxes own,
-  // Mappings full); Users inside it stays admin-only. Labelled "Setup" because "Settings" is the writing pages.
-  { label: "Setup", path: "/admin", roles: ["rep", "admin"] },
+  // Mappings full); Users inside it stays admin-only. Labelled "Configuration" (the writing pages are "Writing style").
+  { label: "Configuration", path: "/admin", roles: ["rep", "admin"] },
   // T-261: Test recipients and Test clock moved out of Admin into their own menu link.
   { label: "Dev testing", path: "/dev-testing", roles: ["admin"] },
   { label: "Mappings", path: "/admin/mappings", roles: ["rep", "admin"] },

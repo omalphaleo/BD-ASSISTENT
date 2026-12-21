@@ -13,10 +13,10 @@ import PageHeader from "@/components/ui/PageHeader";
 export default function UsersPage() {
   return (
     <>
+      {/* Tab bar first, then the header: same order as the /admin pages. */}
+      <AdminTabs />
       <PageHeader
-        title="Users"
         description="Invite people, see who has set a password, and manage roles and access."
-        tabs={<AdminTabs />}
       />
       <UsersPanel />
     </>

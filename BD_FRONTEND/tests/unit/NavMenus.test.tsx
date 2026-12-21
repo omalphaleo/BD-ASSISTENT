@@ -117,8 +117,8 @@ describe("active state", () => {
     renderShell(ADMIN);
 
     // The Settings menu opens by itself while one of its pages is current (Setup was "Admin").
-    expect(within(main()).getByRole("button", { name: "Settings menu" })).toHaveAttribute("aria-expanded", "true");
-    expect(within(main()).getByRole("link", { name: "Setup" })).toHaveAttribute("aria-current", "page");
+    expect(within(main()).getByRole("button", { name: "Admin" })).toHaveAttribute("aria-expanded", "true");
+    expect(within(main()).getByRole("link", { name: "Configuration" })).toHaveAttribute("aria-current", "page");
     expect(within(main()).getByRole("link", { name: "Dev testing" })).not.toHaveAttribute("aria-current");
   });
 });
@@ -127,10 +127,10 @@ describe("role visibility", () => {
   it("rep: the Settings menu holds Settings and Setup (T-547); there is no Dev testing", async () => {
     renderShell(REP);
 
-    // A rep sees two entries (Settings, Setup), so they sit in the closed "Settings menu" group.
-    await userEvent.click(within(main()).getByRole("button", { name: "Settings menu" }));
+    // A rep sees two entries (Settings, Setup), so they sit in the closed "Admin" group.
+    await userEvent.click(within(main()).getByRole("button", { name: "Admin" }));
     expect(within(main()).getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/content/voice");
-    expect(within(main()).getByRole("link", { name: "Setup" })).toHaveAttribute("href", "/admin");
+    expect(within(main()).getByRole("link", { name: "Configuration" })).toHaveAttribute("href", "/admin");
     expect(screen.queryByRole("link", { name: "Dev testing" })).not.toBeInTheDocument();
   });
 });
@@ -144,7 +144,7 @@ describe("drawer menu", () => {
     const dialog = screen.getByRole("dialog", { name: "Menu" });
     const drawerNav = within(dialog).getByRole("navigation", { name: "Menu" });
     for (const name of ["Dashboard", "Leads", "Import", "Opt-outs", "Campaigns", "Review", "Outbox",
-      "Knowledge base", "Settings", "Setup", "Dev testing", "My profile"]) {
+      "Knowledge base", "Writing style", "Configuration", "Dev testing", "My profile"]) {
       expect(within(drawerNav).getByRole("link", { name })).toBeInTheDocument();
     }
     expect(within(drawerNav).getByRole("button", { name: "Sign out" })).toBeInTheDocument();

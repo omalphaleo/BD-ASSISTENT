@@ -211,7 +211,7 @@ Names inside `BD_BACKEND/app/` and `BD_FRONTEND/src/` are proposals from the pla
 - `BD_BACKEND/app/notifications/mailbox_tasks.py` (exists, M7-B4, was an empty stub): the `notifications.notify_mailbox_event` job.
 - `BD_BACKEND/tests/test_mailbox_alerts.py` (exists, M7-B4): service and task tests.
 - `BD_FRONTEND/src/lib/admin/mailboxes-api.ts` and `mailboxes.ts` (exists, M7-B6): the approvals client door and the pure helpers (labels, filters, note limit, error text).
-- `BD_FRONTEND/src/components/admin/mailboxes/{ApprovalsCard,DecisionDialog}.tsx` (exists, M7-B6): the "Connection requests" card on `/admin/mailboxes` and its reason dialog; `components/admin/sending/MailboxesPanel.tsx` edited to host it.
+- `BD_FRONTEND/src/components/admin/mailboxes/DecisionDialog.tsx` (exists, M7-B6; ApprovalsCard.tsx was removed in T-612, approvals are the Pending tab of AllMailboxesCard): the "Connection requests" card on `/admin/mailboxes` and its reason dialog; `components/admin/sending/MailboxesPanel.tsx` edited to host it.
 - `BD_FRONTEND/tests/unit/admin-mailboxes-helpers.test.ts` (exists, M7-B6) and `AdminMailboxes.test.tsx` (edited): helper and component tests.
 - `BD_BACKEND/tests/factories/mailbox_connections.py` (exists, M7-B9): shared setup for M7 mailbox tests (users, connected mailbox with token, signed-in client, gate-mode fixtures).
 - `BD_BACKEND/tests/test_mailbox_gate_lifecycle.py` (exists, M7-B9): status matrix, reject, disconnect and revoke-between-steps through the real services.
@@ -234,5 +234,6 @@ Names inside `BD_BACKEND/app/` and `BD_FRONTEND/src/` are proposals from the pla
 - `BD_FRONTEND/src/components/mailboxes/{OwnMailboxTable,MicrosoftLogo}.tsx` (exists, T-548): the own-mailbox table of both views and the Microsoft mark on the Connect buttons. `MailboxCard.tsx` was removed (replaced by the table).
 - `BD_FRONTEND/src/components/admin/mailboxes/{AllMailboxesCard,useMailboxDecisions}.tsx` (exists, T-548): the "All Mailboxes" master directory and the shared approve / reject / revoke hook. `components/admin/sending/MailboxesPanel.tsx` was removed (replaced by these and `ApprovalsCard`).
 - `BD_FRONTEND/src/components/ui/EditorModal.tsx` and `EditorModal.module.css` (exist, T-595): the wide three-column edit modal (form, live preview, version history) shared by the profile and segment editors.
+- `BD_FRONTEND/src/components/ui/PageBreadcrumb.tsx` and `PageBreadcrumb.module.css` (exist, T-609): the bold breadcrumb heading above the Settings tab bars; test in `tests/unit/PageBreadcrumb.test.tsx`.
 - `BD_FRONTEND/src/components/content/ProfileEditorModal.tsx` (exists, T-595): the profile editor's modal: loads versions, preview of a chosen version, version cards.
 - `BD_FRONTEND/src/components/search/SegmentEditorModal.tsx` (exists, T-595): the segment rename editor in the same modal (two columns, no history).

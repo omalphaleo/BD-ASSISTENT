@@ -59,12 +59,12 @@ export default function ProfilesScreen() {
   return (
     <section className="profiles-section">
       <div className="section-header">
-        <h2>Segment profiles</h2>
+        <h2>Email profiles</h2>
         {/* No "New profile" button: the nine size and industry profiles are fixed (D-085), and
             the server has no create or delete call. */}
       </div>
       <p>
-        Each lead&apos;s email is written with the voice above, the profile for its company size and
+         Each lead&apos;s email is written with the voice above, the profile for its company size and
         the profile for its industry.{" "}
         {isAdmin ? "You can edit every profile here." : "Only an admin can change them."} Size
         ranges and names are fixed.

@@ -14,6 +14,7 @@ from app.content.defaults import (
     DEFAULT_STRUCTURES,
     FOOTER_REQUIRED_WORD,
     FOOTER_SECTION_NAME,
+    SIZE_DEFAULTS_BY_KEY,
     TOKEN_PATTERN,
 )
 from app.content.models import (
@@ -52,8 +53,8 @@ def test_seed_creates_everything_with_version_one(db_session: Session) -> None:
     assert _count(db_session, IndustryProfile) == 7
     assert _count(db_session, EmailStructure) == 3
     versions = list(db_session.scalars(select(ConfigVersion)))
-    # the voice, 3 structures and the 4 industries with default wording; empty profiles get none
-    assert len(versions) == 8
+    # the voice, 3 structures, 3 size profiles and the 4 industries with default wording
+    assert len(versions) == 11
     assert {version.version_number for version in versions} == {1}
     assert all(version.created_by is None for version in versions)
 
@@ -89,8 +90,8 @@ def test_voice_default_holds_only_documented_wording(db_session: Session) -> Non
     assert voice.company_description.startswith("Alphaleo is a technology consulting")
 
 
-def test_size_bands_follow_d085_and_guidance_starts_empty(db_session: Session) -> None:
-    """SMB 1-200, mid-market 201-1,000, enterprise 1,001 and above; no guidance text yet."""
+def test_size_bands_follow_d085_and_carry_default_guidance(db_session: Session) -> None:
+    """SMB 1-200, mid-market 201-1,000, enterprise 1,001+; each has its approved guidance."""
     seed_defaults(db_session)
 
     profiles = {profile.key: profile for profile in db_session.scalars(select(SizeProfile))}
@@ -101,7 +102,15 @@ def test_size_bands_follow_d085_and_guidance_starts_empty(db_session: Session) -
     assert (mid.min_employees, mid.max_employees) == (201, 1000)
     enterprise = profiles[SizeProfileKey.ENTERPRISE]
     assert (enterprise.min_employees, enterprise.max_employees) == (1001, None)
-    assert all(profile.pain_points == "" and profile.avoid == "" for profile in profiles.values())
+    for profile in profiles.values():
+        default = SIZE_DEFAULTS_BY_KEY[profile.key]
+        assert profile.pain_points == default.pain_points != ""
+        assert profile.offerings == default.offerings != ""
+        assert profile.tone == default.tone != ""
+        assert profile.avoid == default.avoid != ""
+        assert profile.example_phrases == default.example_phrases != ""
+    assert smb.tone.startswith("Friendly, practical")
+    assert enterprise.tone.startswith("Formal, strategic")
 
 
 def test_structures_follow_d084(db_session: Session) -> None:

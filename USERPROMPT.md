@@ -9562,3 +9562,194 @@ Prompt: TASK: Leads page UI polish (layout, spacing, styling only). Clearance fo
 
 Summary: Styling-only polish of the Leads page: 240px fixed filter column with one padding, light accent section headers, same-size fields, side-by-side Apply/Clear, same-width filter menus with a selected highlight, proportional table columns with Owner and Unassigned badges, row hover, underline status tabs, Export CSV on the right, and navigation rules scoped to the Leads page. No behaviour or text changed.
 Status update: Completed 2026-12-21. Nothing was run.
+## T-603: Reword password mismatch error (2026-12-18)
+
+Prompt: [Screenshot of "Choose a new password" form showing "The two new passwords do not match."] The error message is worded poorly. Please rewrite it using standard phrasing.
+
+Status: Completed
+
+Summary: Changed the mismatch error in ChangePasswordForm.tsx to "Passwords do not match." The existing test matches on "do not match", so it is unaffected. Tests not run.
+
+Status update: Completed (2026-12-18).
+
+## T-604: Remove admin@admin.com data (2026-12-18)
+
+Prompt: remove all data of admin@admin.com remove every related data which belongs to admin remove it
+
+Status: Completed
+
+Summary: Deleted admin@admin.com from the local Docker DB in one transaction: user, 24 audit_log rows (audit trigger disabled only for that delete, then re-enabled), 1 import file with its 4 raw rows, 1 mailbox; sessions and notifications cascaded. The user chose to remove the protected audit and raw rows too. Nothing else referenced the user. Two other users remain.
+
+Status update: Completed (2026-12-18).
+
+## T-605: Seed company-size segment profiles (2026-12-18)
+
+Prompt: [Pasted spec: default SMB / Mid-market / Enterprise segment profile content (pain points, offerings, tone, things to avoid, example phrases); seed data only] PUT THIS IN SEED FILES
+
+Status: Completed
+
+Summary: Put the SMB, Mid-market and Enterprise guidance (pain points, offerings, tone, avoid, example phrases) into SizeProfileDefaults in defaults.py. seed_defaults.py now seeds it with version 1, and size "Restore default" returns to it. Updated the seed and API tests and filedescription.md; ruff clean, 116 content tests pass in the api container. Existing DB size profiles are still empty (seed skips them).
+
+Status update: Completed (2026-12-18).
+
+## T-606: Admin sidebar naming and shared admin page headers (2026-12-18)
+
+Prompt: Clean up the sidebar naming and standardize the page headers/titles across the admin settings section: rename "Settings menu" group to "Admin", rename "Setup" to a clearer label, and make /admin/limits, /admin/mailboxes, /admin/mappings, /admin/users use the same order (tab bar, then page header with title matching the tab and a one-line subtitle, then content). No business logic, API or form changes.
+
+Status: Completed
+
+Summary: Renamed the sidebar group to Admin, Setup to Configuration and the writing link to Writing style. Admin pages now show tabs, then a PageHeader titled like the tab with a subtitle (Users moved below the tabs, Mappings title added). tsc clean; vitest cannot start locally (undici error), so tests were updated but not run.
+
+Status update: Completed (2026-12-18).
+
+
+
+## T-607: Email Settings pages use the shared tab-bar-first layout (2026-12-18)
+
+Prompt: Update the Email Settings (Voice & Profiles / Email structures) pages to match the Configuration layout: tab bar first, then h1 (Voice & Profiles, matching the tab), then muted subtitle, then content; no layout jump between tabs; keep all API calls, editing, AI assist and history behavior unchanged; plain CSS, no Tailwind.
+
+Status: Completed
+
+Summary: Voice & Profiles and Email structures now show the tab bar first, then a PageHeader titled like the tab with the existing subtitle. tsc clean; vitest cannot start locally (undici error), no test asserted the old headings.
+
+Status update: Completed (2026-12-18).
+
+
+
+## T-608: Match Email Voice and Segment profiles section headings (2026-12-18)
+
+Prompt: On the Voice & Profiles tab, make the "Email Voice" and "Segment profiles" headings the same size, weight and styling (same font-size, weight, line-height, margin-bottom), and make the subtitle under each match in size, color and spacing; keep card/layout and the COMPANY SIZE / INDUSTRY headers unchanged.
+
+Status: Completed
+
+Summary: Segment profiles heading and intro text now share the Email Voice title and subtitle styles (scoped CSS in globals.css); group headers and card layout untouched. Not checked in a browser.
+
+Status update: Completed (2026-12-18).
+
+
+
+## T-609: Settings breadcrumb heading component (2026-12-18)
+
+Prompt: Add a heading-style breadcrumb (Settings › Configuration › Sending limits, etc., and Settings › Email Settings › Voice & Profiles / Email structures) above the tab bar on all six Settings pages, modeled on Content › Knowledge items; reusable PageBreadcrumb component with a CSS Module; parents clickable, last segment not; remove the duplicate h1 below the tabs; subtitle consistent; no API/form/tab behavior changes.
+
+Status: Completed
+
+Summary: Added PageBreadcrumb (+CSS module, unit test); AdminTabs and SettingsTabs render it above the tabs with the active tab as the final h1; Settings pages dropped their own titles and keep the subtitle below the tabs. tsc clean; vitest cannot start locally, so tests were not run.
+
+Status update: Completed (2026-12-18).
+
+
+
+## T-610: Leads sidebar group behaves like the Admin group (2026-12-18)
+
+Prompt: in the sidebar, the Settings button opens a hidden group of sub-tabs when clicked; make the Leads button work the same way (its two sub-tabs Import and Opt-outs hidden until Leads is clicked), with the same navigation behavior as Settings.
+
+Status: Completed
+
+Summary: Leads in the sidebar is now a toggle-only group like Admin (no separate link or chevron); its children are All leads (so the /leads search page stays reachable), Import and Opt-outs. Updated nav unit and e2e tests; tsc clean, vitest cannot start locally so not run.
+
+Status update: Completed (2026-12-18).
+
+
+
+## T-611: Restore Leads link, flat Leads breadcrumbs (2026-12-18)
+
+Prompt: In the left sidebar remove the "All leads" sub-item under Leads; Leads itself should navigate directly to /leads and show the active highlight; keep Import and Opt-outs under Leads; update their breadcrumbs to the flat format Leads > Import and Leads > Opt-outs; keep the Leads page layout/filters/styling unchanged.
+
+Status: Completed
+
+Summary: Removed the All leads item (reverted T-610): Leads is a link to /leads with its chevron again, Import and Opt-outs underneath. Import and Opt-outs pages show the flat breadcrumb Leads › Import / Leads › Opt-outs. tsc clean; vitest cannot start locally, not run.
+
+Status update: Completed (2026-12-18).
+
+
+
+## T-612: Merge Approval queue into All mailboxes (2026-12-18)
+
+Prompt: On Settings > Configuration > Mailboxes, remove the separate Approval queue (Connection requests) card and merge it into All mailboxes: one table with status filter tabs Pending (count), Approved, Rejected, Revoked at the top right of the card header; columns Email, Owner, Role, Provider, Date, Status, Actions; Pending shows Approve/Reject, Approved shows Deactivate/Disconnect plus the manual-add section; keep My Admin Mailbox; keep styling.
+
+Status: Completed
+
+Summary: Merged the Approval Queue into All Mailboxes: status tabs (Pending count, Approved, Rejected, Revoked, plus All) filter one table with a Date column; Approve/Reject on pending, Deactivate/Disconnect on approved, rejected/revoked read-only. Deleted ApprovalsCard, rewrote the tests. tsc clean; vitest cannot start locally, not run.
+
+Status update: Completed (2026-12-18).
+
+
+
+## T-613: Mailbox status tabs: All first, larger equal-size, no hover text colour change (2026-12-18)
+
+Prompt: [Screenshot of All Mailboxes card] "all should come first and it looks small, make the buttons large and keep the same size for every button in that box; while hovering the colour changes to the button colour so the text becomes invisible, so no text colour change while hovering."
+
+Status: Completed
+
+Summary: All tab moved first; status tabs are large and equal width (SegmentedControl size lg); hover no longer changes text colour (the dark selected tab turned dark-on-dark); table action buttons share one large size. tsc clean; not viewed in a browser.
+
+Status update: Completed (2026-12-18).
+
+
+
+## T-614: Sidebar submenu styling and brand-colour active state (2026-12-18)
+
+Prompt: Update the sidebar styling: submenus visually nested (indent, left guide line, smaller font/padding/icons); active parent and submenu items use the Alphaleo logo navy as text/icon colour with weight 600 on a transparent background (no solid dark block; faint tint on hover only); keep routes, chevron toggles, layout and top-level spacing; plain CSS, no Tailwind.
+
+Status: Completed
+
+Summary: Sidebar active state is now navy text/icon (weight 600) on a transparent background for every item; section sub-items are indented with a guide line and smaller. CSS only in shell-theme.css; not viewed in a browser.
+
+Status update: Completed (2026-12-18).
+
+
+
+## T-615: Make sidebar submenu items larger (2026-12-18)
+
+Prompt: make submenu big, it is too small which you gave
+
+Status: Completed
+
+Summary: Enlarged sidebar submenu items (16px text, 10px/12px padding, 20px icons, 10px gap); indent and guide line unchanged. Not viewed in a browser.
+
+Status update: Completed (2026-12-18).
+
+
+
+## T-616: Restore solid active state on top-level sidebar items; text-only only for submenu (2026-12-18)
+
+Prompt: Revert the active-state background removal for top-level sidebar items (solid dark background, white text/icon when active or expanded); apply the transparent background with navy text/icon (weight 600) ONLY to submenu items; keep them indented and slightly smaller; keep the two active styles separated.
+
+Status: Completed
+
+Summary: Restored the solid navy pill (white text/icon) for active top-level items and sections; the transparent navy-text style now applies only to .side-sublink. CSS only; not viewed in a browser.
+
+Status update: Completed (2026-12-18).
+
+## T-617: User table has no name, why? (2026-12-21)
+
+Prompt: in user table there is no name why ?
+
+Status: Completed
+
+Summary: Explanation only, no code change. `users.name` exists (migration 0040) and the Users table has a Name column; it shows "—" when the stored name is NULL (seeded/older users).
+
+Status update: Completed (2026-12-21).
+
+## T-619: SQL insert error `column "ram" does not exist` (2026-12-21)
+
+Prompt: Pasted psql output: INSERT INTO users (id,name, email, password_hash, role, is_active, created_at, updated_at) VALUES (gen_random_uuid(),ram, 'ram@alphaleo.tech', '[REDACTED]', 'admin', true, now(), now()); ERROR: column "ram" does not exist
+
+Status: Completed
+
+Summary: Explanation only, no code change. `ram` was unquoted so PostgreSQL read it as a column name; string values need single quotes: 'ram'.
+
+Status update: Completed (2026-12-21).
+
+## T-618: field name? (2026-12-21)
+
+Prompt: field name ?
+
+Status: Completed
+
+Summary: Explanation only, no code change. The field is `name` (String(255), nullable) on `users`; same key in the API schemas and the Users table.
+
+Status update: Completed (2026-12-21).
+
+
