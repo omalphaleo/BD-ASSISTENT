@@ -22,8 +22,8 @@ describe("main menu with the Admin tabs", () => {
   it("shows Setup, Dev testing right after it, and My profile, but none of the sub-tab screens", () => {
     const labels = mainMenuItems(NAV_ITEMS).map((item) => item.label);
 
-    expect(labels).toContain("Setup");
-    expect(labels[labels.indexOf("Setup") + 1]).toBe("Dev testing");
+    expect(labels).toContain("Configuration");
+    expect(labels[labels.indexOf("Configuration") + 1]).toBe("Dev testing");
     expect(labels).toContain("My profile");
     for (const hidden of [
       "Mappings",
@@ -92,7 +92,7 @@ describe("AdminTabs", () => {
     pathnameMock.value = "/admin/limits";
     renderTabs("rep");
 
-    const nav = screen.getByRole("navigation", { name: "Setup sections" });
+    const nav = screen.getByRole("navigation", { name: "Admin sections" });
     expect(within(nav).getAllByRole("link").map((link) => link.textContent)).toEqual([
       "Sending limits",
       "Mailboxes",
@@ -105,7 +105,7 @@ describe("AdminTabs", () => {
     pathnameMock.value = "/admin/mailboxes";
     renderTabs("admin");
 
-    const nav = screen.getByRole("navigation", { name: "Setup sections" });
+    const nav = screen.getByRole("navigation", { name: "Admin sections" });
     expect(within(nav).getAllByRole("link")).toHaveLength(ADMIN_TABS.length);
     expect(within(nav).getByRole("link", { name: "Mailboxes" })).toHaveAttribute(
       "aria-current",

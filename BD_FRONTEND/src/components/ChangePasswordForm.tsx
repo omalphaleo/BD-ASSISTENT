@@ -16,7 +16,7 @@ import { changePasswordAuthChangePasswordPost } from "@/lib/api-client";
 
 const AFTER_CHANGE_PATH = "/leads";
 const MIN_PASSWORD_LENGTH = 12; // mirrors the server rule (D8) for the hint only; the server decides
-const MESSAGE_MISMATCH = "The two new passwords do not match.";
+const MESSAGE_MISMATCH = "Passwords do not match.";
 const MESSAGE_UNREACHABLE = "Cannot reach the server. Please try again later.";
 const MESSAGE_GENERIC = "The password could not be changed. Please try again.";
 

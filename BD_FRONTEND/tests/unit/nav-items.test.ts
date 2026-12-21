@@ -23,7 +23,7 @@ const COMMON_LABELS = [
   "Replies",
   ...CONTENT_LABELS,
   // T-547: reps also see the Setup area (Sending limits read-only, Mailboxes, Mappings), not Users.
-  "Setup",
+  "Configuration",
   "Mappings",
   "Sending limits",
   "Mailboxes",
@@ -44,7 +44,7 @@ const ADMIN_LABELS = [
   "Outbox",
   "Replies",
   ...CONTENT_LABELS,
-  "Setup",
+  "Configuration",
   "Dev testing",
   "Mappings",
   "Sending limits",

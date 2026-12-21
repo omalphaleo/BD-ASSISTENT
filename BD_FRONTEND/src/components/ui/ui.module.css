@@ -441,6 +441,11 @@
   color: var(--text-secondary);
 }
 
+/* Without a title (Settings pages) the subtitle is the first line under the tab bar. */
+.pageHeaderRow > div > .pageDescription:first-child {
+  margin-top: 0;
+}
+
 .pageActions {
   display: flex;
   flex-wrap: wrap;
@@ -776,8 +781,18 @@ table.bandTable thead th {
   border-radius: var(--radius-sm);
 }
 
-.segment:hover {
-  color: var(--text-primary);
+/* T-613: hovering never changes the text colour (it made the selected segment unreadable); only
+   an unselected segment gets a light background. */
+.segment:hover:not(.segmentOn) {
+  background: var(--bg-hover);
+}
+
+/* Large variant: every segment has the same width, for the status tabs of a card header. */
+.segmentedLarge .segment {
+  justify-content: center;
+  min-width: 120px;
+  min-height: 44px;
+  font-size: var(--text-base);
 }
 
 .segmentOn {

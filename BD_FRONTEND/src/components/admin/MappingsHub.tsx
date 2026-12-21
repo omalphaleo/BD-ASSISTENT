@@ -8,8 +8,14 @@
  * screen; every call and rule lives there and on the server.
  */
 import MappingsScreen from "@/components/admin/MappingsScreen";
+import PageHeader from "@/components/ui/PageHeader";
 
-/** Renders the manual mapping screen. */
+/** Renders the page header (title matches the tab), then the manual mapping screen. */
 export default function MappingsHub() {
-  return <MappingsScreen />;
+  return (
+    <>
+      <PageHeader description="Map imported file values to standard industries and states." />
+      <MappingsScreen />
+    </>
+  );
 }

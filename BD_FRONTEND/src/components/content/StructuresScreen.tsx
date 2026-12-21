@@ -16,6 +16,7 @@ import { useCurrentUser } from "@/lib/auth-context";
 import { listStructuresContentStructuresGet } from "@/lib/content/api";
 import { useLoad } from "@/lib/content/useLoad";
 import SettingsTabs from "@/components/content/SettingsTabs";
+import PageHeader from "@/components/ui/PageHeader";
 
 /** Renders the first email and the two follow-ups, in sequence order. */
 export default function StructuresScreen() {
@@ -24,14 +25,18 @@ export default function StructuresScreen() {
 
   return (
     <section>
-      <h1>Structures</h1>
-      <p>
-        Every email in an email sequence is built from these sections. The app inserts the fixed ones;
-        the AI writes the others. Reps can edit only the AI-written parts of a draft.{" "}
-        {isAdmin ? "You can edit the values here." : "Only an admin can change them."} See also
-        the <Link href="/content/voice">voice</Link>.
-      </p>
+      {/* Tab bar first, then the header: same order as the Configuration pages. */}
       <SettingsTabs active="structures" />
+      <PageHeader
+        description={
+          <>
+            Every email in an email sequence is built from these sections. The app inserts the fixed
+            ones; the AI writes the others. Reps can edit only the AI-written parts of a draft.{" "}
+            {isAdmin ? "You can edit the values here." : "Only an admin can change them."} See also
+            the <Link href="/content/voice">voice</Link>.
+          </>
+        }
+      />
       <CompanyDetailsCard isAdmin={isAdmin} />
       {loading && <p aria-live="polite">Loading…</p>}
       {error && (

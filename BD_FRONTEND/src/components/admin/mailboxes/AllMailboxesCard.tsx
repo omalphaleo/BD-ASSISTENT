@@ -1,13 +1,15 @@
 "use client";
 
 /**
- * The "All Mailboxes" master directory of the Admin Mailboxes page (M5-A9, M7-B6, T-548).
+ * The "All Mailboxes" master directory of the Admin Mailboxes page (M5-A9, M7-B6, T-548, T-612).
  *
  * Needed so an Admin sees every mailbox in the system with its owner, role and status, and acts
- * on a row: Approve or Reject a pending one, Deactivate or Activate any, and Disconnect an
- * approved one (a revoke with a written reason, or the plain disconnect when it is the admin's
- * own). A collapsed form below still adds a mailbox by hand for mock mode, where there is no
- * Microsoft sign-in. Holds no rule: the server decides every result.
+ * on a row: Approve or Reject a pending one, Deactivate or Activate and Disconnect an approved
+ * one (a revoke with a written reason, or the plain disconnect when it is the admin's own).
+ * Since T-612 this one table also replaces the old Approval Queue: status tabs in the card header
+ * (All, Pending with its count, Approved, Rejected, Revoked) filter the rows; rejected and revoked
+ * rows are read-only. A collapsed form below still adds a mailbox by hand for mock mode, where
+ * there is no Microsoft sign-in. Holds no rule: the server decides every result.
  */
 import { useState, type FormEvent } from "react";
 
@@ -15,16 +17,29 @@ import { useMailboxDecisions } from "@/components/admin/mailboxes/useMailboxDeci
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
+import SegmentedControl from "@/components/ui/SegmentedControl";
 import {
   createMailboxSendingMailboxesPost,
   listMailboxesSendingMailboxesGet,
   updateMailboxSendingMailboxesMailboxIdPatch,
   type MailboxResponse,
 } from "@/lib/admin/api";
-import { canDecide, canRevoke, ownerName, roleLabel, statusLabel, statusTone, type OwnerUser } from "@/lib/admin/mailboxes";
+import type { MailboxConnectionStatus } from "@/lib/admin/mailboxes-api";
+import {
+  DEFAULT_FILTER,
+  FILTERS,
+  canDecide,
+  canRevoke,
+  ownerName,
+  roleLabel,
+  statusLabel,
+  statusTone,
+  type OwnerUser,
+} from "@/lib/admin/mailboxes";
 import { describeAdminFailure } from "@/lib/admin/sending";
 import { useAdminLoaded } from "@/lib/admin/use-admin";
 import { useCurrentUser } from "@/lib/auth-context";
+import { formatDateTimeIST } from "@/lib/datetime";
 import { disconnectTitle, providerLabel } from "@/lib/mailboxes/mailboxes";
 import { disconnectMailbox } from "@/lib/mailboxes/use-mailboxes";
 
@@ -34,11 +49,20 @@ type CallResult = { data?: unknown; error?: unknown; response?: Response };
 /** Value of the "no owner" choice in the manual form's owner picker. */
 const NO_OWNER = "";
 
+/** The status tabs: "all" first, then the four connection statuses (so mailboxes with no connection stay reachable). */
+type StatusTab = MailboxConnectionStatus | "all";
+const ALL_TAB = "all" as const;
+
+/** Rejected and revoked mailboxes are history: no row action is offered on them. */
+function isReadOnlyStatus(status: MailboxConnectionStatus): boolean {
+  return status === "rejected" || status === "revoked";
+}
+
 /** Renders the directory and, collapsed, the manual add form. */
 export default function AllMailboxesCard({
   users,
   onChanged,
-}: Readonly<{ users: readonly OwnerUser[]; onChanged: () => void }>) {
+}: Readonly<{ users: readonly OwnerUser[]; onChanged?: () => void }>) {
   const me = useCurrentUser();
   const mailboxes = useAdminLoaded(() => listMailboxesSendingMailboxesGet());
   const [notice, setNotice] = useState<Notice>(null);
@@ -46,9 +70,11 @@ export default function AllMailboxesCard({
   const [ownDisconnect, setOwnDisconnect] = useState<MailboxResponse | null>(null);
   const [address, setAddress] = useState("");
   const [owner, setOwner] = useState(NO_OWNER);
+  // null until the admin picks a tab; then the default depends on whether requests are waiting.
+  const [chosenTab, setChosenTab] = useState<StatusTab | null>(null);
   const decisions = useMailboxDecisions(() => {
     mailboxes.reload();
-    onChanged();
+    onChanged?.();
   });
 
   if (mailboxes.loading) return <p aria-live="polite">Loading the mailboxes…</p>;
@@ -59,7 +85,17 @@ export default function AllMailboxesCard({
       </p>
     );
   }
-  const items = mailboxes.data.items;
+  const allItems = mailboxes.data.items;
+  const pendingCount = allItems.filter((item) => canDecide(item.connection_status)).length;
+  // Open on Pending only while requests are waiting, otherwise on All.
+  const tab: StatusTab = chosenTab ?? (pendingCount > 0 ? DEFAULT_FILTER : ALL_TAB);
+  const items = tab === ALL_TAB ? allItems : allItems.filter((item) => item.connection_status === tab);
+  const tabOptions = [
+    { id: ALL_TAB, label: "All" },
+    ...FILTERS.map((option) =>
+      option.id === DEFAULT_FILTER ? { ...option, label: `${option.label} (${pendingCount})` } : option,
+    ),
+  ];
   const userOf = (id: string | null) => users.find((user) => user.id === id);
 
   /** Runs one write call, then reloads the directory and tells the sections around it. */
@@ -73,7 +109,7 @@ export default function AllMailboxesCard({
         ok = true;
         setNotice({ kind: "success", text: success });
         mailboxes.reload();
-        onChanged();
+        onChanged?.();
       } else {
         setNotice({ kind: "error", text: describeAdminFailure(result.response?.status, result.error) });
       }
@@ -113,7 +149,7 @@ export default function AllMailboxesCard({
     setOwnDisconnect(null);
     setBusy(false);
     mailboxes.reload();
-    onChanged();
+    onChanged?.();
   }
 
   async function addManually(event: FormEvent) {
@@ -140,9 +176,13 @@ export default function AllMailboxesCard({
       <h2>All Mailboxes</h2>
       <div className="card ui-table-card">
         <div className="campaign-card-head">
-          <h3 className="campaign-card-title">
-            All mailboxes <Badge tone="neutral">{items.length} configured</Badge>
-          </h3>
+          <SegmentedControl
+            size="lg"
+            label="Connection status"
+            options={tabOptions}
+            value={tab}
+            onChange={(id) => setChosenTab(id as StatusTab)}
+          />
         </div>
         {shownNotice && (
           <p className={`notice notice-${shownNotice.kind}`} role={shownNotice.kind === "error" ? "alert" : "status"}>
@@ -157,6 +197,7 @@ export default function AllMailboxesCard({
                 <th scope="col">Owner</th>
                 <th scope="col">Role</th>
                 <th scope="col">Provider</th>
+                <th scope="col">Date</th>
                 <th scope="col">Status</th>
                 <th scope="col">Actions</th>
               </tr>
@@ -164,7 +205,9 @@ export default function AllMailboxesCard({
             <tbody>
               {items.length === 0 && (
                 <tr>
-                  <td colSpan={6}>No mailbox yet.</td>
+                  <td colSpan={7}>
+                    {tab === ALL_TAB ? "No mailbox yet." : `No ${statusLabel(tab).toLowerCase()} mailboxes.`}
+                  </td>
                 </tr>
               )}
               {items.map((mailbox) => {
@@ -183,11 +226,13 @@ export default function AllMailboxesCard({
                     </td>
                     <td>{user ? roleLabel(user.role) : "—"}</td>
                     <td>{providerLabel(mailbox.connection_status)}</td>
+                    {/* The directory only has the creation date; it is the request date of a pending row. */}
+                    <td>{formatDateTimeIST(mailbox.created_at)}</td>
                     <td>
                       <Badge tone={statusTone(mailbox.connection_status)}>{statusLabel(mailbox.connection_status)}</Badge>
                     </td>
                     <td>
-                      <div className="row-actions">
+                      <div className="row-actions mailbox-row-actions">
                         {canDecide(mailbox.connection_status) ? (
                           <>
                             <Button size="sm" variant="secondary" style={{ color: "#0f766e", borderColor: "#0f766e" }} disabled={disabled} onClick={() => decisions.approve(target)}>
@@ -197,7 +242,7 @@ export default function AllMailboxesCard({
                               Reject
                             </Button>
                           </>
-                        ) : (
+                        ) : isReadOnlyStatus(mailbox.connection_status) ? null : (
                           <>
                             <Button size="sm" variant="secondary" disabled={disabled} onClick={() => toggleActive(mailbox)}>
                               {mailbox.is_active ? "Deactivate" : "Activate"}

@@ -5,6 +5,7 @@
  * Tabs component (T-262). Links only: every rule and permission stays on the server (every
  * role may view these settings, D-113).
  */
+import PageBreadcrumb from "@/components/ui/PageBreadcrumb";
 import Tabs from "@/components/ui/Tabs";
 
 export type SettingsTabId = "voice" | "structures";
@@ -16,11 +17,22 @@ const SETTINGS_TABS: readonly { id: SettingsTabId; label: string; path: string }
 
 /** Renders the tab row; `active` is the tab of the page that shows it. */
 export default function SettingsTabs({ active }: Readonly<{ active: SettingsTabId }>) {
+  const activeLabel = SETTINGS_TABS.find((tab) => tab.id === active)?.label ?? "Voice & Profiles";
   return (
-    <Tabs
-      label="Settings sections"
-      activeId={active}
-      tabs={SETTINGS_TABS.map((tab) => ({ id: tab.id, label: tab.label, href: tab.path }))}
-    />
+    <>
+      {/* Breadcrumb heading first (it is the page h1), then the tab bar. */}
+      <PageBreadcrumb
+        items={[
+          { label: "Settings" },
+          { label: "Email Settings", href: "/content/voice" },
+          { label: activeLabel },
+        ]}
+      />
+      <Tabs
+        label="Settings sections"
+        activeId={active}
+        tabs={SETTINGS_TABS.map((tab) => ({ id: tab.id, label: tab.label, href: tab.path }))}
+      />
+    </>
   );
 }

@@ -1,10 +1,10 @@
 /**
- * Component tests for the Admin Mailboxes sections: the approval queue and the master directory
- * (tasks M5-A9, M7-B6, T-548).
+ * Component tests for the Admin Mailboxes directory with its status tabs (approval queue merged in, T-612)
+ * (tasks M5-A9, M7-B6, T-548, T-612).
  *
- * Needed so the queue (pending count, filters, approve, reject and revoke with a reason, the
- * server's refusals) and the directory (owner and role columns, Approve/Reject on a pending row,
- * Deactivate/Activate, Disconnect, the manual add form) cannot regress unnoticed. The generated
+ * Needed so the status tabs (Pending count, read-only Rejected and Revoked), the decisions (approve, reject
+ * and revoke with a reason, the server refusals) and the directory (owner, role and date columns,
+ * Approve/Reject on a pending row, Deactivate/Activate, Disconnect, the manual add form) cannot regress unnoticed. The generated
  * client and the signed-in user are faked, so no request is sent. All data is synthetic.
  */
 import { render, screen, waitFor, within } from "@testing-library/react";
@@ -12,7 +12,6 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import AllMailboxesCard from "@/components/admin/mailboxes/AllMailboxesCard";
-import ApprovalsCard from "@/components/admin/mailboxes/ApprovalsCard";
 
 const mocks = vi.hoisted(() => ({
   list: vi.fn(),
@@ -44,64 +43,75 @@ const USERS = [
   { id: "u-rep", name: "Rita Rep", email: "rep@example.test", role: "rep" },
   { id: "u-adm", name: null, email: "adm@example.test", role: "admin" },
 ];
-const REQUEST = {
-  mailbox_id: "m-9",
-  address: "rep-box@example.test",
-  display_name: null,
-  is_active: true,
-  connection_status: "pending_approval",
-  owner_id: "u-rep",
-  owner_name: "Rita Rep",
-  owner_email: "rep@example.test",
-  connected_at: "2026-12-16T04:00:00Z",
-  approved_by_id: null,
-  approved_at: null,
-  status_note: null,
-};
 const MAILBOXES = [
-  { id: "m-1", address: "adm-box@example.test", display_name: null, owner_id: "u-adm", is_active: true, connection_status: "approved" },
-  { id: "m-2", address: "rep-ok@example.test", display_name: null, owner_id: "u-rep", is_active: true, connection_status: "approved" },
-  { id: "m-9", address: "rep-box@example.test", display_name: null, owner_id: "u-rep", is_active: true, connection_status: "pending_approval" },
+  { id: "m-1", address: "adm-box@example.test", display_name: null, owner_id: "u-adm", is_active: true, connection_status: "approved", created_at: "2026-12-10T04:00:00Z" },
+  { id: "m-2", address: "rep-ok@example.test", display_name: null, owner_id: "u-rep", is_active: true, connection_status: "approved", created_at: "2026-12-10T04:00:00Z" },
+  { id: "m-9", address: "rep-box@example.test", display_name: null, owner_id: "u-rep", is_active: true, connection_status: "pending_approval", created_at: "2026-12-16T04:00:00Z" },
 ];
 const fail = (status: number, error: unknown) => ({ error, response: { status } });
-const queue = () => screen.getByRole("region", { name: "Connection requests" });
+/** The card opens on Pending while requests wait; this switches to the All tab to see every row. */
+async function showAll() {
+  await userEvent.click(await screen.findByRole("radio", { name: "All" }));
+}
 
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.list.mockResolvedValue({ data: { items: MAILBOXES } });
-  // The queue opens on Pending; other statuses are empty unless a test says otherwise.
-  mocks.approvals.mockImplementation(({ query }: { query: { status: string } }) =>
-    Promise.resolve({ data: { items: query.status === "pending_approval" ? [REQUEST] : [] } }),
-  );
 });
 
-describe("Approval queue", () => {
-  it("opens on Pending with the count, owner and role, and the request date", async () => {
-    render(<ApprovalsCard users={USERS} onDecided={vi.fn()} />);
+describe("Status tabs", () => {
+  it("opens on Pending (with the count) while a request waits and lists only pending rows", async () => {
+    render(<AllMailboxesCard users={USERS} />);
 
-    expect(await within(queue()).findByText("rep-box@example.test")).toBeInTheDocument();
-    expect(within(queue()).getByText("Rita Rep (User)")).toBeInTheDocument();
-    expect(within(queue()).getByText("Pending Approval")).toBeInTheDocument();
-    expect(await screen.findByText("1 pending")).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: /Pending \(1\)/ })).toBeInTheDocument();
-    expect(mocks.approvals).toHaveBeenCalledWith({ query: { status: "pending_approval" } });
+    expect(await screen.findByRole("radio", { name: /Pending \(1\)/ })).toBeChecked();
+    expect(screen.getByRole("cell", { name: "rep-box@example.test" })).toBeInTheDocument();
+    expect(screen.queryByText("rep-ok@example.test")).not.toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Date" })).toBeInTheDocument();
   });
 
-  it("approve: calls the API with no note, reloads and tells the admin", async () => {
-    mocks.approve.mockResolvedValue({ data: { ...REQUEST, connection_status: "approved" } });
-    const onDecided = vi.fn();
-    render(<ApprovalsCard users={USERS} onDecided={onDecided} />);
+  it("opens on All when nothing is pending", async () => {
+    mocks.list.mockResolvedValue({ data: { items: MAILBOXES.slice(0, 2) } });
+    render(<AllMailboxesCard users={USERS} />);
+
+    expect(await screen.findByRole("radio", { name: "All" })).toBeChecked();
+    expect(screen.getByText("rep-ok@example.test")).toBeInTheDocument();
+  });
+
+  it("the Approved tab lists approved mailboxes with Deactivate and Disconnect, not Approve", async () => {
+    render(<AllMailboxesCard users={USERS} />);
+
+    await userEvent.click(await screen.findByRole("radio", { name: "Approved" }));
+
+    const row = screen.getByRole("cell", { name: "rep-ok@example.test" }).closest("tr") as HTMLElement;
+    expect(within(row).getByRole("button", { name: /Deactivate/ })).toBeInTheDocument();
+    expect(within(row).getByRole("button", { name: /Disconnect/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
+  });
+
+  it("Rejected and Revoked rows are read-only: status badge, no action buttons", async () => {
+    mocks.list.mockResolvedValue({
+      data: { items: [{ ...MAILBOXES[2], id: "m-5", address: "gone@example.test", connection_status: "revoked" }] },
+    });
+    render(<AllMailboxesCard users={USERS} />);
+
+    const row = (await screen.findByRole("cell", { name: "gone@example.test" })).closest("tr") as HTMLElement;
+    expect(within(row).getByText("Revoked")).toBeInTheDocument();
+    expect(within(row).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("approve: calls the API with no note and tells the admin", async () => {
+    mocks.approve.mockResolvedValue({ data: { ...MAILBOXES[2], connection_status: "approved" } });
+    render(<AllMailboxesCard users={USERS} />);
 
     await userEvent.click(await screen.findByRole("button", { name: "Approve" }));
 
     await waitFor(() => expect(mocks.approve).toHaveBeenCalledWith({ path: { mailbox_id: "m-9" }, body: {} }));
     expect(await screen.findByText("rep-box@example.test was approved.")).toBeInTheDocument();
-    await waitFor(() => expect(onDecided).toHaveBeenCalled());
   });
 
   it("reject: confirm stays disabled until a reason is typed, then sends the trimmed reason", async () => {
-    mocks.reject.mockResolvedValue({ data: { ...REQUEST, connection_status: "rejected" } });
-    render(<ApprovalsCard users={USERS} onDecided={vi.fn()} />);
+    mocks.reject.mockResolvedValue({ data: { ...MAILBOXES[2], connection_status: "rejected" } });
+    render(<AllMailboxesCard users={USERS} />);
 
     await userEvent.click(await screen.findByRole("button", { name: "Reject" }));
     const dialog = await screen.findByRole("dialog");
@@ -115,34 +125,13 @@ describe("Approval queue", () => {
     );
   });
 
-  it("a stale request (409 invalid_transition) shows the fixed sentence and reloads", async () => {
+  it("a stale request (409 invalid_transition) shows the fixed sentence", async () => {
     mocks.approve.mockResolvedValue(fail(409, { code: "invalid_transition", detail: "x" }));
-    render(<ApprovalsCard users={USERS} onDecided={vi.fn()} />);
+    render(<AllMailboxesCard users={USERS} />);
 
     await userEvent.click(await screen.findByRole("button", { name: "Approve" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("already decided or changed");
-  });
-
-  it("the Approved pill lists approved mailboxes with Revoke", async () => {
-    mocks.approvals.mockImplementation(({ query }: { query: { status: string } }) =>
-      Promise.resolve({
-        data: {
-          items:
-            query.status === "approved"
-              ? [{ ...REQUEST, connection_status: "approved" }]
-              : query.status === "pending_approval"
-                ? [REQUEST]
-                : [],
-        },
-      }),
-    );
-    render(<ApprovalsCard users={USERS} onDecided={vi.fn()} />);
-
-    await userEvent.click(await screen.findByRole("radio", { name: "Approved" }));
-
-    expect(await within(queue()).findByRole("button", { name: "Revoke" })).toBeInTheDocument();
-    expect(within(queue()).queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
   });
 });
 
@@ -150,7 +139,8 @@ describe("All mailboxes directory", () => {
   it("lists every mailbox with owner, role, provider, status and the configured count", async () => {
     render(<AllMailboxesCard users={USERS} onChanged={vi.fn()} />);
 
-    expect(await screen.findByText("3 configured")).toBeInTheDocument();
+    await showAll();
+    expect(screen.getByText("3 configured")).toBeInTheDocument();
     const row = screen.getByRole("cell", { name: "rep-ok@example.test" }).closest("tr") as HTMLElement;
     expect(within(row).getByText("Rita Rep")).toBeInTheDocument();
     expect(within(row).getByText("User")).toBeInTheDocument();
@@ -160,7 +150,7 @@ describe("All mailboxes directory", () => {
 
   it("a pending row offers Approve and Reject; an approved row Deactivate and Disconnect", async () => {
     render(<AllMailboxesCard users={USERS} onChanged={vi.fn()} />);
-    await screen.findByText("3 configured");
+    await showAll();
 
     const pending = screen.getByRole("cell", { name: "rep-box@example.test" }).closest("tr") as HTMLElement;
     expect(within(pending).getByRole("button", { name: "Approve" })).toBeInTheDocument();
@@ -175,7 +165,7 @@ describe("All mailboxes directory", () => {
     mocks.update.mockResolvedValue({ data: { ...MAILBOXES[1], is_active: false } });
     const onChanged = vi.fn();
     render(<AllMailboxesCard users={USERS} onChanged={onChanged} />);
-    await screen.findByText("3 configured");
+    await showAll();
 
     const approved = screen.getByRole("cell", { name: "rep-ok@example.test" }).closest("tr") as HTMLElement;
     await userEvent.click(within(approved).getByRole("button", { name: /Deactivate/ }));
@@ -188,9 +178,9 @@ describe("All mailboxes directory", () => {
   });
 
   it("Disconnect on a rep's mailbox asks for a reason and revokes it", async () => {
-    mocks.revoke.mockResolvedValue({ data: { ...REQUEST, connection_status: "revoked" } });
+    mocks.revoke.mockResolvedValue({ data: { ...MAILBOXES[1], connection_status: "revoked" } });
     render(<AllMailboxesCard users={USERS} onChanged={vi.fn()} />);
-    await screen.findByText("3 configured");
+    await showAll();
 
     const approved = screen.getByRole("cell", { name: "rep-ok@example.test" }).closest("tr") as HTMLElement;
     await userEvent.click(within(approved).getByRole("button", { name: /Disconnect/ }));
@@ -206,7 +196,7 @@ describe("All mailboxes directory", () => {
   it("Disconnect on the admin's own mailbox confirms, then uses the plain disconnect", async () => {
     mocks.disconnect.mockResolvedValue({ ok: true });
     render(<AllMailboxesCard users={USERS} onChanged={vi.fn()} />);
-    await screen.findByText("3 configured");
+    await showAll();
 
     const own = screen.getByRole("cell", { name: "adm-box@example.test" }).closest("tr") as HTMLElement;
     await userEvent.click(within(own).getByRole("button", { name: /Disconnect/ }));
@@ -227,7 +217,7 @@ describe("All mailboxes directory", () => {
   it("manual add form (mock mode) creates a mailbox with the chosen owner", async () => {
     mocks.create.mockResolvedValue({ data: MAILBOXES[0] });
     render(<AllMailboxesCard users={USERS} onChanged={vi.fn()} />);
-    await screen.findByText("3 configured");
+    await showAll();
 
     await userEvent.type(screen.getByLabelText("Address"), "new@example.test");
     await userEvent.selectOptions(screen.getByLabelText("Owner"), "u-rep");

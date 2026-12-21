@@ -18,8 +18,7 @@ export default function SendingLimitsPage() {
   return (
     <section>
       <PageHeader
-        title="Email Sending Settings"
-        // description="Configure mailbox limits, contact frequency, and email delivery schedules."
+        description="Configure daily/hourly mailbox limits, contact frequency, and sending schedule."
       />
       <LimitsForm readOnly={readOnly} />
       <h2>Default time zone</h2>

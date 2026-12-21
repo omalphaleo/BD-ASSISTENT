@@ -68,9 +68,9 @@ describe("AppShell", () => {
     const nav = screen.getByRole("navigation", { name: "Main" });
     expect(within(nav).getByRole("link", { name: "Leads" })).toBeInTheDocument();
     // Setup is inside the Settings menu, closed until opened.
-    expect(within(nav).queryByRole("link", { name: "Setup" })).not.toBeInTheDocument();
-    await userEvent.click(within(nav).getByRole("button", { name: "Settings menu" }));
-    expect(within(nav).getByRole("link", { name: "Setup" })).toHaveAttribute("href", "/admin");
+    expect(within(nav).queryByRole("link", { name: "Configuration" })).not.toBeInTheDocument();
+    await userEvent.click(within(nav).getByRole("button", { name: "Admin" }));
+    expect(within(nav).getByRole("link", { name: "Configuration" })).toHaveAttribute("href", "/admin");
     expect(within(nav).queryByRole("link", { name: "Users" })).not.toBeInTheDocument();
     expect(within(nav).queryByRole("link", { name: "Dev testing" })).not.toBeInTheDocument();
   });
@@ -79,10 +79,10 @@ describe("AppShell", () => {
     renderShell(ADMIN);
 
     const nav = screen.getByRole("navigation", { name: "Main" });
-    expect(within(nav).queryByRole("link", { name: "Setup" })).not.toBeInTheDocument();
-    await userEvent.click(within(nav).getByRole("button", { name: "Settings menu" }));
+    expect(within(nav).queryByRole("link", { name: "Configuration" })).not.toBeInTheDocument();
+    await userEvent.click(within(nav).getByRole("button", { name: "Admin" }));
     expect(within(nav).getByRole("link", { name: "Settings" })).toBeInTheDocument();
-    expect(within(nav).getByRole("link", { name: "Setup" })).toHaveAttribute("href", "/admin");
+    expect(within(nav).getByRole("link", { name: "Configuration" })).toHaveAttribute("href", "/admin");
     expect(within(nav).getByRole("link", { name: "Dev testing" })).toHaveAttribute(
       "href",
       "/dev-testing",
@@ -118,7 +118,7 @@ describe("AppShell", () => {
     renderShell(ADMIN);
 
     const nav = screen.getByRole("navigation", { name: "Main" });
-    const toggle = within(nav).getByRole("button", { name: "Settings menu" });
+    const toggle = within(nav).getByRole("button", { name: "Admin" });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     await userEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
