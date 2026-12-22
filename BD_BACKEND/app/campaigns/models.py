@@ -300,9 +300,15 @@ class EmailSequence(TimestampMixin, Base):
     # Which voice, size and industry guidance the engine applied (a GuidanceSummary as JSON),
     # shown on the review screen (D-113). Added by migration 0018; NULL = not recorded.
     guidance: Mapped[object | None] = mapped_column(JSONB, nullable=True)
-    # Ids of the approved knowledge items the draft may cite (at most five); an edited draft is
+    # Ids of the approved knowledge items SUPPLIED to the draft (at most three; empty when none
+    # fitted); an edited draft is
     # re-checked against exactly these (check 5). Added by migration 0018; NULL = not recorded.
     knowledge_item_ids: Mapped[object | None] = mapped_column(JSONB, nullable=True)
+    # Ids of the supplied items the model reports it actually used (T-618, migration 0048): a
+    # subset of knowledge_item_ids, an empty list when none was used. Shown on the review screen.
+    used_knowledge_item_ids: Mapped[object] = mapped_column(
+        JSONB, nullable=False, server_default=text("'[]'::jsonb")
+    )
     # Per-lead approval (migration 0026, T-224). `approval_requested_at` is set while the rep's
     # request is open (status waiting_for_approval); `approval_feedback` is the admin's reason
     # when the lead was sent back, shown to the rep until the next request or approval.

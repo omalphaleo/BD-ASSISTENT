@@ -24,7 +24,7 @@ def test_new_storage_key_has_the_server_generated_shape() -> None:
 
 
 def test_new_storage_key_rejects_an_unknown_extension() -> None:
-    """Only csv and xlsx keys can be created."""
+    """Only the known data and document types can get a key; "exe" cannot."""
     with pytest.raises(ValueError):
         new_storage_key("exe")
 

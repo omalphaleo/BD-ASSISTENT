@@ -31,10 +31,10 @@ export default function AiSuggestion({
       <p className={styles.aiSuggestionLabel}>{label}</p>
       <div className={styles.aiSuggestionText}>{suggestion}</div>
       <div className={styles.aiSuggestionActions}>
-        <Button variant="primary" size="sm" onClick={onAccept}>
+        <Button variant="primary" onClick={onAccept}>
           Accept
         </Button>
-        <Button variant="secondary" size="sm" onClick={onDiscard}>
+        <Button variant="secondary" onClick={onDiscard}>
           Discard
         </Button>
       </div>

@@ -4,7 +4,8 @@ Needed so an Admin can decide a Rep's Microsoft connection from `/admin/mailboxe
 Mailbox Approval Gate has someone to open it (plan 11.4). Every route needs `MANAGE_MAILBOXES`
 (admin only) and the service re-checks it; handlers are thin wrappers over
 `mail/mailbox_approval.py`. Errors are fixed-message answers that never echo input: 404
-`mailbox_not_found`, 409 `invalid_transition`, `mailbox_inactive` or `owner_inactive`, and 422
+`mailbox_not_found`, 409 `invalid_transition`, `mailbox_inactive`, `owner_inactive` or
+`mailbox_disconnected`, and 422
 `note_invalid` (a reject or revoke without a reason, or a note over 500 characters).
 """
 
@@ -24,7 +25,11 @@ from app.core.permissions import Permission, require_permission
 from app.db import get_session
 from app.mail import mailbox_approval
 from app.mail.mailbox_approval import MAX_NOTE_LENGTH, ApprovalView
-from app.outreach.mailboxes import MailboxNotFoundError
+from app.outreach.mailboxes import (
+    DISCONNECTED_MESSAGE,
+    MailboxDisconnectedError,
+    MailboxNotFoundError,
+)
 from app.outreach.models import MailboxConnectionStatus
 
 router = APIRouter(prefix="/mailbox-approvals", tags=["mailbox-approvals"])
@@ -106,6 +111,8 @@ def _map_errors(handler: Callable[..., Any]) -> Callable[..., Any]:
             return handler(*args, **kwargs)
         except MailboxNotFoundError:
             return _problem(NOT_FOUND, "mailbox_not_found", "Mailbox not found")
+        except MailboxDisconnectedError:
+            return _problem(CONFLICT, "mailbox_disconnected", DISCONNECTED_MESSAGE)
         except mailbox_approval.InvalidTransitionError:
             return _problem(
                 CONFLICT, "invalid_transition", "The mailbox is not in a status that allows this"

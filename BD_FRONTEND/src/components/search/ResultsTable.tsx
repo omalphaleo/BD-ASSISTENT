@@ -18,7 +18,6 @@ import type { ReactNode } from "react";
 import BadgeList from "@/components/search/BadgeList";
 import Badge from "@/components/ui/Badge";
 import DataTable, { type Column, type Pagination } from "@/components/ui/DataTable";
-import Tooltip from "@/components/ui/Tooltip";
 import TruncatedText from "@/components/ui/TruncatedText";
 import { toneRowClass } from "@/lib/status";
 import styles from "@/components/search/search.module.css";
@@ -146,25 +145,26 @@ function ActiveCampaignCell({
 }
 
 /**
- * Pixel widths of the columns; Email and Company are the widest so addresses and names fit.
- * T-237/T-241: the body text is bigger (`--leads-scale` in search.module.css) and every cell is one
- * line, so the widths are sized for the full values (about 13px per character at this text size).
- * Owner, Last contacted, Status and Active campaign are never cut; Name, Title, Company, Location
- * and Email end in an ellipsis (with a tooltip) past the characters noted. The table scrolls
- * sideways inside its card; the Action column holds only an icon.
+ * Minimum widths of the columns in page pixels (T-625). The page is shown at a 60% CSS zoom, so
+ * each number is the width wanted at 100% zoom (checkbox 40, Name 150, Title 180, Company 180,
+ * Location 130, Email 200, Owner 130, Last contacted 120, Status and Active campaign a little
+ * more for their badges, Action 90) plus about 10% spare for fonts that run wider on Windows,
+ * divided by the 0.6 zoom. The table is a fixed layout: its minimum width is the sum, it fills
+ * the card when there is room, and it scrolls sideways inside the card when there is not. Text
+ * that does not fit ends in an ellipsis with the full value in a tooltip.
  */
 const WIDTHS = {
-  check: "52px",
-  name: "320px", // about 22 characters before an ellipsis
-  title: "390px", // about 28 characters
-  company: "390px", // about 28 characters
-  location: "312px", // about 22 characters
-  email: "550px", // about 40 characters
-  owner: "440px", // the whole owner chip with a full email, never cut
-  lastContacted: "190px", // "11 Dec 2026" on one line
-  status: "360px", // every badge on one line
-  campaign: "560px", // the campaign chip with its progress text, plus a cooling chip
-  action: "84px",
+  check: "87px",
+  name: "322px",
+  title: "380px",
+  company: "380px",
+  location: "276px",
+  email: "460px",
+  owner: "276px",
+  lastContacted: "296px", // T-647: +17% for the 14px header "LAST CONTACTED" (was 253px)
+  status: "345px",
+  campaign: "391px",
+  action: "190px",
 } as const;
 
 /** Renders the header and one row per lead, including Done/Pending in the Assigned view. */
@@ -307,13 +307,14 @@ export default function ResultsTable({
       key: "action",
       header: "Action",
       width: WIDTHS.action,
+      stickyRight: true,
       cell: (row) => (
-        <Tooltip text="View lead">
-          <Link
-            href={`/leads/${row.person_id}`}
-            className={styles.actionIcon}
-            aria-label={`View lead ${displayName(row)}`}
-          >
+        <Link
+          href={`/leads/${row.person_id}`}
+          className={styles.actionIcon}
+          aria-label={`View lead ${displayName(row)}`}
+          title={`View lead ${displayName(row)}`}
+        >
             <svg
               width="18"
               height="18"
@@ -329,7 +330,6 @@ export default function ResultsTable({
               <circle cx="12" cy="12" r="3" />
             </svg>
           </Link>
-        </Tooltip>
       ),
     },
   ];

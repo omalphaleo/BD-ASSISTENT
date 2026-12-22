@@ -93,7 +93,11 @@ This file explains every database table ("model") that exists in the code today:
 | 63 | [SystemEmail](#63-systememail) | `system_emails` | `app/mail/models.py` |
 | 64 | [MailboxToken](#64-mailboxtoken) | `mailbox_tokens` | `app/mail/models.py` |
 | 65 | [OAuthState](#65-oauthstate) | `oauth_states` | `app/mail/models.py` |
-| 67 | [OutreachMessageOpen](#67-outreachmessageopen) | `outreach_message_opens` | `app/mail/models.py` |
+| 66 | [KnowledgeSource](#66-knowledgesource) | `knowledge_sources` | `app/content/models.py` |
+| 67 | [KnowledgeChunk](#67-knowledgechunk) | `knowledge_chunks` | `app/content/models.py` |
+| 68 | [KnowledgeCandidate](#68-knowledgecandidate) | `knowledge_candidates` | `app/content/models.py` |
+| 69 | [KnowledgeSourcePage](#69-knowledgesourcepage) | `knowledge_source_pages` | `app/content/models.py` |
+| 70 | [OutreachMessageOpen](#70-outreachmessageopen) | `outreach_message_opens` | `app/mail/models.py` |
 
 All paths above are relative to `BD_BACKEND/`. The registry `BD_BACKEND/app/models.py` imports every module's `models.py` so Alembic and the tests see the whole schema.
 
@@ -872,7 +876,7 @@ Added by migration 0008 (task A5). Tables only: the eligibility service, opt-out
 | `id` | UUID (primary key) | Unique id. |
 | `knowledge_item_id` | UUID, required, unique, foreign key to `knowledge_items.id` (CASCADE) | The item this vector belongs to. |
 | `embedding` | `vector(768)`, required | The vector. A different length is rejected. |
-| `model_name` | Text (100), required | Embedding model that produced it. |
+| `model_name` | Text (100), required | Embedding model that produced it, for example `BAAI/bge-base-en-v1.5` (the local model since T-605; older rows say `gemini-embedding-001`, count as stale and are re-embedded by `python -m app.content.reembed_all`). |
 | `dimension` | Integer, required, CHECK = 768 | Recorded vector size. |
 | `content_hash` | Text (64), required | Item body hash at embedding time; compared with `knowledge_items.content_hash`. |
 | `created_at` | DateTime (timezone), required | From `TimestampMixin`. |
@@ -1003,7 +1007,7 @@ Added by migration 0008 (task A5). Tables only: the eligibility service, opt-out
 
 **Model Overview:** The three-email sequence drafted for one campaign lead.
 
-**File Location:** `BD_BACKEND/app/campaigns/models.py` (class `EmailSequence`, table `email_sequences`; migration 0010, `guidance` and `knowledge_item_ids` added by migration 0018, per-lead approval added by migration 0026, request note added by migration 0036).
+**File Location:** `BD_BACKEND/app/campaigns/models.py` (class `EmailSequence`, table `email_sequences`; migration 0010, `guidance` and `knowledge_item_ids` added by migration 0018, `used_knowledge_item_ids` by migration 0048 (T-618), per-lead approval added by migration 0026, request note added by migration 0036).
 
 **Purpose:** All three emails of a lead are drafted at campaign start and reviewed together (D-090); this row is the unit the rep approves or rejects. Example: status `needs_attention` after validation failed twice (Q-CONTENT-09).
 
@@ -1017,7 +1021,8 @@ Added by migration 0008 (task A5). Tables only: the eligibility service, opt-out
 | `approval_request_note` | Text, optional, CHECK length at most 500 (`ck_email_sequences_approval_request_note_length`, migration 0036, T-247) | The rep's optional message to the admin, set with a per-lead "Request special approval" and shown to the admin as "Note from the rep". Stored trimmed; an empty note is stored as null. Cleared (null) whenever the request closes: approve, send back, cancel, an edit or a redraft. Never written to the audit log. Example: "Prospect asked for a custom price". |
 | `approval_feedback` | Text, optional (migration 0026) | The admin's reason when this lead was sent back (shown to the rep as "Rejected"); cleared by the next request or approval. With the status it gives the API's per-lead `approval_state`: `approved`, `requested`, `changes_requested` or `not_requested`. |
 | `guidance` | JSONB, optional (migration 0018) | Which writing guidance the engine applied, as `{"voice_tone": ..., "size_profile": ..., "industry_profile": ...}`; shown on the review screen (D-113). Null until the draft job has run, and for sequences created before 0017. |
-| `knowledge_item_ids` | JSONB, optional (migration 0018) | List of the ids of the approved knowledge items the draft may cite (at most five); an edited draft is re-checked against exactly these (check 5). Null until drafted. |
+| `knowledge_item_ids` | JSONB, optional (migration 0018) | List of the ids of the approved knowledge items SUPPLIED to the draft (at most three since T-618; an empty list when no item fitted the lead); an edited draft is re-checked against exactly these (check 5). Null until drafted. |
+| `used_knowledge_item_ids` | JSONB, required, default `[]` (migration 0048, T-618) | The supplied items the model reports it actually used: always a subset of `knowledge_item_ids`, an empty list when none was used. The review response shows each with its title and source name. Example: `["6f1c..."]` when a case study backed the proof point. |
 | `created_at` | DateTime (timezone), required | From `TimestampMixin`. |
 | `updated_at` | DateTime (timezone), required | From `TimestampMixin`. |
 
@@ -1267,7 +1272,7 @@ Added by migration 0008 (task A5). Tables only: the eligibility service, opt-out
 
 **Model Overview:** One in-app alert for one user.
 
-**File Location:** `BD_BACKEND/app/notifications/models.py` (class `Notification`, table `notifications`; migration 0013).
+**File Location:** `BD_BACKEND/app/notifications/models.py` (class `Notification`, table `notifications`; migration 0013, alert types extended by later migrations, latest 0049).
 
 **Purpose:** The bell: failed send, new reply, draft needs attention, SLA reminder. Alerts go to the sending rep and, if different, the lead owner (D-095), in-app and by email. Example: "Jane Doe replied", unread.
 
@@ -1275,7 +1280,7 @@ Added by migration 0008 (task A5). Tables only: the eligibility service, opt-out
 |---|---|---|
 | `id` | UUID (primary key) | Unique id. |
 | `user_id` | UUID, required, foreign key to `users.id` (CASCADE) | Who the alert is for. |
-| `type` | Text, required, one of `failed_send`, `new_reply`, `draft_needs_attention`, `sla_reminder`, `approval_requested`, `override_requested`, `override_decided`, `changes_submitted`, `changes_decided`, `mailbox_pending_approval`, `mailbox_decided`, `mailbox_needs_reconnect` | Alert kind (the three `mailbox_*` kinds added by migration 0041, M7-A0: to admins when a rep connects a mailbox, to the owner when it is approved, rejected or revoked or needs reconnecting; the column was widened from 21 to 24 characters for them) (`changes_submitted` and `changes_decided` added by migration 0037, T-253) (CHECK, `NotificationType`; `approval_requested` added by migration 0025, T-222; the two override kinds by migration 0033, T-358: sent to admins when a rep requests custom sending settings, and to the rep when an admin decides). The list is an assumption. |
+| `type` | Text, required, one of `failed_send`, `new_reply`, `draft_needs_attention`, `sla_reminder`, `approval_requested`, `override_requested`, `override_decided`, `changes_submitted`, `changes_decided`, `mailbox_pending_approval`, `mailbox_decided`, `mailbox_needs_reconnect`, `unmatched_unsubscribe` | Alert kind (`unmatched_unsubscribe` added by migration 0049, D-080: an "Unsubscribe" email from a sender matching no lead, sent to the mailbox owner, or the active admins for a shared mailbox; its `title` holds the sender address, `created_at` is when the email arrived, and `id` is derived from the recipient, mailbox and Message-ID so it is raised once) (the three `mailbox_*` kinds added by migration 0041, M7-A0: to admins when a rep connects a mailbox, to the owner when it is approved, rejected or revoked or needs reconnecting; the column was widened from 21 to 24 characters for them) (`changes_submitted` and `changes_decided` added by migration 0037, T-253) (CHECK, `NotificationType`; `approval_requested` added by migration 0025, T-222; the two override kinds by migration 0033, T-358: sent to admins when a rep requests custom sending settings, and to the rep when an admin decides). The list is an assumption. |
 | `title` | Text (255), required | What the bell shows. |
 | `link` | Text (512), optional | Where the bell takes the user. |
 | `campaign_id` | UUID, optional, foreign key to `campaigns.id` (SET NULL) | What the alert is about. Indexed. |
@@ -1504,13 +1509,107 @@ When any of these are added, add their sections here in the same task.
 | `mailbox_id` | UUID, optional, foreign key to `mailboxes.id` (SET NULL) | The rep's mailbox the email left from. |
 | `sent_at` | DateTime (timezone), required | When it was recorded (application clock). |
 
+## 66. KnowledgeSource
+
+**Model Overview:** One document, pasted text or company website an admin gave us as raw material for proof points (Stages 1 and 2 of the company knowledge RAG, T-607 and T-611).
+
+**File Location:** `BD_BACKEND/app/content/models.py` (class `KnowledgeSource`, table `knowledge_sources`; migration 0046, extended by 0047 for websites).
+
+**Purpose:** The start of the pipeline `source -> chunks -> candidates -> admin review -> knowledge item`. The upload or paste creates the row; the worker job `ai.process_knowledge_source` moves `status` forward (`uploaded` -> `extracting` -> `chunked` -> `ready`, or `failed` with a readable `error_message`). Candidate counts are not stored: they are counted from `knowledge_candidates`, so they cannot drift. A partial unique index stops the same content being stored twice while the first copy is not retired (the second add returns the existing source). Retiring a source frees its hash and retires its undecided candidates. Permanent delete (T-616, `DELETE /knowledge-sources/{id}`) removes the row and, through ON DELETE CASCADE, its chunks, candidates and pages in one transaction; it is refused while the status is `uploaded`, `extracting` or `chunked`. Rejection memory is lost for the deleted source's candidates (the same sentence can be proposed again if the material is added anew). Approved knowledge items have no link back to the source, so they stay valid; with the admin's choice they are deleted (embedding and profile links cascade) unless a campaign sequence cites them in `email_sequences.knowledge_item_ids`, in which case they are retired. No migration was needed. Example: a 2 MB PDF "Case studies.pdf", status `ready`, 14 chunks, note "Reached the limit of 60 AI calls: 40 of 52 promising parts were analysed."
+
+| Field Name | Type | Description |
+|---|---|---|
+| `id` | UUID (primary key) | Unique id. |
+| `source_type` | Text, required, one of `document`, `text`, `website` | Uploaded file, pasted text or a crawled website (CHECK `ck_knowledge_sources_type_valid`, `KnowledgeSourceType`; `website` added by migration 0047, T-611). |
+| `name` | Text (255), required | File name, the label given to the pasted text, or the host of a website. Display only; never part of a storage path. |
+| `content_hash` | Text (64), required | SHA-256 of the file bytes (document), of the cleaned pasted text, or of the normalised start URL (website, so the same start URL is not added twice). Unique among sources with `retired_at` empty (partial unique index `uq_knowledge_sources_active_content_hash`). |
+| `size_bytes` | Integer, required, at least 0 | Size of the file or the text in bytes (limit `KNOWLEDGE_UPLOAD_MAX_BYTES`, default 10 MB); 0 for a website. |
+| `start_url` | Text, optional | Websites only (migration 0047, T-611): the normalised address the crawl starts from, for example `https://alphaleo.tech/`. Empty for documents and text. |
+| `storage_key` | Text (64), optional | Server-made key of the stored file under `UPLOAD_DIR/knowledge`; empty for pasted text and after retiring. |
+| `text_body` | Text, optional | The pasted text itself; empty for documents. |
+| `status` | Text, required, default `uploaded`, one of `uploaded`, `extracting`, `chunked`, `ready`, `failed` | Pipeline stage (CHECK, `KnowledgeSourceStatus`). |
+| `error_message` | Text, optional | Readable reason for a failure, for example "no text layer, OCR not supported". Fixed wording; never document text. |
+| `note` | Text, optional | Readable note when a cap cut the work short (too many chunks, pages or AI calls), or progress text while a crawl runs ("Fetched 23 of up to 100 pages."), or a flag that pages vanished after a re-sync. |
+| `chunk_count` | Integer, required, default 0, at least 0 | Number of chunks stored (a re-sync adds the chunks of changed pages to the earlier ones). |
+| `created_by` | UUID, optional, foreign key to `users.id` (SET NULL) | The admin who added it. Indexed. |
+| `retired_at` | DateTime (timezone), optional | When it was retired (final). |
+| `created_at` | DateTime (timezone), required | From `TimestampMixin`. |
+| `updated_at` | DateTime (timezone), required | From `TimestampMixin`. |
+
+## 67. KnowledgeChunk
+
+**Model Overview:** One piece of a source's text, stored redacted. Raw material only.
+
+**File Location:** `BD_BACKEND/app/content/models.py` (class `KnowledgeChunk`, table `knowledge_chunks`; migration 0046, `page_id` added by 0047).
+
+**Purpose:** The AI reads a source chunk by chunk (about 600 to 900 characters, at most 1,200, with about 100 characters of overlap; the section heading is repeated at the top). Chunks are never embedded and never sent to the email writer; they exist so the AI can be run on them and so the admin sees the source text next to each candidate. Emails, phone numbers and LinkedIn URLs are replaced before the chunk is saved, and `had_contact_details` records that. Deleted with their source. Example: location "Results - page 3", `proof_worthy` true.
+
+| Field Name | Type | Description |
+|---|---|---|
+| `id` | UUID (primary key) | Unique id. |
+| `source_id` | UUID, required, foreign key to `knowledge_sources.id` (CASCADE) | The source. Part of the unique key below. |
+| `page_id` | UUID, optional, foreign key to `knowledge_source_pages.id` (SET NULL), indexed | Websites only (migration 0047, T-611): the page this chunk was read from. It is emptied when the page changes and the chunk is kept (it still carries approved or rejected proof points). Empty for documents and text. |
+| `chunk_index` | Integer, required | Position in the source, from 0 (a re-sync continues after the highest number). Unique together with `source_id` (`uq_knowledge_chunks_source_index`). |
+| `text` | Text, required | The chunk text, already redacted. |
+| `location` | Text (255), optional | Nearest heading and/or "page N"; for a website the heading plus the page URL. Display only. |
+| `content_hash` | Text (64), required | SHA-256 of the stored text. |
+| `had_contact_details` | Boolean, required, default false | True when redaction removed an email, phone or LinkedIn URL from this chunk. |
+| `proof_worthy` | Boolean, required, default false | The rule-based pre-filter's verdict (numbers, results, clients, certifications, awards; not boilerplate; long enough). Only these chunks are sent to the AI. T-623: it is also the saved progress of the AI step: a chunk whose analysis found nothing (or only repeats), or that the AI-call cap left out, is set to false, so a repeat run does not analyse it again; a promising chunk with no candidate is still waiting. |
+| `created_at` | DateTime (timezone), required | When the chunk was stored. |
+
+## 68. KnowledgeCandidate
+
+**Model Overview:** One proof point the AI proposed from a chunk, with its filter result and the admin's decision.
+
+**File Location:** `BD_BACKEND/app/content/models.py` (class `KnowledgeCandidate`, table `knowledge_candidates`; migration 0046).
+
+**Purpose:** The AI only proposes; an admin decides once. `verdict` is the automatic filters' result (`pending` = survived and is shown, `auto_rejected` = hidden with an `auto_reason`; an admin can rescue it). `review_state` is the admin's decision (`pending`, `approved`, `rejected`, or `retired` when the source was retired before a decision). Approving creates an approved `knowledge_items` row of type `case_study` (the existing type, so no CHECK change) and stores its id here; only approved and embedded items reach the email writer. `content_hash` (hash of the normalised text as the AI wrote it) never changes, even when the admin edits `text`: it is the rejection memory, so a rejected, approved or still-waiting proof point is never created again from re-imported material. Example: text "Acme Test Co cut manual reporting time by 40% for 1,200 users.", verdict `pending`, review state `approved`.
+
+| Field Name | Type | Description |
+|---|---|---|
+| `id` | UUID (primary key) | Unique id. |
+| `source_id` | UUID, required, foreign key to `knowledge_sources.id` (CASCADE) | The source. Indexed with `review_state`. |
+| `chunk_id` | UUID, required, foreign key to `knowledge_chunks.id` (CASCADE) | The chunk it was written from (shown next to it). Indexed. |
+| `text` | Text, required | The proof point (the admin's edit once edited). |
+| `content_hash` | Text (64), required | SHA-256 of the normalised AI text (lower case, letters and digits only). The rejection memory key. Indexed. |
+| `verdict` | Text, required, default `pending`, one of `pending`, `auto_rejected` | Automatic filter result (CHECK, `CandidateVerdict`). |
+| `auto_reason` | Text, optional, one of `too_vague`, `not_useful`, `not_in_source`, `duplicate`, `not_judged` | Why it was hidden (CHECK, `AutoRejectReason`). Set exactly when `verdict` is `auto_rejected` (CHECK). |
+| `review_state` | Text, required, default `pending`, one of `pending`, `approved`, `rejected`, `retired` | The admin's decision (CHECK, `CandidateReviewState`). |
+| `knowledge_item_id` | UUID, optional, foreign key to `knowledge_items.id` (SET NULL) | The knowledge item created on approval. Indexed. |
+| `reviewed_by` | UUID, optional, foreign key to `users.id` (SET NULL) | The admin who approved or rejected it. |
+| `reviewed_at` | DateTime (timezone), optional | When. |
+| `created_at` | DateTime (timezone), required | From `TimestampMixin`. |
+| `updated_at` | DateTime (timezone), required | From `TimestampMixin`. |
+
+## 69. KnowledgeSourcePage
+
+**Model Overview:** One web page of a website source and what the last crawl did with it (Stage 2 of the company knowledge RAG, T-611). Never stores page text.
+
+**File Location:** `BD_BACKEND/app/content/models.py` (class `KnowledgeSourcePage`, table `knowledge_source_pages`; migration 0047).
+
+**Purpose:** Lets the admin see which pages were read, skipped (with the reason), failed or vanished, and lets a re-sync send only new or changed pages to the AI. `content_hash` is the hash of the page's readable text as last read; `analysed_hash` is the hash whose proof points were written. A page needs analysis exactly when the two differ, which also makes a crashed job safe to repeat. A page that disappeared is marked `vanished`; its chunks and approved items are kept. Counts on the source are computed from this table. Deleted with its source. Example: url `https://alphaleo.tech/case-studies/acme`, state `ok`, http_status 200; or url `https://alphaleo.tech/brochure.pdf`, state `skipped`, reason "Not an HTML page (file, image or download)."
+
+| Field Name | Type | Description |
+|---|---|---|
+| `id` | UUID (primary key) | Unique id. |
+| `source_id` | UUID, required, foreign key to `knowledge_sources.id` (CASCADE) | The website source. Unique together with `url` (`uq_knowledge_source_pages_source_url`). |
+| `url` | Text, required | The normalised page address (no fragment, no tracking parameters, no trailing slash). |
+| `content_hash` | Text (64), optional | SHA-256 of the page's readable paragraphs when it was last read; empty for pages never read. |
+| `analysed_hash` | Text (64), optional | The `content_hash` whose chunks reached the AI and were saved with their candidates; empty until then. |
+| `last_fetched_at` | DateTime (timezone), optional | When the page was last requested (application clock). |
+| `http_status` | Integer, optional | Last HTTP status. |
+| `state` | Text, required, one of `ok`, `skipped`, `failed`, `vanished` | What the last crawl did (CHECK `ck_knowledge_source_pages_state_valid`, `KnowledgePageState`). |
+| `reason` | Text (200), optional | Fixed-wording reason for `skipped`, `failed` and `vanished` pages. |
+| `created_at` | DateTime (timezone), required | From `TimestampMixin`. |
+| `updated_at` | DateTime (timezone), required | From `TimestampMixin`. |
+
 # Mail module: open tracking (`app/mail/models.py`)
 
-## 67. OutreachMessageOpen
+## 70. OutreachMessageOpen
 
 **Model Overview:** One load of the tracked company logo in a sent email, treated as a possible open.
 
-**File Location:** `BD_BACKEND/app/mail/models.py` (class `OutreachMessageOpen`, table `outreach_message_opens`; migration 0046, T-629).
+**File Location:** `BD_BACKEND/app/mail/models.py` (class `OutreachMessageOpen`, table `outreach_message_opens`; migration 0050, T-629).
 
 **Purpose:** When `OPEN_TRACKING_ENABLED` is on, the signature logo of each email points at `/t/o/<signed token>.png`. Each time a mail client loads that image, the public route adds one row here, so the Outbox and timeline can show whether a lead opened an email. Only the kind of client is kept, never the raw user agent or IP address. Proxy and bot loads are stored but flagged so counts can leave them out. Example: Ada opens the email in Outlook on Monday (`other`) and Gmail's image proxy fetched it on delivery (`proxy`): two rows for the same email. Deleting the queue row (erase-person, D-099) deletes its opens.
 

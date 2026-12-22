@@ -30,7 +30,8 @@ class RenderedEmail:
         mailbox_id: The sending mailbox (a row of `mailboxes`).
         to_address: The exact recipient address (opt-outs are per address, D-066).
         subject: Subject line; follow-ups reuse the thread's subject.
-        html_body: HTML body with footer and the unsubscribe mailto button (D-079).
+        html_body: HTML body with the footer, whose "Unsubscribe" word is the opt-out mailto link
+            (D-079, T-655).
         text_body: Plain-text alternative of the same content.
         message_id: The RFC 5322 Message-ID this email is sent with.
         in_reply_to: Message-ID of the previous email in the thread, None for step 1.

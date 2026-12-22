@@ -211,6 +211,7 @@ def _store(session: Session, sequence: EmailSequence, attempt: _Attempt) -> None
     if drafted is None:  # nothing usable came back twice: no drafts, the rep sees "needs attention"
         sequence.guidance = None
         sequence.knowledge_item_ids = None
+        sequence.used_knowledge_item_ids = []
         return
     sequence.guidance = {
         "voice_tone": drafted.guidance.voice_tone,
@@ -218,6 +219,7 @@ def _store(session: Session, sequence: EmailSequence, attempt: _Attempt) -> None
         "industry_profile": drafted.guidance.industry_profile,
     }
     sequence.knowledge_item_ids = [str(item_id) for item_id in drafted.knowledge_item_ids]
+    sequence.used_knowledge_item_ids = [str(item_id) for item_id in drafted.used_knowledge_item_ids]
     for step, email, outcomes in zip(STEPS, drafted.emails, attempt.outcomes, strict=True):
         draft = EmailDraft(
             sequence_id=sequence.id,

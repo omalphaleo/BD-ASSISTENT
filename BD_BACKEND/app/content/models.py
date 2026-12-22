@@ -5,7 +5,10 @@ and industry profiles (D-085), the knowledge base with its pgvector embeddings (
 hybrid email structures (D-084, D-112) and the version snapshots that let admins restore
 defaults (D-112). Migration 0009 creates the same schema. Tables only in M1 task B6: no
 service reads or writes them yet and nothing is seeded. Fixed-value columns are VARCHAR plus a
-named CHECK (not native enums), like the other modules.
+named CHECK (not native enums), like the other modules. T-607 adds the company knowledge
+sources, chunks and proof-point candidates (migration 0046). T-611 adds website sources: the
+`website` source type and `start_url`, the `knowledge_source_pages` table and `page_id` on chunks
+(migration 0047).
 """
 
 import enum
@@ -24,19 +27,18 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
-    text,
 )
+from sqlalchemy import text as sql_text  # aliased: several models have a column named `text`
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.config import EMBEDDING_DIMENSION
 from app.core.clock import now
 from app.core.model_helpers import TimestampMixin, enum_column, in_check, uuid_pk
 from app.db import Base
 
-# Size of every stored embedding vector. Chosen for the Gemini embedding model's reduced
-# output size; changing it needs a new migration plus re-embedding (model_name and dimension
-# are stored with each vector so a change is detectable).
-EMBEDDING_DIMENSION = 768
+# EMBEDDING_DIMENSION (size of every stored vector) lives in app.config so the Docker build check
+# can use it without importing this module; it is re-exported here for the models and tests.
 
 
 class SizeProfileKey(enum.StrEnum):
@@ -74,6 +76,69 @@ class KnowledgeItemStatus(enum.StrEnum):
     RETIRED = "retired"
 
 
+class KnowledgeSourceType(enum.StrEnum):
+    """Where a knowledge source's text came from: an uploaded file, pasted text or a website.
+
+    `website` was added in T-611 (migration 0047); the source then stores its start URL and its
+    pages are listed in `knowledge_source_pages`.
+    """
+
+    DOCUMENT = "document"
+    TEXT = "text"
+    WEBSITE = "website"
+
+
+class KnowledgePageState(enum.StrEnum):
+    """What the last crawl did with one page of a website source (T-611).
+
+    ok: fetched and read. skipped: deliberately not read (robots.txt, junk path, not HTML, too
+    large, duplicate content, refused redirect). failed: could not be fetched (timeout, error).
+    vanished: it was read before and a later crawl found it gone; nothing derived from it is
+    retired automatically.
+    """
+
+    OK = "ok"
+    SKIPPED = "skipped"
+    FAILED = "failed"
+    VANISHED = "vanished"
+
+
+class KnowledgeSourceStatus(enum.StrEnum):
+    """Pipeline stage of a source: uploaded, extracting text, chunked (AI steps), ready, failed."""
+
+    UPLOADED = "uploaded"
+    EXTRACTING = "extracting"
+    CHUNKED = "chunked"
+    READY = "ready"
+    FAILED = "failed"
+
+
+class CandidateVerdict(enum.StrEnum):
+    """Result of the automatic filters: pending (survived, shown to the admin) or auto_rejected."""
+
+    PENDING = "pending"
+    AUTO_REJECTED = "auto_rejected"
+
+
+class CandidateReviewState(enum.StrEnum):
+    """The admin's decision. `retired` means its source was retired before a decision was made."""
+
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    RETIRED = "retired"
+
+
+class AutoRejectReason(enum.StrEnum):
+    """Why a candidate was hidden by the automatic filters (admin can still rescue it)."""
+
+    TOO_VAGUE = "too_vague"
+    NOT_USEFUL = "not_useful"
+    NOT_IN_SOURCE = "not_in_source"
+    DUPLICATE = "duplicate"
+    NOT_JUDGED = "not_judged"
+
+
 class EmailStructureStep(enum.StrEnum):
     """Which email of the three-step sequence a structure describes (D-084)."""
 
@@ -106,12 +171,14 @@ class ProfileGuidanceMixin:
     Free text, empty until an admin fills it in; the default texts are seeded by M4.
     """
 
-    pain_points: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
+    pain_points: Mapped[str] = mapped_column(Text, nullable=False, server_default=sql_text("''"))
     # The offering(s) to lead with, from the four Alphaleo offerings (D-035).
-    offerings: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
-    tone: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
-    avoid: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
-    example_phrases: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
+    offerings: Mapped[str] = mapped_column(Text, nullable=False, server_default=sql_text("''"))
+    tone: Mapped[str] = mapped_column(Text, nullable=False, server_default=sql_text("''"))
+    avoid: Mapped[str] = mapped_column(Text, nullable=False, server_default=sql_text("''"))
+    example_phrases: Mapped[str] = mapped_column(
+        Text, nullable=False, server_default=sql_text("''")
+    )
 
 
 # --- Voice and profiles ---
@@ -126,16 +193,16 @@ class VoiceSetting(TimestampMixin, Base):
     # Always true; the unique index on it allows only one row (same trick as the compliance
     # gate), so "the voice" is never ambiguous.
     singleton: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, default=True, server_default=text("true")
+        Boolean, nullable=False, default=True, server_default=sql_text("true")
     )
     company_description: Mapped[str] = mapped_column(
-        Text, nullable=False, server_default=text("''")
+        Text, nullable=False, server_default=sql_text("''")
     )
-    differentiator: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
-    tone: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
+    differentiator: Mapped[str] = mapped_column(Text, nullable=False, server_default=sql_text("''"))
+    tone: Mapped[str] = mapped_column(Text, nullable=False, server_default=sql_text("''"))
     # Words the AI must never use; validators check drafts against this list.
     banned_words: Mapped[list[str]] = mapped_column(
-        ARRAY(Text), nullable=False, default=list, server_default=text("'{}'")
+        ARRAY(Text), nullable=False, default=list, server_default=sql_text("'{}'")
     )
     # SET NULL keeps the voice when the admin who last edited it is deleted.
     updated_by: Mapped[uuid.UUID | None] = mapped_column(
@@ -208,16 +275,16 @@ class KnowledgeItem(TimestampMixin, Base):
         enum_column(KnowledgeItemStatus),
         nullable=False,
         default=KnowledgeItemStatus.DRAFT,
-        server_default=text("'draft'"),
+        server_default=sql_text("'draft'"),
     )
     # SHA-256 hex of the body, computed by the knowledge service when the body is saved.
     content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     # Which company sizes / industries the item is relevant to; retrieval filters on these.
     size_tags: Mapped[list[str]] = mapped_column(
-        ARRAY(Text), nullable=False, default=list, server_default=text("'{}'")
+        ARRAY(Text), nullable=False, default=list, server_default=sql_text("'{}'")
     )
     industry_tags: Mapped[list[str]] = mapped_column(
-        ARRAY(Text), nullable=False, default=list, server_default=text("'{}'")
+        ARRAY(Text), nullable=False, default=list, server_default=sql_text("'{}'")
     )
     # SET NULL keeps the item when the user who wrote or approved it is deleted.
     created_by: Mapped[uuid.UUID | None] = mapped_column(
@@ -288,6 +355,225 @@ class KnowledgeEmbedding(TimestampMixin, Base):
     )
 
 
+# --- Company knowledge sources (T-607): documents and pasted text -> chunks -> candidates ---
+
+
+class KnowledgeSource(TimestampMixin, Base):
+    """One document or pasted text an admin gave us as raw material for proof points.
+
+    The pipeline job moves `status` forward and sets `chunk_count`. Candidate counts are not
+    stored: they are counted from `knowledge_candidates`, so they can never drift. The partial
+    unique index makes "same content, not retired" a duplicate the database itself refuses.
+    """
+
+    __tablename__ = "knowledge_sources"
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    source_type: Mapped[KnowledgeSourceType] = mapped_column(
+        enum_column(KnowledgeSourceType), nullable=False
+    )
+    # File name or "pasted text" label; display only, never part of a storage path.
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    # SHA-256 hex of the file bytes (document), of the pasted text (text) or of the normalised
+    # start URL (website), so "same start URL, not retired" is a duplicate too.
+    content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    # Server-generated key under UPLOAD_DIR/knowledge; NULL for pasted text (see text_body).
+    storage_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # Pasted text is small, so it lives here instead of in a file; NULL for documents.
+    text_body: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[KnowledgeSourceStatus] = mapped_column(
+        enum_column(KnowledgeSourceStatus),
+        nullable=False,
+        default=KnowledgeSourceStatus.UPLOADED,
+        server_default=sql_text("'uploaded'"),
+    )
+    # Website sources only (T-611): the normalised start URL the crawl begins at.
+    start_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Readable reason for a failure. Never holds document text.
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Readable note when a cap cut the work short (too many chunks or AI calls).
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    chunk_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=sql_text("0")
+    )
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL", name="fk_knowledge_sources_created_by_users"),
+        nullable=True,
+    )
+    retired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    __table_args__ = (
+        in_check("source_type", KnowledgeSourceType, "ck_knowledge_sources_type_valid"),
+        in_check("status", KnowledgeSourceStatus, "ck_knowledge_sources_status_valid"),
+        CheckConstraint("size_bytes >= 0", name="ck_knowledge_sources_size_not_negative"),
+        CheckConstraint("chunk_count >= 0", name="ck_knowledge_sources_chunks_not_negative"),
+        Index(
+            "uq_knowledge_sources_active_content_hash",
+            "content_hash",
+            unique=True,
+            postgresql_where=sql_text("retired_at IS NULL"),
+        ),
+        Index("ix_knowledge_sources_created_by", "created_by"),
+    )
+
+
+class KnowledgeSourcePage(TimestampMixin, Base):
+    """One page of a website source and what the last crawl did with it (T-611).
+
+    Needed so a re-crawl can tell new, changed, unchanged and vanished pages apart. The page text
+    itself is not stored here: only its hash, the status and a short fixed reason. `content_hash`
+    is the hash of the page's extracted text at the last fetch; `analysed_hash` is the hash that
+    went through the AI steps. They differ exactly while a page still has to be analysed, which is
+    also what makes the job safe to retry after a crash.
+    """
+
+    __tablename__ = "knowledge_source_pages"
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    source_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey(
+            "knowledge_sources.id", ondelete="CASCADE", name="fk_knowledge_source_pages_source_id"
+        ),
+        nullable=False,
+    )
+    # The normalised page URL (no fragment, no tracking parameters).
+    url: Mapped[str] = mapped_column(Text, nullable=False)
+    content_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    analysed_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    last_fetched_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    http_status: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    state: Mapped[KnowledgePageState] = mapped_column(
+        enum_column(KnowledgePageState), nullable=False
+    )
+    # Short fixed wording ("blocked by robots.txt"); never page text.
+    reason: Mapped[str | None] = mapped_column(String(200), nullable=True)
+
+    __table_args__ = (
+        in_check("state", KnowledgePageState, "ck_knowledge_source_pages_state_valid"),
+        UniqueConstraint("source_id", "url", name="uq_knowledge_source_pages_source_url"),
+    )
+
+
+class KnowledgeChunk(Base):
+    """One piece of a source's text. Raw material only: never embedded, never sent to the composer.
+
+    The stored text is already redacted (emails, phones and LinkedIn URLs replaced by a marker);
+    `had_contact_details` records that this happened. `proof_worthy` is the rule-based
+    pre-filter's verdict: only those chunks are sent to the AI.
+    """
+
+    __tablename__ = "knowledge_chunks"
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    source_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey(
+            "knowledge_sources.id", ondelete="CASCADE", name="fk_knowledge_chunks_source_id"
+        ),
+        nullable=False,
+    )
+    # Website sources only (T-611): the page this chunk came from. NULL for documents and text, and
+    # for chunks of an older version of a page that changed (kept, with their candidates).
+    page_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey(
+            "knowledge_source_pages.id", ondelete="SET NULL", name="fk_knowledge_chunks_page_id"
+        ),
+        nullable=True,
+    )
+    chunk_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    # Where it came from: the nearest heading and/or "page N". Display only.
+    location: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    had_contact_details: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=sql_text("false")
+    )
+    proof_worthy: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=sql_text("false")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=now
+    )
+
+    __table_args__ = (
+        UniqueConstraint("source_id", "chunk_index", name="uq_knowledge_chunks_source_index"),
+        Index("ix_knowledge_chunks_page_id", "page_id"),
+    )
+
+
+class KnowledgeCandidate(TimestampMixin, Base):
+    """One proof point the AI proposed from a chunk, with its filter result and review state.
+
+    `content_hash` is the hash of the normalised text as the AI wrote it and never changes, even
+    when the admin edits `text`; it is the rejection memory: a rejected hash is never shown again,
+    and an approved one stays approved. Approval creates a knowledge item (type case_study).
+    """
+
+    __tablename__ = "knowledge_candidates"
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    source_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey(
+            "knowledge_sources.id", ondelete="CASCADE", name="fk_knowledge_candidates_source_id"
+        ),
+        nullable=False,
+    )
+    chunk_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey(
+            "knowledge_chunks.id", ondelete="CASCADE", name="fk_knowledge_candidates_chunk_id"
+        ),
+        nullable=False,
+    )
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    verdict: Mapped[CandidateVerdict] = mapped_column(
+        enum_column(CandidateVerdict),
+        nullable=False,
+        default=CandidateVerdict.PENDING,
+        server_default=sql_text("'pending'"),
+    )
+    auto_reason: Mapped[AutoRejectReason | None] = mapped_column(
+        enum_column(AutoRejectReason), nullable=True
+    )
+    review_state: Mapped[CandidateReviewState] = mapped_column(
+        enum_column(CandidateReviewState),
+        nullable=False,
+        default=CandidateReviewState.PENDING,
+        server_default=sql_text("'pending'"),
+    )
+    knowledge_item_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey(
+            "knowledge_items.id", ondelete="SET NULL", name="fk_knowledge_candidates_item_id"
+        ),
+        nullable=True,
+    )
+    reviewed_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey(
+            "users.id", ondelete="SET NULL", name="fk_knowledge_candidates_reviewed_by_users"
+        ),
+        nullable=True,
+    )
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    __table_args__ = (
+        in_check("verdict", CandidateVerdict, "ck_knowledge_candidates_verdict_valid"),
+        in_check("auto_reason", AutoRejectReason, "ck_knowledge_candidates_reason_valid"),
+        in_check("review_state", CandidateReviewState, "ck_knowledge_candidates_review_valid"),
+        # A reason exists exactly when the filters rejected the candidate.
+        CheckConstraint(
+            "(verdict = 'auto_rejected' AND auto_reason IS NOT NULL)"
+            " OR (verdict = 'pending' AND auto_reason IS NULL)",
+            name="ck_knowledge_candidates_reason_matches_verdict",
+        ),
+        Index("ix_knowledge_candidates_source_review", "source_id", "review_state"),
+        Index("ix_knowledge_candidates_chunk_id", "chunk_id"),
+        Index("ix_knowledge_candidates_content_hash", "content_hash"),
+        Index("ix_knowledge_candidates_item_id", "knowledge_item_id"),
+    )
+
+
 class IndustryProfileItem(Base):
     """Link saying an industry profile may draw on a knowledge item (Q-CONTENT-08)."""
 
@@ -354,11 +640,11 @@ class StructureSection(TimestampMixin, Base):
     kind: Mapped[SectionKind] = mapped_column(enum_column(SectionKind), nullable=False)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     # The exact text for a fixed section; the writing instruction for an AI section.
-    content: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
+    content: Mapped[str] = mapped_column(Text, nullable=False, server_default=sql_text("''"))
     max_chars: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # Optional sections (the proof point) are left out when nothing approved fits.
     is_optional: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, default=False, server_default=text("false")
+        Boolean, nullable=False, default=False, server_default=sql_text("false")
     )
 
     __table_args__ = (

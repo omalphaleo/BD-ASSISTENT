@@ -57,8 +57,14 @@ from app.campaigns.review_schemas import (
     SequenceDetail,
     SequenceListResponse,
     SequenceSummary,
+    UsedKnowledgeItem,
 )
-from app.campaigns.services import CampaignNotFoundError, can_view_campaign, ignored_check_counts
+from app.campaigns.services import (
+    CampaignNotFoundError,
+    can_view_campaign,
+    ignored_check_counts,
+    open_warning_counts,
+)
 from app.campaigns.signoff import (
     APPROVAL_FLOW_STATUSES,
     approval_state,
@@ -67,6 +73,7 @@ from app.campaigns.signoff import (
 )
 from app.compliance.contracts import EligibilityReason
 from app.content.company_profile import read_company_profile
+from app.content.models import KnowledgeCandidate, KnowledgeItem, KnowledgeSource
 from app.core.clock import now
 from app.core.models import User, UserRole
 from app.core.permissions import PermissionDeniedError, require_owner
@@ -241,6 +248,7 @@ def _summary(
     drafts: Sequence[EmailDraft],
     lead_email: str | None = None,
     ignored_count: int = 0,
+    open_warning_drafts: int | None = None,
 ) -> SequenceSummary:
     """The queue row of a sequence, with its warning and failure counts.
 
@@ -249,6 +257,8 @@ def _summary(
         drafts: The sequence's drafts, for the counts.
         lead_email: The lead's address; only the detail view looks it up.
         ignored_count: How many checks a reviewer ignored instead of fixing (T-347).
+        open_warning_drafts: Drafts with a warning nobody ignored (T-653); None counts every draft
+            in the WARNING state.
     """
     statuses = [draft.validation_status for draft in drafts]
     return SequenceSummary(
@@ -263,7 +273,11 @@ def _summary(
         lead_email=lead_email,
         ignored_count=ignored_count,
         company_name=ctx.company.name if ctx.company else None,
-        warning_count=statuses.count(DraftValidationStatus.WARNING),
+        warning_count=(
+            statuses.count(DraftValidationStatus.WARNING)
+            if open_warning_drafts is None
+            else open_warning_drafts
+        ),
         failure_count=statuses.count(DraftValidationStatus.FAILED),
         updated_at=ctx.sequence.updated_at,
         approval_state=approval_state(ctx.sequence),
@@ -310,6 +324,16 @@ def _detail(db: Session, ctx: _Context) -> SequenceDetail:
             drafts,
             _recipient_email(db, ctx.person.id),
             sum(1 for r in results if r.ignored_at is not None),
+            open_warning_drafts=len(
+                {
+                    r.draft_id
+                    for r in results
+                    if r.ignored_at is None
+                    and r.status is not CheckStatus.PASSED
+                    and next(d for d in drafts if d.id == r.draft_id).validation_status
+                    is DraftValidationStatus.WARNING
+                }
+            ),
         ),
         emails=emails,
         guidance=GuidanceResponse(
@@ -319,7 +343,38 @@ def _detail(db: Session, ctx: _Context) -> SequenceDetail:
         )
         if isinstance(guidance, dict)
         else None,
+        used_knowledge_items=_used_knowledge_items(db, ctx.sequence.used_knowledge_item_ids),
     )
+
+
+def _used_knowledge_items(db: Session, stored_ids: object) -> list[UsedKnowledgeItem]:
+    """Title and source name of each knowledge item the draft used, in the recorded order.
+
+    An id whose item was deleted since is skipped. The source name comes from the candidate the
+    item was approved from; an item added by hand, or whose source was deleted, has none.
+    """
+    if not isinstance(stored_ids, list):
+        return []
+    ids = [uuid.UUID(value) for value in stored_ids if isinstance(value, str)]
+    if not ids:
+        return []
+    title_rows = db.execute(
+        select(KnowledgeItem.id, KnowledgeItem.title).where(KnowledgeItem.id.in_(ids))
+    ).all()
+    titles = {item_id: title for item_id, title in title_rows}
+    source_names: dict[uuid.UUID, str] = {}
+    for item_id, name in db.execute(
+        select(KnowledgeCandidate.knowledge_item_id, KnowledgeSource.name)
+        .join(KnowledgeSource, KnowledgeSource.id == KnowledgeCandidate.source_id)
+        .where(KnowledgeCandidate.knowledge_item_id.in_(ids))
+        .order_by(KnowledgeCandidate.created_at)
+    ).all():
+        source_names.setdefault(item_id, name)
+    return [
+        UsedKnowledgeItem(id=item_id, title=titles[item_id], source_name=source_names.get(item_id))
+        for item_id in ids
+        if item_id in titles
+    ]
 
 
 def get_sequence(db: Session, actor: User, sequence_id: uuid.UUID) -> SequenceDetail:
@@ -377,11 +432,13 @@ def list_sequences(
         for draft in db.scalars(select(EmailDraft).where(EmailDraft.sequence_id.in_(page_ids))):
             drafts_by_sequence.setdefault(draft.sequence_id, []).append(draft)
     ignored_counts = ignored_check_counts(db, [sequence.id for sequence, *_ in rows])
+    open_warnings = open_warning_counts(db, [sequence.id for sequence, *_ in rows])
     items = [
         _summary(
             _Context(sequence, campaign, person, company, actor),
             drafts_by_sequence.get(sequence.id, []),
             ignored_count=ignored_counts.get(sequence.id, 0),
+            open_warning_drafts=open_warnings.get(sequence.id, 0),
         )
         for sequence, campaign, person, company in rows
     ]

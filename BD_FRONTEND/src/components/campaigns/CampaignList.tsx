@@ -166,7 +166,7 @@ export default function CampaignList() {
       {loaded?.error && (
         <p className="notice notice-error" role="alert">
           {loaded.error}{" "}
-          <Button size="sm" onClick={() => setReloadCount((count) => count + 1)}>
+          <Button onClick={() => setReloadCount((count) => count + 1)}>
             Retry
           </Button>
         </p>
@@ -253,7 +253,7 @@ export default function CampaignList() {
               ))}
             </Select>
             {filtering && (
-              <Button variant="tertiary" size="sm" onClick={clearFilters}>
+              <Button variant="tertiary" onClick={clearFilters}>
                 Clear filters
               </Button>
             )}
@@ -267,7 +267,7 @@ export default function CampaignList() {
             title="No campaigns match."
             description="Change the search or the status filter to see more."
             action={
-              <Button size="sm" onClick={clearFilters}>
+              <Button onClick={clearFilters}>
                 Clear filters
               </Button>
             }

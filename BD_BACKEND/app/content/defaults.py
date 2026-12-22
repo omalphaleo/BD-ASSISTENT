@@ -406,14 +406,17 @@ DEFAULT_STRUCTURES: tuple[StructureDefaults, ...] = (
                 4,
                 "relevance",
                 SectionKind.AI,
-                "Write 2 to 3 sentences linking one Alphaleo offering to this lead's likely need.",
+                "Write 2 to 3 sentences linking one Alphaleo offering to this lead's likely need. "
+                "You may use a supplied knowledge item with role offering when it fits; otherwise "
+                "write it without one.",
             ),
             SectionDefaults(
                 5,
                 "proof_point",
                 SectionKind.AI,
-                "Optionally add one proof point taken only from the approved knowledge items "
-                "supplied; leave it out when none fits.",
+                "Optionally add one proof point taken only from a supplied knowledge item with "
+                "role proof, and only when it directly fits this lead's industry or need. Leave "
+                "this section out entirely when none fits.",
                 is_optional=True,
             ),
             SectionDefaults(

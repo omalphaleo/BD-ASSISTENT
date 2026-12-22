@@ -30,13 +30,11 @@ export type CascadeCategory = Readonly<{
 }>;
 
 /**
- * Width of the first flyout and the gap between flyouts, in pixels. The second flyout (the option
- * list) sizes itself to its longest option between 300 and 420 screen pixels (T-242); the same
- * numbers in page pixels are these divided by the page zoom.
+ * Width of both flyouts in pixels at 100% zoom (the category menu and the option list, T-624/T-625:
+ * the same width, so the pair covers as little of the table as possible; a long option ends in an
+ * ellipsis), divided by the page zoom to get page pixels, and the gap between them in page pixels.
  */
-const FLYOUT_WIDTH = 240;
-const CHILD_MIN_SCREEN_PX = 300;
-const CHILD_MAX_SCREEN_PX = 420;
+const FLYOUT_WIDTH_100 = 240;
 const FLYOUT_GAP = 4;
 /** Below this window width the menu is an inline accordion. */
 const FLYOUT_MIN_WINDOW = 1024;
@@ -87,9 +85,10 @@ export default function FilterCascade({
     const panel = trigger.closest("section") ?? trigger;
     const zoom = appZoom();
     const panelRect = panel.getBoundingClientRect();
+    const flyoutWidth = FLYOUT_WIDTH_100 / zoom;
     const roomForTwo =
       (window.innerWidth - panelRect.right) / zoom >=
-      FLYOUT_WIDTH + CHILD_MIN_SCREEN_PX / zoom + 3 * FLYOUT_GAP;
+      2 * flyoutWidth + 3 * FLYOUT_GAP;
     const flyouts = window.innerWidth >= FLYOUT_MIN_WINDOW && roomForTwo;
     setInline(!flyouts);
     if (!flyouts) return;
@@ -98,11 +97,11 @@ export default function FilterCascade({
     const menu = menuRef.current;
     if (item && menu) {
       const childLeft = menu.getBoundingClientRect().right + FLYOUT_GAP * zoom;
-      // Never wider than 420 screen px and never past the right edge of the window.
+      // Never wider than the category menu and never past the right edge of the window.
       const room = (window.innerWidth - childLeft) / zoom - 12;
       setChildPos({
         ...place(childLeft, item.getBoundingClientRect().top, zoom),
-        maxWidth: Math.min(CHILD_MAX_SCREEN_PX / zoom, room),
+        maxWidth: Math.min(flyoutWidth, room),
       });
     } else {
       setChildPos(null);
@@ -261,7 +260,7 @@ export default function FilterCascade({
               role="menu"
               aria-label={label}
               className={styles.cascadeFlyout}
-              style={{ left: menuPos.left, top: menuPos.top, maxHeight: menuPos.maxHeight, width: FLYOUT_WIDTH }}
+              style={{ left: menuPos.left, top: menuPos.top, maxHeight: menuPos.maxHeight, width: FLYOUT_WIDTH_100 / appZoom() }}
               onKeyDown={onMenuKeyDown}
             >
               {items}

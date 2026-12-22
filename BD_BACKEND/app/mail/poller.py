@@ -22,7 +22,7 @@ from app.core.clock import now
 from app.mail.inbound import IngestKind, ingest_candidate
 from app.mail.models import BounceRecord, InboundMessage, ReplyClassification
 from app.mail.reply_actions import apply_reply_outcome, apply_unsubscribe_exception
-from app.mail.reply_contracts import MailSource, ReplyOutcome
+from app.mail.reply_contracts import MailSource, ReplyOutcome, alert_unmatched_unsubscribe
 from app.mail.triage import TriageProvider, triage_inbound
 from app.outreach.models import Mailbox
 
@@ -71,10 +71,11 @@ def poll_mailbox(db: Session, mailbox: Mailbox, source: MailSource) -> PollResul
     """Read the mailbox's new mail, store matched replies once, and list replies awaiting triage.
 
     Unmatched mail is dropped without being stored (D-016). The D-080 email ("Unsubscribe" from
-    an address we emailed, matching no thread) opts the sender out here by fixed rule; it has no
-    reply row, so nothing is queued for it. The commit comes before the sweep so that a queued
-    triage job can always see its stored row. The M7 delta cursor lives inside the Graph source,
-    not here.
+    a lead's address or one we emailed, matching no thread) opts the sender out here by fixed
+    rule; it has no reply row, so nothing is queued for it. The same email from a sender matching
+    nobody opts no one out and raises a bell alert instead, in this transaction. The commit comes
+    before the sweep so that a queued triage job can always see its stored row. The M7 delta
+    cursor lives inside the Graph source, not here.
 
     Args:
         db: Session of this poll; this function commits it.
@@ -88,6 +89,8 @@ def poll_mailbox(db: Session, mailbox: Mailbox, source: MailSource) -> PollResul
     for candidate in source.poll(mailbox):
         result = ingest_candidate(db, candidate)
         counts[result.kind] += 1
+        if result.kind is IngestKind.UNMATCHED_UNSUBSCRIBE:
+            alert_unmatched_unsubscribe(db, candidate)
         if result.kind is IngestKind.UNSUBSCRIBE_EXCEPTION:
             try:
                 # A savepoint, so one unusable sender address cannot undo the rest of the poll.
@@ -99,7 +102,7 @@ def poll_mailbox(db: Session, mailbox: Mailbox, source: MailSource) -> PollResul
     return PollResult(
         stored=counts[IngestKind.STORED],
         duplicates=counts[IngestKind.DUPLICATE],
-        unmatched=counts[IngestKind.UNMATCHED],
+        unmatched=counts[IngestKind.UNMATCHED] + counts[IngestKind.UNMATCHED_UNSUBSCRIBE],
         unsubscribe_exceptions=counts[IngestKind.UNSUBSCRIBE_EXCEPTION],
         pending_triage=tuple(find_untriaged_replies(db, mailbox.id)),
     )

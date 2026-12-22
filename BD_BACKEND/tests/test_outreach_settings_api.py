@@ -16,6 +16,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from app.audit.services import AuditAction, record
 from app.config import get_settings
 from app.core import services
 from app.core.models import User, UserRole
@@ -152,6 +153,34 @@ def test_mailbox_create_list_update_flow(db_session: Session, app: FastAPI) -> N
     patched = client.patch(f"/sending/mailboxes/{mailbox_id}", json={"is_active": False})
     assert (patched.status_code, patched.json()["is_active"]) == (200, False)
     assert patched.json()["display_name"] == "Box"
+
+
+def test_a_disconnected_mailbox_is_marked_and_cannot_be_activated(
+    db_session: Session, app: FastAPI
+) -> None:
+    """The list marks only the disconnected row; activating it answers 409 with the fixed text."""
+    client = _admin_client(db_session, app)
+    manual = make_mailbox(db_session)
+    gone = make_mailbox(db_session, address="gone@example.com")
+    record(
+        db_session,
+        action=AuditAction.MAILBOX_DISCONNECTED,
+        object_type="mailbox",
+        object_id=str(gone.id),
+    )
+
+    listed = client.get("/sending/mailboxes").json()["items"]
+    response = client.patch(f"/sending/mailboxes/{gone.id}", json={"is_active": True})
+
+    assert {m["id"]: m["is_disconnected"] for m in listed} == {
+        str(manual.id): False,
+        str(gone.id): True,
+    }
+    assert response.status_code == 409
+    assert response.json() == {
+        "detail": "This mailbox is disconnected. The owner must connect it again.",
+        "code": "mailbox_disconnected",
+    }
 
 
 def test_mailbox_errors_have_codes_and_fixed_messages(db_session: Session, app: FastAPI) -> None:

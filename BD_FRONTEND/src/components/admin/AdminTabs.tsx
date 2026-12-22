@@ -32,7 +32,7 @@ export default function AdminTabs() {
   return (
     <>
       {/* Breadcrumb heading first (it is the page h1), then the tab bar. */}
-      <PageBreadcrumb items={items} />
+      <PageBreadcrumb plain items={items} />
       <Tabs
         label="Admin sections"
         activeId={active}

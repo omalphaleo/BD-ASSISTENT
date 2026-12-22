@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn(),
   approve: vi.fn(),
   retire: vi.fn(),
+  waiting: vi.fn(),
 }));
 
 vi.mock("@/lib/auth-context", () => ({ useCurrentUser: () => ({ role: mocks.role }) }));
@@ -29,6 +30,13 @@ vi.mock("@/lib/content/api", () => ({
   updateKnowledgeItemKnowledgeItemsItemIdPatch: mocks.update,
   approveKnowledgeItemKnowledgeItemsItemIdApprovePost: mocks.approve,
   retireKnowledgeItemKnowledgeItemsItemIdRetirePost: mocks.retire,
+}));
+
+// T-610: the admin layout also loads the waiting proof-point count for the Review tab badge.
+// The real labels and helpers stay (the screen also imports the source dialogs, which use them).
+vi.mock("@/lib/content/knowledgeSources", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/content/knowledgeSources")>()),
+  listKnowledgeCandidatesKnowledgeCandidatesGet: mocks.waiting,
 }));
 
 const base = {
@@ -59,7 +67,15 @@ beforeEach(() => {
   vi.resetAllMocks();
   mocks.role = "admin";
   mocks.list.mockResolvedValue(listOf([approved, draft]));
+  mocks.waiting.mockResolvedValue({ data: { items: [], total: 0 }, response: { status: 200 } });
 });
+
+/** Opens the "New knowledge item" dialog through the Add menu's first option (T-619). */
+async function openNewItemDialog(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole("button", { name: /Add/ }));
+  await user.click(screen.getByRole("menuitem", { name: "Write an item" }));
+  return screen.getByRole("dialog", { name: "New knowledge item" });
+}
 
 describe("list, tabs and filters", () => {
   it("lists all items on start without a status filter", async () => {
@@ -75,7 +91,7 @@ describe("list, tabs and filters", () => {
     render(<KnowledgeScreen />);
     await screen.findByText("Implementation");
 
-    await user.click(screen.getByRole("tab", { name: "Draft" }));
+    await user.click(screen.getByRole("radio", { name: "Draft" }));
 
     await waitFor(() =>
       expect(mocks.list).toHaveBeenLastCalledWith({ query: { item_status: "draft" } }),
@@ -94,9 +110,12 @@ describe("list, tabs and filters", () => {
     expect(mocks.list).toHaveBeenCalledTimes(1);
   });
 
-  it("shows an empty message when nothing matches", async () => {
-    mocks.list.mockResolvedValue(listOf([]));
+  it("shows the filter empty message when the filters match nothing", async () => {
+    const user = userEvent.setup();
     render(<KnowledgeScreen />);
+    await screen.findByText("Implementation");
+
+    await user.type(screen.getByLabelText("Title contains"), "zzz");
 
     expect(await screen.findByText("No knowledge base items match these filters.")).toBeInTheDocument();
   });
@@ -129,7 +148,7 @@ describe("admin actions", () => {
     render(<KnowledgeScreen />);
     await screen.findByText("Implementation");
 
-    await user.click(screen.getByRole("button", { name: "New item" }));
+    await openNewItemDialog(user);
     await user.type(screen.getByLabelText("Title"), "Managed support");
     await user.type(screen.getByLabelText("Text"), "Ongoing support.");
     await user.click(screen.getByLabelText("SMB"));
@@ -218,7 +237,7 @@ describe("admin actions", () => {
     render(<KnowledgeScreen />);
     await screen.findByText("Implementation");
 
-    await user.click(screen.getByRole("button", { name: "New item" }));
+    await openNewItemDialog(user);
     await user.type(screen.getByLabelText("Title"), "Kept");
     await user.click(screen.getByRole("button", { name: "Save as draft" }));
 
@@ -234,6 +253,7 @@ describe("read-only view", () => {
 
     expect(await screen.findByText("Implementation")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "New item" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Add/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("columnheader", { name: "Actions" })).not.toBeInTheDocument();
     const table = screen.getByRole("table");
     // The only buttons a rep gets are the read-only "Show text" toggles: no Edit, Approve or Retire.

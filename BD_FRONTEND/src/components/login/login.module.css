@@ -16,6 +16,7 @@
   --login-blue: var(--brand-blue, #0a4fd6);
   --login-border: var(--brand-border, #d5dbe6);
   --vw: calc(1vw / var(--app-zoom, 1));
+  --u: calc(1px / var(--app-zoom, 1)); /* one pixel at 100% browser zoom (T-632) */
   position: relative;
   display: flex;
   flex-direction: column;
@@ -96,7 +97,7 @@
   gap: 18px;
 }
 .brandName {
-  font-size: 47px;
+  font-size: var(--text-h1);
   font-weight: 800;
   letter-spacing: -0.02em;
   color: var(--login-navy);
@@ -106,7 +107,7 @@
   flex-direction: column;
   margin: 57px 0 0;
   /* 62px at 1920 wide; shrinks with the window so "Stronger Connections." stays in its column. */
-  font-size: clamp(32px, calc(2.4 * var(--vw)), 62px);
+  font-size: clamp(calc(22 * var(--u)), calc(2.76 * var(--vw)), calc(43 * var(--u)));
   line-height: 1.14;
   font-weight: 800;
   letter-spacing: -0.02em;
@@ -117,7 +118,7 @@
 }
 .lead {
   margin: 31px 0 0;
-  font-size: clamp(20px, calc(1.35 * var(--vw)), 29px);
+  font-size: clamp(calc(14 * var(--u)), calc(1.55 * var(--vw)), calc(20 * var(--u)));
   line-height: 1.5;
   font-weight: 700;
   color: var(--login-slate);
@@ -134,7 +135,7 @@
   display: flex;
   align-items: center;
   gap: 23px;
-  font-size: 25px;
+  font-size: var(--text-large);
   font-weight: 700;
   color: var(--login-navy);
 }
@@ -173,7 +174,7 @@
 .title {
   margin: 0;
   text-align: center;
-  font-size: 44px;
+  font-size: var(--text-h1);
   font-weight: 800;
   letter-spacing: -0.01em;
   color: var(--login-navy);
@@ -181,60 +182,106 @@
 .subtitle {
   margin: 10px 0 36px;
   text-align: center;
-  font-size: 25px;
+  font-size: var(--text-large);
   color: var(--login-slate);
 }
+/* T-632: field spacing. Sizes written as N * --u are N pixels at 100% browser zoom (the app runs at
+   --app-zoom): 6px from a label to its field, 16px between the Email and Password blocks. */
 .label {
   display: block;
-  margin: 23px 0 10px;
-  font-size: 21px;
+  margin: calc(16 * var(--u)) 0 calc(6 * var(--u));
+  font-size: var(--text-body);
   font-weight: 700;
   color: var(--login-navy);
 }
+.subtitle + .label {
+  margin-top: 0;
+}
+
+/* One field = one box. This wrapper draws the only border, the radius and the background; the icon,
+   the input and (password) the show/hide button sit in one centred row inside it. */
 .inputBox {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: calc(10 * var(--u));
   box-sizing: border-box;
-  height: 70px;
-  padding: 0 18px;
+  height: calc(50 * var(--u));
+  padding: 0 calc(12 * var(--u));
   background: #ffffff;
   border: 1px solid var(--login-border);
   border-radius: 16px;
   color: #5d6b86;
 }
-/* The blue focus ring shows on the box when the input inside is focused. */
+/* The same icon box for the envelope and the lock, so both texts start at the same x position. */
+.inputBox > svg {
+  flex: none;
+  width: calc(21 * var(--u));
+  height: calc(21 * var(--u));
+}
+/* The blue focus ring shows on the box when the input inside is focused; nothing changes size. */
 .inputBox:focus-within {
   border-color: var(--login-blue);
   box-shadow: 0 0 0 4px rgba(10, 79, 214, 0.22);
 }
-.input {
+/* The input draws nothing itself. The selector is deliberately specific: the app-wide field rules
+   (globals.css: input[type="email"], input:hover, input:focus ...) would otherwise give it its
+   own border, background and height, which is what made a second box inside the wrapper. */
+.card .inputBox > .input.input,
+.card .inputBox > .input.input:hover,
+.card .inputBox > .input.input:focus,
+.card .inputBox > .input.input:focus-visible {
   flex: 1;
   min-width: 0;
+  box-sizing: border-box;
   height: 100%;
-  padding: 0;
-  border: 0;
-  outline: none;
-  background: transparent;
+  min-height: 0;
+  padding: 0 calc(8 * var(--u)) 0 0; /* right padding: long text never runs under the eye button */
+  margin: 0;
   font: inherit;
-  font-size: 22px;
+  font-size: var(--text-body);
+  line-height: 1.25;
   color: var(--login-navy);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  outline: none;
+  -webkit-appearance: none;
+  appearance: none;
 }
 .input::placeholder {
-  color: #8591a8;
+  color: var(--login-slate);
+  opacity: 0.85;
 }
+/* Chrome and Edge autofill: keep the wrapper's own background and the normal text colour, with no
+   second coloured box. The long transition delays the browser's tint; the inset shadow covers it. */
+.card .inputBox > .input.input:-webkit-autofill,
+.card .inputBox > .input.input:-webkit-autofill:hover,
+.card .inputBox > .input.input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--login-navy);
+  caret-color: var(--login-navy);
+  -webkit-box-shadow: 0 0 0 1000px #ffffff inset;
+  box-shadow: 0 0 0 1000px #ffffff inset;
+  transition: background-color 600000s 0s;
+}
+/* Show/hide password: a 32x32 click area inside the box, an 18px icon, a visible keyboard ring. */
 .eyeButton {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: calc(36 * var(--u));
+  height: calc(36 * var(--u));
   padding: 0;
   border: 0;
   border-radius: 10px;
   background: transparent;
   color: #5d6b86;
   cursor: pointer;
+}
+.eyeButton svg {
+  width: calc(21 * var(--u));
+  height: calc(21 * var(--u));
 }
 .eyeButton:focus-visible {
   outline: 3px solid var(--login-blue);
@@ -246,7 +293,7 @@
   border-radius: 13px;
   background: #fdecec;
   color: #a31d1d;
-  font-size: 20px;
+  font-size: var(--text-body);
 }
 .submit {
   display: flex;
@@ -255,14 +302,14 @@
   gap: 13px;
   width: 100%;
   height: 73px;
-  margin-top: 36px;
+  margin-top: calc(24 * var(--u)); /* 24px before Sign In (T-632) */
   border: 0;
   border-radius: 16px;
   background: var(--brand-gradient, linear-gradient(90deg, #1f5fe0, #1fa2f0));
   box-shadow: 0 8px 18px rgba(31, 95, 224, 0.32);
   color: #ffffff;
   font: inherit;
-  font-size: 25px;
+  font-size: var(--text-large);
   font-weight: 700;
   cursor: pointer;
 }
@@ -284,15 +331,18 @@
   justify-content: center;
   gap: 12px;
   padding: 20px 16px 28px;
-  font-size: 15px;
+  font-size: var(--text-small); /* footer: small text like other sites (T-633, T-638) */
   color: var(--login-slate);
 }
 .footer svg {
+  flex: none;
+  width: calc(18 * var(--u));
+  height: calc(18 * var(--u));
   color: var(--login-blue);
 }
 .footerDivider {
   width: 1px;
-  height: 20px;
+  height: calc(21 * var(--u));
   background: #b9c3d6;
 }
 
@@ -308,10 +358,10 @@
   }
   .headline {
     margin-top: 36px;
-    font-size: 49px;
+    font-size: calc(34 * var(--u));
   }
   .lead {
-    font-size: 26px;
+    font-size: var(--text-large);
   }
   .cardColumn {
     justify-content: stretch;
@@ -327,20 +377,20 @@
     display: none;
   }
   .brandName {
-    font-size: 39px;
+    font-size: var(--text-h1);
   }
   .headline {
-    font-size: 42px;
+    font-size: var(--text-h1);
   }
   .lead {
-    font-size: 23px;
+    font-size: var(--text-large);
   }
   .card {
     max-width: none;
     padding: 42px 29px 52px;
   }
   .title {
-    font-size: 36px;
+    font-size: var(--text-h1);
   }
   .footer {
     flex-wrap: wrap;

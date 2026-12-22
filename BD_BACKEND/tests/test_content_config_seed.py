@@ -65,6 +65,7 @@ def test_seed_twice_adds_nothing_and_keeps_admin_edits(db_session: Session) -> N
     voice = db_session.scalars(select(VoiceSetting)).one()
     voice.tone = "edited by an admin"
     db_session.flush()
+    versions_before = _count(db_session, ConfigVersion)
 
     second = seed_defaults(db_session)
 
@@ -75,7 +76,7 @@ def test_seed_twice_adds_nothing_and_keeps_admin_edits(db_session: Session) -> N
         second.structures_added,
     ) == (0, 0, 0, 0)
     assert db_session.scalars(select(VoiceSetting)).one().tone == "edited by an admin"
-    assert _count(db_session, ConfigVersion) == 11
+    assert _count(db_session, ConfigVersion) == versions_before
 
 
 def test_voice_default_holds_only_documented_wording(db_session: Session) -> None:

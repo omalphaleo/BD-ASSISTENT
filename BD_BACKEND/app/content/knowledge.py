@@ -13,12 +13,14 @@ import hashlib
 import logging
 import uuid
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 
 from procrastinate.exceptions import AlreadyEnqueued
-from sqlalchemy import delete, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
 from app.audit.services import AuditAction, record
+from app.config import DEFAULT_EMBEDDING_MODEL_NAME
 from app.content.content_schemas import (
     EmbeddingStatus,
     KnowledgeItemCreate,
@@ -31,6 +33,7 @@ from app.content.models import (
     KnowledgeEmbedding,
     KnowledgeItem,
     KnowledgeItemStatus,
+    KnowledgeItemType,
     SizeProfileKey,
 )
 from app.core.clock import now
@@ -44,9 +47,11 @@ AUDIT_OBJECT_TYPE = "knowledge_item"
 
 # The settings row that names the embedding model, and the model used when it is missing
 # (M4-A1 decision 4: same pattern as the NL search model, no row seeded in A1). The key mirrors
-# app.ai.contracts.SETTING_EMBEDDING_MODEL; a test fails if the two differ.
+# app.ai.contracts.SETTING_EMBEDDING_MODEL; a test fails if the two differ. The default is the
+# local fastembed model (T-605); vectors saved under an older name (gemini-embedding-001) no
+# longer match it, so they count as stale until `python -m app.content.reembed_all` re-queues them.
 EMBEDDING_MODEL_SETTING_KEY = "ai.embedding_model"
-DEFAULT_EMBEDDING_MODEL = "gemini-embedding-001"
+DEFAULT_EMBEDDING_MODEL = DEFAULT_EMBEDDING_MODEL_NAME
 
 # The task `ai.tasks.generate_embedding` is registered under. Mirrored here (not imported)
 # because content never imports ai; a test fails if this and app.ai.tasks ever differ.
@@ -377,6 +382,26 @@ def approve_item(
     return _respond(db, item)
 
 
+def retire_in_place(
+    db: Session, actor: User, item: KnowledgeItem, *, ip_address: str | None = None
+) -> None:
+    """Mark a loaded item retired and audit it, without committing (the caller commits).
+
+    Shared by retire_item and by retiring a knowledge source together with its approved items,
+    so both write the same audit row.
+
+    Raises:
+        KnowledgeItemStateError: the item is already retired.
+    """
+    if item.status is KnowledgeItemStatus.RETIRED:
+        raise KnowledgeItemStateError
+    from_status = item.status.value
+    item.status = KnowledgeItemStatus.RETIRED
+    item.retired_at = now()
+    db.flush()
+    _audit(db, AuditAction.KB_ITEM_RETIRED, actor, item, ip_address, {"from_status": from_status})
+
+
 def retire_item(
     db: Session, actor: User, item_id: uuid.UUID, *, ip_address: str | None = None
 ) -> KnowledgeItemResponse:
@@ -392,12 +417,100 @@ def retire_item(
     """
     _require(actor, Permission.EDIT_CONTENT_CONFIG)
     item = _load(db, item_id)
-    if item.status is KnowledgeItemStatus.RETIRED:
-        raise KnowledgeItemStateError
-    from_status = item.status.value
-    item.status = KnowledgeItemStatus.RETIRED
-    item.retired_at = now()
-    db.flush()
-    _audit(db, AuditAction.KB_ITEM_RETIRED, actor, item, ip_address, {"from_status": from_status})
+    retire_in_place(db, actor, item, ip_address=ip_address)
     db.commit()
     return _respond(db, item)
+
+
+def create_approved_item(
+    db: Session,
+    actor: User,
+    *,
+    item_type: KnowledgeItemType,
+    title: str,
+    body: str,
+    ip_address: str | None = None,
+) -> KnowledgeItem:
+    """Add an item that is approved from the start, without committing (T-607).
+
+    Used when an admin approves a proof-point candidate: the review decision itself is the
+    approval, so the item skips the draft step but writes the same two audit rows (created and
+    approved) as create_item followed by approve_item. The caller commits, then queues the
+    embedding job with `queue_embedding`, so the job never sees an uncommitted item and the item
+    and the candidate's state change succeed or fail together. Tags stay empty (every size and
+    industry).
+
+    Raises:
+        PermissionDeniedError: the actor may not edit content settings.
+    """
+    _require(actor, Permission.EDIT_CONTENT_CONFIG)
+    approved_at = now()
+    item = KnowledgeItem(
+        type=item_type,
+        title=title,
+        body=body,
+        status=KnowledgeItemStatus.APPROVED,
+        content_hash=content_hash(body),
+        size_tags=[],
+        industry_tags=[],
+        created_by=actor.id,
+        approved_by=actor.id,
+        approved_at=approved_at,
+    )
+    db.add(item)
+    db.flush()
+    _audit(db, AuditAction.KB_ITEM_CREATED, actor, item, ip_address, {"type": item.type.value})
+    _audit(db, AuditAction.KB_ITEM_APPROVED, actor, item, ip_address, {"from_status": "draft"})
+    return item
+
+
+@dataclass(frozen=True, slots=True)
+class RequeueResult:
+    """What `requeue_embeddings` did: items that needed a vector, queued now, already waiting."""
+
+    needing_embedding: int
+    queued: int
+    already_waiting: int
+
+
+def requeue_embeddings(db: Session, queue: EmbeddingQueue) -> RequeueResult:
+    """Re-queue the embedding job for every approved item that has no usable vector (T-605).
+
+    An approved item needs one when it has no embedding row (never embedded, or the job gave
+    up: failed), or its vector was made from older text, or by a model other than the configured
+    one (for example the old `gemini-embedding-001` rows). Drafts and retired items are never
+    touched. The failure marker is cleared first so the screen shows "pending" while the job
+    runs; the job sets it again if it gives up. Jobs go through the same queue and queueing lock
+    as approval, so an item that already has a job waiting is counted, not queued twice.
+
+    Args:
+        db: session; this function commits.
+        queue: queues one item's job (`queue_embedding` in production, a fake in tests).
+    """
+    model = read_embedding_model(db)
+    items = list(
+        db.scalars(
+            select(KnowledgeItem)
+            .outerjoin(
+                KnowledgeEmbedding, KnowledgeEmbedding.knowledge_item_id == KnowledgeItem.id
+            )
+            .where(
+                KnowledgeItem.status == KnowledgeItemStatus.APPROVED,
+                or_(
+                    KnowledgeEmbedding.id.is_(None),
+                    KnowledgeEmbedding.content_hash != KnowledgeItem.content_hash,
+                    KnowledgeEmbedding.model_name != model,
+                ),
+            )
+            .order_by(KnowledgeItem.created_at, KnowledgeItem.id)
+        )
+    )
+    for item in items:
+        item.embedding_failed_at = None
+        item.embedding_error_class = None
+    # Committed before queueing so a job never starts against an uncommitted item.
+    db.commit()
+    queued = sum(1 for item in items if queue(item.id))
+    return RequeueResult(
+        needing_embedding=len(items), queued=queued, already_waiting=len(items) - queued
+    )

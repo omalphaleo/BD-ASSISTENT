@@ -301,7 +301,7 @@ def test_adding_in_review_returns_to_review_after_the_new_draft(
 def test_adding_while_waiting_keeps_the_open_request_and_returns_to_waiting(
     db_session: Session, app: FastAPI, queue: RecordingSequenceQueue
 ) -> None:
-    """Waiting for approval: the other lead's request survives, the campaign returns to waiting."""
+    """Waiting for approval: the other lead's request survives; campaign returns to waiting."""
     rep = make_user(db_session)
     campaign = make_campaign(db_session, owner=rep, status=CampaignStatus.WAITING_FOR_APPROVAL)
     waiting = _lead_with_sequence(
@@ -329,7 +329,7 @@ def test_adding_while_waiting_keeps_the_open_request_and_returns_to_waiting(
 def test_adding_when_approved_but_not_everyone_works_and_returns_to_approved(
     db_session: Session, app: FastAPI, queue: RecordingSequenceQueue
 ) -> None:
-    """Approved with one lead still Ready: the add works, the approved lead stays approved."""
+    """Approved with one lead still Ready: the add works; the approved lead stays approved."""
     rep = make_user(db_session)
     campaign = make_campaign(db_session, owner=rep, status=CampaignStatus.APPROVED)
     approved = _lead_with_sequence(db_session, campaign, SequenceStatus.APPROVED)
@@ -423,7 +423,7 @@ def test_adding_to_a_draft_creates_no_sequence_and_no_job(
 def test_only_the_owner_may_add(
     db_session: Session, app: FastAPI, queue: RecordingSequenceQueue, status: CampaignStatus
 ) -> None:
-    """Another rep gets 404, an admin 403 (read-only), and nothing is stored or queued."""
+    """Another rep gets 404, an admin 403 (read-only); nothing is stored or queued (T-606)."""
     owner = make_user(db_session)
     campaign = make_campaign(db_session, owner=owner, status=status)
     person = _eligible(db_session)

@@ -9,22 +9,28 @@ add or change one (`MANAGE_MAILBOXES`). A mailbox is never deleted, only deactiv
 history stays intact; deactivating one that a running or paused campaign still uses is refused,
 so a live send is never left without a sender. Routes in settings_api.py are thin wrappers.
 Audit rows hold the mailbox id and the changed field names, never addresses.
+
+A mailbox its owner disconnected (T-665) is `not_connected` with a `mailbox.disconnected` audit
+event. The row alone looks like one added by hand for mock mode, so the append-only audit log is
+what tells them apart. Such a mailbox cannot be activated or approved until it is reconnected.
 """
 
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.audit.models import AuditLog
 from app.audit.services import AuditAction, record
 from app.campaigns.models import Campaign, CampaignStatus
 from app.campaigns.services import CampaignNotFoundError
 from app.core.models import User
 from app.core.permissions import Permission, PermissionDeniedError, has_permission, is_owner
 from app.outreach.mailbox_gate import is_sendable, require_sendable
-from app.outreach.models import Mailbox
+from app.outreach.models import Mailbox, MailboxConnectionStatus
 from app.outreach.settings import EMAIL_FORMAT, MAX_EMAIL_LENGTH
 
 # Campaigns in these states still send or will resume sending, so their mailbox must stay active.
@@ -64,6 +70,14 @@ class MailboxNotUsableError(Exception):
     """The mailbox is missing, inactive or not one of the rep's own, so it cannot send."""
 
 
+class MailboxDisconnectedError(Exception):
+    """The owner disconnected this mailbox, so only reconnecting can bring it back."""
+
+
+# Shown by both routes that refuse a disconnected mailbox (activate and approve).
+DISCONNECTED_MESSAGE = "This mailbox is disconnected. The owner must connect it again."
+
+
 class CampaignMailboxLockedError(Exception):
     """The campaign already started (or finished), so its mailbox can no longer change."""
 
@@ -95,6 +109,29 @@ def _check_owner(db: Session, owner_id: uuid.UUID) -> None:
     owner = db.get(User, owner_id)
     if owner is None or not owner.is_active:
         raise MailboxOwnerError
+
+
+def disconnected_ids(db: Session, rows: Sequence[Mailbox]) -> set[uuid.UUID]:
+    """The ids among `rows` that their owner disconnected and has not connected again.
+
+    A reconnect moves the status off `not_connected`, so an old disconnect event no longer counts.
+    One query for any number of rows.
+    """
+    unconnected = {
+        str(row.id): row.id
+        for row in rows
+        if row.connection_status == MailboxConnectionStatus.NOT_CONNECTED
+    }
+    if not unconnected:
+        return set()
+    found = db.scalars(
+        select(AuditLog.object_id).where(
+            AuditLog.action == AuditAction.MAILBOX_DISCONNECTED,
+            AuditLog.object_type == "mailbox",
+            AuditLog.object_id.in_(list(unconnected)),
+        )
+    )
+    return {unconnected[object_id] for object_id in found if object_id is not None}
 
 
 def list_mailboxes(db: Session, actor: User) -> list[Mailbox]:
@@ -180,11 +217,16 @@ def update_mailbox(
         MailboxNotFoundError: no mailbox has that id.
         MailboxOwnerError: the new owner is not an active user.
         MailboxInUseError: deactivating while a running or paused campaign uses the mailbox.
+        MailboxDisconnectedError: activating a mailbox its owner disconnected.
     """
     _require(actor)
     mailbox = db.scalars(select(Mailbox).where(Mailbox.id == mailbox_id).with_for_update()).first()
     if mailbox is None:
         raise MailboxNotFoundError
+    # Refused even when the flag is already on: a disconnect leaves `is_active` as it was.
+    activating = "is_active" in changes.set_fields and changes.is_active is True
+    if activating and disconnected_ids(db, [mailbox]):
+        raise MailboxDisconnectedError
     wanted: dict[str, object] = {
         name: getattr(changes, name)
         for name in ("display_name", "owner_id", "is_active")

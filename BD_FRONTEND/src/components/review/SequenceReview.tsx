@@ -287,6 +287,7 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
               key={email.step}
               sequenceId={sequenceId}
               email={email}
+              usedKnowledge={detail.used_knowledge_items ?? []}
               leadName={summary.lead_name}
               expanded={expandedStep === email.step}
               canEdit={canEditDrafts && editable}

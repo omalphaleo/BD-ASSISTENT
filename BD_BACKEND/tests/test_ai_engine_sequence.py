@@ -11,6 +11,7 @@ data only; defaults come from the real seed script.
 import dataclasses
 import hashlib
 import json
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -28,21 +29,22 @@ from factories.search import make_eligible_person
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.ai.adapter import AiUnavailableError
+from app.ai.adapter import AiInvalidOutputError, AiUnavailableError
 from app.ai.contracts import CheckStatus, DraftRequest, ValidatorCheck
 from app.ai.drafting import (
     DEFAULT_DRAFT_MODEL,
+    PROMPT_VERSION,
     read_draft_max_concurrency,
     read_draft_model,
 )
 from app.ai.engine import AiDraftingEngine
-from app.ai.fake import FakeProvider, timeout_error
+from app.ai.fake import FakeEmbeddingProvider, FakeProvider, timeout_error
 from app.ai.resilience import DEFAULT_DRAFT_MAX_CONCURRENCY, DraftCallGuard
 from app.ai.validators import ValidatorSetupError
 from app.campaigns.models import EmailSequence
 from app.config import Settings
 from app.content.knowledge import DEFAULT_EMBEDDING_MODEL
-from app.content.models import KnowledgeItemStatus
+from app.content.models import EMBEDDING_DIMENSION, KnowledgeItemStatus, KnowledgeItemType
 from app.content.seed_defaults import seed_defaults
 from app.core.clock import now
 
@@ -61,26 +63,46 @@ def _model_answer() -> dict[str, Any]:
     }
 
 
-def _engine(provider: FakeProvider | None = None) -> AiDraftingEngine:
-    """An engine on the fake provider, a fresh breaker and no real waiting."""
+def _axis(position: int) -> list[float]:
+    """A unit vector with a single 1.0; vectors on different axes have similarity 0."""
+    vector = [0.0] * EMBEDDING_DIMENSION
+    vector[position] = 1.0
+    return vector
+
+
+def _engine(
+    provider: FakeProvider | None = None, embedder: FakeEmbeddingProvider | None = None
+) -> AiDraftingEngine:
+    """An engine on the fake provider and the fake embedder (the lead query sits on axis 0, so an
+    item stored on axis 0 has similarity 1), a fresh breaker and no real waiting."""
     return AiDraftingEngine(
         provider=provider or FakeProvider([_model_answer()]),
+        embedding_provider=embedder or FakeEmbeddingProvider(default_vector=_axis(0)),
         settings=SETTINGS,
         guard=DraftCallGuard(),
         sleep=lambda _seconds: None,
     )
 
 
-def _approved_item(db: Session, body: str) -> Any:
-    """An approved knowledge item with a current vector, so retrieval may return it."""
+def _approved_item(
+    db: Session,
+    body: str,
+    *,
+    item_type: KnowledgeItemType = KnowledgeItemType.SOLUTION,
+    axis: int = 0,
+) -> Any:
+    """An approved knowledge item with a current vector on `axis`, so retrieval may rank it."""
     item = make_knowledge_item(
         db,
         status=KnowledgeItemStatus.APPROVED,
         approved_at=now(),
         body=body,
+        type=item_type,
         content_hash=hashlib.sha256(body.encode()).hexdigest(),
     )
-    make_knowledge_embedding(db, item=item, model_name=DEFAULT_EMBEDDING_MODEL)
+    make_knowledge_embedding(
+        db, item=item, embedding=_axis(axis), model_name=DEFAULT_EMBEDDING_MODEL
+    )
     return item
 
 
@@ -310,3 +332,140 @@ def test_validate_email_fails_an_email_whose_fixed_text_was_changed(db_session: 
 
     statuses = {o.check: o.status for o in outcomes}
     assert statuses[ValidatorCheck.REQUIRED_SECTIONS] == CheckStatus.FAILED
+
+
+# --- knowledge selection and used items (T-618) ---
+
+PROOF_TEXT = "Our approved overview applies to manufacturers like you."
+
+
+def _answer_with_proof(used: list[str]) -> dict[str, Any]:
+    """The clean model answer with a proof point written and `used` reported as the used ids."""
+    answer = _model_answer()
+    answer["first_email"]["proof_point"] = PROOF_TEXT
+    answer["used_knowledge_item_ids"] = used
+    return answer
+
+
+def test_the_prompt_version_is_five_and_registered_in_prompt_md() -> None:
+    """The drafting prompt is EMAIL_DRAFT_SEQUENCE@5 and PROMPT.md has its entry."""
+    assert PROMPT_VERSION == 5
+    # PROMPT.md is in the repository root. The backend container mounts only BD_BACKEND, so the
+    # registry check runs only where the file is reachable.
+    parents = Path(__file__).resolve().parents
+    registry_file = parents[2] / "PROMPT.md" if len(parents) > 2 else None
+    if registry_file is None or not registry_file.is_file():
+        pytest.skip("PROMPT.md is not reachable here (only BD_BACKEND is mounted)")
+    assert "### EMAIL_DRAFT_SEQUENCE v5" in registry_file.read_text(encoding="utf-8")
+
+
+def test_the_payload_carries_roles_and_never_the_similarity_score(db_session: Session) -> None:
+    """A solution is sent as role offering, a case study as role proof; no score is sent."""
+    seed_defaults(db_session)
+    offering = _approved_item(db_session, "OFFERING-BODY")
+    proof = _approved_item(db_session, "PROOF-BODY", item_type=KnowledgeItemType.CASE_STUDY)
+    provider = FakeProvider([_model_answer()])
+
+    sequence = _engine(provider).draft_sequence(db_session, REQUEST)
+
+    sent = json.loads(provider.calls[0].user_content)["knowledge_items"]
+    assert {item["id"]: item["role"] for item in sent} == {
+        str(offering.id): "offering",
+        str(proof.id): "proof",
+    }
+    assert "similarity" not in provider.calls[0].user_content
+    assert set(sequence.knowledge_item_ids) == {offering.id, proof.id}
+
+
+def test_an_item_below_the_threshold_is_not_supplied(db_session: Session) -> None:
+    """An approved item on another axis has similarity 0: nothing is supplied or sent."""
+    seed_defaults(db_session)
+    _approved_item(db_session, "FAR-AWAY-BODY", axis=5)
+    provider = FakeProvider([_model_answer()])
+
+    sequence = _engine(provider).draft_sequence(db_session, REQUEST)
+
+    assert sequence.knowledge_item_ids == ()
+    assert json.loads(provider.calls[0].user_content)["knowledge_items"] == []
+    assert "FAR-AWAY-BODY" not in provider.calls[0].user_content
+
+
+def test_a_failed_query_embedding_supplies_nothing_and_the_draft_completes(
+    db_session: Session,
+) -> None:
+    """With the embedder down, no item is sent (no "newest" fallback) and three emails come back."""
+    seed_defaults(db_session)
+    _approved_item(db_session, "APPROVED-BODY-TEXT")
+    provider = FakeProvider([_model_answer()])
+    embedder = FakeEmbeddingProvider(failures=[timeout_error()] * 10)
+
+    sequence = _engine(provider, embedder).draft_sequence(db_session, REQUEST)
+
+    assert len(sequence.emails) == 3
+    assert sequence.knowledge_item_ids == ()
+    assert "APPROVED-BODY-TEXT" not in provider.calls[0].user_content
+
+
+def test_used_items_are_reported_as_a_subset_of_the_supplied_ones(db_session: Session) -> None:
+    """The ids the model lists as used come back, and are never in addition to the supplied."""
+    seed_defaults(db_session)
+    proof = _approved_item(db_session, "PROOF-BODY", item_type=KnowledgeItemType.CASE_STUDY)
+    answer = _answer_with_proof([str(proof.id), str(proof.id)])
+
+    sequence = _engine(FakeProvider([answer])).draft_sequence(db_session, REQUEST)
+
+    assert sequence.used_knowledge_item_ids == (proof.id,)
+    assert set(sequence.used_knowledge_item_ids) <= set(sequence.knowledge_item_ids)
+    assert PROOF_TEXT in sequence.emails[0].body
+
+
+def test_no_used_ids_when_the_model_reports_none(db_session: Session) -> None:
+    """An answer without the field means none used: an empty tuple."""
+    seed_defaults(db_session)
+    _approved_item(db_session, "OFFERING-BODY")
+
+    sequence = _engine().draft_sequence(db_session, REQUEST)
+
+    assert sequence.used_knowledge_item_ids == ()
+
+
+def test_a_used_id_that_was_not_supplied_is_an_invalid_output(db_session: Session) -> None:
+    """The model names an item that was never supplied: AiInvalidOutputError, nothing returned."""
+    seed_defaults(db_session)
+    answer = _model_answer()
+    answer["used_knowledge_item_ids"] = ["6f1c1b0e-0000-4000-8000-000000000000"]
+
+    with pytest.raises(AiInvalidOutputError):
+        _engine(FakeProvider([answer])).draft_sequence(db_session, REQUEST)
+
+
+def test_a_proof_point_with_an_empty_used_list_is_an_invalid_output(db_session: Session) -> None:
+    """Proof text with an empty used list fails, even when a proof item was supplied."""
+    seed_defaults(db_session)
+    _approved_item(db_session, "PROOF-BODY", item_type=KnowledgeItemType.CASE_STUDY)
+
+    with pytest.raises(AiInvalidOutputError):
+        _engine(FakeProvider([_answer_with_proof([])])).draft_sequence(db_session, REQUEST)
+
+
+def test_a_proof_point_with_no_supplied_proof_item_is_an_invalid_output(
+    db_session: Session,
+) -> None:
+    """Proof text written when nothing was supplied fails: the section must be left out."""
+    seed_defaults(db_session)
+
+    with pytest.raises(AiInvalidOutputError):
+        _engine(FakeProvider([_answer_with_proof([])])).draft_sequence(db_session, REQUEST)
+
+
+def test_a_proof_point_backed_only_by_an_offering_item_is_an_invalid_output(
+    db_session: Session,
+) -> None:
+    """Listing only an offering item as used does not back a proof point."""
+    seed_defaults(db_session)
+    offering = _approved_item(db_session, "OFFERING-BODY")
+
+    with pytest.raises(AiInvalidOutputError):
+        _engine(FakeProvider([_answer_with_proof([str(offering.id)])])).draft_sequence(
+            db_session, REQUEST
+        )

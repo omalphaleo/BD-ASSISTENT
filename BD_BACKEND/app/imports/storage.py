@@ -19,7 +19,9 @@ from app.imports.errors import StorageError
 # Keys are server-generated: 32 hex characters plus a known extension. Validating on every
 # call means a bad key can never escape the storage directory, whatever the caller passes.
 # Always matched with fullmatch(): "$" would also accept a trailing newline.
-STORAGE_KEY_PATTERN = re.compile(r"[0-9a-f]{32}\.(csv|xlsx)")
+# pdf, docx, txt and md are the knowledge-source documents (T-607); they live in their own
+# sub-folder (UPLOAD_DIR/knowledge) but share this key shape.
+STORAGE_KEY_PATTERN = re.compile(r"[0-9a-f]{32}\.(csv|xlsx|pdf|docx|txt|md)")
 COPY_CHUNK_BYTES = 1024 * 1024
 
 
@@ -43,7 +45,7 @@ def new_storage_key(extension: str) -> str:
     """Return a fresh random storage key such as '3f2a...e9.csv'.
 
     Args:
-        extension: 'csv' or 'xlsx' (no dot).
+        extension: 'csv', 'xlsx', 'pdf', 'docx', 'txt' or 'md' (no dot).
 
     Raises:
         ValueError: If the extension is not one the storage accepts.

@@ -17,6 +17,9 @@ from sqlalchemy.orm import sessionmaker
 import app.models  # noqa: F401
 from app.db import get_engine
 from app.mail.reply_contracts import NOTIFY_REPLY_TASK_NAME
+
+# Imported for its effect: it registers the poller's unmatched-unsubscribe alert in the worker.
+from app.notifications import unsubscribe_alerts  # noqa: F401
 from app.notifications.email_delivery import email_reply_alerts
 from app.notifications.reply_alerts import notify_new_reply
 from app.notifications.sla import start_sla

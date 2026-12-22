@@ -1,11 +1,12 @@
 """The privacy-safe message sent to the AI for one lead's three emails (M4-A4, plan section 9).
 
 Needed because the AI may see only what the allow-list names: the lead's first name, role and
-company-level facts, the merged writing guidance, up to five approved knowledge items, the four
-offerings and each email's AI sections with their limits. It must never see an email address, a
-phone number or a LinkedIn URL (ai-adapter rule, D-062). LeadFacts has no such field, but free
-text can still hold one (a messy job title, a knowledge-item body, a rep's feedback), so every
-text goes through redact_contact_details() and the finished payload is scanned once more; a
+company-level facts, the merged writing guidance, up to three approved knowledge items (each
+with its role), the four offerings and each email's AI sections with their limits. It must
+never see an email address, a phone number or a LinkedIn URL (ai-adapter rule, D-062). LeadFacts
+has no such field, but free text can still hold one (a messy job title, a knowledge-item
+body, a rep's feedback), so every text goes through redact_contact_details() and the
+finished payload is scanned once more; a
 leftover raises PayloadPrivacyError and nothing is sent (fail closed, approved M4-A4 decision 4).
 Fixed sections are never in the payload except as a word count, so the AI cannot rewrite them.
 drafting.py calls build_draft_payload() and sends the text it returns.
@@ -19,6 +20,7 @@ from typing import Any
 
 from app.ai.composer import STEP_KEYS, fixed_word_count
 from app.ai.contracts import LeadFacts, RepSignature
+from app.ai.retrieval import knowledge_role
 from app.ai.validators import ALPHALEO_OFFERINGS, StructureSpec
 from app.content.guidance import ResolvedGuidance
 from app.content.models import KnowledgeItem, SectionKind
@@ -185,7 +187,8 @@ def build_draft_payload(
         lead: The lead's facts (no contact fields exist on it).
         rep: The sending rep; only used to count the fixed signature's words, never sent.
         guidance: The merged voice, size and industry guidance.
-        knowledge_items: The approved items retrieval picked (at most five).
+        knowledge_items: The approved items retrieval supplied (at most three, possibly none).
+            Each carries its role; the similarity score is never sent.
         structures: The three email structures in step order.
         feedback: Optional rep or retry guidance for a regeneration; capped and redacted.
 
@@ -233,6 +236,8 @@ def build_draft_payload(
             {
                 "id": str(item.id),
                 "type": item.type.value,
+                # proof (case study) or offering (solution): what the model may use it for.
+                "role": knowledge_role(item).value,
                 "title": item.title,
                 "body": item.body,
             }

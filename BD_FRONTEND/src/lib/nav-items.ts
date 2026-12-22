@@ -36,7 +36,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   // M6 entry (M6-A0): mirrors VIEW_REPLIES (all roles; a rep sees own replies, the server scopes
   // them). Simulate reply is a tab of Dev testing, not a menu entry; Reply settings has its own
   // admin entry below (M6-B5).
-  { label: "Replies", path: "/replies", roles: ALL_ROLES },
+  { label: "Inbox", path: "/replies", roles: ALL_ROLES },
   // M4 entries (M4-0): every role may view the writing settings read-only (VIEW_CONTENT_CONFIG,
   // D-113); only admins edit them, and the server enforces that. The Profiles page
   // (/content/profiles) is reached from the Voice page, so it has no menu entry of its own.

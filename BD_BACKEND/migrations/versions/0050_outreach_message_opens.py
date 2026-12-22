@@ -14,9 +14,11 @@ Risks:
   their queue rows are untouched).
 - Rows cascade with their queue row, so erase-person (D-099) removes the open history too.
 - Never edit this migration after it is applied.
+- Renumbered from 0046 when main was merged, which had its own 0046. A database that already
+  applied it as 0046 must run: alembic stamp 0045, alembic upgrade 0049, alembic stamp 0050.
 
-Revision ID: 0046
-Revises: 0045
+Revision ID: 0050
+Revises: 0049
 Create Date: 2026-12-21
 """
 
@@ -25,8 +27,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0046"
-down_revision: str | None = "0045"
+revision: str = "0050"
+down_revision: str | None = "0049"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 
 from app.audit.models import AuditLog
 from app.config import get_settings
+from app.content.knowledge import DEFAULT_EMBEDDING_MODEL
 from app.content.knowledge_api import get_embedding_queue
 from app.content.models import (
     KnowledgeEmbedding,
@@ -405,8 +406,8 @@ def test_list_filters_by_status_and_reports_a_total(db_session: Session, app: Fa
 @pytest.mark.parametrize(
     ("vector_hash", "model", "failed", "expected"),
     [
-        ("same", "gemini-embedding-001", False, "embedded"),
-        ("other", "gemini-embedding-001", False, "stale"),  # text changed since
+        ("same", DEFAULT_EMBEDDING_MODEL, False, "embedded"),
+        ("other", DEFAULT_EMBEDDING_MODEL, False, "stale"),  # text changed since
         ("same", "some-older-model", False, "stale"),  # configured model changed since
         (None, None, False, "pending"),  # no vector yet
         (None, None, True, "failed"),  # job gave up

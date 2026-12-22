@@ -82,6 +82,31 @@ def test_passing_sequence_becomes_ready_and_is_fully_stored(db_session: Session)
     assert len(engine.draft_requests) == 1
 
 
+def test_the_used_knowledge_items_are_stored_apart_from_the_supplied_ones(
+    db_session: Session,
+) -> None:
+    """The supplied ids stay in knowledge_item_ids; the used ones go to their own column (T-618)."""
+    sequence = make_generating_sequence(db_session)
+    engine = FakeDraftingEngine()
+    engine.used_knowledge_item_ids = (engine.knowledge_item_id,)
+
+    run_draft(db_session, sequence.id, engine)
+
+    db_session.refresh(sequence)
+    assert sequence.knowledge_item_ids == [str(engine.knowledge_item_id)]
+    assert sequence.used_knowledge_item_ids == [str(engine.knowledge_item_id)]
+
+
+def test_a_draft_that_used_nothing_stores_an_empty_used_list(db_session: Session) -> None:
+    """No used items: the column holds an empty list, never NULL."""
+    sequence = make_generating_sequence(db_session)
+
+    run_draft(db_session, sequence.id, FakeDraftingEngine())
+
+    db_session.refresh(sequence)
+    assert sequence.used_knowledge_item_ids == []
+
+
 def test_warning_goes_to_ready_with_the_warning_kept(db_session: Session) -> None:
     """A warning still reaches review: Ready, with the warning stored for the screen."""
     sequence = make_generating_sequence(db_session)

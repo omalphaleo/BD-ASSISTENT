@@ -107,9 +107,11 @@ export default function SelectionBar({
     total > 0 ? `Select all ${total.toLocaleString("en-US")} leads` : "Select all";
   const selectAllButtonTitle =
     selectAllTitle ?? `Select all ${total} leads matching the current filters`;
-  // The count is one line that never wraps (so the row never changes height); the full text is its tooltip.
+  // T-635: the total lead count no longer sits beside the Hide filters button (the All tab, the
+  // Select all button and the footer still show it). This note keeps only the selection, on one
+  // line that never wraps; it is empty (and takes no space) while nothing is ticked.
   const selectionTitle = hasSelection
-    ? `${total.toLocaleString("en-US")} ${total === 1 ? "lead" : "leads"} · ${count.toLocaleString("en-US")} selected${selection.kind === "all" ? " (every lead matching the filters)" : ""}`
+    ? `${count.toLocaleString("en-US")} selected${selection.kind === "all" ? " (every lead matching the filters)" : ""}`
     : undefined;
   const campaignReason = count === 0 ? "Tick one or more leads to add them to a campaign" : undefined;
   const assignReason = count === 0 ? "Tick one or more leads to assign them to a rep" : assignTitle;
@@ -135,10 +137,8 @@ export default function SelectionBar({
       <div className={styles.controlLeft}>
         {leading}
         <span className={styles.selectionText} role="status" aria-live="polite" title={selectionTitle}>
-          {total.toLocaleString("en-US")} {total === 1 ? "lead" : "leads"}
           {hasSelection && (
             <>
-              {" · "}
               {count.toLocaleString("en-US")} selected
               {selection.kind === "all" ? " (every lead matching the filters)" : ""}
             </>
@@ -229,7 +229,7 @@ export default function SelectionBar({
                 ? selectAllButtonTitle
                 : nothingLeftToSelect && total > 0
                   ? "Every lead is already selected"
-                  : "There are no leads to select"
+                  : undefined
             }
             onClick={onSelectAllMatching}
           >
@@ -237,7 +237,7 @@ export default function SelectionBar({
           </Button>
         )}
         {trailing}
-      </div>
+        </div>
       </div>
     </div>
   );

@@ -582,6 +582,13 @@ export type AttachmentResponse = {
 export type AttachmentScanStatus = 'not_scanned';
 
 /**
+ * AutoRejectReason
+ *
+ * Why a candidate was hidden by the automatic filters (admin can still rescue it).
+ */
+export type AutoRejectReason = 'too_vague' | 'not_useful' | 'not_in_source' | 'duplicate' | 'not_judged';
+
+/**
  * AvailableSlotsResponse
  *
  * The start slots of one day under the live sending settings, and why there are none.
@@ -1068,6 +1075,163 @@ export type CampaignResponse = {
  * Pausing needs an explicit resume and never resumes by itself (D-015).
  */
 export type CampaignStatus = 'draft' | 'generating' | 'awaiting_review' | 'waiting_for_approval' | 'approved' | 'running' | 'paused' | 'pending_admin_approval' | 'completed' | 'cancelled';
+
+/**
+ * CandidateApproveRequest
+ *
+ * Approve a candidate; `text` replaces its wording first (edit, then approve).
+ */
+export type CandidateApproveRequest = {
+    /**
+     * Text
+     */
+    text?: string | null;
+};
+
+/**
+ * CandidateBulkRequest
+ *
+ * Candidate ids for a bulk approve or reject.
+ */
+export type CandidateBulkRequest = {
+    /**
+     * Ids
+     */
+    ids: Array<string>;
+};
+
+/**
+ * CandidateBulkResponse
+ *
+ * A bulk result: how many changed, how many were skipped (missing or in another state).
+ */
+export type CandidateBulkResponse = {
+    /**
+     * Knowledge Item Ids
+     */
+    knowledge_item_ids: Array<string>;
+    /**
+     * Skipped
+     */
+    skipped: number;
+    /**
+     * Succeeded
+     */
+    succeeded: number;
+};
+
+/**
+ * CandidateCounts
+ *
+ * How many candidates of a source are in each state (counted, never stored).
+ */
+export type CandidateCounts = {
+    /**
+     * Approved
+     */
+    approved: number;
+    /**
+     * Auto Rejected
+     *
+     * Hidden by the filters; the admin can rescue them.
+     */
+    auto_rejected: number;
+    /**
+     * Pending Review
+     *
+     * Survived the filters, waiting for the admin.
+     */
+    pending_review: number;
+    /**
+     * Rejected
+     */
+    rejected: number;
+};
+
+/**
+ * CandidateListResponse
+ *
+ * Candidates matching the filter, in the order they appeared in their source.
+ */
+export type CandidateListResponse = {
+    /**
+     * Items
+     */
+    items: Array<CandidateResponse>;
+    /**
+     * Total
+     */
+    total: number;
+};
+
+/**
+ * CandidateResponse
+ *
+ * One proof-point candidate with the source text it was written from.
+ */
+export type CandidateResponse = {
+    auto_reason: AutoRejectReason | null;
+    /**
+     * Auto Reason Label
+     */
+    auto_reason_label: string | null;
+    /**
+     * Chunk Id
+     */
+    chunk_id: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Knowledge Item Id
+     */
+    knowledge_item_id: string | null;
+    review_state: CandidateReviewState;
+    /**
+     * Reviewed At
+     */
+    reviewed_at: string | null;
+    /**
+     * Source Id
+     */
+    source_id: string;
+    /**
+     * Source Location
+     */
+    source_location: string | null;
+    /**
+     * Source Name
+     */
+    source_name: string;
+    /**
+     * Source Text
+     */
+    source_text: string;
+    /**
+     * Text
+     */
+    text: string;
+    verdict: CandidateVerdict;
+};
+
+/**
+ * CandidateReviewState
+ *
+ * The admin's decision. `retired` means its source was retired before a decision was made.
+ */
+export type CandidateReviewState = 'pending' | 'approved' | 'rejected' | 'retired';
+
+/**
+ * CandidateVerdict
+ *
+ * Result of the automatic filters: pending (survived, shown to the admin) or auto_rejected.
+ */
+export type CandidateVerdict = 'pending' | 'auto_rejected';
 
 /**
  * CellWarningResponse
@@ -3420,6 +3584,35 @@ export type KnowledgeItemUpdate = {
 };
 
 /**
+ * KnowledgePageState
+ *
+ * What the last crawl did with one page of a website source (T-611).
+ *
+ * ok: fetched and read. skipped: deliberately not read (robots.txt, junk path, not HTML, too
+ * large, duplicate content, refused redirect). failed: could not be fetched (timeout, error).
+ * vanished: it was read before and a later crawl found it gone; nothing derived from it is
+ * retired automatically.
+ */
+export type KnowledgePageState = 'ok' | 'skipped' | 'failed' | 'vanished';
+
+/**
+ * KnowledgeSourceStatus
+ *
+ * Pipeline stage of a source: uploaded, extracting text, chunked (AI steps), ready, failed.
+ */
+export type KnowledgeSourceStatus = 'uploaded' | 'extracting' | 'chunked' | 'ready' | 'failed';
+
+/**
+ * KnowledgeSourceType
+ *
+ * Where a knowledge source's text came from: an uploaded file, pasted text or a website.
+ *
+ * `website` was added in T-611 (migration 0047); the source then stores its start URL and its
+ * pages are listed in `knowledge_source_pages`.
+ */
+export type KnowledgeSourceType = 'document' | 'text' | 'website';
+
+/**
  * LabelRequest
  *
  * The category a rep picks for an unclear or unclassified reply.
@@ -3689,6 +3882,10 @@ export type MailboxResponse = {
      * Is Active
      */
     is_active: boolean;
+    /**
+     * Is Disconnected
+     */
+    is_disconnected?: boolean;
     /**
      * Owner Id
      */
@@ -4149,7 +4346,7 @@ export type NotificationProblemResponse = {
  *
  * The alert kinds named in the plan (section R); the list is an [ASSUMPTION] to confirm.
  */
-export type NotificationType = 'failed_send' | 'new_reply' | 'draft_needs_attention' | 'sla_reminder' | 'approval_requested' | 'override_requested' | 'override_decided' | 'changes_submitted' | 'changes_decided' | 'mailbox_pending_approval' | 'mailbox_decided' | 'mailbox_needs_reconnect';
+export type NotificationType = 'failed_send' | 'new_reply' | 'draft_needs_attention' | 'sla_reminder' | 'approval_requested' | 'override_requested' | 'override_decided' | 'changes_submitted' | 'changes_decided' | 'mailbox_pending_approval' | 'mailbox_decided' | 'mailbox_needs_reconnect' | 'unmatched_unsubscribe';
 
 /**
  * OptOutListResponse
@@ -4570,6 +4767,89 @@ export type OwnerSummary = {
      * Name
      */
     name: string;
+};
+
+/**
+ * PageCounts
+ *
+ * How many pages of a website source are in each state (counted from its pages table).
+ */
+export type PageCounts = {
+    /**
+     * Failed
+     *
+     * Could not be fetched.
+     */
+    failed: number;
+    /**
+     * Ok
+     *
+     * Fetched and read.
+     */
+    ok: number;
+    /**
+     * Skipped
+     *
+     * Deliberately not read (robots.txt, not HTML, too large ...).
+     */
+    skipped: number;
+    /**
+     * Vanished
+     *
+     * Read before and gone in a later crawl.
+     */
+    vanished: number;
+    /**
+     * Waiting Analysis
+     *
+     * Read, but not yet through the AI steps.
+     */
+    waiting_analysis: number;
+};
+
+/**
+ * PageListResponse
+ *
+ * A page of a website source's pages, ordered by URL.
+ */
+export type PageListResponse = {
+    /**
+     * Items
+     */
+    items: Array<PageResponse>;
+    /**
+     * Total
+     */
+    total: number;
+};
+
+/**
+ * PageResponse
+ *
+ * One page of a website source and what the last crawl did with it (never page text).
+ */
+export type PageResponse = {
+    /**
+     * Http Status
+     */
+    http_status: number | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Last Fetched At
+     */
+    last_fetched_at: string | null;
+    /**
+     * Reason
+     */
+    reason: string | null;
+    state: KnowledgePageState;
+    /**
+     * Url
+     */
+    url: string;
 };
 
 /**
@@ -6214,6 +6494,10 @@ export type SequenceApprovalRequestResponse = {
     emails: Array<EmailDetail>;
     guidance: GuidanceResponse | null;
     summary: SequenceSummary;
+    /**
+     * Used Knowledge Items
+     */
+    used_knowledge_items?: Array<UsedKnowledgeItem>;
 };
 
 /**
@@ -6228,6 +6512,10 @@ export type SequenceDetail = {
     emails: Array<EmailDetail>;
     guidance: GuidanceResponse | null;
     summary: SequenceSummary;
+    /**
+     * Used Knowledge Items
+     */
+    used_knowledge_items?: Array<UsedKnowledgeItem>;
 };
 
 /**
@@ -6768,6 +7056,50 @@ export type SortDirection = 'asc' | 'desc';
 export type SortField = 'name' | 'company' | 'title' | 'last_contacted_at' | 'created_at';
 
 /**
+ * SourceDeleteResponse
+ *
+ * What permanently deleting a source removed or changed (counts only, T-616).
+ */
+export type SourceDeleteResponse = {
+    /**
+     * Candidates Deleted
+     */
+    candidates_deleted: number;
+    /**
+     * Chunks Deleted
+     */
+    chunks_deleted: number;
+    /**
+     * Items Deleted
+     */
+    items_deleted: number;
+    /**
+     * Items Retired
+     */
+    items_retired: number;
+    /**
+     * Pages Deleted
+     */
+    pages_deleted: number;
+};
+
+/**
+ * SourceListResponse
+ *
+ * Sources, newest first.
+ */
+export type SourceListResponse = {
+    /**
+     * Items
+     */
+    items: Array<SourceResponse>;
+    /**
+     * Total
+     */
+    total: number;
+};
+
+/**
  * SourceProfileDetailResponse
  *
  * One profile with its saved header -> field map and any non-blocking warnings.
@@ -6855,6 +7187,132 @@ export type SourceProfileResponse = {
      * Updated At
      */
     updated_at: string;
+};
+
+/**
+ * SourceResponse
+ *
+ * One knowledge source with its pipeline status and candidate counts.
+ */
+export type SourceResponse = {
+    /**
+     * Chunk Count
+     */
+    chunk_count: number;
+    counts: CandidateCounts;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Created By
+     */
+    created_by: string | null;
+    /**
+     * Error Message
+     */
+    error_message: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Note
+     */
+    note: string | null;
+    page_counts?: PageCounts | null;
+    /**
+     * Retired At
+     */
+    retired_at: string | null;
+    /**
+     * Size Bytes
+     */
+    size_bytes: number;
+    source_type: KnowledgeSourceType;
+    /**
+     * Start Url
+     */
+    start_url?: string | null;
+    status: KnowledgeSourceStatus;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+};
+
+/**
+ * SourceRetireRequest
+ *
+ * How to retire a source: whether items already approved from it are retired as well.
+ */
+export type SourceRetireRequest = {
+    /**
+     * Retire Approved Items
+     */
+    retire_approved_items?: boolean;
+};
+
+/**
+ * SourceRetireResponse
+ *
+ * The retired source and what retiring it changed.
+ */
+export type SourceRetireResponse = {
+    /**
+     * Candidates Retired
+     */
+    candidates_retired: number;
+    /**
+     * Items Retired
+     */
+    items_retired: number;
+    source: SourceResponse;
+};
+
+/**
+ * SourceTextCreate
+ *
+ * Pasted text to add as a source (the file route takes multipart instead).
+ */
+export type SourceTextCreate = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Text
+     */
+    text: string;
+};
+
+/**
+ * SourceUploadResponse
+ *
+ * Result of adding a source: the source, and whether it already existed (same content).
+ */
+export type SourceUploadResponse = {
+    /**
+     * Already Existed
+     */
+    already_existed: boolean;
+    source: SourceResponse;
+};
+
+/**
+ * SourceWebsiteCreate
+ *
+ * A website start URL to import (T-611). Allow-list and address rules are the service's.
+ */
+export type SourceWebsiteCreate = {
+    /**
+     * Url
+     */
+    url: string;
 };
 
 /**
@@ -7566,6 +8024,26 @@ export type UploadResponse = {
      * Worksheets
      */
     worksheets: Array<WorksheetResponse>;
+};
+
+/**
+ * UsedKnowledgeItem
+ *
+ * A knowledge item the draft used, with where it came from (T-618; shown in Stage 3b).
+ */
+export type UsedKnowledgeItem = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Source Name
+     */
+    source_name?: string | null;
+    /**
+     * Title
+     */
+    title: string;
 };
 
 /**
@@ -12466,6 +12944,303 @@ export type ChooseWorksheetImportsImportIdWorksheetPostResponses = {
 
 export type ChooseWorksheetImportsImportIdWorksheetPostResponse = ChooseWorksheetImportsImportIdWorksheetPostResponses[keyof ChooseWorksheetImportsImportIdWorksheetPostResponses];
 
+export type ListKnowledgeCandidatesKnowledgeCandidatesGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Source Id
+         */
+        source_id?: string | null;
+        verdict?: CandidateVerdict;
+        review_state?: CandidateReviewState;
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+    };
+    url: '/knowledge-candidates';
+};
+
+export type ListKnowledgeCandidatesKnowledgeCandidatesGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type ListKnowledgeCandidatesKnowledgeCandidatesGetError = ListKnowledgeCandidatesKnowledgeCandidatesGetErrors[keyof ListKnowledgeCandidatesKnowledgeCandidatesGetErrors];
+
+export type ListKnowledgeCandidatesKnowledgeCandidatesGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: CandidateListResponse;
+};
+
+export type ListKnowledgeCandidatesKnowledgeCandidatesGetResponse = ListKnowledgeCandidatesKnowledgeCandidatesGetResponses[keyof ListKnowledgeCandidatesKnowledgeCandidatesGetResponses];
+
+export type BulkApproveKnowledgeCandidatesKnowledgeCandidatesBulkApprovePostData = {
+    body: CandidateBulkRequest;
+    path?: never;
+    query?: never;
+    url: '/knowledge-candidates/bulk-approve';
+};
+
+export type BulkApproveKnowledgeCandidatesKnowledgeCandidatesBulkApprovePostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type BulkApproveKnowledgeCandidatesKnowledgeCandidatesBulkApprovePostError = BulkApproveKnowledgeCandidatesKnowledgeCandidatesBulkApprovePostErrors[keyof BulkApproveKnowledgeCandidatesKnowledgeCandidatesBulkApprovePostErrors];
+
+export type BulkApproveKnowledgeCandidatesKnowledgeCandidatesBulkApprovePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: CandidateBulkResponse;
+};
+
+export type BulkApproveKnowledgeCandidatesKnowledgeCandidatesBulkApprovePostResponse = BulkApproveKnowledgeCandidatesKnowledgeCandidatesBulkApprovePostResponses[keyof BulkApproveKnowledgeCandidatesKnowledgeCandidatesBulkApprovePostResponses];
+
+export type BulkRejectKnowledgeCandidatesKnowledgeCandidatesBulkRejectPostData = {
+    body: CandidateBulkRequest;
+    path?: never;
+    query?: never;
+    url: '/knowledge-candidates/bulk-reject';
+};
+
+export type BulkRejectKnowledgeCandidatesKnowledgeCandidatesBulkRejectPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type BulkRejectKnowledgeCandidatesKnowledgeCandidatesBulkRejectPostError = BulkRejectKnowledgeCandidatesKnowledgeCandidatesBulkRejectPostErrors[keyof BulkRejectKnowledgeCandidatesKnowledgeCandidatesBulkRejectPostErrors];
+
+export type BulkRejectKnowledgeCandidatesKnowledgeCandidatesBulkRejectPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: CandidateBulkResponse;
+};
+
+export type BulkRejectKnowledgeCandidatesKnowledgeCandidatesBulkRejectPostResponse = BulkRejectKnowledgeCandidatesKnowledgeCandidatesBulkRejectPostResponses[keyof BulkRejectKnowledgeCandidatesKnowledgeCandidatesBulkRejectPostResponses];
+
+export type GetKnowledgeCandidateKnowledgeCandidatesCandidateIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Candidate Id
+         */
+        candidate_id: string;
+    };
+    query?: never;
+    url: '/knowledge-candidates/{candidate_id}';
+};
+
+export type GetKnowledgeCandidateKnowledgeCandidatesCandidateIdGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * No such candidate.
+     */
+    404: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type GetKnowledgeCandidateKnowledgeCandidatesCandidateIdGetError = GetKnowledgeCandidateKnowledgeCandidatesCandidateIdGetErrors[keyof GetKnowledgeCandidateKnowledgeCandidatesCandidateIdGetErrors];
+
+export type GetKnowledgeCandidateKnowledgeCandidatesCandidateIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: CandidateResponse;
+};
+
+export type GetKnowledgeCandidateKnowledgeCandidatesCandidateIdGetResponse = GetKnowledgeCandidateKnowledgeCandidatesCandidateIdGetResponses[keyof GetKnowledgeCandidateKnowledgeCandidatesCandidateIdGetResponses];
+
+export type ApproveKnowledgeCandidateKnowledgeCandidatesCandidateIdApprovePostData = {
+    /**
+     * Body
+     */
+    body?: CandidateApproveRequest | null;
+    path: {
+        /**
+         * Candidate Id
+         */
+        candidate_id: string;
+    };
+    query?: never;
+    url: '/knowledge-candidates/{candidate_id}/approve';
+};
+
+export type ApproveKnowledgeCandidateKnowledgeCandidatesCandidateIdApprovePostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such candidate.
+     */
+    404: unknown;
+    /**
+     * Hidden by the filters, or already decided.
+     */
+    409: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type ApproveKnowledgeCandidateKnowledgeCandidatesCandidateIdApprovePostError = ApproveKnowledgeCandidateKnowledgeCandidatesCandidateIdApprovePostErrors[keyof ApproveKnowledgeCandidateKnowledgeCandidatesCandidateIdApprovePostErrors];
+
+export type ApproveKnowledgeCandidateKnowledgeCandidatesCandidateIdApprovePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: CandidateResponse;
+};
+
+export type ApproveKnowledgeCandidateKnowledgeCandidatesCandidateIdApprovePostResponse = ApproveKnowledgeCandidateKnowledgeCandidatesCandidateIdApprovePostResponses[keyof ApproveKnowledgeCandidateKnowledgeCandidatesCandidateIdApprovePostResponses];
+
+export type RejectKnowledgeCandidateKnowledgeCandidatesCandidateIdRejectPostData = {
+    body?: never;
+    path: {
+        /**
+         * Candidate Id
+         */
+        candidate_id: string;
+    };
+    query?: never;
+    url: '/knowledge-candidates/{candidate_id}/reject';
+};
+
+export type RejectKnowledgeCandidateKnowledgeCandidatesCandidateIdRejectPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such candidate.
+     */
+    404: unknown;
+    /**
+     * Already decided.
+     */
+    409: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type RejectKnowledgeCandidateKnowledgeCandidatesCandidateIdRejectPostError = RejectKnowledgeCandidateKnowledgeCandidatesCandidateIdRejectPostErrors[keyof RejectKnowledgeCandidateKnowledgeCandidatesCandidateIdRejectPostErrors];
+
+export type RejectKnowledgeCandidateKnowledgeCandidatesCandidateIdRejectPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: CandidateResponse;
+};
+
+export type RejectKnowledgeCandidateKnowledgeCandidatesCandidateIdRejectPostResponse = RejectKnowledgeCandidateKnowledgeCandidatesCandidateIdRejectPostResponses[keyof RejectKnowledgeCandidateKnowledgeCandidatesCandidateIdRejectPostResponses];
+
+export type RescueKnowledgeCandidateKnowledgeCandidatesCandidateIdRescuePostData = {
+    body?: never;
+    path: {
+        /**
+         * Candidate Id
+         */
+        candidate_id: string;
+    };
+    query?: never;
+    url: '/knowledge-candidates/{candidate_id}/rescue';
+};
+
+export type RescueKnowledgeCandidateKnowledgeCandidatesCandidateIdRescuePostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such candidate.
+     */
+    404: unknown;
+    /**
+     * Not hidden, or already decided.
+     */
+    409: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type RescueKnowledgeCandidateKnowledgeCandidatesCandidateIdRescuePostError = RescueKnowledgeCandidateKnowledgeCandidatesCandidateIdRescuePostErrors[keyof RescueKnowledgeCandidateKnowledgeCandidatesCandidateIdRescuePostErrors];
+
+export type RescueKnowledgeCandidateKnowledgeCandidatesCandidateIdRescuePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: CandidateResponse;
+};
+
+export type RescueKnowledgeCandidateKnowledgeCandidatesCandidateIdRescuePostResponse = RescueKnowledgeCandidateKnowledgeCandidatesCandidateIdRescuePostResponses[keyof RescueKnowledgeCandidateKnowledgeCandidatesCandidateIdRescuePostResponses];
+
 export type ListKnowledgeItemsKnowledgeItemsGetData = {
     body?: never;
     path?: never;
@@ -12716,6 +13491,455 @@ export type RetireKnowledgeItemKnowledgeItemsItemIdRetirePostResponses = {
 };
 
 export type RetireKnowledgeItemKnowledgeItemsItemIdRetirePostResponse = RetireKnowledgeItemKnowledgeItemsItemIdRetirePostResponses[keyof RetireKnowledgeItemKnowledgeItemsItemIdRetirePostResponses];
+
+export type ListKnowledgeSourcesKnowledgeSourcesGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Include Retired
+         */
+        include_retired?: boolean;
+    };
+    url: '/knowledge-sources';
+};
+
+export type ListKnowledgeSourcesKnowledgeSourcesGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type ListKnowledgeSourcesKnowledgeSourcesGetError = ListKnowledgeSourcesKnowledgeSourcesGetErrors[keyof ListKnowledgeSourcesKnowledgeSourcesGetErrors];
+
+export type ListKnowledgeSourcesKnowledgeSourcesGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: SourceListResponse;
+};
+
+export type ListKnowledgeSourcesKnowledgeSourcesGetResponse = ListKnowledgeSourcesKnowledgeSourcesGetResponses[keyof ListKnowledgeSourcesKnowledgeSourcesGetResponses];
+
+export type AddKnowledgeTextKnowledgeSourcesTextPostData = {
+    body: SourceTextCreate;
+    path?: never;
+    query?: never;
+    url: '/knowledge-sources/text';
+};
+
+export type AddKnowledgeTextKnowledgeSourcesTextPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * The text is longer than the limit.
+     */
+    413: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type AddKnowledgeTextKnowledgeSourcesTextPostError = AddKnowledgeTextKnowledgeSourcesTextPostErrors[keyof AddKnowledgeTextKnowledgeSourcesTextPostErrors];
+
+export type AddKnowledgeTextKnowledgeSourcesTextPostResponses = {
+    /**
+     * Same text already added.
+     */
+    200: SourceUploadResponse;
+    /**
+     * Successful Response
+     */
+    201: SourceUploadResponse;
+};
+
+export type AddKnowledgeTextKnowledgeSourcesTextPostResponse = AddKnowledgeTextKnowledgeSourcesTextPostResponses[keyof AddKnowledgeTextKnowledgeSourcesTextPostResponses];
+
+export type UploadKnowledgeDocumentKnowledgeSourcesUploadPostData = {
+    body: {
+        file: Blob | File;
+    };
+    path?: never;
+    query?: never;
+    url: '/knowledge-sources/upload';
+};
+
+export type UploadKnowledgeDocumentKnowledgeSourcesUploadPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * File larger than the limit.
+     */
+    413: UploadErrorResponse;
+    /**
+     * Not a PDF, DOCX, TXT or MD file.
+     */
+    415: UploadErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type UploadKnowledgeDocumentKnowledgeSourcesUploadPostError = UploadKnowledgeDocumentKnowledgeSourcesUploadPostErrors[keyof UploadKnowledgeDocumentKnowledgeSourcesUploadPostErrors];
+
+export type UploadKnowledgeDocumentKnowledgeSourcesUploadPostResponses = {
+    /**
+     * Same content already added.
+     */
+    200: SourceUploadResponse;
+    /**
+     * Successful Response
+     */
+    201: SourceUploadResponse;
+};
+
+export type UploadKnowledgeDocumentKnowledgeSourcesUploadPostResponse = UploadKnowledgeDocumentKnowledgeSourcesUploadPostResponses[keyof UploadKnowledgeDocumentKnowledgeSourcesUploadPostResponses];
+
+export type AddKnowledgeWebsiteKnowledgeSourcesWebsitePostData = {
+    body: SourceWebsiteCreate;
+    path?: never;
+    query?: never;
+    url: '/knowledge-sources/website';
+};
+
+export type AddKnowledgeWebsiteKnowledgeSourcesWebsitePostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type AddKnowledgeWebsiteKnowledgeSourcesWebsitePostError = AddKnowledgeWebsiteKnowledgeSourcesWebsitePostErrors[keyof AddKnowledgeWebsiteKnowledgeSourcesWebsitePostErrors];
+
+export type AddKnowledgeWebsiteKnowledgeSourcesWebsitePostResponses = {
+    /**
+     * Same start URL already added.
+     */
+    200: SourceUploadResponse;
+    /**
+     * Successful Response
+     */
+    201: SourceUploadResponse;
+};
+
+export type AddKnowledgeWebsiteKnowledgeSourcesWebsitePostResponse = AddKnowledgeWebsiteKnowledgeSourcesWebsitePostResponses[keyof AddKnowledgeWebsiteKnowledgeSourcesWebsitePostResponses];
+
+export type DeleteKnowledgeSourceKnowledgeSourcesSourceIdDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Source Id
+         */
+        source_id: string;
+    };
+    query?: {
+        /**
+         * Delete Approved Items
+         */
+        delete_approved_items?: boolean;
+    };
+    url: '/knowledge-sources/{source_id}';
+};
+
+export type DeleteKnowledgeSourceKnowledgeSourcesSourceIdDeleteErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such knowledge source.
+     */
+    404: unknown;
+    /**
+     * The source is still being processed.
+     */
+    409: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type DeleteKnowledgeSourceKnowledgeSourcesSourceIdDeleteError = DeleteKnowledgeSourceKnowledgeSourcesSourceIdDeleteErrors[keyof DeleteKnowledgeSourceKnowledgeSourcesSourceIdDeleteErrors];
+
+export type DeleteKnowledgeSourceKnowledgeSourcesSourceIdDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    200: SourceDeleteResponse;
+};
+
+export type DeleteKnowledgeSourceKnowledgeSourcesSourceIdDeleteResponse = DeleteKnowledgeSourceKnowledgeSourcesSourceIdDeleteResponses[keyof DeleteKnowledgeSourceKnowledgeSourcesSourceIdDeleteResponses];
+
+export type GetKnowledgeSourceKnowledgeSourcesSourceIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Source Id
+         */
+        source_id: string;
+    };
+    query?: never;
+    url: '/knowledge-sources/{source_id}';
+};
+
+export type GetKnowledgeSourceKnowledgeSourcesSourceIdGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * No such knowledge source.
+     */
+    404: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type GetKnowledgeSourceKnowledgeSourcesSourceIdGetError = GetKnowledgeSourceKnowledgeSourcesSourceIdGetErrors[keyof GetKnowledgeSourceKnowledgeSourcesSourceIdGetErrors];
+
+export type GetKnowledgeSourceKnowledgeSourcesSourceIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: SourceResponse;
+};
+
+export type GetKnowledgeSourceKnowledgeSourcesSourceIdGetResponse = GetKnowledgeSourceKnowledgeSourcesSourceIdGetResponses[keyof GetKnowledgeSourceKnowledgeSourcesSourceIdGetResponses];
+
+export type ListKnowledgeSourcePagesKnowledgeSourcesSourceIdPagesGetData = {
+    body?: never;
+    path: {
+        /**
+         * Source Id
+         */
+        source_id: string;
+    };
+    query?: {
+        /**
+         * State
+         */
+        state?: KnowledgePageState | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+    };
+    url: '/knowledge-sources/{source_id}/pages';
+};
+
+export type ListKnowledgeSourcePagesKnowledgeSourcesSourceIdPagesGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * No such knowledge source.
+     */
+    404: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type ListKnowledgeSourcePagesKnowledgeSourcesSourceIdPagesGetError = ListKnowledgeSourcePagesKnowledgeSourcesSourceIdPagesGetErrors[keyof ListKnowledgeSourcePagesKnowledgeSourcesSourceIdPagesGetErrors];
+
+export type ListKnowledgeSourcePagesKnowledgeSourcesSourceIdPagesGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: PageListResponse;
+};
+
+export type ListKnowledgeSourcePagesKnowledgeSourcesSourceIdPagesGetResponse = ListKnowledgeSourcePagesKnowledgeSourcesSourceIdPagesGetResponses[keyof ListKnowledgeSourcePagesKnowledgeSourcesSourceIdPagesGetResponses];
+
+export type ResyncKnowledgeSourceKnowledgeSourcesSourceIdResyncPostData = {
+    body?: never;
+    path: {
+        /**
+         * Source Id
+         */
+        source_id: string;
+    };
+    query?: never;
+    url: '/knowledge-sources/{source_id}/resync';
+};
+
+export type ResyncKnowledgeSourceKnowledgeSourcesSourceIdResyncPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such knowledge source.
+     */
+    404: unknown;
+    /**
+     * Not a website, retired, or still being processed.
+     */
+    409: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type ResyncKnowledgeSourceKnowledgeSourcesSourceIdResyncPostError = ResyncKnowledgeSourceKnowledgeSourcesSourceIdResyncPostErrors[keyof ResyncKnowledgeSourceKnowledgeSourcesSourceIdResyncPostErrors];
+
+export type ResyncKnowledgeSourceKnowledgeSourcesSourceIdResyncPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: SourceResponse;
+};
+
+export type ResyncKnowledgeSourceKnowledgeSourcesSourceIdResyncPostResponse = ResyncKnowledgeSourceKnowledgeSourcesSourceIdResyncPostResponses[keyof ResyncKnowledgeSourceKnowledgeSourcesSourceIdResyncPostResponses];
+
+export type RetireKnowledgeSourceKnowledgeSourcesSourceIdRetirePostData = {
+    body: SourceRetireRequest;
+    path: {
+        /**
+         * Source Id
+         */
+        source_id: string;
+    };
+    query?: never;
+    url: '/knowledge-sources/{source_id}/retire';
+};
+
+export type RetireKnowledgeSourceKnowledgeSourcesSourceIdRetirePostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such knowledge source.
+     */
+    404: unknown;
+    /**
+     * The source is already retired.
+     */
+    409: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type RetireKnowledgeSourceKnowledgeSourcesSourceIdRetirePostError = RetireKnowledgeSourceKnowledgeSourcesSourceIdRetirePostErrors[keyof RetireKnowledgeSourceKnowledgeSourcesSourceIdRetirePostErrors];
+
+export type RetireKnowledgeSourceKnowledgeSourcesSourceIdRetirePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: SourceRetireResponse;
+};
+
+export type RetireKnowledgeSourceKnowledgeSourcesSourceIdRetirePostResponse = RetireKnowledgeSourceKnowledgeSourcesSourceIdRetirePostResponses[keyof RetireKnowledgeSourceKnowledgeSourcesSourceIdRetirePostResponses];
+
+export type RetryKnowledgeSourceKnowledgeSourcesSourceIdRetryPostData = {
+    body?: never;
+    path: {
+        /**
+         * Source Id
+         */
+        source_id: string;
+    };
+    query?: never;
+    url: '/knowledge-sources/{source_id}/retry';
+};
+
+export type RetryKnowledgeSourceKnowledgeSourcesSourceIdRetryPostErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * No such knowledge source.
+     */
+    404: unknown;
+    /**
+     * The source did not fail, or is retired.
+     */
+    409: unknown;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type RetryKnowledgeSourceKnowledgeSourcesSourceIdRetryPostError = RetryKnowledgeSourceKnowledgeSourcesSourceIdRetryPostErrors[keyof RetryKnowledgeSourceKnowledgeSourcesSourceIdRetryPostErrors];
+
+export type RetryKnowledgeSourceKnowledgeSourcesSourceIdRetryPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: SourceResponse;
+};
+
+export type RetryKnowledgeSourceKnowledgeSourcesSourceIdRetryPostResponse = RetryKnowledgeSourceKnowledgeSourcesSourceIdRetryPostResponses[keyof RetryKnowledgeSourceKnowledgeSourcesSourceIdRetryPostResponses];
 
 export type ListApprovalsMailboxApprovalsGetData = {
     body?: never;

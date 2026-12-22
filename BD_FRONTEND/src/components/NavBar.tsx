@@ -4,7 +4,7 @@
  * The vertical side navigation of the signed-in shell (replaces the top navbar).
  *
  * Needed so every page shares one left-hand menu: the primary pages (Dashboard, Leads with Import
- * and Opt-outs, Campaigns, Review, Outbox, Replies, Knowledge base) and, at the end, the admin pages
+ * and Opt-outs, Campaigns, Review, Outbox, Inbox (the Replies page), Knowledge base) and, at the end, the admin pages
  * (Writing style, Configuration, Dev testing). It keeps the entries, order, role visibility and active-page
  * logic of `buildNavModel` / `activeNavPath`: only the look changed. A group (Leads, Admin menu)
  * is an expandable section: its toggle has `aria-expanded`, and it opens by itself while one of
@@ -66,6 +66,8 @@ function SideGroup({ label, href, iconKey, items, activePath }: GroupProps) {
           <Link
             href={href}
             className="side-link"
+            aria-label={label} // T-649: the collapsed rail hides the label, so the name is set here
+            title={label}
             aria-current={activePath === href ? "page" : undefined}
           >
             <NavIcon iconKey={iconKey} />
@@ -86,6 +88,8 @@ function SideGroup({ label, href, iconKey, items, activePath }: GroupProps) {
         <button
           type="button"
           className="side-link side-link-button"
+          aria-label={label}
+          title={label}
           aria-expanded={open}
           aria-controls={open ? listId : undefined}
           onClick={toggle}
@@ -140,6 +144,8 @@ export default function NavBar() {
             key={entry.path}
             href={entry.path}
             className="side-link"
+            aria-label={entry.label}
+            title={entry.label}
             aria-current={entry.path === activePath ? "page" : undefined}
           >
             <NavIcon iconKey={entry.path} />
@@ -160,6 +166,8 @@ export default function NavBar() {
         <Link
           href={model.adminMenu[0].path}
           className="side-link"
+          aria-label={model.adminMenu[0].label}
+          title={model.adminMenu[0].label}
           aria-current={model.adminMenu[0].path === activePath ? "page" : undefined}
         >
           <NavIcon iconKey={model.adminMenu[0].path} />

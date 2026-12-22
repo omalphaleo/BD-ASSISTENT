@@ -134,7 +134,7 @@
   align-items: center;
   gap: 10px;
   padding: 10px 12px;
-  font-size: 16px;
+  font-size: var(--text-small);
   font-weight: 500;
   letter-spacing: 0;
   text-transform: none;
@@ -279,7 +279,7 @@
 
 .sidebar-account .sidebar-account-name {
   overflow: hidden;
-  font-size: var(--text-md, 16px);
+  font-size: var(--text-small);
   font-weight: 700;
   color: #ffffff;
   text-overflow: ellipsis;
@@ -331,7 +331,7 @@
 .sidebar-account .nav-menu-action {
   min-height: 0;
   padding: 11px 12px;
-  font-size: var(--text-md, 15px);
+  font-size: var(--text-small);
   font-weight: 500;
   color: #1e293b;
   background: none;
@@ -460,3 +460,384 @@
   }
 }
 
+/* ---- T-627: navigation sizes and states (every page: the sidebar is one shell). Sizes written as
+   N / --app-zoom are N pixels at 100% zoom (the app runs at 60%). Main rows are 40px, sub-item
+   rows 34px, 2px apart; main icons 18px, sub-item icons 16px; colours are the original ones. ---- */
+.side-nav {
+  gap: calc(2px / var(--app-zoom));
+}
+
+.side-link,
+.side-sublink {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding-block: 0;
+  padding-inline: calc(12px / var(--app-zoom));
+  line-height: 1.25;
+}
+
+.side-link {
+  min-height: calc(44px / var(--app-zoom)); /* T-637: was 40 */
+}
+
+/* Room for the arrow at the right end of the Leads and Settings menu rows. */
+.side-group-head .side-link,
+.side-link-button {
+  padding-inline-end: calc(36px / var(--app-zoom));
+}
+
+.side-link .side-icon {
+  width: calc(21px / var(--app-zoom));
+  height: calc(21px / var(--app-zoom));
+}
+
+/* Sub-items: 2px smaller than the main labels and never below 13px; the same weight; the dark
+   sidebar text token (about 11:1 on the sidebar background). */
+.side-sublink {
+  gap: calc(8px / var(--app-zoom));
+  min-height: calc(38px / var(--app-zoom)); /* was 34 */
+  padding-inline: calc(8px / var(--app-zoom));
+  font-size: var(--text-small); /* sub-items: 14px (T-638) */
+  font-weight: 500;
+  color: var(--navbar-muted);
+}
+
+.side-sublink .side-icon {
+  width: calc(18px / var(--app-zoom));
+  height: calc(18px / var(--app-zoom));
+}
+
+/* Current page, at either level: the rounded navy pill with white text. The parent of a current
+   sub-page keeps the highlight it already had (the Settings menu button). */
+.side-link[aria-current="page"],
+.side-sublink[aria-current="page"] {
+  font-weight: 600;
+  color: #ffffff;
+  background: #0f234b;
+  border-radius: 10px;
+}
+
+/* Sub-items: indented, with the thin guide line under the centre of the parent's icon (12px
+   padding plus half of the 18px icon = 21px). */
+.side-sublist {
+  gap: calc(2px / var(--app-zoom));
+  margin: calc(2px / var(--app-zoom)) 0 0 calc(21px / var(--app-zoom));
+  padding-left: calc(12px / var(--app-zoom));
+  border-left: 1px solid var(--border-strong);
+}
+
+/* The arrows of Leads and the Settings menu: the same 12px size, 12px from the right edge,
+   centred on the row. The Leads arrow keeps its own button but has a larger click area. */
+.side-chevron {
+  width: calc(12px / var(--app-zoom));
+  height: calc(12px / var(--app-zoom));
+}
+
+.side-toggle {
+  right: calc(12px / var(--app-zoom));
+  width: calc(12px / var(--app-zoom));
+  height: calc(12px / var(--app-zoom));
+}
+
+.side-toggle::before {
+  position: absolute;
+  inset: calc(-12px / var(--app-zoom));
+  content: "";
+}
+
+.side-link-button .side-chevron {
+  right: calc(12px / var(--app-zoom));
+  margin-top: calc(-6px / var(--app-zoom));
+}
+
+/* Focus ring on both levels. */
+.side-link:focus-visible,
+.side-sublink:focus-visible,
+.side-toggle:focus-visible {
+  outline: 2px solid var(--navbar-fg);
+  outline-offset: -2px;
+}
+
+/* The rule and the space between the working pages and Knowledge Base / Settings. */
+.side-nav > a[href="/content/knowledge"] {
+  margin-top: calc(24px / var(--app-zoom));
+}
+
+.side-nav > a[href="/content/knowledge"]::before {
+  top: calc(-12px / var(--app-zoom));
+}
+
+/* Bottom profile: 12px padding, avatar and text centred, name and email on one line each. */
+.sidebar-account {
+  z-index: 1;
+}
+
+.sidebar-account .nav-dropdown-button {
+  box-sizing: border-box;
+  align-items: center;
+  min-height: 0;
+  padding: calc(12px / var(--app-zoom));
+}
+
+.sidebar-account .nav-dropdown-button > span {
+  align-items: center;
+}
+
+/* ---- T-640: the navigation's own explicit rules ----
+   Cause of the regression: the base rule `.side-link` in globals.css (a stacked, centred, bold,
+   uppercase tile: flex-direction: column, align-items: center, text-align: center,
+   text-transform: uppercase, font-weight: 700, 0.03em tracking) has the same specificity as the
+   one-row overrides above, so whichever stylesheet loads last wins. The overrides rely on loading
+   after globals.css ("It loads after the base rules"); that order is not guaranteed once the Inter
+   package import was added to the root layout, and the base tile style showed through.
+   Every rule here is scoped by `.app-sidebar`, which makes it win whatever the load order is, and
+   restates all the properties the base tile sets, so the navigation no longer depends on it.
+   Sizes written as N / --app-zoom are N pixels at 100% zoom (the app runs at 60%). */
+.app-sidebar .side-nav {
+  gap: calc(2px / var(--app-zoom));
+}
+
+.app-sidebar .side-link,
+.app-sidebar .side-sublink {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: calc(10px / var(--app-zoom));
+  width: 100%;
+  padding: 0 calc(12px / var(--app-zoom));
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0;
+  text-align: left;
+  text-transform: none;
+  color: var(--navbar-muted);
+  background: none;
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+/* Main items: 16px text, 18px icon, 44px high. */
+.app-sidebar .side-link {
+  min-height: calc(44px / var(--app-zoom));
+  font-size: var(--text-body);
+}
+
+.app-sidebar .side-link .side-icon {
+  flex: none;
+  width: calc(18px / var(--app-zoom));
+  height: calc(18px / var(--app-zoom));
+}
+
+/* Sub-items: 14px text, 16px icon, 38px high, the same weight as the main items. */
+.app-sidebar .side-sublink {
+  min-height: calc(38px / var(--app-zoom));
+  padding-inline: calc(8px / var(--app-zoom));
+  font-size: var(--text-small);
+}
+
+.app-sidebar .side-sublink .side-icon {
+  flex: none;
+  width: calc(16px / var(--app-zoom));
+  height: calc(16px / var(--app-zoom));
+}
+
+/* Labels stay on one line. */
+.app-sidebar .side-link .side-label,
+.app-sidebar .side-sublink .side-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Indented sub-items; the guide line sits under the centre of the parent's icon
+   (12px padding + half of the 18px icon = 21px). */
+.app-sidebar .side-sublist {
+  gap: calc(2px / var(--app-zoom));
+  margin: calc(2px / var(--app-zoom)) 0 0 calc(21px / var(--app-zoom));
+  padding: 0 0 0 calc(12px / var(--app-zoom));
+  border-left: 1px solid #b4c3d8;
+}
+
+/* Section arrows (Leads, Settings): 12px from the right edge, centred on the row. */
+.app-sidebar .side-link-button {
+  position: relative;
+  padding-right: calc(36px / var(--app-zoom));
+}
+
+.app-sidebar .side-link-button .side-chevron {
+  position: absolute;
+  top: 50%;
+  right: calc(12px / var(--app-zoom));
+  flex: none;
+  width: calc(12px / var(--app-zoom));
+  height: calc(12px / var(--app-zoom));
+  margin-top: calc(-6px / var(--app-zoom));
+}
+
+.app-sidebar .side-group-head .side-link {
+  padding-right: calc(36px / var(--app-zoom));
+}
+
+.app-sidebar .side-toggle {
+  position: absolute;
+  top: 50%;
+  right: calc(12px / var(--app-zoom));
+  width: calc(12px / var(--app-zoom));
+  height: calc(12px / var(--app-zoom));
+  transform: translateY(-50%);
+}
+
+/* Hover, focus and the current page: as before, but a flat rounded background (no shadow). The
+   parent of the current sub-page and the current sub-page are both highlighted. */
+.app-sidebar .side-link:hover,
+.app-sidebar .side-sublink:hover,
+.app-sidebar .side-toggle:hover {
+  color: #0f234b;
+  background: rgba(15, 35, 75, 0.06);
+}
+
+.app-sidebar .side-link:focus-visible,
+.app-sidebar .side-sublink:focus-visible,
+.app-sidebar .side-toggle:focus-visible {
+  outline: 2px solid var(--navbar-fg);
+  outline-offset: -2px;
+}
+
+.app-sidebar .side-link[aria-current="page"],
+.app-sidebar .side-sublink[aria-current="page"],
+.app-sidebar .side-group[data-active="true"] > .side-link-button {
+  font-weight: 600;
+  color: #ffffff;
+  background: #0f234b;
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+.app-sidebar .side-link[aria-current="page"]:hover,
+.app-sidebar .side-sublink[aria-current="page"]:hover,
+.app-sidebar .side-group[data-active="true"] > .side-link-button:hover {
+  color: #ffffff;
+  background: #18346b;
+}
+
+.app-sidebar .side-group[data-active="true"] .side-toggle {
+  color: #ffffff;
+}
+
+/* Bottom profile card: name and email each on one line with an ellipsis, 12px padding all round
+   (the chevron stays inside it). */
+.app-sidebar .sidebar-account .nav-dropdown-button {
+  box-sizing: border-box;
+  padding: calc(12px / var(--app-zoom));
+}
+
+.app-sidebar .sidebar-account .sidebar-account-name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-sidebar .sidebar-account .sidebar-account-email {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- T-649: the collapsed (icon-only) rail, one layout for every row ----
+   Cause: the T-640 rule `.app-sidebar .side-group-head .side-link` (padding-right for the chevron)
+   has the same specificity as the collapsed `.side-link` rule and comes later, so the Leads row
+   (the only plain link inside a `.side-group-head`) kept 36px of right padding and its icon sat
+   left of centre; its flex-start alignment also came from `.app-sidebar .side-link`. The rules
+   below are more specific and restate the whole collapsed layout for plain links, the Leads head
+   link and the Settings group button alike. The expanded sidebar is not touched. */
+@media (min-width: 1024px) {
+  .app-shell[data-sidebar="closed"] .app-sidebar .side-link,
+  .app-shell[data-sidebar="closed"] .app-sidebar .side-group-head .side-link,
+  .app-shell[data-sidebar="closed"] .app-sidebar .side-link-button {
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    width: 100%;
+    height: calc(44px / var(--app-zoom));
+    min-height: calc(44px / var(--app-zoom));
+    padding: 0;
+    background: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  /* Label and arrows take no space (the accessible name comes from aria-label). */
+  .app-shell[data-sidebar="closed"] .app-sidebar .side-link .side-label,
+  .app-shell[data-sidebar="closed"] .app-sidebar .side-link .side-chevron,
+  .app-shell[data-sidebar="closed"] .app-sidebar .side-toggle {
+    display: none;
+  }
+
+  /* The icon: 18px, above the highlight square. */
+  .app-shell[data-sidebar="closed"] .app-sidebar .side-link .side-icon {
+    position: relative;
+    z-index: 1;
+    flex: none;
+    width: calc(18px / var(--app-zoom));
+    height: calc(18px / var(--app-zoom));
+  }
+
+  /* The highlight is a centred 40 x 40 rounded square behind the icon. */
+  .app-shell[data-sidebar="closed"] .app-sidebar .side-link::before {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: calc(40px / var(--app-zoom));
+    height: calc(40px / var(--app-zoom));
+    content: "";
+    background: transparent;
+    border-radius: 10px;
+    transform: translate(-50%, -50%);
+  }
+
+  .app-shell[data-sidebar="closed"] .app-sidebar .side-link:hover::before {
+    background: rgba(15, 35, 75, 0.06);
+  }
+
+  .app-shell[data-sidebar="closed"] .app-sidebar .side-link:focus-visible {
+    outline: none;
+  }
+
+  .app-shell[data-sidebar="closed"] .app-sidebar .side-link:focus-visible::before {
+    outline: 2px solid var(--navbar-fg);
+    outline-offset: -2px;
+  }
+
+  /* Current page, or a group whose child page is current: the same navy square, white icon. */
+  .app-shell[data-sidebar="closed"] .app-sidebar .side-link[aria-current="page"],
+  .app-shell[data-sidebar="closed"] .app-sidebar .side-group[data-active="true"] .side-group-head .side-link,
+  .app-shell[data-sidebar="closed"] .app-sidebar .side-group[data-active="true"] > .side-link-button {
+    color: #ffffff;
+    background: none;
+  }
+
+  .app-shell[data-sidebar="closed"] .app-sidebar .side-link[aria-current="page"]::before,
+  .app-shell[data-sidebar="closed"] .app-sidebar .side-group[data-active="true"] .side-group-head .side-link::before,
+  .app-shell[data-sidebar="closed"] .app-sidebar .side-group[data-active="true"] > .side-link-button::before {
+    background: #0f234b;
+  }
+
+  .app-shell[data-sidebar="closed"] .app-sidebar .side-link[aria-current="page"]:hover::before,
+  .app-shell[data-sidebar="closed"] .app-sidebar .side-group[data-active="true"] .side-group-head .side-link:hover::before,
+  .app-shell[data-sidebar="closed"] .app-sidebar .side-group[data-active="true"] > .side-link-button:hover::before {
+    background: #18346b;
+  }
+}

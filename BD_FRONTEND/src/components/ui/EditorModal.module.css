@@ -53,8 +53,8 @@
 
 .title {
   margin: 0;
-  font-size: var(--text-section);
-  font-weight: 700;
+  font-size: var(--text-large);
+  font-weight: 600;
   color: var(--text-primary);
 }
 
@@ -115,8 +115,8 @@
   align-items: center;
   gap: var(--space-2);
   margin: 0 0 var(--space-3);
-  font-size: var(--text-base, 1rem);
-  font-weight: 700;
+  font-size: var(--text-large);
+  font-weight: 600;
   color: var(--text-primary);
 }
 
@@ -185,8 +185,8 @@
 
 .cardTitle {
   margin: 0;
-  font-size: var(--text-section);
-  font-weight: 700;
+  font-size: var(--text-large);
+  font-weight: 600;
   color: var(--text-primary);
 }
 

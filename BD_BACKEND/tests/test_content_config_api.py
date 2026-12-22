@@ -4,7 +4,9 @@ Needed because these settings steer every AI draft: only an admin may change the
 reads them (D-113), each real change saves a version and an audit row without the wording
 (D-112), "restore default" returns one item to the built-in values, and a structure edit must
 never break the fixed/AI split or the opt-out footer (D-084, D-079). Users are synthetic and sign
-in through a real session cookie; the defaults are loaded with the seed function.
+in through a real session cookie; the defaults are loaded with the seed function. A test that
+needs a profile without wording or history blanks it itself (`_blank_size_profile`), so the
+result does not depend on which profiles happen to ship with default text.
 """
 
 from collections.abc import Iterator
@@ -14,21 +16,24 @@ from csrf_client import CsrfTestClient
 from factories.core import make_user
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.audit.models import AuditLog
 from app.config import get_settings
 from app.content.defaults import DEFAULT_VOICE, SIZE_DEFAULTS_BY_KEY
 from app.content.models import (
+    ConfigType,
     ConfigVersion,
     EmailStructure,
     EmailStructureStep,
+    SizeProfile,
     SizeProfileKey,
     StructureSection,
     VoiceSetting,
 )
 from app.content.seed_defaults import seed_defaults
+from app.content.voice_profiles import PROFILE_GUIDANCE_FIELDS
 from app.core import services
 from app.core.models import User, UserRole
 from app.db import get_session
@@ -102,6 +107,20 @@ def _audit_rows(db: Session, action: str) -> list[AuditLog]:
 def _version_count(db: Session) -> int:
     """Total number of saved versions."""
     return db.scalar(select(func.count()).select_from(ConfigVersion)) or 0
+
+
+def _blank_size_profile(db: Session, key: SizeProfileKey) -> None:
+    """Make a seeded size profile empty with no history, as if it shipped without wording."""
+    profile = db.scalars(select(SizeProfile).where(SizeProfile.key == key)).one()
+    for field in PROFILE_GUIDANCE_FIELDS:
+        setattr(profile, field, "")
+    db.execute(
+        delete(ConfigVersion).where(
+            ConfigVersion.config_type == ConfigType.SIZE_PROFILE,
+            ConfigVersion.config_id == profile.id,
+        )
+    )
+    db.flush()
 
 
 def _section(body: dict[str, object], name: str) -> dict[str, object]:
@@ -292,15 +311,16 @@ def test_voice_restore_version_returns_to_the_chosen_version(
 def test_restore_to_values_the_history_never_held_saves_a_new_version(
     db_session: Session, app: FastAPI
 ) -> None:
-    """Restore default after an edit returns to the seeded v1 (default wording): no new version."""
+    """History holds only an edit: restore default adds version 2 with the default values."""
     client, _ = _admin(db_session, app)
+    _blank_size_profile(db_session, SizeProfileKey.SMB)
     client.patch("/content/profiles/size/smb", json={"tone": "warm"})
 
     client.post("/content/profiles/size/smb/restore-default")
 
     history = client.get("/content/profiles/size/smb/versions").json()
     assert [v["version_number"] for v in history["versions"]] == [2, 1]
-    assert history["current_version"] == 1
+    assert history["current_version"] == 2
 
 
 def test_voice_switching_between_versions_never_adds_versions(
@@ -451,7 +471,7 @@ def test_size_profile_edit_changes_guidance_but_never_the_range(
 def test_size_profile_restore_returns_default_guidance_and_audits(
     db_session: Session, app: FastAPI
 ) -> None:
-    """Restore puts the default guidance back (the seeded v1, no new version) and audits it."""
+    """Restore puts the default guidance back, points at seeded version 1 again and audits it."""
     client, _ = _admin(db_session, app)
     client.patch("/content/profiles/size/enterprise", json={"avoid": "jargon", "tone": "formal"})
 
@@ -461,8 +481,11 @@ def test_size_profile_restore_returns_default_guidance_and_audits(
     default = SIZE_DEFAULTS_BY_KEY[SizeProfileKey.ENTERPRISE]
     assert (response.json()["avoid"], response.json()["tone"]) == (default.avoid, default.tone)
     versions = client.get("/content/profiles/size/enterprise/versions").json()
+    # The default values are already version 1, so that version is reused, not copied.
     assert [v["version_number"] for v in versions["versions"]] == [2, 1]
-    assert _audit_rows(db_session, "content_config.restored")[0].summary["kind"] == "size_profile"
+    assert versions["current_version"] == 1
+    restored = _audit_rows(db_session, "content_config.restored")
+    assert restored[0].summary == {"kind": "size_profile", "version": 1}
 
 
 def test_industry_profiles_list_in_agreed_order_with_general_last(

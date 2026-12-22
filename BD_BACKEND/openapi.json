@@ -1007,6 +1007,18 @@
         "title": "AttachmentScanStatus",
         "type": "string"
       },
+      "AutoRejectReason": {
+        "description": "Why a candidate was hidden by the automatic filters (admin can still rescue it).",
+        "enum": [
+          "too_vague",
+          "not_useful",
+          "not_in_source",
+          "duplicate",
+          "not_judged"
+        ],
+        "title": "AutoRejectReason",
+        "type": "string"
+      },
       "AvailableSlotsResponse": {
         "description": "The start slots of one day under the live sending settings, and why there are none.",
         "properties": {
@@ -1875,6 +1887,266 @@
           "cancelled"
         ],
         "title": "CampaignStatus",
+        "type": "string"
+      },
+      "CandidateApproveRequest": {
+        "additionalProperties": false,
+        "description": "Approve a candidate; `text` replaces its wording first (edit, then approve).",
+        "properties": {
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 600,
+                "minLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "title": "CandidateApproveRequest",
+        "type": "object"
+      },
+      "CandidateBulkRequest": {
+        "additionalProperties": false,
+        "description": "Candidate ids for a bulk approve or reject.",
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "title": "CandidateBulkRequest",
+        "type": "object"
+      },
+      "CandidateBulkResponse": {
+        "description": "A bulk result: how many changed, how many were skipped (missing or in another state).",
+        "properties": {
+          "knowledge_item_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Knowledge Item Ids",
+            "type": "array"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "integer"
+          },
+          "succeeded": {
+            "title": "Succeeded",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "succeeded",
+          "skipped",
+          "knowledge_item_ids"
+        ],
+        "title": "CandidateBulkResponse",
+        "type": "object"
+      },
+      "CandidateCounts": {
+        "description": "How many candidates of a source are in each state (counted, never stored).",
+        "properties": {
+          "approved": {
+            "title": "Approved",
+            "type": "integer"
+          },
+          "auto_rejected": {
+            "description": "Hidden by the filters; the admin can rescue them.",
+            "title": "Auto Rejected",
+            "type": "integer"
+          },
+          "pending_review": {
+            "description": "Survived the filters, waiting for the admin.",
+            "title": "Pending Review",
+            "type": "integer"
+          },
+          "rejected": {
+            "title": "Rejected",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pending_review",
+          "auto_rejected",
+          "approved",
+          "rejected"
+        ],
+        "title": "CandidateCounts",
+        "type": "object"
+      },
+      "CandidateListResponse": {
+        "description": "Candidates matching the filter, in the order they appeared in their source.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "CandidateListResponse",
+        "type": "object"
+      },
+      "CandidateResponse": {
+        "description": "One proof-point candidate with the source text it was written from.",
+        "properties": {
+          "auto_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AutoRejectReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "auto_reason_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auto Reason Label"
+          },
+          "chunk_id": {
+            "format": "uuid",
+            "title": "Chunk Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "knowledge_item_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Knowledge Item Id"
+          },
+          "review_state": {
+            "$ref": "#/components/schemas/CandidateReviewState"
+          },
+          "reviewed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed At"
+          },
+          "source_id": {
+            "format": "uuid",
+            "title": "Source Id",
+            "type": "string"
+          },
+          "source_location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Location"
+          },
+          "source_name": {
+            "title": "Source Name",
+            "type": "string"
+          },
+          "source_text": {
+            "title": "Source Text",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/CandidateVerdict"
+          }
+        },
+        "required": [
+          "id",
+          "source_id",
+          "source_name",
+          "chunk_id",
+          "text",
+          "verdict",
+          "auto_reason",
+          "auto_reason_label",
+          "review_state",
+          "knowledge_item_id",
+          "reviewed_at",
+          "created_at",
+          "source_text",
+          "source_location"
+        ],
+        "title": "CandidateResponse",
+        "type": "object"
+      },
+      "CandidateReviewState": {
+        "description": "The admin's decision. `retired` means its source was retired before a decision was made.",
+        "enum": [
+          "pending",
+          "approved",
+          "rejected",
+          "retired"
+        ],
+        "title": "CandidateReviewState",
+        "type": "string"
+      },
+      "CandidateVerdict": {
+        "description": "Result of the automatic filters: pending (survived, shown to the admin) or auto_rejected.",
+        "enum": [
+          "pending",
+          "auto_rejected"
+        ],
+        "title": "CandidateVerdict",
         "type": "string"
       },
       "CellWarningResponse": {
@@ -5741,6 +6013,39 @@
         "title": "KnowledgeItemUpdate",
         "type": "object"
       },
+      "KnowledgePageState": {
+        "description": "What the last crawl did with one page of a website source (T-611).\n\nok: fetched and read. skipped: deliberately not read (robots.txt, junk path, not HTML, too\nlarge, duplicate content, refused redirect). failed: could not be fetched (timeout, error).\nvanished: it was read before and a later crawl found it gone; nothing derived from it is\nretired automatically.",
+        "enum": [
+          "ok",
+          "skipped",
+          "failed",
+          "vanished"
+        ],
+        "title": "KnowledgePageState",
+        "type": "string"
+      },
+      "KnowledgeSourceStatus": {
+        "description": "Pipeline stage of a source: uploaded, extracting text, chunked (AI steps), ready, failed.",
+        "enum": [
+          "uploaded",
+          "extracting",
+          "chunked",
+          "ready",
+          "failed"
+        ],
+        "title": "KnowledgeSourceStatus",
+        "type": "string"
+      },
+      "KnowledgeSourceType": {
+        "description": "Where a knowledge source's text came from: an uploaded file, pasted text or a website.\n\n`website` was added in T-611 (migration 0047); the source then stores its start URL and its\npages are listed in `knowledge_source_pages`.",
+        "enum": [
+          "document",
+          "text",
+          "website"
+        ],
+        "title": "KnowledgeSourceType",
+        "type": "string"
+      },
       "LabelRequest": {
         "description": "The category a rep picks for an unclear or unclassified reply.",
         "properties": {
@@ -6147,6 +6452,11 @@
           },
           "is_active": {
             "title": "Is Active",
+            "type": "boolean"
+          },
+          "is_disconnected": {
+            "default": false,
+            "title": "Is Disconnected",
             "type": "boolean"
           },
           "owner_id": {
@@ -6851,7 +7161,8 @@
           "changes_decided",
           "mailbox_pending_approval",
           "mailbox_decided",
-          "mailbox_needs_reconnect"
+          "mailbox_needs_reconnect",
+          "unmatched_unsubscribe"
         ],
         "title": "NotificationType",
         "type": "string"
@@ -7532,6 +7843,128 @@
           "name"
         ],
         "title": "OwnerSummary",
+        "type": "object"
+      },
+      "PageCounts": {
+        "description": "How many pages of a website source are in each state (counted from its pages table).",
+        "properties": {
+          "failed": {
+            "description": "Could not be fetched.",
+            "title": "Failed",
+            "type": "integer"
+          },
+          "ok": {
+            "description": "Fetched and read.",
+            "title": "Ok",
+            "type": "integer"
+          },
+          "skipped": {
+            "description": "Deliberately not read (robots.txt, not HTML, too large ...).",
+            "title": "Skipped",
+            "type": "integer"
+          },
+          "vanished": {
+            "description": "Read before and gone in a later crawl.",
+            "title": "Vanished",
+            "type": "integer"
+          },
+          "waiting_analysis": {
+            "description": "Read, but not yet through the AI steps.",
+            "title": "Waiting Analysis",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ok",
+          "skipped",
+          "failed",
+          "vanished",
+          "waiting_analysis"
+        ],
+        "title": "PageCounts",
+        "type": "object"
+      },
+      "PageListResponse": {
+        "description": "A page of a website source's pages, ordered by URL.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PageResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "PageListResponse",
+        "type": "object"
+      },
+      "PageResponse": {
+        "description": "One page of a website source and what the last crawl did with it (never page text).",
+        "properties": {
+          "http_status": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Http Status"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_fetched_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Fetched At"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "state": {
+            "$ref": "#/components/schemas/KnowledgePageState"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "state",
+          "reason",
+          "http_status",
+          "last_fetched_at"
+        ],
+        "title": "PageResponse",
         "type": "object"
       },
       "PauseChangeItem": {
@@ -10403,6 +10836,14 @@
           },
           "summary": {
             "$ref": "#/components/schemas/SequenceSummary"
+          },
+          "used_knowledge_items": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/UsedKnowledgeItem"
+            },
+            "title": "Used Knowledge Items",
+            "type": "array"
           }
         },
         "required": [
@@ -10435,6 +10876,14 @@
           },
           "summary": {
             "$ref": "#/components/schemas/SequenceSummary"
+          },
+          "used_knowledge_items": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/UsedKnowledgeItem"
+            },
+            "title": "Used Knowledge Items",
+            "type": "array"
           }
         },
         "required": [
@@ -11348,6 +11797,62 @@
         "title": "SortField",
         "type": "string"
       },
+      "SourceDeleteResponse": {
+        "description": "What permanently deleting a source removed or changed (counts only, T-616).",
+        "properties": {
+          "candidates_deleted": {
+            "title": "Candidates Deleted",
+            "type": "integer"
+          },
+          "chunks_deleted": {
+            "title": "Chunks Deleted",
+            "type": "integer"
+          },
+          "items_deleted": {
+            "title": "Items Deleted",
+            "type": "integer"
+          },
+          "items_retired": {
+            "title": "Items Retired",
+            "type": "integer"
+          },
+          "pages_deleted": {
+            "title": "Pages Deleted",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "chunks_deleted",
+          "candidates_deleted",
+          "pages_deleted",
+          "items_deleted",
+          "items_retired"
+        ],
+        "title": "SourceDeleteResponse",
+        "type": "object"
+      },
+      "SourceListResponse": {
+        "description": "Sources, newest first.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SourceResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "SourceListResponse",
+        "type": "object"
+      },
       "SourceProfileDetailResponse": {
         "description": "One profile with its saved header -> field map and any non-blocking warnings.",
         "properties": {
@@ -11465,6 +11970,225 @@
           "updated_at"
         ],
         "title": "SourceProfileResponse",
+        "type": "object"
+      },
+      "SourceResponse": {
+        "description": "One knowledge source with its pipeline status and candidate counts.",
+        "properties": {
+          "chunk_count": {
+            "title": "Chunk Count",
+            "type": "integer"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/CandidateCounts"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "page_counts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PageCounts"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "retired_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retired At"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "source_type": {
+            "$ref": "#/components/schemas/KnowledgeSourceType"
+          },
+          "start_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Url"
+          },
+          "status": {
+            "$ref": "#/components/schemas/KnowledgeSourceStatus"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "source_type",
+          "name",
+          "size_bytes",
+          "status",
+          "error_message",
+          "note",
+          "chunk_count",
+          "counts",
+          "created_by",
+          "created_at",
+          "updated_at",
+          "retired_at"
+        ],
+        "title": "SourceResponse",
+        "type": "object"
+      },
+      "SourceRetireRequest": {
+        "additionalProperties": false,
+        "description": "How to retire a source: whether items already approved from it are retired as well.",
+        "properties": {
+          "retire_approved_items": {
+            "default": false,
+            "title": "Retire Approved Items",
+            "type": "boolean"
+          }
+        },
+        "title": "SourceRetireRequest",
+        "type": "object"
+      },
+      "SourceRetireResponse": {
+        "description": "The retired source and what retiring it changed.",
+        "properties": {
+          "candidates_retired": {
+            "title": "Candidates Retired",
+            "type": "integer"
+          },
+          "items_retired": {
+            "title": "Items Retired",
+            "type": "integer"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceResponse"
+          }
+        },
+        "required": [
+          "source",
+          "candidates_retired",
+          "items_retired"
+        ],
+        "title": "SourceRetireResponse",
+        "type": "object"
+      },
+      "SourceTextCreate": {
+        "additionalProperties": false,
+        "description": "Pasted text to add as a source (the file route takes multipart instead).",
+        "properties": {
+          "name": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "text": {
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "text"
+        ],
+        "title": "SourceTextCreate",
+        "type": "object"
+      },
+      "SourceUploadResponse": {
+        "description": "Result of adding a source: the source, and whether it already existed (same content).",
+        "properties": {
+          "already_existed": {
+            "title": "Already Existed",
+            "type": "boolean"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceResponse"
+          }
+        },
+        "required": [
+          "source",
+          "already_existed"
+        ],
+        "title": "SourceUploadResponse",
+        "type": "object"
+      },
+      "SourceWebsiteCreate": {
+        "additionalProperties": false,
+        "description": "A website start URL to import (T-611). Allow-list and address rules are the service's.",
+        "properties": {
+          "url": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "SourceWebsiteCreate",
         "type": "object"
       },
       "StartRequest": {
@@ -12603,6 +13327,37 @@
           "headers"
         ],
         "title": "UploadResponse",
+        "type": "object"
+      },
+      "UsedKnowledgeItem": {
+        "description": "A knowledge item the draft used, with where it came from (T-618; shown in Stage 3b).",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "source_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Name"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "UsedKnowledgeItem",
         "type": "object"
       },
       "UserDetailResponse": {
@@ -21362,6 +22117,536 @@
         ]
       }
     },
+    "/knowledge-candidates": {
+      "get": {
+        "description": "List candidates: waiting survivors by default; `verdict=auto_rejected` lists hidden ones.",
+        "operationId": "list_knowledge_candidates_knowledge_candidates_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "source_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "verdict",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/CandidateVerdict",
+              "default": "pending"
+            }
+          },
+          {
+            "in": "query",
+            "name": "review_state",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/CandidateReviewState",
+              "default": "pending"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "List Knowledge Candidates",
+        "tags": [
+          "knowledge-candidates"
+        ]
+      }
+    },
+    "/knowledge-candidates/bulk-approve": {
+      "post": {
+        "description": "Approve many candidates as written; missing or already decided ones are skipped.",
+        "operationId": "bulk_approve_knowledge_candidates_knowledge_candidates_bulk_approve_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CandidateBulkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateBulkResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Bulk Approve Knowledge Candidates",
+        "tags": [
+          "knowledge-candidates"
+        ]
+      }
+    },
+    "/knowledge-candidates/bulk-reject": {
+      "post": {
+        "description": "Reject many candidates; missing or already decided ones are skipped.",
+        "operationId": "bulk_reject_knowledge_candidates_knowledge_candidates_bulk_reject_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CandidateBulkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateBulkResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Bulk Reject Knowledge Candidates",
+        "tags": [
+          "knowledge-candidates"
+        ]
+      }
+    },
+    "/knowledge-candidates/{candidate_id}": {
+      "get": {
+        "description": "Return one candidate with the source text it came from.",
+        "operationId": "get_knowledge_candidate_knowledge_candidates__candidate_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "candidate_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Candidate Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "404": {
+            "description": "No such candidate."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Get Knowledge Candidate",
+        "tags": [
+          "knowledge-candidates"
+        ]
+      }
+    },
+    "/knowledge-candidates/{candidate_id}/approve": {
+      "post": {
+        "description": "Approve a candidate (with `text` to edit it first); it becomes an approved knowledge item.",
+        "operationId": "approve_knowledge_candidate_knowledge_candidates__candidate_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "candidate_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Candidate Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/CandidateApproveRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "No such candidate."
+          },
+          "409": {
+            "description": "Hidden by the filters, or already decided."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Approve Knowledge Candidate",
+        "tags": [
+          "knowledge-candidates"
+        ]
+      }
+    },
+    "/knowledge-candidates/{candidate_id}/reject": {
+      "post": {
+        "description": "Reject a candidate; it is remembered and never shown again.",
+        "operationId": "reject_knowledge_candidate_knowledge_candidates__candidate_id__reject_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "candidate_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Candidate Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "No such candidate."
+          },
+          "409": {
+            "description": "Already decided."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Reject Knowledge Candidate",
+        "tags": [
+          "knowledge-candidates"
+        ]
+      }
+    },
+    "/knowledge-candidates/{candidate_id}/rescue": {
+      "post": {
+        "description": "Bring a hidden (auto-rejected) candidate back into the review list.",
+        "operationId": "rescue_knowledge_candidate_knowledge_candidates__candidate_id__rescue_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "candidate_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Candidate Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "No such candidate."
+          },
+          "409": {
+            "description": "Not hidden, or already decided."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Rescue Knowledge Candidate",
+        "tags": [
+          "knowledge-candidates"
+        ]
+      }
+    },
     "/knowledge-items": {
       "get": {
         "description": "List knowledge items, newest first; `item_status` limits the list to one status.",
@@ -21774,6 +23059,789 @@
         "summary": "Retire Knowledge Item",
         "tags": [
           "knowledge-items"
+        ]
+      }
+    },
+    "/knowledge-sources": {
+      "get": {
+        "description": "List sources, newest first; retired ones only when `include_retired` is true.",
+        "operationId": "list_knowledge_sources_knowledge_sources_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "include_retired",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Retired",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "List Knowledge Sources",
+        "tags": [
+          "knowledge-sources"
+        ]
+      }
+    },
+    "/knowledge-sources/text": {
+      "post": {
+        "description": "Add pasted text as a source. The same text added before returns the existing source.",
+        "operationId": "add_knowledge_text_knowledge_sources_text_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourceTextCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceUploadResponse"
+                }
+              }
+            },
+            "description": "Same text already added."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceUploadResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "413": {
+            "description": "The text is longer than the limit."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Add Knowledge Text",
+        "tags": [
+          "knowledge-sources"
+        ]
+      }
+    },
+    "/knowledge-sources/upload": {
+      "post": {
+        "description": "Upload a PDF, DOCX, TXT or MD document (multipart field 'file', at most 10 MB).\n\nThe same content added before (and not retired) returns the existing source with 200 and\n`already_existed` true. A scanned PDF is refused with \"no text layer, OCR not supported\".",
+        "operationId": "upload_knowledge_document_knowledge_sources_upload_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceUploadResponse"
+                }
+              }
+            },
+            "description": "Same content already added."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceUploadResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadErrorResponse"
+                }
+              }
+            },
+            "description": "File larger than the limit."
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadErrorResponse"
+                }
+              }
+            },
+            "description": "Not a PDF, DOCX, TXT or MD file."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Upload Knowledge Document",
+        "tags": [
+          "knowledge-sources"
+        ]
+      }
+    },
+    "/knowledge-sources/website": {
+      "post": {
+        "description": "Import a company website: crawl it into the same pipeline as documents.\n\nThe address is checked before anything is queued: http or https, ports 80 and 443, no\ncredentials, a host name under an allowed domain, and only public IP addresses. The same\nstart URL added before (and not retired) returns the existing source with 200.",
+        "operationId": "add_knowledge_website_knowledge_sources_website_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourceWebsiteCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceUploadResponse"
+                }
+              }
+            },
+            "description": "Same start URL already added."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceUploadResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Add Knowledge Website",
+        "tags": [
+          "knowledge-sources"
+        ]
+      }
+    },
+    "/knowledge-sources/{source_id}": {
+      "delete": {
+        "description": "Permanently delete a source with its chunks, pages and candidates (final, T-616).\n\nWith `delete_approved_items` the approved items made from it are deleted too, except those a\ncampaign draft uses, which are retired instead; otherwise they stay approved and in use.",
+        "operationId": "delete_knowledge_source_knowledge_sources__source_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Source Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "delete_approved_items",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Delete Approved Items",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceDeleteResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "No such knowledge source."
+          },
+          "409": {
+            "description": "The source is still being processed."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Delete Knowledge Source",
+        "tags": [
+          "knowledge-sources"
+        ]
+      },
+      "get": {
+        "description": "Return one source with its status, note, error and candidate counts.",
+        "operationId": "get_knowledge_source_knowledge_sources__source_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Source Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "404": {
+            "description": "No such knowledge source."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Get Knowledge Source",
+        "tags": [
+          "knowledge-sources"
+        ]
+      }
+    },
+    "/knowledge-sources/{source_id}/pages": {
+      "get": {
+        "description": "The pages of a website source with state and reason (ok, skipped, failed, vanished).",
+        "operationId": "list_knowledge_source_pages_knowledge_sources__source_id__pages_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Source Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/KnowledgePageState"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "404": {
+            "description": "No such knowledge source."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "List Knowledge Source Pages",
+        "tags": [
+          "knowledge-sources"
+        ]
+      }
+    },
+    "/knowledge-sources/{source_id}/resync": {
+      "post": {
+        "description": "Crawl a website source again; only new or changed pages are analysed again.",
+        "operationId": "resync_knowledge_source_knowledge_sources__source_id__resync_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Source Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "No such knowledge source."
+          },
+          "409": {
+            "description": "Not a website, retired, or still being processed."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Resync Knowledge Source",
+        "tags": [
+          "knowledge-sources"
+        ]
+      }
+    },
+    "/knowledge-sources/{source_id}/retire": {
+      "post": {
+        "description": "Retire a source and its undecided candidates; `retire_approved_items` retires its items.",
+        "operationId": "retire_knowledge_source_knowledge_sources__source_id__retire_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Source Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourceRetireRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceRetireResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "No such knowledge source."
+          },
+          "409": {
+            "description": "The source is already retired."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Retire Knowledge Source",
+        "tags": [
+          "knowledge-sources"
+        ]
+      }
+    },
+    "/knowledge-sources/{source_id}/retry": {
+      "post": {
+        "description": "Run the pipeline again for a failed source.",
+        "operationId": "retry_knowledge_source_knowledge_sources__source_id__retry_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Source Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "404": {
+            "description": "No such knowledge source."
+          },
+          "409": {
+            "description": "The source did not fail, or is retired."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Retry Knowledge Source",
+        "tags": [
+          "knowledge-sources"
         ]
       }
     },

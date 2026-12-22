@@ -12,6 +12,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import ReplyThread from "@/components/replies/ReplyThread";
 import Button from "@/components/ui/Button";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import PageHeader from "@/components/ui/PageHeader";
@@ -53,7 +54,7 @@ export default function ReplyDetail({ replyId }: Readonly<{ replyId: string }>) 
           {error}
         </p>
         <Link className="campaign-table-link" href="/replies">
-          Back to Replies
+          Back to Inbox
         </Link>
       </section>
     );
@@ -83,7 +84,7 @@ export default function ReplyDetail({ replyId }: Readonly<{ replyId: string }>) 
     <section className="ui-page">
       <PageHeader
         title={reply.subject || "(no subject)"}
-        back={{ href: "/replies", label: "Back to Replies" }}
+        back={{ href: "/replies", label: "Back to Inbox" }}
         description={
           <>
             From {reply.lead_name} ({reply.from_address}) · Campaign{" "}
@@ -112,27 +113,7 @@ export default function ReplyDetail({ replyId }: Readonly<{ replyId: string }>) 
         </p>
       </div>
 
-      <section aria-label="Conversation">
-        <h2>Conversation</h2>
-        {reply.thread.map((entry, index) => (
-          <article
-            key={`${entry.direction}-${entry.occurred_at}-${index}`}
-            className="card"
-            aria-current={entry.is_selected ? "true" : undefined}
-          >
-            <header>
-              <strong>{entry.direction === "outbound" ? "Our email" : "Their reply"}</strong>
-              {entry.is_selected && <span className="badge badge-compact"> This reply</span>}
-              <span className="ui-cell-muted"> · {formatWhen(entry.occurred_at)}</span>
-            </header>
-            <p>
-              <strong>{entry.subject || "(no subject)"}</strong>
-            </p>
-            {/* Plain text rendered as a React text node (escaped); pre-wrap keeps line breaks. */}
-            <div style={{ whiteSpace: "pre-wrap" }}>{entry.text_body}</div>
-          </article>
-        ))}
-      </section>
+      <ReplyThread thread={reply.thread} />
 
       {actionError && (
         <p className="notice notice-error" role="alert">

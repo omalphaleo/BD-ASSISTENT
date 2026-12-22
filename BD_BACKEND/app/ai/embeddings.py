@@ -16,7 +16,7 @@ from collections.abc import Callable
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.ai.adapter import AiError, AiProvider, EmbeddingTask, embed_text
+from app.ai.adapter import AiError, EmbeddingProvider, EmbeddingTask, embed_text
 from app.config import Settings
 from app.content.knowledge import embedding_input, read_embedding_model
 from app.content.models import (
@@ -44,7 +44,7 @@ def embed_knowledge_item(
     db: Session,
     item_id: uuid.UUID,
     *,
-    provider: AiProvider,
+    provider: EmbeddingProvider,
     settings: Settings,
     sleep: Callable[[float], None] = time.sleep,
 ) -> EmbeddingOutcome:
@@ -56,7 +56,7 @@ def embed_knowledge_item(
     Args:
         db: session; this function commits.
         item_id: the knowledge item to embed.
-        provider: the embedding provider (Gemini, or the fake in tests).
+        provider: the embedding provider (local fastembed, or the fake in tests).
         settings: supplies the timeout and the retry count.
         sleep: waiting function for retries; tests pass a no-op.
 

@@ -6,6 +6,7 @@ mail (D-016) and report the unsubscribe exception without storing it (D-080). Da
 
 from datetime import UTC, datetime
 
+from factories.leads import make_person_email
 from factories.mail import make_inbound_message, make_mail_thread, make_outbox_message
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -90,10 +91,20 @@ def test_unsubscribe_exception_tolerates_case_re_and_spaces(db_session: Session)
 
 
 def test_unsubscribe_subject_from_unknown_sender_is_unmatched(db_session: Session) -> None:
-    """The subject alone is not enough: the app never emailed this sender."""
+    """The subject alone is not enough: no lead holds the sender and it was never emailed."""
     thread = make_mail_thread(db_session)
     candidate = _candidate(thread, subject="Unsubscribe", match_token=None, in_reply_to=None)
-    assert ingest_candidate(db_session, candidate).kind is IngestKind.UNMATCHED
+    assert ingest_candidate(db_session, candidate).kind is IngestKind.UNMATCHED_UNSUBSCRIBE
+    assert _count(db_session) == 0
+
+
+def test_unsubscribe_from_a_lead_address_never_emailed_qualifies(db_session: Session) -> None:
+    """A lead's address counts even with no Outbox copy, whatever the case of the From line."""
+    thread = make_mail_thread(db_session)
+    address = "jane@acme.example"
+    make_person_email(db_session, address=address, normalized_address=address)
+    candidate = _candidate(thread, subject="Unsubscribe", match_token=None, in_reply_to=None)
+    assert ingest_candidate(db_session, candidate).kind is IngestKind.UNSUBSCRIBE_EXCEPTION
 
 
 def test_other_subject_from_emailed_sender_is_unmatched(db_session: Session) -> None:

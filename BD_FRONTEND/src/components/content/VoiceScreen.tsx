@@ -279,7 +279,6 @@ export default function VoiceScreen() {
     <section>
       {/* Tab bar first, then the header: same order as the Configuration pages. */}
       <SettingsTabs active="voice" />
-      <p> </p>
       <PageHeader
         title="Email Voice"
         description={

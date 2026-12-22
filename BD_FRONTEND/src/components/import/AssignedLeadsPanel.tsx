@@ -87,7 +87,7 @@ export default function AssignedLeadsPanel({ importId }: Props) {
         <p>No leads from this import are currently assigned.</p>
       ) : (
         <>
-          <table>
+          <table className="data-table">
             <thead>
               <tr>
                 <th scope="col">Rep</th>
@@ -146,7 +146,7 @@ export default function AssignedLeadsPanel({ importId }: Props) {
                 <p>No leads match this filter.</p>
               ) : (
                 <>
-                  <table>
+                  <table className="data-table">
                     <thead>
                       <tr>
                         <th scope="col">Lead</th>

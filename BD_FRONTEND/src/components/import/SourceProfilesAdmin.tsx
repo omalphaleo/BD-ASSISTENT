@@ -145,7 +145,7 @@ export default function SourceProfilesAdmin({ showCreate = true }: Readonly<{ sh
                         {!profile.defaults_valid && " (saved mapping unusable)"}
                       </td>
                       <td className="actions-col">
-                        <button className="button button-secondary button-small" type="button">
+                        <button className="button button-secondary button-small button-compact" type="button">
                           {open ? "Close ▴" : "Edit ▾"}
                         </button>
                       </td>

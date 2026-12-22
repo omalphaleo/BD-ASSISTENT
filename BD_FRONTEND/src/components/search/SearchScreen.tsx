@@ -262,7 +262,11 @@ export default function SearchScreen() {
     <Button
       aria-expanded={sidebarShown}
       aria-controls="leads-sidebar"
-      onClick={() => setSidebarChoice(!sidebarShown)}
+      onClick={() => {
+        // Hiding keeps the panel mounted (its typed text and draft stay), but an open filter menu closes.
+        if (sidebarShown) setFiltersOpen(false);
+        setSidebarChoice(!sidebarShown);
+      }}
     >
       {sidebarShown ? "Hide filters" : "Show filters"}
     </Button>
@@ -703,8 +707,13 @@ export default function SearchScreen() {
       )}
 
       <div className={styles.layout} data-sidebar={sidebarShown ? "open" : "closed"}>
-        {sidebarShown && (
-          <aside id="leads-sidebar" className={styles.sidebar} aria-label="Search and filters">
+        {/* T-634: always mounted, hidden with the `hidden` attribute, so nothing typed or chosen in it is lost. */}
+          <aside
+            id="leads-sidebar"
+            className={styles.sidebar}
+            aria-label="Search and filters"
+            hidden={!sidebarShown}
+          >
             {/* T-220: one outer card holding four panels, each with its own heading band. The scroller
                 inside it keeps the card as tall as the results card (see search.module.css). */}
             <div className={styles.sidebarScroll}>
@@ -773,7 +782,6 @@ export default function SearchScreen() {
               <SegmentPanel filters={applied} onApply={applyFilters} />
             </div>
           </aside>
-        )}
 
         <div className={styles.results}>
           <div className={styles.toolbar}>

@@ -351,7 +351,7 @@ def _run_task(
     db_session.commit()
     monkeypatch.setattr(
         ai_tasks,
-        "build_provider",
+        "build_embedding_provider",
         lambda _settings: FakeEmbeddingProvider(failures=[timeout_error()] * 20),
     )
     monkeypatch.setattr(ai_tasks, "get_engine", lambda: db_session.get_bind())

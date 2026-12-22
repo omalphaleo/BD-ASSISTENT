@@ -42,9 +42,11 @@ def _email(**overrides: object):  # noqa: ANN202 - a RenderedEmail, kept loose f
 def test_both_bodies_are_built_with_the_unsubscribe_mailto() -> None:
     """HTML and plain text both exist and both carry the same Unsubscribe mailto."""
     email = _email()
-    mailto = unsubscribe_mailto(MAILBOX, "ada@acme.example")
+    mailto = unsubscribe_mailto(MAILBOX)
     assert "<p>Hi Ada,</p>" in email.html_body
-    assert ">Unsubscribe</a>" in email.html_body
+    # T-655: one link, in the footer sentence (the old test also saw the separate button).
+    assert email.html_body.count("<a ") == 1
+    assert "border:1px solid" not in email.html_body
     assert email.text_body.endswith(f"Unsubscribe: {mailto}")
     assert email.text_body.startswith("Hi Ada,")
 
@@ -72,22 +74,29 @@ def test_single_line_breaks_become_br_and_blank_lines_paragraphs() -> None:
     assert "<p>Second paragraph</p>" in html
 
 
-def test_mailto_is_percent_encoded() -> None:
-    """Special characters of the recipient address cannot break out of the mailto URL."""
-    assert unsubscribe_mailto(MAILBOX, "a+b&c@x.example") == (
-        "mailto:rep@alphaleo.example?subject=Unsubscribe&body=a%2Bb%26c%40x.example"
+def test_mailto_opens_a_readable_message_without_the_recipient_address() -> None:
+    """Subject and fixed message are encoded with %20; no "+" and no recipient address."""
+    mailto = unsubscribe_mailto(MAILBOX)
+    assert mailto == (
+        "mailto:rep@alphaleo.example?subject=Unsubscribe&body="
+        "I%20am%20not%20interested.%20Please%20unsubscribe%20me%20from%20future%20emails."
     )
+    assert "+" not in mailto
+    assert _email().text_body.endswith(f"Unsubscribe: {mailto}")
 
 
-def test_mailto_encodes_non_ascii_as_utf8_bytes() -> None:
-    """A non-ASCII character is encoded as its UTF-8 bytes, not dropped or left raw."""
-    assert unsubscribe_mailto(MAILBOX, "é@x.example").endswith("body=%C3%A9%40x.example")
+def test_mailto_address_cannot_break_out_of_the_url() -> None:
+    """Special and non-ASCII characters of the mailbox address are encoded as UTF-8 bytes."""
+    assert unsubscribe_mailto("a+b&\u00e9@x.example").startswith(
+        "mailto:a%2Bb%26%C3%A9@x.example?"
+    )
 
 
 def test_href_attribute_is_escaped_in_html() -> None:
     """The ampersand of the mailto query is escaped inside the href attribute."""
-    html = render_html("Hi", unsubscribe_mailto(MAILBOX, "ada@acme.example"))
-    expected = "mailto:rep@alphaleo.example?subject=Unsubscribe&amp;body=ada%40acme.example"
+    mailto = unsubscribe_mailto(MAILBOX)
+    html = render_html("Hi", mailto)
+    expected = mailto.replace("&", "&amp;")
     assert f'href="{expected}"' in html
 
 
@@ -148,7 +157,7 @@ def _link(mailto: str) -> str:
 def test_the_footer_word_is_a_link_with_the_unsubscribe_mailto() -> None:
     """T-529: the new footer sentence ends in a linked Unsubscribe that opens the ready mailto."""
     email = _email(body_text=f"Hi Ada,\n\nA short opening.\n\n{NEW_FOOTER}")
-    mailto = unsubscribe_mailto(MAILBOX, "ada@acme.example")
+    mailto = unsubscribe_mailto(MAILBOX)
 
     assert f"<p>Alphaleo Technologies. To opt out, click {_link(mailto)}Unsubscribe</a>.</p>" in (
         email.html_body
@@ -158,7 +167,7 @@ def test_the_footer_word_is_a_link_with_the_unsubscribe_mailto() -> None:
 def test_the_old_quoted_footer_still_gets_a_link() -> None:
     """Drafts written with the old footer keep working: the quoted word becomes the link."""
     email = _email()
-    mailto = unsubscribe_mailto(MAILBOX, "ada@acme.example")
+    mailto = unsubscribe_mailto(MAILBOX)
 
     assert f"Reply with &#x27;{_link(mailto)}unsubscribe</a>&#x27; to opt out." in email.html_body
 
@@ -185,19 +194,21 @@ def test_the_footer_stays_escaped_around_the_link() -> None:
 
 
 def test_a_last_paragraph_without_the_word_is_not_linked() -> None:
-    """Without the opt-out word the paragraph is rendered unchanged; only the button links."""
+    """Without the opt-out word the paragraph is unchanged; a one-line Unsubscribe link is added."""
     email = _email(body_text="Hi Ada,\n\nA short opening.\n\nThanks, Rep")
 
     assert "<p>Thanks, Rep</p>" in email.html_body
-    assert email.html_body.count("<a ") == 1  # the button
-
-
-def test_the_button_and_the_plain_text_are_unchanged_by_the_footer_link() -> None:
-    """The button stays, and the plain text is the stored body plus the Unsubscribe: line."""
-    email = _email(body_text=f"Hi Ada,\n\nA short opening.\n\n{NEW_FOOTER}")
-    mailto = unsubscribe_mailto(MAILBOX, "ada@acme.example")
-
-    assert email.html_body.count("<a ") == 2  # footer word + button
+    assert email.html_body.count("<a ") == 1  # the fallback link (T-655), not a button
     assert email.html_body.endswith("Unsubscribe</a></p></div>")
+
+
+def test_no_button_is_added_and_the_plain_text_is_unchanged_by_the_footer_link() -> None:
+    """T-655: no separate button; the plain text is the stored body plus the Unsubscribe: line."""
+    email = _email(body_text=f"Hi Ada,\n\nA short opening.\n\n{NEW_FOOTER}")
+    mailto = unsubscribe_mailto(MAILBOX)
+
+    assert email.html_body.count("<a ") == 1  # the footer word only
+    assert email.html_body.endswith("Unsubscribe</a>.</p></div>")
+    assert "border:1px solid" not in email.html_body
     stored = f"Hi Ada,\n\nA short opening.\n\n{NEW_FOOTER}"
     assert email.text_body == f"{stored}\n\nUnsubscribe: {mailto}"

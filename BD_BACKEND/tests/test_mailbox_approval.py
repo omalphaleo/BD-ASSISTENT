@@ -20,6 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.audit.models import AuditLog
+from app.audit.services import AuditAction, record
 from app.config import get_settings
 from app.core import services
 from app.core.models import User, UserRole
@@ -364,6 +365,30 @@ def test_routes_errors(db_session: Session, app: FastAPI, queued: list) -> None:
     blank = client.post(f"/mailbox-approvals/{pending.id}/reject", json={"note": "  "})
     assert blank.status_code == 422 and blank.json()["code"] == "note_invalid"
     assert client.post(f"/mailbox-approvals/{pending.id}/reject", json={}).status_code == 422
+
+
+def test_routes_refuse_to_approve_a_disconnected_mailbox(
+    db_session: Session, app: FastAPI, queued: list
+) -> None:
+    """A disconnected mailbox answers 409 mailbox_disconnected and stays not connected."""
+    client = _client(db_session, app, _admin(db_session))
+    mailbox = make_mailbox(db_session, owner=make_user(db_session))
+    record(
+        db_session,
+        action=AuditAction.MAILBOX_DISCONNECTED,
+        object_type="mailbox",
+        object_id=str(mailbox.id),
+    )
+
+    response = client.post(f"/mailbox-approvals/{mailbox.id}/approve", json={})
+
+    assert response.status_code == 409
+    assert response.json() == {
+        "detail": "This mailbox is disconnected. The owner must connect it again.",
+        "code": "mailbox_disconnected",
+    }
+    assert mailbox.connection_status == MailboxConnectionStatus.NOT_CONNECTED
+    assert queued == []
 
 
 def test_routes_refuse_rep(db_session: Session, app: FastAPI) -> None:
