@@ -58,7 +58,7 @@ function ChangedLeadRows({ lead }: Readonly<{ lead: ChangedLead }>) {
         <td>
           <button
             type="button"
-            className="button button-secondary button-small"
+            className="button button-secondary button-small button-compact"
             aria-expanded={open}
             aria-controls={panelId}
             onClick={() => setOpen(!open)}

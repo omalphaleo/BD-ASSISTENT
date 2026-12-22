@@ -59,12 +59,15 @@ async function chooseFileAndUpload() {
 beforeEach(() => vi.resetAllMocks());
 
 describe("UploadWizard", () => {
-  it("no file chosen: shows the 'choose a file' message and sends nothing", async () => {
+  it("no file chosen: Upload is disabled, no message is shown and nothing is sent", async () => {
     const user = userEvent.setup();
     render(<UploadWizard />);
-    await user.click(screen.getByRole("button", { name: "Upload" }));
+    const button = screen.getByRole("button", { name: "Upload" });
+    expect(button).toBeDisabled();
+    await user.click(button);
 
-    expect(screen.getByRole("alert")).toHaveTextContent("Choose a CSV or XLSX file first.");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Choose a CSV or XLSX file first/)).not.toBeInTheDocument();
     expect(uploadMock).not.toHaveBeenCalled();
   });
 

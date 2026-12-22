@@ -24,6 +24,7 @@ import {
   leadNeedsAttention,
   leadProgressBadgeClass,
   leadProgressLabel,
+  leadProgressTitle,
   REASON_LABELS,
   reasonLabel,
   leadApprovalCell,
@@ -170,6 +171,22 @@ describe("lead table highlight and status filter", () => {
     expect(leadNeedsAttention({ ...lead, sequence_status: "needs_attention" })).toBe(true);
     expect(leadNeedsAttention({ ...lead, sequence_status: "rejected" })).toBe(true);
     expect(leadNeedsAttention({ ...lead, sequence_status: "approved" })).toBe(false);
+  });
+
+  it("T-653: a Ready lead whose issues are all ignored is Ready, not flagged, with the count in a tooltip", () => {
+    const resolved = { ...lead, sequence_status: "ready" as const, ignored_count: 1 };
+    expect(leadProgressLabel(resolved)).toBe("Ready");
+    expect(leadNeedsAttention(resolved)).toBe(false);
+    expect(leadProgressTitle(resolved)).toBe("1 issue ignored");
+    expect(leadProgressTitle({ ...resolved, ignored_count: 3 })).toBe("3 issues ignored");
+    expect(leadProgressTitle({ ...lead, sequence_status: "ready" as const })).toBeUndefined();
+  });
+
+  it("T-653: an issue still open keeps Needs attention and the ignored count", () => {
+    const open = { ...lead, sequence_status: "ready" as const, warning_count: 1, ignored_count: 1 };
+    expect(leadProgressLabel(open)).toBe("Needs attention · 1 ignored");
+    expect(leadNeedsAttention(open)).toBe(true);
+    expect(leadProgressTitle(open)).toBeUndefined();
   });
 
   it("filters by sequence status; All keeps every lead", () => {

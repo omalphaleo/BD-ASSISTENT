@@ -12,6 +12,8 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Final, Protocol
 
+from sqlalchemy.orm import Session
+
 from app.mail.models import BounceKind, ClassificationMethod, ReplyCategory
 from app.outreach.models import Mailbox
 
@@ -70,3 +72,50 @@ class MailSource(Protocol):
     def poll(self, mailbox: Mailbox) -> list[InboundCandidate]:
         """Return the mail that arrived in one mailbox since the last poll."""
         ...
+
+
+class UnmatchedUnsubscribeAlert(Protocol):
+    """Tells a person about an "Unsubscribe" email whose sender matches no lead (D-080).
+
+    It receives only what may be kept of an unmatched email (D-016): never its subject or body.
+    """
+
+    def __call__(
+        self,
+        db: Session,
+        *,
+        mailbox_id: uuid.UUID,
+        internet_message_id: str,
+        sender_address: str,
+        received_at: datetime,
+    ) -> int:
+        """Add the alert in the caller's transaction, once per email; return how many."""
+        ...
+
+
+# Filled by notifications at import time, because mail must not import notifications. A direct
+# call rather than a queued job, so the address never lands in job arguments or worker logs.
+_unmatched_unsubscribe_alerts: list[UnmatchedUnsubscribeAlert] = []
+
+
+def register_unmatched_unsubscribe_alert(alert: UnmatchedUnsubscribeAlert) -> None:
+    """Set the one handler that `alert_unmatched_unsubscribe` calls."""
+    _unmatched_unsubscribe_alerts[:] = [alert]
+
+
+def alert_unmatched_unsubscribe(db: Session, candidate: InboundCandidate) -> None:
+    """Hand an unmatched unsubscribe email to the registered handler.
+
+    Raises:
+        RuntimeError: No handler is registered. The poll then rolls back and reads the mail
+            again, so the request is never dropped silently.
+    """
+    if not _unmatched_unsubscribe_alerts:
+        raise RuntimeError("No handler for unmatched unsubscribe emails is registered")
+    _unmatched_unsubscribe_alerts[0](
+        db,
+        mailbox_id=candidate.mailbox_id,
+        internet_message_id=candidate.internet_message_id,
+        sender_address=candidate.from_address.strip().lower(),
+        received_at=candidate.received_at,
+    )

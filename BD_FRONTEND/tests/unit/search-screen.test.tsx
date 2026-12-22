@@ -177,12 +177,10 @@ describe("SearchScreen", () => {
 
     expect(await screen.findByText("No leads yet")).toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
-    expect(screen.getByText("0 leads")).toBeInTheDocument();
     expect(screen.getByText("Import a lead file and the leads will show up here.")).toBeInTheDocument();
     // The Import link points at the real import page.
     expect(screen.getByRole("link", { name: "Import leads" })).toHaveAttribute("href", "/leads/import");
-    // Nothing is ticked, so the toolbar shows only the count, no "0 selected" (T-212).
-    expect(screen.getByRole("status")).toHaveTextContent("0 leads");
+    // Nothing is ticked, so the toolbar shows no "0 selected" (T-212); the total count is no longer in this row (T-635).
     expect(screen.getByRole("status")).not.toHaveTextContent("selected");
     expect(screen.getByRole("button", { name: /^Select all( [\d,]+ leads)?$/ })).toBeDisabled();
     expect(screen.queryByRole("navigation", { name: "Pagination" })).not.toBeInTheDocument();
@@ -957,16 +955,15 @@ describe("SearchScreen", () => {
       render(<SearchScreen />);
       await screen.findByRole("link", { name: "First1 Last" });
 
-      expect(screen.getByRole("status")).toHaveTextContent("5,868 leads");
+      // T-635: the total is no longer shown next to the Hide filters button; the toolbar note is empty until a row is ticked.
       expect(screen.getByRole("status")).not.toHaveTextContent("selected");
       expect(screen.queryByText(/Tick one or more leads/)).not.toBeInTheDocument();
-      // The table no longer repeats the count; the toolbar owns it.
-      expect(screen.getAllByText(/^5,868 leads/)).toHaveLength(1);
+      expect(screen.queryByText(/^5,868 leads/)).not.toBeInTheDocument();
       const selectAll = screen.getByRole("button", { name: "Select all 5,868 leads" });
       expect(selectAll.parentElement).toContainElement(screen.getByRole("button", { name: "Assign to" }));
 
       await userEvent.click(screen.getByRole("checkbox", { name: "Select First1 Last" }));
-      expect(screen.getByRole("status")).toHaveTextContent("5,868 leads · 1 selected");
+      expect(screen.getByRole("status")).toHaveTextContent("1 selected");
       expect(screen.getByRole("button", { name: "Clear selection" })).toBeInTheDocument();
     });
 

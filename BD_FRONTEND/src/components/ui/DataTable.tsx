@@ -22,6 +22,7 @@ import EmptyState from "@/components/ui/EmptyState";
 import NumberedPager, { pageWindow } from "@/components/ui/NumberedPager";
 import Select from "@/components/ui/Select";
 import Skeleton from "@/components/ui/Skeleton";
+import SortIcon from "@/components/ui/SortIcon";
 import TruncatedText from "@/components/ui/TruncatedText";
 import styles from "@/components/ui/ui.module.css";
 
@@ -42,6 +43,8 @@ export type Column<Row> = Readonly<{
   width?: string;
   /** Pins the column to the left edge while the table scrolls sideways (pixel `width` required). */
   stickyLeft?: boolean;
+  /** Pins the column to the right edge while the table scrolls sideways (optional; T-625). */
+  stickyRight?: boolean;
   /** Replaces the header text with a control (for example a select-all checkbox); `header` stays the name. */
   headerContent?: ReactNode;
 }>;
@@ -178,7 +181,11 @@ export default function DataTable<Row>({
     ? pixelWidths.reduce((sum, value) => sum + value, 0)
     : null;
   const stickyStyle = (column: Column<Row>): CSSProperties | undefined =>
-    column.stickyLeft ? { left: offsets.get(column.key) } : undefined;
+    column.stickyLeft
+      ? { left: offsets.get(column.key) }
+      : column.stickyRight
+        ? { right: 0 }
+        : undefined;
   const lastPinned = [...columns].reverse().find((column) => column.stickyLeft)?.key;
 
   return (
@@ -218,7 +225,7 @@ export default function DataTable<Row>({
                       }}
                       className={[
                         column.align === "right" ? styles.alignRight : "",
-                        column.stickyLeft ? styles.stickyCol : "",
+                        column.stickyLeft || column.stickyRight ? styles.stickyCol : "",
                         column.key === lastPinned ? styles.stickyEdge : "",
                       ]
                         .filter(Boolean)
@@ -234,8 +241,8 @@ export default function DataTable<Row>({
                           onClick={() => onSortChange(column.key)}
                         >
                           {column.header}
-                          <span aria-hidden="true">
-                            {active ? (active.direction === "asc" ? " ▲" : " ▼") : " ↕"}
+                          <span aria-hidden="true" className={styles.sortSlot}>
+                            <SortIcon direction={active ? active.direction : null} />
                           </span>
                         </button>
                       ) : (
@@ -278,7 +285,7 @@ export default function DataTable<Row>({
                           style={stickyStyle(column)}
                           className={[
                             column.align === "right" ? styles.alignRight : "",
-                            column.stickyLeft ? styles.stickyCol : "",
+                            column.stickyLeft || column.stickyRight ? styles.stickyCol : "",
                             column.key === lastPinned ? styles.stickyEdge : "",
                           ]
                             .filter(Boolean)

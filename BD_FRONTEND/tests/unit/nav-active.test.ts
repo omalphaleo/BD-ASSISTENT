@@ -24,7 +24,7 @@ describe("main menu", () => {
     const items = mainMenuItems(NAV_ITEMS);
     const labels = items.map((item) => item.label);
 
-    expect(labels).toContain("Writing style");
+    expect(labels).toContain("Email Settings"); // renamed from "Writing style" in 72f1017 (SETTINGS_LABEL)
     expect(labels).not.toContain("Voice and profiles");
     expect(labels).not.toContain("Structures");
     expect(activeNavPath(items, "/content/structures")).toBe("/content/voice");

@@ -74,7 +74,8 @@ describe("Status tabs", () => {
     render(<AllMailboxesCard users={USERS} />);
 
     expect(await screen.findByRole("radio", { name: "All" })).toBeChecked();
-    expect(screen.getByText("rep-ok@example.test")).toBeInTheDocument();
+    // The owner cell repeats the owner's email visually hidden, so find the address by its own cell.
+    expect(screen.getByRole("cell", { name: "rep-ok@example.test" })).toBeInTheDocument();
   });
 
   it("the Approved tab lists approved mailboxes with Deactivate and Disconnect, not Approve", async () => {
@@ -97,6 +98,28 @@ describe("Status tabs", () => {
     const row = (await screen.findByRole("cell", { name: "gone@example.test" })).closest("tr") as HTMLElement;
     expect(within(row).getByText("Revoked")).toBeInTheDocument();
     expect(within(row).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("a disconnected mailbox is in no tab but Revoked, as Disconnected with no action", async () => {
+    const gone = { ...MAILBOXES[1], id: "m-6", address: "left@example.test", connection_status: "not_connected", is_disconnected: true };
+    const manual = { ...MAILBOXES[1], id: "m-7", address: "manual@example.test", connection_status: "not_connected", is_disconnected: false };
+    mocks.list.mockResolvedValue({ data: { items: [gone, manual] } });
+    render(<AllMailboxesCard users={USERS} />);
+
+    // All: the hand-added mailbox stays and keeps its toggle; the disconnected one is gone.
+    const manualRow = (await screen.findByRole("cell", { name: "manual@example.test" })).closest("tr") as HTMLElement;
+    expect(within(manualRow).getByRole("button", { name: /Deactivate/ })).toBeInTheDocument();
+    expect(screen.queryByText("left@example.test")).not.toBeInTheDocument();
+    for (const name of [/Pending \(0\)/, "Approved", "Rejected"]) {
+      await userEvent.click(screen.getByRole("radio", { name }));
+      expect(screen.queryByText("left@example.test")).not.toBeInTheDocument();
+    }
+
+    await userEvent.click(screen.getByRole("radio", { name: "Revoked" }));
+    const row = screen.getByRole("cell", { name: "left@example.test" }).closest("tr") as HTMLElement;
+    expect(within(row).getByText("Disconnected")).toBeInTheDocument();
+    expect(within(row).queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.queryByText("manual@example.test")).not.toBeInTheDocument();
   });
 
   it("approve: calls the API with no note and tells the admin", async () => {
@@ -140,7 +163,8 @@ describe("All mailboxes directory", () => {
     render(<AllMailboxesCard users={USERS} onChanged={vi.fn()} />);
 
     await showAll();
-    expect(screen.getByText("3 configured")).toBeInTheDocument();
+    // The "N configured" badge was replaced by the status tabs (T-612); the directory still lists all three.
+    expect(screen.getAllByRole("row")).toHaveLength(4); // header + three mailboxes
     const row = screen.getByRole("cell", { name: "rep-ok@example.test" }).closest("tr") as HTMLElement;
     expect(within(row).getByText("Rita Rep")).toBeInTheDocument();
     expect(within(row).getByText("User")).toBeInTheDocument();

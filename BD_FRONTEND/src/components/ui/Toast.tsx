@@ -56,7 +56,7 @@ export function ToastProvider({ children }: Readonly<{ children: ReactNode }>) {
             className={`${styles.toast} ${styles[`toast_${item.kind}`]}`}
           >
             <span>{item.message}</span>
-            <Button variant="tertiary" size="sm" onClick={() => dismiss(item.id)}>
+            <Button variant="tertiary" onClick={() => dismiss(item.id)}>
               Dismiss
             </Button>
           </div>

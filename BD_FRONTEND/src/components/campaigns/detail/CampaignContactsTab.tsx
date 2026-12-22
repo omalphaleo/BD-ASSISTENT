@@ -28,6 +28,7 @@ import {
   filterLeadsBySearch,
   leadProgressBadgeClass,
   leadProgressLabel,
+  leadProgressTitle,
 } from "@/lib/campaigns/campaigns";
 
 const PAGE_SIZE = 25;
@@ -48,7 +49,11 @@ const COLUMNS: readonly Column<CampaignLeadResponse>[] = [
     key: "status",
     header: "Status in this campaign",
     sortable: true,
-    cell: (lead) => <span className={leadProgressBadgeClass(lead)}>{leadProgressLabel(lead)}</span>,
+    cell: (lead) => (
+      <span className={leadProgressBadgeClass(lead)} title={leadProgressTitle(lead)}>
+        {leadProgressLabel(lead)}
+      </span>
+    ),
   },
 ];
 

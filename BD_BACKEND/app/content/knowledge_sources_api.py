@@ -1,8 +1,9 @@
 """Routes for company knowledge sources and proof-point candidates (T-607, T-611).
 
 Needed so an admin can add a document, pasted text or a company website, watch the pipeline,
-review the proof points it produced, and retire or permanently delete a source. Under /knowledge-sources: upload,
-text, website (T-611), list, read, retry, resync and pages of a website (T-611), retire, delete (T-616). Under
+review the proof points it produced, and retire or permanently delete a source. Under
+/knowledge-sources: upload, text, website (T-611), list, read, retry, resync and pages of a website
+(T-611), retire, delete (T-616). Under
 /knowledge-candidates: list (survivors by default, hidden ones on request), read, approve
 (optionally with edited text), reject, rescue, and bulk approve and reject. Reading needs
 VIEW_CONTENT_CONFIG (every role, D-113); writing needs EDIT_CONTENT_CONFIG (admin only) and the

@@ -26,7 +26,6 @@ import type {
 } from "@/lib/api/types.gen";
 
 export {
-  addKnowledgeTextKnowledgeSourcesTextPost,
   addKnowledgeWebsiteKnowledgeSourcesWebsitePost,
   deleteKnowledgeSourceKnowledgeSourcesSourceIdDelete,
   listKnowledgeSourcePagesKnowledgeSourcesSourceIdPagesGet,
@@ -62,8 +61,6 @@ export type {
 export const ACCEPTED_DOCUMENT_TYPES = ".pdf,.docx,.txt,.md";
 /** Shown under the drop zone. The limit itself is the server's (KNOWLEDGE_UPLOAD_MAX_BYTES). */
 export const UPLOAD_HINT = "PDF, DOCX, TXT or MD, up to 10 MB";
-/** The pasted-text limit shown in the counter; the server enforces it (KNOWLEDGE_TEXT_MAX_CHARS). */
-export const MAX_TEXT_CHARS = 200000;
 /** Candidates per page in the Review tab. */
 export const REVIEW_PAGE_SIZE = 25;
 /** How often the Sources tab reloads while a source is still being processed. */
@@ -98,7 +95,8 @@ export const SOURCE_STATUS: Record<
 > = {
   uploaded: { label: "Uploaded", tone: "neutral" },
   extracting: { label: "Extracting", tone: "info" },
-  chunked: { label: "Chunked", tone: "info" },
+  // The pipeline sets `chunked` for the whole AI step, so it is named after that step (T-666).
+  chunked: { label: "Writing proof points", tone: "info" },
   ready: { label: "Imported", tone: "success" },
   failed: { label: "Failed", tone: "danger" },
 };
@@ -114,7 +112,7 @@ export function describeBulkResult(verb: string, result: { succeeded: number; sk
   return `${result.succeeded} ${verb}. ${skipped} (already decided or no longer available).`;
 }
 
-/** The message for a failed upload or paste; the server's fixed sentence wins when it sent one. */
+/** The message for a failed upload; the server's fixed sentence wins when it sent one. */
 export function describeUploadFailure(status: number | undefined, error: unknown): string {
   if (status === undefined) return "Cannot reach the server. Please try again later.";
   const detail = readDetail(error);

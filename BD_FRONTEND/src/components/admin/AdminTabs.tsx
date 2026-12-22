@@ -24,6 +24,7 @@ export default function AdminTabs() {
     <>
       {/* Breadcrumb heading first (it is the page h1), then the tab bar. */}
       <PageBreadcrumb
+        plain
         items={[
           { label: "Settings" },
           { label: "Configuration", href: "/admin/limits" },

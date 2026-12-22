@@ -7,15 +7,19 @@ email with threading identifiers and the Unsubscribe button (D-079). The send pa
 no clock, no network, so every rule is unit-tested alone.
 
 T-529: the first whole word "unsubscribe" of the footer paragraph is also a link to the same
-mailto, so the footer reads "... click Unsubscribe" with a ready reply; the button stays.
+mailto, so the footer reads "... click Unsubscribe" with a ready reply. T-655: that text link is
+the only visible unsubscribe control; the separate bordered button was removed. A body with no
+footer word gets a one-line "Unsubscribe" text link instead, so no email is left without one.
+The draft the link opens carries a fixed readable message and no recipient address: the opt-out
+is decided from the sender's From address (mail/inbound.py, D-080).
 
 T-523: when the caller passes the company signature data, the signature paragraph of the stored
 body (the one before the footer, starting with the rep's name) is replaced by the logo, links
 and tagline block from mail/signature.py, in HTML and plain text; the stored draft is not changed.
 
 Rules (M5-A6 plan, decisions 2 to 5):
-- The footer is NOT added here: it is part of the stored body. Only the Unsubscribe mailto button
-  and its plain-text twin are appended (D-079). No List-Unsubscribe header (Graph cannot set it).
+- The footer is NOT added here: it is part of the stored body. Only the plain-text Unsubscribe
+  line is appended (D-079). No List-Unsubscribe header (Graph cannot set it).
 - Follow-ups carry "Re: <first subject>" without stacking "Re:" (decision 2).
 - The Message-ID is derived from the queue row id on the mailbox's domain, so a retry after a
   crash produces the same id (decision 3).
@@ -31,6 +35,7 @@ from app.mail.contracts import EmailAttachment, RenderedEmail
 from app.mail.signature import SignatureData, build_signature
 
 UNSUBSCRIBE_SUBJECT: Final = "Unsubscribe"
+UNSUBSCRIBE_BODY: Final = "I am not interested. Please unsubscribe me from future emails."
 _UNRESERVED: Final = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
 REPLY_PREFIX: Final = "Re: "
 # Header that links a reply to its thread when In-Reply-To is lost (D-016, reply matching rule 13).
@@ -39,12 +44,7 @@ MATCH_HEADER: Final = "X-Alphaleo-Match"
 _MESSAGE_ID_NAMESPACE: Final = uuid.UUID("6f1d3f4e-5a0b-4c53-9a63-0b7d2c1e8a10")
 # Blocks (paragraphs) of the stored body are separated by a blank line (campaigns' composer).
 _PARAGRAPH_SEPARATOR: Final = "\n\n"
-_BUTTON_STYLE: Final = (
-    "display:inline-block;padding:6px 12px;border:1px solid #6b7280;border-radius:4px;"
-    "color:#374151;text-decoration:none;font-size:13px"
-)
-# The opt-out word inside the footer sentence becomes a link (T-529): same colour as the button,
-# but plain underlined inline text.
+# The opt-out word inside the footer sentence becomes a link (T-529): plain underlined inline text.
 _FOOTER_LINK_STYLE: Final = "color:#374151;text-decoration:underline"
 _BODY_STYLE: Final = "font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5"
 # The stored body ends "signature, footer" (T-523): the footer is found by its opt-out word.
@@ -85,12 +85,12 @@ def reply_subject(first_subject: str) -> str:
     return f"{REPLY_PREFIX}{subject}"
 
 
-def unsubscribe_mailto(mailbox_address: str, recipient_address: str) -> str:
-    """The pre-filled unsubscribe email: to the rep's mailbox, subject "Unsubscribe", the
-    recipient's address in the body (D-079, D-080). Percent-encoded so it is safe in a URL.
+def unsubscribe_mailto(mailbox_address: str) -> str:
+    """The pre-filled unsubscribe email: to the rep's mailbox, subject "Unsubscribe" and a fixed
+    message (D-079, D-080). Percent-encoded (spaces as %20, never "+") so it is safe in a URL.
     """
     subject = _percent_encode(UNSUBSCRIBE_SUBJECT)
-    body = _percent_encode(recipient_address)
+    body = _percent_encode(UNSUBSCRIBE_BODY)
     return f"mailto:{_percent_encode(mailbox_address, keep='@')}?subject={subject}&body={body}"
 
 
@@ -143,11 +143,12 @@ def _split_around_signature(
 
 
 def render_html(body_text: str, mailto: str, signature: SignatureData | None = None) -> str:
-    """HTML version of the plain body plus the Unsubscribe button.
+    """HTML version of the plain body, with the footer's "unsubscribe" word as the opt-out link.
 
     Every character of the body is escaped (lead and AI text is never trusted as markup); the
-    only links are the mailto (the button, and the first "unsubscribe" word of the footer
-    sentence, T-529), with the attribute escaped. No scripts or tracking.
+    only link is the mailto on the first "unsubscribe" word of the footer sentence (T-529), with
+    the attribute escaped. There is no separate button (T-655); a body without a footer word gets
+    a one-line "Unsubscribe" link so the email always has exactly one. No scripts or tracking.
 
     When `signature` is given and the body ends "signature, footer", the signature paragraph is
     replaced by the company signature block (logo, bold name and title, links, tagline; T-523),
@@ -169,9 +170,10 @@ def render_html(body_text: str, mailto: str, signature: SignatureData | None = N
             build_signature(signature).html,
             _footer_html(footer, href),
         ]
-    button = f'<p><a href="{href}" style="{_BUTTON_STYLE}">Unsubscribe</a></p>'
-    return f'<div style="{_BODY_STYLE}">{"".join(rendered)}{button}</div>'
-
+    if not any(f'href="{href}"' in part for part in rendered):
+        # No footer word to link (an unusual body): keep the one required opt-out link (T-655).
+        rendered.append(f'<p><a href="{href}" style="{_FOOTER_LINK_STYLE}">Unsubscribe</a></p>')
+    return f'<div style="{_BODY_STYLE}">{"".join(rendered)}</div>'
 
 def render_text(body_text: str, mailto: str, signature: SignatureData | None = None) -> str:
     """Plain-text version: the stored body plus the same unsubscribe mailto as a line.
@@ -218,7 +220,7 @@ def build_email(  # noqa: PLR0913 - one flat call keeps the rendering free of da
         attachments: Files to send with the email (step 1 only, T-218).
         signature: Plain values of the company signature (T-523); None keeps the body as stored.
     """
-    mailto = unsubscribe_mailto(mailbox_address, to_address)
+    mailto = unsubscribe_mailto(mailbox_address)
     earlier = tuple(earlier_message_ids)
     return RenderedEmail(
         mailbox_id=mailbox_id,

@@ -17,6 +17,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.leads.models import PersonEmail
 from app.mail.bounce_intake import find_bounced_message
 from app.mail.detection import BounceSignal, detect_bounce
 from app.mail.matching import find_thread_for
@@ -38,6 +39,8 @@ class IngestKind(enum.StrEnum):
     DUPLICATE = "duplicate"  # already stored by an earlier poll: nothing changed
     UNMATCHED = "unmatched"  # no app-sent thread (or unusable ids): nothing stored (D-016)
     UNSUBSCRIBE_EXCEPTION = "unsubscribe_exception"  # D-080: nothing stored, A3 opts out
+    # "Unsubscribe" from a sender matching nobody: nothing stored, a person is alerted.
+    UNMATCHED_UNSUBSCRIBE = "unmatched_unsubscribe"
 
 
 @dataclass(frozen=True)
@@ -67,6 +70,16 @@ def _app_has_emailed(db: Session, address: str) -> bool:
     return (
         db.scalars(
             select(OutboxMessage.id).where(func.lower(OutboxMessage.to_address) == address).limit(1)
+        ).first()
+        is not None
+    )
+
+
+def _is_lead_address(db: Session, address: str) -> bool:
+    """True when some lead holds this (lowercase) address, whether or not it was emailed."""
+    return (
+        db.scalars(
+            select(PersonEmail.id).where(PersonEmail.normalized_address == address).limit(1)
         ).first()
         is not None
     )
@@ -138,8 +151,9 @@ def ingest_candidate(db: Session, candidate: InboundCandidate) -> IngestResult:
     Order: unusable ids are dropped; a repeat of a stored message is a duplicate; a bounce notice
     naming an email we sent is stored under that email's thread; a thread match stores the row;
     with no thread, the D-080 exception applies when the subject is "Unsubscribe" and the sender
-    is an address the app has emailed. Unmatched mail leaves no row, so no subject or body is
-    kept. Never commits.
+    is a lead's address or one the app has emailed. The body is never read to decide who is
+    opted out; from any other sender that subject is reported as `unmatched_unsubscribe`.
+    Unmatched mail leaves no row, so no subject or body is kept. Never commits.
     """
     sender = candidate.from_address.strip().lower()
     if (
@@ -164,6 +178,8 @@ def ingest_candidate(db: Session, candidate: InboundCandidate) -> IngestResult:
     thread = find_thread_for(db, candidate)
     if thread is not None:
         return _store(db, thread, candidate, sender)
-    if _is_unsubscribe_subject(candidate.subject) and _app_has_emailed(db, sender):
+    if not _is_unsubscribe_subject(candidate.subject):
+        return IngestResult(IngestKind.UNMATCHED)
+    if _is_lead_address(db, sender) or _app_has_emailed(db, sender):
         return IngestResult(IngestKind.UNSUBSCRIBE_EXCEPTION)
-    return IngestResult(IngestKind.UNMATCHED)
+    return IngestResult(IngestKind.UNMATCHED_UNSUBSCRIBE)

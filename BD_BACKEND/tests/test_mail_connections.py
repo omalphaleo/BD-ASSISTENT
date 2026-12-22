@@ -23,7 +23,7 @@ from app.config import Settings
 from app.core.clock import now
 from app.core.models import User, UserRole
 from app.core.permissions import PermissionDeniedError
-from app.mail import connections, oauth, token_crypto
+from app.mail import connections, mailbox_approval, oauth, token_crypto
 from app.mail.connection_contracts import MailboxEvent, MailboxEventPayload
 from app.mail.connections import (
     AccountInUseError,
@@ -35,9 +35,11 @@ from app.mail.connections import (
     disconnect,
     list_own_connections,
 )
+from app.mail.mailbox_approval import approve_mailbox
 from app.mail.models import MailboxToken, OAuthState
 from app.mail.oauth import VerifiedMailbox
 from app.mail.oauth_state import OAuthFlowError, create_state
+from app.outreach.mailboxes import MailboxDisconnectedError, disconnected_ids
 from app.outreach.models import Mailbox, MailboxConnectionStatus
 
 PENDING = MailboxConnectionStatus.PENDING_APPROVAL
@@ -392,6 +394,32 @@ def test_disconnect_deletes_the_token_and_clears_everything(
     (row,) = audit_rows(db_session, "mailbox.disconnected")
     assert row.summary == {"from": "approved", "to": "not_connected"}
     assert queued == []  # decision 2: audit only, no alert
+
+
+def test_reconnecting_a_disconnected_mailbox_reuses_the_row_and_needs_approval_again(
+    db_session: Session, queued: list[MailboxEventPayload], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Disconnect then connect the same address: one row, pending again, no longer disconnected."""
+    sign_in_as(monkeypatch)
+    # The approval service queues its own alert; keep it away from the real job queue.
+    monkeypatch.setattr(mailbox_approval, "queue_mailbox_event", queued.append)
+    rep = make_user(db_session)
+    admin = make_user(db_session, role=UserRole.ADMIN)
+    first = connect(db_session, rep)
+    approve_mailbox(db_session, admin, first.id)
+    disconnect(db_session, rep, first.id)
+    assert disconnected_ids(db_session, [first]) == {first.id}
+
+    with pytest.raises(MailboxDisconnectedError):
+        approve_mailbox(db_session, admin, first.id)
+    assert first.connection_status == NOT_CONNECTED
+
+    again = connect(db_session, rep)
+
+    assert again.id == first.id
+    assert again.connection_status == PENDING and again.approved_by_id is None
+    assert disconnected_ids(db_session, [again]) == set()
+    assert len(db_session.scalars(select(Mailbox).where(Mailbox.address == ADDRESS)).all()) == 1
 
 
 def test_disconnect_repeat_is_a_silent_no_op(

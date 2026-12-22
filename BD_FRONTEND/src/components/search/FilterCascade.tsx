@@ -30,11 +30,11 @@ export type CascadeCategory = Readonly<{
 }>;
 
 /**
- * Width of both flyouts (the category menu and the option list, T-624: the same width, so the pair
- * covers as little of the table as possible; a long option ends in an ellipsis) and the gap
- * between them, in page pixels.
+ * Width of both flyouts in pixels at 100% zoom (the category menu and the option list, T-624/T-625:
+ * the same width, so the pair covers as little of the table as possible; a long option ends in an
+ * ellipsis), divided by the page zoom to get page pixels, and the gap between them in page pixels.
  */
-const FLYOUT_WIDTH = 240;
+const FLYOUT_WIDTH_100 = 240;
 const FLYOUT_GAP = 4;
 /** Below this window width the menu is an inline accordion. */
 const FLYOUT_MIN_WINDOW = 1024;
@@ -85,9 +85,10 @@ export default function FilterCascade({
     const panel = trigger.closest("section") ?? trigger;
     const zoom = appZoom();
     const panelRect = panel.getBoundingClientRect();
+    const flyoutWidth = FLYOUT_WIDTH_100 / zoom;
     const roomForTwo =
       (window.innerWidth - panelRect.right) / zoom >=
-      2 * FLYOUT_WIDTH + 3 * FLYOUT_GAP;
+      2 * flyoutWidth + 3 * FLYOUT_GAP;
     const flyouts = window.innerWidth >= FLYOUT_MIN_WINDOW && roomForTwo;
     setInline(!flyouts);
     if (!flyouts) return;
@@ -100,7 +101,7 @@ export default function FilterCascade({
       const room = (window.innerWidth - childLeft) / zoom - 12;
       setChildPos({
         ...place(childLeft, item.getBoundingClientRect().top, zoom),
-        maxWidth: Math.min(FLYOUT_WIDTH, room),
+        maxWidth: Math.min(flyoutWidth, room),
       });
     } else {
       setChildPos(null);
@@ -259,7 +260,7 @@ export default function FilterCascade({
               role="menu"
               aria-label={label}
               className={styles.cascadeFlyout}
-              style={{ left: menuPos.left, top: menuPos.top, maxHeight: menuPos.maxHeight, width: FLYOUT_WIDTH }}
+              style={{ left: menuPos.left, top: menuPos.top, maxHeight: menuPos.maxHeight, width: FLYOUT_WIDTH_100 / appZoom() }}
               onKeyDown={onMenuKeyDown}
             >
               {items}

@@ -274,3 +274,16 @@ def test_triage_one_triages_a_real_stored_reply(
     monkeypatch.setattr(tasks, "build_triage_provider", lambda settings: fake_classifier("not_now"))
     outcome = tasks._triage_one(inbound.id)
     assert outcome is not None and outcome.category is ReplyCategory.NOT_NOW
+
+
+def test_the_worker_registers_the_unmatched_unsubscribe_alert() -> None:
+    """Fresh interpreter: loading the worker's notify tasks registers the poller's alert hook."""
+    script = (
+        "import app.notifications.reply_tasks\n"
+        "from app.mail import reply_contracts\n"
+        "assert reply_contracts._unmatched_unsubscribe_alerts\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", script], capture_output=True, text=True, check=False
+    )
+    assert result.returncode == 0, result.stderr

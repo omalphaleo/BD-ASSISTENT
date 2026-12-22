@@ -85,6 +85,7 @@ const FAILURE_BY_CODE: Record<string, string> = {
   invalid_owner: "The owner must be an active user.",
   mailbox_in_use: "A running or paused campaign uses this mailbox.",
   mailbox_not_found: "That mailbox no longer exists. Reload the list.",
+  mailbox_disconnected: "This mailbox is disconnected. The owner must connect it again.",
   real_sending_active: "The clock cannot change while real sending is on.",
   offset_out_of_range: "The clock can be moved forward at most 365 days in total.",
   invalid_advance: "Advance by a positive amount.",

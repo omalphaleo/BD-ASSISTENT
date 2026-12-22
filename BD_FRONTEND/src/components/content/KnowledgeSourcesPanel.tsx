@@ -371,7 +371,7 @@ export default function KnowledgeSourcesPanel({
         empty={
           <EmptyState
             title="No sources yet."
-            description="Use Add to upload a document or paste text."
+            description="Use Add to upload a document or import your website."
           />
         }
       />

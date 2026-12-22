@@ -50,6 +50,10 @@ const TILE_TONES = {
   leads_awaiting_review: "accent",
   failed_sends: "danger",
   follow_ups_past_due: "warn",
+  // T-652: the second row (reply cards).
+  replies_awaiting_handling: "info",
+  unclear_replies: "warn",
+  missed_reply_follow_ups: "danger",
 } as const;
 
 /** Loads the figures and renders the header, the cards and the replies section. */

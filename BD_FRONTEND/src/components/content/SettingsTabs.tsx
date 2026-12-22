@@ -22,6 +22,7 @@ export default function SettingsTabs({ active }: Readonly<{ active: SettingsTabI
     <>
       {/* Breadcrumb heading first (it is the page h1), then the tab bar. */}
       <PageBreadcrumb
+        plain
         items={[
           { label: "Settings" },
           { label: "Email Settings", href: "/content/voice" },

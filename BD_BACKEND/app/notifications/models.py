@@ -47,6 +47,8 @@ class NotificationType(enum.StrEnum):
     MAILBOX_PENDING_APPROVAL = "mailbox_pending_approval"
     MAILBOX_DECIDED = "mailbox_decided"
     MAILBOX_NEEDS_RECONNECT = "mailbox_needs_reconnect"
+    # An "Unsubscribe" email from a sender matching no lead: handled by a person (D-080, T-661).
+    UNMATCHED_UNSUBSCRIBE = "unmatched_unsubscribe"
 
 
 class Notification(Base):

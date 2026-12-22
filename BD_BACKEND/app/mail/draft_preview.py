@@ -70,13 +70,10 @@ def preview_email(db: Session, viewer: User, sequence_id: uuid.UUID, step: int) 
     # Both rows are enforced parents of the sequence (review._load checked them already).
     assert campaign is not None
     assert owner is not None
-    # The unsubscribe button points at the campaign's mailbox, else the owner's own address; it is
+    # The unsubscribe link points at the campaign's mailbox, else the owner's own address; it is
     # inert inside the sandboxed preview, so this only keeps the link realistic.
     mailbox = db.get(Mailbox, campaign.mailbox_id) if campaign.mailbox_id else None
-    mailto = unsubscribe_mailto(
-        mailbox.address if mailbox is not None else owner.email,
-        detail.summary.lead_email or "",
-    )
+    mailto = unsubscribe_mailto(mailbox.address if mailbox is not None else owner.email)
     signature = signature_data_for_owner(db, owner)
     return DraftPreview(
         subject=first_subject if step == FIRST_STEP else reply_subject(first_subject),

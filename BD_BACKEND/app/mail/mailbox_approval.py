@@ -29,7 +29,11 @@ from app.mail.connection_contracts import (
     MailboxEventPayload,
     delete_mailbox_token,
 )
-from app.outreach.mailboxes import MailboxNotFoundError
+from app.outreach.mailboxes import (
+    MailboxDisconnectedError,
+    MailboxNotFoundError,
+    disconnected_ids,
+)
 from app.outreach.models import Mailbox, MailboxConnectionStatus
 from app.worker import app
 
@@ -195,6 +199,7 @@ def _decide(
         NoteInvalidError: the note is missing (reject, revoke) or too long.
         MailboxNotFoundError: no mailbox has that id.
         InvalidTransitionError: the mailbox is not in `allowed_from` (and not already `target`).
+        MailboxDisconnectedError: approving a mailbox its owner disconnected.
         MailboxInactiveError, OwnerInactiveError: approving a deactivated mailbox or one whose
             owner is missing or inactive.
     """
@@ -203,6 +208,9 @@ def _decide(
     mailbox = _lock_mailbox(db, mailbox_id)
     if mailbox.connection_status == target:
         return _view(db, mailbox)
+    # Said before the generic transition error, so the admin learns what to do (T-665).
+    if target == Status.APPROVED and disconnected_ids(db, [mailbox]):
+        raise MailboxDisconnectedError
     if mailbox.connection_status != allowed_from:
         raise InvalidTransitionError
     view = _view(db, mailbox)

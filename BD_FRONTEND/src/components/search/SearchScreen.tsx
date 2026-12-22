@@ -262,7 +262,11 @@ export default function SearchScreen() {
     <Button
       aria-expanded={sidebarShown}
       aria-controls="leads-sidebar"
-      onClick={() => setSidebarChoice(!sidebarShown)}
+      onClick={() => {
+        // Hiding keeps the panel mounted (its typed text and draft stay), but an open filter menu closes.
+        if (sidebarShown) setFiltersOpen(false);
+        setSidebarChoice(!sidebarShown);
+      }}
     >
       {sidebarShown ? "Hide filters" : "Show filters"}
     </Button>
@@ -630,10 +634,8 @@ export default function SearchScreen() {
 
   const clearAllFilters = () => applyFilters(setLeadStatus(EMPTY_FILTERS, applied.lead_status ?? null));
 
-  // "leads-page" is a plain marker class: the shell stylesheet uses it to style the navigation on
-  // this page only (T-624).
   return (
-    <section className={`${styles.page} fit-page leads-page`} data-fullwidth>
+    <section className={`${styles.page} fit-page`} data-fullwidth>
       {/* Title and description (rep: All leads / Assigned switch); the tabs, sentence search and
           Export CSV sit in the row under it. */}
       <PageHeader
@@ -705,8 +707,13 @@ export default function SearchScreen() {
       )}
 
       <div className={styles.layout} data-sidebar={sidebarShown ? "open" : "closed"}>
-        {sidebarShown && (
-          <aside id="leads-sidebar" className={styles.sidebar} aria-label="Search and filters">
+        {/* T-634: always mounted, hidden with the `hidden` attribute, so nothing typed or chosen in it is lost. */}
+          <aside
+            id="leads-sidebar"
+            className={styles.sidebar}
+            aria-label="Search and filters"
+            hidden={!sidebarShown}
+          >
             {/* T-220: one outer card holding four panels, each with its own heading band. The scroller
                 inside it keeps the card as tall as the results card (see search.module.css). */}
             <div className={styles.sidebarScroll}>
@@ -775,7 +782,6 @@ export default function SearchScreen() {
               <SegmentPanel filters={applied} onApply={applyFilters} />
             </div>
           </aside>
-        )}
 
         <div className={styles.results}>
           <div className={styles.toolbar}>

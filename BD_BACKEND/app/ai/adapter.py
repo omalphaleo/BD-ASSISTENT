@@ -51,12 +51,20 @@ class TransientProviderError(Exception):
     """Raised by a provider for a failure worth retrying (timeout, 429, 5xx).
 
     `retry_after_seconds` is how long the provider said to wait (rate limits), or None.
+    `daily_limit` is True when the provider said a per-day limit was reached (T-668).
     """
 
-    def __init__(self, message: str = "", *, retry_after_seconds: float | None = None) -> None:
-        """Keep the optional wait hint (T-623) next to the message."""
+    def __init__(
+        self,
+        message: str = "",
+        *,
+        retry_after_seconds: float | None = None,
+        daily_limit: bool = False,
+    ) -> None:
+        """Keep the optional wait hint (T-623) and the daily-limit flag next to the message."""
         super().__init__(message)
         self.retry_after_seconds = retry_after_seconds
+        self.daily_limit = daily_limit
 
 
 class PermanentProviderError(Exception):

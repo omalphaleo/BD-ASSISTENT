@@ -75,8 +75,25 @@ export function canRevoke(status: MailboxConnectionStatus): boolean {
   return status === "approved";
 }
 
+/** The fields the tab rules read. */
+type TabMailbox = Readonly<{ connection_status: MailboxConnectionStatus; is_disconnected?: boolean }>;
+
+/**
+ * The rows one tab shows. A mailbox its owner disconnected is history: it is listed only under
+ * "Revoked" and left out of every other tab and count (T-665).
+ */
+export function mailboxesForTab<Row extends TabMailbox>(
+  items: readonly Row[],
+  tab: MailboxConnectionStatus | "all",
+): Row[] {
+  return items.filter((item) => {
+    if (item.is_disconnected) return tab === "revoked";
+    return tab === "all" || item.connection_status === tab;
+  });
+}
+
 /** Codes whose cause is a stale list, so the card reloads to show the real state. */
-const STALE_CODES = new Set(["invalid_transition", "mailbox_not_found"]);
+const STALE_CODES = new Set(["invalid_transition", "mailbox_not_found", "mailbox_disconnected"]);
 
 /** True when a failed decision means the list is out of date. */
 export function isStaleFailure(error: unknown): boolean {
@@ -90,6 +107,7 @@ const APPROVAL_FAILURE_BY_CODE: Record<string, string> = {
   mailbox_not_found: "That mailbox no longer exists. The list was refreshed.",
   mailbox_inactive: "The mailbox is deactivated. Activate it before approving.",
   owner_inactive: "The mailbox owner is missing or inactive, so it cannot be approved.",
+  mailbox_disconnected: "This mailbox is disconnected. The owner must connect it again.",
   note_invalid: `Give a reason of 1 to ${MAX_NOTE_LENGTH} characters.`,
 };
 

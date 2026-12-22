@@ -5,14 +5,20 @@
  * regress unnoticed. The generated API client and the router are faked, so no request is sent;
  * every row below is synthetic.
  */
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ComponentProps } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import ReplyList from "@/components/replies/ReplyList";
 import type { ReplyFilters } from "@/lib/replies/replies";
 
-const mocks = vi.hoisted(() => ({ list: vi.fn(), campaigns: vi.fn(), replace: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  list: vi.fn(),
+  campaigns: vi.fn(),
+  replace: vi.fn(),
+  push: vi.fn(),
+}));
 
 vi.mock("@/lib/replies/api", () => ({ listRepliesRepliesGet: mocks.list }));
 vi.mock("@/lib/outbox/api", () => ({
@@ -20,7 +26,27 @@ vi.mock("@/lib/outbox/api", () => ({
   getOutboxMessageOutboxMessageIdGet: vi.fn(),
   listOutboxOutboxGet: vi.fn(),
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: mocks.replace }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace: mocks.replace, push: mocks.push }),
+}));
+// Stands in for next/link so that following a link is counted by the same push mock as a row
+// click, which lets a test prove the subject opens the reply exactly once.
+vi.mock("next/link", () => ({
+  default: function FakeLink({ href, children, ...rest }: ComponentProps<"a">) {
+    return (
+      <a
+        {...rest}
+        href={href}
+        onClick={(event) => {
+          event.preventDefault();
+          mocks.push(href);
+        }}
+      >
+        {children}
+      </a>
+    );
+  },
+}));
 
 const ALL: ReplyFilters = { needsLabel: false, page: 0 };
 
@@ -47,6 +73,7 @@ describe("ReplyList", () => {
   beforeEach(() => {
     mocks.list.mockReset();
     mocks.replace.mockReset();
+    mocks.push.mockReset();
     mocks.campaigns.mockReset();
     mocks.campaigns.mockResolvedValue({ data: { items: [{ id: "c1", name: "Q1 push" }] } });
   });
@@ -123,5 +150,49 @@ describe("ReplyList", () => {
     mocks.list.mockResolvedValue({ response: { status: 500 } });
     render(<ReplyList filters={ALL} />);
     expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong");
+  });
+
+  /** Renders the list with one reply and waits for its row. */
+  async function renderOneRow() {
+    mocks.list.mockResolvedValue({ data: { items: [reply()], total: 1, limit: 50, offset: 0 } });
+    render(<ReplyList filters={ALL} />);
+    await screen.findByRole("link", { name: "Re: Hello" });
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("opens the reply when the lead cell is clicked", async () => {
+    // Scenario: a click on the lead name, outside the subject link, opens that reply once.
+    await renderOneRow();
+    await userEvent.click(screen.getByText("Jane Doe"));
+    expect(mocks.push).toHaveBeenCalledTimes(1);
+    expect(mocks.push).toHaveBeenCalledWith("/replies/r1");
+  });
+
+  it("opens the reply only once when the subject is clicked", async () => {
+    // Scenario: the link handles its own click and the row does not add a second navigation.
+    await renderOneRow();
+    await userEvent.click(screen.getByRole("link", { name: "Re: Hello" }));
+    expect(mocks.push).toHaveBeenCalledTimes(1);
+    expect(mocks.push).toHaveBeenCalledWith("/replies/r1");
+  });
+
+  it("does nothing when the header row is clicked", async () => {
+    // Scenario: column headings are not a way into any reply.
+    await renderOneRow();
+    await userEvent.click(screen.getByRole("columnheader", { name: "Lead" }));
+    expect(mocks.push).not.toHaveBeenCalled();
+  });
+
+  it("does not open the reply when the click ends a text selection", async () => {
+    // Scenario: dragging over the address to copy it leaves the reader on the list.
+    await renderOneRow();
+    vi.spyOn(window, "getSelection").mockReturnValue({
+      toString: () => "jane@example.com",
+    } as Selection);
+    fireEvent.click(screen.getByText("jane@example.com"));
+    expect(mocks.push).not.toHaveBeenCalled();
   });
 });

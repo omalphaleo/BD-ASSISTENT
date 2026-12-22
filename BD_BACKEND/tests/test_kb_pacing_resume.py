@@ -4,7 +4,8 @@ Needed because Groq allows about 10 requests a minute: the pipeline must space i
 and retry on a 429, save every batch of results as it goes, and when the AI stays busy pause
 the source (never fail it) so the next run continues from the saved progress without writing a
 candidate twice. Fakes stand in for Groq, the clock and sleep; nothing waits and nothing calls
-the network.
+the network. The knowledge settings are pinned to the code's defaults, so a developer's `.env`
+cannot change the results.
 """
 
 from pathlib import Path
@@ -28,9 +29,23 @@ from app.ai.knowledge_pipeline import (
     process_source,
 )
 from app.config import Settings, get_settings
+from app.content.knowledge_chunking import TARGET_MIN_CHARS
 from app.content.knowledge_filters import chunk_priority
 from app.content.models import KnowledgeCandidate, KnowledgeChunk, KnowledgeSourceStatus
 from app.imports.storage import LocalDiskStorage
+
+# Every knowledge setting at its default in code, whatever the developer's environment says.
+DEFAULT_KNOWLEDGE_SETTINGS: dict[str, Any] = {
+    name: field.default
+    for name, field in Settings.model_fields.items()
+    if name.startswith("knowledge_")
+}
+
+
+def _pinned(**overrides: object) -> dict[str, Any]:
+    """The default knowledge settings with some values changed for one test."""
+    return {**DEFAULT_KNOWLEDGE_SETTINGS, **overrides}
+
 
 # --- The pacer ------------------------------------------------------------------------------
 
@@ -155,8 +170,8 @@ def test_groq_hint_is_read_from_the_header_or_the_message() -> None:
 
 def test_the_gap_setting_defaults_to_7_and_cannot_go_below_1() -> None:
     """KNOWLEDGE_AI_MIN_GAP_SECONDS: default 7; 0.5 is refused."""
+    assert DEFAULT_KNOWLEDGE_SETTINGS["knowledge_ai_min_gap_seconds"] == 7
     settings = get_settings()
-    assert settings.knowledge_ai_min_gap_seconds == 7
     with pytest.raises(ValidationError):
         Settings.model_validate({**settings.model_dump(), "knowledge_ai_min_gap_seconds": 0.5})
 
@@ -182,7 +197,10 @@ SENTENCES = {
     "Delta": "Delta GmbH won the 2022 Regional Quality Award.",
     "Epsilon": "Epsilon SA moved 5 warehouses to one platform in 6 weeks.",
 }
-FILLER = " The team documented every step of the delivery for the client." * 8
+# Long enough that each section reaches TARGET_MIN_CHARS: the chunker merges shorter neighbours,
+# and these tests need exactly one chunk per sentence.
+FILLER = " The team documented every step of the delivery for the client." * 10
+assert len(FILLER) >= TARGET_MIN_CHARS
 
 
 def _sections(sentences: dict[str, str]) -> str:
@@ -230,7 +248,7 @@ def test_a_busy_ai_pauses_the_source_and_the_next_run_continues_without_duplicat
             source,
             _FlakyProvider(4, proofs=proofs),
             storage,
-            knowledge_judge_batch_size=1,
+            **_pinned(knowledge_judge_batch_size=1),
         )
     saved = _count(db_session, KnowledgeCandidate)
     mark_source_paused(db_session, source.id)
@@ -240,7 +258,7 @@ def test_a_busy_ai_pauses_the_source_and_the_next_run_continues_without_duplicat
     assert source.note == PAUSED_NOTE and source.error_message is None
 
     second = RuleProvider(proofs)
-    outcome = _run(db_session, source, second, storage, knowledge_judge_batch_size=1)
+    outcome = _run(db_session, source, second, storage, **_pinned(knowledge_judge_batch_size=1))
 
     assert outcome is PipelineOutcome.READY
     assert len(second.extract_calls()) == 3  # only the chunks not yet analysed
@@ -254,12 +272,12 @@ def test_a_chunk_without_a_proof_point_is_not_analysed_again(
 ) -> None:
     """"No proof point" is a saved result: a repeat run makes no AI call for that chunk."""
     source = _text_source(db_session, _sections({"Alpha": SENTENCES["Alpha"]}))
-    _run(db_session, source, RuleProvider(), storage)  # the AI finds nothing
+    _run(db_session, source, RuleProvider(), storage, **_pinned())  # the AI finds nothing
     assert source.status is KnowledgeSourceStatus.READY
 
     source.status = KnowledgeSourceStatus.UPLOADED  # what Retry does
     again = RuleProvider({"Alpha": [SENTENCES["Alpha"]]})
-    _run(db_session, source, again, storage)
+    _run(db_session, source, again, storage, **_pinned())
 
     assert again.calls == [] and _count(db_session, KnowledgeCandidate) == 0
 
@@ -277,7 +295,7 @@ def test_a_run_pauses_at_the_end_of_its_time_slice_with_progress_saved(
             db_session,
             source.id,
             provider=RuleProvider(proofs),
-            settings=get_settings().model_copy(update={"knowledge_judge_batch_size": 1}),
+            settings=get_settings().model_copy(update=_pinned(knowledge_judge_batch_size=1)),
             storage=storage,
             sleep=_no_sleep,
             monotonic=lambda: float(next(ticks)),
@@ -311,7 +329,7 @@ def test_the_note_shows_progress_every_ten_chunks(
         source,
         Watching({name: [text] for name, text in sentences.items()}),
         storage,
-        knowledge_max_ai_calls_per_source=100,
+        **_pinned(knowledge_max_ai_calls_per_source=100),
     )
 
     assert "Writing proof points: 10 of 12 chunks done." in seen

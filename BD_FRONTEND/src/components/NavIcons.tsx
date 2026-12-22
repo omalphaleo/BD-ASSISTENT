@@ -76,6 +76,13 @@ const DRAWINGS: Readonly<Record<string, ReactNode>> = {
       <path d="m4 7 8 6 8-6" />
     </>
   ),
+  // Email Settings (/content/voice): an open envelope, from the same set as the Outbox envelope (T-627).
+  "/content/voice": (
+    <>
+      <path d="M4 10 12 4.5 20 10v8a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18v-8Z" />
+      <path d="m4.5 10.5 7.5 5.5 7.5-5.5" />
+    </>
+  ),
   // Knowledge base: book standing on a shelf line.
   "/content/knowledge": (
     <>

@@ -22,6 +22,7 @@ from app.campaigns.models import (
     Campaign,
     CampaignLead,
     CampaignStatus,
+    CheckStatus,
     DraftValidationStatus,
     EligibilityResult,
     EmailDraft,
@@ -651,23 +652,50 @@ def get_campaign(db: Session, actor: User, campaign_id: uuid.UUID) -> CampaignRe
     )
 
 
-def _draft_check_counts(
-    db: Session, sequence_ids: Sequence[uuid.UUID]
-) -> dict[tuple[uuid.UUID, DraftValidationStatus], int]:
-    """Count warning and failed drafts per sequence, in one query for the whole page."""
+def open_warning_counts(db: Session, sequence_ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, int]:
+    """Count the drafts per sequence that still carry an OPEN warning, in one query (T-653).
+
+    A draft is in the WARNING state when no failure is left unignored (an ignored failure reads as
+    a warning, see `review._draft_status_of`). It only counts here when at least one of its
+    non-passed checks has not been ignored. A draft whose every issue was ignored counts as
+    resolved, so the lead list shows it as Ready. This is display only: approval and sending read
+    the draft's own `validation_status`, which this does not change. Sequences with no open
+    warning are absent from the result.
+    """
     if not sequence_ids:
         return {}
     rows = db.execute(
-        select(EmailDraft.sequence_id, EmailDraft.validation_status, func.count())
+        select(EmailDraft.sequence_id, func.count(func.distinct(EmailDraft.id)))
+        .join(ValidationResult, ValidationResult.draft_id == EmailDraft.id)
         .where(
             EmailDraft.sequence_id.in_(sequence_ids),
-            EmailDraft.validation_status.in_(
-                [DraftValidationStatus.WARNING, DraftValidationStatus.FAILED]
-            ),
+            EmailDraft.validation_status == DraftValidationStatus.WARNING,
+            ValidationResult.status != CheckStatus.PASSED,
+            ValidationResult.ignored_at.is_(None),
         )
-        .group_by(EmailDraft.sequence_id, EmailDraft.validation_status)
+        .group_by(EmailDraft.sequence_id)
     ).all()
-    return {(sequence_id, status): count for sequence_id, status, count in rows}
+    return {sequence_id: count for sequence_id, count in rows}
+
+
+def _draft_check_counts(
+    db: Session, sequence_ids: Sequence[uuid.UUID]
+) -> dict[tuple[uuid.UUID, DraftValidationStatus], int]:
+    """Count open-warning and failed drafts per sequence, in two queries for the whole page."""
+    if not sequence_ids:
+        return {}
+    rows = db.execute(
+        select(EmailDraft.sequence_id, func.count())
+        .where(
+            EmailDraft.sequence_id.in_(sequence_ids),
+            EmailDraft.validation_status == DraftValidationStatus.FAILED,
+        )
+        .group_by(EmailDraft.sequence_id)
+    ).all()
+    counts = {(sequence_id, DraftValidationStatus.FAILED): count for sequence_id, count in rows}
+    for sequence_id, count in open_warning_counts(db, sequence_ids).items():
+        counts[(sequence_id, DraftValidationStatus.WARNING)] = count
+    return counts
 
 
 def ignored_check_counts(db: Session, sequence_ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, int]:

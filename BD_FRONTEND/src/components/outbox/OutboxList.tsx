@@ -232,7 +232,7 @@ export default function OutboxList({ filters }: Readonly<{ filters: OutboxFilter
       {error && (
         <p className="notice notice-error" role="alert">
           {error}{" "}
-          <Button size="sm" onClick={refresh}>
+          <Button onClick={refresh}>
             Retry
           </Button>
         </p>

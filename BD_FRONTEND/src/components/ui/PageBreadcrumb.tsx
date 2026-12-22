@@ -3,7 +3,8 @@
  *
  * Needed so every Settings page opens with the same bold path above its tab bar instead of a
  * separate title below it. The last item is the page's `<h1>` (not a link) and equals the active
- * tab name; earlier items are links when they have an `href`.
+ * tab name; earlier items are links when they have an `href`. The optional `plain` prop (Settings
+ * pages, T-628) removes every underline, including on hover and focus; other pages keep the default.
  */
 import Link from "next/link";
 
@@ -12,10 +13,13 @@ import styles from "@/components/ui/PageBreadcrumb.module.css";
 export type BreadcrumbItem = Readonly<{ label: string; href?: string }>;
 
 /** Renders the path; `items` must hold at least the active page as its last entry. */
-export default function PageBreadcrumb({ items }: Readonly<{ items: readonly BreadcrumbItem[] }>) {
+export default function PageBreadcrumb({
+  items,
+  plain = false,
+}: Readonly<{ items: readonly BreadcrumbItem[]; plain?: boolean }>) {
   const lastIndex = items.length - 1;
   return (
-    <nav aria-label="Breadcrumb" className={styles.breadcrumb}>
+    <nav aria-label="Breadcrumb" className={plain ? `${styles.breadcrumb} ${styles.plain}` : styles.breadcrumb}>
       <ol className={styles.list}>
         {items.map((item, index) => (
           <li key={item.label} className={styles.item}>

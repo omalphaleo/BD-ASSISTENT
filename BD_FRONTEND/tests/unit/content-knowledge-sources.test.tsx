@@ -21,7 +21,6 @@ const mocks = vi.hoisted(() => ({
   listSources: vi.fn(),
   listUsers: vi.fn(),
   upload: vi.fn(),
-  addText: vi.fn(),
   approve: vi.fn(),
   reject: vi.fn(),
   rescue: vi.fn(),
@@ -46,7 +45,6 @@ vi.mock("@/lib/content/knowledgeSources", async (importOriginal) => ({
   listKnowledgeSourcesKnowledgeSourcesGet: mocks.listSources,
   listUsersUsersGet: mocks.listUsers,
   uploadKnowledgeDocumentKnowledgeSourcesUploadPost: mocks.upload,
-  addKnowledgeTextKnowledgeSourcesTextPost: mocks.addText,
   approveKnowledgeCandidateKnowledgeCandidatesCandidateIdApprovePost: mocks.approve,
   rejectKnowledgeCandidateKnowledgeCandidatesCandidateIdRejectPost: mocks.reject,
   rescueKnowledgeCandidateKnowledgeCandidatesCandidateIdRescuePost: mocks.rescue,
@@ -153,24 +151,35 @@ describe("layout and permissions", () => {
     expect(await screen.findByRole("tab", { name: "Review, 7 waiting" })).toBeInTheDocument();
   });
 
-  it("offers Write an item, Upload document, Add text and Import from website, in that order", async () => {
+  it("offers Write an item, Upload document and Import from website, in that order", async () => {
     const user = userEvent.setup();
     renderScreen();
 
     await user.click(await screen.findByRole("button", { name: /Add/ }));
 
     expect(screen.getByRole("menuitem", { name: "Upload document" })).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: "Add text" })).toBeInTheDocument();
     expect(screen.getAllByRole("menuitem").map((item) => item.getAttribute("aria-label"))).toEqual([
       "Write an item",
       "Upload document",
-      "Add text",
       "Import from website",
     ]);
   });
+
+  it("Write an item from the Sources tab switches to Items and opens the dialog (T-651)", async () => {
+    const user = userEvent.setup();
+    renderScreen();
+    await user.click(await screen.findByRole("tab", { name: /Sources/ }));
+    expect(screen.getByRole("tab", { name: /Sources/ })).toHaveAttribute("aria-selected", "true");
+
+    await user.click(screen.getByRole("button", { name: /Add/ }));
+    await user.click(screen.getByRole("menuitem", { name: "Write an item" }));
+
+    expect(screen.getByRole("dialog", { name: "New knowledge item" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Items" })).toHaveAttribute("aria-selected", "true");
+  });
 });
 
-describe("upload and add text", () => {
+describe("upload", () => {
   async function openUpload() {
     const user = userEvent.setup();
     renderScreen();
@@ -237,37 +246,6 @@ describe("upload and add text", () => {
 
     expect(await screen.findByText(/"New.pdf" was added/)).toBeInTheDocument();
     expect(await screen.findByRole("table", { name: "Knowledge sources" })).toBeInTheDocument();
-  });
-
-  it("counts the characters of pasted text and sends name and text", async () => {
-    mocks.addText.mockResolvedValue(ok({ already_existed: false, source: makeSource({ name: "Notes" }) }));
-    const user = userEvent.setup();
-    renderScreen();
-    await user.click(await screen.findByRole("button", { name: /Add/ }));
-    await user.click(screen.getByRole("menuitem", { name: "Add text" }));
-
-    await user.type(screen.getByLabelText("Name"), "Notes");
-    await user.type(screen.getByLabelText("Text"), "Hello");
-    expect(screen.getByText("5 / 200,000 characters")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Add text" }));
-
-    await waitFor(() =>
-      expect(mocks.addText).toHaveBeenCalledWith({ body: { name: "Notes", text: "Hello" } }),
-    );
-  });
-
-  it("shows the server's message when pasted text is too long (413)", async () => {
-    mocks.addText.mockResolvedValue(failure(413, { detail: "The text is longer than the limit." }));
-    const user = userEvent.setup();
-    renderScreen();
-    await user.click(await screen.findByRole("button", { name: /Add/ }));
-    await user.click(screen.getByRole("menuitem", { name: "Add text" }));
-
-    await user.type(screen.getByLabelText("Name"), "Notes");
-    await user.type(screen.getByLabelText("Text"), "Hello");
-    await user.click(screen.getByRole("button", { name: "Add text" }));
-
-    expect(await screen.findByRole("alert")).toHaveTextContent("The text is longer than the limit.");
   });
 });
 

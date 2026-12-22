@@ -13,8 +13,8 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  gap: var(--space-2);
-  padding: 0 var(--space-4);
+  gap: var(--control-gap);
+  padding: 0 var(--control-padding-x);
   font: inherit;
   font-size: var(--text-sm);
   font-weight: 600;
@@ -22,21 +22,36 @@
   white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
-  border: 2px solid transparent;
-  border-radius: var(--radius-control);
+  border: var(--control-border) solid transparent;
+  border-radius: var(--control-radius);
   transition:
     background-color 0.12s ease,
     border-color 0.12s ease,
     color 0.12s ease;
 }
 
+/* T-629: md is the Leads control size; sm is the one compact size, only for buttons inside table
+   rows (Retry, Re-sync, Pages, Retire, Delete, Edit, View). */
 .sizeMd {
   min-height: var(--control-height-md);
 }
 
 .sizeSm {
   min-height: var(--control-height-sm);
-  padding-inline: var(--space-3);
+  padding-inline: var(--control-padding-x-compact);
+  font-size: var(--text-small);
+}
+
+/* Icons next to the label: 18px beside 16px text, 16px beside 14px text (T-638). */
+.button svg {
+  flex: none;
+  width: calc(18 * var(--u));
+  height: calc(18 * var(--u));
+}
+
+.sizeSm svg {
+  width: calc(16 * var(--u));
+  height: calc(16 * var(--u));
 }
 
 /* One primary action per view: solid teal. */
@@ -156,22 +171,27 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  width: var(--target-height-md);
-  height: var(--target-height-md);
+  width: var(--icon-hit);
+  height: var(--icon-hit);
   padding: 0;
   color: var(--text-primary);
   background: transparent;
-  border: 2px solid transparent;
+  border: var(--control-border) solid transparent;
   border-radius: var(--radius-control);
   cursor: pointer;
+}
+
+.iconButton svg {
+  width: calc(20 * var(--u));
+  height: calc(20 * var(--u));
 }
 
 .iconButton.sizeSm {
   /* T-531: icon buttons are click targets, not form boxes, so they keep 32px (the generic
      .sizeSm min-height grew with the other small controls). */
-  min-height: var(--target-height-sm);
-  width: var(--target-height-sm);
-  height: var(--target-height-sm);
+  min-height: var(--icon-hit);
+  width: var(--icon-hit);
+  height: var(--icon-hit);
 }
 
 .iconButton:hover:not(:disabled) {
@@ -350,33 +370,38 @@
 }
 
 /* ---------- empty state and skeleton ---------- */
+/* T-648: the one empty/error box: 40px / 24px padding, at least 180px high, content centred both
+   ways; 8px from the heading to the description, 20px from the description to the button. */
 .empty {
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-6) var(--space-4);
+  justify-content: center;
+  gap: 0;
+  min-height: calc(180 * var(--u));
+  padding: calc(40 * var(--u)) calc(24 * var(--u));
   text-align: center;
 }
 
 .emptyTitle {
   margin: 0;
-  font-size: var(--text-section);
+  font-size: var(--text-large);
   font-weight: 600;
-  line-height: 24px;
+  line-height: 1.3;
   color: var(--text-primary);
 }
 
 .emptyText {
   max-width: 48ch;
-  margin: 0;
-  font-size: var(--text-sm);
-  line-height: 20px;
+  margin: calc(8 * var(--u)) 0 0;
+  font-size: var(--text-small);
+  line-height: 1.4;
   color: var(--text-secondary);
 }
 
 .emptyAction {
-  margin-top: var(--space-2);
+  margin-top: calc(20 * var(--u));
 }
 
 .skeletonStack {
@@ -413,7 +438,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  margin-bottom: var(--space-4);
+  margin-bottom: calc(16 * var(--u)); /* 16px from the header to the content (T-638) */
 }
 
 .pageHeaderRow {
@@ -430,14 +455,14 @@
   font-weight: 700;
   /* T-532: a unitless line height follows the font size (a fixed 32px was shorter than the
      title's own text and made the subtitle touch it). */
-  line-height: 1.25;
+  line-height: 1.3; /* T-638: 1.3 for 18px and above */
   color: var(--text-primary);
 }
 
 .pageDescription {
   margin: var(--title-subtitle-gap) 0 0; /* T-532: the standard gap under the title */
-  font-size: var(--text-sm);
-  line-height: 20px;
+  font-size: var(--text-small);
+  line-height: 1.4;
   color: var(--text-secondary);
 }
 
@@ -463,12 +488,15 @@
   box-shadow: var(--shadow-card);
 }
 
-/* The heading band: light accent tint with accent text, bold uppercase 12px (T-624; it was navy in
-   T-255/T-256). FilterSection, its only user, is on the Leads page. */
+/* The heading band: navy token, white bold uppercase 12px (the look chosen in T-255/T-256; T-626
+   restored it after T-624 lightened it). It stays on one line. */
 .headTitle {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .head {
@@ -483,9 +511,10 @@
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--heading-fg);
   text-align: left;
-  background: var(--accent-soft);
+  white-space: nowrap; /* the heading stays on one line */
+  background: var(--heading-bg);
   border: 0;
   border-radius: calc(var(--radius-card) - 2px) calc(var(--radius-card) - 2px) 0 0;
 }
@@ -495,12 +524,12 @@
 }
 
 .headButton:hover {
-  background: color-mix(in srgb, var(--accent) 8%, var(--accent-soft));
+  background: color-mix(in srgb, var(--heading-fg) 12%, var(--heading-bg));
 }
 
-/* The ring is the heading text colour. */
+/* The ring is the heading text colour: the teal ring is too faint on navy. */
 .headButton:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--heading-fg);
   outline-offset: -2px;
 }
 
@@ -550,10 +579,6 @@ button.headInline:focus-visible {
   transition: transform 0.15s ease;
 }
 
-.head .headChevron {
-  color: var(--accent);
-}
-
 .headChevronOpen {
   transform: rotate(90deg);
 }
@@ -574,14 +599,17 @@ button.headInline:focus-visible {
  * `table.` prefix raises the specificity above the global table rules.
  */
 table.bandTable thead th {
-  padding: 10px 12px;
-  font-size: var(--text-xs);
+  height: var(--table-head-h);
+  padding: 0 var(--table-cell-px);
+  font-size: var(--table-head-font); /* T-647: one table header size */
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--heading-fg);
+  vertical-align: middle;
+  white-space: nowrap;
   background: var(--heading-bg);
-  border-bottom: 2px solid var(--accent-primary);
+  border-bottom: 0;
 }
 
 /* ---------- tabs (T-262) ----------
@@ -594,11 +622,27 @@ table.bandTable thead th {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-  margin: 0 0 var(--space-5);
+  margin: 0 0 var(--space-4); /* T-629: the same space under every tab row */
+}
+
+/* Inside PageHeader the header's own bottom margin supplies that space. */
+.pageHeader > .tabs {
+  margin-bottom: 0;
 }
 
 .flush {
   margin: 0;
+}
+
+/* T-642: 20px under every page-level tab row (Settings, Configuration, Dev testing, Import...), set
+   once here. The filter-look rows (Leads status tabs) and flush rows keep their own spacing. */
+.tabsPage:not(.flush) {
+  margin-bottom: calc(20 * var(--u));
+}
+
+/* Inside PageHeader the header's own bottom margin still supplies the space. */
+.pageHeader > .tabsPage:not(.flush) {
+  margin-bottom: 0;
 }
 
 /*
@@ -623,17 +667,19 @@ table.bandTable thead th {
   flex: none;
   align-items: center;
   gap: var(--space-2);
-  min-height: var(--field-height);
-  padding: 7px 15px;
+  box-sizing: border-box;
+  min-height: var(--control-height-md);
+  padding: 0 var(--tab-padding-x);
   font: inherit;
   font-size: var(--text-sm);
   font-weight: 700;
-  color: var(--text-primary);
+  line-height: 1.25;
+  color: var(--accent-primary);
   text-decoration: none;
   cursor: pointer;
   background: var(--bg-surface);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-control);
+  border: 1px solid var(--accent-primary);
+  border-radius: var(--control-radius);
   transition:
     background-color 0.12s ease,
     border-color 0.12s ease;
@@ -641,16 +687,14 @@ table.bandTable thead th {
 
 .tab:hover {
   background: var(--bg-hover);
-  border-color: var(--accent-primary);
 }
 
 .tab[aria-current="page"],
 .tab[aria-selected="true"],
 .tab[aria-pressed="true"] {
-  padding: 7px 14px;
   color: var(--accent-fg);
   background: var(--accent-primary);
-  border: 2px solid var(--accent-primary);
+  border: 1px solid var(--accent-primary);
 }
 
 .tab[aria-current="page"]:hover,
@@ -661,12 +705,13 @@ table.bandTable thead th {
 }
 
 .tab:focus-visible {
-  outline: 2px solid var(--accent-primary);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
 /* A count next to a tab label: a small pill that stays readable on both tab colours. */
 .tabCount {
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
   min-width: 22px;
   padding: 0 7px;
@@ -926,7 +971,7 @@ table.bandTable thead th {
 
 .dialogTitle {
   margin: 0;
-  font-size: var(--text-section);
+  font-size: var(--text-large);
   font-weight: 600;
 }
 
@@ -1065,7 +1110,7 @@ table.bandTable thead th {
   min-height: var(--target-height-md);
   padding: var(--space-2) var(--space-4);
   font: inherit;
-  font-size: var(--text-section);
+  font-size: var(--text-body); /* T-644: a card title, smaller than the 22px section heading */
   font-weight: 600;
   color: var(--text-primary);
   text-align: left;
@@ -1101,11 +1146,15 @@ table.bandTable thead th {
 
 /* Error state. */
 .errorState {
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-2);
-  padding: var(--space-4);
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  min-height: calc(180 * var(--u));
+  padding: calc(40 * var(--u)) calc(24 * var(--u)); /* T-648: same box as the empty state */
+  text-align: center;
   color: var(--danger);
   background: var(--danger-soft);
   border: 1px solid var(--danger-border);
@@ -1114,7 +1163,9 @@ table.bandTable thead th {
 
 .errorStateTitle {
   margin: 0;
+  font-size: var(--text-large);
   font-weight: 600;
+  line-height: 1.3;
 }
 
 /* Toasts. */
@@ -1216,6 +1267,8 @@ table.bandTable thead th {
 .tableScroll {
   max-height: calc(70vh / var(--app-zoom)); /* viewport height in page pixels (T-230) */
   overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
 }
 
 /* T-232: with `fill` (the Leads table) the block takes the height its card has, the rows scroll in
@@ -1244,8 +1297,9 @@ table.bandTable thead th {
   position: sticky;
   top: 0;
   z-index: 1;
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--text-xs);
+  height: var(--table-head-h);
+  padding: 0 var(--table-cell-px);
+  font-size: var(--table-head-font); /* T-647: one table header size */
   font-weight: 700;
   letter-spacing: 0.04em;
   text-align: left;
@@ -1257,7 +1311,8 @@ table.bandTable thead th {
 
 .table td {
   max-width: 28rem;
-  padding: var(--space-2) var(--space-3);
+  height: var(--table-row-h);
+  padding: var(--table-cell-py) var(--table-cell-px);
   vertical-align: middle;
   /* A status tint (--row-bg from the row-tone classes) must also fill the pinned cells, so they are
      never see-through when other columns scroll beneath them. */
@@ -1283,7 +1338,7 @@ table.bandTable thead th {
 }
 
 /* A soft edge on the last pinned column shows that content scrolls beneath it. */
-.table th.stickyEdge,
+/* The header band never shows a vertical divider (T-630); only the body cells keep the line. */
 .table td.stickyEdge {
   border-right: 1px solid var(--border-subtle);
 }
@@ -1303,6 +1358,25 @@ table.bandTable thead th {
   cursor: pointer;
   background: none;
   border: 0;
+}
+
+/* T-630: the sort indicator is a fixed 12px slot, 4px from the label, so it never overlaps. */
+.sortButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sort-gap);
+}
+
+.sortSlot {
+  display: inline-flex;
+  flex: none;
+}
+
+.sortIcon {
+  display: block;
+  flex: none;
+  width: var(--sort-icon-size);
+  height: var(--sort-icon-size);
 }
 
 .sortButton:focus-visible {
@@ -1336,6 +1410,7 @@ table.bandTable thead th {
 }
 
 .pager {
+  font-variant-numeric: tabular-nums;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

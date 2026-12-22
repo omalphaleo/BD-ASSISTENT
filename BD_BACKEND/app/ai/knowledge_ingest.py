@@ -189,13 +189,17 @@ def _safe_text(text: str) -> str | None:
 
 
 def _call_model[OutputT: BaseModel](
-    pacer: AiPacer | None, **call: Any
+    pacer: AiPacer | None, label: str, deadline: float | None, **call: Any
 ) -> StructuredResult[OutputT]:
     """One structured call. With a pacer (the pipeline) the call is spaced and retried by it, and
     the adapter's own retries are off so each attempt is one paced request (T-623)."""
     if pacer is None:
         return generate_structured(**call)
-    return pacer.call(lambda: generate_structured(**{**call, "max_retries": 0}))
+    return pacer.call(
+        lambda: generate_structured(**{**call, "max_retries": 0}),
+        label=label,
+        deadline=deadline,
+    )
 
 
 def extract_proof_points(
@@ -206,6 +210,8 @@ def extract_proof_points(
     model: str,
     sleep: Callable[[float], None] = time.sleep,
     pacer: AiPacer | None = None,
+    label: str = "",
+    deadline: float | None = None,
 ) -> list[str]:
     """Ask the model for proof points from one chunk; returns clean candidate sentences.
 
@@ -221,6 +227,8 @@ def extract_proof_points(
         return []
     result = _call_model(
         pacer,
+        label,
+        deadline,
         provider=provider,
         task=EXTRACT_TASK,
         prompt=PromptRef(EXTRACT_PROMPT_ID, EXTRACT_PROMPT_VERSION),
@@ -250,6 +258,8 @@ def judge_proof_points(
     model: str,
     sleep: Callable[[float], None] = time.sleep,
     pacer: AiPacer | None = None,
+    label: str = "",
+    deadline: float | None = None,
 ) -> dict[str, Verdict]:
     """Ask the model to judge a batch of candidates; returns the verdict of each answered id.
 
@@ -271,6 +281,8 @@ def judge_proof_points(
     payload = {"items": sent}
     result = _call_model(
         pacer,
+        label,
+        deadline,
         provider=provider,
         task=JUDGE_TASK,
         prompt=PromptRef(JUDGE_PROMPT_ID, JUDGE_PROMPT_VERSION),

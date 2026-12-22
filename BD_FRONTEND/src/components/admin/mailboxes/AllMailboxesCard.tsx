@@ -8,8 +8,9 @@
  * one (a revoke with a written reason, or the plain disconnect when it is the admin's own).
  * Since T-612 this one table also replaces the old Approval Queue: status tabs in the card header
  * (All, Pending with its count, Approved, Rejected, Revoked) filter the rows; rejected and revoked
- * rows are read-only. A collapsed form below still adds a mailbox by hand for mock mode, where
- * there is no Microsoft sign-in. Holds no rule: the server decides every result.
+ * rows are read-only. A mailbox its owner disconnected is listed under Revoked only, as
+ * "Disconnected" and with no action (T-665). A collapsed form below still adds a mailbox by hand
+ * for mock mode, where there is no Microsoft sign-in. Holds no rule: the server decides every result.
  */
 import { useState, type FormEvent } from "react";
 
@@ -30,6 +31,7 @@ import {
   FILTERS,
   canDecide,
   canRevoke,
+  mailboxesForTab,
   ownerName,
   roleLabel,
   statusLabel,
@@ -86,10 +88,10 @@ export default function AllMailboxesCard({
     );
   }
   const allItems = mailboxes.data.items;
-  const pendingCount = allItems.filter((item) => canDecide(item.connection_status)).length;
+  const pendingCount = mailboxesForTab(allItems, DEFAULT_FILTER).length;
   // Open on Pending only while requests are waiting, otherwise on All.
   const tab: StatusTab = chosenTab ?? (pendingCount > 0 ? DEFAULT_FILTER : ALL_TAB);
-  const items = tab === ALL_TAB ? allItems : allItems.filter((item) => item.connection_status === tab);
+  const items = mailboxesForTab(allItems, tab);
   const tabOptions = [
     { id: ALL_TAB, label: "All" },
     ...FILTERS.map((option) =>
@@ -172,7 +174,6 @@ export default function AllMailboxesCard({
 
   return (
     <section aria-label="All Mailboxes">
-      <p></p>
       <h2>All Mailboxes</h2>
       <div className="card ui-table-card">
         <div className="campaign-card-head">
@@ -229,7 +230,11 @@ export default function AllMailboxesCard({
                     {/* The directory only has the creation date; it is the request date of a pending row. */}
                     <td>{formatDateTimeIST(mailbox.created_at)}</td>
                     <td>
-                      <Badge tone={statusTone(mailbox.connection_status)}>{statusLabel(mailbox.connection_status)}</Badge>
+                      {mailbox.is_disconnected ? (
+                        <Badge tone="neutral">Disconnected</Badge>
+                      ) : (
+                        <Badge tone={statusTone(mailbox.connection_status)}>{statusLabel(mailbox.connection_status)}</Badge>
+                      )}
                     </td>
                     <td>
                       <div className="row-actions mailbox-row-actions">
@@ -242,7 +247,7 @@ export default function AllMailboxesCard({
                               Reject
                             </Button>
                           </>
-                        ) : isReadOnlyStatus(mailbox.connection_status) ? null : (
+                        ) : mailbox.is_disconnected || isReadOnlyStatus(mailbox.connection_status) ? null : (
                           <>
                             <Button size="sm" variant="secondary" disabled={disabled} onClick={() => toggleActive(mailbox)}>
                               {mailbox.is_active ? "Deactivate" : "Activate"}

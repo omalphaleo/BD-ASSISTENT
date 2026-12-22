@@ -127,7 +127,7 @@ describe("the item form opens in a dialog", () => {
 });
 
 describe("the Add menu", () => {
-  it("has four options in order, each with a one-line hint", async () => {
+  it("has three options in order, each with a one-line hint", async () => {
     const user = userEvent.setup();
     renderScreen();
     await user.click(await screen.findByRole("button", { name: /Add/ }));
@@ -136,13 +136,11 @@ describe("the Add menu", () => {
     expect(options.map((option) => option.getAttribute("aria-label"))).toEqual([
       "Write an item",
       "Upload document",
-      "Add text",
       "Import from website",
     ]);
     expect(options.map((option) => option.textContent)).toEqual([
       "Write an itemWrite a single fact",
       "Upload documentPDF, DOCX, TXT or MD",
-      "Add textPaste text",
       "Import from websiteRead your public website",
     ]);
   });

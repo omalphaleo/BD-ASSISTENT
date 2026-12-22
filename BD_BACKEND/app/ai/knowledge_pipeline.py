@@ -18,7 +18,9 @@ memory, and a word-overlap measure for near-duplicates). Rejected candidates are
 a reason. T-623: results are saved batch by batch (candidates of a few chunks at a time, each
 chunk marked done in the same commit), every AI call goes through the pacer
 (ai/knowledge_pacing.py), chunks are analysed best first, and a source whose AI calls stay
-rate limited is paused (SourcePausedError), not failed, and continues from what was saved. Caps
+rate limited is paused (SourcePausedError), not failed, and continues from what was saved.
+T-668: the time slice also limits the waits between AI calls, and the progress note is saved at
+the start of the AI step and after every chunk. Caps
 on chunks and AI calls (settings) leave a readable note on the source instead of failing
 silently. A source that is retired meanwhile is left alone.
 """
@@ -32,7 +34,7 @@ from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from enum import StrEnum
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.ai.adapter import AiProvider
@@ -97,11 +99,13 @@ AI_INVALID_MESSAGE = "The AI answered in an unexpected format. Try again later."
 UNEXPECTED_FAILURE_MESSAGE = "Processing failed unexpectedly."
 # T-623: a rate-limited AI pauses the source instead of failing it.
 PAUSED_NOTE = "Paused: waiting for the AI service. Continuing automatically."
+DAILY_LIMIT_NOTE = "Paused: the daily AI limit was reached. Continuing automatically."
 AI_BUSY_MESSAGE = "The AI service stayed busy. Use Retry to continue."
 # One run works for about this long, then pauses so a worker is never held for hours.
 ANALYSIS_SLICE_SECONDS = 600.0
-# The source note is refreshed after this many chunks ("Writing proof points: 40 of 150 ...").
-PROGRESS_EVERY_CHUNKS = 10
+# Extra time to judge and save what was extracted when the slice ends. With the 60 s limit per
+# request, a run's AI step ends within about 12 minutes.
+CLOSING_SECONDS = 60.0
 
 # Opens a fetcher for a website crawl and closes it afterwards (a fake in tests).
 FetcherFactory = Callable[[], AbstractContextManager[Fetcher]]
@@ -125,7 +129,19 @@ class SourceFailedError(Exception):
 
 
 class SourcePausedError(Exception):
-    """The AI was too busy or the time slice ended; progress is saved, the job continues later."""
+    """The AI was too busy or the time slice ended; progress is saved, the job continues later.
+
+    `retry_after_seconds` is how long the AI service asked to wait, if it said; `daily_limit` is
+    True when its per-day limit was reached.
+    """
+
+    def __init__(
+        self, retry_after_seconds: float | None = None, *, daily_limit: bool = False
+    ) -> None:
+        """Keep what the task needs to schedule the next run."""
+        super().__init__("the source is paused")
+        self.retry_after_seconds = retry_after_seconds
+        self.daily_limit = daily_limit
 
 
 class PipelineOutcome(StrEnum):
@@ -154,14 +170,14 @@ def mark_source_failed(db: Session, source_id: uuid.UUID, message: str) -> None:
     db.commit()
 
 
-def mark_source_paused(db: Session, source_id: uuid.UUID) -> None:
+def mark_source_paused(db: Session, source_id: uuid.UUID, note: str = PAUSED_NOTE) -> None:
     """Keep a source in the extracting status with the "Paused" note (T-623); not a failure."""
     source = db.get(KnowledgeSource, source_id)
     if source is None or source.retired_at is not None:
         return
     source.status = KnowledgeSourceStatus.EXTRACTING
     source.error_message = None
-    source.note = PAUSED_NOTE
+    source.note = note
     db.commit()
 
 
@@ -352,6 +368,10 @@ class _Analysis:
         self.model = read_knowledge_model(db)
         self.waiting_chunks: list[KnowledgeChunk] = []  # extracted, not yet judged and saved
         self.waiting_drafts: list[_Draft] = []
+        # On the pacer's clock: no extraction starts or waits past the first, no judge call past
+        # the second. run() sets them.
+        self.work_deadline: float | None = None
+        self.closing_deadline: float | None = None
 
     def _judge(self, drafts: list[_Draft]) -> None:
         """Judge the drafts in batches and run the number-and-name check (sets `reason`)."""
@@ -365,6 +385,8 @@ class _Analysis:
                 model=self.model,
                 sleep=self.sleep,
                 pacer=self.pacer,
+                label=f"judge chunks={sorted({d.chunk.chunk_index for d in batch})}",
+                deadline=self.closing_deadline,
             )
             for offset, draft in enumerate(batch):
                 verdict = verdicts.get(str(offset))
@@ -418,14 +440,15 @@ class _Analysis:
         """
         total = len(ordered)
         batch_size = self.settings.knowledge_judge_batch_size
+        self.work_deadline = self.pacer.now() + ANALYSIS_SLICE_SECONDS
+        self.closing_deadline = self.work_deadline + CLOSING_SECONDS
         try:
-            for done, chunk in enumerate(ordered):
+            if ordered:
+                self._note_progress(0, total)
+            for done, chunk in enumerate(ordered, start=1):
                 if self.monotonic() >= deadline:
                     self.save_waiting()
                     raise SourcePausedError
-                if done and done % PROGRESS_EVERY_CHUNKS == 0:
-                    self.source.note = f"Writing proof points: {done} of {total} chunks done."
-                    self.db.commit()
                 points = extract_proof_points(
                     chunk.text,
                     provider=self.provider,
@@ -433,9 +456,12 @@ class _Analysis:
                     model=self.model,
                     sleep=self.sleep,
                     pacer=self.pacer,
+                    label=f"extract chunk={chunk.chunk_index}",
+                    deadline=self.work_deadline,
                 )
                 self.waiting_chunks.append(chunk)
                 self.waiting_drafts.extend(_Draft(chunk, text) for text in points)
+                self._note_progress(done, total)
                 if not points:
                     continue  # kept until the next save, which also marks it done
                 if len(self.waiting_drafts) >= batch_size and not self.save_waiting():
@@ -446,7 +472,14 @@ class _Analysis:
                 self.save_waiting()
             except AiBusyError:
                 self.db.rollback()  # the judge was limited too: those chunks are redone later
-            raise SourcePausedError from error
+            raise SourcePausedError(
+                error.retry_after_seconds, daily_limit=error.daily_limit
+            ) from error
+
+    def _note_progress(self, done: int, total: int) -> None:
+        """Save where the AI step is, so the Sources screen can show it; commits."""
+        self.source.note = f"Writing proof points: {done} of {total} chunks done."
+        self.db.commit()
 
 
 def _dedupe(db: Session, drafts: list[_Draft], settings: Settings) -> list[tuple[_Draft, str]]:
@@ -627,7 +660,11 @@ def process_source(
     # Chunks of a paused or failed run are continued, not rebuilt. A ready website being
     # re-synced has none waiting, so it crawls for new or changed pages as before.
     resuming = bool(chunk_total) and (not is_website or bool(waiting))
-    source.status = KnowledgeSourceStatus.EXTRACTING
+    # A continued run has its chunks and goes straight to the AI step; `chunked` is the status of
+    # that step, which the Sources screen shows as "Writing proof points" (T-666).
+    source.status = (
+        KnowledgeSourceStatus.CHUNKED if resuming else KnowledgeSourceStatus.EXTRACTING
+    )
     source.error_message = None
     source.note = None
     db.commit()

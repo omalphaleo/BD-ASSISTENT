@@ -98,7 +98,7 @@ export default function UnmatchedOwnersPanel({ importId }: Props) {
           <p>
             The owner named in the file matched no user. Choose who should own each group of leads.
           </p>
-          <table>
+          <table className="data-table">
             <thead>
               <tr>
                 <th scope="col">Owner in the file</th>
