@@ -40,21 +40,17 @@ const withSlots = {
       start_at: SLOT_0900,
       start_local: "09:00",
       estimated_finish_at: "2031-03-10T03:32:00Z",
-      finish_with_buffer_at: "2031-03-10T04:32:00Z",
     },
     {
       start_at: SLOT_0915,
       start_local: "09:15",
       estimated_finish_at: "2031-03-10T03:47:00Z",
-      finish_with_buffer_at: "2031-03-10T04:47:00Z",
     },
   ],
   timezone: "Asia/Kolkata",
   window_start_local: "09:00",
   window_end_local: "17:00",
   estimated_send_minutes: 2,
-  buffer_minutes: 60,
-  total_required_minutes: 62,
   unavailable_reason: null,
   next_available_date: "2031-03-11",
   start_now_available: false,
@@ -96,7 +92,7 @@ describe("the inline Launch card", () => {
     const summary = screen.getByLabelText("Schedule summary");
     expect(summary).toHaveTextContent("09:00 – 17:00 (Asia/Kolkata)");
     expect(summary).toHaveTextContent("3 eligible leads");
-    expect(summary).toHaveTextContent("~2 min send + 60 min safety buffer");
+    expect(summary).toHaveTextContent("~2 min to send");
     expect(mocks.slots).toHaveBeenCalledWith({
       query: expect.objectContaining({ mailbox_id: "mb1", eligible_count: 3 }),
     });

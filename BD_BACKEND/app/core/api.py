@@ -56,26 +56,29 @@ PASSWORD_UNCHANGED_DETAIL = "The new password must be different from the current
 # Fixed client-facing messages for expected user-management failures (status, detail).
 USER_ERROR_RESPONSES: dict[type[user_services.UserManagementError], tuple[int, str]] = {
     user_services.UserNotFoundError: (status.HTTP_404_NOT_FOUND, "User not found"),
-    user_services.EmailAlreadyExistsError: (status.HTTP_409_CONFLICT, "Email already registered"),
+    user_services.EmailAlreadyExistsError: (
+        status.HTTP_409_CONFLICT,
+        "A user with this email already exists.",
+    ),
     user_services.SelfModificationError: (
         status.HTTP_409_CONFLICT,
-        "You cannot deactivate or change the role of your own account",
+        "You can't deactivate your own account or change your own role.",
     ),
     user_services.SelfViewAccessError: (
         status.HTTP_409_CONFLICT,
-        "A rep cannot be given view access to their own work",
+        "A user can't be given view access to their own work.",
     ),
     user_services.LastAdminError: (
         status.HTTP_409_CONFLICT,
-        "The last active admin cannot be deactivated or demoted",
+        "This is the only active admin. Make another user an admin first.",
     ),
     user_services.SelfResetError: (
         status.HTTP_409_CONFLICT,
-        "You cannot reset your own password here; use Change password",
+        "You can't reset your own password here. Use Change password instead.",
     ),
     user_services.InactiveTargetError: (
         status.HTTP_409_CONFLICT,
-        "Reactivate this user before sending a new invite",
+        "This user is deactivated. Reactivate them before re-sending the invite.",
     ),
 }
 

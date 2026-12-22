@@ -1022,10 +1022,6 @@
       "AvailableSlotsResponse": {
         "description": "The start slots of one day under the live sending settings, and why there are none.",
         "properties": {
-          "buffer_minutes": {
-            "title": "Buffer Minutes",
-            "type": "integer"
-          },
           "estimated_send_minutes": {
             "title": "Estimated Send Minutes",
             "type": "integer"
@@ -1065,10 +1061,6 @@
             "title": "Timezone",
             "type": "string"
           },
-          "total_required_minutes": {
-            "title": "Total Required Minutes",
-            "type": "integer"
-          },
           "unavailable_reason": {
             "anyOf": [
               {
@@ -1097,8 +1089,6 @@
           "window_start_local",
           "window_end_local",
           "estimated_send_minutes",
-          "buffer_minutes",
-          "total_required_minutes",
           "next_available_date",
           "start_now_available"
         ],
@@ -12262,12 +12252,6 @@
             "title": "Estimated Finish At",
             "type": "string"
           },
-          "finish_with_buffer_at": {
-            "description": "`estimated_finish_at` plus the buffer.",
-            "format": "date-time",
-            "title": "Finish With Buffer At",
-            "type": "string"
-          },
           "start_at": {
             "description": "The slot as a UTC instant; send this back to start.",
             "format": "date-time",
@@ -12283,8 +12267,7 @@
         "required": [
           "start_at",
           "start_local",
-          "estimated_finish_at",
-          "finish_with_buffer_at"
+          "estimated_finish_at"
         ],
         "title": "StartSlot",
         "type": "object"
@@ -14381,7 +14364,7 @@
     },
     "/campaigns/available-slots": {
       "get": {
-        "description": "The 15-minute start slots of one day that fit the sending window plus the safety buffer.\n\nThe mailbox must be one of the caller's own (404 otherwise, like any other rep's data). The\nwindow, caps and send pace come from the live settings, or from the campaign's approved\noverride when `campaign_id` is given; `tz` defaults to the default zone.",
+        "description": "The 15-minute start slots of one day that fit the sending window.\n\nThe mailbox must be one of the caller's own (404 otherwise, like any other rep's data). The\nwindow, caps and send pace come from the live settings, or from the campaign's approved\noverride when `campaign_id` is given; `tz` defaults to the default zone.",
         "operationId": "get_available_slots_campaigns_available_slots_get",
         "parameters": [
           {

@@ -159,7 +159,7 @@ describe("Status tabs", () => {
 });
 
 describe("All mailboxes directory", () => {
-  it("lists every mailbox with owner, role, provider, status and the configured count", async () => {
+  it("lists every mailbox with owner, role, provider and status", async () => {
     render(<AllMailboxesCard users={USERS} onChanged={vi.fn()} />);
 
     await showAll();

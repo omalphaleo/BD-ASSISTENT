@@ -174,6 +174,24 @@ def test_system_sender_email_without_at_sign_fails_fast(base_env: pytest.MonkeyP
         Settings(_env_file=None)
 
 
+# --- Alert-email sender mailbox (T-626) ---
+
+
+def test_notification_mailbox_address_defaults_unset_and_reads_a_valid_address(
+    base_env: pytest.MonkeyPatch,
+) -> None:
+    """Unset or blank means None; a valid address is trimmed; one without @ fails fast."""
+    base_env.delenv("NOTIFICATION_MAILBOX_ADDRESS", raising=False)
+    assert Settings(_env_file=None).notification_mailbox_address is None
+    base_env.setenv("NOTIFICATION_MAILBOX_ADDRESS", "  ")
+    assert Settings(_env_file=None).notification_mailbox_address is None
+    base_env.setenv("NOTIFICATION_MAILBOX_ADDRESS", " alerts@example.com ")
+    assert Settings(_env_file=None).notification_mailbox_address == "alerts@example.com"
+    base_env.setenv("NOTIFICATION_MAILBOX_ADDRESS", "alerts")
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)
+
+
 # --- Mail provider and Microsoft settings (M7-A0, T-471) ---
 
 MICROSOFT_ENV_VARS = (

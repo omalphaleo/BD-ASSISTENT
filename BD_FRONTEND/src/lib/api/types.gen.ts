@@ -595,10 +595,6 @@ export type AutoRejectReason = 'too_vague' | 'not_useful' | 'not_in_source' | 'd
  */
 export type AvailableSlotsResponse = {
     /**
-     * Buffer Minutes
-     */
-    buffer_minutes: number;
-    /**
      * Estimated Send Minutes
      */
     estimated_send_minutes: number;
@@ -628,10 +624,6 @@ export type AvailableSlotsResponse = {
      * Timezone
      */
     timezone: string;
-    /**
-     * Total Required Minutes
-     */
-    total_required_minutes: number;
     /**
      * Unavailable Reason
      */
@@ -7375,12 +7367,6 @@ export type StartSlot = {
      * When the last first email should be sent.
      */
     estimated_finish_at: string;
-    /**
-     * Finish With Buffer At
-     *
-     * `estimated_finish_at` plus the buffer.
-     */
-    finish_with_buffer_at: string;
     /**
      * Start At
      *

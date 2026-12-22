@@ -6,7 +6,7 @@
  * Needed so a rep can begin a campaign at a slot that fits the admin's sending window, chosen
  * from a grid of time chips beside a live summary, instead of a squeezed dropdown in an alert
  * strip. It is a normal page card (never a modal). It only renders GET /campaigns/available-slots
- * (window, estimated send time, safety buffer, finish times, why a day has no slot, the next
+ * (window, estimated send time, finish times, why a day has no slot, the next
  * sending day, whether "start now" fits): every rule lives on the server, which also re-checks
  * the chosen slot when Start or Resume is pressed.
  */
@@ -84,7 +84,7 @@ function ScheduleSummary({
         <dt>Estimated duration</dt>
         <dd>
           {answer
-            ? `~${answer.estimated_send_minutes} min send + ${answer.buffer_minutes} min safety buffer`
+            ? `~${answer.estimated_send_minutes} min to send`
             : "—"}
         </dd>
       </div>

@@ -39,6 +39,17 @@ Later: a Gemini API key (free tier for development on test data; paid before any
 5. PostgreSQL is published on `127.0.0.1:5432` only. Logs: `docker compose logs -f api worker`. Stop: `docker compose down` (add `-v` to delete the database volume).
 6. The `frontend` service is behind the `frontend` profile (`docker compose --profile frontend up --build`, then open `http://localhost:3000`). The compose-built frontend is verified: `/login` returns 200 and `/leads` redirects to `/login` when signed out.
 
+### AI provider: Groq or a local Ollama
+
+`AI_PROVIDER=groq` (the default) needs `GROQ_API_KEY`. `AI_PROVIDER=ollama` uses a model on your own machine and no key:
+
+1. Install [Ollama](https://ollama.com), start it and run `ollama pull qwen3:8b`.
+2. In the root `.env` set `AI_PROVIDER=ollama` and, recommended, `AI_MAX_RETRIES=0`. Leave `OLLAMA_BASE_URL` unset: Compose uses `http://host.docker.internal:11434/v1` (a native backend defaults to `http://localhost:11434/v1`).
+3. `docker compose up -d --build api worker`.
+4. Check the container reaches Ollama (the image has no `curl`): `docker compose exec api python -c "import urllib.request; print(urllib.request.urlopen('http://host.docker.internal:11434/api/tags').read().decode())"`. The list must include `qwen3:8b`.
+
+Ollama provides no embeddings here, so knowledge retrieval uses approval order, as with Groq. The worker runs one job at a time, so a slow local draft delays queued sends and mail polling. A long drafting prompt may exceed Ollama's default context window; raise `OLLAMA_CONTEXT_LENGTH` on the Ollama server if drafts ignore instructions.
+
 ## Setup and running: Mac-native path (documented, not yet verified)
 
 1. Install and start PostgreSQL 17 with pgvector (`brew install postgresql@17 pgvector`), then create a role and a database.

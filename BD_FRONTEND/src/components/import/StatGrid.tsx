@@ -10,7 +10,6 @@
  */
 import type { ReactNode } from "react";
 
-import * as Icons from "@/components/import/ImportProgressIcons";
 import styles from "@/components/import/importReport.module.css";
 
 /** Colour family of a tile. */

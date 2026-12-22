@@ -12,7 +12,7 @@
  * server and shows its answer.
  */
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   createInitialEmailChatState,
@@ -72,7 +72,24 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
   const [requesting, setRequesting] = useState(false);
   const [requestNote, setRequestNote] = useState("");
   const [requestSent, setRequestSent] = useState(false);
+  // Bumped on every "Request special approval" click so the effect below also runs when the panel
+  // is already open; the refs point at the panel card and its textarea.
+  const [requestFocusTick, setRequestFocusTick] = useState(0);
+  const requestBoxRef = useRef<HTMLDivElement>(null);
+  const requestNoteRef = useRef<HTMLTextAreaElement>(null);
   const [chatsByStep, setChatsByStep] = useState<Record<number, EmailChatState>>({});
+
+  // After the panel is in the DOM, scroll the whole card (textarea and "Send to admin") into view
+  // and put the cursor in the note. "nearest" avoids a jump when it is already visible; focus uses
+  // preventScroll so it does not fight the smooth scroll.
+  useEffect(() => {
+    if (requestFocusTick === 0) return;
+    const frame = requestAnimationFrame(() => {
+      requestBoxRef.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+      requestNoteRef.current?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [requestFocusTick]);
 
   function updateStepChat(
     step: number,
@@ -388,7 +405,10 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
               <Button variant="primary"
                 disabled={busy}
                 aria-expanded={requesting}
-                onClick={() => setRequesting(true)}
+                onClick={() => {
+                  setRequesting(true);
+                  setRequestFocusTick((tick) => tick + 1);
+                }}
               >
                 Request special approval
               </Button>
@@ -440,10 +460,11 @@ export default function SequenceReview({ sequenceId }: Readonly<{ sequenceId: st
       </div>
 
       {isRep && summary.status === "ready" && requesting && (
-        <div className="card approval-request-box">
+        <div className="card approval-request-box" ref={requestBoxRef}>
           <label htmlFor="approval-request-note">Note for the admin (optional)</label>
           <textarea
             id="approval-request-note"
+            ref={requestNoteRef}
             maxLength={MAX_APPROVAL_NOTE_CHARS}
             rows={3}
             value={requestNote}
