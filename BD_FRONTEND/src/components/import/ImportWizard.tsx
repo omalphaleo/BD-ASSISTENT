@@ -7,27 +7,41 @@
  * ImportRunner shows the profile, mapping, preview and progress steps. Giving the import a URL is
  * what lets a refresh or a shared link resume it. The history table below the upload form is
  * reloaded when an upload succeeds. It holds no business rules.
+ *
+ * T-636: after an upload the page stays here: the form shows a success banner and the new history
+ * row is highlighted for about 8 seconds (or until the next upload starts). The import itself is
+ * opened from its file name link in the history, as before.
  */
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import ImportHistory from "@/components/import/ImportHistory";
 import UploadWizard from "@/components/import/UploadWizard";
 
-/** Renders the upload step and history; opens the import's page once the file is ready. */
+/** How long the new history row stays highlighted. */
+const HIGHLIGHT_MS = 8000;
+
+/** Renders the upload step and the history; the page stays put after an upload (T-636). */
 export default function ImportWizard() {
-  const router = useRouter();
   const [historyVersion, setHistoryVersion] = useState(0);
+  const [highlightId, setHighlightId] = useState<string | null>(null);
+
+  // The new-row highlight fades after about 8 seconds.
+  useEffect(() => {
+    if (!highlightId) return;
+    const timer = window.setTimeout(() => setHighlightId(null), HIGHLIGHT_MS);
+    return () => window.clearTimeout(timer);
+  }, [highlightId]);
 
   return (
     <>
       <UploadWizard
-        onReady={(upload) => {
+        onUploadStart={() => setHighlightId(null)}
+        onUploaded={(upload) => {
           setHistoryVersion((version) => version + 1);
-          router.push(`/leads/import/${upload.id}`);
+          setHighlightId(upload.id);
         }}
       />
-      <ImportHistory refreshKey={historyVersion} />
+      <ImportHistory refreshKey={historyVersion} highlightId={highlightId} />
     </>
   );
 }

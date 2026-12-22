@@ -147,11 +147,12 @@ describe("the Imported wording", () => {
     });
     expect(screen.getAllByText("Imported Case studies.pdf: 5 proof points ready to review")).toHaveLength(1);
 
-    // Later reloads of the same finished source say nothing more.
+    // Later reloads of the same finished source say nothing more: the toast closes by itself after
+    // 6 seconds (Toast AUTO_DISMISS_MS) and no new one appears during the next 30 seconds of polling.
     await act(async () => {
       await vi.advanceTimersByTimeAsync(30000);
     });
-    expect(screen.getAllByText(/^Imported Case studies\.pdf:/)).toHaveLength(1);
+    expect(screen.queryAllByText(/^Imported Case studies\.pdf:/)).toHaveLength(0);
   });
 
   it("says no proof points were found when none are waiting", async () => {

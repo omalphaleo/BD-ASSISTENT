@@ -9,8 +9,8 @@ so a rep sees them read-only (T-547). Each service re-checks its permission, exc
 GET /sending/own-mailboxes, which a rep (CREATE_CAMPAIGN) uses to see only their own mailboxes
 when choosing a campaign's sender. Errors use fixed
 messages that never echo what was sent: 404 unknown mailbox, 409 `version_conflict` (stale
-screen), `limit_conflict` (confirm needed), `address_taken` or `mailbox_in_use`, and 422 for
-broken rules.
+screen), `limit_conflict` (confirm needed), `address_taken`, `mailbox_in_use` or
+`mailbox_disconnected`, and 422 for broken rules.
 """
 
 import functools
@@ -28,6 +28,7 @@ from app.core.models import User
 from app.core.permissions import Permission, require_permission
 from app.db import get_session
 from app.outreach import mailboxes, settings
+from app.outreach.models import Mailbox
 from app.outreach.schemas import (
     DefaultTimezoneResponse,
     DefaultTimezoneUpdate,
@@ -116,6 +117,8 @@ def _map_errors(handler: Callable[..., Any]) -> Callable[..., Any]:
             return _problem(
                 CONFLICT, "mailbox_in_use", "A running or paused campaign uses this mailbox"
             )
+        except mailboxes.MailboxDisconnectedError:
+            return _problem(CONFLICT, "mailbox_disconnected", mailboxes.DISCONNECTED_MESSAGE)
 
     return wrapper
 
@@ -218,10 +221,21 @@ def list_own_mailboxes(
     return OwnMailboxListResponse(items=items)
 
 
+def _mailbox_responses(db: Session, rows: list[Mailbox]) -> list[MailboxResponse]:
+    """Admin responses for the rows, each marked when its owner disconnected it."""
+    disconnected = mailboxes.disconnected_ids(db, rows)
+    return [
+        MailboxResponse.model_validate(row).model_copy(
+            update={"is_disconnected": row.id in disconnected}
+        )
+        for row in rows
+    ]
+
+
 @router.get("/mailboxes", response_model=MailboxListResponse)
 def list_mailboxes(admin: MailboxAdmin, db: Db) -> MailboxListResponse:
     """Every mailbox, oldest first (admin only)."""
-    items = [MailboxResponse.model_validate(m) for m in mailboxes.list_mailboxes(db, admin)]
+    items = _mailbox_responses(db, mailboxes.list_mailboxes(db, admin))
     return MailboxListResponse(items=items)
 
 
@@ -260,4 +274,4 @@ def update_mailbox(
     mailbox = mailboxes.update_mailbox(
         db, admin, mailbox_id, changes, ip_address=_client_ip(request)
     )
-    return MailboxResponse.model_validate(mailbox)
+    return _mailbox_responses(db, [mailbox])[0]

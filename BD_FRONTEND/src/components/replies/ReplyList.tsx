@@ -7,10 +7,12 @@
  * need handling or a label, and opens one. Filters and the page live in the address bar (like the
  * Outbox) so a link such as /replies?status=open can be shared. It reuses the Outbox filter-card
  * styles and shared UI parts; the server decides which replies appear (D-095), so this screen
- * holds no rule and only displays what the API returns.
+ * holds no rule and only displays what the API returns. A click anywhere in a row opens the reply,
+ * like its subject link, which stays the keyboard way in.
  */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import type { MouseEvent } from "react";
 
 import Button from "@/components/ui/Button";
 import Checkbox from "@/components/ui/Checkbox";
@@ -32,6 +34,14 @@ import {
 import { useReplyCampaignOptions, useReplyList } from "@/lib/replies/use-replies";
 import type { ReplyCategory } from "@/lib/replies/api";
 
+/** Controls inside a row that keep their own click, so it never also opens the reply. */
+const ROW_CONTROLS = "a, button, input, select, textarea, label";
+
+/** The page of one reply: where both the subject link and a row click go. */
+function replyHref(replyId: string): string {
+  return `/replies/${replyId}`;
+}
+
 /** Renders the filters, the replies table and the pager for the filters given. */
 export default function ReplyList({ filters }: Readonly<{ filters: ReplyFilters }>) {
   const router = useRouter();
@@ -43,13 +53,24 @@ export default function ReplyList({ filters }: Readonly<{ filters: ReplyFilters 
     router.replace(`/replies${queryString({ ...filters, page: 0, ...next })}`);
   }
 
+  /**
+   * Opens the reply for a plain click on its row. Ignored: clicks on a control, clicks with a
+   * modifier key, and the click that ends a text selection (for example copying the address).
+   */
+  function openFromRow(event: MouseEvent<HTMLTableRowElement>, replyId: string) {
+    if ((event.target as Element).closest(ROW_CONTROLS)) return;
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    if (window.getSelection()?.toString()) return;
+    router.push(replyHref(replyId));
+  }
+
   const total = data?.total ?? 0;
   const items = data?.items ?? [];
   const first = filters.page * REPLIES_PAGE_SIZE;
   return (
     <section className="ui-page">
       <PageHeader
-        title="Replies"
+        title="Inbox"
         description="Prospect replies to your emails. Answer in Outlook, then mark the reply handled here."
       />
 
@@ -111,7 +132,7 @@ export default function ReplyList({ filters }: Readonly<{ filters: ReplyFilters 
       {error && (
         <p className="notice notice-error" role="alert">
           {error}{" "}
-          <Button size="sm" onClick={reload}>
+          <Button onClick={reload}>
             Retry
           </Button>
         </p>
@@ -145,14 +166,18 @@ export default function ReplyList({ filters }: Readonly<{ filters: ReplyFilters 
                 {items.map((item) => {
                   const state = replyState(item);
                   return (
-                    <tr key={item.reply_id}>
+                    <tr
+                      key={item.reply_id}
+                      className="reply-row"
+                      onClick={(event) => openFromRow(event, item.reply_id)}
+                    >
                       <td className="outbox-recipient-cell">
                         {item.lead_name}
                         <br />
                         <small className="ui-cell-muted">{item.from_address}</small>
                       </td>
                       <td>
-                        <Link className="campaign-table-link" href={`/replies/${item.reply_id}`}>
+                        <Link className="campaign-table-link" href={replyHref(item.reply_id)}>
                           {item.subject || "(no subject)"}
                         </Link>
                         {item.is_simulated && (

@@ -75,7 +75,7 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--space-3);
-  margin-bottom: var(--space-4);
+  margin-bottom: calc(20 * var(--u)); /* T-643: 20px under the tab row, as on every page */
   border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -163,7 +163,7 @@
 }
 
 .emptyCard {
-  padding: var(--space-4);
+  padding: 0; /* T-648: the shared EmptyState supplies the 40px / 24px padding */
   background: var(--bg-surface);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-card);
@@ -171,7 +171,7 @@
 }
 
 .emptyCell {
-  padding: var(--space-4);
+  padding: 0; /* T-648: the shared EmptyState inside supplies the padding */
 }
 
 /* The item dialog: Type and Title side by side, the tag groups in compact columns. */

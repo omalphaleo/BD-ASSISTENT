@@ -2,7 +2,8 @@
 
 Needed because every queued email is sent from a mailbox (D-002, D-013): only an admin manages
 them, an address is unique and lowercase, an owner must be an active user, a mailbox is never
-deleted, and one used by a running or paused campaign cannot be deactivated. Users are synthetic.
+deleted, and one used by a running or paused campaign cannot be deactivated. A mailbox its owner
+disconnected is marked and cannot be activated (T-665). Users are synthetic.
 """
 
 import uuid
@@ -15,6 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.audit.models import AuditLog
+from app.audit.services import AuditAction, record
 from app.campaigns.models import CampaignStatus
 from app.campaigns.services import CampaignNotFoundError
 from app.core.models import UserRole
@@ -25,6 +27,7 @@ from app.outreach.mailboxes import (
     MailboxAddressError,
     MailboxAddressTakenError,
     MailboxChanges,
+    MailboxDisconnectedError,
     MailboxInUseError,
     MailboxNotFoundError,
     MailboxNotUsableError,
@@ -40,6 +43,56 @@ def _admin(db: Session):
 def _audit(db: Session, action: str) -> list[AuditLog]:
     """Audit rows of one action."""
     return list(db.scalars(select(AuditLog).where(AuditLog.action == action)))
+
+
+def _disconnected(db: Session, mailbox_id: uuid.UUID) -> None:
+    """Write the audit event a disconnect leaves; the row itself is already not connected."""
+    record(
+        db,
+        action=AuditAction.MAILBOX_DISCONNECTED,
+        object_type="mailbox",
+        object_id=str(mailbox_id),
+    )
+
+
+def test_only_a_disconnected_mailbox_is_marked_not_one_added_by_hand(db_session: Session) -> None:
+    """Both rows are not connected; only the one with a disconnect event is reported."""
+    manual = make_mailbox(db_session)
+    gone = make_mailbox(db_session, address="gone@example.com")
+    _disconnected(db_session, gone.id)
+
+    assert mailboxes.disconnected_ids(db_session, [manual, gone]) == {gone.id}
+
+
+@pytest.mark.parametrize("was_active", [True, False])
+def test_activating_a_disconnected_mailbox_is_refused(
+    db_session: Session, was_active: bool
+) -> None:
+    """Activation raises and changes nothing, whether the row was still active or not."""
+    admin = _admin(db_session)
+    mailbox = make_mailbox(db_session)
+    mailbox.is_active = was_active
+    _disconnected(db_session, mailbox.id)
+    changes = MailboxChanges(is_active=True, set_fields=frozenset({"is_active"}))
+
+    with pytest.raises(MailboxDisconnectedError):
+        mailboxes.update_mailbox(db_session, admin, mailbox.id, changes)
+
+    assert mailbox.is_active is was_active
+    assert _audit(db_session, "mailbox.updated") == []
+
+
+def test_a_mailbox_added_by_hand_can_still_be_deactivated_and_activated(
+    db_session: Session,
+) -> None:
+    """A mock-mode mailbox with no connection history toggles as before."""
+    admin = _admin(db_session)
+    mailbox = make_mailbox(db_session)
+
+    for wanted in (False, True):
+        changes = MailboxChanges(is_active=wanted, set_fields=frozenset({"is_active"}))
+        updated = mailboxes.update_mailbox(db_session, admin, mailbox.id, changes)
+        assert updated.is_active is wanted
 
 
 def test_create_stores_trimmed_lowercase_address_and_audits_without_it(db_session: Session) -> None:

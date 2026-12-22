@@ -3,7 +3,8 @@
  *
  * Needed so resume after a refresh picks the right screen from the import's status, the
  * "Leave without importing" link is shown only before the import starts, and a finished upload
- * moves to the import's own URL. Child steps and the generated client are faked.
+ * stays on the Upload page and highlights its history row (T-636). Child steps and the generated
+ * client are faked.
  */
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -44,10 +45,16 @@ vi.mock("@/components/import/ImportProgress", () => ({
 }));
 // ImportWizard also shows the upload history, which loads through the generated client; it is
 // not under test here, and an unmocked client call would be an unhandled rejection.
-vi.mock("@/components/import/ImportHistory", () => ({ default: () => <div>upload history</div> }));
+// The stand-in shows which row the host asked it to highlight.
+vi.mock("@/components/import/ImportHistory", () => ({
+  default: ({ highlightId }: { highlightId?: string | null }) => (
+    <div>upload history {highlightId ?? "no highlight"}</div>
+  ),
+}));
+// The real form calls `onUploaded` (not `onReady`) when it is hosted by ImportWizard (T-636).
 vi.mock("@/components/import/UploadWizard", () => ({
-  default: ({ onReady }: { onReady: (upload: { id: string }) => void }) => (
-    <button onClick={() => onReady({ id: "new-import" })}>upload done</button>
+  default: ({ onUploaded }: { onUploaded: (upload: { id: string }) => void }) => (
+    <button onClick={() => onUploaded({ id: "new-import" })}>upload done</button>
   ),
 }));
 
@@ -118,12 +125,15 @@ describe("ImportRunner", () => {
 });
 
 describe("ImportWizard", () => {
-  it("a finished upload opens the import's own page", async () => {
+  it("a finished upload stays on the Upload page and highlights its history row", async () => {
     const user = userEvent.setup();
     render(<ImportWizard />);
+    expect(screen.getByText("upload history no highlight")).toBeInTheDocument();
 
     await user.click(screen.getByText("upload done"));
 
-    expect(mocks.push).toHaveBeenCalledWith("/leads/import/new-import");
+    // Since T-636 the page no longer jumps to the import: the new row is highlighted in the history.
+    expect(mocks.push).not.toHaveBeenCalled();
+    expect(screen.getByText("upload history new-import")).toBeInTheDocument();
   });
 });

@@ -2116,6 +2116,15 @@ detection (D-016), for unsubscribe only: a new email with the subject
 "Unsubscribe" from an address the app has emailed opts out the sender's
 address and the address named in the body, by fixed rule.
 
+Refined (2026-12-22): the pre-filled email no longer puts the recipient's
+address in the body; it carries a fixed message. Only the sender's From
+address is opted out (a lead's address, or one the app has emailed); the
+body is not read. An "Unsubscribe" email from any other sender opts nobody
+out: the owner of the receiving mailbox gets one bell alert with the sender
+address (the active admins when the mailbox has no active owner) and adds
+the opt-out by hand. Only the address and received time are kept, not the
+subject or body (D-016).
+
 **D-081** (2026-10-31, Q-COMP-07, Q-COMP-05, Q-COMP-06) — Real-sending
 gate: until the admin switches on real sending, emails go only to an
 admin-maintained test-recipient list. The switch requires Microsoft 365

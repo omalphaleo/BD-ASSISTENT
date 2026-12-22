@@ -164,24 +164,34 @@ export function leadProgressLabel(lead: CampaignLeadResponse): string {
   }
   const ignored = (lead.ignored_count ?? 0) > 0 ? ` · ${lead.ignored_count} ignored` : "";
   if (isReadyWithIssues(lead)) return `${SEQUENCE_LABELS.needs_attention}${ignored}`;
+  // T-653: a Ready lead with nothing left open reads plain "Ready"; the ignored count is only in
+  // its tooltip (`leadProgressTitle`).
+  if (lead.sequence_status === "ready") return SEQUENCE_LABELS.ready;
   if (lead.sequence_status) {
     return `${SEQUENCE_LABELS[lead.sequence_status] ?? lead.sequence_status}${ignored}`;
   }
   return NOT_STARTED_LABEL;
 }
 
+/** The tooltip of a Ready badge whose issues were all ignored ("1 issue ignored"), else undefined. */
+export function leadProgressTitle(lead: CampaignLeadResponse): string | undefined {
+  const ignored = lead.ignored_count ?? 0;
+  if (lead.sequence_status !== "ready" || isReadyWithIssues(lead) || ignored === 0) return undefined;
+  return `${ignored} ${ignored === 1 ? "issue" : "issues"} ignored`;
+}
+
 /**
- * True for a Ready sequence whose drafts carry a non-blocking warning or failure note.
+ * True for a Ready sequence whose drafts still carry an OPEN warning or failure note.
  *
  * The badge then reads "Needs attention" (orange) so the rep looks at it, but the sequence's own
- * status stays Ready: the rep can still request approval for it. Display only.
+ * status stays Ready: the rep can still request approval for it. Issues that were ignored are
+ * resolved (T-653): the server's `warning_count` leaves them out, so a lead whose issues were all
+ * ignored is plain Ready. Display only.
  */
 function isReadyWithIssues(lead: CampaignLeadResponse): boolean {
   return (
     lead.sequence_status === "ready" &&
-    ((lead.warning_count ?? 0) > 0 ||
-      (lead.failure_count ?? 0) > 0 ||
-      (lead.ignored_count ?? 0) > 0)
+    ((lead.warning_count ?? 0) > 0 || (lead.failure_count ?? 0) > 0)
   );
 }
 
@@ -238,16 +248,15 @@ export function filterLeadsBySearch(
 
 /**
  * True when a lead needs a human look: its sequence needs attention or was rejected, or any of its
- * draft checks warned or failed or were ignored (D-091). Display only; the server decides.
+ * draft checks is still open (warned or failed and not ignored, D-091, T-653). Ignored issues are
+ * resolved. Display only; the server decides.
  */
 export function leadNeedsAttention(lead: CampaignLeadResponse): boolean {
   return (
     lead.sequence_status === "needs_attention" ||
     lead.sequence_status === "rejected" ||
     (lead.warning_count ?? 0) > 0 ||
-    (lead.failure_count ?? 0) > 0 ||
-    // A check that was ignored instead of fixed keeps the lead flagged for reviewers (T-347).
-    (lead.ignored_count ?? 0) > 0
+    (lead.failure_count ?? 0) > 0
   );
 }
 

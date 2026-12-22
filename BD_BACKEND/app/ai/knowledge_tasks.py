@@ -12,26 +12,32 @@ leaves the source failed with a short fixed message, never stuck in a running st
 resumes safely because a page counts as analysed only once its candidates are written.
 T-623: when the AI stays rate limited (or a run reaches its time slice) the source is paused,
 not failed: it keeps the extracting status with a note, and the same job is scheduled again after
-CONTINUE_DELAY_SECONDS, at most MAX_CONTINUATIONS times; after that the source is failed with a
-message that points to Retry. Each continuation resumes from the progress saved per batch.
+CONTINUE_DELAY_SECONDS, at most MAX_CONTINUATIONS times (T-668: when Groq asks for a long wait or
+its daily limit is reached, the next run is scheduled for then and is not counted); after that
+the source is failed with a message that points to Retry. Each continuation resumes from the
+progress saved per batch.
+T-666: a job cut off by a worker restart would stay "doing" for ever. `ai.resume_knowledge_jobs`
+(at worker start and every 5 minutes) queues it again, see ai/knowledge_recovery.py.
 """
 
 import asyncio
 import logging
+import math
 import uuid
 from pathlib import Path
 
 import procrastinate
-
 from procrastinate import JobContext, RetryStrategy
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import Session, sessionmaker
 
 from app.ai.adapter import AiError, AiInvalidOutputError, build_provider
-from app.ai.knowledge_pacing import shared_pacer
+from app.ai.knowledge_pacing import HINT_MARGIN_SECONDS, MAX_WAIT_SECONDS, shared_pacer
 from app.ai.knowledge_pipeline import (
     AI_BUSY_MESSAGE,
     AI_INVALID_MESSAGE,
     AI_UNAVAILABLE_MESSAGE,
+    DAILY_LIMIT_NOTE,
+    PAUSED_NOTE,
     UNEXPECTED_FAILURE_MESSAGE,
     SourceFailedError,
     SourcePausedError,
@@ -39,6 +45,7 @@ from app.ai.knowledge_pipeline import (
     mark_source_paused,
     process_source,
 )
+from app.ai.knowledge_recovery import resume_stalled_jobs
 from app.config import get_settings
 from app.content.knowledge_fetcher import SafeFetcher
 from app.db import get_engine
@@ -48,6 +55,8 @@ from app.worker import app
 logger = logging.getLogger(__name__)
 
 PROCESS_SOURCE_TASK_NAME = "ai.process_knowledge_source"
+RESUME_JOBS_TASK_NAME = "ai.resume_knowledge_jobs"  # periodic (T-666)
+RESUME_JOBS_CRON = "*/5 * * * *"
 KNOWLEDGE_SUBFOLDER = "knowledge"
 
 # Three tries in all, waiting about 10 s and then 100 s between them (exponential_wait ** n). The
@@ -59,8 +68,10 @@ CONTINUE_DELAY_SECONDS = 120
 MAX_CONTINUATIONS = 30
 
 
-def _schedule_continuation(source_id: uuid.UUID, continuation: int) -> None:
-    """Queue this task again after CONTINUE_DELAY_SECONDS, from inside the running worker.
+def _schedule_continuation(
+    source_id: uuid.UUID, continuation: int, restarts: int, delay_seconds: int
+) -> None:
+    """Queue this task again after `delay_seconds`, from inside the running worker.
 
     A copy of the app with its own connection is used, because the worker's own connection
     belongs to its event loop; the job lands in the same queue and the worker picks it up.
@@ -72,11 +83,43 @@ def _schedule_continuation(source_id: uuid.UUID, continuation: int) -> None:
         async with own.open_async():
             await own.configure_task(
                 name=PROCESS_SOURCE_TASK_NAME,
-                schedule_in={"seconds": CONTINUE_DELAY_SECONDS},
+                schedule_in={"seconds": delay_seconds},
                 queueing_lock=f"knowledge_source:{source_id}",
-            ).defer_async(source_id=str(source_id), continuation=continuation)
+            ).defer_async(
+                source_id=str(source_id), continuation=continuation, restarts=restarts
+            )
 
     asyncio.run(_defer())
+
+
+def _pause(
+    session: Session,
+    source_id: uuid.UUID,
+    paused: SourcePausedError,
+    continuation: int,
+    restarts: int,
+) -> None:
+    """Note why the source waits and schedule the next run, or fail it after too many tries.
+
+    A long wait the AI service asked for, and its daily limit, do not count as a continuation
+    (T-668): the next run is at the time the service allows, at least CONTINUE_DELAY_SECONDS away.
+    """
+    hint = paused.retry_after_seconds or 0
+    long_wait = paused.daily_limit or hint > MAX_WAIT_SECONDS
+    if not long_wait and continuation >= MAX_CONTINUATIONS:
+        mark_source_failed(session, source_id, AI_BUSY_MESSAGE)
+        return
+    delay = max(CONTINUE_DELAY_SECONDS, math.ceil(hint + HINT_MARGIN_SECONDS))
+    following = continuation if long_wait else continuation + 1
+    mark_source_paused(session, source_id, DAILY_LIMIT_NOTE if paused.daily_limit else PAUSED_NOTE)
+    _schedule_continuation(source_id, following, restarts, delay)
+    logger.info(
+        "knowledge ai wait seconds=%s reason=%s source_id=%s continuation=%s",
+        delay,
+        "daily_limit" if paused.daily_limit else "source_paused",
+        source_id,
+        following,
+    )
 
 
 @app.task(
@@ -87,11 +130,12 @@ def _schedule_continuation(source_id: uuid.UUID, continuation: int) -> None:
     pass_context=True,
 )
 def process_knowledge_source(
-    context: JobContext, source_id: str, continuation: int = 0
+    context: JobContext, source_id: str, continuation: int = 0, restarts: int = 0
 ) -> None:
     """Thin wrapper: process one source; pause on a busy AI, retry other AI errors.
 
-    `continuation` counts the automatic continuations so far (0 for a fresh or Retry run).
+    `continuation` counts the automatic continuations so far (0 for a fresh or Retry run), and
+    `restarts` how often a worker restart cut the source's job off (T-666).
 
     Raises:
         AiError: on any attempt but the last, so Procrastinate retries with backoff.
@@ -113,16 +157,9 @@ def process_knowledge_source(
                 fetcher_factory=lambda: SafeFetcher(settings),
                 pacer=shared_pacer(settings),
             )
-        except SourcePausedError:
+        except SourcePausedError as paused:
             session.rollback()
-            if continuation >= MAX_CONTINUATIONS:
-                mark_source_failed(session, identifier, AI_BUSY_MESSAGE)
-                return
-            mark_source_paused(session, identifier)
-            _schedule_continuation(identifier, continuation + 1)
-            logger.info(
-                "knowledge source paused source_id=%s continuation=%s", source_id, continuation + 1
-            )
+            _pause(session, identifier, paused, continuation, restarts)
             return
         except SourceFailedError as error:
             # Retrying cannot fix an unreadable source, so the job ends normally.
@@ -148,3 +185,27 @@ def process_knowledge_source(
             mark_source_failed(session, identifier, UNEXPECTED_FAILURE_MESSAGE)
             return
     logger.info("process_knowledge_source finished source_id=%s outcome=%s", source_id, outcome)
+
+
+def _sessions() -> Session:
+    """A new session on the app's engine; the caller closes it."""
+    return Session(get_engine(), expire_on_commit=False)
+
+
+async def resume_on_startup(worker_app: procrastinate.App) -> None:
+    """Start-up hook: queue again the knowledge jobs a restart cut off."""
+    await resume_stalled_jobs(worker_app, _sessions)
+
+
+app.add_startup_hook(resume_on_startup)
+
+
+@app.periodic(cron=RESUME_JOBS_CRON)
+@app.task(name=RESUME_JOBS_TASK_NAME, queueing_lock=RESUME_JOBS_TASK_NAME)
+async def resume_knowledge_jobs_task(timestamp: int) -> None:
+    """The same check while the worker runs.
+
+    Args:
+        timestamp: The scheduled run time that Procrastinate passes to every periodic task.
+    """
+    await resume_stalled_jobs(app, _sessions)

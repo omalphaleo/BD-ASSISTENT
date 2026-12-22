@@ -82,8 +82,8 @@ describe("SimulateReplyForm", () => {
     expect(mocks.simulate).toHaveBeenCalledWith({
       body: { message_id: "m1", body: sampleText("unsubscribe"), subject: undefined },
     });
-    expect(await screen.findByRole("status")).toHaveTextContent("appears in Replies shortly");
-    expect(screen.getByRole("link", { name: "Open Replies" })).toHaveAttribute("href", "/replies");
+    expect(await screen.findByRole("status")).toHaveTextContent("appears in Inbox shortly");
+    expect(screen.getByRole("link", { name: "Open Inbox" })).toHaveAttribute("href", "/replies");
   });
 
   it("sends a typed subject and says so when a triage job was already waiting", async () => {

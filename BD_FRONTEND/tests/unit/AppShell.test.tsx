@@ -12,7 +12,12 @@ import { describe, expect, it, vi } from "vitest";
 
 import AppShell from "@/components/AppShell";
 import type { UserResponse } from "@/lib/api-client";
-import { clampSidebarWidth, SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from "@/components/ShellFrame";
+import {
+  clampSidebarWidth,
+  SIDEBAR_DEFAULT_WIDTH,
+  SIDEBAR_MAX_WIDTH,
+  SIDEBAR_MIN_WIDTH,
+} from "@/components/ShellFrame";
 import { AuthProvider } from "@/lib/auth-context";
 
 // Stand-in for the Next.js router hooks used by NavBar and LogoutButton (no router in jsdom).
@@ -69,7 +74,7 @@ describe("AppShell", () => {
     expect(within(nav).getByRole("link", { name: "Leads" })).toBeInTheDocument();
     // Setup is inside the Settings menu, closed until opened.
     expect(within(nav).queryByRole("link", { name: "Configuration" })).not.toBeInTheDocument();
-    await userEvent.click(within(nav).getByRole("button", { name: "Admin" }));
+    await userEvent.click(within(nav).getByRole("button", { name: "Settings" }));
     expect(within(nav).getByRole("link", { name: "Configuration" })).toHaveAttribute("href", "/admin");
     expect(within(nav).queryByRole("link", { name: "Users" })).not.toBeInTheDocument();
     expect(within(nav).queryByRole("link", { name: "Dev testing" })).not.toBeInTheDocument();
@@ -80,8 +85,8 @@ describe("AppShell", () => {
 
     const nav = screen.getByRole("navigation", { name: "Main" });
     expect(within(nav).queryByRole("link", { name: "Configuration" })).not.toBeInTheDocument();
-    await userEvent.click(within(nav).getByRole("button", { name: "Admin" }));
-    expect(within(nav).getByRole("link", { name: "Settings" })).toBeInTheDocument();
+    await userEvent.click(within(nav).getByRole("button", { name: "Settings" }));
+    expect(within(nav).getByRole("link", { name: "Email Settings" })).toBeInTheDocument();
     expect(within(nav).getByRole("link", { name: "Configuration" })).toHaveAttribute("href", "/admin");
     expect(within(nav).getByRole("link", { name: "Dev testing" })).toHaveAttribute(
       "href",
@@ -118,7 +123,7 @@ describe("AppShell", () => {
     renderShell(ADMIN);
 
     const nav = screen.getByRole("navigation", { name: "Main" });
-    const toggle = within(nav).getByRole("button", { name: "Admin" });
+    const toggle = within(nav).getByRole("button", { name: "Settings" });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     await userEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
@@ -160,14 +165,16 @@ describe("AppShell", () => {
     const { container } = renderShell(REP);
     const handle = screen.getByRole("separator", { name: "Resize sidebar" });
     const frame = container.querySelector(".app-shell") as HTMLElement;
-    expect(handle).toHaveAttribute("aria-valuenow", "240");
-    expect(frame.style.getPropertyValue("--sidebar-width")).toBe("240px");
+    expect(handle).toHaveAttribute("aria-valuenow", String(SIDEBAR_DEFAULT_WIDTH));
+    expect(frame.style.getPropertyValue("--sidebar-width")).toBe(`${SIDEBAR_DEFAULT_WIDTH}px`);
 
     handle.focus();
     await userEvent.keyboard("{ArrowRight}");
-    expect(handle).toHaveAttribute("aria-valuenow", "172");
-    expect(frame.style.getPropertyValue("--sidebar-width")).toBe("172px");
-    expect(window.localStorage.getItem("alphaleo.sidebar-width")).toBe("172");
+    // ArrowRight widens by 10px.
+    const widened = SIDEBAR_DEFAULT_WIDTH + 10;
+    expect(handle).toHaveAttribute("aria-valuenow", String(widened));
+    expect(frame.style.getPropertyValue("--sidebar-width")).toBe(`${widened}px`);
+    expect(window.localStorage.getItem("alphaleo.sidebar-width")).toBe(String(widened));
 
     await userEvent.keyboard("{Home}");
     expect(handle).toHaveAttribute("aria-valuenow", String(SIDEBAR_MIN_WIDTH));
@@ -175,7 +182,7 @@ describe("AppShell", () => {
     expect(handle).toHaveAttribute("aria-valuenow", String(SIDEBAR_MAX_WIDTH));
 
     await userEvent.dblClick(handle);
-    expect(handle).toHaveAttribute("aria-valuenow", "240");
+    expect(handle).toHaveAttribute("aria-valuenow", String(SIDEBAR_DEFAULT_WIDTH));
     window.localStorage.clear();
   });
 

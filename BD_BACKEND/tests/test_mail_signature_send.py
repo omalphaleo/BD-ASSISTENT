@@ -6,6 +6,9 @@ change must reach the next email, the stored draft text must stay as it was, and
 signature section must be sent as before. Real PostgreSQL and the MockSender; synthetic data.
 """
 
+import html
+import re
+
 from factories.core import make_user
 from factories.mail import make_planned_messages
 from sqlalchemy import select
@@ -16,10 +19,13 @@ from app.campaigns.models import Campaign, EmailDraft
 from app.content.company_profile import DEFAULT_COMPANY_PROFILE, update_company_profile
 from app.core.models import User, UserRole
 from app.mail.models import OutboxMessage
+from app.mail.rendering import unsubscribe_mailto
 from app.mail.senders import deliver_message
-from app.outreach.models import OutreachMessage
+from app.outreach.models import Mailbox, OutreachMessage
 
 FOOTER = "Alphaleo Technologies. Reply with 'unsubscribe' to opt out."
+# Every mailto link of an email body as (href, link text); the signature's web links are not mailto.
+MAILTO_LINK = re.compile(r'<a href="(mailto:[^"]*)"[^>]*>([^<]*)</a>')
 
 
 def _sign_first_draft(db: Session, message: OutreachMessage) -> str:
@@ -48,6 +54,8 @@ def test_sent_copy_holds_the_new_signature_with_the_seeded_defaults(db_session: 
     """With nothing saved, the copy shows the default logo, links and "Hyderabad, Telangana"."""
     _, _, messages = make_planned_messages(db_session)
     _sign_first_draft(db_session, messages[0])
+    mailbox = db_session.get(Mailbox, messages[0].mailbox_id)
+    assert mailbox is not None
 
     deliver_message(db_session, messages[0])
 
@@ -59,9 +67,10 @@ def test_sent_copy_holds_the_new_signature_with_the_seeded_defaults(db_session: 
     assert "LinkedIn: https://www.linkedin.com/company/alphaleo/home/" in copy.body_text
     assert "Hyderabad, Telangana" in copy.body_text
     assert DEFAULT_COMPANY_PROFILE.logo_url not in copy.body_text
-    # Footer and Unsubscribe are still there once.
+    # The footer is there once, and its opt-out word is the only unsubscribe link (T-655).
     assert copy.body_text.count("Reply with") == 1
-    assert "Unsubscribe</a>" in copy.body_html
+    href = html.escape(unsubscribe_mailto(mailbox.address))
+    assert MAILTO_LINK.findall(copy.body_html) == [(href, "unsubscribe")]
 
 
 def test_the_stored_draft_text_is_not_changed_by_sending(db_session: Session) -> None:

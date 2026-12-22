@@ -57,6 +57,7 @@ import {
   leadProgressTone,
   leadProgressBadgeClass,
   leadProgressLabel,
+  leadProgressTitle,
   requestStatusLabel,
   statusLabel,
 } from "@/lib/campaigns/campaigns";
@@ -615,7 +616,7 @@ export default function CampaignDetail({ campaignId }: Readonly<{ campaignId: st
                           {requestStatusLabel(lead, campaign.status, role)}
                         </span>
                       ) : (
-                        <span className={leadProgressBadgeClass(lead)}>
+                        <span className={leadProgressBadgeClass(lead)} title={leadProgressTitle(lead)}>
                           {leadProgressLabel(lead)}
                         </span>
                       )}

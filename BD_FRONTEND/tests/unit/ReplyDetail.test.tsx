@@ -142,6 +142,70 @@ describe("ReplyDetail", () => {
     render(<ReplyDetail replyId="missing" />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("not found");
-    expect(screen.getByRole("link", { name: "Back to Replies" })).toHaveAttribute("href", "/replies");
+    expect(screen.getByRole("link", { name: "Back to Inbox" })).toHaveAttribute("href", "/replies");
+  });
+
+  const SENT = {
+    direction: "outbound",
+    subject: "Hello",
+    text_body: "Hi Jane, quick question.",
+    occurred_at: "2031-03-09T04:00:00Z",
+    is_selected: false,
+  };
+
+  /** A reply entry with the body given, received after SENT. */
+  function inbound(text_body: string) {
+    return {
+      direction: "inbound",
+      subject: "Re: Hello",
+      text_body,
+      occurred_at: "2031-03-10T04:00:00Z",
+      is_selected: true,
+    };
+  }
+
+  /** Renders the screen for the thread given and returns the message cards in page order. */
+  async function renderThread(thread: ReturnType<typeof inbound>[]) {
+    mocks.get.mockResolvedValue({ data: detail({ thread }) });
+    render(<ReplyDetail replyId="r1" />);
+    await screen.findByText("Their reply");
+    return screen.getAllByRole("article");
+  }
+
+  it("shows our email above the reply whatever order the entries arrive in", async () => {
+    // Scenario: the reply is listed first; the page still reads oldest first.
+    const cards = await renderThread([inbound("Sure."), SENT]);
+    expect(cards[0]).toHaveTextContent("Our email");
+    expect(cards[1]).toHaveTextContent("Their reply");
+  });
+
+  it("shows an Outlook quote as the original email above the reply when no sent copy exists", async () => {
+    // Scenario: real mail; the quoted email is its own card and the reply holds only the new words.
+    const quote = "________________________________\nFrom: Rep\nSent: Monday\nTo: Jane\nSubject: Hello\n\nOur offer";
+    const cards = await renderThread([inbound(`I'm not interested\n${quote}`)]);
+    expect(cards[0]).toHaveTextContent("Original email");
+    expect(cards[0]).toHaveTextContent("Our offer");
+    expect(cards[1]).toHaveTextContent("I'm not interested");
+    expect(cards[1]).not.toHaveTextContent("Our offer");
+    expect(screen.queryByRole("button", { name: "Show quoted text" })).toBeNull();
+  });
+
+  it("keeps a Gmail quote behind a closed toggle when our email is in the thread", async () => {
+    // Scenario: the quote is hidden at first and shown on request.
+    await renderThread([SENT, inbound("I'm not interested\n\nOn 9 Mar 2031 Rep wrote:\n> Our offer")]);
+    expect(screen.queryByText(/Our offer/)).toBeNull();
+    const toggle = screen.getByRole("button", { name: "Show quoted text" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(toggle);
+    expect(screen.getByText(/Our offer/)).toBeInTheDocument();
+    expect(screen.queryByText("Original email")).toBeNull();
+  });
+
+  it("shows a reply with no quote in full, with no toggle or extra card", async () => {
+    // Scenario: nothing is detected, so the whole message is the reply.
+    const cards = await renderThread([SENT, inbound("Sure, call me.")]);
+    expect(cards).toHaveLength(2);
+    expect(cards[1]).toHaveTextContent("Sure, call me.");
+    expect(screen.queryByRole("button", { name: "Show quoted text" })).toBeNull();
   });
 });

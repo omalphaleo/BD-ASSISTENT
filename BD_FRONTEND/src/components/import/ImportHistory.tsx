@@ -9,7 +9,7 @@
  * whenever `refreshKey` changes, which the host bumps after a successful upload.
  */
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import "@/lib/api-client";
 import { listImportsImportsGet } from "@/lib/api/sdk.gen";
@@ -43,8 +43,19 @@ function summary(item: ImportHistoryItem) {
 }
 
 /** Renders the history table, its empty state and load errors. */
-export default function ImportHistory({ refreshKey = 0 }: Readonly<{ refreshKey?: number }>) {
+export default function ImportHistory({
+  refreshKey = 0,
+  highlightId = null,
+}: Readonly<{ refreshKey?: number; highlightId?: string | null }>) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const highlightRef = useRef<HTMLTableRowElement>(null);
+
+  // T-636: bring the freshly uploaded row into view once it is in the table.
+  useEffect(() => {
+    if (highlightId && loaded && "items" in loaded) {
+      highlightRef.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+    }
+  }, [highlightId, loaded]);
 
   useEffect(() => {
     let cancelled = false;
@@ -88,9 +99,14 @@ export default function ImportHistory({ refreshKey = 0 }: Readonly<{ refreshKey?
             </thead>
             <tbody>
               {loaded.items.map((item) => (
-                <tr key={item.id}>
+                <tr
+                  key={item.id}
+                  ref={item.id === highlightId ? highlightRef : undefined}
+                  className={item.id === highlightId ? "import-row-new" : undefined}
+                >
                   <td>
                     <Link href={`/leads/import/${item.id}`}>{item.filename}</Link>
+                    {item.id === highlightId && <span className="badge badge-ok import-new-badge">New</span>}
                     {item.worksheet && <div className="muted">Sheet: {item.worksheet}</div>}
                   </td>
                   <td>{formatDateTimeIST(item.created_at)}</td>

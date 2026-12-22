@@ -240,3 +240,24 @@ def test_the_campaign_lead_list_flags_an_ignored_lead(db_session: Session, app: 
     items = client.get(f"/campaigns/{lead.campaign_id}/leads").json()["items"]
 
     assert items[0]["ignored_count"] == 3
+    # T-653: every issue was ignored, so nothing is open: no warning or failure is counted.
+    assert (items[0]["warning_count"], items[0]["failure_count"]) == (0, 0)
+
+
+def test_the_lead_list_counts_only_open_issues_and_restoring_reopens_one(
+    db_session: Session, app: FastAPI
+) -> None:
+    """Ignoring all failures leaves 0 open issues; restoring one gives that lead 1 failure again."""
+    rep = make_user(db_session)
+    sequence = _failed_sequence(db_session, rep)
+    client = _client(db_session, app, rep)
+    lead = db_session.get(CampaignLead, sequence.campaign_lead_id)
+    _ignore_all_steps(client, sequence)
+
+    resolved = client.get(f"/campaigns/{lead.campaign_id}/leads").json()["items"][0]
+    assert (resolved["warning_count"], resolved["failure_count"]) == (0, 0)
+
+    assert _ignore(client, sequence, 2, IGNORABLE.value, False).status_code == 200
+    reopened = client.get(f"/campaigns/{lead.campaign_id}/leads").json()["items"][0]
+    assert reopened["failure_count"] == 1
+    assert reopened["ignored_count"] == 2

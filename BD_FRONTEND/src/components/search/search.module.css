@@ -89,7 +89,7 @@
 /* Side by side only when the panel is shown and the screen is wide enough for both. */
 @media (min-width: 1000px) {
   .layout[data-sidebar="open"] {
-    grid-template-columns: 240px minmax(0, 1fr);
+    grid-template-columns: calc(276px / var(--app-zoom)) minmax(0, 1fr);
   }
 }
 
@@ -131,6 +131,12 @@
   }
 }
 
+/* T-634: the hidden filter column takes no space (the `hidden` attribute needs this because
+   `.sidebar` sets its own display elsewhere). */
+.sidebar[hidden] {
+  display: none;
+}
+
 /* T-232: the Leads page is a window-fit page (`fit-page`): the control row keeps its height and the
    layout takes the rest of the window, so the filter card and the table card end at the bottom of
    the window and only the rows scroll (no empty band under the table, at any browser zoom). */
@@ -138,6 +144,9 @@
   .page > .layout {
     flex: 1 1 0;
     grid-template-rows: minmax(0, 1fr);
+    /* Stretch with or without the filter column: the results card is sized from this row, so a
+       start-aligned single column (filters hidden) would collapse the table to zero height. */
+    align-items: stretch;
     min-height: 0;
   }
 
@@ -279,7 +288,7 @@
 /* One line per option, about 36 screen px high; a name past the maximum ends in an ellipsis. */
 .cascadeChild .option,
 .cascadeInline .option {
-  min-height: calc(36px / var(--app-zoom));
+  min-height: calc(41px / var(--app-zoom));
   padding: 0 var(--space-3);
   font-size: var(--text-input);
 }
@@ -295,14 +304,14 @@
 .cascadeChild .searchInput,
 .cascadeInline .searchInput {
   width: 100%;
-  min-height: calc(40px / var(--app-zoom));
+  min-height: calc(46px / var(--app-zoom));
   font-size: var(--text-input);
   box-sizing: border-box;
 }
 
 /* First-level list: same row height, one line per label. */
 .cascadeFlyout .cascadeItem {
-  min-height: calc(36px / var(--app-zoom));
+  min-height: calc(41px / var(--app-zoom));
   white-space: nowrap;
 }
 
@@ -848,7 +857,7 @@
 @media (min-width: 1000px) {
   .controlRow {
     display: grid;
-    grid-template-columns: 240px minmax(0, 1fr);
+    grid-template-columns: calc(276px / var(--app-zoom)) minmax(0, 1fr);
     column-gap: var(--space-5); /* the same as .layout */
   }
 
@@ -992,7 +1001,7 @@ tr.rowSelected {
   align-items: center;
   gap: 6px;
   min-width: 0;
-  font-size: calc(var(--text-sm) * 1.02 * var(--leads-scale, 1));
+  font-size: var(--text-body);
 }
 
 .campaignCell .badge {
@@ -1001,7 +1010,7 @@ tr.rowSelected {
   max-width: none;
   overflow: visible;
   white-space: nowrap;
-  font-size: calc(var(--text-xs) * 1.02 * var(--leads-scale, 1));
+  font-size: var(--text-caption);
 }
 
 /* Status cell (T-263): "Assigned to ...", the Done/Pending badge, the flag and reason badges, all
@@ -1012,7 +1021,7 @@ tr.rowSelected {
   align-items: center;
   gap: 6px;
   min-width: 0;
-  font-size: calc(var(--text-sm) * 1.02 * var(--leads-scale, 1));
+  font-size: var(--text-body);
 }
 
 .statusCell .badge,
@@ -1022,7 +1031,7 @@ tr.rowSelected {
   overflow: visible;
   text-overflow: clip;
   white-space: nowrap;
-  font-size: calc(var(--text-xs) * 1.02 * var(--leads-scale, 1));
+  font-size: var(--text-caption);
 }
 
 .badgeCampaign {
@@ -1157,7 +1166,7 @@ tr.rowSelected {
   overflow: visible;
   white-space: nowrap;
   padding: calc(2px * var(--leads-scale, 1)) calc(8px * var(--leads-scale, 1));
-  font-size: calc(var(--text-xs) * var(--leads-scale, 1));
+  font-size: var(--text-caption);
   font-weight: 500;
   color: var(--text-secondary);
   background: var(--surface);
@@ -1244,7 +1253,7 @@ tr.rowSelected {
    `.table td` rule. */
 .tableCard table td {
   padding: calc(var(--space-2) * var(--leads-scale)) calc(var(--space-3) * var(--leads-scale));
-  font-size: calc(var(--text-sm) * var(--leads-scale));
+  font-size: var(--text-body);
 }
 
 /* T-241: one line everywhere; the widths in ResultsTable.tsx decide where a text column ends. */
@@ -1288,209 +1297,412 @@ tr.rowSelected {
   outline-offset: 2px;
 }
 
-/* ======================= T-624: Leads page polish =======================
- * Layout, spacing and styling only; every rule uses the existing tokens. The filter column is 240px
- * (page pixels, so about 240px at 100% zoom), fixed. Shared components (table, tabs, pager) are
- * styled only through the Leads card or row classes below, so no other page changes.
+/* ======================= T-625: Leads page fixes =======================
+ * Alignment, sizing, spacing and readability only; existing tokens, no new colours. The page runs
+ * at a 60% CSS zoom (`html { zoom: var(--app-zoom) }`), so a size given "at 100% zoom" is written
+ * as N * --u, where --u is one 100%-zoom pixel in page pixels (1px / --app-zoom). Borders are 1px,
+ * line heights are explicit and sizes are whole numbers, so Windows and macOS lay out the same.
+ * Shared components (table, tabs, pager) are styled only through the Leads card or row selectors.
  */
+.page,
+.cascadeFlyout {
+  --u: calc(1px / var(--app-zoom));
+  --leads-h: calc(36 * var(--u)); /* buttons, inputs and selects on this page */
+}
 
-/* --- 2. Filter sidebar: one padding everywhere, even gaps, same-size fields --- */
+/* --- Scrollbars: thin and always the same (Firefox/Chrome, then Safari) --- */
+.sidebarScroll,
+.tableCard div:has(> table) {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+  scrollbar-gutter: stable;
+}
+
+.sidebarScroll::-webkit-scrollbar,
+.tableCard div:has(> table)::-webkit-scrollbar {
+  width: calc(8 * var(--u));
+  height: calc(8 * var(--u));
+}
+
+.sidebarScroll::-webkit-scrollbar-thumb,
+.tableCard div:has(> table)::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: var(--radius-pill);
+}
+
+.sidebarScroll::-webkit-scrollbar-track,
+.tableCard div:has(> table)::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* --- A, 2. Filter sidebar: 240px fixed, 12px padding, 12px between panels --- */
 .sidebar {
-  min-width: 240px;
+  box-sizing: border-box;
+  flex: none;
+  width: calc(276 * var(--u));
+  min-width: calc(276 * var(--u));
+  border-width: 1px;
 }
 
 .sidebarScroll {
-  gap: var(--space-3);
-  padding: var(--space-3);
+  gap: calc(12 * var(--u));
+  padding: calc(12 * var(--u));
+}
+
+.sidebarScroll > section {
+  border-width: 1px;
 }
 
 .sidebar .cardBody,
 .sidebar .sectionBody,
 .cascadeBox {
-  padding: var(--space-3);
-}
-
-.cascadeBox {
-  padding-bottom: 0;
+  padding: calc(12 * var(--u));
 }
 
 .sidebar .cardBody {
-  gap: var(--space-2);
+  gap: calc(8 * var(--u));
 }
 
 .sidebar .stack {
-  gap: var(--space-2);
+  gap: calc(8 * var(--u));
 }
 
-/* Every search box, text box and dropdown in the column: same height, full width. */
+/* Filter by sits 8px above Uses Salesforce. */
+.cascadeBox {
+  padding-bottom: calc(8 * var(--u));
+}
+
+/* Every text field and dropdown in the column: 32px, same radius, full width, one line of text. */
+.sidebar .input,
+.sidebar .select,
+.sidebar .searchInput,
 .sidebar select,
 .sidebar input:not([type="checkbox"]):not([type="radio"]) {
   width: 100%;
-  min-height: var(--control-height-sm);
+  height: var(--leads-h);
+  min-height: var(--leads-h);
+  padding-block: 0;
+  padding-inline: calc(10 * var(--u));
   box-sizing: border-box;
+  font-size: var(--text-sm);
+  line-height: 1.25;
+  border-width: 1px;
+  border-radius: var(--radius-control);
 }
 
-/* Placeholder text at full strength (text-secondary on the field background is about 7:1). */
+/* Search by sentence: the icon sits inside the box, so the text starts about 36px in (T-626). */
+.sidebar .sentenceSearch input:not([type="checkbox"]):not([type="radio"]) {
+  padding-left: calc(41 * var(--u));
+}
+
+/* Placeholders at full strength; one that is truly too long ends in an ellipsis. */
 .sidebar input::placeholder {
   color: var(--text-secondary);
   opacity: 1;
+  text-overflow: ellipsis;
 }
 
-/* Apply filters and Clear all: side by side, same height and width. */
+/* The section header text stays on one line. */
+.cascadeTrigger {
+  width: 100%;
+  height: var(--leads-h);
+  min-height: var(--leads-h);
+  box-sizing: border-box;
+  padding-block: 0;
+  line-height: 1.25;
+  border-radius: var(--radius-control);
+}
+
+/* --- B. Apply filters and Clear all: one row, two equal columns, 8px apart --- */
 .actions {
-  flex-direction: row;
-  gap: var(--space-2);
-  padding: var(--space-3);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: calc(8 * var(--u));
+  box-sizing: border-box;
+  padding: calc(12 * var(--u));
 }
 
 .applyButton,
 .clearButton {
-  flex: 1 1 0;
-  width: auto;
+  width: 100%;
   min-width: 0;
-  padding-inline: var(--space-2);
+  height: var(--leads-h);
+  min-height: var(--leads-h);
+  box-sizing: border-box;
+  padding-block: 0;
+  padding-inline: calc(4 * var(--u));
+  overflow: hidden;
+  font-size: var(--text-xs);
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .applyButton .buttonIcon {
   display: none; /* the 240px column has no room for the icon beside the text */
 }
 
-/* Save segment: a clear disabled state (the explanatory text stays as it was). */
+/* Saved segments: checkbox and label on one line; Save is full width with a clear disabled state. */
+.sidebar .option {
+  flex-wrap: nowrap;
+  gap: calc(8 * var(--u));
+  padding: 0;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.fullWidth {
+  width: 100%;
+  height: var(--leads-h);
+  min-height: var(--leads-h);
+  padding-block: 0;
+  padding-inline: calc(8 * var(--u));
+  white-space: nowrap;
+  line-height: 1.25;
+}
+
 .fullWidth:disabled {
   cursor: not-allowed;
   opacity: 0.6;
 }
 
-/* --- 3. Filter dropdown: same width for both menus, clear border, light shadow --- */
-.cascadeFlyout {
-  border: 1px solid var(--border-strong);
-  box-shadow: var(--shadow-sm);
-}
-
+/* --- 3. Filter dropdown: same width for both menus (its look is the original, T-626) --- */
 .cascadeChild {
-  width: 240px;
+  width: calc(276 * var(--u));
   min-width: 0;
-  max-width: 240px;
+  max-width: calc(276 * var(--u));
 }
 
-.cascadeFlyout .cascadeItemActive {
-  color: var(--accent-primary);
-  background: var(--accent-soft);
-  box-shadow: inset 3px 0 0 var(--accent-primary);
+/* --- C, D, 5. Top row: count never cut, one baseline, one 32px button group on the right --- */
+.controlRow,
+.controlMain,
+.controlLeft {
+  align-items: center;
 }
 
-.cascadeChild .optionList,
-.cascadeInline .optionList {
-  gap: var(--space-1);
+.controlLeft {
+  flex-wrap: nowrap;
+  gap: calc(12 * var(--u));
 }
 
-.cascadeChild .option,
-.cascadeInline .option {
-  gap: var(--space-3);
-}
-
-/* --- 4. Leads table --- */
-.tableCard table th {
-  padding: var(--space-2) calc(var(--space-3) * var(--leads-scale));
-  font-size: var(--text-xs);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  vertical-align: middle;
-}
-
-.tableCard table td {
-  height: calc(var(--control-height-md) * var(--leads-scale));
-  vertical-align: middle;
-}
-
-.tableCard tbody tr:hover td {
-  background: color-mix(in srgb, var(--accent) 6%, var(--row-bg, var(--bg-primary)));
-}
-
-/* One scroll area: the rows scroll inside the card and the scroll never chains to the page. */
-.tableCard div:has(> table) {
-  overscroll-behavior: contain;
-}
-
-/* The Owner as a badge: a quiet chip, shortened with an ellipsis (the full name is its tooltip). */
-.ownerCell {
-  display: block;
-  min-width: 0;
-  overflow: hidden;
-}
-
-.ownerCell > span {
-  display: inline-block;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.selectionText {
+  flex: none;
+  overflow: visible;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  text-overflow: clip;
   white-space: nowrap;
-  vertical-align: middle;
 }
 
-/* --- 5. Top action section --- */
+/* Nothing ticked: the selection note is empty and must not add a gap in the row (T-635). */
+.selectionText:empty {
+  display: none;
+}
+
+.controlMain {
+  flex-wrap: nowrap;
+  gap: calc(8 * var(--u)) calc(16 * var(--u));
+  justify-content: flex-start;
+}
+
+/* Status tabs: separate bordered buttons as before (T-626); the active one is filled navy. */
 .page .statusTabs {
   align-items: center;
-  gap: var(--space-4);
-  border-bottom: 1px solid var(--border-subtle);
+  gap: calc(8 * var(--u));
 }
 
 .page .statusTabs > * {
+  box-sizing: border-box;
   align-items: center;
-  min-height: var(--control-height-sm);
-  padding: 0 var(--space-1);
-  background: transparent;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
+  height: var(--leads-h);
+  min-height: var(--leads-h);
+  padding: 0 calc(14 * var(--u));
+  line-height: 1.25;
+  color: var(--accent-primary);
+  background: var(--bg-surface);
+  border: 1px solid var(--accent-primary);
+  border-radius: var(--radius-control);
 }
 
 .page .statusTabs > *:hover {
   background: var(--bg-hover);
-  border-color: transparent;
-  border-bottom-color: var(--border-strong);
+}
+
+.page .statusTabs > *:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .page .statusTabs > [aria-current="page"],
 .page .statusTabs > [aria-selected="true"],
 .page .statusTabs > [aria-pressed="true"] {
-  color: var(--accent);
-  background: transparent;
-  border: 0;
-  border-bottom: 2px solid var(--accent);
+  font-weight: 700;
+  color: var(--accent-fg);
+  background: var(--accent-primary);
+  border: 1px solid var(--accent-primary);
 }
 
 .page .statusTabs > [aria-current="page"]:hover,
 .page .statusTabs > [aria-selected="true"]:hover,
 .page .statusTabs > [aria-pressed="true"]:hover {
-  color: var(--accent);
-  background: var(--bg-hover);
-  border: 0;
-  border-bottom: 2px solid var(--accent);
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
 }
 
 .listBarActions {
-  gap: var(--space-2);
-  margin-left: var(--space-4);
-}
-
-.listBarExport {
+  flex-wrap: nowrap;
+  min-height: var(--leads-h); /* T-650: the row keeps its height when the buttons are all disabled */
+  gap: calc(8 * var(--u));
+  justify-content: flex-end;
   margin-left: auto;
 }
 
-/* Tabs and the left-hand buttons sit together; Export CSV is pushed to the right edge. */
-.controlMain {
-  justify-content: flex-start;
+.listBarActions button,
+.exportBox button {
+  height: var(--leads-h);
+  min-height: var(--leads-h);
+  padding-block: 0;
+  padding-inline: calc(12 * var(--u));
+  line-height: 1.25;
+  white-space: nowrap;
 }
 
 .listBarActions button:disabled,
-.listBarExport button:disabled {
+.exportBox button:disabled {
   cursor: not-allowed;
   opacity: 0.55;
 }
 
-/* --- 6. Pagination: the shared pager, styled inside the Leads card only --- */
+/* --- 4. Leads table: one scroll container, fixed layout, sticky header and edge columns --- */
+.tableCard {
+  border-width: 1px;
+}
+
+.tableCard div:has(> table) {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.tableCard table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.tableCard table th {
+  box-sizing: border-box;
+  height: calc(46 * var(--u));
+  padding: 0 calc(12 * var(--u));
+  overflow: hidden;
+  font-size: var(--table-head-font); /* T-647: one table header size */
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.04em;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+/* The sort control: label, 4px, then a fixed-size indicator that never overlaps the label. */
+.tableCard table th button {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(4 * var(--u));
+  max-width: 100%;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.tableCard table th button > span {
+  flex: none;
+}
+
+.tableCard table td {
+  box-sizing: border-box;
+  height: calc(50 * var(--u));
+  padding: 0 calc(12 * var(--u));
+  line-height: 1.3;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+/* Edge shadows: the Name column on the left and the Actions column on the right. */
+.tableCard table td:nth-child(2) {
+  box-shadow: 1px 0 0 var(--border-subtle), 4px 0 6px -4px color-mix(in srgb, var(--text-primary) 18%, transparent);
+}
+
+.tableCard table td:last-child {
+  box-shadow: -1px 0 0 var(--border-subtle), -4px 0 6px -4px color-mix(in srgb, var(--text-primary) 18%, transparent);
+}
+
+/* The header band has no vertical divider (T-630): only the soft shadow marks the pinned edge. */
+.tableCard table th:nth-child(2) {
+  box-shadow: 4px 0 6px -4px color-mix(in srgb, var(--text-primary) 18%, transparent);
+}
+
+.tableCard table th:last-child {
+  box-shadow: -4px 0 6px -4px color-mix(in srgb, var(--text-primary) 18%, transparent);
+}
+
+/* Actions: a 32x32 click area, a 17px icon, hover background and a visible focus ring. */
+.actionIcon {
+  width: var(--leads-h);
+  height: var(--leads-h);
+}
+
+.actionIcon svg {
+  width: calc(20 * var(--u));
+  height: calc(20 * var(--u));
+}
+
+/* --- 6. Footer and pagination: the shared pager, styled inside the Leads card only --- */
+.tableCard nav[aria-label="Pagination"] {
+  gap: calc(16 * var(--u));
+  padding: calc(12 * var(--u)) calc(16 * var(--u));
+  font-size: var(--text-body);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.tableCard nav[aria-label="Pagination"] > div {
+  align-items: center;
+  gap: calc(16 * var(--u));
+}
+
+.tableCard nav[aria-label="Pagination"] > div > div:first-child {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: calc(8 * var(--u));
+  white-space: nowrap;
+}
+
+.tableCard nav[aria-label="Pagination"] > div > div:last-child {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(4 * var(--u));
+}
+
+.tableCard nav[aria-label="Pagination"] select {
+  width: auto;
+  height: var(--leads-h);
+  min-height: var(--leads-h);
+  padding-block: 0;
+  line-height: 1.25;
+}
+
 .tableCard nav[aria-label="Pagination"] button {
-  min-height: var(--control-height-sm);
-  padding-inline: var(--space-3);
+  box-sizing: border-box;
+  height: var(--leads-h);
+  min-width: var(--leads-h);
+  min-height: var(--leads-h);
+  padding: 0 calc(12 * var(--u));
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+
+.tableCard nav[aria-label="Pagination"] button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }

@@ -3,11 +3,15 @@
 Needed because this is the one place that imports the groq SDK (ai-adapter rule); the
 rest of the app only sees AiProvider. It asks for JSON that follows the supplied schema and
 maps SDK errors onto the adapter's two kinds: retryable (timeout, 429, 5xx, connection) and
-permanent (rejected key or request). embed() is not supported by Groq and raises
-PermanentProviderError so retrieval falls back cleanly to approval order.
+permanent (rejected key or request). Every request also has a total time limit
+(MAX_REQUEST_SECONDS), because the SDK timeout only limits each network step (T-668).
+embed() is not supported by Groq and raises PermanentProviderError so retrieval falls back
+cleanly to approval order.
 """
 
 import re
+import threading
+from collections.abc import Callable
 from typing import Any
 
 from groq import (
@@ -30,8 +34,14 @@ HTTP_SERVER_ERROR_FLOOR = 500
 HTTP_REQUEST_TIMEOUT = 408
 # Used when the caller asks for no temperature: the same input should give the same answer.
 DEFAULT_TEMPERATURE = 0
-# Groq words its rate-limit answer like "Please try again in 6.2s" or "try again in 1m6s".
-_TRY_AGAIN = re.compile(r"try again in (?:(\d+)m)?\s*(?:(\d+(?:\.\d+)?)s)?", re.IGNORECASE)
+# The longest one request may take from start to finish (T-668).
+MAX_REQUEST_SECONDS = 60.0
+# Groq words its rate-limit answer like "try again in 6.2s", "1h2m3s" or "500ms".
+_TRY_AGAIN = re.compile(r"try again in ((?:\d+(?:\.\d+)?(?:ms|h|m|s))+)", re.IGNORECASE)
+_DURATION_PART = re.compile(r"(\d+(?:\.\d+)?)(ms|h|m|s)", re.IGNORECASE)
+_UNIT_SECONDS = {"h": 3600.0, "m": 60.0, "s": 1.0, "ms": 0.001}
+# "... on tokens per day (TPD): Limit ..." or "requests per day (RPD)".
+_DAILY_LIMIT = re.compile(r"per day|\((?:TPD|RPD)\)", re.IGNORECASE)
 
 
 def retry_after_hint(error: APIStatusError) -> float | None:
@@ -43,9 +53,49 @@ def retry_after_hint(error: APIStatusError) -> float | None:
         except ValueError:
             pass  # an HTTP-date or junk: fall back to the message text
     match = _TRY_AGAIN.search(str(error.message))
-    if match and (match.group(1) or match.group(2)):
-        return int(match.group(1) or 0) * 60 + float(match.group(2) or 0)
-    return None
+    if match is None:
+        return None
+    return sum(
+        float(amount) * _UNIT_SECONDS[unit.lower()]
+        for amount, unit in _DURATION_PART.findall(match.group(1))
+    )
+
+
+def is_daily_limit(error: APIStatusError) -> bool:
+    """True when Groq says a per-day limit was reached."""
+    return bool(_DAILY_LIMIT.search(str(error.message)))
+
+
+def within_deadline[ResultT](
+    call: Callable[[], ResultT], *, seconds: float, on_timeout: Callable[[], object]
+) -> ResultT:
+    """Run `call` and give up after `seconds` in total, however the network behaves.
+
+    The call runs in a daemon thread because a blocking request cannot be interrupted; a call that
+    is given up is cut off by `on_timeout` (closing the client) and its result is ignored.
+
+    Raises:
+        TransientProviderError: the deadline passed.
+        Exception: whatever `call` raised.
+    """
+    outcome: list[tuple[bool, Any]] = []
+
+    def _run() -> None:
+        try:
+            outcome.append((True, call()))
+        except BaseException as error:  # noqa: BLE001 - re-raised in the caller's thread
+            outcome.append((False, error))
+
+    worker = threading.Thread(target=_run, name="groq-request", daemon=True)
+    worker.start()
+    worker.join(seconds)
+    if worker.is_alive():
+        on_timeout()
+        raise TransientProviderError("RequestDeadlineExceeded")
+    succeeded, value = outcome[0]
+    if not succeeded:
+        raise value
+    return value
 
 
 class GroqProvider:
@@ -79,8 +129,9 @@ class GroqProvider:
             # Retries are handled centrally by app.ai.adapter with backoff and logging.
             max_retries=0,
         )
-        try:
-            response = client.chat.completions.create(
+
+        def _create() -> Any:
+            return client.chat.completions.create(
                 model=model,
                 messages=[
                     {"role": "system", "content": system_prompt},
@@ -96,11 +147,20 @@ class GroqProvider:
                     },
                 },
             )
+
+        try:
+            response = within_deadline(
+                _create, seconds=MAX_REQUEST_SECONDS, on_timeout=lambda: client.close()
+            )
+        except TransientProviderError:
+            raise  # the total deadline
         except (APITimeoutError, APIConnectionError) as error:
             raise TransientProviderError(type(error).__name__) from error
         except RateLimitError as error:
             raise TransientProviderError(
-                type(error).__name__, retry_after_seconds=retry_after_hint(error)
+                type(error).__name__,
+                retry_after_seconds=retry_after_hint(error),
+                daily_limit=is_daily_limit(error),
             ) from error
         except APIStatusError as error:
             code = error.status_code

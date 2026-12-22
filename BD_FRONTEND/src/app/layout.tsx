@@ -8,6 +8,8 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
+// T-638: Inter, bundled with the app (served from our own files; no request to Google or any other site).
+import "@fontsource-variable/inter";
 import "./globals.css";
 
 export const metadata: Metadata = {

@@ -42,7 +42,7 @@ export default function ExportButton({ filters, sort, direction, disabled }: Pro
       <Button
         variant="secondary"
         disabled={disabled || busy}
-        disabledReason={busy ? "Export in progress" : "There are no leads to export"}
+        disabledReason={busy ? "Export in progress" : undefined}
         onClick={() => void exportFile()}
       >
         <svg
@@ -61,7 +61,6 @@ export default function ExportButton({ filters, sort, direction, disabled }: Pro
         </svg>
         {busy ? "Exporting…" : "Export CSV"}
       </Button>
-      {disabled && !busy && <p className={styles.hint}>There are no leads to export.</p>}
       {error && (
         <p className={styles.notice} role="alert">
           {error}

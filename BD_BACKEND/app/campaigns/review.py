@@ -54,12 +54,17 @@ from app.campaigns.review_schemas import (
     EmailAiAssistResponse,
     EmailDetail,
     GuidanceResponse,
-    UsedKnowledgeItem,
     SequenceDetail,
     SequenceListResponse,
     SequenceSummary,
+    UsedKnowledgeItem,
 )
-from app.campaigns.services import CampaignNotFoundError, can_view_campaign, ignored_check_counts
+from app.campaigns.services import (
+    CampaignNotFoundError,
+    can_view_campaign,
+    ignored_check_counts,
+    open_warning_counts,
+)
 from app.campaigns.signoff import (
     APPROVAL_FLOW_STATUSES,
     approval_state,
@@ -243,6 +248,7 @@ def _summary(
     drafts: Sequence[EmailDraft],
     lead_email: str | None = None,
     ignored_count: int = 0,
+    open_warning_drafts: int | None = None,
 ) -> SequenceSummary:
     """The queue row of a sequence, with its warning and failure counts.
 
@@ -251,6 +257,8 @@ def _summary(
         drafts: The sequence's drafts, for the counts.
         lead_email: The lead's address; only the detail view looks it up.
         ignored_count: How many checks a reviewer ignored instead of fixing (T-347).
+        open_warning_drafts: Drafts with a warning nobody ignored (T-653); None counts every draft
+            in the WARNING state.
     """
     statuses = [draft.validation_status for draft in drafts]
     return SequenceSummary(
@@ -265,7 +273,11 @@ def _summary(
         lead_email=lead_email,
         ignored_count=ignored_count,
         company_name=ctx.company.name if ctx.company else None,
-        warning_count=statuses.count(DraftValidationStatus.WARNING),
+        warning_count=(
+            statuses.count(DraftValidationStatus.WARNING)
+            if open_warning_drafts is None
+            else open_warning_drafts
+        ),
         failure_count=statuses.count(DraftValidationStatus.FAILED),
         updated_at=ctx.sequence.updated_at,
         approval_state=approval_state(ctx.sequence),
@@ -312,6 +324,16 @@ def _detail(db: Session, ctx: _Context) -> SequenceDetail:
             drafts,
             _recipient_email(db, ctx.person.id),
             sum(1 for r in results if r.ignored_at is not None),
+            open_warning_drafts=len(
+                {
+                    r.draft_id
+                    for r in results
+                    if r.ignored_at is None
+                    and r.status is not CheckStatus.PASSED
+                    and next(d for d in drafts if d.id == r.draft_id).validation_status
+                    is DraftValidationStatus.WARNING
+                }
+            ),
         ),
         emails=emails,
         guidance=GuidanceResponse(
@@ -410,11 +432,13 @@ def list_sequences(
         for draft in db.scalars(select(EmailDraft).where(EmailDraft.sequence_id.in_(page_ids))):
             drafts_by_sequence.setdefault(draft.sequence_id, []).append(draft)
     ignored_counts = ignored_check_counts(db, [sequence.id for sequence, *_ in rows])
+    open_warnings = open_warning_counts(db, [sequence.id for sequence, *_ in rows])
     items = [
         _summary(
             _Context(sequence, campaign, person, company, actor),
             drafts_by_sequence.get(sequence.id, []),
             ignored_count=ignored_counts.get(sequence.id, 0),
+            open_warning_drafts=open_warnings.get(sequence.id, 0),
         )
         for sequence, campaign, person, company in rows
     ]

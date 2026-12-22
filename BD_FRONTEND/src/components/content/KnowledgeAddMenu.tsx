@@ -4,7 +4,7 @@
  * The admin-only "Add" menu button of the Knowledge base page (T-610, website option T-613).
  *
  * Needed so an admin has ONE primary action for everything that adds knowledge (T-619): "Write an
- * item", "Upload document", "Add text" and "Import from website", each with a one-line hint. It
+ * item", "Upload document" and "Import from website", each with a one-line hint. It
  * only opens the matching dialog; it holds no rule and is not rendered for reps. Keyboard: the
  * arrow keys, Home and End move between options, Escape closes the menu and puts focus back on
  * the button, Tab closes it, and a click elsewhere closes it.
@@ -18,16 +18,14 @@ import Button from "@/components/ui/Button";
 /** One option: its label, its hint and what choosing it does. */
 type MenuOption = Readonly<{ label: string; hint: string; action: () => void }>;
 
-/** Renders the button and its four options, in a fixed order. */
+/** Renders the button and its three options, in a fixed order. */
 export default function KnowledgeAddMenu({
   onWrite,
   onUpload,
-  onAddText,
   onImportWebsite,
 }: Readonly<{
   onWrite: () => void;
   onUpload: () => void;
-  onAddText: () => void;
   onImportWebsite: () => void;
 }>) {
   const [open, setOpen] = useState(false);
@@ -39,7 +37,6 @@ export default function KnowledgeAddMenu({
   const options: readonly MenuOption[] = [
     { label: "Write an item", hint: "Write a single fact", action: onWrite },
     { label: "Upload document", hint: "PDF, DOCX, TXT or MD", action: onUpload },
-    { label: "Add text", hint: "Paste text", action: onAddText },
     { label: "Import from website", hint: "Read your public website", action: onImportWebsite },
   ];
 
@@ -59,7 +56,9 @@ export default function KnowledgeAddMenu({
   }
 
   function choose(action: () => void) {
-    close(false);
+    // T-651: focus goes back to the Add button first, so the dialog the action opens remembers it
+    // and returns focus there when it closes (the menu item that had focus is about to unmount).
+    close(true);
     action();
   }
 

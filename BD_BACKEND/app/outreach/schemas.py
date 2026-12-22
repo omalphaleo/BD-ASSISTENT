@@ -125,6 +125,8 @@ class MailboxResponse(BaseModel):
     is_active: bool
     # Mailbox Approval Gate state (M7-B1); informational in mock mode.
     connection_status: MailboxConnectionStatus
+    # The owner disconnected it (T-665): shown as history only, never activated or approved.
+    is_disconnected: bool = False
     created_at: datetime
     updated_at: datetime
 

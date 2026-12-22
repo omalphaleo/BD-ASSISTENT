@@ -1271,7 +1271,7 @@ Added by migration 0008 (task A5). Tables only: the eligibility service, opt-out
 
 **Model Overview:** One in-app alert for one user.
 
-**File Location:** `BD_BACKEND/app/notifications/models.py` (class `Notification`, table `notifications`; migration 0013).
+**File Location:** `BD_BACKEND/app/notifications/models.py` (class `Notification`, table `notifications`; migration 0013, alert types extended by later migrations, latest 0049).
 
 **Purpose:** The bell: failed send, new reply, draft needs attention, SLA reminder. Alerts go to the sending rep and, if different, the lead owner (D-095), in-app and by email. Example: "Jane Doe replied", unread.
 
@@ -1279,7 +1279,7 @@ Added by migration 0008 (task A5). Tables only: the eligibility service, opt-out
 |---|---|---|
 | `id` | UUID (primary key) | Unique id. |
 | `user_id` | UUID, required, foreign key to `users.id` (CASCADE) | Who the alert is for. |
-| `type` | Text, required, one of `failed_send`, `new_reply`, `draft_needs_attention`, `sla_reminder`, `approval_requested`, `override_requested`, `override_decided`, `changes_submitted`, `changes_decided`, `mailbox_pending_approval`, `mailbox_decided`, `mailbox_needs_reconnect` | Alert kind (the three `mailbox_*` kinds added by migration 0041, M7-A0: to admins when a rep connects a mailbox, to the owner when it is approved, rejected or revoked or needs reconnecting; the column was widened from 21 to 24 characters for them) (`changes_submitted` and `changes_decided` added by migration 0037, T-253) (CHECK, `NotificationType`; `approval_requested` added by migration 0025, T-222; the two override kinds by migration 0033, T-358: sent to admins when a rep requests custom sending settings, and to the rep when an admin decides). The list is an assumption. |
+| `type` | Text, required, one of `failed_send`, `new_reply`, `draft_needs_attention`, `sla_reminder`, `approval_requested`, `override_requested`, `override_decided`, `changes_submitted`, `changes_decided`, `mailbox_pending_approval`, `mailbox_decided`, `mailbox_needs_reconnect`, `unmatched_unsubscribe` | Alert kind (`unmatched_unsubscribe` added by migration 0049, D-080: an "Unsubscribe" email from a sender matching no lead, sent to the mailbox owner, or the active admins for a shared mailbox; its `title` holds the sender address, `created_at` is when the email arrived, and `id` is derived from the recipient, mailbox and Message-ID so it is raised once) (the three `mailbox_*` kinds added by migration 0041, M7-A0: to admins when a rep connects a mailbox, to the owner when it is approved, rejected or revoked or needs reconnecting; the column was widened from 21 to 24 characters for them) (`changes_submitted` and `changes_decided` added by migration 0037, T-253) (CHECK, `NotificationType`; `approval_requested` added by migration 0025, T-222; the two override kinds by migration 0033, T-358: sent to admins when a rep requests custom sending settings, and to the rep when an admin decides). The list is an assumption. |
 | `title` | Text (255), required | What the bell shows. |
 | `link` | Text (512), optional | Where the bell takes the user. |
 | `campaign_id` | UUID, optional, foreign key to `campaigns.id` (SET NULL) | What the alert is about. Indexed. |

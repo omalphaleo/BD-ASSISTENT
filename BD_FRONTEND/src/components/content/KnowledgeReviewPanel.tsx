@@ -302,7 +302,6 @@ export default function KnowledgeReviewPanel({
                 <div className={styles.rowActions}>
                   {showHidden ? (
                     <Button
-                      size="sm"
                       disabled={busy}
                       aria-label={`Rescue: ${candidate.text}`}
                       onClick={() =>
@@ -320,7 +319,6 @@ export default function KnowledgeReviewPanel({
                   ) : (
                     <>
                       <Button
-                        size="sm"
                         variant="primary"
                         disabled={busy}
                         aria-label={`Approve: ${candidate.text}`}
@@ -338,7 +336,6 @@ export default function KnowledgeReviewPanel({
                         Approve
                       </Button>
                       <Button
-                        size="sm"
                         disabled={busy}
                         aria-label={`Edit then approve: ${candidate.text}`}
                         onClick={() => {
@@ -349,7 +346,6 @@ export default function KnowledgeReviewPanel({
                         Edit then approve
                       </Button>
                       <Button
-                        size="sm"
                         disabled={busy}
                         aria-label={`Reject: ${candidate.text}`}
                         onClick={() =>
@@ -375,13 +371,13 @@ export default function KnowledgeReviewPanel({
 
       {!loading && total > REVIEW_PAGE_SIZE && (
         <div className={styles.pager}>
-          <Button size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>
+          <Button disabled={page <= 1} onClick={() => setPage(page - 1)}>
             Previous
           </Button>
           <span aria-live="polite">
             Page {page} of {pageCount}
           </span>
-          <Button size="sm" disabled={page >= pageCount} onClick={() => setPage(page + 1)}>
+          <Button disabled={page >= pageCount} onClick={() => setPage(page + 1)}>
             Next
           </Button>
         </div>

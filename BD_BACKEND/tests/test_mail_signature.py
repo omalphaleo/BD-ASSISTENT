@@ -23,7 +23,7 @@ BODY = (
     "Hi Ada,\n\nA short opening.\n\nWould a 15-minute call be useful?\n\n"
     f"{OLD_SIGNATURE}\n\n{FOOTER}"
 )
-MAILTO = unsubscribe_mailto(MAILBOX, RECIPIENT)
+MAILTO = unsubscribe_mailto(MAILBOX)
 
 FULL = SignatureData(
     rep_name="Sam Rivera",
@@ -159,7 +159,7 @@ def test_html_loads_nothing_from_a_third_party_host() -> None:
 
 
 def test_body_with_signature_and_footer_gets_the_new_signature_in_html_and_text() -> None:
-    """The old signature paragraph is replaced; greeting, text, footer and button stay."""
+    """The old signature paragraph is replaced; greeting, text, footer stay (no button, T-655)."""
     html = render_html(BODY, MAILTO, FULL)
     text = render_text(BODY, MAILTO, FULL)
 
@@ -169,7 +169,8 @@ def test_body_with_signature_and_footer_gets_the_new_signature_in_html_and_text(
     href = html_module.escape(MAILTO, quote=True)
     link = f'<a href="{href}" style="color:#374151;text-decoration:underline">unsubscribe</a>'
     assert f"<p>Alphaleo Technologies. Reply with &#x27;{link}&#x27; to opt out.</p>" in html
-    assert html.endswith(">Unsubscribe</a></p></div>")
+    assert html.endswith("to opt out.</p></div>")
+    assert "border:1px solid" not in html
     assert html.index("<table") < html.index("Reply with")
     assert text.startswith("Hi Ada,\n\nA short opening.\n\nWould a 15-minute call be useful?\n\n")
     assert build_signature(FULL).text in text
@@ -177,15 +178,13 @@ def test_body_with_signature_and_footer_gets_the_new_signature_in_html_and_text(
     assert "Sam Rivera\nAlphaleo\n" not in text
 
 
-def test_footer_appears_once_and_the_unsubscribe_button_is_intact() -> None:
-    """After the swap the footer is still printed once and the mailto button is unchanged."""
+def test_footer_appears_once_and_the_unsubscribe_link_is_intact() -> None:
+    """After the swap the footer is still printed once and the mailto link is unchanged."""
     html = render_html(BODY, MAILTO, FULL)
 
     assert html.count("Reply with") == 1
     assert render_text(BODY, MAILTO, FULL).count("Reply with") == 1
-    assert (
-        'href="mailto:rep@alphaleo.example?subject=Unsubscribe&amp;body=ada%40acme.example"' in html
-    )
+    assert f'href="{html_module.escape(MAILTO, quote=True)}"' in html
 
 
 def test_html_and_text_signatures_carry_the_same_lines() -> None:

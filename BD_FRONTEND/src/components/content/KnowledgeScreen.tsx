@@ -9,11 +9,11 @@
  * filter; type, size, industry and title filters run in the browser on the loaded items. Admins
  * get the action buttons; everyone else gets a read-only list. The role only chooses the
  * layout: the server enforces the lifecycle and who may act, and a refusal appears as a message.
- * T-610: admins also get an "Add" menu (upload a document or paste text) and the tabs Items (this
+ * T-610: admins also get an "Add" menu (upload a document or import a website) and the tabs Items (this
  * list, unchanged), Review (approve proof points) and Sources; reps see the list only.
  * T-613: the Add menu also offers "Import from website" (a dialog; success opens Sources).
- * T-619 (layout only): ONE "Add" menu (Write an item, Upload document, Add text, Import from
- * website); the item form opens in a dialog instead of inline; underline page tabs and light Status
+ * T-619 (layout only): ONE "Add" menu (Write an item, Upload document, Import from
+ * website; "Add text" was removed in T-646); the item form opens in a dialog instead of inline; underline page tabs and light Status
  * chips; a banner (Items and Sources) and the Review badge show the waiting proof points; separate
  * empty states for "no items at all" and "filters matched nothing".
  */
@@ -25,7 +25,6 @@ import KnowledgeAddMenu from "@/components/content/KnowledgeAddMenu";
 import KnowledgeItemForm, { type ItemFormValues } from "@/components/content/KnowledgeItemForm";
 import KnowledgeReviewPanel from "@/components/content/KnowledgeReviewPanel";
 import KnowledgeSourcesPanel from "@/components/content/KnowledgeSourcesPanel";
-import KnowledgeTextDialog from "@/components/content/KnowledgeTextDialog";
 import KnowledgeUploadDialog from "@/components/content/KnowledgeUploadDialog";
 import KnowledgeWebsiteDialog from "@/components/content/KnowledgeWebsiteDialog";
 import Notice, { type NoticeMessage } from "@/components/content/Notice";
@@ -70,7 +69,7 @@ type Editing = string | null;
 
 /** The page tabs an admin sees (T-610). */
 type PageTab = "items" | "review" | "sources";
-type AddDialog = "upload" | "text" | "website" | null;
+type AddDialog = "upload" | "website" | null;
 
 /** Renders the status tabs, the filters, the item list and (for admins) the actions. */
 export default function KnowledgeScreen() {
@@ -232,10 +231,10 @@ export default function KnowledgeScreen() {
           <KnowledgeAddMenu
             onWrite={() => {
               setNotice(null);
+              setPageTab("items"); // T-651: always land on the Items tab
               setEditing("new");
             }}
             onUpload={() => setAddDialog("upload")}
-            onAddText={() => setAddDialog("text")}
             onImportWebsite={() => setAddDialog("website")}
           />
         </div>
@@ -247,7 +246,7 @@ export default function KnowledgeScreen() {
               ? "1 proof point is waiting for review."
               : `${waitingTotal} proof points are waiting for review.`}
           </span>
-          <Button variant="primary" size="sm" onClick={() => setPageTab("review")}>
+          <Button variant="primary" onClick={() => setPageTab("review")}>
             Review now
           </Button>
         </div>
@@ -268,13 +267,6 @@ export default function KnowledgeScreen() {
       )}
       {isAdmin && addDialog === "upload" && (
         <KnowledgeUploadDialog
-          onClose={() => setAddDialog(null)}
-          onAdded={(source) => handleSourceAdded(source.name)}
-          onShowSource={showExistingSource}
-        />
-      )}
-      {isAdmin && addDialog === "text" && (
-        <KnowledgeTextDialog
           onClose={() => setAddDialog(null)}
           onAdded={(source) => handleSourceAdded(source.name)}
           onShowSource={showExistingSource}
@@ -359,17 +351,6 @@ export default function KnowledgeScreen() {
 
       {/* While the item dialog is open a refusal is shown inside it, not behind it. */}
       {!(isAdmin && editing !== null) && <Notice message={notice} onClose={() => setNotice(null)} />}
-      {isAdmin && editing !== null && (editing === "new" || editedItem) && (
-        <KnowledgeItemForm
-          // A different item (or a new one) starts a fresh form.
-          key={editing}
-          item={editedItem}
-          busy={busy}
-          error={notice?.kind === "error" ? notice.text : null}
-          onSave={(values) => void handleSave(values)}
-          onCancel={() => setEditing(null)}
-        />
-      )}
 
       {loading && <p aria-live="polite">Loading…</p>}
       {error && (
@@ -555,6 +536,20 @@ export default function KnowledgeScreen() {
         </div>
       )}
       </>)}
+
+      {/* T-651: the item dialog is rendered here, outside the Items-only block above, so "Write an
+          item" opens it from every tab (the Add menu also switches the page to Items). */}
+      {isAdmin && editing !== null && (editing === "new" || editedItem) && (
+        <KnowledgeItemForm
+          // A different item (or a new one) starts a fresh form.
+          key={editing}
+          item={editedItem}
+          busy={busy}
+          error={notice?.kind === "error" ? notice.text : null}
+          onSave={(values) => void handleSave(values)}
+          onCancel={() => setEditing(null)}
+        />
+      )}
     </section>
   );
 }

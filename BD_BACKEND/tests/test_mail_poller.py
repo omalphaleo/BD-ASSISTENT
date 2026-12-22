@@ -8,6 +8,7 @@ source and the AI provider are fakes; data is synthetic.
 
 from datetime import timedelta
 
+import pytest
 from factories.mail import (
     SentSequence,
     make_bounce_record,
@@ -20,13 +21,14 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.ai.fake_classifier import fake_classifier
-from app.compliance.models import OptOut
+from app.compliance.models import OptOut, OptOutSource
 from app.config import get_settings
 from app.core.clock import now
 from app.mail.models import InboundMessage, ReplyCategory, ReplyClassification
 from app.mail.poller import UNTRIAGED_SWEEP_WINDOW, poll_mailbox, triage_stored_reply
+from app.mail.rendering import UNSUBSCRIBE_BODY
 from app.mail.reply_contracts import InboundCandidate
-from app.outreach.models import Mailbox
+from app.outreach.models import Mailbox, OutreachMessageStatus
 
 
 class ListSource:
@@ -115,6 +117,36 @@ def test_the_unsubscribe_exception_opts_out_by_rule_and_stores_no_reply(
     assert result.unsubscribe_exceptions == 1
     assert _count(db_session, InboundMessage) == 0
     assert db_session.scalars(select(OptOut.email_normalized)).all() == [sequence.address]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        UNSUBSCRIBE_BODY,
+        "someone.else@acme.example",  # already-sent emails put an address in the body
+    ],
+)
+def test_a_new_unsubscribe_email_opts_out_the_sender_and_stops_follow_ups(
+    db_session: Session, body: str
+) -> None:
+    """New thread, no Outbox copy: the From address (any case) is opted out, never one in the
+    body, and its waiting follow-ups are cancelled."""
+    sequence = make_sent_sequence(db_session)
+    request = InboundCandidate(
+        mailbox_id=sequence.thread.mailbox_id,
+        internet_message_id="<unsub-new@acme.example>",
+        from_address=sequence.address.upper(),
+        subject="Unsubscribe",
+        body_text=body,
+        received_at=now(),
+        conversation_id="a-new-conversation",
+    )
+    result = poll_mailbox(db_session, _mailbox(db_session, sequence), ListSource(request))
+    assert result.unsubscribe_exceptions == 1 and result.stored == 0
+    opt_out = db_session.scalars(select(OptOut)).one()
+    assert opt_out.email_normalized == sequence.address
+    assert opt_out.source is OptOutSource.REPLY
+    assert [m.status for m in sequence.messages[1:]] == [OutreachMessageStatus.CANCELLED] * 2
 
 
 def test_an_unusable_sender_on_the_unsubscribe_exception_does_not_break_the_poll(

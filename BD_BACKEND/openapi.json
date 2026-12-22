@@ -6464,6 +6464,11 @@
             "title": "Is Active",
             "type": "boolean"
           },
+          "is_disconnected": {
+            "default": false,
+            "title": "Is Disconnected",
+            "type": "boolean"
+          },
           "owner_id": {
             "anyOf": [
               {
@@ -7166,7 +7171,8 @@
           "changes_decided",
           "mailbox_pending_approval",
           "mailbox_decided",
-          "mailbox_needs_reconnect"
+          "mailbox_needs_reconnect",
+          "unmatched_unsubscribe"
         ],
         "title": "NotificationType",
         "type": "string"

@@ -183,10 +183,10 @@ export default function SimulateReplyForm() {
         <p className="notice notice-success" role="status">
           Reply stored.{" "}
           {result.accepted.triage_queued
-            ? "It is classified in the background and appears in Replies shortly."
+            ? "It is classified in the background and appears in Inbox shortly."
             : "A classification job for it was already waiting."}{" "}
           <Link className="campaign-table-link" href="/replies">
-            Open Replies
+            Open Inbox
           </Link>
         </p>
       )}

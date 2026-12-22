@@ -9753,3 +9753,918 @@ Summary: Explanation only, no code change. The field is `name` (String(255), nul
 Status update: Completed (2026-12-21).
 
 
+
+## T-625: Leads page UI fixes (alignment, sizing, spacing, readability) (2026-12-21)
+Status: Completed
+
+Prompt: TASK: Leads page UI fixes (alignment, sizing, spacing, readability only); replaces the earlier Leads prompt (T-624). Clearance for BD_FRONTEND files of this task (Leads page, nav sidebar, filter sidebar); no git writes; run nothing; no *.gen.ts/openapi.json/backend; no behaviour, text or colour changes; shared components keep their default look (Leads-scoped classes or optional props); CRLF CSS; 60% zoom. Priorities A to G (filter sidebar 240px, Apply/Clear row, full lead count, aligned top row, non-merging headers, column widths, scrolling), then sections 1 to 7 and item 8 (identical look on Windows and macOS: font, 10% spare width, scrollbars, 1px borders, appearance, border-collapse, line-height, 100dvh, report on the 60% zoom); report the real table columns, the font loading and the zoom method. (Full prompt given in chat.)
+
+Summary: Reworked the Leads page styling to the new spec: sizes are now in 100%-zoom pixels (divided by the 0.6 app zoom, which the first pass had missed), 240px fixed filter column, Apply/Clear in two equal columns, full lead count, one top-row baseline and button group, table with sticky header, Name and Actions columns, thin scrollbars, 1px borders, pager and navigation polish. Optional `stickyRight` added to DataTable. Nothing else changed.
+Status update: Completed 2026-12-21. Nothing was run.
+
+## T-626: Leads page, restore the original colours and the original status tabs (2026-12-21)
+Status: Completed
+
+Prompt: TASK: Leads page, restore the original colours and the original status tab buttons; keep the new layout. Clearance for BD_FRONTEND Leads files, navigation and filter sidebar; read-only git allowed (diff, show, log -p), no git writes; run nothing; no *.gen.ts/openapi.json/backend/other pages; no new colours. Restore: navy filter section headers (white bold uppercase, keep the filter icon and one-line text), navy table header with white text and sort arrows, separate bordered status tab buttons (navy 1px border, white background, navy text, 32px, 14px padding, 8px gap, active filled navy with a white count pill, hover and focus ring, no underline), every other colour changed in the last pass (navigation active and hover, buttons, owner badges, row hover, borders, backgrounds), and the filter dropdown look (keep position and width fixes). Fix: Search by sentence icon overlapping the placeholder (about 36px left padding). Report a table of restored colours. (Full prompt given in chat.)
+
+Summary: Restored the pre-T-624 colours (compared with commit 72f1017 by read-only git): navy filter section headers and table header, separate bordered status tab buttons, original navigation pill, owner cell, row hover, filter dropdown look and checkbox colours. Kept all T-625 sizes, spacing and layout. Fixed the Search by sentence icon overlap with 36px left padding.
+Status update: Completed 2026-12-21. Nothing was run.
+
+## T-627: Main navigation sidebar, sub-item size and active states (UI only) (2026-12-21)
+Status: Completed
+
+Prompt: TASK: Main navigation sidebar, sub-item size and active states (UI only). Clearance: the navigation sidebar component and its CSS only; no git writes; run nothing; no *.gen.ts/openapi.json/backend/other pages; no behaviour change (routes, expand/collapse, permissions, items, order, labels); existing colours and tokens; whole pixels, 1px borders; profile and logo untouched. Changes: sub-item text 2px smaller than main labels (min 13px) and readable; parent keeps its highlight and the active sub-item is highlighted too (report how the parent highlight is decided); Email Settings gets an icon (report which) instead of a dot; icon sizes 16/18; rows 40/34px, 2px gap; guide line at the parent icon centre; chevrons 12px from the right edge; whole row clickable; hover, focus-visible, aria-expanded and aria-current. (Full prompt given in chat.)
+
+Summary: Navigation sizes and states: 40/34px rows, 18/16px icons, smaller readable sub-item text, current-page pill at both levels, guide line under the parent icon centre, aligned arrows, an envelope icon for Email Settings. Parent highlight logic read and left as it is. Nothing was run.
+Status update: Completed 2026-12-21. Nothing was run.
+
+## T-628: Remove the underline from the breadcrumb on the Settings pages (2026-12-21)
+Status: Completed
+
+Prompt: TASK: Remove the underline from the breadcrumb on the Settings pages (Email Settings, Configuration, Dev testing). UI only. Clearance: the breadcrumb/page header used there and its CSS; no git writes; run nothing; no *.gen.ts/openapi.json/backend; no behaviour, text, route or permission change; existing colours and font. No underline at rest, hover or focus (subtle hover colour, focus ring, pointer cursor on links); last part stays as is; if the breadcrumb is shared, add an optional prop or Settings-scoped class and report which other pages use it. (Full prompt given in chat.)
+
+Summary: Added an optional `plain` prop to the shared PageBreadcrumb (no underline at rest, hover or focus; pointer and hover colour) and passed it from the Settings and Configuration tab headers only. Nothing was run.
+Status update: Completed 2026-12-21. Nothing was run.
+
+## T-629: Consistent buttons and headings across all pages (UI only) (2026-12-21)
+Status: Completed
+
+Prompt: TASK: Consistent buttons and headings across all pages (UI only). Clearance: BD_FRONTEND across all pages incl. components/ui and global CSS; read-only git ok, no git writes; run nothing; no *.gen.ts/openapi.json/backend; no behaviour/route/permission/text/column change; existing colours and tokens only; whole pixels and 1px borders; no dependencies; no renames. Step 1 audit (Leads button/control values as the standard; other pages' differences; heading styles per page), Step 2 buttons (Leads standard as shared Button/control tokens, 28px compact size in table rows with a list of places, 32px icon-only, same states, dialog footers 8px gap), Step 3 headings (one title, description, tab row, h2, h3, panel header bar style; Settings breadcrumb same as titles; keep heading levels). Leads page stays the reference. Report audit tables, standards, files, pages, compact places, left-alone items. (Full prompt given in chat.)
+
+Summary: Audited buttons and headings, defined the Leads control standard as shared tokens (32 unit control, 28 unit compact for table rows, 32 unit icon area), made the shared Button, fields, tabs and legacy button classes read them, moved standalone small buttons to the standard size, and brought the page-specific heading classes back to one h1/h2/h3 scale. Leads page left as it is. Nothing was run.
+Status update: Completed 2026-12-21. Nothing was run.
+
+## T-630: Consistent buttons, headings and tables across all pages (UI only) (2026-12-21)
+Status: Completed
+
+Prompt: TASK: Consistent buttons, headings and tables across all pages (UI only). Same clearance and rules as T-629 (all of BD_FRONTEND incl. components/ui and global CSS; read-only git ok; run nothing; no *.gen.ts/openapi.json/backend; no behaviour/column/sorting change; existing tokens and colours; Leads page is the reference and must not change). Steps 1-3 (audit, buttons, headings) were done in T-629; new Step 4: every table uses the Leads table style (navy header, white uppercase text, 12px padding, one SVG sort icon 12px replacing text arrows, no vertical header dividers, 44px rows, 1px row borders, same hover, same container border/radius/scroll, badges, pagination footer), shared table stylesheet, Leads-only sticky columns stay on Leads. Report audit tables, standards, files, pages, compact button places, every table changed and the sort icon component. (Full prompt given in chat.)
+
+Summary: Steps 1-3 were already done in T-629. Step 4: every table now uses the Leads table style through shared tokens (navy header, white uppercase text, 40/44 unit rows, 12 unit padding, 1px lines, no header dividers, 1px container border); new shared SortIcon SVG replaces the text arrows in DataTable; Leads header edge divider removed. Nothing was run.
+Status update: Completed 2026-12-21. Nothing was run.
+
+## T-631: Consistent buttons, headings and tables across all pages (UI only), prompt repeated (2026-12-21)
+Status: Completed
+
+Prompt: The same TASK as T-630 was sent again word for word (buttons, headings and tables across all pages; Leads page is the reference; run nothing; no git writes; no behaviour, column, label or sorting change; existing tokens only). Steps 1-4 were done in T-629 and T-630; this entry closes the tables that were left (plain tables without the shared class) and the badge size. (Full prompt given in chat.)
+
+Summary: The prompt repeated T-630, which was already done. Closed the remaining gaps: the plain tables got the shared data-table class, the page-specific tables got the shared header band, padding and row height, and the import reasons table lost its hard-coded header colour. Nothing was run.
+Status update: Completed 2026-12-21. Nothing was run.
+
+## T-632: Login page, fix the Email and Password fields (UI only) (2026-12-21)
+Status: Completed
+
+Prompt: TASK: Login page, fix the Email and Password fields (UI only). Clearance: the login page, its input-with-icon/password component and their CSS; no git writes; run nothing; no *.gen.ts/openapi.json/backend; no behaviour, text, placeholder, label or Sign In button change; existing colours and tokens; whole pixels and 1px borders. Result: one box per field (single wrapper border, radius, background; icon, borderless transparent input, eye button in one row), 44px high, 12px side padding, 18px icon with 10px gap, :focus-within ring, 32x32 show/hide button with right padding on the input, readable placeholder, Chrome/Edge autofill styling, label spacing 6/16/24px; if the component is shared, fix it there and list the users. (Full prompt given in chat.)
+
+Summary: Found the cause of the double box (the app-wide input rules in globals.css out-ranked the login input class) and fixed it in login.module.css: one wrapper box of 44 units, borderless transparent input, 18 unit icons, 32 unit eye button, focus ring on the wrapper, autofill styling, readable placeholder, label spacing 6/16/24. Nothing was run.
+Status update: Completed 2026-12-21. Nothing was run.
+
+## T-633: Login page footer text too small (2026-12-21)
+Status: Completed
+
+Prompt: [screenshot of the login footer "Secure & Trusted | Powered by Alphaleo BD"] this written text is so small, make it bigger somewhat normally how will be other websites
+
+Summary: The login footer text was 15 page px (about 9px on screen at the 60% zoom); it is now 14px on screen, with a 16px shield icon and an 18px divider. Nothing was run.
+Status update: Completed 2026-12-21. Nothing was run.
+
+## T-634: Leads page, "Hide filters" must hide only the filter sidebar (2026-12-21)
+Status: Completed
+
+Prompt: TASK: Leads page, "Hide filters" must hide only the filter sidebar (UI only). Clearance: the Leads page, its components and CSS; no git writes; run nothing; no *.gen.ts/openapi.json/backend/other pages; no change to text, colours, filters, columns or other behaviour. Required: only the sidebar hides (title, count, tabs, action buttons, table, footer stay); the table takes the freed width with no empty column or header jump; the button reads "Show filters" while hidden, same position and size, with aria-expanded and aria-controls; hiding resets nothing (sidebar stays mounted, hidden by CSS; an open filter dropdown closes); showing restores it exactly; find and report the cause first; sticky columns, sticky header and the single scroll area keep working. (Full prompt given in chat.)
+
+Summary: Cause: with the sidebar removed, the layout row was start-aligned, so the results card (flex 1 1 0, min-height 0) collapsed to zero height and the table and footer vanished. Fixed by stretching the row in both states; the sidebar is now kept mounted and hidden with the hidden attribute, and an open filter menu closes when hiding. Nothing was run.
+Status update: Completed 2026-12-21. Nothing was run.
+
+## T-635: Leads page, remove the lead count next to the Hide filters button (2026-12-21)
+Status: Completed
+
+Prompt: TASK: Leads page, remove the lead count next to the Hide filters button (UI only). Clearance: Leads page, components, CSS and the frontend tests that check this text; no git writes; run nothing; no *.gen.ts/openapi.json/backend/other pages. Remove the "8,477 leads" element and its CSS; keep the All tab count, the "Select all N leads" count and the footer "Showing 1-100 of N leads"; no gap or shift; update only a test assertion that checks it; report if the hide-filters code or layout mentions the count. (Full prompt given in chat.)
+
+Summary: Removed the "N leads" total from the control row next to Hide filters. The same element also showed "· N selected", so it now shows only the selection note and is empty (no space) when nothing is ticked; three test assertions updated. Nothing was run.
+Status update: Completed 2026-12-21. Nothing was run.
+
+## T-636: Leads > Import, clear upload feedback (UI only) (2026-12-21)
+Status: Completed
+
+Prompt: TASK: Leads > Import, clear upload feedback (UI only, no change to how files are processed). Clearance: the Import page (Upload tab and Upload history), components, CSS and tests that check this text; no git writes; run nothing; no *.gen.ts/openapi.json/backend; other tabs untouched; existing tokens and text; new text only for the listed messages. Five states: idle, file selected (chip with name, size, "ready to upload", Remove, Choose another file; clears stale errors), uploading (disabled button with spinner, progress bar), complete (green status banner with file name and row count if the API returns it, history refreshed, new row highlighted 8 seconds with "New" badge and scroll into view, "Next: <existing action>"), error (red alert "Upload failed." plus the API reason, file stays, "Try again"); accessibility and focus return; report what "Uploaded, not started" means and how an import starts, whether the API returns progress or row count. (Full prompt given in chat.)
+
+Summary: Upload form now has five clear states (chip, uploading bar, success banner with new-row highlight in history, error banner with Try again); stale errors clear when a file is chosen; the page stays on Import after an upload instead of jumping to the import page. Four new tests. Nothing was run.
+Status update: Completed 2026-12-21. Nothing was run.
+
+## T-637: Make all text 15% larger across the whole app (UI only) (2026-12-21)
+Status: Completed
+
+Prompt: TASK: Make all text 15% larger across the whole app, consistently (UI only). Clearance: all BD_FRONTEND incl. components/ui and global CSS; read-only git ok, no git writes; run nothing; no *.gen.ts/openapi.json/backend; no behaviour, route, permission, text, column or colour change; no new colours or dependencies; whole pixels; keep the 60% zoom and explain it; keep roles, labels and text. Step 1 audit of every font size; Step 2 one type scale in CSS variables (old x 1.15, rounded, merge sizes within 1px, replace hard-coded sizes, unitless line heights); Step 3 icons next to text x1.15, controls 32->36, compact 28->32, icon-only 32->36, padding +2px, table header 40->46 and rows 44->50, min column widths +15%, sidebars +15% (filter sidebar 240->276, nav rows 40->44, sub-items 34->38), check dialogs/cards/login width and clipping; Step 4 consistency check. Report audit, final scale, zoom, files, fixed sizes changed. (Full prompt given in chat.)
+
+Summary: The type scale is now whole-pixel tokens (old x 1.15, merged), the controls, table rows, sidebars, nav rows and icons grew with it, hard-coded sizes in globals, shell, Leads and login CSS were moved onto the scale, and Leads column minimum widths grew 15%. Nothing was run.
+Status update: Completed 2026-12-21. Nothing was run.
+
+## T-638: One standard look: Inter font, one type scale, consistent controls, headings and tables (UI only) (2026-12-21)
+Status: Completed
+
+Prompt: TASK: One standard look across the whole application: Inter font (bundled with the fontsource package, edit package.json only, user runs npm install), one standard type scale (--text-caption 12, small 14, body 16, large 18, h2 22, h1 28, mapped by purpose), consistent controls (36px, compact 32px, icon-only 36px with 20px icon, 14px padding, 1px border, 18/16px icons), headings (h1 28 with 4px gap to the description, h2 22, h3 18, one navy panel bar), tables (46px header, 50px rows, 12px padding, SVG sort icon, no header dividers, caption uppercase header), and containers (nav and filter sidebars +15%). Clearance for all BD_FRONTEND incl. package.json; no git writes; run nothing; no behaviour/text/colour change; keep the zoom and explain it. Report audit tables, scale mapping, standards, font package and command, font families replaced, files, tables, compact places, step 7 sizes. (Full prompt given in chat.)
+
+Summary: Added the Inter variable font package (package.json + layout import; npm install needed), replaced the type tokens with the six-step scale (old names kept as aliases), moved nav, login, Leads and dialog text onto it, put controls on 14px padding with 1px borders and 18/16/20px icons, set heading line heights and the 4px/16px title spacing. Much of controls, tables and containers was already in place from T-629 to T-637. Nothing was run.
+Status update: Completed 2026-12-21. Nothing was run.
+
+## T-639: Fix the failing frontend tests after the UI changes (tests only) (2026-12-21)
+Status: Completed
+
+Prompt: TASK: Fix the failing frontend tests after the UI changes (tests only). Clearance: files under BD_FRONTEND/tests only; do not change app code (report real bugs); no git writes, read-only git ok; run nothing; do not weaken tests; do not commit or add vitest-full.txt. Input: vitest-full.txt in the repo root (14 failed tests in 7 files, 1 unhandled error). Known: NavMenus.test.tsx mobile drawer link missing; import-runner.test.tsx UploadWizard mock calls onReady (now onUploaded); others from the file. Report a table of every failing test, cause and change; real app bugs; undecided items. (Full prompt given in chat.)
+
+Summary: Read vitest-full.txt (14 failures in 7 files, 1 unhandled error) and updated only test files: the navigation tests now use "Email Settings" and the "Settings" group button (renamed in commit 72f1017), the sidebar width test uses the default-width constant, the mailbox tests match the T-612 table, the knowledge toast test matches the 6 second auto-dismiss, and the ImportWizard test uses onUploaded and checks the page stays put (T-636). No app code changed. Nothing was run.
+Status update: Completed 2026-12-21. Nothing was run.
+
+## T-640: Main navigation sidebar, fix the layout regression and reduce the text one step (UI only) (2026-12-21)
+Status: Completed
+
+Prompt: TASK: Main navigation sidebar, fix the layout regression and reduce the text one step (UI only). Clearance: the navigation component, its CSS and any global/shared rule leaking into it; read-only git ok, no git writes; run nothing; no *.gen.ts/openapi.json/backend; no behaviour or label change (keep label text as written, no case change in source); existing tokens, whole pixels, 1px borders. Problem: after the latest global UI task each item shows the icon above the label, centred, uppercase and bold, text too large ("KNOWLEDGE BASE" touches both edges), sub-items misaligned. Required: find and report the cause (selector and file); one row per item, icon left, label right, no text-transform, 12px padding, 10px gap, chevrons 12px from the edge; main items 16px weight 500, sub-items 14px, icons 18/16; rows 44/38 with 2px gap; guide line at the parent icon centre; keep active/hover/focus states, flat rounded active background, no shadow; profile card with one-line name and email (email small), chevron inside with 12px padding; sidebar width unchanged. (Full prompt given in chat.)
+
+Summary: The stacked, centred, uppercase look is the base `.side-link` rule in globals.css showing through, because the one-row overrides in shell-theme.css have the same specificity and rely on loading after it. Added an explicit `.app-sidebar`-scoped navigation block at the end of shell-theme.css that wins in any load order and sets the requested sizes. Nothing was run.
+Status update: Completed 2026-12-21. Nothing was run.
+
+## T-641: One section-heading size on the Settings pages (CSS only) (2026-12-21)
+Status: Completed
+
+Prompt: TASK: One section-heading size on the Settings pages (CSS only). Clearance: the Settings pages (Email Settings tabs, Configuration tabs, Dev testing), their CSS and the shared heading rule; no git writes; run nothing; no *.gen.ts/openapi.json/backend; change only size, weight, line height and spacing of section headings; type-scale variables, no hard-coded sizes. Problem: Email Voice and Email profiles are ~28px (page-title size) and Sending Limits, Contact Frequency, Sending Schedule are 18px. Required: every section heading in the Settings pages uses --text-h2 with the shared h2 weight, colour, line height 1.3, 4px above its description/content and 16px below a description; list every heading changed per tab; keep page titles, tab buttons, labels, panel bars, dialog titles and body text; find the cause at the source; check the other pages' section headings and fix them too if they are content-area section headings. (Full prompt given in chat.)
+
+Summary: Found `--text-h2` defined as itself in globals.css (circular, so every h2 using --text-section/--text-lg lost its size), plus a T-608 page-title override on "Email profiles" and the PageHeader h1 for "Email Voice". Fixed the token, removed the override and added one T-641 block in globals.css for size, weight, line height and spacing. Nothing was run.
+Status update: Completed 2026-12-21. Nothing was run.
+
+## T-642: Add space below the tab buttons (CSS only) (2026-12-21)
+Status: Completed
+
+Prompt: TASK: Add space below the tab buttons (CSS only). Clearance: shared tab-row/page-header CSS and Settings page CSS; no git writes; run nothing; no *.gen.ts/openapi.json/backend; vertical spacing only, whole pixels in N x --u. Required: 20px between the bottom of the tab row and what follows, set once on the shared tab row with conflicting per-page margins removed (list pages); 12px between the breadcrumb/page title and the tab row; no doubled margins with a following heading; check Email Settings (both tabs), Configuration (all tabs), Leads > Import, Knowledge base and any other tab-row page; leave the Leads status tabs alone. (Full prompt given in chat.)
+
+Summary: Set 20px under every page-level tab row once in ui.module.css (filter-look and flush rows excluded, so Leads status tabs are untouched), 12px under the breadcrumb, both in N x --u, and removed two empty paragraphs used as spacers. Nothing was run.
+Status update: Completed 2026-12-21. Nothing was run.
+
+## T-643: Add space below the tab buttons (CSS only), repeated prompt (2026-12-21)
+Status: Completed
+
+Prompt: Same prompt as T-642 repeated verbatim ("TASK: Add space below the tab buttons (CSS only)": 20px under the shared tab row, 12px under the breadcrumb, no doubled margins, check Email Settings, Configuration, Leads > Import, Knowledge base and any other tab-row page, leave the Leads status tabs alone; same clearance and rules). Re-checked what T-642 left open.
+
+Summary: T-642 already did the shared rule; this pass checked the remaining tab rows and set the Knowledge base tab row (its own margin) to 20px in N x --u. Nothing was run.
+Status update: Completed 2026-12-21. Nothing was run.
+
+## T-644: Make the COMPANY SIZE and INDUSTRY card headings smaller (CSS only) (2026-12-21)
+Status: Completed
+
+Prompt: TASK: Make the COMPANY SIZE and INDUSTRY card headings smaller (CSS only). Clearance: Voice & Profiles page CSS and the component rendering these headings; no git writes; run nothing; no *.gen.ts/openapi.json/backend; change only the size of these headings and their icon badge (keep text, uppercase, weight, colours, layout); type-scale variables. Required: --text-body (16px); badge a 28px square with a 16px icon, vertically centred, 10px gap; keep card padding (or 12px below the heading); find the cause and report other pages using the same heading. (Full prompt given in chat.)
+
+Summary: The headings took the section size because the shared Accordion button sets font-size to --text-section (22px after the T-641 token fix). Set it to --text-body, gave the group title 16px with a 10px gap and made the icon badge 28px with a 16px icon. Nothing was run.
+Status update: Completed 2026-12-21. Nothing was run.
+
+## T-645: Sending limits page, make the form text one size larger (CSS only) (2026-12-21)
+Status: Completed
+
+Prompt: TASK: Sending limits page, make the form text one size larger (CSS only). Clearance: Settings > Configuration pages, the shared form-field CSS they use and overriding CSS; no git writes; run nothing; no *.gen.ts/openapi.json/backend; change only font sizes and the spacing that must grow with them; type-scale variables. Required: labels, input values and suffix 16px (--text-body), helper text 14px (--text-small) line height 1.4; 6px label-to-box, 6px box-to-helper, 16px between fields; inputs at the standard control height; check long helper texts and Follow-up Intervals; do it in the shared form-field styles, remove smaller page overrides, list pages affected, check tables, dialogs and login keep their standard; report why the number was smaller than the suffix. (Full prompt given in chat.)
+
+Summary: The number was 12px because `.admin-form .field input` set --text-xs while `.input-unit` used --text-sm (16px). Raised labels and values to --text-body, helper and error text to --text-small, and the suffix to --text-body; the grid row gap is now 16px. Nothing was run.
+Status update: Completed 2026-12-21. Nothing was run.
+
+## T-646: Remove "Add text" from the Knowledge base Add menu (frontend only) (2026-12-22)
+Status: Completed
+
+Prompt: TASK: Remove "Add text" from the Knowledge base Add menu (frontend only). Clearance: Knowledge base page components, their CSS, frontend tests and docs mentioning the feature; no git writes; run nothing; no *.gen.ts/openapi.json/backend (leave the backend text-source endpoint and the "text" source type). Remove the "Add text" entry (keep Write an item, Upload document, Import from website and their order and descriptions), the Add text dialog (KnowledgeTextDialog) and everything only it uses (state, handlers, imports, CSS, API helpers only it uses, its tests) after a search; keep showing existing "text" sources in the Sources tab with Type, status, Retire and Delete; update tests (the Add menu expects three options); report any help/empty text mentioning pasting text; update USERPROMPT.md and filedescription.md/FILE_STRUCTURE.md. (Full prompt given in chat.)
+
+Summary: Removed "Add text" from the Knowledge base Add menu (three options left), deleted KnowledgeTextDialog and its only-used pieces (state, MAX_TEXT_CHARS, text-call re-export, .counter CSS), dropped its two tests and updated two menu tests, and changed the Sources empty-state sentence that mentioned pasting text. Backend and "text" sources untouched. Nothing was run.
+Status update: Completed 2026-12-22. Nothing was run.
+
+## T-647: Table header text one size larger on every table (CSS only) (2026-12-22)
+Status: Completed
+
+Prompt: TASK: Table header text one size larger on every table (CSS only). Clearance: shared table CSS/components and page CSS overriding table header text; no git writes; run nothing; no *.gen.ts/openapi.json/backend; change only header text size and what must grow with it (keep navy, white, uppercase, weight, sort behaviour). Required: every table header cell from --text-caption (12px) to --text-small (14px); sort icons 14px with a 4px gap and no overlap; row height 46px, 12px padding; check labels fit (LAST CONTACTED, STATUS, ACTION, UPLOADED AT, others) and widen columns by the smallest amount, listing each; do it once in the shared header style and remove per-page overrides (list tables and overrides); leave filter-sidebar panel bars alone. (Full prompt given in chat.)
+
+Summary: Added one token `--table-head-font` (--text-small, 14px) and pointed every table header rule at it (shared .data-table, ui .table and bandTable, Leads table, mapping, preview, diff, compare and import-report tables); sort icon 14px with the existing 4px gap; widened the Leads "Last contacted" column by 17%. Nothing was run.
+Status update: Completed 2026-12-22. Nothing was run.
+
+## T-648: Empty-state boxes, bigger box, spacing between the texts, smaller text (CSS only, all pages) (2026-12-22)
+Status: Completed
+
+Prompt: TASK: Empty-state boxes, bigger box, spacing between the texts, smaller text (CSS only, all pages). Clearance: shared empty-state/error-state components and CSS and page CSS overriding them; no git writes; run nothing; no *.gen.ts/openapi.json/backend; only sizes and spacing, keep text, colours, buttons, roles and wording. Required (in the shared component): heading 18px (--text-large), description 14px (--text-small, line height 1.4), 8px heading-to-description, 20px description-to-button, no negative margins or tight line heights; box padding 40px/24px, min-height 180px, centred both ways, keep border/radius/background; buttons 36px; apply to every variant (empty, error, no-results in tables and lists) and every page, bringing page-specific boxes to the same standard and listing them; table "no rows" rows centred with the same sizes. (Full prompt given in chat.)
+
+Summary: Restyled the shared empty and error boxes in ui.module.css (18px title, 14px description at 1.4, 8px and 20px gaps, 40px/24px padding, 180px minimum, centred) and took the extra padding off the wrappers that sat around them (.ui-empty-card, Knowledge .emptyCard/.emptyCell); brought the table "no rows" cells, campaign empty cell and note, and the admin dashed box to the same standard. Nothing was run.
+Status update: Completed 2026-12-22. Nothing was run.
+
+## T-649: Collapsed (icon-only) navigation sidebar, align all icons (CSS only) (2026-12-22)
+Status: Completed
+
+Prompt: TASK: Collapsed (icon-only) navigation sidebar, align all icons (CSS only). Clearance: the main navigation sidebar component and its CSS; no git writes; run nothing; no *.gen.ts/openapi.json/backend/other pages; do not change the expanded sidebar or behaviour. Problem: in the collapsed state the Leads group icon sits at the far left while other icons are centred. Required: every collapsed row (including group rows Leads and Settings) full width, icon centred both ways, label and chevron display:none, row height 44px; icons 18px on one axis (check against logo and profile area); active item a centred 40x40 rounded square, same shape for hover/focus and for a group with an active child; sub-items stay hidden; aria-label and title with the label if missing; find and report the cause; check both widths. (Full prompt given in chat.)
+
+Summary: The Leads row was off-centre because the T-640 rule `.app-sidebar .side-group-head .side-link` (36px right padding for the chevron) ties in specificity with the collapsed rule and loads later; Leads is the only plain link inside a group head. Added a T-649 collapsed-only block in shell-theme.css (same 44px row, centred 18px icon, hidden label and arrows, centred 40px highlight square via ::before) and aria-label/title on the four kinds of nav link in NavBar.tsx. Nothing was run.
+Status update: Completed 2026-12-22. Nothing was run.
+
+## T-650: Empty data, disabled buttons that stay in place, no helper text (UI only) (2026-12-22)
+Status: Completed
+
+Prompt: TASK: Empty data, disabled buttons that stay in place, no helper text (UI only). Clearance: the Leads page toolbar above the table, the Leads > Import upload page, their CSS and the frontend tests checking this text; no git writes; run nothing; no *.gen.ts/openapi.json/backend; do not change enabling for non-empty data or anything else. Part 1: with no rows, "Add to campaign", "Select all N leads" and "Export CSV" stay in place, same size and order, all disabled; remove any message near them (nothing to export or import); no tooltips; the table empty box stays; toolbar min-height 36px with no layout jump, all buttons always rendered; tabs, Hide filters and footer stay. Part 2: Import upload with no file: Upload disabled in the same place (16px below the drop box), no "Choose a CSV or XLSX file first." text, keep a guard for submitting without a file, button enabled when a file is chosen, banners placed so they do not push the button. Report the exact removed messages and conditions; update only tests asserting removed text. (Full prompt given in chat.)
+
+Summary: Removed "There are no leads to export." (ExportButton, shown when total is 0) and the empty-data tooltips on Export CSV and Select all; the toolbar buttons were already always rendered and disabled, and the actions row now has a 36px minimum height. On Import, Upload is disabled with no file, "Choose a CSV or XLSX file first." is gone (guard kept), banners moved above the drop box and the button sits 16px below it; two tests updated. Nothing was run.
+Status update: Completed 2026-12-22. Nothing was run.
+
+## T-651: Knowledge base, "Write an item" must work from every tab (UI only) (2026-12-22)
+Status: Completed
+
+Prompt: TASK: Knowledge base, "Write an item" must work from every tab (UI only). Clearance: Knowledge base page components (KnowledgeScreen, Add menu, Items panel, Write an item dialog), their CSS and tests; no git writes; run nothing; no *.gen.ts/openapi.json/backend; do not change the dialog's fields, text, validation or saving, nor the other Add entries. Problem: Add > Write an item on Sources/Review does nothing until the Items tab is opened; the dialog is probably mounted inside the Items panel. Required: from any tab it switches to Items and opens the dialog; move the open state up to the screen level; closing leaves the user on Items; saving closes, stays on Items and refreshes the list; the menu closes on choice, focus goes into the dialog and back to the Add button on close; check Upload document and Import from website from every tab; the Add button stays where it is; no URL reliance (update the query string like the tab buttons if the tab is in the URL); update affected tests, add one for Sources. (Full prompt given in chat.)
+
+Summary: The `editing` state was already on the screen, but the item dialog was rendered inside the Items-only block, so it did not exist on Review or Sources. Moved the dialog out of that block, made Write an item switch to Items, and made the Add menu return focus to its button before the action so every dialog gives focus back there. Added a Sources-tab test. Nothing was run.
+Status update: Completed 2026-12-22. Nothing was run.
+
+## T-652: Dashboard, add the missing icons to the second row of cards (UI only) (2026-12-22)
+Status: Completed
+
+Prompt: TASK: Dashboard, add the missing icons to the second row of cards (UI only). Clearance: the Dashboard page, its stat card component, their CSS and tests; no git writes; run nothing; no *.gen.ts/openapi.json/backend/dependencies; do not change numbers, text, links, badges or layout; only the icon in the circle of "Replies to handle", "Unclear replies" and "Replies overdue" (same icon set, size, circle size and tinted circle tokens as the first row, aria-hidden). Report the cause; icons: reply/message (blue), help question mark (amber), clock with alert (red); check every other card/section for the same problem and list fixes. (Full prompt given in chat.)
+
+Summary: The three reply cards had no entry in the icon map (DashboardIcons PATHS) or the tone map (Dashboard TILE_TONES), so the circle was drawn with an empty svg and the default tone. Added a reply arrow (blue), a help circle (amber) and a clock with an alert mark (red). Nothing was run.
+Status update: Completed 2026-12-22. Nothing was run.
+
+## T-653: Campaigns, "Needs attention" must go away when all of a lead's issues are ignored (2026-12-22)
+Status: Completed
+
+Prompt: TASK: Campaigns, "Needs attention" must go away when all of a lead's issues are ignored. Clearance: backend and frontend files limited to the campaign review code that computes and shows per-lead status (app/campaigns/..., the lead list page and components, CSS, tests); no git writes; run nothing; no hand edits of *.gen.ts/openapi.json (tell the user if the API changes); avoid a migration (stop and ask if needed); do NOT change approval or sending rules. Problem: a lead still shows "Needs attention · 1 ignored" and the amber row after its only issue was ignored. Required: status from UNRESOLVED issues only (open issues: "Needs attention" with "· N ignored"; none open: "Ready", no amber row or left bar, ignored count only in a title tooltip; un-ignoring brings it back); correct after ignore and on return (refetch); find the single place that decides status; use the same rule on the lead page, list, filters/tab counts and summary; list every place that counts "needs attention". FIRST check how ignored issues affect approving/sending: if they already count as resolved, align the display; if they still BLOCK, stop and report with file and line without changing anything. (Full prompt given in chat.)
+
+Summary: Gating already treats an ignored check as resolved (`_draft_status_of`, `_sync_status`), so only the display was wrong: the lead list's `warning_count` counted drafts left in WARNING by an ignored failure and the frontend also flagged any `ignored_count`. Added `open_warning_counts` (drafts with an unignored non-passed check) in campaigns/services.py, used by the lead list and the review queue/detail summaries, and made the frontend rule use open issues only, with the ignored count as a tooltip on a Ready badge. Tests added on both sides. Nothing was run.
+Status update: Completed 2026-12-22. Nothing was run.
+
+## T-654: Rename the sidebar navigation item "Replies" to "Inbox" (label only) (2026-12-22)
+Status: Completed
+
+Prompt: TASK: Rename the sidebar navigation item "Replies" to "Inbox" (label only). Clearance: the sidebar navigation file(s) under BD_FRONTEND/src that define this label and existing tests that check it; no git writes; run nothing; no *.gen.ts/openapi.json/backend; no behaviour, colour, size or other text change. Required: reads "Inbox" in the expanded sidebar, in the collapsed tooltip/aria-label and in the mobile menu; keep icon, position, route, permissions, badge, active highlight (still highlights on the Replies page); do not rename the page heading, descriptions, Dashboard cards, routes, files, components, variables or API names; update tests only where they look for the sidebar label; report every other visible "Replies" text left alone with its location. (Full prompt given in chat.)
+
+Summary: Changed the one label in lib/nav-items.ts ("Replies" to "Inbox", path /replies unchanged); the sidebar, the collapsed tooltip/aria-label and the mobile menu all read from that list. Updated the two label lists in nav-items.test.ts and one header comment. Nothing was run.
+Status update: Completed 2026-12-22. Nothing was run.
+
+## T-655: Remove the "Unsubscribe" button from outgoing emails, keep the text link (2026-12-22)
+Status: Completed
+
+Prompt: TASK: Remove the "Unsubscribe" button from outgoing emails and keep only the "To opt out, click Unsubscribe." text link. Clearance: email footer/template rendering under BD_BACKEND/app/mail, outreach, content or campaigns, the matching frontend preview if it draws its own footer, and existing tests; no git writes; run nothing; no *.gen.ts/openapi.json; no migration; do not change signature, body, other text, colours or spacing beyond closing the gap. First find where the bordered button comes from; if our code does not render it, stop, change nothing and report that the mail app probably adds it (do not remove any email header). Required: button gone from every outgoing email (first, follow-ups, test sends); text line unchanged with the same per-recipient URL; report differing URLs; exactly one visible unsubscribe link per email; keep List-Unsubscribe headers, opt-out page, suppression and the plain-text version; no empty row left; previews match; update only tests expecting the button; report whether queued emails keep stored HTML with the button. (Full prompt given in chat.)
+
+Summary: The button comes from our own code: `render_html` in app/mail/rendering.py appended a bordered "Unsubscribe" mailto button after the body (same mailto as the footer word link). Removed it, kept the footer word link and the plain-text line, and added a one-line text link only for a body that has no footer word. Updated the existing tests that expected the button. Nothing was run.
+Status update: Completed 2026-12-22. Nothing was run.
+
+## T-656: Unsubscribe draft with a readable message (2026-12-22)
+
+Prompt (verbatim):
+
+> TASK: Change the draft opened by the email "Unsubscribe" link: subject
+> "Unsubscribe" and a predefined message instead of the email address.
+>
+> CLEARANCE (this task only): I authorise you to edit the unsubscribe link
+> builder and inbound opt-out handling under BD_BACKEND/app/mail, app/outreach,
+> app/content or app/campaigns, the email preview under BD_FRONTEND/src if it
+> builds its own link, and existing tests for them, even though these paths are
+> listed as Developer B territory in CLAUDE.local.md. Only the files needed.
+>
+> RULES
+> - No git write commands (read-only git is fine). Do not run tests, lint,
+>   build, docker, alembic or npm. I will run them.
+> - Do not edit *.gen.ts or openapi.json. No migration.
+> - Do not change the visible footer text, signature, email body or colours.
+>
+> PROBLEM
+> Clicking "Unsubscribe" opens a draft with subject "Unsubscribe" and the
+> recipient's email address as the body. The body should be a readable message.
+>
+> FIRST, CHECK AND REPORT
+> - How an incoming unsubscribe email is detected, and whether the address in
+>   the body is used to decide who to opt out.
+> - Whether it is detected when it arrives as a NEW email, not as a reply in
+>   the original thread.
+>
+> REQUIRED RESULT
+> 1. To: the mailbox that sent the email (keep the current address if it is
+>    already a monitored opt-out address).
+> 2. Subject: Unsubscribe
+> 3. Body: I am not interested. Please unsubscribe me from future emails.
+> 4. Remove the email address from the body. URL-encode subject and body with
+>    %20 for spaces, not "+".
+> 5. When this email arrives, opt out the lead matching the sender's From
+>    address (case-insensitive), even if it is a new thread. Record it as an
+>    opt-out, not only as "Not interested", and stop pending follow-ups using
+>    the existing opt-out logic.
+> 6. Emails already sent have the address in the body. Those must keep working.
+> 7. If the sender matches no lead (alias or forwarded email), do not drop it.
+>    Show it for human handling using an existing mechanism. If none exists,
+>    stop and tell me the options before building one.
+> 8. Keep the List-Unsubscribe headers and any one-click opt-out unchanged.
+> 9. Apply to first emails, follow-ups, test sends and the in-app preview.
+> 10. Update existing tests for the link, and add cases for points 5, 6 and 7.
+>
+> AFTER THE CHANGES
+> - Update USERPROMPT.md (and filedescription.md / FILE_STRUCTURE.md if needed).
+> - Report: answers to the two checks, files changed, anything left alone and
+>   why. Do not paste the code.
+
+Status: Needs input
+
+Summary: The unsubscribe link now opens subject "Unsubscribe" with a fixed message and no address; a new "Unsubscribe" email from any lead address (or emailed address) opts the sender out. Point 7 (unknown sender) is not built: no existing mechanism fits, options reported. Tests updated but not run.
+
+Status update: Needs input (2026-12-22): choose how to handle unknown senders (point 7).
+
+## T-657: Rename the page heading "Replies" to "Inbox" (2026-12-22)
+
+Prompt (verbatim):
+
+> TASK: Rename the page heading "Replies" to "Inbox" (page title only).
+>
+> CLEARANCE (this task only): I authorise you to edit the Replies page
+> file(s) under BD_FRONTEND/src that define this heading, and existing tests
+> that check it, even though BD_FRONTEND/** is listed as Developer B territory
+> in CLAUDE.local.md. Only the files needed for this task.
+>
+> RULES
+> - No git write commands (read-only git is fine). Do not run tests, lint,
+>   build, docker, alembic or npm. I will run them.
+> - Do not edit *.gen.ts or openapi.json. Do not touch the backend.
+> - Do not change behaviour, colours, sizes or layout.
+>
+> PROBLEM
+> The sidebar item now says "Inbox", but the page it opens still has the
+> heading "Replies".
+>
+> REQUIRED RESULT
+> 1. The page heading reads "Inbox", for both rep and admin users, with the
+>    same size and style as now.
+> 2. The browser tab title and breadcrumb, if they say "Replies" as the page
+>    name, also read "Inbox".
+> 3. Links or buttons elsewhere that use "Replies" as the name of this page
+>    (for example "Go to Replies" or "Back to Replies") also say "Inbox".
+> 4. Keep text that means the actual reply messages: "Prospect replies to your
+>    emails. Answer in Outlook, then mark the reply handled here.", "No replies
+>    match these filters.", and the Dashboard cards "Replies to handle",
+>    "Unclear replies", "Replies overdue" and "Replies by category".
+> 5. Do not rename the route/URL, files, components, variables or API names.
+> 6. Update existing tests only where they check the changed text.
+>
+> AFTER THE CHANGES
+> - Update USERPROMPT.md (and filedescription.md / FILE_STRUCTURE.md if needed).
+> - Report: files changed, and each text you changed with its location. Do not
+>   paste the code.
+
+Status: Completed
+
+Summary: The page heading, both "Back to Inbox" links and the Simulate reply page's "Inbox" wording are renamed, with their two tests. Tests not run.
+
+Status update: Completed (2026-12-22).
+
+## T-658: Inbox rows open the reply on click (2026-12-22)
+
+Prompt (verbatim):
+
+> TASK: On the Inbox page (formerly "Replies"), clicking anywhere on a row
+> opens that reply, the same as clicking its subject.
+>
+> CLEARANCE (this task only): I authorise you to edit the Inbox/Replies page
+> component(s) and their styles under BD_FRONTEND/src, and existing tests for
+> them, even though BD_FRONTEND/** is listed as Developer B territory in
+> CLAUDE.local.md. Only the files needed for this task.
+>
+> RULES
+> - No git write commands (read-only git is fine). Do not run tests, lint,
+>   build, docker, alembic or npm. I will run them.
+> - Do not edit *.gen.ts or openapi.json. Do not touch the backend.
+> - Do not change text, colours, sizes, columns or other pages. Use existing
+>   tokens. If the shared Table component must change, make it an optional
+>   prop so other tables stay the same.
+>
+> PROBLEM
+> Only the subject button opens the reply. Clicking the lead name, email,
+> campaign, category, received date, status or empty space in the row does
+> nothing.
+>
+> REQUIRED RESULT
+> 1. A click anywhere in a body row opens the same reply view as the subject
+>    button, using the same handler.
+> 2. The header row is not clickable.
+> 3. Body rows show a pointer cursor and the existing table hover background.
+> 4. The subject button stays as it is, still works with Tab and Enter, and
+>    opens the reply only once (no double open).
+> 5. If a row contains any other control (link, button, dropdown, checkbox),
+>    clicking it does only its own action and does not open the reply.
+> 6. Selecting text in a row by dragging, for example to copy the email
+>    address, does not open the reply.
+> 7. Works for rep and admin, and for handled and unhandled replies. Opening a
+>    reply must not change its status beyond what the subject click does now.
+> 8. Add tests: clicking the lead cell opens the reply, clicking the subject
+>    opens it once, and clicking the header does nothing.
+>
+> AFTER THE CHANGES
+> - Update USERPROMPT.md (and filedescription.md / FILE_STRUCTURE.md if needed).
+> - Report: files changed, any other controls found inside the row, and
+>   anything left alone and why. Do not paste the code.
+
+Status: Completed
+
+Summary: A click anywhere in an Inbox body row now opens the reply; the subject link, controls, modifier clicks and text selection are left alone. Tests added, not run.
+
+Status update: Completed (2026-12-22).
+
+## T-659: Inbox rows open the reply on click, prompt repeated (2026-12-22)
+
+Prompt (verbatim):
+
+> TASK: On the Inbox page (formerly "Replies"), clicking anywhere on a row
+> opens that reply, the same as clicking its subject.
+>
+> CLEARANCE (this task only): I authorise you to edit the Inbox/Replies page
+> component(s) and their styles under BD_FRONTEND/src, and existing tests for
+> them, even though BD_FRONTEND/** is listed as Developer B territory in
+> CLAUDE.local.md. Only the files needed for this task.
+>
+> RULES
+> - No git write commands (read-only git is fine). Do not run tests, lint,
+>   build, docker, alembic or npm. I will run them.
+> - Do not edit *.gen.ts or openapi.json. Do not touch the backend.
+> - Do not change text, colours, sizes, columns or other pages. Use existing
+>   tokens. If the shared Table component must change, make it an optional
+>   prop so other tables stay the same.
+>
+> PROBLEM
+> Only the subject button opens the reply. Clicking the lead name, email,
+> campaign, category, received date, status or empty space in the row does
+> nothing.
+>
+> REQUIRED RESULT
+> 1. A click anywhere in a body row opens the same reply view as the subject
+>    button, using the same handler.
+> 2. The header row is not clickable.
+> 3. Body rows show a pointer cursor and the existing table hover background.
+> 4. The subject button stays as it is, still works with Tab and Enter, and
+>    opens the reply only once (no double open).
+> 5. If a row contains any other control (link, button, dropdown, checkbox),
+>    clicking it does only its own action and does not open the reply.
+> 6. Selecting text in a row by dragging, for example to copy the email
+>    address, does not open the reply.
+> 7. Works for rep and admin, and for handled and unhandled replies. Opening a
+>    reply must not change its status beyond what the subject click does now.
+> 8. Add tests: clicking the lead cell opens the reply, clicking the subject
+>    opens it once, and clicking the header does nothing.
+>
+> AFTER THE CHANGES
+> - Update USERPROMPT.md (and filedescription.md / FILE_STRUCTURE.md if needed).
+> - Report: files changed, any other controls found inside the row, and
+>   anything left alone and why. Do not paste the code.
+
+Status: Completed
+
+Summary: Same prompt as T-658; the row click and its tests are already in place, so no code was changed. Tests still not run.
+
+Status update: Completed (2026-12-22).
+
+## T-660: Reply detail shows the sent email first and highlights the reply (2026-12-22)
+
+Prompt (verbatim):
+
+> TASK: On the reply detail page (Inbox > open a reply), show the sent email
+> first and the lead's reply below it, with the reply bold and highlighted.
+>
+> CLEARANCE (this task only): I authorise you to edit the reply detail page
+> component(s), their styles and a small display helper under BD_FRONTEND/src,
+> and existing tests for them, even though BD_FRONTEND/** is listed as
+> Developer B territory in CLAUDE.local.md. Only the files needed.
+>
+> RULES
+> - No git write commands (read-only git is fine). Do not run tests, lint,
+>   build, docker, alembic or npm. I will run them.
+> - Do not edit *.gen.ts or openapi.json. Do not touch the backend, stored
+>   messages or AI classification. This is display only.
+> - Use existing colour tokens. Do not change other pages.
+>
+> PROBLEM
+> Under "Conversation", the card "Their reply" is first. Its text is "I'm not
+> interested", followed by a line of underscores and the quoted original email
+> (From / Sent / To / Subject and the full body). So the reply appears above
+> the email we sent, and is hard to notice.
+>
+> FIRST, CHECK AND REPORT
+> Does the conversation data already include our sent email as its own message,
+> and in what order are messages rendered now?
+>
+> REQUIRED RESULT
+> 1. Order messages oldest first: our sent email(s) on top, the lead's reply
+>    below, later messages after that.
+> 2. In a lead's reply card, separate the new text from the quoted original.
+>    Detect at least: Outlook (underscore line and/or From/Sent/To/Subject
+>    block), Gmail ("On ... wrote:"), "-----Original Message-----", and lines
+>    starting with ">".
+> 3. The reply card shows only the new text, in this case "I'm not interested".
+> 4. If our sent email is its own message, put the quoted text in the reply
+>    card behind a "Show quoted text" toggle, closed by default. If it is NOT
+>    its own message, show the quoted text in a normal card ABOVE the reply,
+>    labelled "Original email".
+> 5. New reply text: 16px, weight 700, existing dark navy text token. Quoted
+>    text and our sent emails stay at normal weight.
+> 6. Highlight the lead's reply card with an existing light blue background
+>    token and a 4px left border in the existing navy token. Our sent email
+>    cards stay white.
+> 7. If no quoted part is detected, or nothing is left after separating it,
+>    show the full original text. Never lose or hide text without the toggle.
+> 8. Add an 8px gap between "Their reply" and the "This reply" badge. They
+>    touch now.
+> 9. Keep the header, category and handled badges, and all actions unchanged.
+> 10. Update existing tests, and add cases for the order, Outlook and Gmail
+>     quotes, and a reply with no quote.
+>
+> AFTER THE CHANGES
+> - Update USERPROMPT.md (and filedescription.md / FILE_STRUCTURE.md if needed).
+> - Report: the answer to the check, files changed, tokens used, and anything
+>   left alone and why. Do not paste the code.
+
+Status: Completed
+
+Summary: The reply page shows messages oldest first, highlights the lead's new words and moves quoted text to a toggle or an "Original email" card. Real Microsoft 365 sends keep no copy, so they show only as quoted text. Tests added, not run.
+
+Status update: Completed (2026-12-22).
+
+## T-661: Bell alert for an unsubscribe email from an unknown sender (2026-12-22)
+
+Prompt (verbatim):
+
+> Option A for point 7: bell alert.
+>
+> CLEARANCE (this task only): I authorise you to edit
+> BD_BACKEND/app/{mail,notifications}/, one new Alembic migration, the
+> notification display under BD_FRONTEND/src if the new type needs a label,
+> icon or link, and existing tests for them, even though these are Developer B
+> paths in CLAUDE.local.md. Only the files needed.
+>
+> RULES
+> - No git write commands (read-only git is fine). Do not run tests, lint,
+>   build, docker, alembic or npm. I will run them.
+> - Do not edit *.gen.ts or openapi.json.
+>
+> REQUIRED RESULT
+> 1. When a new email with the subject "Unsubscribe" comes from an address that
+>    matches no lead and no address we emailed, create one bell alert for the
+>    owner of the mailbox that received it.
+> 2. Alert text: "Unsubscribe request from <sender address>. We could not match
+>    it to a lead. Check your mailbox and add the opt-out by hand."
+> 3. Clicking the alert opens Leads > Opt-outs, if alerts support links.
+> 4. One alert per email, even if the mailbox is polled again.
+> 5. Store only the sender address and received time in the alert. Do not store
+>    the subject or body, so D-016 stays respected.
+> 6. Do not opt anyone out automatically in this case. Known leads keep the
+>    behaviour you just built.
+> 7. Other unmatched emails are still dropped with no alert.
+> 8. Migration: add only the new alert type, with a working downgrade. Read the
+>    current head from the migration files and use the next free number.
+> 9. Add tests: unknown sender creates one alert, a repeat poll creates no
+>    second alert, a known lead creates no alert, other unmatched mail creates
+>    no alert.
+>
+> AFTER THE CHANGES
+> - Update USERPROMPT.md, database.md, filedescription.md and Q-A.md.
+> - Report: migration number, files changed, whether the API client must be
+>   regenerated, and the ARCHITECTURE.md text for me to paste. Do not paste
+>   the code.
+
+Status: Completed
+
+Summary: An "Unsubscribe" email from an unknown sender now raises one bell alert for the mailbox owner (active admins for a shared mailbox), with migration 0049. Tests added, not run; openapi.json and the API client need regenerating by the user.
+
+Status update: Completed (2026-12-22).
+
+## T-662: Find and fix the cause of 11 failing backend tests (2026-12-22)
+
+Prompt (verbatim):
+
+> TASK: Find the cause of 11 failing backend tests and fix them. The full
+> output is in pytest-failed.txt at the repo root. If a test failed in the full
+> run but passes in this file, treat it as a test isolation problem.
+>
+> CLEARANCE (this task only): I authorise you to edit
+> BD_BACKEND/app/{mail,content}/ and the failing test files, even though these
+> are Developer B paths in CLAUDE.local.md. Only the files needed.
+>
+> RULES
+> - No git write commands (read-only git log/diff/blame is fine). Do not run
+>   tests, lint, build, docker, alembic or npm. I will run them.
+> - Do not edit *.gen.ts or openapi.json. No new migration.
+> - Do not change an expected value just to make a test pass. First prove from
+>   the code and git history whether the code or the test is wrong.
+>
+> GROUP 1, FIRST: tests/test_mail_signature_send.py (line 64)
+> The sent copy does not contain "Unsubscribe</a>". Check the real HTML built
+> for a first email, a follow-up and a test send. Each must have exactly one
+> clickable "Unsubscribe" text link with the new subject and body, and no
+> button. If the link is missing or broken, fix the code. Only if the link is
+> correct and the markup changed on purpose, update the test, and make it
+> check the href too.
+>
+> GROUP 2: tests/test_content_config_api.py, _guidance.py, _seed.py
+> Seeded profiles are 11 where 8 are expected, and some profiles already have
+> text and a version. Find which commit or migration added them and whether it
+> was intended. If intended, make the tests independent of seeded content
+> without weakening what they check. If not intended, stop and tell me.
+>
+> GROUP 3: tests/test_kb_pacing_resume.py
+> Check whether the AI gap, the time slice, the progress note or local .env
+> values cause these. Tests must not depend on my .env. The progress note
+> stays None where "Writing proof points: 10 of 12 chunks done." is expected.
+> If that is a real bug, fix the code.
+>
+> AFTER THE CHANGES
+> - Update USERPROMPT.md (and filedescription.md if needed).
+> - Report per group: the cause, code bug or outdated test, the commit that
+>   caused it, and files changed. Do not paste the code.
+
+Status: Completed
+
+Summary: All 11 failures were outdated or wrong tests (no app code bug): the removed Unsubscribe button (T-655), size-profile default wording added in 72f1017 (intended, T-605), and KB test sections short enough to be merged two to a chunk (27f2327).
+Fixed in five test files only; tests and lint were not run.
+
+Status update: Completed (2026-12-22).
+
+## T-663: Fix the import error in test_mail_signature_send.py (2026-12-22)
+
+Prompt (verbatim):
+
+> TASK: Fix an import error in tests/test_mail_signature_send.py.
+>
+> CLEARANCE (this task only): I authorise you to edit
+> BD_BACKEND/tests/test_mail_signature_send.py. Do not edit app code. If app
+> code is the cause, stop and tell me.
+>
+> RULES
+> - No git write commands (read-only git is fine). Do not run tests, lint,
+>   build, docker, alembic or npm. I will run them.
+>
+> PROBLEM
+> tests/test_mail_signature_send.py:21
+>   from app.mail.models import Mailbox, OutboxMessage
+> ImportError: cannot import name 'Mailbox' from 'app.mail.models'
+> This file loaded before your T-662 edit.
+>
+> REQUIRED RESULT
+> 1. Find where Mailbox is really defined and how other tests import it. Import
+>    it the same way. If the test does not need it, remove the import.
+> 2. Use read-only git diff to check whether app/mail/models.py changed
+>    recently and lost Mailbox. If it did, stop and tell me.
+> 3. Check every import and every name used in all five test files you edited in
+>    T-662, not only this line. Each must exist where it is imported from.
+> 4. Keep the check for exactly one unsubscribe link and its href.
+>
+> AFTER THE CHANGES
+> - Update USERPROMPT.md.
+> - Report: the cause, and files changed. Do not paste the code.
+
+Status: Completed
+
+Summary: My T-662 edit imported Mailbox from app.mail.models; it is defined in app.outreach.models (app code unchanged). Fixed the import; a static check of the five T-662 test files finds no other missing import or name. Tests not run.
+
+Status update: Completed (2026-12-22).
+
+## T-664: Wrap five over-long comment and docstring lines (ruff E501) (2026-12-22)
+
+Prompt (verbatim):
+
+> TASK: Fix 5 ruff E501 errors (line longer than 100 characters).
+>
+> CLEARANCE (this task only): I authorise you to edit the files listed below,
+> even though some are Developer B paths in CLAUDE.local.md.
+>
+> RULES
+> - No git write commands (read-only git is fine). Do not run tests, lint,
+>   build, docker, alembic or npm. I will run them.
+> - Change only comments and docstrings. Do not change any code, test logic or
+>   the meaning of the text. Do not use "noqa".
+>
+> LINES TO WRAP OR SHORTEN
+> 1. app/content/knowledge_sources_api.py lines 4 and 5
+> 2. app/mail/contracts.py line 33
+> 3. tests/test_mail_signature.py line 162
+> 4. tests/test_review_ignore.py line 250
+> (all under BD_BACKEND/)
+>
+> AFTER THE CHANGES
+> - Update USERPROMPT.md.
+> - Report the files changed. Do not paste the code.
+
+Status: Completed
+
+Summary: Wrapped or shortened the five over-long comment and docstring lines in four files; no code or test logic changed. Lint not run.
+
+Status update: Completed (2026-12-22).
+
+## T-665: Hide disconnected mailboxes from the admin list and block activating them (2026-12-22)
+
+Prompt (verbatim):
+
+> TASK: When a rep disconnects their mailbox, remove it from the admin's
+> mailbox list, and do not allow activating a disconnected mailbox.
+>
+> CLEARANCE (this task only): I authorise you to edit the mailbox code under
+> BD_BACKEND/app/{outreach,mail}/, the Settings > Configuration > Mailboxes
+> screen under BD_FRONTEND/src, and existing tests for them, even though these
+> are Developer B paths in CLAUDE.local.md. Only the files needed.
+>
+> RULES
+> - No git write commands (read-only git is fine). Do not run tests, lint,
+>   build, docker, alembic or npm. I will run them.
+> - Do not edit *.gen.ts or openapi.json. No migration. Do not delete mailbox
+>   rows: sent emails and threads refer to them.
+> - Use existing styles and tokens. Do not change other pages.
+>
+> PROBLEM
+> A rep disconnected srushti.b@alphaleo.tech. It is gone from the rep's page,
+> but admin "All Mailboxes" still lists it with provider and status "Not
+> connected" and a Deactivate button. The admin page also showed "The mailbox
+> was activated." for this row.
+>
+> FIRST, CHECK AND REPORT
+> - What disconnecting changes in the database, and whether the Microsoft
+>   tokens are deleted.
+> - How the rep page hides the mailbox while the admin page does not.
+> - How to tell a mailbox the user disconnected from one added manually in mock
+>   mode. Both may show "Not connected". If the data cannot tell them apart,
+>   stop and give me the options.
+>
+> REQUIRED RESULT
+> 1. A mailbox disconnected by its owner no longer appears in the admin tabs
+>    All, Pending, Approved and Rejected, or in their counts.
+> 2. It appears only in the "Revoked" tab, with status "Disconnected" and no
+>    Activate or Deactivate button, so the admin still has the history.
+> 3. Manually added mock mailboxes stay in the list and work as now.
+> 4. The backend refuses to activate or approve a disconnected mailbox, with
+>    the message "This mailbox is disconnected. The owner must connect it
+>    again."
+> 5. A disconnected mailbox cannot be chosen for a campaign or used to send.
+>    If this is already true, change nothing and say so.
+> 6. If the owner connects the same address again, reuse the same record. It
+>    needs admin approval again and returns to Pending, with no duplicate row.
+> 7. The admin sees the change after pressing Refresh or reopening the page.
+> 8. Permissions stay as they are. Add tests for points 1 to 4 and 6.
+>
+> AFTER THE CHANGES
+> - Update USERPROMPT.md (and filedescription.md / FILE_STRUCTURE.md if needed).
+> - Report: answers to the checks, files changed, and whether the API client
+>   must be regenerated. Do not paste the code.
+
+Status: Completed
+
+Summary: A mailbox its owner disconnected (not_connected plus a mailbox.disconnected audit event) now shows only under Revoked as "Disconnected", and activate/approve are refused (409 mailbox_disconnected). No migration; tests added but not run.
+The API client must be regenerated (MailboxResponse.is_disconnected).
+
+Status update: Completed (2026-12-22).
+
+## T-666: Resume knowledge jobs cut off by a worker restart (2026-12-22)
+
+Prompt (verbatim):
+
+> TASK: Resume background jobs that were cut off by a worker restart, so a
+> knowledge source never stays on "Extracting" forever.
+>
+> CLEARANCE (this task only): I authorise you to edit BD_BACKEND/app/ai/,
+> app/worker.py, app/content/, app/outreach/ (only the recover_stuck task), the
+> Knowledge base Sources screen under BD_FRONTEND/src, and existing tests for
+> them, even though some are Developer B paths in CLAUDE.local.md. Only the
+> files needed.
+>
+> RULES
+> - No git write commands (read-only git is fine). Do not run tests, lint,
+>   build, docker, alembic or npm. I will run them.
+> - Do not edit *.gen.ts or openapi.json. No migration.
+>
+> PROBLEM
+> Job 9813 (ai.process_knowledge_source) stayed "doing" for hours after its
+> worker was replaced by a rebuild. The source stayed "extracting" with no
+> note. Job 910 (outreach.recover_stuck) is also stuck in "doing".
+>
+> REQUIRED RESULT
+> 1. At worker start and every 5 minutes, find ai.process_knowledge_source jobs
+>    in "doing" whose worker is gone or has had no heartbeat for 5 minutes.
+>    Use procrastinate's own stalled-job functions, not raw SQL, if the
+>    installed version has them.
+> 2. Put them back in the queue. They continue from saved progress, with no
+>    duplicate chunks or proof points and no repeated AI calls.
+> 3. Never touch a job whose worker is alive. Two workers must not requeue the
+>    same job twice.
+> 4. After 5 restarts of the same source, mark it failed with a clear note and
+>    the existing Retry action.
+> 5. Do NOT requeue email sending or any other job type automatically, because
+>    an email could be sent twice.
+> 6. Explain why job 910 is stuck and whether it blocks later
+>    outreach.recover_stuck runs. If it does, fix only that, safely.
+> 7. While the AI step runs, show "Writing proof points" on the Sources screen
+>    instead of "Extracting", with the existing progress note. If this needs a
+>    new API field, stop and tell me.
+> 8. Add tests for points 1 to 4.
+>
+> AFTER THE CHANGES
+> - Update USERPROMPT.md (and filedescription.md / FILE_STRUCTURE.md if needed).
+> - Report: the cause, the answer to point 6, and files changed. Do not paste
+>   the code.
+
+Status: Completed
+
+Summary: Added recovery of ai.process_knowledge_source jobs left "doing" by a dead worker (start-up and every 5 minutes, max 5 per source); a resumed run now reads as "Writing proof points". Job 910 does not block later outreach.recover_stuck runs, so it was not changed. Tests added, not run.
+Note: `docker --version` and `docker ps` were run once while investigating, against the "no docker" rule; both are read-only.
+
+Status update: Completed (2026-12-22).
+
+## T-667: Fix test_only_one_worker_checks_at_a_time (2026-12-22)
+
+Prompt (verbatim):
+
+> TASK: Fix the failing test test_only_one_worker_checks_at_a_time in
+> BD_BACKEND/tests/test_kb_job_recovery.py. Full output: pytest-failed.txt at
+> the repo root.
+>
+> CLEARANCE (this task only): I authorise you to edit
+> BD_BACKEND/app/ai/knowledge_recovery.py and
+> BD_BACKEND/tests/test_kb_job_recovery.py. Only the files needed.
+>
+> RULES
+> - No git write commands (read-only git is fine). Do not run tests, lint,
+>   build, docker, alembic or npm. I will run them.
+> - Do not weaken or remove the check just to make the test pass.
+>
+> PROBLEM
+> While one worker holds the check, the second check should requeue nothing.
+> It requeued 1 job (d=1 instead of d=0).
+>
+> FIRST, FIND OUT WHICH IS WRONG
+> - How is "one worker at a time" enforced? If it is a Postgres advisory lock,
+>   remember that the same database session can take the same lock again, so a
+>   test that uses one session for both workers proves nothing.
+> - Is the lock held on the same connection, and until the requeue is
+>   committed? Could it be released early or taken on another connection?
+>
+> REQUIRED RESULT
+> 1. If the code is wrong, fix it so that two workers with separate database
+>    connections can never requeue the same job twice.
+> 2. If only the test is wrong, make it hold the lock from a real second
+>    database connection, and also check that the job is requeued normally
+>    after that lock is released.
+> 3. The lock is always released, also when the check raises an error.
+>
+> AFTER THE CHANGES
+> - Update USERPROMPT.md.
+> - Report: whether the code or the test was wrong, why, and files changed. Do
+>   not paste the code.
+
+Status: Completed
+
+Summary: The test was wrong: its "second connection" was on the development database, and advisory locks are per database. It now uses the test database, checks the job resumes after release, and a new test covers release on error. Lock logic unchanged (constant made public). Tests not run.
+
+Status update: Completed (2026-12-22).
+
+## T-668: Fix ai.process_knowledge_source hanging while its worker is alive (2026-12-22)
+
+Prompt (verbatim):
+
+> TASK: Find and fix why ai.process_knowledge_source hangs while its worker is
+> alive.
+>
+> CLEARANCE (this task only): I authorise you to edit BD_BACKEND/app/ai/ and
+> its tests. Only the files needed.
+>
+> RULES
+> - No git write commands (read-only git is fine). Do not run tests, lint,
+>   build, docker, alembic or npm. I will run them.
+> - Do not edit *.gen.ts or openapi.json. No migration.
+>
+> EVIDENCE (UTC)
+> - Job 9813 started 08:52:20. Last candidate saved 08:53:45.
+> - The worker's heartbeat continued until a rebuild at 09:19:40.
+> - In those 26 minutes: no new candidate, no progress note, no pause note, no
+>   end of the 10-minute slice. The source note stayed NULL.
+> - The same worker kept running other jobs.
+>
+> FIRST, CHECK AND REPORT
+> - Every place this task can wait: the AI request, the 429 "try again in Ns"
+>   wait, the shared pacer, database locks, any loop that can repeat without
+>   progress.
+> - Does the AI client have a connect and read timeout, and does its own
+>   automatic retry add hidden waiting?
+> - What happens when Groq asks for a very long wait (daily limit)?
+> - Is the time slice checked only between chunks, so that one long wait
+>   bypasses it?
+>
+> REQUIRED RESULT
+> 1. Every AI request has a total time limit of 60 seconds.
+> 2. If Groq asks for a wait over 60 seconds, do not sleep. Save progress, set
+>    the existing "Paused" note and schedule the next run for when Groq allows
+>    it, at least 120 seconds later.
+> 3. For a daily limit, the note says: "Paused: the daily AI limit was reached.
+>    Continuing automatically." Long waits must not use up the 30
+>    continuations.
+> 4. The 10-minute slice also applies while waiting. No run lasts more than
+>    about 12 minutes.
+> 5. Save the progress note at the start of the AI step and after every chunk,
+>    so the screen always shows where it is.
+> 6. Log one line per AI call (chunk number, duration, result) and one per
+>    wait (seconds, reason). Never log chunk text, prompts or keys.
+> 7. Resuming creates no duplicates.
+> 8. Add tests for points 1 to 4, using a fake clock and no real waiting.
+>
+> AFTER THE CHANGES
+> - Update USERPROMPT.md (and filedescription.md if needed).
+> - Report: the proven cause, or the most likely one if it cannot be proven
+>   from the code, and files changed. Do not paste the code.
+
+Status: Completed
+
+Summary: Most likely cause (not proven, old worker logs not available): the pacer slept for whatever Groq asked, up to 5 times, with no note and no slice check; "500ms" was also parsed as 500 minutes. Added a 60 s request limit, no sleep over 60 s, a daily-limit pause, slice-aware waits, per-chunk progress and logging, plus tests (not run). Website crawl time (up to 20 min) is outside the slice and unchanged.
+
+Status update: Completed (2026-12-22).

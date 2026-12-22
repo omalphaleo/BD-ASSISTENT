@@ -18,7 +18,6 @@ import type { ReactNode } from "react";
 import BadgeList from "@/components/search/BadgeList";
 import Badge from "@/components/ui/Badge";
 import DataTable, { type Column, type Pagination } from "@/components/ui/DataTable";
-import Tooltip from "@/components/ui/Tooltip";
 import TruncatedText from "@/components/ui/TruncatedText";
 import { toneRowClass } from "@/lib/status";
 import styles from "@/components/search/search.module.css";
@@ -146,24 +145,26 @@ function ActiveCampaignCell({
 }
 
 /**
- * Base pixel widths of the columns (T-624). The table is a fixed layout that always fills its card
- * (`min-width: 100%`), so these numbers are proportions: on a wide window every column grows in
- * the same ratio, and only on a narrow one does the table scroll sideways inside its card. Email
- * and Campaign are the widest, then Title and Company. Text that does not fit ends in an
- * ellipsis with the full value in a tooltip; the Action column holds only an icon.
+ * Minimum widths of the columns in page pixels (T-625). The page is shown at a 60% CSS zoom, so
+ * each number is the width wanted at 100% zoom (checkbox 40, Name 150, Title 180, Company 180,
+ * Location 130, Email 200, Owner 130, Last contacted 120, Status and Active campaign a little
+ * more for their badges, Action 90) plus about 10% spare for fonts that run wider on Windows,
+ * divided by the 0.6 zoom. The table is a fixed layout: its minimum width is the sum, it fills
+ * the card when there is room, and it scrolls sideways inside the card when there is not. Text
+ * that does not fit ends in an ellipsis with the full value in a tooltip.
  */
 const WIDTHS = {
-  check: "52px",
-  name: "220px",
-  title: "240px",
-  company: "240px",
-  location: "190px",
-  email: "300px",
-  owner: "220px",
-  lastContacted: "140px",
-  status: "240px",
-  campaign: "320px",
-  action: "72px",
+  check: "87px",
+  name: "322px",
+  title: "380px",
+  company: "380px",
+  location: "276px",
+  email: "460px",
+  owner: "276px",
+  lastContacted: "296px", // T-647: +17% for the 14px header "LAST CONTACTED" (was 253px)
+  status: "345px",
+  campaign: "391px",
+  action: "190px",
 } as const;
 
 /** Renders the header and one row per lead, including Done/Pending in the Assigned view. */
@@ -253,24 +254,15 @@ export default function ResultsTable({
       header: "Owner",
       width: WIDTHS.owner,
       cell: (row) => {
-        // The API gives the owner's name only; an unowned lead says "Unassigned" in a warning
-        // badge, an owned one shows the name in a neutral badge (the full name is its tooltip).
-        if (!row.owner) {
-          return (
-            <span className={styles.ownerCell} title="Unassigned">
-              <Badge tone="warning">Unassigned</Badge>
-            </span>
-          );
-        }
+        // The API gives the owner's name only; an unowned lead says "Unassigned".
+        if (!row.owner) return <span className={styles.dim}>Unassigned</span>;
         const name = <TruncatedText text={row.owner.name} className={styles.noClip} />;
         return showOtherOwnerCue && currentUser && isOwnedByAnotherRep(row.owner, currentUser) ? (
           <span className={styles.ownerOtherBadge} title="Assigned to another rep">
             {name}
           </span>
         ) : (
-          <span className={styles.ownerCell} title={row.owner.name}>
-            <Badge tone="neutral">{row.owner.name}</Badge>
-          </span>
+          name
         );
       },
     },
@@ -315,13 +307,14 @@ export default function ResultsTable({
       key: "action",
       header: "Action",
       width: WIDTHS.action,
+      stickyRight: true,
       cell: (row) => (
-        <Tooltip text="View lead">
-          <Link
-            href={`/leads/${row.person_id}`}
-            className={styles.actionIcon}
-            aria-label={`View lead ${displayName(row)}`}
-          >
+        <Link
+          href={`/leads/${row.person_id}`}
+          className={styles.actionIcon}
+          aria-label={`View lead ${displayName(row)}`}
+          title={`View lead ${displayName(row)}`}
+        >
             <svg
               width="18"
               height="18"
@@ -337,7 +330,6 @@ export default function ResultsTable({
               <circle cx="12" cy="12" r="3" />
             </svg>
           </Link>
-        </Tooltip>
       ),
     },
   ];

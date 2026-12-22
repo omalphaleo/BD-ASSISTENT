@@ -8,8 +8,14 @@
  * functions; every decision (file type, size, duplicates, who may choose a sheet) is the
  * server's, and the component shows the server's fixed messages. The later steps (profile,
  * mapping, preview) live in their own components, hosted by ImportWizard (M2-A2 UI).
+ *
+ * T-636: the form step shows five clear states (idle, file selected with a chip, uploading with a
+ * progress bar, a success banner, an error banner). The upload call is a plain request without
+ * progress events, so the bar is indeterminate. When the host gives `onUploaded` the form stays on
+ * the page after a successful upload (banner + reset) instead of leaving it; the file is processed
+ * exactly as before.
  */
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 // Imported for its side effect: it points the generated client at the backend and adds the CSRF
 // header and the 401 redirect. The generated functions are then called directly.
@@ -23,8 +29,18 @@ import { formatDateTimeIST } from "@/lib/datetime";
 import { errorMessage } from "@/lib/import/errors";
 
 const ACCEPTED_FILE_TYPES = ".csv,.xlsx";
-const MESSAGE_NO_FILE = "Choose a CSV or XLSX file first.";
 const DUPLICATE_CODE = "duplicate_file";
+const MESSAGE_UPLOAD_FAILED = "Upload failed.";
+
+/** "12 KB" / "1.4 MB" for the file chip. */
+function formatSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/** What the success banner remembers about the finished upload. */
+type UploadedNote = Readonly<{ filename: string; rows: number }>;
 
 /** What the wizard is showing: the form, the duplicate warning, the picker or the result. */
 type Step =
@@ -46,21 +62,58 @@ function formatWhen(iso: string): string {
  */
 export default function UploadWizard({
   onReady,
-}: Readonly<{ onReady?: (upload: UploadResponse) => void }> = {}) {
+  onUploaded,
+  onUploadStart,
+}: Readonly<{
+  onReady?: (upload: UploadResponse) => void;
+  /** Stay on the page after an upload: the host refreshes its history and highlights the new row. */
+  onUploaded?: (upload: UploadResponse) => void;
+  /** Called when a new upload begins (the host clears its highlight). */
+  onUploadStart?: () => void;
+}> = {}) {
   const [file, setFile] = useState<File | null>(null);
   const [step, setStep] = useState<Step>({ kind: "form" });
   const [worksheet, setWorksheet] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
+  // T-636: the API's own failure text (shown as the red banner) and the last finished upload.
+  const [uploadFailure, setUploadFailure] = useState<string | null>(null);
+  const [uploadedNote, setUploadedNote] = useState<UploadedNote | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const uploadButtonRef = useRef<HTMLButtonElement>(null);
+  // Bumped after a finished upload so focus returns to the Upload button once the form is back.
+  const [focusTick, setFocusTick] = useState(0);
+  useEffect(() => {
+    if (focusTick > 0) uploadButtonRef.current?.focus();
+  }, [focusTick]);
+
+  /** Chooses (or drops) a file: any earlier message, failure or success banner goes away at once. */
+  function chooseFile(next: File | null) {
+    setFile(next);
+    setError(null);
+    setUploadFailure(null);
+    setUploadedNote(null);
+  }
+
+  /** A finished upload that stays on this page: banner, empty drop box, focus back on Upload. */
+  function finishHere(uploaded: UploadResponse) {
+    setUploadedNote({ filename: uploaded.filename, rows: uploaded.row_count });
+    setFile(null);
+    setStep({ kind: "form" });
+    onUploaded?.(uploaded);
+    setFocusTick((tick) => tick + 1);
+  }
 
   /** Sends the file; `allowDuplicate` is true only after the user chose "Import anyway". */
   async function upload(allowDuplicate: boolean) {
-    if (!file) {
-      setError(MESSAGE_NO_FILE);
-      return;
-    }
+    if (busy) return; // a second click while uploading is ignored
+    // No file: nothing to send (the Upload button is disabled; this also covers the Enter key).
+    if (!file) return;
     setError(null);
+    setUploadFailure(null);
+    setUploadedNote(null);
+    onUploadStart?.();
     setBusy(true);
     const result = await uploadImportFileImportsUploadPost({
       body: { file, allow_duplicate: allowDuplicate },
@@ -74,6 +127,8 @@ export default function UploadWizard({
         const firstSelectable = uploaded.worksheets.find((sheet) => sheet.selectable);
         setWorksheet(firstSelectable?.name ?? "");
         setStep({ kind: "worksheet", upload: uploaded });
+      } else if (onUploaded) {
+        finishHere(uploaded);
       } else if (onReady) {
         onReady(uploaded);
       } else {
@@ -87,7 +142,8 @@ export default function UploadWizard({
       setStep({ kind: "duplicate", warning: body as DuplicateFileResponse });
       return;
     }
-    setError(errorMessage(result.error, result.response));
+    // The real reason from the API; the file stays selected so the button can say "Try again".
+    setUploadFailure(errorMessage(result.error, result.response));
   }
 
   /** Form submit: a normal upload (never allows a duplicate). */
@@ -108,7 +164,9 @@ export default function UploadWizard({
 
     if (result.data) {
       const chosen = { ...current, ...result.data };
-      if (onReady) {
+      if (onUploaded) {
+        finishHere(chosen);
+      } else if (onReady) {
         onReady(chosen);
       } else {
         setStep({ kind: "ready", upload: chosen });
@@ -218,58 +276,145 @@ export default function UploadWizard({
 
   return (
     <form onSubmit={handleSubmit}>
-      {/* Drag-and-drop zone; the real file input inside it stays keyboard-focusable. The server
-          still validates type and size, so the drop handler only checks that a file arrived. */}
-      <label
-        className="dropzone"
-        data-dragging={dragging}
-        onDragOver={(event) => {
-          event.preventDefault();
-          setDragging(true);
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={(event) => {
-          event.preventDefault();
-          setDragging(false);
-          setFile(event.dataTransfer.files?.[0] ?? null);
-        }}
-      >
-        <svg
-          className="dropzone-icon"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
-        </svg>
-        {file ? (
-          <span className="dropzone-file">{file.name}</span>
-        ) : (
-          <>
-            <span className="dropzone-title">Drag a file here or click to browse</span>
-            <span className="muted">CSV or XLSX</span>
-          </>
-        )}
-        <input
-          type="file"
-          name="file"
-          aria-label="CSV or XLSX file"
-          accept={ACCEPTED_FILE_TYPES}
-          onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-        />
-      </label>
+      {/* T-650: the messages sit ABOVE the drop box, so when one appears it moves the drop box and
+          the Upload button down together; the button stays 16px below the box. */}
       {error && (
         <p className="form-error" role="alert">
           {error}
         </p>
       )}
-      <p>
-        <button className="button" type="submit" disabled={busy}>
-          {busy ? "Uploading…" : "Upload"}
+      {uploadFailure && (
+        <p className="notice notice-error" role="alert">
+          {MESSAGE_UPLOAD_FAILED} {uploadFailure}
+        </p>
+      )}
+      {uploadedNote && (
+        <div className="notice notice-success" role="status">
+          <span>
+            Upload complete. {uploadedNote.filename} ({uploadedNote.rows.toLocaleString("en-US")}{" "}
+            {uploadedNote.rows === 1 ? "row" : "rows"}) was uploaded. It is the top row in Upload
+            history below. Next: open it with its file name link in Upload history to map the
+            columns and press Start import.
+          </span>
+          <button
+            type="button"
+            className="notice-close"
+            aria-label="Dismiss"
+            onClick={() => setUploadedNote(null)}
+          >
+            ×
+          </button>
+        </div>
+      )}
+      {file ? (
+        /* File selected / uploading: a solid accent box with the file chip and its actions. The
+           real file input stays inside (invisible, keyboard-focusable) so "Choose another file"
+           can open the picker. */
+        <div className="dropzone dropzone-selected" aria-busy={busy}>
+          <div className="file-chip">
+            <svg
+              className="file-chip-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7l-4-4Z" />
+              <path d="M14 3v4h4" />
+            </svg>
+            <span className="file-chip-text">
+              <span className="dropzone-file">{file.name}</span>
+              <span className="muted">
+                {formatSize(file.size)} · {busy ? "Uploading…" : "ready to upload"}
+              </span>
+            </span>
+          </div>
+          {busy && (
+            // The upload call reports no progress, so the bar is indeterminate (no value).
+            <div className="upload-progress" role="progressbar" aria-label="Uploading the file" />
+          )}
+          <div className="file-chip-actions">
+            <button
+              className="button button-secondary button-small"
+              type="button"
+              disabled={busy}
+              onClick={() => chooseFile(null)}
+            >
+              Remove
+            </button>
+            <button
+              className="button button-secondary button-small"
+              type="button"
+              disabled={busy}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              Choose another file
+            </button>
+          </div>
+          <input
+            ref={fileInputRef}
+            type="file"
+            name="file"
+            aria-label="CSV or XLSX file"
+            accept={ACCEPTED_FILE_TYPES}
+            onChange={(event) => chooseFile(event.target.files?.[0] ?? file)}
+          />
+        </div>
+      ) : (
+        /* Idle: the drag-and-drop zone as before; the server still validates type and size. */
+        <label
+          className="dropzone"
+          data-dragging={dragging}
+          onDragOver={(event) => {
+            event.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(event) => {
+            event.preventDefault();
+            setDragging(false);
+            chooseFile(event.dataTransfer.files?.[0] ?? null);
+          }}
+        >
+          <svg
+            className="dropzone-icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
+          </svg>
+          <span className="dropzone-title">Drag a file here or click to browse</span>
+          <span className="muted">CSV or XLSX</span>
+          <input
+            ref={fileInputRef}
+            type="file"
+            name="file"
+            aria-label="CSV or XLSX file"
+            accept={ACCEPTED_FILE_TYPES}
+            onChange={(event) => chooseFile(event.target.files?.[0] ?? null)}
+          />
+        </label>
+      )}
+      <p className="upload-actions">
+        <button ref={uploadButtonRef} className="button" type="submit" disabled={busy || !file}>
+          {busy ? (
+            <>
+              <span className="upload-spinner" aria-hidden="true" />
+              Uploading…
+            </>
+          ) : uploadFailure ? (
+            "Try again"
+          ) : (
+            "Upload"
+          )}
         </button>
       </p>
     </form>
