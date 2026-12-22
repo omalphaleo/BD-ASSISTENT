@@ -1,7 +1,7 @@
 """Tests of the 15-minute start slots, their server-side check and their use by Start and Resume.
 
 Needed because a rep may now begin a campaign at a chosen slot: the list must follow the live
-sending settings (no built-in 09:00 or 17:00), keep a one-hour buffer before the window end,
+sending settings (no built-in 09:00 or 17:00), end every batch before the window end (no buffer),
 hide past and infeasible slots, and the start and resume services plus the scheduler must honour
 the chosen time. Real PostgreSQL; users and data are synthetic; time is shifted with
 freeze_clock_at, which stands in for core.clock.now().
@@ -132,42 +132,39 @@ def test_slots_follow_the_configured_window_not_a_built_in_one(db_session: Sessi
     assert (answer.window_start_local, answer.window_end_local) == ("10:00", "18:00")
     assert labels[0] == "10:00" and labels[1] == "10:15"
     assert all(label >= "10:00" for label in labels)  # nothing from the old 09:00 start
-    # One email needs 40 s + the 60 min buffer, so 16:45 is the last slot that fits before 18:00
-    # (17:00 would end at 18:00:40); a 17:00 slot proves the window end is not hard-wired.
-    assert labels[-1] == "16:45"
-    assert answer.buffer_minutes == 60
+    # One email needs 40 s, so 17:45 is the last slot that fits before 18:00
+    # (18:00 is outside the window); a 17:xx slot proves the window end is not hard-wired.
+    assert labels[-1] == "17:45"
     assert answer.unavailable_reason is None
 
 
-def test_one_hour_buffer_hides_slots_that_cannot_finish(
+def test_slots_that_cannot_finish_before_the_window_end_are_hidden(
     db_session: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """180 min of sending + 60 min buffer in a 10:00-18:00 window: 14:00 is the last slot."""
+    """180 min of sending in a 10:00-18:00 window: 15:00 is the last slot."""
     _window(db_session, "10:00", "18:00")
     _set(db_session, "sending.mailbox_daily_cap", 500)
     _set(db_session, "sending.mailbox_hourly_cap", 200)
     # 200 emails x (30 s gap + 24 s overhead) = 180 minutes exactly.
     monkeypatch.setattr(start_slots, "GRAPH_SEND_OVERHEAD", timedelta(seconds=24))
     answer = _slots(db_session, make_mailbox(db_session), leads=200)
-    assert (answer.estimated_send_minutes, answer.total_required_minutes) == (180, 240)
+    assert answer.estimated_send_minutes == 180
     labels = _labels(answer)
-    assert labels[0] == "10:00" and labels[-1] == "14:00"  # 14:00 + 240 min = 18:00 exactly
-    assert "14:15" not in labels
+    assert labels[0] == "10:00" and labels[-1] == "15:00"  # 15:00 + 180 min = 18:00 exactly
+    assert "15:15" not in labels
 
 
 def test_a_batch_longer_than_the_window_returns_no_slots_and_a_reason(
     db_session: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A batch needing more than 480 min (with the buffer) gives [] and explains the numbers."""
+    """A batch needing more than 480 min gives [] and explains the numbers."""
     _window(db_session, "10:00", "18:00")
     _set(db_session, "sending.mailbox_daily_cap", 500)
     _set(db_session, "sending.mailbox_hourly_cap", 200)
     monkeypatch.setattr(start_slots, "GRAPH_SEND_OVERHEAD", timedelta(seconds=120))  # 150 s each
     answer = _slots(db_session, make_mailbox(db_session), leads=200)  # 500 min to send
     assert answer.slots == []
-    assert answer.total_required_minutes == 560 > 480
-    assert "560 min" in answer.unavailable_reason
-    assert "60 min safety buffer" in answer.unavailable_reason
+    assert "501 min" in answer.unavailable_reason
     assert answer.next_available_date == date(2026, 12, 15)
 
 
@@ -199,10 +196,10 @@ def test_the_hourly_cap_stretches_the_send_time(db_session: Session) -> None:
     assert answer.estimated_send_minutes >= 2 * 60
 
 
-def test_start_now_is_offered_only_inside_the_window_with_room_for_the_buffer(
+def test_start_now_is_offered_only_inside_the_window_with_room_for_the_batch(
     db_session: Session,
 ) -> None:
-    """Start-now needs an open window and room for batch plus buffer, and has a finish time."""
+    """Start-now needs an open window and room for the batch, and has a finish time."""
     mailbox = make_mailbox(db_session)
     before_window = _slots(db_session, mailbox, leads=1)  # 06:00, window opens at 09:00
     assert (before_window.start_now_available, before_window.start_now_finish_at) == (False, None)
@@ -213,7 +210,7 @@ def test_start_now_is_offered_only_inside_the_window_with_room_for_the_buffer(
     assert inside.start_now_finish_at is not None
     assert timedelta(seconds=30) < inside.start_now_finish_at - _at(10, 0) < timedelta(seconds=60)
 
-    freeze_clock_at(_at(16, 30))  # 30 min left, the buffer alone needs 60
+    freeze_clock_at(_at(16, 59, 50))  # 10 s left, one 40 s email cannot finish
     assert not _slots(db_session, mailbox, leads=1).start_now_available
 
 
@@ -229,7 +226,7 @@ def test_next_available_date_is_always_the_next_sending_day(db_session: Session)
 
 
 def test_a_morning_follow_up_does_not_shrink_the_afternoon_slots(db_session: Session) -> None:
-    """A follow-up queued at 09:00 leaves 15:45 offered for a 2-lead campaign (not 13:45)."""
+    """A follow-up queued at 09:00 leaves 16:45 offered for a 2-lead campaign."""
     mailbox = make_mailbox(db_session)
     make_counted_message(
         db_session, mailbox=mailbox, when=_at(9).astimezone(UTC),
@@ -237,8 +234,8 @@ def test_a_morning_follow_up_does_not_shrink_the_afternoon_slots(db_session: Ses
     )  # fmt: skip
     answer = _slots(db_session, mailbox, leads=2)
     labels = _labels(answer)
-    assert "15:45" in labels  # 15:45 + ~80 s + 60 min buffer still ends before 17:00
-    assert labels[-1] == "15:45"
+    assert "15:45" in labels  # 15:45 + ~80 s still ends before 17:00
+    assert labels[-1] == "16:45"
     assert answer.unavailable_reason is None
 
 
@@ -269,7 +266,7 @@ def test_a_slot_right_before_a_queued_email_must_leave_the_pacing_gap(
 
 def test_all_slots_blocked_by_the_queue_explain_why(db_session: Session) -> None:
     """When queued emails block every remaining slot the reason names the mailbox queue."""
-    _window(db_session, "10:00", "12:00")  # with the buffer, only 10:00-10:45 can start
+    _window(db_session, "10:00", "11:00")  # only 10:00-10:45 can start
     mailbox = make_mailbox(db_session)
     for minute in (0, 15, 30, 45):
         make_counted_message(
@@ -298,7 +295,7 @@ def _queue_batch(db: Session, mailbox: Mailbox, first: datetime, count: int) -> 
 
 
 def test_a_follow_up_batch_blocks_every_slot_inside_its_busy_block(db_session: Session) -> None:
-    """60 follow-ups at 09:00-09:40 hide 09:00/09:15/09:30; 09:45 is first, 15:45 stays open."""
+    """60 follow-ups at 09:00-09:40 hide 09:00/09:15/09:30; 09:45 is first, 16:45 stays open."""
     _set(db_session, "sending.mailbox_daily_cap", 500)
     _set(db_session, "sending.mailbox_hourly_cap", 500)
     mailbox = make_mailbox(db_session)
@@ -306,7 +303,7 @@ def test_a_follow_up_batch_blocks_every_slot_inside_its_busy_block(db_session: S
     labels = _labels(_slots(db_session, mailbox, leads=2))
     assert not {"09:00", "09:15", "09:30"} & set(labels)
     assert labels[0] == "09:45"  # the first grid mark at or after the block end
-    assert labels[-1] == "15:45"  # the afternoon is untouched by the morning batch
+    assert labels[-1] == "16:45"  # the afternoon is untouched by the morning batch
 
 
 def test_a_slot_whose_span_reaches_a_queued_follow_up_is_blocked(db_session: Session) -> None:

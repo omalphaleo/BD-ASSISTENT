@@ -87,7 +87,7 @@ def _client(session: Session, app: FastAPI, user: User) -> TestClient:
 
 
 def _eligible(session: Session) -> Person:
-    """A person (with a company, so the drafting facts are complete) with a verified work address."""
+    """A person (with a company, so drafting facts are complete) with a verified work address."""
     company = make_company(session, industry="Software", employee_count=120)
     person = make_person(session, company_id=company.id, title="CTO")
     make_person_email(session, person=person, verification_status="verified")
@@ -196,7 +196,7 @@ def test_only_unknown_ids_are_all_skipped_as_not_found(db_session: Session, app:
 def test_a_campaign_that_is_not_a_draft_is_refused_and_unchanged(
     db_session: Session, app: FastAPI, queue: RecordingSequenceQueue, status: CampaignStatus
 ) -> None:
-    """Generating, running, paused, pending admin approval, completed, cancelled: 409, nothing stored."""
+    """Generating, running, paused, pending approval, completed, cancelled: 409, nothing stored."""
     rep = make_user(db_session)
     campaign = make_campaign(db_session, owner=rep, status=status)
     person = _eligible(db_session)
@@ -249,7 +249,7 @@ def _new_sequence(session: Session, campaign: Campaign, person: Person) -> Email
 def test_adding_in_review_drafts_only_the_new_lead(
     db_session: Session, app: FastAPI, queue: RecordingSequenceQueue
 ) -> None:
-    """In review: one generating sequence for the new lead, campaign generating, one job for it only."""
+    """In review: one generating sequence for the new lead, campaign generating, one job only."""
     rep = make_user(db_session)
     campaign = make_campaign(db_session, owner=rep, status=CampaignStatus.AWAITING_REVIEW)
     existing = _lead_with_sequence(db_session, campaign, SequenceStatus.READY)
@@ -301,7 +301,7 @@ def test_adding_in_review_returns_to_review_after_the_new_draft(
 def test_adding_while_waiting_keeps_the_open_request_and_returns_to_waiting(
     db_session: Session, app: FastAPI, queue: RecordingSequenceQueue
 ) -> None:
-    """Waiting for approval: the other lead's request survives and the campaign returns to waiting."""
+    """Waiting for approval: the other lead's request survives, the campaign returns to waiting."""
     rep = make_user(db_session)
     campaign = make_campaign(db_session, owner=rep, status=CampaignStatus.WAITING_FOR_APPROVAL)
     waiting = _lead_with_sequence(
@@ -329,7 +329,7 @@ def test_adding_while_waiting_keeps_the_open_request_and_returns_to_waiting(
 def test_adding_when_approved_but_not_everyone_works_and_returns_to_approved(
     db_session: Session, app: FastAPI, queue: RecordingSequenceQueue
 ) -> None:
-    """Approved with one lead still Ready: the add works, the approved lead stays approved after finalize."""
+    """Approved with one lead still Ready: the add works, the approved lead stays approved."""
     rep = make_user(db_session)
     campaign = make_campaign(db_session, owner=rep, status=CampaignStatus.APPROVED)
     approved = _lead_with_sequence(db_session, campaign, SequenceStatus.APPROVED)
@@ -423,22 +423,18 @@ def test_adding_to_a_draft_creates_no_sequence_and_no_job(
 def test_only_the_owner_may_add(
     db_session: Session, app: FastAPI, queue: RecordingSequenceQueue, status: CampaignStatus
 ) -> None:
-    """Another rep gets 404, a manager and an admin 403 (read-only), and nothing is stored or queued."""
+    """Another rep gets 404, an admin 403 (read-only), and nothing is stored or queued."""
     owner = make_user(db_session)
     campaign = make_campaign(db_session, owner=owner, status=status)
     person = _eligible(db_session)
     body = {"person_ids": [str(person.id)]}
 
     other_rep = _client(db_session, app, make_user(db_session)).post(_url(campaign), json=body)
-    manager = _client(db_session, app, make_user(db_session, role=UserRole.MANAGER)).post(
-        _url(campaign), json=body
-    )
     admin = _client(db_session, app, make_user(db_session, role=UserRole.ADMIN)).post(
         _url(campaign), json=body
     )
 
     assert other_rep.status_code == 404
-    assert manager.status_code == 403
     assert admin.status_code == 403
     assert _stored(db_session, campaign) == set()
     assert queue.calls == []
@@ -458,7 +454,7 @@ def test_bad_bodies_are_refused(db_session: Session, app: FastAPI) -> None:
 
 
 def test_one_audit_entry_holds_ids_and_counts_only(db_session: Session, app: FastAPI) -> None:
-    """One `campaign.leads_added` row: campaign id as object, added ids, skipped count, previous status."""
+    """One `campaign.leads_added` row: campaign id, added ids, skipped count, previous status."""
     rep = make_user(db_session)
     campaign = make_campaign(db_session, owner=rep)
     good = _eligible(db_session)

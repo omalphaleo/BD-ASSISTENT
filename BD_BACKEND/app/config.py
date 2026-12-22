@@ -10,7 +10,7 @@ from functools import lru_cache
 from urllib.parse import urlsplit
 
 from cryptography.fernet import Fernet
-from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic import Field, SecretStr, ValidationInfo, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PRODUCTION_ENV = "production"
@@ -45,6 +45,18 @@ DEFAULT_COOLING_OFF_DAYS = 90
 DEFAULT_AI_TIMEOUT_SECONDS = 10
 DEFAULT_AI_MAX_RETRIES = 2
 
+# Local Ollama (AI_PROVIDER=ollama). The address suits a backend run natively; docker-compose.yml
+# overrides it with host.docker.internal. Local inference is far slower than a hosted model, so it
+# gets its own, much longer limit per attempt.
+DEFAULT_OLLAMA_BASE_URL = "http://localhost:11434/v1"
+DEFAULT_OLLAMA_MODEL = "qwen3:8b"
+DEFAULT_OLLAMA_TIMEOUT_SECONDS = 120
+
+
+# Shortest accepted open-tracking signing secret (T-629): HMAC-SHA256 keys shorter than this are
+# guessable enough to forge tokens, so a short one stops startup instead of weakening the check.
+OPEN_TRACKING_SECRET_MIN_LENGTH = 32
+
 
 class MailProvider(enum.StrEnum):
     """Which mail backend the app uses: the offline mock or Microsoft Graph (M7, T-471 decision 1).
@@ -55,6 +67,13 @@ class MailProvider(enum.StrEnum):
 
     MOCK = "mock"
     GRAPH = "graph"
+
+
+class AiProviderName(enum.StrEnum):
+    """Which model provider answers AI calls: hosted Groq or a local Ollama server (D-060)."""
+
+    GROQ = "groq"
+    OLLAMA = "ollama"
 
 
 # Names of the Microsoft settings that must all be present when MAIL_PROVIDER=graph. Listed once
@@ -120,25 +139,53 @@ class Settings(BaseSettings):
     ai_timeout_seconds: int = Field(default=DEFAULT_AI_TIMEOUT_SECONDS, gt=0)
     ai_max_retries: int = Field(default=DEFAULT_AI_MAX_RETRIES, ge=0)
 
+    # Provider choice (env: AI_PROVIDER, OLLAMA_BASE_URL, OLLAMA_MODEL, OLLAMA_TIMEOUT_SECONDS).
+    # `groq` (default) needs GROQ_API_KEY; `ollama` needs a running local server and no key.
+    ai_provider: AiProviderName = AiProviderName.GROQ
+    ollama_base_url: str = Field(default=DEFAULT_OLLAMA_BASE_URL, min_length=1)
+    ollama_model: str = Field(default=DEFAULT_OLLAMA_MODEL, min_length=1)
+    ollama_timeout_seconds: int = Field(default=DEFAULT_OLLAMA_TIMEOUT_SECONDS, gt=0)
+
+    @field_validator(
+        "ai_provider",
+        "ollama_base_url",
+        "ollama_model",
+        "ollama_timeout_seconds",
+        mode="before",
+    )
+    @classmethod
+    def _blank_ai_setting_is_default(cls, value: object, info: ValidationInfo) -> object:
+        """A blank .env entry means "not set", so the field's default applies."""
+        if isinstance(value, str) and not value.strip():
+            return cls.model_fields[info.field_name or ""].default
+        return value.strip() if isinstance(value, str) else value
+
     # Fallback "From" address of staff invite emails (env: SYSTEM_SENDER_EMAIL), used when the
     # inviting admin has no linked mailbox, so user creation works before an admin connects
     # Outlook (A7, T-470). Optional on purpose: unset means "no fallback", and inviting then
     # needs a linked mailbox. Blank is read as unset so an empty .env entry is harmless.
     system_sender_email: str | None = None
 
-    @field_validator("system_sender_email", mode="before")
+    # Address of the connected, approved mailbox that sends every alert email (env:
+    # NOTIFICATION_MAILBOX_ADDRESS, T-626). Needed because with MAIL_PROVIDER=graph an email can
+    # only leave through a mailbox that holds a Microsoft token, which SYSTEM_SENDER_EMAIL does not.
+    # Optional: unset means alert emails are not sent in graph mode (a warning is logged and the
+    # in-app alert is unaffected). Ignored in mock mode.
+    notification_mailbox_address: str | None = None
+
+    @field_validator("system_sender_email", "notification_mailbox_address", mode="before")
     @classmethod
-    def _blank_sender_is_unset(cls, value: object) -> object:
-        """Treat a blank SYSTEM_SENDER_EMAIL as unset and require an "@" in a given one.
+    def _blank_sender_is_unset(cls, value: object, info: ValidationInfo) -> object:
+        """Treat a blank sender setting as unset and require an "@" in a given one.
 
         Raises:
             ValueError: If a non-blank value has no "@" (a typo would otherwise only show up
-                when the first invite is sent).
+                when the first email is sent).
         """
         if value is None or (isinstance(value, str) and not value.strip()):
             return None
         if not isinstance(value, str) or "@" not in value:
-            raise ValueError("SYSTEM_SENDER_EMAIL must be an email address")
+            raise ValueError(f"{(info.field_name or '').upper()} must be an email address")
         return value.strip()
 
     # Mail backend (env: MAIL_PROVIDER). `mock` (default) keeps everything offline, exactly as in
@@ -200,6 +247,25 @@ class Settings(BaseSettings):
             return 1
         return value
 
+    # Email open tracking (env: OPEN_TRACKING_ENABLED, OPEN_TRACKING_BASE_URL,
+    # OPEN_TRACKING_SECRET).
+    # Option A (T-629): the signature logo of every email points at
+    # "<base URL>/t/o/<signed token>.png"; each load of that image records one open. Off by
+    # default. When on, the base URL (public https origin of this API, no path) and a secret of at
+    # least OPEN_TRACKING_SECRET_MIN_LENGTH characters are required, checked at startup. The secret
+    # signs the tokens, so rotating it makes every logo link already sent stop being counted.
+    open_tracking_enabled: bool = False
+    open_tracking_base_url: str | None = None
+    open_tracking_secret: SecretStr | None = None
+
+    @field_validator("open_tracking_base_url", "open_tracking_secret", mode="before")
+    @classmethod
+    def _blank_open_tracking_setting_is_unset(cls, value: object) -> object:
+        """Treat a blank or whitespace-only value as unset, so an empty .env entry is harmless."""
+        if isinstance(value, str):
+            return value.strip() or None
+        return value
+
     # hide_input_in_errors: a failed startup check would otherwise print every raw input value in
     # the error text, including the Microsoft client secret, the encryption keys and the database
     # password. The messages still name the failing variable.
@@ -216,6 +282,46 @@ class Settings(BaseSettings):
             raise ValueError(
                 "MS_AUTHORITY_URL and MS_GRAPH_BASE_URL are test-only and not allowed "
                 "when APP_ENV=production"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _validate_open_tracking_settings(self) -> "Settings":
+        """Fail fast when OPEN_TRACKING_ENABLED=true and the tracker address or secret is unusable.
+
+        Nothing is checked while tracking is off. The base URL must be https because the logo is
+        only accepted as an https image address (company_rules.validate_logo_url) and mail clients
+        block plain-http images; the error names the variable and never prints the secret.
+
+        Raises:
+            ValueError: If the base URL or secret is missing, the base URL is not an https origin
+                (no path, query, fragment or credentials), or the secret is too short.
+        """
+        if not self.open_tracking_enabled:
+            return self
+        if self.open_tracking_base_url is None or self.open_tracking_secret is None:
+            raise ValueError(
+                "OPEN_TRACKING_ENABLED=true requires OPEN_TRACKING_BASE_URL "
+                "and OPEN_TRACKING_SECRET"
+            )
+        parts = urlsplit(self.open_tracking_base_url)
+        if (
+            parts.scheme != "https"
+            or not parts.hostname
+            or parts.username is not None
+            or parts.password is not None
+            or parts.path.strip("/")
+            or parts.query
+            or parts.fragment
+        ):
+            raise ValueError(
+                "OPEN_TRACKING_BASE_URL must be an https origin only (no path, query, fragment "
+                "or credentials)"
+            )
+        if len(self.open_tracking_secret.get_secret_value()) < OPEN_TRACKING_SECRET_MIN_LENGTH:
+            raise ValueError(
+                "OPEN_TRACKING_SECRET must be at least "
+                f"{OPEN_TRACKING_SECRET_MIN_LENGTH} characters"
             )
         return self
 

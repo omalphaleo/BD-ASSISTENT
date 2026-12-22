@@ -18,7 +18,9 @@ export default function PageBreadcrumb({ items }: Readonly<{ items: readonly Bre
     <nav aria-label="Breadcrumb" className={styles.breadcrumb}>
       <ol className={styles.list}>
         {items.map((item, index) => (
-          <li key={item.label} className={styles.item}>
+          // The path is a short fixed list, so position is a stable key and a repeated label
+          // can never collide.
+          <li key={`${index}-${item.label}`} className={styles.item}>
             {index === lastIndex ? (
               <h1 className={styles.current} aria-current="page">
                 {item.label}

@@ -9,6 +9,11 @@ no clock, no network, so every rule is unit-tested alone.
 T-529: the first whole word "unsubscribe" of the footer paragraph is also a link to the same
 mailto, so the footer reads "... click Unsubscribe" with a ready reply; the button stays.
 
+T-629 (open tracking, option A): sign_open_token / verify_open_token build and check the HMAC-signed
+token in the tracked logo address "<base>/t/o/<token>.png"; build_email swaps the signature's logo
+for that address when the caller passes it. There is no separate tracking pixel, so a body without
+the company signature carries no tracker. Still pure: the secret and base URL are arguments.
+
 T-523: when the caller passes the company signature data, the signature paragraph of the stored
 body (the one before the footer, starting with the rep's name) is replaced by the logo, links
 and tagline block from mail/signature.py, in HTML and plain text; the stored draft is not changed.
@@ -21,10 +26,15 @@ Rules (M5-A6 plan, decisions 2 to 5):
   crash produces the same id (decision 3).
 """
 
+import base64
+import binascii
+import hashlib
+import hmac
 import html
 import re
 import uuid
 from collections.abc import Sequence
+from dataclasses import replace
 from typing import Final
 
 from app.mail.contracts import EmailAttachment, RenderedEmail
@@ -52,6 +62,16 @@ _FOOTER_WORD: Final = "unsubscribe"
 _FOOTER_WORD_PATTERN: Final = re.compile(rf"(?<!\w){_FOOTER_WORD}(?!\w)", re.IGNORECASE)
 _MIN_PARAGRAPHS_WITH_SIGNATURE: Final = 2
 
+# Open-tracking token (T-629): 16 bytes of the queue row's UUID plus the first 16 bytes of its
+# HMAC-SHA256, each url-safe base64 without padding (22 characters), so a token is always 44
+# characters of [A-Za-z0-9_-] and safe in a URL path. Truncating an HMAC to 128 bits is still far
+# beyond guessing, and keeps the logo address short.
+OPEN_TOKEN_PATH_PREFIX: Final = "/t/o/"
+OPEN_TOKEN_SUFFIX: Final = ".png"
+_OPEN_TOKEN_PART_BYTES: Final = 16
+_OPEN_TOKEN_PART_CHARS: Final = 22
+OPEN_TOKEN_LENGTH: Final = 2 * _OPEN_TOKEN_PART_CHARS
+
 
 def _percent_encode(text: str, keep: str = "") -> str:
     """Percent-encode every byte except the RFC 3986 unreserved characters and `keep`.
@@ -75,6 +95,59 @@ def message_id_for(outreach_message_id: uuid.UUID, mailbox_address: str) -> str:
     domain = mailbox_address.rpartition("@")[2] or "localhost"
     token = uuid.uuid5(_MESSAGE_ID_NAMESPACE, str(outreach_message_id))
     return f"<{token}@{domain}>"
+
+
+def _b64(raw: bytes) -> str:
+    """Url-safe base64 without the "=" padding."""
+    return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+
+
+def _open_mac(id_bytes: bytes, secret: str) -> str:
+    """The signature half of an open token: truncated HMAC-SHA256 of the id bytes."""
+    digest = hmac.new(secret.encode("utf-8"), id_bytes, hashlib.sha256).digest()
+    return _b64(digest[:_OPEN_TOKEN_PART_BYTES])
+
+
+def sign_open_token(outreach_message_id: uuid.UUID, secret: str) -> str:
+    """The signed token that identifies one sent email in its tracked logo address (T-629).
+
+    Holds only the queue row id and its signature: no address, name or any other lead data, so
+    a copied or forwarded email reveals nothing. Repeatable: the same row always gives the same
+    token, so a retry after a crash sends the same logo link.
+    """
+    id_bytes = outreach_message_id.bytes
+    return _b64(id_bytes) + _open_mac(id_bytes, secret)
+
+
+def verify_open_token(token: str, secret: str) -> uuid.UUID | None:
+    """The queue row id inside a genuine open token, or None for anything else.
+
+    Never raises: the public image route calls this with whatever a stranger put in the URL and
+    must answer the same way for a forged, truncated or garbage token. The signature is compared
+    in constant time.
+    """
+    if len(token) != OPEN_TOKEN_LENGTH:
+        return None
+    id_part, mac_part = token[:_OPEN_TOKEN_PART_CHARS], token[_OPEN_TOKEN_PART_CHARS:]
+    try:
+        id_bytes = base64.urlsafe_b64decode(id_part + "==")
+    except (binascii.Error, ValueError):
+        return None
+    if len(id_bytes) != _OPEN_TOKEN_PART_BYTES:
+        return None
+    if not hmac.compare_digest(mac_part, _open_mac(id_bytes, secret)):
+        return None
+    return uuid.UUID(bytes=id_bytes)
+
+
+def open_tracking_logo_url(base_url: str, outreach_message_id: uuid.UUID, secret: str) -> str:
+    """The tracked logo address of one email: "<base URL>/t/o/<token>.png" (T-629).
+
+    The ".png" ending keeps it an accepted logo address (company_rules.validate_logo_url) and
+    makes mail clients treat it as an image.
+    """
+    token = sign_open_token(outreach_message_id, secret)
+    return f"{base_url.rstrip('/')}{OPEN_TOKEN_PATH_PREFIX}{token}{OPEN_TOKEN_SUFFIX}"
 
 
 def reply_subject(first_subject: str) -> str:
@@ -147,7 +220,8 @@ def render_html(body_text: str, mailto: str, signature: SignatureData | None = N
 
     Every character of the body is escaped (lead and AI text is never trusted as markup); the
     only links are the mailto (the button, and the first "unsubscribe" word of the footer
-    sentence, T-529), with the attribute escaped. No scripts or tracking.
+    sentence, T-529), with the attribute escaped. No scripts. The only tracker is the signature
+    logo address, which build_email may replace with the signed one (T-629).
 
     When `signature` is given and the body ends "signature, footer", the signature paragraph is
     replaced by the company signature block (logo, bold name and title, links, tagline; T-523),
@@ -202,6 +276,7 @@ def build_email(  # noqa: PLR0913 - one flat call keeps the rendering free of da
     earlier_message_ids: Sequence[str] = (),
     attachments: Sequence[EmailAttachment] = (),
     signature: SignatureData | None = None,
+    open_tracking_logo_url: str | None = None,
 ) -> RenderedEmail:
     """Assemble the finished email for the Sender contract.
 
@@ -217,7 +292,13 @@ def build_email(  # noqa: PLR0913 - one flat call keeps the rendering free of da
         earlier_message_ids: Message-IDs already in the thread, oldest first; empty for step 1.
         attachments: Files to send with the email (step 1 only, T-218).
         signature: Plain values of the company signature (T-523); None keeps the body as stored.
+        open_tracking_logo_url: The tracked logo address (T-629, see `open_tracking_logo_url`);
+            when given it replaces the signature's own logo address, so loading the logo records
+            the open. None (tracking off) leaves the logo as the company profile has it. Without a
+            signature there is no logo and so no tracker.
     """
+    if signature is not None and open_tracking_logo_url:
+        signature = replace(signature, logo_url=open_tracking_logo_url)
     mailto = unsubscribe_mailto(mailbox_address, to_address)
     earlier = tuple(earlier_message_ids)
     return RenderedEmail(

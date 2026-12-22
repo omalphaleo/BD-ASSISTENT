@@ -21,6 +21,7 @@ from app.campaigns.attachments import (
 )
 from app.campaigns.drafting import SIGNATURE_COMPANY_LINE, rep_display_name
 from app.campaigns.models import Campaign, EmailDraft
+from app.config import get_settings
 from app.content.company_profile import read_company_profile
 from app.content.company_rules import signature_title_line
 from app.content.models import EmailStructureStep
@@ -33,7 +34,12 @@ from app.mail.graph_sender import GraphSender, check_may_send, create_draft_for
 from app.mail.graph_tokens import client_for_mailbox
 from app.mail.mock import MockSender
 from app.mail.models import MailThread, OutboxMessage
-from app.mail.rendering import build_email, message_id_for, reply_subject
+from app.mail.rendering import (
+    build_email,
+    message_id_for,
+    open_tracking_logo_url,
+    reply_subject,
+)
 from app.mail.signature import SignatureData
 from app.mail.threads import (
     ThreadNotFoundError,
@@ -142,6 +148,24 @@ def _signature_data(db: Session, message: OutreachMessage) -> SignatureData | No
     return signature_data_for_owner(db, owner)
 
 
+def _tracked_logo_url(message: OutreachMessage) -> str | None:
+    """The signed logo address that records this email's opens (T-629), or None if tracking is off.
+
+    Read from settings at send time, so switching OPEN_TRACKING_ENABLED affects every email built
+    afterwards. Settings validation guarantees the base URL and secret exist when it is on.
+    """
+    settings = get_settings()
+    if not settings.open_tracking_enabled:
+        return None
+    assert settings.open_tracking_base_url is not None  # checked at startup when enabled
+    assert settings.open_tracking_secret is not None
+    return open_tracking_logo_url(
+        settings.open_tracking_base_url,
+        message.id,
+        settings.open_tracking_secret.get_secret_value(),
+    )
+
+
 def _load_attachments(
     db: Session, message: OutreachMessage, draft: EmailDraft
 ) -> tuple[EmailAttachment, ...]:
@@ -207,6 +231,7 @@ def prepare_email(db: Session, message: OutreachMessage) -> RenderedEmail:
 
     return build_email(
         signature=_signature_data(db, message),
+        open_tracking_logo_url=_tracked_logo_url(message),
         attachments=_load_attachments(db, message, draft),
         mailbox_id=mailbox.id,
         mailbox_address=mailbox.address,

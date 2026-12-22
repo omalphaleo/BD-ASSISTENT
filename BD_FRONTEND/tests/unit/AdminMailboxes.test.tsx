@@ -74,7 +74,7 @@ describe("Status tabs", () => {
     render(<AllMailboxesCard users={USERS} />);
 
     expect(await screen.findByRole("radio", { name: "All" })).toBeChecked();
-    expect(screen.getByText("rep-ok@example.test")).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "rep-ok@example.test" })).toBeInTheDocument();
   });
 
   it("the Approved tab lists approved mailboxes with Deactivate and Disconnect, not Approve", async () => {
@@ -136,11 +136,10 @@ describe("Status tabs", () => {
 });
 
 describe("All mailboxes directory", () => {
-  it("lists every mailbox with owner, role, provider, status and the configured count", async () => {
+  it("lists every mailbox with owner, role, provider and status", async () => {
     render(<AllMailboxesCard users={USERS} onChanged={vi.fn()} />);
 
     await showAll();
-    expect(screen.getByText("3 configured")).toBeInTheDocument();
     const row = screen.getByRole("cell", { name: "rep-ok@example.test" }).closest("tr") as HTMLElement;
     expect(within(row).getByText("Rita Rep")).toBeInTheDocument();
     expect(within(row).getByText("User")).toBeInTheDocument();

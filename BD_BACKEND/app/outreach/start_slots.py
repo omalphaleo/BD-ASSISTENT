@@ -2,7 +2,7 @@
 
 Needed so a campaign can begin at a chosen time inside the admin's sending window without ever
 risking to spill past the window's end: the slot list is the only place that knows the window,
-the caps, the send pace and the safety buffer, so the frontend just renders it and the start and
+the caps and the send pace, so the frontend just renders it and the start and
 resume services validate the same list before accepting a time (no rule lives in the browser).
 
 Rules:
@@ -15,7 +15,7 @@ Rules:
   the hourly cap adds waiting time when that batch exceeds it. Emails already queued on the
   mailbox are NOT added to it: they are time-aware, so a 09:00 follow-up never shortens the
   afternoon slots.
-- A slot is offered only when slot + campaign send time + `SAFETY_BUFFER` fits before the window
+- A slot is offered only when slot + campaign send time fits before the window
   end, it is not in the past (core.clock.now()), the daily cap still has room for the batch
   (D-083), the campaign's send span does not overlap any continuous busy block the mailbox's
   waiting emails form that day (mailbox_busy.py; a batch running 09:00-09:40 is one block, pacing
@@ -49,8 +49,6 @@ from app.outreach.settings import SendingLimits, read_default_timezone, read_sen
 from app.outreach.throttle import GRAPH_SEND_OVERHEAD, SEND_INTERVAL
 
 SLOT_MINUTES: Final = 15
-# The minimum time kept free at the end of the window for Graph latency and retries.
-SAFETY_BUFFER: Final = timedelta(hours=1)
 SECONDS_PER_HOUR: Final = 3600
 MINUTES_PER_HOUR: Final = 60
 
@@ -120,7 +118,6 @@ def _empty_reason(
     remaining_daily: int,
     daily_cap: int,
     window_left: timedelta,
-    required: timedelta,
     send_time: timedelta,
     window_text: str,
     blocked_by_queue: bool,
@@ -141,8 +138,7 @@ def _empty_reason(
             f"mailbox on {target_date}."
         )
     return (
-        f"This campaign needs {_minutes_of(required)} min ({_minutes_of(send_time)} min to send "
-        f"+ {_minutes_of(SAFETY_BUFFER)} min safety buffer) but only "
+        f"This campaign needs {_minutes_of(send_time)} min to send but only "
         f"{max(_minutes_of(window_left), 0)} min of the sending window ({window_text}) remain on "
         f"{target_date}."
     )
@@ -185,7 +181,6 @@ def get_available_start_slots(
     blocks = busy_blocks(waiting_times, SEND_INTERVAL + GRAPH_SEND_OVERHEAD)
     # The campaign's own duration only: queued emails are handled by the overlap check below.
     send_time = _send_duration(eligible_lead_count, limits.mailbox_hourly_cap)
-    required = send_time + SAFETY_BUFFER
     remaining_daily = limits.mailbox_daily_cap - existing
 
     slots: list[StartSlot] = []
@@ -197,7 +192,7 @@ def get_available_start_slots(
     ):
         for local_time in _candidate_times(window_start, window_end):
             start_at = local_to_utc(target_date, local_time, zone)
-            if start_at < current or start_at + required > window_end_utc:
+            if start_at < current or start_at + send_time > window_end_utc:
                 continue
             if not _is_free_on_mailbox(start_at, send_time, blocks, window_end_utc):
                 blocked_by_queue = True
@@ -207,19 +202,18 @@ def get_available_start_slots(
                     start_at=start_at,
                     start_local=local_time.strftime("%H:%M"),
                     estimated_finish_at=start_at + send_time,
-                    finish_with_buffer_at=start_at + required,
                 )
             )
 
     # "Start now" is offered only for today, inside the window, and under the same rules as a
-    # slot (cap room and the batch plus buffer ending before the window end).
+    # slot (cap room and the batch ending before the window end).
     window_start_utc = local_to_utc(target_date, window_start, zone)
     start_now = (
         target_date == current.astimezone(zone).date()  # never on a future day (T-373)
         and is_business_day(target_date)
         and 0 < eligible_lead_count <= remaining_daily
         and window_start_utc <= current < window_end_utc
-        and current + required <= window_end_utc
+        and current + send_time <= window_end_utc
         and _is_free_on_mailbox(current, send_time, blocks, window_end_utc)
     )
 
@@ -236,7 +230,6 @@ def get_available_start_slots(
                 remaining_daily=remaining_daily,
                 daily_cap=limits.mailbox_daily_cap,
                 window_left=window_left,
-                required=required,
                 send_time=send_time,
                 window_text=f"{limits.window_start}-{limits.window_end}",
                 blocked_by_queue=blocked_by_queue,
@@ -248,8 +241,6 @@ def get_available_start_slots(
         window_start_local=limits.window_start,
         window_end_local=limits.window_end,
         estimated_send_minutes=_minutes_of(send_time),
-        buffer_minutes=_minutes_of(SAFETY_BUFFER),
-        total_required_minutes=_minutes_of(required),
         unavailable_reason=reason,
         next_available_date=add_business_days(target_date, 1),
         start_now_available=start_now,

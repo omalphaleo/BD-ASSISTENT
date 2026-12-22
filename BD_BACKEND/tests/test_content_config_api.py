@@ -292,15 +292,15 @@ def test_voice_restore_version_returns_to_the_chosen_version(
 def test_restore_to_values_the_history_never_held_saves_a_new_version(
     db_session: Session, app: FastAPI
 ) -> None:
-    """Restore default after an edit saves a new version on top of the seeded version 1."""
+    """Restore default after an edit returns to the seeded v1 (default wording): no new version."""
     client, _ = _admin(db_session, app)
     client.patch("/content/profiles/size/smb", json={"tone": "warm"})
 
     client.post("/content/profiles/size/smb/restore-default")
 
     history = client.get("/content/profiles/size/smb/versions").json()
-    assert [v["version_number"] for v in history["versions"]] == [3, 2, 1]
-    assert history["current_version"] == 3
+    assert [v["version_number"] for v in history["versions"]] == [2, 1]
+    assert history["current_version"] == 1
 
 
 def test_voice_switching_between_versions_never_adds_versions(
@@ -344,8 +344,8 @@ def test_restore_unknown_version_answers_404(db_session: Session, app: FastAPI) 
     before = _version_count(db_session)
     urls = [
         "/content/voice/versions/99/restore",
-        "/content/profiles/size/smb/versions/1/restore",
-        "/content/profiles/industry/healthcare/versions/1/restore",
+        "/content/profiles/size/smb/versions/99/restore",
+        "/content/profiles/industry/healthcare/versions/99/restore",
         "/content/structures/first_email/versions/99/restore",
     ]
 
@@ -366,7 +366,8 @@ def test_profile_restore_version_returns_to_the_chosen_guidance(
     size = client.post("/content/profiles/size/smb/versions/1/restore")
     industry = client.post("/content/profiles/industry/healthcare/versions/1/restore")
 
-    assert (size.json()["tone"], size.json()["max_employees"]) == ("warm", 200)
+    smb_default = SIZE_DEFAULTS_BY_KEY[SizeProfileKey.SMB]
+    assert (size.json()["tone"], size.json()["max_employees"]) == (smb_default.tone, 200)
     assert industry.json()["avoid"] == "jargon"
     restored = _audit_rows(db_session, "content_config.restored")
     assert [row.summary["kind"] for row in restored] == ["size_profile", "industry_profile"]
@@ -417,14 +418,14 @@ def test_restore_writes_nothing_when_nothing_differs(db_session: Session, app: F
 def test_empty_profile_has_no_version_until_the_first_edit(
     db_session: Session, app: FastAPI
 ) -> None:
-    """A seeded empty profile has an empty history; the first real edit is version 1."""
+    """A seeded profile starts with the default wording as v1; the first real edit is version 2."""
     client, _ = _admin(db_session, app)
     url = "/content/profiles/size/smb"
 
-    assert client.get(f"{url}/versions").json()["versions"] == []
+    assert [v["version_number"] for v in client.get(f"{url}/versions").json()["versions"]] == [1]
     client.patch(url, json={"tone": "warm"})
 
-    assert [v["version_number"] for v in client.get(f"{url}/versions").json()["versions"]] == [1]
+    assert [v["version_number"] for v in client.get(f"{url}/versions").json()["versions"]] == [2, 1]
 
 
 # --- Size and industry profiles ---
@@ -450,7 +451,7 @@ def test_size_profile_edit_changes_guidance_but_never_the_range(
 def test_size_profile_restore_returns_default_guidance_and_audits(
     db_session: Session, app: FastAPI
 ) -> None:
-    """Restore puts the default guidance back, saves a new version and audits the restore."""
+    """Restore puts the default guidance back (the seeded v1, no new version) and audits it."""
     client, _ = _admin(db_session, app)
     client.patch("/content/profiles/size/enterprise", json={"avoid": "jargon", "tone": "formal"})
 
@@ -460,7 +461,7 @@ def test_size_profile_restore_returns_default_guidance_and_audits(
     default = SIZE_DEFAULTS_BY_KEY[SizeProfileKey.ENTERPRISE]
     assert (response.json()["avoid"], response.json()["tone"]) == (default.avoid, default.tone)
     versions = client.get("/content/profiles/size/enterprise/versions").json()
-    assert [v["version_number"] for v in versions["versions"]] == [3, 2, 1]
+    assert [v["version_number"] for v in versions["versions"]] == [2, 1]
     assert _audit_rows(db_session, "content_config.restored")[0].summary["kind"] == "size_profile"
 
 

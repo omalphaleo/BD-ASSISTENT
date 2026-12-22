@@ -93,6 +93,7 @@ This file explains every database table ("model") that exists in the code today:
 | 63 | [SystemEmail](#63-systememail) | `system_emails` | `app/mail/models.py` |
 | 64 | [MailboxToken](#64-mailboxtoken) | `mailbox_tokens` | `app/mail/models.py` |
 | 65 | [OAuthState](#65-oauthstate) | `oauth_states` | `app/mail/models.py` |
+| 67 | [OutreachMessageOpen](#67-outreachmessageopen) | `outreach_message_opens` | `app/mail/models.py` |
 
 All paths above are relative to `BD_BACKEND/`. The registry `BD_BACKEND/app/models.py` imports every module's `models.py` so Alembic and the tests see the whole schema.
 
@@ -1502,6 +1503,23 @@ When any of these are added, add their sections here in the same task.
 | `admin_id` | UUID, required, foreign key to `users.id` (CASCADE) | The admin who was emailed. Indexed. |
 | `mailbox_id` | UUID, optional, foreign key to `mailboxes.id` (SET NULL) | The rep's mailbox the email left from. |
 | `sent_at` | DateTime (timezone), required | When it was recorded (application clock). |
+
+# Mail module: open tracking (`app/mail/models.py`)
+
+## 67. OutreachMessageOpen
+
+**Model Overview:** One load of the tracked company logo in a sent email, treated as a possible open.
+
+**File Location:** `BD_BACKEND/app/mail/models.py` (class `OutreachMessageOpen`, table `outreach_message_opens`; migration 0046, T-629).
+
+**Purpose:** When `OPEN_TRACKING_ENABLED` is on, the signature logo of each email points at `/t/o/<signed token>.png`. Each time a mail client loads that image, the public route adds one row here, so the Outbox and timeline can show whether a lead opened an email. Only the kind of client is kept, never the raw user agent or IP address. Proxy and bot loads are stored but flagged so counts can leave them out. Example: Ada opens the email in Outlook on Monday (`other`) and Gmail's image proxy fetched it on delivery (`proxy`): two rows for the same email. Deleting the queue row (erase-person, D-099) deletes its opens.
+
+| Field Name | Type | Description |
+|---|---|---|
+| `id` | UUID (primary key) | Unique id (`gen_random_uuid()`). |
+| `outreach_message_id` | UUID, required, foreign key to `outreach_messages.id` (CASCADE) | The sent email whose logo was loaded. Indexed together with `opened_at`. |
+| `opened_at` | DateTime (timezone), required | When the logo was loaded (application clock). |
+| `client_kind` | Text, required, one of `proxy`, `bot`, `other` | What fetched the image (CHECK, `OpenClientKind`). `other` includes real mail clients and anything we cannot tell apart (for example Apple Mail Privacy Protection). |
 
 # Keeping this file current
 

@@ -293,6 +293,51 @@ def test_a_new_edit_after_submitting_reopens_the_session(db_session: Session, ap
     assert review["campaign_status"] == "paused" and review["session"]["status"] == "open"
 
 
+def test_an_admin_never_sees_a_reps_unsubmitted_draft(db_session: Session, app: FastAPI) -> None:
+    """Draft edits: the rep sees and may submit them; an admin sees none and gets no submit."""
+    campaign, client = _paused(db_session, app)
+    _edit(client, campaign, _message(db_session, campaign, 2))
+    rep_review = _review(client, campaign)
+    assert len(rep_review["changes"]) == 1 and rep_review["can_submit"] is True
+    admin_review = _review(_admin(db_session, app), campaign)
+    assert admin_review["changes"] == [] and admin_review["can_submit"] is False
+
+
+def test_an_admin_sees_the_edits_once_the_rep_submits(db_session: Session, app: FastAPI) -> None:
+    """Submitted edits: after "Submit All" the admin gets the item and the decision buttons."""
+    campaign, client = _paused(db_session, app)
+    _edit(client, campaign, _message(db_session, campaign, 2))
+    assert _submit(client, campaign).status_code == 200
+    admin_review = _review(_admin(db_session, app), campaign)
+    assert len(admin_review["changes"]) == 1
+    assert admin_review["can_approve"] is True and admin_review["can_submit"] is False
+
+
+def test_approved_changes_survive_a_later_pause_session(db_session: Session, app: FastAPI) -> None:
+    """History: a rep's approved edit stays listed for rep and admin after a later session."""
+    campaign, rep = _paused(db_session, app)
+    admin = _admin(db_session, app)
+    _edit(rep, campaign, _message(db_session, campaign, 2), reason="Rep fix")
+    assert _submit(rep, campaign).status_code == 200
+    assert admin.post(f"/campaigns/{campaign.id}/approve-changes").status_code == 200
+    assert rep.post(f"/campaigns/{campaign.id}/resume").status_code == 200
+    # The admin pauses again and finalizes their own edit: a second session.
+    assert (
+        admin.post(f"/campaigns/{campaign.id}/pause", json={"pause_reason": "Again"}).status_code
+        == 200
+    )
+    _edit(admin, campaign, _message(db_session, campaign, 3), reason="Admin fix")
+    finalized = admin.post(
+        f"/campaigns/{campaign.id}/pause-review/admin-finalize",
+        json={"overall_change_note": "Admin cleanup"},
+    )
+    assert finalized.status_code == 200
+    for who in (rep, admin):
+        changes = _review(who, campaign)["changes"]
+        assert [c["status"] for c in changes] == ["approved", "approved"]
+        assert [c["step"] for c in changes] == [2, 3]
+
+
 def test_only_an_admin_decides_and_the_rep_never_approves(
     db_session: Session, app: FastAPI
 ) -> None:

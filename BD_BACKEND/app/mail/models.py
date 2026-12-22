@@ -418,3 +418,46 @@ class OAuthState(Base):
         Index("ix_oauth_states_user_id", "user_id"),
         Index("ix_oauth_states_expires_at", "expires_at"),
     )
+
+
+class OpenClientKind(enum.StrEnum):
+    """What fetched the tracked logo: a mail-provider image proxy, an automated bot, or anything
+    else (a person's mail client, or a client we cannot tell apart, T-629).
+    """
+
+    PROXY = "proxy"  # Gmail/Yahoo image proxies and similar: they load images on delivery
+    BOT = "bot"  # link scanners, crawlers and scripts
+    OTHER = "other"
+
+
+class OutreachMessageOpen(Base):
+    """One load of the tracked signature logo of a sent email: a "possible open" (T-629).
+
+    Needed so the Outbox and timeline can show whether a lead opened an email. Many rows per
+    message are normal (every load is kept). Only the client kind is stored, never the raw
+    user agent or the IP address, which would be personal data we do not need. Proxy and bot
+    loads are kept but flagged so counts can leave them out, because they are not people.
+    """
+
+    __tablename__ = "outreach_message_opens"
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    # CASCADE: erase-person (D-099) removes the queue row, and its open history goes with it.
+    outreach_message_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey(
+            "outreach_messages.id",
+            ondelete="CASCADE",
+            name="fk_outreach_message_opens_outreach_message_id",
+        ),
+        nullable=False,
+    )
+    opened_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=now
+    )
+    client_kind: Mapped[OpenClientKind] = mapped_column(enum_column(OpenClientKind), nullable=False)
+
+    __table_args__ = (
+        in_check("client_kind", OpenClientKind, "ck_outreach_message_opens_client_kind_valid"),
+        # "Opens of this email, oldest first" (first open, open count).
+        Index("ix_outreach_message_opens_message_opened", "outreach_message_id", "opened_at"),
+    )

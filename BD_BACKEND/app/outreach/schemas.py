@@ -291,7 +291,6 @@ class StartSlot(BaseModel):
     start_at: datetime = Field(description="The slot as a UTC instant; send this back to start.")
     start_local: str = Field(description="The slot as HH:MM in the response's `timezone`.")
     estimated_finish_at: datetime = Field(description="When the last first email should be sent.")
-    finish_with_buffer_at: datetime = Field(description="`estimated_finish_at` plus the buffer.")
 
 
 class AvailableSlotsResponse(BaseModel):
@@ -302,8 +301,6 @@ class AvailableSlotsResponse(BaseModel):
     window_start_local: str = Field(description="Sending window start, HH:MM (from settings).")
     window_end_local: str = Field(description="Sending window end, HH:MM (from settings).")
     estimated_send_minutes: int
-    buffer_minutes: int
-    total_required_minutes: int
     unavailable_reason: str | None = None
     next_available_date: date = Field(
         description="The next sending day after `date` (for the screen's next-day shortcut)."

@@ -22,7 +22,7 @@ from typing import Any, Protocol
 
 from pydantic import BaseModel, ValidationError
 
-from app.config import Settings
+from app.config import AiProviderName, Settings
 
 logger = logging.getLogger("app.ai")
 
@@ -81,7 +81,7 @@ class StructuredResult[OutputT: BaseModel]:
 
 
 class AiProvider(Protocol):
-    """What a model provider must offer. Groq and the test fake implement it."""
+    """What a model provider must offer. Groq, Ollama and the test fake implement it."""
 
     def generate(
         self,
@@ -136,11 +136,19 @@ def _backoff_seconds(retry_number: int) -> float:
 
 
 def build_provider(settings: Settings) -> AiProvider:
-    """Return the configured provider (Groq).
+    """Return the provider chosen by AI_PROVIDER: Groq (default) or a local Ollama.
 
     Raises:
-        AiUnavailableError: no GROQ_API_KEY is set, so AI features are off.
+        AiUnavailableError: Groq is chosen and no GROQ_API_KEY is set, so AI features are off.
     """
+    if settings.ai_provider == AiProviderName.OLLAMA:
+        from app.ai.ollama import OllamaProvider
+
+        return OllamaProvider(
+            base_url=settings.ollama_base_url,
+            model=settings.ollama_model,
+            timeout_seconds=settings.ollama_timeout_seconds,
+        )
     if settings.groq_api_key is None or not settings.groq_api_key.get_secret_value():
         raise AiUnavailableError("GROQ_API_KEY is not set")
     # Imported here so the SDK loads only when AI is really used, and only app/ai/groq.py
@@ -186,6 +194,9 @@ def generate_structured[OutputT: BaseModel](
         AiInvalidOutputError: the answer was not valid JSON for `output_model`. Not retried:
             asking again is a new cost and the user can simply try again.
     """
+    # A local provider answers with its own model whatever was asked for, so the log and the
+    # result must name the model that really ran (D-060).
+    model = getattr(provider, "model_override", None) or model
     attempts = 0
     started = time.perf_counter()
     while True:

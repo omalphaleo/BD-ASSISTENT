@@ -80,13 +80,15 @@ def test_an_inactive_user_is_skipped(db_session: Session) -> None:
     assert mailer.sent == [] and alert.emailed_at is None
 
 
-def test_only_reply_alerts_are_emailed(db_session: Session) -> None:
-    """Other alert types (here a failed send) stay in-app only (M6-B2 decision 2)."""
-    alert = make_notification(db_session, type=NotificationType.FAILED_SEND)
+def test_every_alert_type_is_emailed_except_the_approval_job_ones(db_session: Session) -> None:
+    """T-626: a failed send is emailed; a campaign approval request is left to its own job."""
+    failed = make_notification(db_session, type=NotificationType.FAILED_SEND)
+    approval = make_notification(db_session, type=NotificationType.APPROVAL_REQUESTED)
     mailer = _RecordingMailer()
 
-    assert email_notification(db_session, alert, mailer) is False
-    assert mailer.sent == []
+    assert email_notification(db_session, failed, mailer) is True
+    assert email_notification(db_session, approval, mailer) is False
+    assert len(mailer.sent) == 1
 
 
 def test_the_email_holds_only_the_title_and_an_absolute_link(db_session: Session) -> None:
@@ -130,6 +132,6 @@ def test_the_mock_mailer_sends_nothing_and_is_the_default(db_session: Session) -
     """The configured mailer is the mock, and a send under it still sets emailed_at."""
     alert = make_notification(db_session)
 
-    assert isinstance(get_notification_mailer(), MockNotificationMailer)
+    assert isinstance(get_notification_mailer(db_session), MockNotificationMailer)
     assert email_notification(db_session, alert) is True
     assert alert.emailed_at is not None

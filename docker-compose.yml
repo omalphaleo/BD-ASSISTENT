@@ -33,6 +33,13 @@ services:
       # Optional Groq key: compose substitutes it from the root .env; empty means
       # "AI unavailable" (development then drafts with the keyless sample engine).
       GROQ_API_KEY: ${GROQ_API_KEY:-}
+      # AI provider switch: `groq` (default) or `ollama` on the host machine. Inside a container
+      # "localhost" is the container itself, so the host is reached as host.docker.internal.
+      AI_PROVIDER: ${AI_PROVIDER:-groq}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434/v1}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:8b}
+      OLLAMA_TIMEOUT_SECONDS: ${OLLAMA_TIMEOUT_SECONDS:-120}
+      AI_MAX_RETRIES: ${AI_MAX_RETRIES:-2}
       # Staff-invite sender address used when the inviting admin has no linked mailbox (A7);
       # substituted from the root .env, empty means "no fallback sender".
       SYSTEM_SENDER_EMAIL: ${SYSTEM_SENDER_EMAIL:-}
@@ -76,9 +83,17 @@ services:
       MAIL_TOKEN_ENCRYPTION_KEY: ${MAIL_TOKEN_ENCRYPTION_KEY:-}
       MAIL_TOKEN_ENCRYPTION_KEY_PREVIOUS: ${MAIL_TOKEN_ENCRYPTION_KEY_PREVIOUS:-}
       MAIL_TOKEN_ENCRYPTION_KEY_VERSION: ${MAIL_TOKEN_ENCRYPTION_KEY_VERSION:-1}
+      # Mailbox that sends the email copy of every in-app alert (T-626); the worker runs the sweep.
+      NOTIFICATION_MAILBOX_ADDRESS: ${NOTIFICATION_MAILBOX_ADDRESS:-}
       # Optional Groq key: compose substitutes it from the root .env; empty means
       # "AI unavailable" (development then drafts with the keyless sample engine).
       GROQ_API_KEY: ${GROQ_API_KEY:-}
+      # Same AI provider settings as the api: the worker drafts, embeds and classifies.
+      AI_PROVIDER: ${AI_PROVIDER:-groq}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434/v1}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:8b}
+      OLLAMA_TIMEOUT_SECONDS: ${OLLAMA_TIMEOUT_SECONDS:-120}
+      AI_MAX_RETRIES: ${AI_MAX_RETRIES:-2}
     volumes:
       - uploads:/srv/uploads # shared with the api
     command: >

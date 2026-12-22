@@ -113,8 +113,10 @@ def test_text_fields_are_combined_industry_first(db_session: Session) -> None:
     size = _size(db_session, SizeProfileKey.ENTERPRISE)
     industry.pain_points, size.pain_points = "industry pain", "size pain"
     industry.avoid, size.avoid = "industry avoid", "size avoid"
-    industry.offerings = "industry offering"  # size left empty: only the industry text shows
-    industry.example_phrases = ""  # Manufacturing ships default phrases; clear them here
+    industry.offerings = "industry offering"
+    size.offerings = ""  # size ships default offerings; clear so only industry shows
+    industry.example_phrases = ""  # Both profiles ship default phrases; clear them here
+    size.example_phrases = ""
     db_session.flush()
 
     result = resolve_profiles(db_session, "Manufacturing", 5000)

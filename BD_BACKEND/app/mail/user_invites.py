@@ -52,17 +52,17 @@ class InviteReconnectNeededError(InviteDeliveryError):
 INVITE_ERROR_RESPONSES: dict[type[UserManagementError], tuple[int, str]] = {
     NoSenderMailboxError: (
         409,
-        "No sender is available: link an active mailbox to your account "
-        "or ask an operator to set SYSTEM_SENDER_EMAIL. With Microsoft mail on, "
-        "the mailbox must be connected and approved",
+        # Shown to the admin in the Add user dialog, so no setting names or jargon (T-620).
+        "Invite not sent: you have no approved mailbox. "
+        "Connect one on the Mailboxes page, then try again.",
     ),
     InviteDeliveryError: (
         502,
-        "The invite email could not be delivered, so nothing was created. Try again shortly",
+        "Invite not sent and user not created. Please try again shortly.",
     ),
     InviteReconnectNeededError: (
         409,
-        "Your Outlook connection needs to be renewed: reconnect your mailbox, then try again",
+        "Your Outlook connection expired. Reconnect it on the Mailboxes page, then try again.",
     ),
 }
 

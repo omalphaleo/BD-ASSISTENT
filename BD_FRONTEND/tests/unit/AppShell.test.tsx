@@ -69,7 +69,7 @@ describe("AppShell", () => {
     expect(within(nav).getByRole("link", { name: "Leads" })).toBeInTheDocument();
     // Setup is inside the Settings menu, closed until opened.
     expect(within(nav).queryByRole("link", { name: "Configuration" })).not.toBeInTheDocument();
-    await userEvent.click(within(nav).getByRole("button", { name: "Admin" }));
+    await userEvent.click(within(nav).getByRole("button", { name: "Settings" }));
     expect(within(nav).getByRole("link", { name: "Configuration" })).toHaveAttribute("href", "/admin");
     expect(within(nav).queryByRole("link", { name: "Users" })).not.toBeInTheDocument();
     expect(within(nav).queryByRole("link", { name: "Dev testing" })).not.toBeInTheDocument();
@@ -80,8 +80,8 @@ describe("AppShell", () => {
 
     const nav = screen.getByRole("navigation", { name: "Main" });
     expect(within(nav).queryByRole("link", { name: "Configuration" })).not.toBeInTheDocument();
-    await userEvent.click(within(nav).getByRole("button", { name: "Admin" }));
-    expect(within(nav).getByRole("link", { name: "Settings" })).toBeInTheDocument();
+    await userEvent.click(within(nav).getByRole("button", { name: "Settings" }));
+    expect(within(nav).getByRole("link", { name: "Email Settings" })).toBeInTheDocument();
     expect(within(nav).getByRole("link", { name: "Configuration" })).toHaveAttribute("href", "/admin");
     expect(within(nav).getByRole("link", { name: "Dev testing" })).toHaveAttribute(
       "href",
@@ -118,7 +118,7 @@ describe("AppShell", () => {
     renderShell(ADMIN);
 
     const nav = screen.getByRole("navigation", { name: "Main" });
-    const toggle = within(nav).getByRole("button", { name: "Admin" });
+    const toggle = within(nav).getByRole("button", { name: "Settings" });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     await userEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
@@ -165,9 +165,9 @@ describe("AppShell", () => {
 
     handle.focus();
     await userEvent.keyboard("{ArrowRight}");
-    expect(handle).toHaveAttribute("aria-valuenow", "172");
-    expect(frame.style.getPropertyValue("--sidebar-width")).toBe("172px");
-    expect(window.localStorage.getItem("alphaleo.sidebar-width")).toBe("172");
+    expect(handle).toHaveAttribute("aria-valuenow", "250");
+    expect(frame.style.getPropertyValue("--sidebar-width")).toBe("250px");
+    expect(window.localStorage.getItem("alphaleo.sidebar-width")).toBe("250");
 
     await userEvent.keyboard("{Home}");
     expect(handle).toHaveAttribute("aria-valuenow", String(SIDEBAR_MIN_WIDTH));

@@ -288,7 +288,9 @@ def test_create_with_no_mailbox_and_no_system_sender_is_409_and_creates_nothing(
     response = _client(db_session, app, admin).post("/users", json=_new_user_body())
 
     assert response.status_code == 409
-    assert "SYSTEM_SENDER_EMAIL" in response.json()["detail"]
+    detail = response.json()["detail"]
+    assert "you have no approved mailbox" in detail
+    assert "SYSTEM_SENDER_EMAIL" not in detail  # no setting names in user-facing text (T-620)
     assert _count(db_session, User) == before
     assert _count(db_session, SystemEmail) == 0
     assert emailed == []
@@ -378,7 +380,7 @@ def test_a_mailbox_id_in_the_create_body_is_refused(
 def test_duplicate_email_is_409_in_any_case_and_sends_nothing(
     app: FastAPI, db_session: Session, emailed: list[InviteEmail]
 ) -> None:
-    """An existing email, even in other letter case, is 409 'Email already registered'."""
+    """An existing email, even in other letter case, is 409 with the 'already exists' message."""
     admin = _admin(db_session)
     _user(db_session, UserRole.REP, "taken")
 
@@ -387,7 +389,7 @@ def test_duplicate_email_is_409_in_any_case_and_sends_nothing(
     )
 
     assert response.status_code == 409
-    assert response.json() == {"detail": "Email already registered"}
+    assert response.json() == {"detail": "A user with this email already exists."}
     assert emailed == []
     assert _count(db_session, SystemEmail) == 0
 

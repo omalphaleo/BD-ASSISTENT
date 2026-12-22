@@ -35,5 +35,7 @@ app = procrastinate.App(
         "app.notifications.mailbox_tasks",
         # Rep-to-admin approval request emails, sent from the rep's mailbox.
         "app.notifications.approval_email_tasks",
+        # Email copy of every other in-app alert, swept every minute (T-626).
+        "app.notifications.alert_email_tasks",
     ],
 )
