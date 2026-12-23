@@ -11462,3 +11462,219 @@ Status: Completed
 Summary: Jobs run one at a time (worker concurrency 1); API AI calls can add parallel Ollama requests and there is no global limit. A long draft queue also delays sends and mailbox polling. No code change.
 
 Status update: Completed (2026-12-23).
+
+## T-674: Check for a reply from om.s@alphaleo.tech and its classification (2026-12-23)
+
+Prompt:
+> is there any reply comes from om.s@alphaleo.tech can you check it actually my model is running i thought that mail goes for classification i want to check is there any reply comes or not ?
+
+Status: Completed
+
+Summary: om.s email arrived as an "Unsubscribe" message; handled by the fixed rule (opted out, 2 messages cancelled), not stored or AI-classified. Polling was delayed by a 12.5-minute knowledge job.
+
+Status update: Completed (2026-12-23)
+
+## T-675: List users table fields (2026-12-23)
+
+Prompt:
+> users table field
+
+Status: Completed
+
+Summary: Listed the columns of the users table from the local database.
+
+Status update: Completed (2026-12-23)
+
+## T-672: Why are the worker and api containers not running (2026-12-23)
+
+Prompt: whhy worker and api is not running in docker
+
+Status: Needs input
+
+Summary: api and worker exit at startup because AI_PROVIDER is `grok`; it must be `groq` or `ollama`. The user needs to correct it and restart.
+
+Status update: Needs input (2026-12-23).
+
+## T-678: Team member mailbox shows "already linked to another user" (2026-12-23)
+Prompt: "in my application i connected my team member mail in my local app and when she also want to login with her mail in their local application it says the mailbox is alerady linked to another user. and when i disconnect it from my side it still show same error"
+Status: Needs input
+
+Summary: The error comes from the mailbox row in the database of the app she signs into (`mail/connections.py` `_find_target`); disconnect keeps `owner_id`. Gave SQL to check and fix it; no code or data changed.
+Status update: Needs input (2026-12-23): the query result from her database.
+
+## T-679: PowerShell output of the mailbox owner query (2026-12-23)
+Prompt: "PS C:\Users\srustib\BD-ASSISTENT> docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "select m.address, u.email as owner, m.connection_status, m.microsoft_account_id is not null as ms_linked from mailboxes m left join users u on u.id = m.owner_id;"' -- (1 row)"
+Status: Needs input
+
+Summary: PowerShell dropped the inner double quotes, so only `select` ran; gave a version that pipes the SQL to psql.
+Status update: Needs input (2026-12-23): the output of the corrected query.
+
+## T-680: Markdown logger for AI email generation (2026-12-23)
+Prompt (verbatim):
+
+~~~~text
+Create a structured Markdown (`.md`) logger for AI email generation in the backend and wire it into the email generation flow. Store both the prompt metadata and the **parsed/structured AI output** (e.g., Subject, Opening, Relevance, Proof Point, etc.) cleanly in Markdown. Keep all existing API contracts, LLM adapter behavior (Groq / Ollama), and email-sending logic unchanged.
+
+### 1. Create the Logger Module
+Add a new utility module (e.g., `app/utils/ai_email_logger.py`, matching the repo's existing utilities directory) with a brief 2–3 line file header and docstrings matching the repo's conventions.
+
+Requirements:
+- Writes to `logs/email_generation_log.md` (auto-creating the `logs/` directory and a top-level Markdown header if the file doesn't exist or is empty).
+- Uses a `threading.Lock` and a shared `_ensure_header` helper so concurrent requests don't interleave entries and a second `.md` logger function can be added easily later.
+- Exposes `log_email_generation(...)` accepting:
+  - `prompt: str`
+  - `lead_name: str`
+  - `company_size: str`
+  - `industry: str`
+  - `tone: str`
+  - `structured_output: dict[str, str]` (parsed email sections such as `subject`, `opening`, `relevance`, `proof_point`, `cta` / `close`, or whatever exact sections our email generator/structure produces)
+  - `raw_output: str | None = None` (optional fallback if parsing fails or for debugging)
+- Appends each entry in this exact structured Markdown format:
+
+```markdown
+## Entry — YYYY-MM-DD HH:MM:SS | <lead_name>
+
+### Metadata
+| Field | Value |
+| :--- | :--- |
+| **Timestamp** | `YYYY-MM-DD HH:MM:SS` |
+| **Lead Name** | <lead_name> |
+| **Company Size** | <company_size> |
+| **Industry** | <industry> |
+| **Tone** | <tone> |
+
+### Prompt
+```text
+<prompt>
+
+AI Output (Structured)SectionContentSubjectOpeningRelevanceProof Point<proof_point>Call to Action*(Render any additional keys returned by the generator dynamically, e.g., Close / Follow-up, escaping `characters and replacing newlines with` so the Markdown table never breaks.)*
+- Catch and log any filesystem/logging errors as warnings so a logging failure never breaks the email generation API response.
+
+### 2. Wire It into Email Generation
+- Inspect the existing email generation flow where the final prompt is sent to the LLM adapter (Groq / Ollama) and the structured response is parsed into email parts.
+- Call `log_email_generation(...)` right after receiving and parsing the AI output, passing:
+  - The exact final `prompt`
+  - The lead's `name`, `company_size`, and `industry`
+  - The active voice `tone`
+  - The parsed `structured_output` dict mapped to readable section names (`Subject`, `Opening`, `Relevance`, `Proof Point`, etc.)
+  - `raw_output` only if the output could not be parsed into structured fields
+- Add `logs/` to `.gitignore` if it isn't already ignored.
+
+### 3. Verification
+- Add a unit test (or quick test function) confirming:
+  - Calling `log_email_generation(...)` creates `logs/email_generation_log.md` with the top-level header, Metadata table, Prompt block, and Structured AI Output table (`Subject`, `Opening`, `Relevance`, `Proof Point`, etc.).
+  - Multi-line content and pipe (`|`) characters inside AI output fields are escaped safely so the Markdown table stays valid.
+  - Calling it twice appends a second entry cleanly without overwriting the first.
+- Run the relevant linter and tests (`ruff` / `pytest`) on the touched files.
+~~~~
+
+Status: Completed
+
+Summary: Added `app/core/ai_email_logger.py`, wired it into the drafting call (raw answer logged when unparsable), ignored `logs/` in git and Docker and made `/srv/logs` writable in the image. `ruff check` clean; 4813 tests passed, 1 failed (`test_finalize_refuses_changes_a_rep_made`, also fails on HEAD), 4 skipped, 1 xfail.
+Status update: Completed (2026-12-23); the api/worker image still needs a rebuild.
+
+## T-680: How long does sending 96 emails take (2026-12-23)
+Prompt: "in my application if i send 96 email so how many time it take to send"
+Status: Completed
+
+Summary: With default limits (30/day, 8/hour, 09:00-17:00) 96 first emails take 4 business days; no code changed.
+Status update: Completed (2026-12-23).
+
+## T-681: Time for 96 emails at the 30-second gap only (2026-12-23)
+Prompt: "no like there is 30 second window one after another i asking for that context level"
+Status: Completed
+
+Summary: At one email per 30 seconds, 96 take about 48 minutes (about 64 with the 10s send allowance), if the daily and hourly limits allow 96.
+Status update: Completed (2026-12-23).
+
+## T-682: Where can I see all the logs (2026-12-23)
+Prompt: "where i can see all the logs"
+Status: Completed
+
+Summary: Explained where the AI email log and the service logs are; `/srv/logs` in the worker is still empty, so no draft has run since the rebuild.
+Status update: Completed (2026-12-23).
+
+## T-683: See the AI email log in the project folder (2026-12-23)
+Prompt: "what if i want to see in my app folder then ?❯ what if i want to see in my app folder then ?"
+Status: Completed
+
+Summary: Mounted `BD_BACKEND/logs` to the worker's `/srv/logs` in `docker-compose.yml` and updated `ARCHITECTURE.md`; compose config is valid. The worker must be recreated to pick it up.
+Status update: Completed (2026-12-23).
+
+## T-684: Why is mail not generating (2026-12-23)
+Prompt: "why mail is not generateing"
+Status: Needs input
+
+Summary: Drafting fails because Groq returns 429: the 100 requests per day limit for `openai/gpt-oss-120b` is used up; Ollama is not responding on this machine. No code or settings changed.
+Status update: Needs input (2026-12-23): wait, upgrade Groq, or switch to Ollama.
+
+## T-685: Log the processing time of each draft job (2026-12-23)
+Prompt: "also log time how much time it take to process the job"
+Status: Completed
+
+Summary: Each draft job now adds its sequence id, outcome and duration to the AI email log. `ruff` clean; 4815 tests passed, 1 failed (also fails on HEAD), 4 skipped, 1 xfail; one privacy test failed once in three full runs and passed otherwise.
+Status update: Completed (2026-12-23); the api/worker image needs a rebuild.
+
+## T-686: Markdown log of every AI request (2026-12-23)
+Prompt: "also create one more log file and make a script for it too in that log file we storing timestap , ai request type : filter, generation classification or fixing voice profile like that and response we got from ai and error and error type and status code and error message"
+Status: Completed
+
+Summary: Added `app/core/ai_request_logger.py`, called by the adapter for every text AI request, writing `logs/ai_request_log.md`; mounted `logs/` for the api too. `ruff` clean; 4818 tests passed, 1 failed (also fails on HEAD), 4 skipped, 1 xfail.
+Status update: Completed (2026-12-23); the api/worker image needs a rebuild.
+
+## T-687: Daily rotating Markdown call logger (2026-12-23)
+Prompt (verbatim):
+
+~~~~text
+Add a daily rotating Markdown call logger to the BD Assistant backend (`logs/api_calls_YYYY-MM-DD.md`) so every API, LLM, and external service call is logged in a clean, future-proof structure—creating a new file automatically each day. Keep all existing API contracts, LLM adapter behavior (Groq / Ollama), and Microsoft Graph logic unchanged.
+
+### 1. Create the Daily Call Logger Module
+Add `app/utils/daily_call_logger.py` (matching the repo's existing utilities directory) with a brief 2–3 line file header and docstrings following repo conventions.
+
+Requirements:
+- Auto-creates `logs/` and writes to `logs/api_calls_YYYY-MM-DD.md` using the current date (IST).
+- Initializes a Markdown header and table schema whenever a new day's file is created:
+  `| Time | Req ID | Type | Action / Endpoint | User | Status | Latency | Provider / Model | Notes / Error |`
+- Uses a `threading.Lock` so concurrent requests never interleave rows.
+- Masks sensitive keys (`password`, `token`, `access_token`, `refresh_token`, `authorization`, `api_key`) as `***REDACTED***` before writing.
+- Escapes pipe (`|`) characters and replaces newlines so the Markdown table never breaks.
+- Exposes `log_call(...)` accepting:
+  - `call_type: str` (`HTTP_API` | `LLM_CALL` | `MS_GRAPH` | `DB_JOB`)
+  - `action: str`
+  - `status: str = "SUCCESS"` (`SUCCESS` | `ERROR`)
+  - `status_code: int | None = None`
+  - `latency_ms: float | None = None`
+  - `user: str = "system"`
+  - `provider: str | None = None`
+  - `tokens: str | None = None`
+  - `notes: str | None = None`
+  - `metadata: dict[str, Any] | None = None`
+  - `request_id: str | None = None` (auto-generates a short 8-char ID if omitted)
+- Catches and logs filesystem errors as warnings so logging failures never break any API request.
+
+### 2. Wire It Across the Backend
+- **FastAPI Middleware (`HTTP_API`):** Add a lightweight middleware that generates/attaches a `request_id`, measures `latency_ms`, captures the authenticated user (if available), HTTP method + path, and response status code (or exception), and calls `log_call(...)`. Skip noisy healthcheck/static paths if any.
+- **LLM Adapters (`LLM_CALL`):** Inside the Groq and Ollama adapters, log each model call with `provider` (e.g., `groq/...`, `ollama/qwen3:8b`), `latency_ms`, token usage (`tokens`), `status`, and error summary if it fails.
+- **Microsoft Graph Calls (`MS_GRAPH`):** Log outbound Graph API actions (e.g., send mail, mailbox connect/refresh) with `latency_ms`, `status`, `status_code`, and concise error notes (never logging raw tokens or full email bodies).
+- Ensure `logs/` is in `.gitignore` if not already ignored.
+
+### 3. Verification
+- Add a unit test confirming:
+  - `log_call(...)` creates `logs/api_calls_YYYY-MM-DD.md` with the Markdown table header and properly formatted row.
+  - Sensitive keys in `metadata` are redacted.
+  - Pipes and newlines in `notes` are escaped cleanly.
+  - Multiple calls append rows cleanly without overwriting.
+- Run the relevant linter and tests (`ruff` / `pytest`) on the touched files.
+~~~~
+
+Status: Completed
+
+Summary: Added `app/core/daily_call_logger.py`, a request middleware, an LLM-call decorator on Groq and Ollama, and Graph/sign-in call rows. `ruff` clean; 4823 tests passed, 1 failed (also fails on HEAD), 4 skipped, 1 xfail.
+Status update: Completed (2026-12-23); the api/worker image needs a rebuild.
+
+## T-688: Separate folder for the API call logs (2026-12-23)
+Prompt: "Move the API call Markdown files into a separate folder so I can view only the API calls there, since I have multiple log files."
+Status: Completed
+
+Summary: Daily call logs now go to `logs/api_calls/`; moved the existing file there. `ruff` clean, 16 logger tests passed. The api and worker need a rebuild.
+Status update: Completed (2026-12-23).

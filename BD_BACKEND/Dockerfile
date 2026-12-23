@@ -18,6 +18,9 @@ RUN useradd --create-home --uid 10001 appuser
 # compose `uploads` volume is mounted on it: a new named volume copies this ownership, so the
 # non-root api and worker processes can both write and read it. Matches UPLOAD_DIR's default.
 RUN mkdir -p /srv/uploads && chown appuser:appuser /srv/uploads
+# The AI email generation log (app/core/ai_email_logger.py): /srv is root-owned, so the
+# non-root worker could not create this directory itself.
+RUN mkdir -p /srv/logs && chown appuser:appuser /srv/logs
 
 # Local embedding model (T-605). Settings first: the model name is pinned HERE, once; the download
 # below and the running app both read it (the app's own default in config.py only serves runs
