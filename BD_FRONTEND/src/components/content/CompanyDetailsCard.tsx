@@ -104,6 +104,7 @@ function CompanyForm({
           const box = (
             <TextField
               key={field.key}
+              wrapperClassName="company-field"
               label={field.label}
               helperText={field.helper}
               error={fieldError?.key === field.key ? fieldError.text : null}

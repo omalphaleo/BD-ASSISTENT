@@ -27,8 +27,9 @@ from app.notifications.services import notify
 
 # Replies that stop the sequence quietly or need a human label use the "label" wording (D-094).
 LABEL_CATEGORIES: Final = frozenset({ReplyCategory.UNCLEAR, ReplyCategory.UNCLASSIFIED})
-# Out-of-office is recorded on the timeline only: no alert, no SLA (M6 decision 4).
-QUIET_CATEGORIES: Final = frozenset({ReplyCategory.OUT_OF_OFFICE})
+# Out-of-office is recorded on the timeline only: no alert, no SLA (M6 decision 4). "Other" is
+# only ever set by a person handling the reply and triggers nothing (T-675).
+QUIET_CATEGORIES: Final = frozenset({ReplyCategory.OUT_OF_OFFICE, ReplyCategory.OTHER})
 
 _CATEGORY_WORDS: Final = {
     ReplyCategory.INTERESTED: "interested",

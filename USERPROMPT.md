@@ -11300,3 +11300,466 @@ Status: In progress
 Prompt:
 
 > it take too  much time for search by sentence feature
+
+## T-675: Mark handled: choose "Handle by AI" or "Handle manually" (2026-12-23)
+
+Status: Completed
+
+Prompt:
+
+> TASK: On the reply detail page, let the user choose "Handle by AI" or "Handle
+> manually" when they click "Mark handled".
+>
+> CLEARANCE (this task only): I authorise you to edit the reply detail screen
+> under BD_FRONTEND/src, the reply handling code under BD_BACKEND/app/, and
+> tests for them, even if these are Developer B paths in CLAUDE.local.md. Only
+> the files needed.
+>
+> RULES
+> - No git write commands (read-only git is fine). Do not run tests, lint,
+>   build, docker, alembic or npm. I will run them.
+> - Do not edit *.gen.ts or openapi.json. Tell me if I must regenerate them.
+> - Use existing components, styles and tokens.
+> - Do not change how the AI classifies replies.
+>
+> FIRST, CHECK AND REPORT
+> - What "Mark handled" does and stores today.
+> - The existing list of reply results (categories), and what the app does
+>   automatically for each one, and when.
+> - Whether a user can already correct the AI's result. If so, reuse that.
+> - Whether a migration is needed. If it is, stop and show me the plan first.
+>
+> REQUIRED RESULT
+> 1. "Mark handled" opens a small dialog with two options: "Handle by AI" and
+>    "Handle manually". Nothing is saved until the user confirms.
+> 2. Handle by AI: shows the AI's result in plain words. Confirming accepts it
+>    and marks the reply handled. If there is no AI result yet, this option is
+>    disabled with a short reason.
+> 3. Handle manually: the user picks one result from the existing list, with
+>    the same labels used elsewhere, or "Other". Interested, Not interested and
+>    Wrong person must be available. If one is missing from the list, tell me.
+> 4. "Other" needs typed text, up to 200 characters. For the listed results,
+>    an optional note of the same length. Show both as plain text only.
+> 5. The manual result replaces the AI's result wherever the reply's result is
+>    shown. Keep the AI's original result in the record.
+> 6. A listed manual result triggers the same follow-up actions as when the AI
+>    gives that result. Never run an action twice. "Other" triggers none.
+> 7. Changing the result never removes an existing opt-out or restarts emails
+>    to a lead by itself.
+> 8. After saving, the page shows "Handled by AI result, confirmed by <name>"
+>    or "Handled manually by <name>: <result>", with the date and any note.
+> 9. Save the choice in the audit log: person, time, AI or manual, old and new
+>    result.
+> 10. Keep today's permissions. Check them on the server too.
+> 11. If two people handle the same reply at once, the second sees that it is
+>     already handled, and nothing is overwritten.
+> 12. Replies already handled stay as they are.
+> 13. The dialog works with the keyboard and on small screens.
+> 14. Add tests for points 2 to 11.
+>
+> AFTER THE CHANGES
+> - Update USERPROMPT.md, and database.md if stored data changes.
+> - Report: answers to the checks, files changed, and whether the API client
+>   must be regenerated. Do not paste the code.
+
+Follow-up prompt (2026-12-23, logged late, after the work):
+
+> Print the full text of plan-for-review.md here in the chat. Do not change any
+> code yet.
+
+Follow-up prompt (2026-12-23, logged late, after the work):
+
+> Plan approved, with all your defaults. You may add one migration, 0051, under
+> BD_BACKEND/migrations/versions/. Do not edit any existing migration.
+>
+> BEFORE WRITING THE MIGRATION
+> - Check that there is exactly one current head and that it is 0050. Tell me
+>   what 0050 is and whether it is in origin/main. If there is more than one
+>   head, or 0050 is not the head, stop and tell me.
+>
+> ADDITIONS
+> 1. The manual list shows Interested, Not now, Not interested, Out of office,
+>    Wrong person, Unsubscribe and Other. Do not offer Unclear or Unclassified.
+> 2. If the lead is already opted out and the user picks another result, the
+>    dialog says: "This lead stays opted out."
+> 3. If Out of office is changed to another result, the lead is also marked as
+>    replied and later steps are cancelled, the same as when the AI gives that
+>    result.
+> 4. If the user picks the same result as the AI, record it as manual, but do
+>    not repeat any action or alert.
+> 5. Result, note, handled status and audit event are saved in one
+>    transaction. If anything fails, nothing is saved.
+> 6. If a reply has no classification row, manual handling still works.
+> 7. Check every other place that calls the handled endpoint, and every filter,
+>    count and chart that lists the results. They must work with "Other".
+> 8. Add tests for points 1 to 6, and one that the AI can never return "Other".
+>
+> The original RULES still apply. In your report, also include the exact
+> commands from this repo to regenerate openapi.json and the API client, and
+> what ARCHITECTURE.md needs. Do not paste the code.
+
+Summary: Added "Handle by AI" / "Handle manually" to "Mark handled", with migration 0051 (`ai_category`, `handled_via`, `handled_note`, category `other`), a new dialog, tests and docs. Not run: tests, ruff, typecheck, migration. `openapi.json` and the API client still need regenerating; `ARCHITECTURE.md` needs an update.
+
+Status update: Completed (2026-12-23).
+
+## T-676: Show unsubscribe emails in the Inbox as well as in Opt-outs (2026-12-23)
+
+Status: Completed
+
+Prompt:
+
+> TASK: Show unsubscribe emails in the Inbox as well as in Opt-outs.
+>
+> CLEARANCE (this task only): I authorise you to edit the inbound mail, reply
+> and opt-out code under BD_BACKEND/app/, the Inbox and reply detail screens
+> under BD_FRONTEND/src, and tests for them, even if these are Developer B
+> paths in CLAUDE.local.md. Only the files needed.
+>
+> RULES
+> - No git write commands (read-only git is fine). Do not run tests, lint,
+>   build, docker, alembic or npm. I will run them.
+> - Do not edit *.gen.ts or openapi.json. Tell me if I must regenerate them.
+>
+> PROBLEM
+> A lead clicked Unsubscribe and sent the draft. Polling logged "1 unsubscribe,
+> 0 stored", so nothing appeared in the Inbox.
+>
+> FIRST, CHECK AND REPORT
+> - What happens to an unsubscribe email today, and why it is not stored.
+> - How it can be linked to the lead and the original email, since it is a new
+>   email and not a reply in the same thread.
+> - Whether a migration is needed. If so, stop and show me the plan first.
+>
+> REQUIRED RESULT
+> 1. The opt-out is still saved exactly as today, even if showing the email in
+>    the Inbox fails.
+> 2. The email also appears in the Inbox with the result "Unsubscribe", the
+>    lead's name, and their text on the detail page.
+> 3. Link it to the latest email sent from that mailbox to that address, and
+>    show that as the original email. Never guess between different leads.
+> 4. If no sent email matches, keep today's unmatched unsubscribe alert.
+> 5. The result comes from the fixed unsubscribe rule, with no AI call.
+> 6. It shows "Opted out automatically", needs no action, and starts no SLA
+>    reminder. The owner gets at most one alert.
+> 7. Reading the same email twice never creates a second entry, opt-out or
+>    alert.
+> 8. Reps see only unsubscribes for leads they are allowed to see.
+> 9. It works for the subject "Unsubscribe" and for "Re: <original subject>".
+> 10. Inbox filters and Dashboard counts include it once.
+> 11. Do not add old unsubscribe emails to the Inbox.
+> 12. Add tests for points 1 to 10.
+>
+> AFTER THE CHANGES
+> - Update USERPROMPT.md, and database.md if stored data changes.
+> - Report: answers to the checks, files changed, and whether the API client
+>   must be regenerated. Do not paste the code.
+
+Summary: A D-080 "Unsubscribe" email is now also stored in the Inbox, linked to the latest email the mailbox sent to that address, classified by the fixed rule and marked "Opted out automatically"; no migration. Tests and docs added; tests, ruff and typecheck not run. `openapi.json` and the API client need regenerating.
+
+Status update: Completed (2026-12-23).
+
+## T-677: Highlight "Leads" in the side menu when a sub-page is open (2026-12-23)
+
+Status: Completed
+
+Prompt:
+
+> TASK: In the side menu, highlight "Leads" when one of its sub-pages is open,
+> the same way "Settings" works.
+>
+> CLEARANCE (this task only): I authorise you to edit the side menu components
+> and styles under BD_FRONTEND/src and existing tests for them, even though
+> BD_FRONTEND/** is listed as Developer B territory in CLAUDE.local.md. Only
+> the files needed.
+>
+> RULES
+> - No git write commands (read-only git is fine). Do not run tests, lint,
+>   build, docker, alembic or npm. I will run them.
+> - Do not change menu items, order, links, sizes or permissions.
+>
+> PROBLEM
+> On Settings > Email Settings, both "Settings" and "Email Settings" have the
+> dark highlight. On Leads > Import, only "Import" has it. The Leads arrow
+> turns white, but the row keeps its light background and dark text.
+>
+> FIRST, CHECK AND REPORT
+> Why Leads and Settings behave differently.
+>
+> REQUIRED RESULT
+> 1. On Leads > Import and Leads > Opt-outs, both "Leads" and the open sub-item
+>    have the same dark highlight, white text and white icons as Settings.
+> 2. On the Leads page itself, "Leads" is highlighted and no sub-item is.
+> 3. Use one shared rule for every menu item with sub-items. No special case
+>    for Leads or Settings.
+> 4. The arrow is always readable: white on dark, dark on light.
+> 5. Opening or closing a menu with the arrow does not change the highlight.
+>    Only the current page does.
+> 6. It also works on detail pages under these menus, in the collapsed menu and
+>    in the small-screen menu.
+> 7. Only the open sub-item is marked as the current page for screen readers.
+> 8. Add or update tests for points 1, 2, 3 and 5.
+>
+> AFTER THE CHANGES
+> - Update USERPROMPT.md.
+> - Report: the cause and the files changed. Do not paste the code.
+
+Summary: The highlight rule only matched a parent that was itself the toggle button (Settings), not a parent link (Leads). Both parent rows now get `data-active` and share one style rule, in the sidebar, collapsed rail and small-screen menu. Tests added; not run.
+
+Status update: Completed (2026-12-23).
+
+## T-678: Import preview table fills the full width of its card (2026-12-23)
+
+Status: Completed
+
+Prompt:
+
+> TASK: Make the import preview table fill the full width of its card.
+>
+> CLEARANCE (this task only): I authorise you to edit the import screens under
+> BD_FRONTEND/src/components/import, the shared table component and styles if
+> needed, and existing tests for them, even though BD_FRONTEND/** is listed as
+> Developer B territory in CLAUDE.local.md. Only the files needed.
+>
+> RULES
+> - No git write commands (read-only git is fine). Do not run tests, lint,
+>   build, docker, alembic or npm. I will run them.
+> - Do not change the data, mapping, estimate, buttons, colours or font sizes.
+>
+> PROBLEM
+> On Import > "Preview and estimate", the "First 5 rows" table is about 600px
+> wide inside a 1700px card. The rest is empty, the emails are cut with "...",
+> and the row number header shows only "R...".
+>
+> FIRST, CHECK AND REPORT
+> Which rule fixes the width, and which other tables use the same rule.
+>
+> REQUIRED RESULT
+> 1. With few columns, the table fills the whole card. The header background
+>    and row lines reach the right edge.
+> 2. The row number column stays narrow, and its header is not cut off.
+> 3. The other columns share the remaining width. Email and company name get
+>    more than first and last name.
+> 4. Text is cut with "..." only when there is really no space left. The full
+>    value then shows on hover and on keyboard focus.
+> 5. With many columns, each keeps a readable minimum width, and only the table
+>    scrolls sideways, never the page.
+> 6. The sticky columns still work when scrolling.
+> 7. It works the same in "Core lead fields" and "Mapped fields", and when the
+>    window is resized or the side menu is collapsed.
+> 8. If you change a shared table rule, other tables must look the same as now,
+>    unless they have this same empty space problem. List any that change.
+> 9. Add or update tests where they make sense.
+>
+> AFTER THE CHANGES
+> - Update USERPROMPT.md.
+> - Report: the cause and the files changed. Do not paste the code.
+
+Summary: The preview table had no width and capped each cell at 276px; no other table uses these rules. It now fills the card with weighted columns and a minimum width, and cut text shows on hover or keyboard focus. Tests added but not run; layout measured in headless Edge.
+
+Status update: Completed (2026-12-23).
+
+## T-679: Restyle the Import upload box with blue and green states (2026-12-23)
+
+Status: Completed
+
+Prompt:
+
+> TASK: Restyle the Import upload box: a blue state before a file is chosen and
+> a green state after. This replaces any earlier design for this box.
+>
+> CLEARANCE (this task only): I authorise you to edit the upload components
+> under BD_FRONTEND/src/components/import, their styles and tokens in
+> globals.css, and existing tests for them, even though BD_FRONTEND/** is
+> listed as Developer B territory in CLAUDE.local.md. Only the files needed.
+>
+> RULES
+> - No git write commands (read-only git is fine). Do not run tests, lint,
+>   build, docker, alembic or npm. I will run them.
+> - Do not change upload behaviour, file checks, limits or the upload history.
+> - Use existing icons and tokens. Add a token only if none fits. No new
+>   package and no image files.
+>
+> REQUIRED RESULT
+> 1. Both states sit in a white card with a soft shadow and the app's normal
+>    radius. Inside is a full-width box with a dashed border and rounded
+>    corners. The Upload button is below it, on the left.
+> 2. NO FILE: very light blue box, blue dashed border, everything centred:
+>    - a blue cloud icon with an up arrow
+>    - bold title "Upload your file"
+>    - grey text "Drag and drop your file here, or click to browse"
+>    - the accepted file types and size limit, if they are shown today
+>    - one navy button, "Choose file"
+>    Upload is disabled.
+> 3. FILE CHOSEN: very light green box, green dashed border, centred:
+>    - a solid green circle with a white check, beside the file name in bold
+>      and "<size> · Ready to upload" in grey
+>    - below, "Remove" (white, green border, bin icon) and "Choose another
+>      file" (solid green, white text)
+>    Upload is enabled, in the app's navy.
+> 4. Both boxes have soft round shapes in the right corners, made with CSS, in
+>    a slightly darker tint. The green box also has a light outlined check on
+>    the right. Hide these on small screens and from screen readers.
+> 5. While a file is dragged over the box, the border and background get
+>    slightly stronger.
+> 6. Clicking anywhere in the blue box opens the file picker once, not twice.
+>    In the green box, only the buttons react.
+> 7. "Remove" returns to the blue state. The same file can be chosen again.
+> 8. While uploading, keep today's progress and disable the buttons. If the
+>    file is refused, show the error in the app's red error style, never green.
+> 9. All text has a contrast of at least 4.5:1. The state is never shown by
+>    colour alone.
+> 10. Long file names are cut with "..." and show in full on hover and focus.
+> 11. It works with the keyboard and on small screens, where buttons may wrap.
+> 12. Add or update tests for points 2, 3, 6, 7 and 8.
+>
+> AFTER THE CHANGES
+> - Update USERPROMPT.md.
+> - Report: files changed and any new tokens. Do not paste the code.
+
+Summary: The upload box now sits in a card: blue with no file, green once chosen, red when refused. No new tokens or packages; one TrashIcon added. Tests added but not run; looks checked with a headless Edge screenshot of a stand-in page.
+
+Status update: Completed (2026-12-23).
+
+## T-680: Spacing on the Company details form (Email structures) (2026-12-23)
+
+Status: Completed
+
+Prompt:
+
+> TASK: Add proper spacing to the "Company details" form on Settings > Email
+> Settings > Email structures.
+>
+> CLEARANCE (this task only): I authorise you to edit this form and its styles
+> under BD_FRONTEND/src and existing tests for it, even though BD_FRONTEND/**
+> is listed as Developer B territory in CLAUDE.local.md. Only the files needed.
+>
+> RULES
+> - No git write commands (read-only git is fine). Do not run tests, lint,
+>   build, docker, alembic or npm. I will run them.
+> - Change spacing only. Do not change text, font sizes, colours, fields,
+>   checks or saving.
+>
+> PROBLEM
+> Labels, inputs and help texts have almost no space between them. "Logo image
+> link" touches the help text of "Website" above it.
+>
+> FIRST, CHECK AND REPORT
+> Whether the app already has a standard form field layout with spacing. If so,
+> use it here instead of new values.
+>
+> REQUIRED RESULT (sizes as seen on screen at 100% browser zoom, using the
+> app's scale unit)
+> 1. Label to its input: 6px. Input to its help text: 6px.
+> 2. Help text to the next row's label: 20px.
+> 3. Between the two columns: 24px.
+> 4. Card title to description: 6px. Description to first row: 20px.
+> 5. Last row to the divider line: 20px. Divider to the Save button: 16px.
+> 6. Card padding: 24px on all sides. 16px on small screens.
+> 7. Both inputs in a row stay lined up at the top, also when one has a longer
+>    help text or an error message.
+> 8. The logo preview stays beside its input, centred on it, with a 12px gap.
+> 9. On small screens the fields go into one column with the same spacing.
+> 10. If the other forms on this page (the "Configure" sections) have the same
+>     tight spacing, use the same layout there and list them. Do not change
+>     other pages.
+> 11. Update existing tests only if they break.
+>
+> AFTER THE CHANGES
+> - Update USERPROMPT.md.
+> - Report: files changed, and other pages with the same tight spacing. Do not
+>   paste the code.
+
+Follow-up (2026-12-23): the request was interrupted and the same prompt sent again; handled under this entry.
+
+Summary: Spacing set in screen pixels for Company details and the Configure forms; the standard admin form layout did not fit (it changes fonts and has smaller gaps). Company details gaps measured in headless Edge on a stand-in page; Configure forms not measured; tests not run.
+
+Status update: Completed (2026-12-23).
+
+## T-681: Fix the one failing screen test (import preview hover text) (2026-12-23)
+
+Status: Completed
+
+Prompt:
+
+> TASK: Fix the one failing screen test.
+>
+> CLEARANCE (this task only): I authorise you to edit the import preview
+> component and its tests under BD_FRONTEND, even though BD_FRONTEND/** is
+> listed as Developer B territory in CLAUDE.local.md. Only the files needed.
+>
+> RULES
+> - No git write commands (read-only git is fine). Do not run tests, lint,
+>   build, docker, alembic or npm. I will run them.
+>
+> PROBLEM
+> The last full run, saved in vitest-full.txt, has 1 failure at:
+> expect(screen.getByText("Pune")).not.toHaveAttribute("title");
+>
+> REQUIRED RESULT
+> 1. Read the failure in vitest-full.txt and tell me which change caused it.
+> 2. Hover text appears only when a value is really cut off. A short value
+>    like "Pune" that fits has none. Reuse the app's existing truncated-text
+>    component if it already does this.
+> 3. Do not delete or weaken the test. If the test itself is wrong, stop and
+>    explain why.
+> 4. The full-width preview table, sticky columns and keyboard focus still work
+>    as built.
+>
+> AFTER THE CHANGES
+> - Update USERPROMPT.md.
+> - Report: the cause and files changed. Do not paste the code.
+
+Summary: The failure was line 90 (cut email had no title), from the T-678 `Clipped` measuring in an effect that could run after the test looked. It now measures in a layout effect; the test is unchanged. Not re-run.
+
+Status update: Completed (2026-12-23).
+
+## T-682: Fix 2 failing backend tests and 3 ruff errors (2026-12-23)
+
+Status: Needs input
+
+Prompt:
+
+> TASK: Fix 2 failing backend tests and 3 ruff errors.
+>
+> CLEARANCE (this task only): I authorise you to edit the files named below,
+> the code they test under BD_BACKEND/app/, and those tests, even if these are
+> Developer B paths in CLAUDE.local.md. Only the files needed.
+>
+> RULES
+> - No git write commands (read-only git is fine). Do not run tests, lint,
+>   build, docker, alembic or npm. I will run them.
+> - Find the real cause first. Do not delete, skip or weaken a test. If a test
+>   is wrong, explain why before changing it.
+> - No migration.
+>
+> FAILURE 1: tests/test_mail_unsubscribe_inbox.py:185
+> test_an_unknown_sender_keeps_the_unmatched_alert expects one
+> UNMATCHED_UNSUBSCRIBE notification after polling, but there are none.
+> - Check whether the real app still creates this alert, for example in a
+>   separate job the test does not run, or whether the Inbox change broke it.
+> - Required: an unknown sender creates no opt-out and no Inbox entry, and
+>   exactly one alert, also if the same email is read twice.
+>
+> FAILURE 2: tests/test_admin_finalize.py:124
+> test_finalize_refuses_changes_a_rep_made: after a refused finalize (409
+> rep_changes_need_review), the review's "changes" list is empty instead of
+> "pending".
+> - Use read-only git to check whether this test and its code came from
+>   origin/main or from my changes, and whether it could already fail on main.
+> - If it comes from main and my changes did not cause it, stop and tell me.
+>   Do not change it.
+>
+> RUFF
+> - app/ai/classify_schema.py:5 and app/mail/reply_actions.py:287: line over
+>   100 characters.
+> - app/mail/models.py:13: import block formatting. Ruff wants the correct
+>   blank lines after the imports.
+>
+> AFTER THE CHANGES
+> - Update USERPROMPT.md.
+> - Report: the cause of each failure, whether it was the app or the test, and
+>   files changed. Do not paste the code.
+
+Summary: Failure 1 was the test (no one to alert: shared mailbox, no admin); fixed, app unchanged; 3 ruff errors fixed. Failure 2 comes from main (a764ae0 hides unsubmitted rep drafts from admins; the 2026-12-14 test was not updated), so it is unchanged. Nothing run.
+
+Status update: Needs input (2026-12-23): whether to update the finalize test.

@@ -1764,7 +1764,14 @@ export const getReplyRepliesReplyIdGet = <ThrowOnError extends boolean = false>(
  *
  * The campaign owner or lead owner marks the reply handled; its SLA reminders stop.
  */
-export const markReplyHandledRepliesReplyIdHandledPost = <ThrowOnError extends boolean = false>(options: Options<MarkReplyHandledRepliesReplyIdHandledPostData, ThrowOnError>): RequestResult<MarkReplyHandledRepliesReplyIdHandledPostResponses, MarkReplyHandledRepliesReplyIdHandledPostErrors, ThrowOnError> => (options.client ?? client).post<MarkReplyHandledRepliesReplyIdHandledPostResponses, MarkReplyHandledRepliesReplyIdHandledPostErrors, ThrowOnError>({ url: '/replies/{reply_id}/handled', ...options });
+export const markReplyHandledRepliesReplyIdHandledPost = <ThrowOnError extends boolean = false>(options: Options<MarkReplyHandledRepliesReplyIdHandledPostData, ThrowOnError>): RequestResult<MarkReplyHandledRepliesReplyIdHandledPostResponses, MarkReplyHandledRepliesReplyIdHandledPostErrors, ThrowOnError> => (options.client ?? client).post<MarkReplyHandledRepliesReplyIdHandledPostResponses, MarkReplyHandledRepliesReplyIdHandledPostErrors, ThrowOnError>({
+    url: '/replies/{reply_id}/handled',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
 
 /**
  * Label Reply

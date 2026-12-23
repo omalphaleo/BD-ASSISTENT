@@ -28,6 +28,7 @@ describe("replies helpers", () => {
     expect(LABEL_OPTIONS).toHaveLength(6);
     expect(LABEL_OPTIONS).not.toContain("unclear");
     expect(LABEL_OPTIONS).not.toContain("unclassified");
+    expect(LABEL_OPTIONS).not.toContain("other");
   });
 
   it("colours unclear replies as a warning and unknown ones as neutral", () => {
@@ -46,6 +47,13 @@ describe("replies helpers", () => {
       /^Handled /,
     );
     expect(replyState({ handled_at: null, needs_attention: true }).label).toBe("Needs a label");
+    expect(
+      replyState({
+        handled_at: "2031-03-10T04:00:00Z",
+        needs_attention: false,
+        auto_opted_out: true,
+      }).label,
+    ).toBe("Opted out automatically");
     expect(replyState({ handled_at: null, needs_attention: false }).label).toBe("Not handled");
   });
 

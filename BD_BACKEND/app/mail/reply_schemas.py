@@ -2,7 +2,7 @@
 
 Needed so the reply routes, the generated frontend client and the services agree on one contract.
 Pydantic v2 models only. Every text field is plain text: the screens show it escaped and no email
-HTML crosses this API (M6-A7 decision 6). `category` values are the eight `ReplyCategory` values.
+HTML crosses this API (M6-A7 decision 6). `category` values are the `ReplyCategory` values.
 """
 
 import uuid
@@ -11,7 +11,7 @@ from typing import Final, Literal
 
 from pydantic import BaseModel, Field
 
-from app.mail.models import ReplyCategory
+from app.mail.models import HANDLED_NOTE_MAX_LENGTH, HandledVia, ReplyCategory
 
 # Longest simulated reply body accepted (M6-A7 approved addition); a real reply is far shorter.
 MAX_SIMULATED_BODY_LENGTH: Final = 10_000
@@ -28,12 +28,15 @@ class ReplyListItem(BaseModel):
     from_address: str
     subject: str
     category: ReplyCategory
-    method: str = Field(description="rule, ai or manual.")
+    method: str = Field(description="rule, ai or manual; none when not classified yet.")
     confidence: float | None = Field(description="0 to 1; empty for rule and manual results.")
     received_at: datetime
     handled_at: datetime | None
     needs_attention: bool = Field(description="Unclear or unclassified: the rep must label it.")
     is_simulated: bool
+    auto_opted_out: bool = Field(
+        description="Unsubscribe found by the fixed rule and handled by the app: no action needed."
+    )
 
 
 class ReplyListResponse(BaseModel):
@@ -62,13 +65,35 @@ class ReplyDetail(ReplyListItem):
         description="The caller may mark it handled or relabel it (campaign owner or lead owner)."
     )
     thread: list[ThreadEntry]
+    ai_result: ReplyCategory | None = Field(
+        description="What 'Handle by AI' would accept; empty when that choice is not possible."
+    )
+    ai_unavailable_reason: str | None = Field(description="Why 'Handle by AI' is not possible.")
+    lead_opted_out: bool = Field(description="The lead or the sender has an active opt-out.")
+    handled_via: HandledVia | None = Field(description="Empty if not handled, or handled earlier.")
+    handled_by_name: str | None
+    handled_note: str | None = Field(description="Plain text: show it escaped, never as HTML.")
+
+
+class HandleRequest(BaseModel):
+    """The rep's choice when marking a reply handled."""
+
+    via: HandledVia
+    category: ReplyCategory | None = Field(
+        default=None, description="Manual only: the chosen result (not unclear or unclassified)."
+    )
+    note: str | None = Field(
+        default=None,
+        max_length=HANDLED_NOTE_MAX_LENGTH,
+        description="Manual only: optional note, required text for 'other'.",
+    )
 
 
 class LabelRequest(BaseModel):
     """The category a rep picks for an unclear or unclassified reply."""
 
     category: ReplyCategory = Field(
-        description="One of the six real categories; unclear and unclassified are refused (422)."
+        description="One of the six real categories; the other three are refused (422)."
     )
 
 

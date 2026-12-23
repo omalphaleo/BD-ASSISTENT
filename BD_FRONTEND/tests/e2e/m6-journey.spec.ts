@@ -153,8 +153,11 @@ test.describe("M6 reply journey", () => {
       await repPage.getByRole("link", { name: /^Re:/ }).first().click();
       await expect(repPage).toHaveURL(/\/replies\/[0-9a-f-]{36}$/);
       await repPage.getByRole("button", { name: "Mark handled" }).click();
-      const handledDialog = repPage.getByRole("alertdialog");
+      const handledDialog = repPage.getByRole("dialog");
       await expect(handledDialog).toContainText("Mark this reply as handled?");
+      // The reply was labelled by a person above, so only manual handling is possible.
+      await handledDialog.getByRole("radio", { name: "Handle manually" }).check();
+      await handledDialog.getByLabel("Result").selectOption({ label: LABEL_CHOICE });
       await handledDialog.getByRole("button", { name: "Mark handled" }).click();
       await expect(repPage.getByText("Marked as handled")).toBeVisible();
       await expect(repPage.getByRole("button", { name: "Mark handled" })).toBeDisabled();

@@ -17,13 +17,20 @@ from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
 from app.compliance.opt_outs import OptOutEmailError
+from app.compliance.reply_opt_outs import opt_out_recorded_since
 from app.config import Settings
 from app.core.clock import now
 from app.mail.inbound import IngestKind, ingest_candidate
 from app.mail.models import BounceRecord, InboundMessage, ReplyClassification
 from app.mail.reply_actions import apply_reply_outcome, apply_unsubscribe_exception
-from app.mail.reply_contracts import MailSource, ReplyOutcome, alert_unmatched_unsubscribe
+from app.mail.reply_contracts import (
+    InboundCandidate,
+    MailSource,
+    ReplyOutcome,
+    alert_unmatched_unsubscribe,
+)
 from app.mail.triage import TriageProvider, triage_inbound
+from app.mail.unsubscribe_inbox import store_unsubscribe_in_inbox
 from app.outreach.models import Mailbox
 
 logger = logging.getLogger(__name__)
@@ -44,6 +51,7 @@ class PollResult:
     unmatched: int
     unsubscribe_exceptions: int
     pending_triage: tuple[uuid.UUID, ...]  # stored replies still waiting for triage
+    new_unsubscribes: tuple[uuid.UUID, ...] = ()  # Inbox entries whose alert is still due
 
 
 def find_untriaged_replies(db: Session, mailbox_id: uuid.UUID) -> list[uuid.UUID]:
@@ -67,15 +75,31 @@ def find_untriaged_replies(db: Session, mailbox_id: uuid.UUID) -> list[uuid.UUID
     return list(rows)
 
 
+def _show_in_inbox(db: Session, candidate: InboundCandidate) -> uuid.UUID | None:
+    """Add the unsubscribe email to the Inbox without ever endangering its opt-out."""
+    try:
+        # A savepoint, so a failure here leaves the saved opt-out and the rest of the poll.
+        with db.begin_nested():
+            return store_unsubscribe_in_inbox(db, candidate)
+    except Exception as error:  # noqa: BLE001 - the opt-out must be committed whatever fails
+        # Ids and the error class only: never the address or any email text.
+        logger.error(
+            "poll %s: could not show an unsubscribe email in the Inbox: %s",
+            candidate.mailbox_id,
+            type(error).__name__,
+        )
+        return None
+
+
 def poll_mailbox(db: Session, mailbox: Mailbox, source: MailSource) -> PollResult:
     """Read the mailbox's new mail, store matched replies once, and list replies awaiting triage.
 
     Unmatched mail is dropped without being stored (D-016). The D-080 email ("Unsubscribe" from
     a lead's address or one we emailed, matching no thread) opts the sender out here by fixed
-    rule; it has no reply row, so nothing is queued for it. The same email from a sender matching
-    nobody opts no one out and raises a bell alert instead, in this transaction. The commit comes
-    before the sweep so that a queued triage job can always see its stored row. The M7 delta
-    cursor lives inside the Graph source, not here.
+    rule, and is then added to the Inbox when an email this mailbox sent matches it; it needs no
+    triage. The same email from a sender matching nobody opts no one out and raises a bell alert
+    instead, in this transaction. The commit comes before the sweep so that a queued triage job
+    can always see its stored row. The M7 delta cursor lives inside the Graph source, not here.
 
     Args:
         db: Session of this poll; this function commits it.
@@ -86,18 +110,28 @@ def poll_mailbox(db: Session, mailbox: Mailbox, source: MailSource) -> PollResul
         Counts and the ids of the replies that still need triage (new and earlier misses).
     """
     counts = {kind: 0 for kind in IngestKind}
+    shown: list[uuid.UUID] = []
     for candidate in source.poll(mailbox):
         result = ingest_candidate(db, candidate)
         counts[result.kind] += 1
         if result.kind is IngestKind.UNMATCHED_UNSUBSCRIBE:
             alert_unmatched_unsubscribe(db, candidate)
         if result.kind is IngestKind.UNSUBSCRIBE_EXCEPTION:
+            # Asked before the opt-out is saved: an email acted on earlier is not added to the
+            # Inbox, so a resync never backfills old ones.
+            is_new = not opt_out_recorded_since(
+                db, candidate.from_address.strip().lower(), candidate.received_at
+            )
             try:
                 # A savepoint, so one unusable sender address cannot undo the rest of the poll.
                 with db.begin_nested():
                     apply_unsubscribe_exception(db, candidate)
             except OptOutEmailError:
                 logger.warning("poll %s: unsubscribe email with an unusable sender", mailbox.id)
+            else:
+                reply_id = _show_in_inbox(db, candidate) if is_new else None
+                if reply_id is not None:
+                    shown.append(reply_id)
     db.commit()
     return PollResult(
         stored=counts[IngestKind.STORED],
@@ -105,6 +139,7 @@ def poll_mailbox(db: Session, mailbox: Mailbox, source: MailSource) -> PollResul
         unmatched=counts[IngestKind.UNMATCHED] + counts[IngestKind.UNMATCHED_UNSUBSCRIBE],
         unsubscribe_exceptions=counts[IngestKind.UNSUBSCRIBE_EXCEPTION],
         pending_triage=tuple(find_untriaged_replies(db, mailbox.id)),
+        new_unsubscribes=tuple(shown),
     )
 
 

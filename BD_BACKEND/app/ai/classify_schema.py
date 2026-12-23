@@ -2,9 +2,10 @@
 
 Needed so the model's JSON is checked before the app uses it (an invalid answer is a failure,
 never text to use) and so the model can only ever name the six real categories; "unclear" and
-"unclassified" are decided by the app (D-094). ReplyLabel mirrors mail.models.ReplyCategory
-instead of importing it, because `ai` sits below `mail` (ARCHITECTURE.md); a test fails if the
-two differ. classify.py builds its request and reads its answer with these types.
+"unclassified" are decided by the app (D-094), and "other" only by a person. ReplyLabel mirrors
+mail.models.ReplyCategory instead of importing it, because `ai` sits below `mail`
+(ARCHITECTURE.md); a test fails if the two differ. classify.py builds its request and reads its
+answer with these types.
 """
 
 import enum
@@ -24,6 +25,7 @@ class ReplyLabel(enum.StrEnum):
     UNSUBSCRIBE = "unsubscribe"
     UNCLEAR = "unclear"  # set by the app: confidence below the threshold
     UNCLASSIFIED = "unclassified"  # set by the app: the AI was unavailable or answered badly
+    OTHER = "other"  # set only by a person when marking a reply handled
 
 
 # The only labels the model may choose from (D-030).
@@ -48,7 +50,7 @@ class ClassifierOutput(BaseModel):
     @field_validator("category")
     @classmethod
     def _model_may_not_pick_app_labels(cls, value: ReplyLabel) -> ReplyLabel:
-        """Reject "unclear" and "unclassified": only the app may decide those."""
+        """Reject "unclear", "unclassified" and "other": the model may never decide those."""
         if value not in MODEL_LABELS:
             raise ValueError("category is not one the model may choose")
         return value

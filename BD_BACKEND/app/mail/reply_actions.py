@@ -52,8 +52,9 @@ from app.outreach.sending import cancel_remaining_steps, complete_campaign_if_do
 REPLY_RECEIVED_EVENT: Final = "reply.received"
 REPLY_RELABELED_EVENT: Final = "reply.relabeled"
 AUDIT_OBJECT_TYPE: Final = "reply_classification"
-# Out-of-office is the only category after which the sequence continues (D-093).
-_CONTINUES_SEQUENCE: Final = frozenset({ReplyCategory.OUT_OF_OFFICE})
+# Out-of-office is the only category after which the sequence continues (D-093). "Other" is
+# listed too so that a person choosing it never triggers an action (T-675).
+_CONTINUES_SEQUENCE: Final = frozenset({ReplyCategory.OUT_OF_OFFICE, ReplyCategory.OTHER})
 # Categories a rep must label before the reply counts as understood (D-094).
 _NEEDS_ATTENTION: Final = frozenset({ReplyCategory.UNCLEAR, ReplyCategory.UNCLASSIFIED})
 # A rep picks one of the six real categories; the two fallbacks are only set by the app.
@@ -238,6 +239,20 @@ def _bounce_outcome(inbound: InboundMessage, bounce: BounceRecord) -> ReplyOutco
     )
 
 
+def _close_automatic_opt_out(classification: ReplyClassification) -> None:
+    """Mark a new rule-detected unsubscribe handled: the opt-out needs no action (T-676).
+
+    `handled_by` stays empty, which is how the screens tell it apart from a rep's handling. A
+    handled reply starts no SLA reminder.
+    """
+    if (
+        classification.method is ClassificationMethod.RULE
+        and classification.category is ReplyCategory.UNSUBSCRIBE
+        and classification.handled_at is None
+    ):
+        classification.handled_at = now()
+
+
 def apply_reply_outcome(db: Session, inbound: InboundMessage, result: TriageResult) -> ReplyOutcome:
     """Apply the effects of one triaged reply and describe them for the alert code (M6-B).
 
@@ -259,15 +274,18 @@ def apply_reply_outcome(db: Session, inbound: InboundMessage, result: TriageResu
     assert result.classification is not None  # TriageResult sets exactly one of the two
     thread, _, _ = _context(db, inbound)
     first_time = not _reply_was_recorded(db, thread, inbound)
+    if first_time:
+        _close_automatic_opt_out(result.classification)
     return _apply_effects(db, inbound, result.classification, audit_stop=first_time)
 
 
 def apply_unsubscribe_exception(db: Session, candidate: InboundCandidate) -> ReplyOutcome:
     """Opt out the sender of a new "Unsubscribe" email that matched no thread (D-080).
 
-    Nothing was stored for this email, so there is no reply row: the sender is opted out by
-    fixed rule (no AI), every waiting email to that address is cancelled and the matching leads
-    are marked as replied. The opt-out audit is written by `record_reply_opt_out`.
+    No reply row is created here (the poller adds the Inbox entry afterwards, T-676): the
+    sender is opted out by fixed rule (no AI), every waiting email to that address is cancelled
+    and the matching leads are marked as replied. The opt-out audit is written by
+    `record_reply_opt_out`.
 
     Args:
         db: Session of the caller's transaction; the caller commits.
@@ -296,6 +314,16 @@ def apply_unsubscribe_exception(db: Session, candidate: InboundCandidate) -> Rep
         stopped_sequence=cancelled > 0,
         opted_out=True,
     )
+
+
+def keep_ai_result(classification: ReplyClassification) -> None:
+    """Remember the app's own result (AI or fixed rule) before a person changes or confirms it.
+
+    Only the first call stores anything, so later changes never overwrite the original.
+    """
+    by_person = classification.method is ClassificationMethod.MANUAL
+    if classification.ai_category is None and not by_person:
+        classification.ai_category = classification.category
 
 
 def apply_manual_label(
@@ -333,6 +361,7 @@ def apply_manual_label(
         )
         db.add(classification)
     else:
+        keep_ai_result(classification)
         classification.category = category
         classification.method = ClassificationMethod.MANUAL
         # The AI's guess no longer describes the label, so its score and model are cleared.

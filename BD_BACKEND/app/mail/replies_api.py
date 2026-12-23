@@ -4,9 +4,11 @@ Needed so reps (own replies) and admins (read-only) can work the replies the
 pipeline stored, and so the admin can inject a fake reply under the mock sender. Thin handlers:
 the rules, scoping and audit are in replies.py. Permissions: VIEW_REPLIES to read, HANDLE_REPLY
 to mark handled or relabel (then campaign owner or lead owner, object-level), SIMULATE_REPLY to
-simulate. Errors use fixed messages: 404 unknown or not allowed, 409 wrong state, 422 bad label.
+simulate. Errors use fixed messages: 404 unknown or not allowed, 409 wrong state (including
+already handled), 422 bad label or choice.
 """
 
+import logging
 import uuid
 from collections.abc import Callable
 from typing import Annotated, Any
@@ -21,7 +23,10 @@ from app.db import get_session
 from app.mail import replies
 from app.mail.models import ReplyCategory
 from app.mail.replies import (
+    InvalidHandlingError,
     InvalidManualLabelError,
+    NoAiResultError,
+    ReplyAlreadyHandledError,
     ReplyFilters,
     ReplyNotFoundError,
     ReplyNotRelabelableError,
@@ -29,6 +34,7 @@ from app.mail.replies import (
     SimulationNotStoredError,
 )
 from app.mail.reply_schemas import (
+    HandleRequest,
     LabelRequest,
     ReplyDetail,
     ReplyListResponse,
@@ -37,7 +43,9 @@ from app.mail.reply_schemas import (
     SimulateRequest,
 )
 from app.mail.simulate import SimulationNotAllowedError, SimulationTargetNotFoundError
-from app.mail.tasks import queue_triage
+from app.mail.tasks import queue_notify, queue_triage
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/replies", tags=["replies"])
 
@@ -62,6 +70,14 @@ def get_triage_queue() -> Callable[[uuid.UUID], bool]:
 
 
 TriageQueue = Annotated[Callable[[uuid.UUID], bool], Depends(get_triage_queue)]
+
+
+def get_notify_queue() -> Callable[[uuid.UUID], bool]:
+    """FastAPI dependency: the function that queues a reply alert job (tests override it)."""
+    return queue_notify
+
+
+NotifyQueue = Annotated[Callable[[uuid.UUID], bool], Depends(get_notify_queue)]
 
 _NOT_FOUND_RESPONSE = {
     "model": ReplyProblemResponse,
@@ -158,19 +174,63 @@ def get_reply(reply_id: ReplyId, viewer: Viewer, db: Db) -> Any:
         return _reply_not_found()
 
 
+def _already_handled() -> JSONResponse:
+    """The 409 answer for a reply somebody else handled first."""
+    return _problem(CONFLICT, "already_handled", "This reply is already handled")
+
+
 @router.post(
     "/{reply_id}/handled",
     response_model=ReplyDetail,
-    responses={NOT_FOUND: _NOT_FOUND_RESPONSE},
+    responses={
+        NOT_FOUND: _NOT_FOUND_RESPONSE,
+        CONFLICT: {
+            "model": ReplyProblemResponse,
+            "description": "Already handled, or there is no AI result to accept.",
+        },
+        UNPROCESSABLE: {
+            "model": ReplyProblemResponse,
+            "description": "The chosen result or note is not allowed.",
+        },
+    },
 )
-def mark_reply_handled(reply_id: ReplyId, handler: Handler, db: Db, request: Request) -> Any:
+def mark_reply_handled(
+    reply_id: ReplyId,
+    body: HandleRequest,
+    handler: Handler,
+    db: Db,
+    request: Request,
+    notify: NotifyQueue,
+) -> Any:
     """The campaign owner or lead owner marks the reply handled; its SLA reminders stop."""
     try:
-        detail = replies.mark_handled(db, handler, reply_id, ip_address=_client_ip(request))
+        outcome = replies.mark_handled(
+            db,
+            handler,
+            reply_id,
+            via=body.via,
+            category=body.category,
+            note=body.note,
+            ip_address=_client_ip(request),
+        )
     except ReplyNotFoundError:
         return _reply_not_found()
+    except ReplyAlreadyHandledError:
+        return _already_handled()
+    except NoAiResultError:
+        return _problem(CONFLICT, "no_ai_result", "There is no AI result to accept")
+    except InvalidHandlingError as error:
+        # The message is one of the service's fixed sentences, never the input.
+        return _problem(UNPROCESSABLE, "invalid_handling", str(error))
     db.commit()
-    return detail
+    if outcome.send_alert:
+        # After the commit, so the job sees the new result. The handling is already saved, so a
+        # queue failure is logged, not reported as a failed request.
+        try:
+            notify(reply_id)
+        except Exception:  # noqa: BLE001 - any queue failure; the handling is committed
+            logger.exception("could not queue the reply alert for reply %s", reply_id)
+    return outcome.detail
 
 
 @router.post(
@@ -180,11 +240,11 @@ def mark_reply_handled(reply_id: ReplyId, handler: Handler, db: Db, request: Req
         NOT_FOUND: _NOT_FOUND_RESPONSE,
         CONFLICT: {
             "model": ReplyProblemResponse,
-            "description": "Only an unclear or unclassified reply can be relabeled.",
+            "description": "Not unclear or unclassified, or already handled.",
         },
         UNPROCESSABLE: {
             "model": ReplyProblemResponse,
-            "description": "Unclear and unclassified are not labels a rep can pick.",
+            "description": "Unclear, unclassified and other are not labels a rep can pick.",
         },
     },
 )
@@ -198,6 +258,8 @@ def label_reply(
         )
     except ReplyNotFoundError:
         return _reply_not_found()
+    except ReplyAlreadyHandledError:
+        return _already_handled()
     except ReplyNotRelabelableError:
         return _problem(
             CONFLICT, "not_relabelable", "Only an unclear or unclassified reply can be relabeled"

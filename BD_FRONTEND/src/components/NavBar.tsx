@@ -16,7 +16,7 @@ import { usePathname } from "next/navigation";
 import { useId, useState } from "react";
 
 import { useCurrentUser } from "@/lib/auth-context";
-import { activeNavPath } from "@/lib/nav-active";
+import { activeNavPath, isGroupActive } from "@/lib/nav-active";
 import { buildNavModel, type NavLinkItem } from "@/lib/nav-menu";
 
 import NavIcon, { ADMIN_MENU_ICON_KEY } from "./NavIcons";
@@ -51,8 +51,10 @@ function Chevron({ open }: Readonly<{ open: boolean }>) {
 /** An expandable section: opens by itself while one of its pages is current. */
 function SideGroup({ label, href, iconKey, items, activePath }: GroupProps) {
   const listId = useId();
-  const groupActive =
-    (href !== undefined && activePath === href) || items.some((item) => item.path === activePath);
+  const groupActive = isGroupActive(activePath, items, href);
+  // Put on the parent row (link or button): the one hook the highlight style uses. It follows the
+  // current page only, never whether the section is open.
+  const highlight = groupActive ? "true" : undefined;
   // A manual open or close only holds for the page it was made on; moving to another page goes
   // back to "open while one of my pages is current".
   const [manual, setManual] = useState<{ open: boolean; forPath: string | null } | null>(null);
@@ -69,6 +71,7 @@ function SideGroup({ label, href, iconKey, items, activePath }: GroupProps) {
             aria-label={label} // T-649: the collapsed rail hides the label, so the name is set here
             title={label}
             aria-current={activePath === href ? "page" : undefined}
+            data-active={highlight}
           >
             <NavIcon iconKey={iconKey} />
             <span className="side-label">{label}</span>
@@ -93,6 +96,7 @@ function SideGroup({ label, href, iconKey, items, activePath }: GroupProps) {
           aria-expanded={open}
           aria-controls={open ? listId : undefined}
           onClick={toggle}
+          data-active={highlight}
         >
           <NavIcon iconKey={iconKey} />
           <span className="side-label">{label}</span>

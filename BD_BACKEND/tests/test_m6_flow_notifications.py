@@ -139,7 +139,7 @@ def test_reminders_repeat_hourly_and_stop_when_marked_handled(
 
     # The rep marks the reply handled through the real route; the reminders stop for good.
     client = _signed_in(db_session, app, flow.owner)
-    response = client.post(f"/replies/{reply_id}/handled")
+    response = client.post(f"/replies/{reply_id}/handled", json={"via": "ai"})
     assert response.status_code == 200
     classification = db_session.scalars(
         select(ReplyClassification).where(ReplyClassification.inbound_message_id == reply_id)
@@ -161,7 +161,8 @@ def test_a_reply_handled_before_it_is_due_never_gets_a_reminder(
 
     at(REPLY_RECEIVED_AT + timedelta(minutes=30))  # type: ignore[operator]
     client = _signed_in(db_session, app, flow.owner)
-    assert client.post(f"/replies/{reply_id}/handled").status_code == 200
+    handled = client.post(f"/replies/{reply_id}/handled", json={"via": "ai"})
+    assert handled.status_code == 200
 
     at(FIRST_SWEEP_AT)  # type: ignore[operator]
     result = sla_sweep(db_session)

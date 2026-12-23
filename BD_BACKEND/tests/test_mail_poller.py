@@ -99,7 +99,7 @@ def test_unmatched_mail_is_dropped_and_never_stored(db_session: Session) -> None
     assert result.pending_triage == ()
 
 
-def test_the_unsubscribe_exception_opts_out_by_rule_and_stores_no_reply(
+def test_the_unsubscribe_exception_opts_out_by_rule_and_shows_one_inbox_entry(
     db_session: Session,
 ) -> None:
     """D-080: subject "Unsubscribe" from an emailed address matching no thread opts it out."""
@@ -115,7 +115,7 @@ def test_the_unsubscribe_exception_opts_out_by_rule_and_stores_no_reply(
     )
     result = poll_mailbox(db_session, _mailbox(db_session, sequence), ListSource(request))
     assert result.unsubscribe_exceptions == 1
-    assert _count(db_session, InboundMessage) == 0
+    assert _count(db_session, InboundMessage) == 1
     assert db_session.scalars(select(OptOut.email_normalized)).all() == [sequence.address]
 
 

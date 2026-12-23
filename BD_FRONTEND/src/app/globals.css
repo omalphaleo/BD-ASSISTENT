@@ -821,7 +821,7 @@ input[type="radio"]:focus-visible {
 
 .side-link[aria-current="page"],
 .side-sublink[aria-current="page"],
-.side-group[data-active="true"] > .side-link-button {
+.side-link[data-active="true"] {
   color: var(--navbar-fg);
   font-weight: 800;
   background: rgba(255, 255, 255, 0.15);
@@ -993,7 +993,8 @@ input[type="radio"]:focus-visible {
   background: var(--bg-hover);
 }
 
-.drawer-nav a[aria-current="page"] {
+.drawer-nav a[aria-current="page"],
+.drawer-nav a[data-active="true"] {
   font-weight: 600;
   color: var(--accent-primary);
   background: var(--accent-soft, var(--bg-hover));
@@ -2086,16 +2087,25 @@ input[type="radio"]:focus-visible {
   border-radius: 10px;
 }
 
+/* T-678: fills the card. Fixed layout takes the column shares from the <colgroup>; min-width keeps
+   every column readable, after which the box above scrolls. */
 .preview-table {
+  --preview-row-col: calc(64 * var(--u));
+  --preview-col-min: 161px; /* T-637: +15% */
+  table-layout: fixed;
+  width: 100%;
+  min-width: calc(var(--preview-row-col) + var(--preview-units, 1) * var(--preview-col-min));
   border-collapse: separate;
   border-spacing: 0;
   font-size: var(--text-sm);
 }
 
+.preview-col-row {
+  width: var(--preview-row-col);
+}
+
 .preview-table th,
 .preview-table td {
-  min-width: 161px; /* T-637: +15% */
-  max-width: 276px;
   padding: 10px 14px;
   text-align: left;
   vertical-align: middle;
@@ -2123,13 +2133,11 @@ input[type="radio"]:focus-visible {
   position: sticky;
   left: 0;
   z-index: 1;
-  min-width: 72px;
-  max-width: 72px;
 }
 
 .preview-table .sticky-name {
   position: sticky;
-  left: 72px;
+  left: var(--preview-row-col);
   z-index: 1;
   border-right: 1px solid var(--border-subtle);
 }
@@ -2148,10 +2156,24 @@ input[type="radio"]:focus-visible {
 
 .preview-text,
 .preview-tags {
+  display: block;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Keyboard focus on cut text shows the whole value (the mouse has the tooltip). */
+.preview-text:focus-visible,
+.preview-tags:focus-visible {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  outline-offset: -2px; /* inside the cell, which clips */
+}
+
+/* A cell warning wraps under its value instead of being cut. */
+.preview-table td mark {
+  white-space: normal;
 }
 
 .preview-tags .badge {
@@ -2160,7 +2182,6 @@ input[type="radio"]:focus-visible {
 
 /* Opened: the cell grows inline and wraps, so the full list can be read. */
 .preview-table td:has(.preview-cell-open) {
-  max-width: 420px;
   white-space: normal;
 }
 
@@ -3635,18 +3656,88 @@ form.profile-dialog-form .editable-field textarea[readonly] {
   word-break: break-all;
 }
 
-/* T-636: the Import upload box in its "file selected" and "uploading" states. */
-.dropzone-selected {
-  cursor: default;
-  background: var(--accent-soft);
-  border: 1px solid var(--accent-primary);
+/* T-679: the Import upload box. Blue with no file, green with one, red when refused. The soft
+   corner shapes are background gradients: decoration only, nothing for a screen reader. */
+.upload-box {
+  --upload-base: var(--info-soft);
+  --upload-line: var(--info-border);
+  --upload-shape: color-mix(in srgb, var(--upload-line) 10%, transparent);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-5);
+  text-align: center;
+  background:
+    radial-gradient(circle at 100% 0, var(--upload-shape) 0 110px, transparent 111px),
+    radial-gradient(circle at 92% 100%, var(--upload-shape) 0 70px, transparent 71px),
+    var(--upload-base);
+  border: 2px dashed var(--upload-line);
+  border-radius: var(--radius-card);
 }
 
-.dropzone-selected:hover {
-  background: var(--accent-soft);
+.upload-box-empty {
+  cursor: pointer;
 }
 
-.file-chip {
+.upload-box-empty[data-dragging="true"] {
+  --upload-base: color-mix(in srgb, var(--info-border) 14%, var(--info-soft));
+  --upload-line: var(--info);
+}
+
+.upload-box-ready {
+  --upload-base: var(--ok-soft);
+  --upload-line: var(--ok-border);
+}
+
+.upload-box-error {
+  --upload-base: var(--danger-soft);
+  --upload-line: var(--danger-border);
+}
+
+.upload-box-icon {
+  display: inline-flex;
+  color: var(--info);
+}
+
+.upload-box-icon svg {
+  width: calc(56 * var(--u));
+  height: calc(56 * var(--u));
+}
+
+.upload-box-title {
+  font-size: var(--text-large);
+}
+
+.upload-hint {
+  color: var(--text-secondary);
+}
+
+.upload-input {
+  position: absolute;
+  pointer-events: none;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.upload-watermark {
+  position: absolute;
+  top: 50%;
+  right: var(--space-6);
+  color: var(--ok);
+  opacity: 0.18;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.upload-watermark svg {
+  width: calc(96 * var(--u));
+  height: calc(96 * var(--u));
+}
+
+.upload-file {
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -3654,24 +3745,94 @@ form.profile-dialog-form .editable-field textarea[readonly] {
   text-align: left;
 }
 
-.file-chip-icon {
+.upload-file-mark {
+  display: grid;
   flex: none;
-  width: 32px;
-  height: 32px;
-  color: var(--accent-primary);
+  place-items: center;
+  width: calc(40 * var(--u));
+  height: calc(40 * var(--u));
+  color: var(--accent-fg);
+  background: var(--ok);
+  border-radius: 50%;
 }
 
-.file-chip-text {
+.upload-file-mark svg {
+  width: calc(22 * var(--u));
+  height: calc(22 * var(--u));
+}
+
+.upload-remove svg {
+  width: calc(16 * var(--u));
+  height: calc(16 * var(--u));
+}
+
+.upload-box-error .upload-file-mark {
+  background: var(--danger);
+}
+
+.upload-file-text {
   display: flex;
   flex-direction: column;
   min-width: 0;
 }
 
-.file-chip-actions {
+/* The name (and its tooltip wrapper) may shrink, so a long one is cut instead of widening the box. */
+.upload-file-text > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.upload-file-name {
+  display: block;
+  max-width: 480px;
+  font-weight: 700;
+}
+
+.upload-box-error .upload-hint {
+  color: var(--danger);
+}
+
+.upload-box-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: var(--space-2);
+}
+
+.upload-remove:not(:disabled),
+.upload-remove:hover:not(:disabled) {
+  border-color: var(--ok-border);
+}
+
+.upload-again:not(:disabled),
+.upload-again:hover:not(:disabled) {
+  color: var(--accent-fg);
+  background: var(--ok);
+  border-color: var(--ok);
+}
+
+.upload-again:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ok) 85%, black);
+}
+
+.upload-box-error .upload-remove:not(:disabled) {
+  border-color: var(--danger-border);
+}
+
+.upload-box-error .upload-again:not(:disabled) {
+  background: var(--danger);
+  border-color: var(--danger);
+}
+
+/* Small screens: no corner shapes and no large check. */
+@media (max-width: 482px) {
+  .upload-box {
+    --upload-shape: transparent;
+  }
+
+  .upload-watermark {
+    display: none;
+  }
 }
 
 /* No progress events from the upload call: a bar with a moving segment (no value). */
@@ -7378,38 +7539,134 @@ form.profile-dialog-form .editable-field textarea[readonly] {
   margin-inline: auto;
 }
 
+/* T-680: the form spacing of the Email structures page (Company details and the Configure forms).
+   --form-px is one pixel as seen on screen at 100% browser zoom: the app unit without --ui-scale. */
+.company-card,
+.accordion-body:has(> .structure-form) {
+  --form-px: calc(var(--u) / var(--ui-scale));
+  --form-label-gap: calc(6 * var(--form-px));
+  --form-row-gap: calc(20 * var(--form-px));
+  --form-column-gap: calc(24 * var(--form-px));
+  --form-footer-gap: calc(16 * var(--form-px));
+  padding: calc(24 * var(--form-px));
+}
+
 /* Company details card on the Email structures page (T-526): two fields per row, logo preview. */
 .company-card {
   margin: var(--space-4) 0;
 }
 
+.company-card > h2 {
+  margin: 0 0 var(--form-label-gap);
+}
+
+.company-card > h2 + p {
+  margin: 0 0 var(--form-row-gap);
+}
+
+/* Cells start at the top, so two inputs stay level whatever is written under them. */
 .company-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4);
-  margin-top: var(--space-3);
+  gap: var(--form-row-gap) var(--form-column-gap);
 }
 
+.company-card .company-field {
+  gap: var(--form-label-gap);
+}
+
+.company-field p {
+  margin: 0;
+}
+
+/* The preview is taken out of the flow, so it never changes the row's height or spacing. */
 .company-logo-row {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
+  --logo-width: 96px;
+  position: relative;
 }
 
-.company-logo-row > :first-child {
-  flex: 1;
-  min-width: 0;
+.company-logo-row:has(> :nth-child(2)) {
+  padding-right: calc(var(--logo-width) + 12 * var(--form-px));
+}
+
+/* Centred on the input: label line (20px, see ui.module.css), gap, then half the input. */
+.company-logo-row > :nth-child(2) {
+  position: absolute;
+  top: calc(20px + var(--form-label-gap) + var(--control-height-md) / 2);
+  right: 0;
+  width: var(--logo-width);
+  margin: 0;
+  transform: translateY(-50%);
 }
 
 .company-logo-preview {
-  width: 96px;
   height: auto;
-  margin-top: 26px; /* lines the picture up with the box below its label */
+  max-height: var(--logo-width);
+  object-fit: contain;
+}
+
+.company-card .card-footer,
+.structure-form .card-footer {
+  margin-top: var(--form-row-gap);
+  padding-top: var(--form-footer-gap);
+}
+
+.company-card form > p.field-hint {
+  margin: var(--form-row-gap) 0 0;
+}
+
+/* The Configure forms of the email structures: the same spacing. */
+.structure-form .word-limits {
+  column-gap: var(--form-column-gap);
+  padding: 0 0 var(--form-row-gap);
+}
+
+.structure-form .word-limits-text {
+  padding-top: 0;
+}
+
+.structure-form .field:not(.section-textarea),
+.structure-form .field-assist,
+.structure-form label.section-textarea {
+  gap: var(--form-label-gap);
+}
+
+/* Label, box and help text sit one gap apart; the older margins around them would add to it. */
+.structure-form .ai-bar-top-split,
+.structure-form .section-textarea {
+  margin-block: 0;
+}
+
+.structure-form .section-body {
+  padding: var(--form-column-gap);
+}
+
+.structure-form .section-body .field-hint {
+  margin-top: var(--form-label-gap);
+}
+
+/* The character limit keeps its label beside the box. */
+.structure-form .section-controls {
+  gap: var(--form-row-gap) var(--form-column-gap);
+  margin-top: var(--form-row-gap);
+}
+
+.structure-form .section-controls .field {
+  gap: var(--form-label-gap);
 }
 
 @media (max-width: 482px) {
+  .company-card,
+  .accordion-body:has(> .structure-form) {
+    padding: calc(16 * var(--form-px));
+  }
+
   .company-fields {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .structure-form .section-body {
+    padding: calc(16 * var(--form-px));
   }
 }
 

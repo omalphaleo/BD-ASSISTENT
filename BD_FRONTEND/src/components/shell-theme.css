@@ -91,9 +91,10 @@
 }
 
 /* Top-level items (T-616 restores T-583): the current page, or an active section, is a solid navy
-   pill with white icon and text and a soft shadow. */
+   pill with white icon and text and a soft shadow. `data-active` is the one mark for every item with
+   sub-items (T-677). */
 .side-link[aria-current="page"],
-.side-group[data-active="true"] > .side-link-button {
+.side-link[data-active="true"] {
   font-weight: 600;
   color: #ffffff;
   background: #0f234b;
@@ -711,7 +712,7 @@
 
 .app-sidebar .side-link[aria-current="page"],
 .app-sidebar .side-sublink[aria-current="page"],
-.app-sidebar .side-group[data-active="true"] > .side-link-button {
+.app-sidebar .side-link[data-active="true"] {
   font-weight: 600;
   color: #ffffff;
   background: #0f234b;
@@ -721,13 +722,18 @@
 
 .app-sidebar .side-link[aria-current="page"]:hover,
 .app-sidebar .side-sublink[aria-current="page"]:hover,
-.app-sidebar .side-group[data-active="true"] > .side-link-button:hover {
+.app-sidebar .side-link[data-active="true"]:hover {
   color: #ffffff;
   background: #18346b;
 }
 
 .app-sidebar .side-group[data-active="true"] .side-toggle {
   color: #ffffff;
+}
+
+/* The arrow lies on the navy row, so its focus ring is white too (T-677). */
+.app-sidebar .side-group[data-active="true"] .side-toggle:focus-visible {
+  outline-color: #ffffff;
 }
 
 /* Bottom profile card: name and email each on one line with an ellipsis, 12px padding all round
@@ -823,21 +829,18 @@
 
   /* Current page, or a group whose child page is current: the same navy square, white icon. */
   .app-shell[data-sidebar="closed"] .app-sidebar .side-link[aria-current="page"],
-  .app-shell[data-sidebar="closed"] .app-sidebar .side-group[data-active="true"] .side-group-head .side-link,
-  .app-shell[data-sidebar="closed"] .app-sidebar .side-group[data-active="true"] > .side-link-button {
+  .app-shell[data-sidebar="closed"] .app-sidebar .side-link[data-active="true"] {
     color: #ffffff;
     background: none;
   }
 
   .app-shell[data-sidebar="closed"] .app-sidebar .side-link[aria-current="page"]::before,
-  .app-shell[data-sidebar="closed"] .app-sidebar .side-group[data-active="true"] .side-group-head .side-link::before,
-  .app-shell[data-sidebar="closed"] .app-sidebar .side-group[data-active="true"] > .side-link-button::before {
+  .app-shell[data-sidebar="closed"] .app-sidebar .side-link[data-active="true"]::before {
     background: #0f234b;
   }
 
   .app-shell[data-sidebar="closed"] .app-sidebar .side-link[aria-current="page"]:hover::before,
-  .app-shell[data-sidebar="closed"] .app-sidebar .side-group[data-active="true"] .side-group-head .side-link:hover::before,
-  .app-shell[data-sidebar="closed"] .app-sidebar .side-group[data-active="true"] > .side-link-button:hover::before {
+  .app-shell[data-sidebar="closed"] .app-sidebar .side-link[data-active="true"]:hover::before {
     background: #18346b;
   }
 }

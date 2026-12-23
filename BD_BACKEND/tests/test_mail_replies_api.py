@@ -213,17 +213,18 @@ def test_detail_of_another_reps_reply_is_not_found(db_session: Session, app: Fas
 
 
 def test_owner_marks_handled_once_and_audits_once(db_session: Session, app: FastAPI) -> None:
-    """Marking sets handled_at and handled_by; repeating changes nothing and audits once."""
+    """Marking sets handled_at and handled_by; repeating is refused and audits once."""
     sequence = make_sent_sequence(db_session)
     reply = _reply(db_session, sequence)
     owner = _owner(db_session, sequence)
     client = _client(db_session, app, owner)
-    first = client.post(f"/replies/{reply.id}/handled")
+    first = client.post(f"/replies/{reply.id}/handled", json={"via": "ai"})
     assert first.status_code == 200
     stored = db_session.get(ReplyClassification, _classification_id(db_session, reply))
     assert stored.handled_by == owner.id
     stamp = stored.handled_at
-    assert client.post(f"/replies/{reply.id}/handled").status_code == 200
+    again = client.post(f"/replies/{reply.id}/handled", json={"via": "ai"})
+    assert again.status_code == 409
     db_session.refresh(stored)
     assert stored.handled_at == stamp
     assert _audit_count(db_session, "reply.handled") == 1
@@ -239,13 +240,15 @@ def test_lead_owner_may_act_but_view_granted_rep_and_admin_may_not(
     sequence.person.owner_id = lead_owner.id
     db_session.add(RepViewAccess(viewer_id=viewer.id, target_id=sequence.campaign.owner_id))
     db_session.flush()
-    url = f"/replies/{reply.id}/handled"
-    assert _client(db_session, app, viewer).post(url).status_code == 404
+    url, choice = f"/replies/{reply.id}/handled", {"via": "ai"}
+    assert _client(db_session, app, viewer).post(url, json=choice).status_code == 404
     assert (
-        _client(db_session, app, make_user(db_session, role=UserRole.ADMIN)).post(url).status_code
+        _client(db_session, app, make_user(db_session, role=UserRole.ADMIN))
+        .post(url, json=choice)
+        .status_code
         == 403
     )
-    assert _client(db_session, app, lead_owner).post(url).status_code == 200
+    assert _client(db_session, app, lead_owner).post(url, json=choice).status_code == 200
 
 
 def test_relabel_unclear_stops_the_sequence_and_audits(db_session: Session, app: FastAPI) -> None:

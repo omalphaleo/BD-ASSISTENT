@@ -5010,6 +5010,52 @@
         "title": "GuidanceResponse",
         "type": "object"
       },
+      "HandleRequest": {
+        "description": "The rep's choice when marking a reply handled.",
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReplyCategory"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Manual only: the chosen result (not unclear or unclassified)."
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Manual only: optional note, required text for 'other'.",
+            "title": "Note"
+          },
+          "via": {
+            "$ref": "#/components/schemas/HandledVia"
+          }
+        },
+        "required": [
+          "via"
+        ],
+        "title": "HandleRequest",
+        "type": "object"
+      },
+      "HandledVia": {
+        "description": "Whether the rep accepted the AI's result or chose one when marking a reply handled.",
+        "enum": [
+          "ai",
+          "manual"
+        ],
+        "title": "HandledVia",
+        "type": "string"
+      },
       "IgnoreCheckRequest": {
         "additionalProperties": false,
         "description": "Ignore (true) or restore (false) one failed check of one email (T-347).",
@@ -6051,7 +6097,7 @@
         "properties": {
           "category": {
             "$ref": "#/components/schemas/ReplyCategory",
-            "description": "One of the six real categories; unclear and unclassified are refused (422)."
+            "description": "One of the six real categories; the other three are refused (422)."
           }
         },
         "required": [
@@ -9405,7 +9451,8 @@
           "wrong_person",
           "unsubscribe",
           "unclear",
-          "unclassified"
+          "unclassified",
+          "other"
         ],
         "title": "ReplyCategory",
         "type": "string"
@@ -9431,6 +9478,34 @@
       "ReplyDetail": {
         "description": "A reply with the whole conversation, oldest first.",
         "properties": {
+          "ai_result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReplyCategory"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What 'Handle by AI' would accept; empty when that choice is not possible."
+          },
+          "ai_unavailable_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why 'Handle by AI' is not possible.",
+            "title": "Ai Unavailable Reason"
+          },
+          "auto_opted_out": {
+            "description": "Unsubscribe found by the fixed rule and handled by the app: no action needed.",
+            "title": "Auto Opted Out",
+            "type": "boolean"
+          },
           "campaign_id": {
             "format": "uuid",
             "title": "Campaign Id",
@@ -9476,6 +9551,40 @@
             ],
             "title": "Handled At"
           },
+          "handled_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handled By Name"
+          },
+          "handled_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Plain text: show it escaped, never as HTML.",
+            "title": "Handled Note"
+          },
+          "handled_via": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HandledVia"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty if not handled, or handled earlier."
+          },
           "is_simulated": {
             "title": "Is Simulated",
             "type": "boolean"
@@ -9484,8 +9593,13 @@
             "title": "Lead Name",
             "type": "string"
           },
+          "lead_opted_out": {
+            "description": "The lead or the sender has an active opt-out.",
+            "title": "Lead Opted Out",
+            "type": "boolean"
+          },
           "method": {
-            "description": "rule, ai or manual.",
+            "description": "rule, ai or manual; none when not classified yet.",
             "title": "Method",
             "type": "string"
           },
@@ -9531,8 +9645,15 @@
           "handled_at",
           "needs_attention",
           "is_simulated",
+          "auto_opted_out",
           "can_act",
-          "thread"
+          "thread",
+          "ai_result",
+          "ai_unavailable_reason",
+          "lead_opted_out",
+          "handled_via",
+          "handled_by_name",
+          "handled_note"
         ],
         "title": "ReplyDetail",
         "type": "object"
@@ -9540,6 +9661,11 @@
       "ReplyListItem": {
         "description": "One classified reply as the Replies list shows it.",
         "properties": {
+          "auto_opted_out": {
+            "description": "Unsubscribe found by the fixed rule and handled by the app: no action needed.",
+            "title": "Auto Opted Out",
+            "type": "boolean"
+          },
           "campaign_id": {
             "format": "uuid",
             "title": "Campaign Id",
@@ -9589,7 +9715,7 @@
             "type": "string"
           },
           "method": {
-            "description": "rule, ai or manual.",
+            "description": "rule, ai or manual; none when not classified yet.",
             "title": "Method",
             "type": "string"
           },
@@ -9627,7 +9753,8 @@
           "received_at",
           "handled_at",
           "needs_attention",
-          "is_simulated"
+          "is_simulated",
+          "auto_opted_out"
         ],
         "title": "ReplyListItem",
         "type": "object"
@@ -27558,6 +27685,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HandleRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -27598,6 +27735,16 @@
               }
             },
             "description": "No such reply, or the caller may not see or act on it."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplyProblemResponse"
+                }
+              }
+            },
+            "description": "Already handled, or there is no AI result to accept."
           },
           "422": {
             "content": {
@@ -27691,7 +27838,7 @@
                 }
               }
             },
-            "description": "Only an unclear or unclassified reply can be relabeled."
+            "description": "Not unclear or unclassified, or already handled."
           },
           "422": {
             "content": {

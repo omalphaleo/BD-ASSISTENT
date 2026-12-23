@@ -38,7 +38,7 @@ class IngestKind(enum.StrEnum):
     STORED = "stored"
     DUPLICATE = "duplicate"  # already stored by an earlier poll: nothing changed
     UNMATCHED = "unmatched"  # no app-sent thread (or unusable ids): nothing stored (D-016)
-    UNSUBSCRIBE_EXCEPTION = "unsubscribe_exception"  # D-080: nothing stored, A3 opts out
+    UNSUBSCRIBE_EXCEPTION = "unsubscribe_exception"  # D-080: not stored here, the poller acts
     # "Unsubscribe" from a sender matching nobody: nothing stored, a person is alerted.
     UNMATCHED_UNSUBSCRIBE = "unmatched_unsubscribe"
 
@@ -117,7 +117,7 @@ def _bounce_thread(
     return thread, signal
 
 
-def _store(
+def store_reply(
     db: Session, thread: MailThread, candidate: InboundCandidate, sender: str
 ) -> IngestResult:
     """Insert the reply under a savepoint so a concurrent identical insert is a duplicate."""
@@ -173,11 +173,11 @@ def ingest_candidate(db: Session, candidate: InboundCandidate) -> IngestResult:
         return IngestResult(IngestKind.DUPLICATE, existing, thread)
     bounced = _bounce_thread(db, candidate)
     if bounced is not None:
-        stored = _store(db, bounced[0], candidate, sender)
+        stored = store_reply(db, bounced[0], candidate, sender)
         return IngestResult(stored.kind, stored.inbound, stored.thread, bounce=bounced[1])
     thread = find_thread_for(db, candidate)
     if thread is not None:
-        return _store(db, thread, candidate, sender)
+        return store_reply(db, thread, candidate, sender)
     if not _is_unsubscribe_subject(candidate.subject):
         return IngestResult(IngestKind.UNMATCHED)
     if _is_lead_address(db, sender) or _app_has_emailed(db, sender):

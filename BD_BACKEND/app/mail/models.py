@@ -14,6 +14,7 @@ import enum
 import uuid
 from datetime import datetime
 from decimal import Decimal
+from typing import Final
 
 from sqlalchemy import (
     Boolean,
@@ -36,6 +37,9 @@ from app.core.clock import now
 from app.core.model_helpers import TimestampMixin, enum_column, in_check, uuid_pk
 from app.db import Base
 
+# Longest note (or "Other" text) a rep may add when marking a reply handled.
+HANDLED_NOTE_MAX_LENGTH: Final = 200
+
 
 class ReplyCategory(enum.StrEnum):
     """What a reply is. The six agreed categories (D-030) plus the two safe fallbacks (D-094)."""
@@ -48,6 +52,14 @@ class ReplyCategory(enum.StrEnum):
     UNSUBSCRIBE = "unsubscribe"
     UNCLEAR = "unclear"  # confidence below the threshold: the rep labels it (D-094)
     UNCLASSIFIED = "unclassified"  # the AI was unavailable: handled like unclear (D-094)
+    OTHER = "other"  # set only by a person when marking handled; runs no action (T-675)
+
+
+class HandledVia(enum.StrEnum):
+    """Whether the rep accepted the AI's result or chose one when marking a reply handled."""
+
+    AI = "ai"
+    MANUAL = "manual"
 
 
 class ClassificationMethod(enum.StrEnum):
@@ -200,8 +212,8 @@ class SystemEmail(Base):
 class InboundMessage(Base):
     """A received email that matched a thread. Unmatched mail is dropped, never stored.
 
-    The one exception is an unsubscribe email outside any thread (D-080): it opts the sender
-    out directly and stores no row here.
+    An unsubscribe email outside any thread (D-080) opts the sender out directly; it is then
+    stored under the latest email sent to that address, or not at all when none matches.
     """
 
     __tablename__ = "inbound_messages"
@@ -281,6 +293,14 @@ class ReplyClassification(TimestampMixin, Base):
     # reply becomes "unclear" (D-094).
     confidence: Mapped[Decimal | None] = mapped_column(Numeric(3, 2), nullable=True)
     model_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    # The result before a person first changed or confirmed it; `category` holds the current one.
+    ai_category: Mapped[ReplyCategory | None] = mapped_column(
+        enum_column(ReplyCategory), nullable=True
+    )
+    # How the reply was handled and the rep's note (or the "Other" text). Empty for replies
+    # handled before these columns existed.
+    handled_via: Mapped[HandledVia | None] = mapped_column(enum_column(HandledVia), nullable=True)
+    handled_note: Mapped[str | None] = mapped_column(String(HANDLED_NOTE_MAX_LENGTH), nullable=True)
     # The rep marks a reply handled after answering it in Outlook (D-105); SET NULL keeps the
     # record when that rep is deleted.
     handled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -300,6 +320,12 @@ class ReplyClassification(TimestampMixin, Base):
         CheckConstraint(
             "handled_by IS NULL OR handled_at IS NOT NULL",
             name="ck_reply_classifications_handler_has_time",
+        ),
+        in_check("ai_category", ReplyCategory, "ck_reply_classifications_ai_category_valid"),
+        in_check("handled_via", HandledVia, "ck_reply_classifications_handled_via_valid"),
+        CheckConstraint(
+            "handled_via IS NULL OR handled_at IS NOT NULL",
+            name="ck_reply_classifications_handled_via_has_time",
         ),
         UniqueConstraint("inbound_message_id", name="uq_reply_classifications_inbound_message_id"),
         Index("ix_reply_classifications_handled_by", "handled_by"),
