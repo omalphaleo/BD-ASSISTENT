@@ -11295,8 +11295,170 @@ Status update: Completed (2026-12-22).
 
 ## T-641: Sentence search is slow with the local model (2026-12-22)
 
-Status: In progress
+Status: Needs input
 
 Prompt:
 
 > it take too  much time for search by sentence feature
+
+## T-670: Check an account password (2026-12-22)
+
+Prompt:
+> i want to check password of this account
+
+Status: Needs input
+
+Summary: Explained that stored passwords are Argon2id hashes and cannot be read back; offered verify or reset and asked which account.
+
+Status update: Needs input (2026-12-22)
+
+Summary: The PC runs qwen3:8b on CPU (about 35 tok/s reading, 6 tok/s writing). Turned thinking off and fixed the audit model name; the real search prompt still exceeds 120 s and the 4096 context, so advised Groq or a GPU.
+
+Status update: Needs input (2026-12-22).
+
+Status: see update above.
+
+Note: the last "Summary" and "Status update" lines before this note belong to T-641 (sentence search speed), not to the entry that was appended in between.
+
+## T-671: Command to list all users (2026-12-22)
+
+Prompt:
+> give command to see all user?
+
+Status: Completed
+
+Summary: Gave a Docker Compose psql command that lists users without password hashes; not run.
+
+Status update: Completed (2026-12-22)
+
+## T-672: srushti.b cannot log in, even after password reset (2026-12-22)
+
+Prompt:
+> i am not able to login with srushti.b@alphaleo.tech it show wrong password and when i send reset password it also show incorrect password with it to
+
+Status: Completed
+
+Summary: Cause found in audit_log: 5 bad passwords locked the account for up to 15 minutes; a password reset does not lift the block, so the new temporary password was rejected too. No code or data changed.
+
+Status update: Completed (2026-12-22)
+
+## T-673: Remove the login lock from the database (2026-12-22)
+
+Prompt:
+> okay so remove this from database so that i can login with this account remove lock
+
+Status: Needs input
+
+Summary: The lock is counted from audit_log rows, which triggers protect from deletion; it expires by itself at about 4:04 PM IST. Nothing deleted; asked the user to confirm if they still want it.
+
+Status update: Needs input (2026-12-22)
+
+## T-674: How to see whether Ollama is working on a request (2026-12-22)
+
+Status: Completed
+
+Prompt:
+
+> how can i know ollama is working on my request ?
+
+Summary: Explained checking CPU use, the Ollama server log and ollama ps on the Windows PC. No code change.
+
+Status update: Completed (2026-12-22).
+
+Follow-up (under T-674, 2026-12-22): the user pasted `ollama ps` output from the Windows PC.
+
+Summary: Model is loaded, 100% CPU, 4096 context; asked for the graphics card name. Status update: Needs input (2026-12-22).
+
+## T-675: Run the model on the Mac instead of the Windows PC (2026-12-22)
+
+Status: Completed
+
+Prompt:
+
+> if i want to run model in my own laptop or mac so what changes should i do to see changes in my app
+
+Summary: Explained installing Ollama on the Mac, stopping the relay and pointing OLLAMA_BASE_URL at host.docker.internal; no code change.
+
+Status update: Completed (2026-12-22).
+
+Follow-up (under T-675, 2026-12-22): the user ran the container check and got 200.
+
+Summary: Checked which Ollama answers on port 11434. Status update: Completed (2026-12-22).
+
+## T-676: Improve local Ollama (qwen3:8b) email generation quality (2026-12-22)
+
+Status: Needs input
+
+Prompt:
+
+> Improve the email generation output quality for our local Ollama (`qwen3:8b`) adapter so it matches the depth, specificity, and structure of the Groq adapter.
+>
+> ### Context & Observed Gap
+> - **Current `qwen3:8b` output:** compresses the pitch into one vague sentence.
+> - **Target output (Groq baseline):** Includes a tailored `Subject:` line, references specific lead/company tech stack or pain points from the context, explains 2–3 concrete Salesforce outcomes (e.g., automated follow-ups, custom dashboards, scalable setup without stretching IT budget), and preserves the exact signature block.
+>
+> ### Tasks
+> 1. **Audit the prompt builder & Ollama adapter** (check `OllamaAdapter` and wherever the outreach email system/user prompts are constructed). Confirm that all lead enrichment fields (company description, role, tech stack/tools, pain points) are actually being passed cleanly to the Ollama request payload and not truncated by a small `num_ctx`.
+> 2. **Tighten the prompt for an 8B model:**
+>    - Enforce an explicit output format starting with `Subject: <tailored subject>` followed by a blank line and the email body.
+>    - Add explicit negative constraints: forbid generic filler phrases ("streamlining processes", "improving team efficiency", "likely focused on").
+>    - Require the model to reference **at least 1–2 specific details** from the provided lead/company context (tools, website, products, or team size) and tie them to **2–3 concrete Salesforce benefits** (not a single summary sentence).
+>    - Add a length target (e.g., 85–130 words excluding the signature) and **one concise few-shot example** showing the expected depth and formatting (without leaking the example company name into real outputs).
+> 3. **Tune Ollama generation parameters** in `OllamaAdapter`:
+>    - Set `options.num_ctx` to at least `4096` (or higher if the enriched prompt requires it) so lead context isn't silently dropped.
+>    - Set `options.num_predict` to at least `512` (more if thinking tokens are enabled before stripping `<think>` tags) so the response isn't cut short.
+>    - Adjust `options.temperature` (around `0.3`–`0.5`) and `options.repeat_penalty` (around `1.05`–`1.1`) for more specific, less generic phrasing.
+>    - Ensure `<think>...</think>` stripping still runs cleanly and never leaves leading blank lines before `Subject:`.
+> 4. **Verify & Safeguard:**
+>    - Add a lightweight post-processing check (or fallback parser) to ensure `Subject:` is present and parsed cleanly.
+>    - Keep the changes scoped to the Ollama adapter / prompt builder without breaking the Groq adapter or existing signature rendering.
+>    - Run the relevant unit tests (or add one testing `qwen3:8b` response parsing with `<think>` tags + `Subject:` extraction). Show me a quick before/after diff of the prompt and adapter options before finalizing.
+
+Summary: Moved Ollama to native /api/chat (context 8192, output 2048, capped temperature, repeat penalty), added local prompt EMAIL_DRAFT_SEQUENCE_LOCAL@1 and "Subject:" clean-up; checked on qwen3:8b with a synthetic lead. ruff clean; 4801 tests pass, 1 fails the same way on the last commit (test_admin_finalize).
+
+Status update: Needs input (2026-12-22): the user to review the before/after diff.
+
+## T-677: Run the model on my own MacBook (2026-12-22)
+
+Prompt: "now i want to run this into my own macbook"
+
+Status: Needs input
+
+Summary: Checked the Mac: Apple Silicon, Ollama not installed, port 11434 free, only 1.6 GB disk free; Docker build cache holds 10.52 GB reclaimable. Gave setup steps and asked before clearing the cache.
+
+Status update: Needs input (2026-12-22).
+
+## T-670: Are email compose jobs batched, async or sync (2026-12-23)
+
+Prompt: when i submit email compose job so it go in batch or goes in ansync or sync way ?
+
+Status: Completed
+
+Summary: Drafting is asynchronous: one background job per lead, one at a time by default, no provider batch API. No code change.
+
+Status update: Completed (2026-12-23).
+
+## T-671: Verify concurrency of email composition jobs and Ollama load (2026-12-23)
+
+Prompt:
+<pasted_content>
+Analyze the current codebase and verify how email composition jobs handle concurrency.
+
+1. If I submit 5 or 500 jobs, do they execute sequentially or concurrently?
+2. What is the actual Procrastinate worker concurrency configured in Docker and application code?
+3. Does `ai.draft_max_concurrency` control actual job execution concurrency?
+4. Can multiple workers or API requests trigger simultaneous Ollama requests?
+5. Is there a global concurrency limit protecting my local Ollama server?
+
+Trace the flow from job submission to worker execution and AI invocation.
+
+**Do not modify any code.**
+
+Give me a concise answer with relevant file paths and code references. Clearly state the maximum possible simultaneous Ollama requests and whether submitting 500 jobs could overload my local server.
+</pasted_content>
+
+Status: Completed
+
+Summary: Jobs run one at a time (worker concurrency 1); API AI calls can add parallel Ollama requests and there is no global limit. A long draft queue also delays sends and mailbox polling. No code change.
+
+Status update: Completed (2026-12-23).

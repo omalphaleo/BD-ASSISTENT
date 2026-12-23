@@ -271,7 +271,8 @@ def interpret_query(
             "unrecognised_term_count": len(response.unrecognised_terms),
             "prompt_id": PROMPT_ID,
             "prompt_version": PROMPT_VERSION,
-            "model": model,
+            # The model that really answered, which differs from the setting with Ollama (D-060).
+            "model": result.model,
         },
         ip_address=ip_address,
     )

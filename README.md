@@ -48,7 +48,7 @@ Later: a Gemini API key (free tier for development on test data; paid before any
 3. `docker compose up -d --build api worker`.
 4. Check the container reaches Ollama (the image has no `curl`): `docker compose exec api python -c "import urllib.request; print(urllib.request.urlopen('http://host.docker.internal:11434/api/tags').read().decode())"`. The list must include `qwen3:8b`.
 
-Ollama provides no embeddings here, so knowledge retrieval uses approval order, as with Groq. The worker runs one job at a time, so a slow local draft delays queued sends and mail polling. A long drafting prompt may exceed Ollama's default context window; raise `OLLAMA_CONTEXT_LENGTH` on the Ollama server if drafts ignore instructions.
+Ollama provides no embeddings here, so knowledge retrieval uses approval order, as with Groq. The worker runs one job at a time, so a slow local draft delays queued sends and mail polling. The app asks Ollama for an 8192-token context on every request, so no server setting is needed.
 
 ## Setup and running: Mac-native path (documented, not yet verified)
 
