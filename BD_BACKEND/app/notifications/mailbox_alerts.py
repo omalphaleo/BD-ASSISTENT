@@ -4,8 +4,9 @@ Needed so Admins learn that a Rep's mailbox waits for approval and so the owner 
 approval, rejection, revocation or a failed Microsoft consent, without opening the app (plan 11.4,
 D-095 style recipients). The alert job (mailbox_tasks.py) calls notify_mailbox_event() with only
 ids and the event, so everything else is read from stored rows. Titles hold at most the connecting
-Rep's name: never a mailbox address, token, admin note or lead data. In-app only in M7 (the email
-copy waits for the real mail channel, U15). Never commits: the caller owns the transaction.
+Rep's name: never a mailbox address, token, admin note or lead data. This module only writes the
+in-app alert; its email copy is sent later by the periodic sweep in email_delivery.py (T-626).
+Never commits: the caller owns the transaction.
 """
 
 import uuid

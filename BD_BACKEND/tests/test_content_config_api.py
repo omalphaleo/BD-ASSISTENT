@@ -378,7 +378,6 @@ def test_profile_restore_version_returns_to_the_chosen_guidance(
 ) -> None:
     """Size and industry profiles go back to the guidance saved in v1; the range stays fixed."""
     client, _ = _admin(db_session, app)
-    _blank_size_profile(db_session, SizeProfileKey.SMB)  # so that v1 is the first edit
     client.patch("/content/profiles/size/smb", json={"tone": "warm"})
     client.patch("/content/profiles/size/smb", json={"tone": "formal"})
     client.patch("/content/profiles/industry/healthcare", json={"avoid": "jargon"})
@@ -387,7 +386,8 @@ def test_profile_restore_version_returns_to_the_chosen_guidance(
     size = client.post("/content/profiles/size/smb/versions/1/restore")
     industry = client.post("/content/profiles/industry/healthcare/versions/1/restore")
 
-    assert (size.json()["tone"], size.json()["max_employees"]) == ("warm", 200)
+    smb_default = SIZE_DEFAULTS_BY_KEY[SizeProfileKey.SMB]
+    assert (size.json()["tone"], size.json()["max_employees"]) == (smb_default.tone, 200)
     assert industry.json()["avoid"] == "jargon"
     restored = _audit_rows(db_session, "content_config.restored")
     assert [row.summary["kind"] for row in restored] == ["size_profile", "industry_profile"]
@@ -438,14 +438,14 @@ def test_restore_writes_nothing_when_nothing_differs(db_session: Session, app: F
 def test_empty_profile_has_no_version_until_the_first_edit(
     db_session: Session, app: FastAPI
 ) -> None:
-    """A seeded empty profile has an empty history; the first real edit is version 1."""
+    """A seeded profile starts with the default wording as v1; the first real edit is version 2."""
     client, _ = _admin(db_session, app)
-    url = "/content/profiles/industry/healthcare"  # ships without approved wording
-
-    assert client.get(f"{url}/versions").json()["versions"] == []
-    client.patch(url, json={"tone": "warm"})
+    url = "/content/profiles/size/smb"
 
     assert [v["version_number"] for v in client.get(f"{url}/versions").json()["versions"]] == [1]
+    client.patch(url, json={"tone": "warm"})
+
+    assert [v["version_number"] for v in client.get(f"{url}/versions").json()["versions"]] == [2, 1]
 
 
 # --- Size and industry profiles ---

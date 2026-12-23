@@ -9732,6 +9732,16 @@ Summary: Explanation only, no code change. `users.name` exists (migration 0040) 
 
 Status update: Completed (2026-12-21).
 
+## T-620: Replace incorrect/technical error messages with user-friendly ones (2026-12-21)
+
+Prompt: [Image: Add user dialog showing "No sender is available: link an active mailbox to your account or ask an operator to set SYSTEM_SENDER_EMAIL. With Microsoft mail on, the mailbox must be connected and approved"] The application currently displays incorrect error messages. Replace them with clear, meaningful, and user-friendly error messages that accurately reflect real-world scenarios.
+
+Status: Needs input
+
+Summary: Rewrote the invite error messages (no sender, delivery failed, Outlook expired) and the other user-management messages (duplicate email, self-change, last admin, self-reset, inactive user) in plain language with a next step. Two tests updated; pytest could not be run here (collection fails on missing settings), so not verified by tests.
+
+Status update: Needs input (2026-12-21): confirm whether other screens' messages should be reworded too.
+
 ## T-619: SQL insert error `column "ram" does not exist` (2026-12-21)
 
 Prompt: Pasted psql output: INSERT INTO users (id,name, email, password_hash, role, is_active, created_at, updated_at) VALUES (gen_random_uuid(),ram, 'ram@alphaleo.tech', '[REDACTED]', 'admin', true, now(), now()); ERROR: column "ram" does not exist
@@ -9753,6 +9763,279 @@ Summary: Explanation only, no code change. The field is `name` (String(255), nul
 Status update: Completed (2026-12-21).
 
 
+
+## T-621: Add user dialog still shows the old error message (2026-12-21)
+
+Prompt: it still show same error message
+
+Status: In progress
+
+## T-622: Is the new no-sender message production ready? (2026-12-21)
+
+Prompt: [Image: Add user dialog showing the new no-sender message] is it production ready application message ?
+
+Status: Completed
+
+Summary: Explanation only, no code change. The message is clear and now live; suggested a shorter, more action-first wording.
+
+Status update: Completed (2026-12-21).
+
+## T-623: Make the no-sender message more concise (2026-12-21)
+
+Prompt: it should be more concise too
+
+Status: Completed
+
+Summary: Shortened the invite and user-management error messages (no sender is now "Invite not sent: you have no approved mailbox. Connect one on the Mailboxes page, then try again."). Tests updated; ruff clean; pytest not run (needs the container).
+
+Status update: Completed (2026-12-21).
+
+## T-624: React duplicate key `Configuration` in PageBreadcrumb (2026-12-21)
+
+Prompt: Pasted Next.js console error: Encountered two children with the same key, `Configuration` (PageBreadcrumb.tsx:21, via AdminTabs.tsx:26, admin/layout.tsx)
+
+Status: Completed
+
+Summary: AdminTabs fell back to a second "Configuration" crumb when no tab was active, so two items shared a key. It now ends the path at "Configuration" in that case, and PageBreadcrumb keys items by position plus label. tsc passes; vitest would not start in this environment (undici error).
+
+Status update: Completed (2026-12-21).
+
+## T-625: No approval email reaches the admin mailbox when a user connects a mailbox (2026-12-21)
+
+Prompt: [Image: notification "srushti connected a mailbox and is waiting for approval"] no mail approval comes in admin mailbox for this approval
+
+Status: Needs input
+
+Summary: Not a bug: mailbox-approval alerts are in-app only by design (notifications/mailbox_alerts.py header); the approval email exists only for campaign/lead/pause requests. Asked whether to build the email.
+
+Status update: Needs input (2026-12-21): approval to add an email to admins when a mailbox is waiting for approval.
+
+## T-626: Email should go out for every notification, not only some (2026-12-21)
+
+Prompt: it should go for everything
+
+Status: Completed
+
+Summary: Every alert type except the three the approval job already emails now gets an email copy: the Graph mailer sends from the mailbox named by the new NOTIFICATION_MAILBOX_ADDRESS, and a minute-by-minute sweep emails alerts with no emailed_at. Answers given: sender = designated notification mailbox, always send (no opt-out). Tests written but not run here (need the project's test database); ruff clean.
+
+Status update: Completed (2026-12-21); needs NOTIFICATION_MAILBOX_ADDRESS set and api + worker rebuilt.
+
+## T-627: Where is the company logo in emails? (2026-12-21)
+
+Prompt: where is mail company logo present ?
+
+
+Status: Completed
+
+Summary: Explanation only, no code change. The logo appears only in the prospect-email signature (mail/signature.py, address from the company profile setting logo_url); invite and alert emails have none.
+
+Status update: Completed (2026-12-21).
+
+## T-628: Copy logo into mail/assets for open tracking, option A (2026-12-21)
+Status: Completed
+
+**Prompt:** i am going with option a  copy alphaleo logo from frontend and add in mail/assests
+
+**Summary:** Copied the Alphaleo logo from `BD_FRONTEND/public/brand/` to `BD_BACKEND/app/mail/assets/`; documented it in FILE_STRUCTURE.md and filedescription.md. No code or endpoint yet.
+
+**Status update:** Completed, 2026-12-21.
+
+## T-629: Question on cooling-off period (2026-12-21)
+Prompt: what is cooling off period for unsubscribe or normal leads who did not see our mail
+Status: In progress
+
+## T-629: Build open tracking option A: token, /t/o endpoint, opens model and migration, signature update (2026-12-21)
+Status: Completed
+
+**Prompt:** Yes, go ahead with Option A only (no 1x1 pixel). Build the HMAC-signed token in rendering.py, the public /t/o/<token>.png endpoint (serving BD_BACKEND/app/mail/assets/alphaleo-logo.png with Content-Type: image/png and Cache-Control: no-store, always returning the image even on a bad token), the outreach_message_opens model + Alembic migration, and the signature.py update. Keep the tracker base URL and on/off flag configurable via env settings
+
+**Summary:** Built open tracking option A: HMAC token and tracked logo in rendering.py/senders.py, public GET /t/o/<token>.png route (always the logo, image/png, no-store), outreach_message_opens model + migration 0046, config settings (enabled flag, https base URL, secret >= 32 chars), tests, docs. Full suite: 4335 passed, 9 failed in files this task did not touch (campaign_add_leads, content_config).
+
+**Status update:** Completed, 2026-12-21.
+
+## T-630: What to put in OPEN_TRACKING_BASE_URL and OPEN_TRACKING_SECRET (2026-12-21)
+Status: Completed
+
+**Prompt:** what should i add in OPEN_TRACKING_BASE_URL and OPEN_TRACKING_SECRET
+
+**Summary:** Explained the two values (public https API origin; random secret of 32+ characters).
+
+**Status update:** Completed, 2026-12-21.
+
+## T-631: Run all backend and frontend tests and fix failures (2026-12-21)
+Status: Completed
+
+**Prompt:** run all backend and frontend test cases and if any error comes then fix it make everything green please
+
+**Summary:** Ran ruff, pytest, tsc, ESLint and Vitest. Fixed stale tests only (no app code): campaign add-leads (no manager role, long docstrings), content config (size profiles now seeded with v1 and default wording), nav and AppShell (Email Settings / Settings labels, 10px resize step), AdminMailboxes (count removed); removed an unused import in StatGrid.tsx.
+
+**Status update:** Completed, 2026-12-21.
+
+## T-632: Remove the 60-minute safety buffer from start-slot estimation (2026-12-21)
+Status: Completed
+
+**Prompt:** remove the 60-minute buffer time. Calculate only the estimated time required to send all emails. If the sending process extends beyond 17:00, display the remaining time on the next day, as it currently does.
+
+**Summary:** Removed the 60-minute safety buffer: slots, Start-now and the no-slot reason now use only the estimated send time (start_slots.py). Dropped buffer_minutes, total_required_minutes and finish_with_buffer_at from the API, openapi.json and the generated client; LaunchCard shows "~N min to send". Updated tests and docs; ruff, pytest (4344), tsc, ESLint and LaunchCard tests pass.
+
+**Status update:** Completed, 2026-12-21.
+
+## T-633: Why is there no individual approve and reject button in the Pending Approval queue (2026-12-21)
+Status: Completed
+
+**Prompt:** [screenshot of Campaign Job queue, Pending Approval tab: two Removed Lead cards and one First email card, only "Submit All for Approval" and "Inspect / Edit"] why there is no individual approve and reject button here ?
+
+**Summary:** Explained that per-item Approve and Reject appear only when the campaign is Pending admin approval (after Submit All for Approval) and the viewer is an admin; the screenshot shows a Paused campaign.
+
+**Status update:** Completed, 2026-12-21.
+
+## T-634: Why does the admin tab show approve/reject when the rep has not submitted (2026-12-21)
+Status: Needs input
+
+**Prompt:** so why it showing on admin tab when rep doesnot submit it ?
+
+**Summary:** Explained the admin-only one-step flow (admin_flow, T-368) as the only case where an admin sees Approve before a rep submits; asked which screen the user means.
+
+**Status update:** Needs input, 2026-12-21.
+
+## T-635: Why does the admin window show Submit All for Approval (2026-12-21)
+Status: Needs input
+
+**Prompt:** [screenshot: Campaign 3, Paused, viewed by ram (admin); Pending Approval tab shows Submit All for Approval; pause reason by srushti.b, removal by ram] look here at admin window it show submit for approval why this happen
+
+**Summary:** Explained that admins can control any campaign, so with mixed admin and rep changes (admin_flow off) can_submit is true; offered three options.
+
+**Status update:** Needs input, 2026-12-21.
+
+## T-636: Request special approval button scrolls to and focuses admin note textarea (2026-12-21)
+
+Prompt: Update the "Request special approval" button on the Review page so clicking it opens the "Note for the admin (optional)" panel, smooth-scrolls it into view and focuses the textarea (preventScroll). Keep API calls, validation, 0/500 limit, Send to admin / Close logic unchanged. Plain CSS only, no Tailwind. If already open, still scroll and focus. Avoid layout jumps.
+
+Status: In progress
+
+Summary: SequenceReview.tsx now bumps a focus counter on every "Request special approval" click; an effect (requestAnimationFrame) smooth-scrolls the note panel into view (block nearest) and focuses the textarea with preventScroll, also when already open. API calls, validation, 0/500 limit and Send/Close unchanged; plain CSS, no new styles.
+
+Status update: Completed (2026-12-21). tsc clean; vitest could not start locally (Node 22.13.1 vs undici), so the test run is unverified.
+
+## T-637: Separate draft vs submitted approval states on Campaigns Job queue (2026-12-22)
+
+Prompt: Fix the approval submission workflow on the Campaigns -> Job queue view so that unsubmitted rep edits stay hidden from admins until submitted: (1) show "Submit All for Approval" ONLY to the rep role (not admin); (2) separate "draft" vs "submitted" approval states (backend + frontend): rep edits save as draft visible only to that rep; "Submit All for Approval" moves drafts to `pending_approval`; admin view counts/lists only `pending_approval` (Pending Approval tab count, "Review N pending change(s) →" banner, Job queue list), never unsubmitted drafts; keep CSS Modules unchanged; enforce filter in backend API too. Inspect the current pending-change/approval model, API endpoints and Job queue component first, then propose the minimal change before editing.
+
+Status: Completed
+
+Follow-up: "approved" (2026-12-22). Implemented the session-level filter: `get_pause_review` hides unsubmitted drafts from admins and `can_submit` is rep-only (pause_governance.build_review `hide_drafts`); added two tests; filedescription.md updated; no frontend or CSS change needed. ruff clean; pytest not run (no test environment/DB available in this shell).
+
+Summary: Inspected the pause-review model (campaign_changes.py, pause_governance.build_review, PauseReviewPanel/PauseSummaryStrip/MonitorScreen). Found the draft/submitted split already exists at session level (OPEN vs SUBMITTED) but is not enforced in the admin view; proposed a minimal backend-first fix and waited for approval. No code changed.
+
+Status update: Needs input (2026-12-22). Awaiting approval of the proposal.
+
+## T-638: Approved changes tab must keep approved history across pause sessions (2026-12-22)
+
+Prompt: Fix the Approved changes tab history regression on Campaigns -> Job queue: `pause_governance.build_review` only queries `CampaignPauseChange` for the latest session, so after an admin's new edit starts a new session the rep's earlier approved changes disappear. Fix: keep pending/draft changes scoped to the active session.id (keep T-637 `hide_drafts`, `can_submit` rep-only); for APPROVED changes load all approved rows across the campaign (join CampaignPauseSession on campaign_id), ordered chronologically, deduplicated by change.id. Check whether the frontend Approved tab reads review.changes filtered by status or a separate field, and keep counts, the "Review N pending change(s) →" banner and the Pending Approval tab accurate (never counting historical approved items as pending). Add a pytest test in test_pause_governance.py: rep change -> submit -> admin approves; admin new change finalized (new session); both approved changes appear for rep and admin. Keep CSS Modules unchanged; log in filedescription.md / USERPROMPT.md. Inspect build_review and the frontend tab filtering first, then propose the minimal change before editing.
+
+Status: Completed
+
+Summary: Inspected build_review and the frontend tabs (they filter review.changes by status). Proposed a backend-only merge of campaign-wide approved rows with the current session's rows; approved and implemented as `_with_approved_history` in pause_governance.py plus one test. No frontend/CSS change.
+
+Status update: Completed (2026-12-22). ruff clean; pytest not run (no PostgreSQL/pytest in this shell).
+
+## T-639: Local Ollama AI provider (qwen3:8b) alongside Groq (2026-12-22)
+
+Status: Completed
+
+Prompt 1 (logged late: it forbade file edits before approval):
+
+> Task: Add a local Ollama adapter (`qwen3:8b`) alongside the existing Groq AI adapter so I can switch providers via an environment variable (`AI_PROVIDER=ollama` vs `AI_PROVIDER=groq`).
+>
+> STRICT RULES:
+> - Step 1 is INSPECTION ONLY. Do NOT edit, create, or delete any files until I explicitly reply "approve".
+> - Follow `CLAUDE.md` conventions (file headers, docstrings, comments, tests).
+> - Do NOT break or remove the existing Groq adapter or its tests.
+>
+> Step 1 — Inspect (STOP after reporting):
+> 1. Locate the existing AI adapter interface/base class, the `GroqAdapter` implementation, the adapter factory/provider wiring, and all config/env settings (`Settings` / `.env` / `.env.example` / `docker-compose.yml`).
+> 2. List every place where `GroqAdapter` is called, paying special attention to:
+>    - Structured JSON output (`response_format` or manual JSON parsing)
+>    - HTTP/worker timeouts (including Procrastinate tasks)
+>    - Any retry or error-handling logic tied to Groq-specific exceptions
+> 3. Report your exact implementation plan: files to create/modify, new env vars (`AI_PROVIDER`, `OLLAMA_BASE_URL`, `OLLAMA_MODEL`), and how you will handle:
+>    - Docker networking (`http://host.docker.internal:11434/v1` vs `http://localhost:11434/v1`)
+>    - Stripping Qwen 3 `<think>...</think>` tags before returning text/JSON
+>    - Higher request timeout (e.g., 120s) for local inference
+>
+> WAIT for my approval before implementing.
+>
+> Step 2 — Implement (only after I approve):
+> 1. Create `OllamaAdapter` implementing the exact same interface/method signatures as `GroqAdapter`, using the OpenAI-compatible `/v1` endpoint (`api_key="ollama"`).
+> 2. Add regex stripping for `<think>...</think>` blocks (with `re.DOTALL`) before any returned content or JSON parsing.
+> 3. Wire `AI_PROVIDER` in the adapter factory (defaulting to `groq` if unset) and add `AI_PROVIDER`, `OLLAMA_BASE_URL`, and `OLLAMA_MODEL` to config/env examples.
+> 4. Keep changes minimal—do not refactor unrelated code.
+>
+> Step 3 — Test & Verify:
+> 1. Add unit tests for `OllamaAdapter` (mocked client): normal response, `<think>...</think>` tag stripping, JSON output parsing, and factory switching between `groq` and `ollama`.
+> 2. Run the relevant pytest suite and report results.
+> 3. Provide the exact Docker verification command (`curl` to `http://host.docker.internal:11434/api/tags` from inside the container) and tell me which env vars to update in my local `.env`.
+
+Prompt 2:
+
+> Start the plan
+
+Summary: Added `app/ai/ollama.py` (httpx, strips think blocks), `AI_PROVIDER` switch, settings, wiring, Compose and env examples, tests and docs; Groq unchanged.
+Full suite: 4362 passed, 1 failed (`test_admin_finalize.py::test_finalize_refuses_changes_a_rep_made`, pause review, not AI code). No live Ollama run: connection refused from the container.
+
+Status update: Completed (2026-12-22).
+
+## T-640: Connect to Ollama on a Windows PC over the same Wi-Fi (2026-12-22)
+
+Status: Completed
+
+Prompt:
+
+> actually i want to run that model on different device(window pc) which is connected on same wifi how can i connect with it let me know
+
+Summary: Explained the Windows Ollama and firewall setup and the OLLAMA_BASE_URL change on the Mac; no code change.
+
+Status update: Completed (2026-12-22).
+
+Follow-up (under T-640, 2026-12-22): the user ran `curl http://10.53.1.105:11434/api/tags`, `docker compose up -d --build api worker` and the container check against `192.168.1.50`, and pasted the output.
+
+Summary: PC reachable from the Mac but refused from the containers; OLLAMA_BASE_URL also lacks /v1. Gave fix steps; no code change.
+
+Status update: Needs input (2026-12-22).
+
+Next: user fixes .env and Docker Local Network access, then retests.
+
+Follow-up (under T-640, 2026-12-22): the user re-ran `docker compose up -d api worker` and the container check against `10.53.1.105`, and pasted the output.
+
+Summary: `/v1` is now set; containers reach the internet but are refused by the PC while the Mac gets 200. Suggested the macOS Local Network permission, with a socat relay as fallback.
+
+Status update: Needs input (2026-12-22).
+
+Follow-up (under T-640, 2026-12-22): the user pasted a container check against `host.docker.internal` failing with "Network is unreachable".
+
+Summary: No relay was listening on the Mac; the IPv6 error came from the `extra_hosts` lines added in T-639, now removed from `docker-compose.yml`.
+
+Status update: Needs input (2026-12-22).
+
+Follow-up (under T-640, 2026-12-22): the user pasted the Homebrew confirmation prompt for installing socat.
+
+Summary: Explained what it installs and to answer y. Status update: Needs input (2026-12-22).
+
+Follow-up (under T-640, 2026-12-22): the user pasted Homebrew output after installing socat and said it is stuck.
+
+Summary: socat installed; the pause is Homebrew cleanup, safe to stop with Ctrl+C. Status update: Needs input (2026-12-22).
+
+Follow-up (under T-640, 2026-12-22): the user ran the relay command with the `!` prefix and the shell allowlist blocked it.
+
+Summary: Asked to run it in the macOS Terminal app instead. Status update: Needs input (2026-12-22).
+
+Follow-up (under T-640, 2026-12-22): the user re-ran the relay checks; 127.0.0.1:11434 and the container check were both refused.
+
+Summary: The relay is not running; it must be started in the macOS Terminal app. Status update: Needs input (2026-12-22).
+
+Follow-up (under T-640, 2026-12-22): the user re-ran the relay checks and they passed (model list and 200).
+
+Summary: A synthetic request through the app adapter returned valid JSON from qwen3:8b in 49 s. No code change.
 
 ## T-625: Leads page UI fixes (alignment, sizing, spacing, readability) (2026-12-21)
 Status: Completed
@@ -10975,3 +11258,45 @@ Status: Completed
 Summary: Removed the 1920px/--app-zoom cap on .app-main (shrunk to about 1286 screen px by T-673), so all pages fill the window; the Leads text columns now share spare table width. Not run or viewed in a browser.
 
 Status update: Completed (2026-12-22).
+
+## T-669: Resolve merge conflicts in the branch (2026-12-22)
+
+Prompt: these are the conflicts which is come while merging branch fix it please "
+
+<pasted_content>
+This branch has conflicts that must be resolved
+Use the command line to resolve conflicts before continuing.
+
+BD_BACKEND/app/config.py
+BD_BACKEND/app/mail/rendering.py
+BD_BACKEND/tests/test_campaign_add_leads.py
+BD_BACKEND/tests/test_content_config_api.py
+BD_BACKEND/tests/test_content_config_guidance.py
+BD_BACKEND/tests/test_content_config_seed.py
+BD_FRONTEND/src/components/admin/AdminTabs.tsx
+BD_FRONTEND/tests/unit/AdminMailboxes.test.tsx
+BD_FRONTEND/tests/unit/AppShell.test.tsx
+BD_FRONTEND/tests/unit/NavMenus.test.tsx
+BD_FRONTEND/tests/unit/nav-active.test.ts
+FILE_STRUCTURE.md
+USERPROMPT.md
+database.md
+filedescription.md
+</pasted_content>
+
+"
+
+Status: Completed
+
+Summary: Merged `origin/main` into `m7/dev-a`, resolved the 15 files and renumbered the branch's open-tracking migration from 0046 to 0050 (logged after the merge started, because git refuses to merge over an edited log).
+Checks: ruff clean, Vitest 1273 passed; pytest 4795 passed, 1 failed (`test_finalize_refuses_changes_a_rep_made`, also fails before the merge); ESLint has 2 errors in files from `main`. Commit left to the user.
+
+Status update: Completed (2026-12-22).
+
+## T-641: Sentence search is slow with the local model (2026-12-22)
+
+Status: In progress
+
+Prompt:
+
+> it take too  much time for search by sentence feature

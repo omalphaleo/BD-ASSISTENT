@@ -308,6 +308,28 @@ def _unchanged_items(
     ]
 
 
+def _with_approved_history(
+    db: Session, campaign: Campaign, session_rows: Sequence[CampaignPauseChange]
+) -> list[CampaignPauseChange]:
+    """The current session's rows plus every approved row of the campaign's earlier sessions.
+
+    A new pause starts a new session, so without this an approved change would vanish from the
+    "Approved changes" tab as soon as someone edits again. Only approved rows are added: pending
+    and rejected items stay scoped to the active session. Duplicates (the current session's
+    approved rows) are dropped by id; the result is chronological.
+    """
+    approved_rows = db.scalars(
+        select(CampaignPauseChange)
+        .join(CampaignPauseSession, CampaignPauseChange.session_id == CampaignPauseSession.id)
+        .where(
+            CampaignPauseSession.campaign_id == campaign.id,
+            CampaignPauseChange.status == PauseChangeStatus.APPROVED,
+        )
+    ).all()
+    merged = {row.id: row for row in [*approved_rows, *session_rows]}
+    return sorted(merged.values(), key=lambda row: (row.created_at, row.id))
+
+
 def build_review(
     db: Session,
     campaign: Campaign,
@@ -319,8 +341,13 @@ def build_review(
     can_reject: bool,
     admin_flow: bool = False,
     can_admin_finalize: bool = False,
+    hide_drafts: bool = False,
 ) -> PauseReviewResponse:
-    """Assemble the review: header, changed items only, optionally the untouched emails."""
+    """Assemble the review: header, changed items only, optionally the untouched emails.
+
+    `hide_drafts` drops every item that is not approved, so a rep's unsubmitted edits stay
+    invisible to an admin until the rep submits them.
+    """
     changes: list[PauseChangeItem] = []
     unchanged: list[UnchangedItem] = []
     view: PauseSessionView | None = None
@@ -330,6 +357,9 @@ def build_review(
             .where(CampaignPauseChange.session_id == session.id)
             .order_by(CampaignPauseChange.created_at, CampaignPauseChange.id)
         ).all()
+        if hide_drafts:
+            rows = [r for r in rows if r.status is PauseChangeStatus.APPROVED]
+        rows = _with_approved_history(db, campaign, rows)
         message_ids = {
             draft_id: message_id
             for draft_id, message_id in db.execute(

@@ -954,15 +954,27 @@ def get_pause_review(
             PauseSessionStatus.REJECTED,
         )
     )
+    # A rep's draft (session still open or sent back) is private to that rep: an admin sees
+    # the edits only once they are submitted (pending_admin_approval), never mid-edit.
+    hide_drafts = (
+        viewer.role is UserRole.ADMIN
+        and not admin_flow
+        and campaign.status is CampaignStatus.PAUSED
+        and session is not None
+        and session.status in (PauseSessionStatus.OPEN, PauseSessionStatus.REJECTED)
+    )
     return pause_governance.build_review(
         db,
         campaign,
         session,
         include_unchanged=include_unchanged,
+        hide_drafts=hide_drafts,
         admin_flow=admin_flow,
         can_admin_finalize=can_finalize,
-        # An admin's own changes are finalized in one step, never submitted (T-368).
+        # An admin's own changes are finalized in one step, never submitted (T-368); only the
+        # rep submits, so an admin never gets the button.
         can_submit=may_control
+        and viewer.role is UserRole.REP
         and not admin_flow
         and campaign.status is CampaignStatus.PAUSED
         and has_changes

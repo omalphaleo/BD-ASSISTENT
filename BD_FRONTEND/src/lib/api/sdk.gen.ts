@@ -121,7 +121,7 @@ export const createCampaignCampaignsPost = <ThrowOnError extends boolean = false
 /**
  * Get Available Slots
  *
- * The 15-minute start slots of one day that fit the sending window plus the safety buffer.
+ * The 15-minute start slots of one day that fit the sending window.
  *
  * The mailbox must be one of the caller's own (404 otherwise, like any other rep's data). The
  * window, caps and send pace come from the live settings, or from the campaign's approved

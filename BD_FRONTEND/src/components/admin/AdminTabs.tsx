@@ -19,18 +19,20 @@ export default function AdminTabs() {
   const active = activeAdminTab(usePathname());
   const { role } = useCurrentUser();
   const tabs = adminTabsFor(role);
-  const activeLabel = tabs.find((tab) => tab.id === active)?.label ?? "Configuration";
+  const activeLabel = tabs.find((tab) => tab.id === active)?.label;
+  // With no active tab (a redirecting path such as /admin) the path ends at "Configuration"
+  // itself; repeating it as the last item would duplicate the label and its React key.
+  const items = activeLabel
+    ? [
+        { label: "Settings" },
+        { label: "Configuration", href: "/admin/limits" },
+        { label: activeLabel },
+      ]
+    : [{ label: "Settings" }, { label: "Configuration" }];
   return (
     <>
       {/* Breadcrumb heading first (it is the page h1), then the tab bar. */}
-      <PageBreadcrumb
-        plain
-        items={[
-          { label: "Settings" },
-          { label: "Configuration", href: "/admin/limits" },
-          { label: activeLabel },
-        ]}
-      />
+      <PageBreadcrumb plain items={items} />
       <Tabs
         label="Admin sections"
         activeId={active}

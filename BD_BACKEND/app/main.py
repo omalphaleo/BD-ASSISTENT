@@ -37,6 +37,7 @@ from app.mail.connections_api import callback_router as mailbox_callback_router
 from app.mail.connections_api import router as mailbox_connections_router
 from app.mail.draft_preview_api import router as draft_preview_router
 from app.mail.mailbox_approval_api import router as mailbox_approvals_router
+from app.mail.open_tracking_api import router as open_tracking_router
 from app.mail.outbox_api import router as outbox_router
 from app.mail.replies_api import router as replies_router
 from app.mail.timeline_api import router as campaign_timeline_router
@@ -125,6 +126,8 @@ app.include_router(user_invites_router)
 app.include_router(mailbox_connections_router)
 app.include_router(mailbox_callback_router)
 app.include_router(mailbox_approvals_router)
+# T-629: the public tracked-logo route (GET /t/o/<token>.png) that records email opens.
+app.include_router(open_tracking_router)
 # Adds the 401/403 responses of permission-guarded routes to the OpenAPI schema; runs after
 # the routers are mounted because it reads each route's declared guard.
 install_permission_openapi(app)

@@ -18,6 +18,7 @@ from matrix_routes_m6_a import M6_A_EXPECTED_ROUTES
 from matrix_routes_m6_b import M6_B_EXPECTED_ROUTES
 from matrix_routes_m7_a import M7_A_EXPECTED_ROUTES
 from matrix_routes_m7_b import M7_B_EXPECTED_ROUTES
+from matrix_routes_open_tracking import OPEN_TRACKING_EXPECTED_ROUTES
 from matrix_routes_w1 import W1_EXPECTED_ROUTES
 from matrix_routes_w2 import W2_EXPECTED_ROUTES
 from sqlalchemy import update
@@ -218,6 +219,7 @@ EXPECTED_REAL_ROUTES = {
     **M6_B_EXPECTED_ROUTES,
     **M7_A_EXPECTED_ROUTES,
     **M7_B_EXPECTED_ROUTES,
+    **OPEN_TRACKING_EXPECTED_ROUTES,
 }
 
 
@@ -352,6 +354,7 @@ def test_no_route_is_claimed_by_two_expected_sets() -> None:
         M6_B_EXPECTED_ROUTES,
         M7_A_EXPECTED_ROUTES,
         M7_B_EXPECTED_ROUTES,
+        OPEN_TRACKING_EXPECTED_ROUTES,
     ]
     total = sum(len(route_set) for route_set in sets)
     assert len(EXPECTED_REAL_ROUTES) == total

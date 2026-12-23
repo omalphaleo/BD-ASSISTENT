@@ -27,6 +27,11 @@ from app.leads.models import Company, Person
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
+# A developer's AI_PROVIDER=ollama would make the "keyless" tests call a live local model. Set here,
+# not in a fixture, because some test modules build Settings when they are imported. Tests of the
+# Ollama path pass ai_provider explicitly.
+os.environ["AI_PROVIDER"] = "groq"
+
 
 @pytest.fixture(autouse=True)
 def _reset_admin_clock_offset() -> Iterator[None]:
