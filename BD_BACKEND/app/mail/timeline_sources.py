@@ -6,7 +6,10 @@ per-email, reply and bounce events are derived from `outreach_messages`, `send_a
 `reply_classifications` and `bounce_records`, and older campaigns get a flagged backfill built
 from existing timestamps (T-537). Lives in `mail` because replies and bounces are `mail` tables
 and `mail` may import `outreach`, `campaigns` and `audit`. Details hold ids, counts, step names,
-reasons and reviewer feedback only; never an address, a body or a lead name.
+reasons and reviewer feedback only; never an address or a body.
+T-669: approval rows are the one place with names: a single-lead action names the lead and the
+actor, and a whole-campaign request or approval (one shared `action_id` in the audit summary) is
+one row with the number of leads. Grouping happens in SQL, before paging.
 """
 
 import uuid
@@ -15,7 +18,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Final
 
-from sqlalchemy import Select, String, and_, cast, func, or_, select
+from sqlalchemy import ColumnElement, Select, String, and_, case, cast, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.audit.models import AuditLog
@@ -30,6 +33,7 @@ from app.campaigns.models import (
 )
 from app.content.models import EmailStructureStep
 from app.core.models import User
+from app.leads.models import Person
 from app.mail.models import (
     BounceKind,
     BounceRecord,
@@ -287,6 +291,92 @@ BACKFILL_COVERED_BY: Final = {
 }
 
 
+# T-669: the sentences of per-lead approval actions. `{lead}` and `{actor}` are names.
+_LEAD_TITLES: Final[dict[str, str]] = {
+    AuditAction.SEQUENCE_APPROVAL_REQUESTED: "Approval requested for {lead} by {actor}",
+    AuditAction.SEQUENCE_APPROVED: "{lead}'s emails were approved by {actor}",
+    AuditAction.SEQUENCE_CHANGES_REQUESTED: (
+        "{lead}'s emails were sent back with feedback by {actor}"
+    ),
+    AuditAction.SEQUENCE_REJECTED: "{lead} was rejected by {actor}: nothing will be sent",
+    AuditAction.SEQUENCE_APPROVAL_UNDONE: "{lead}'s approval was withdrawn by {actor}",
+    AuditAction.SEQUENCE_APPROVAL_CLEARED: "{lead}'s approval was cleared by {actor}'s edit",
+    AuditAction.SEQUENCE_REJECTION_UNDONE: "{lead}'s rejection was taken back by {actor}",
+}
+# The two actions one click can apply to the whole campaign, shown once.
+_CAMPAIGN_TITLES: Final[dict[str, str]] = {
+    AuditAction.SEQUENCE_APPROVAL_REQUESTED: (
+        "Approval requested for the whole campaign by {actor} ({leads})"
+    ),
+    AuditAction.SEQUENCE_APPROVED: "Whole campaign approved by {actor} ({leads})",
+}
+UNKNOWN_LEAD: Final = "A lead"
+UNKNOWN_ACTOR: Final = "a user"
+
+
+def _group_key() -> ColumnElement[str]:
+    """What makes one timeline row: the action id of a whole-campaign action, else the row."""
+    return case(
+        (
+            and_(
+                AuditLog.action.in_([action.value for action in _CAMPAIGN_TITLES]),
+                AuditLog.summary["scope"].astext == "campaign",
+                AuditLog.summary["action_id"].astext.is_not(None),
+            ),
+            AuditLog.summary["action_id"].astext,
+        ),
+        else_=cast(AuditLog.id, String),
+    )
+
+
+def _action_id(entry: AuditLog) -> str | None:
+    """The shared id of a whole-campaign row; None for every other row, old ones included."""
+    summary = entry.summary or {}
+    if entry.action not in _CAMPAIGN_TITLES or summary.get("scope") != "campaign":
+        return None
+    value = summary.get("action_id")
+    return value if isinstance(value, str) else None
+
+
+def _lead_counts(db: Session, action_ids: list[str]) -> dict[str, int]:
+    """Leads per whole-campaign action, including leads removed from the campaign since."""
+    if not action_ids:
+        return {}
+    rows = (
+        select(AuditLog.summary["action_id"].astext.label("action_id"))
+        .where(
+            AuditLog.action.in_([action.value for action in _CAMPAIGN_TITLES]),
+            AuditLog.summary["action_id"].astext.in_(action_ids),
+        )
+        .subquery()
+    )
+    return dict(
+        db.execute(select(rows.c.action_id, func.count()).group_by(rows.c.action_id)).all()
+    )
+
+
+def _shown_name(name: str | None, fallback: str) -> str:
+    """The name, or the fallback when it is missing or looks like an email address."""
+    cleaned = (name or "").strip()
+    return cleaned if cleaned and "@" not in cleaned else fallback
+
+
+def _lead_names(db: Session, sequence_ids: list[str]) -> dict[str, str]:
+    """Sequence id -> the lead's name, for all rows of a page in one query."""
+    if not sequence_ids:
+        return {}
+    rows = db.execute(
+        select(EmailSequence.id, Person.first_name, Person.last_name)
+        .join(CampaignLead, CampaignLead.id == EmailSequence.campaign_lead_id)
+        .join(Person, Person.id == CampaignLead.person_id)
+        .where(EmailSequence.id.in_([uuid.UUID(value) for value in sequence_ids]))
+    )
+    return {
+        str(sequence_id): _shown_name(f"{first or ''} {last or ''}", UNKNOWN_LEAD)
+        for sequence_id, first, last in rows
+    }
+
+
 def _actions_for(group: TimelineGroup) -> list[str]:
     """The audit actions that belong to a filter tab (all of them for `all`)."""
     return [
@@ -313,10 +403,12 @@ def _audit_filter(campaign_id: uuid.UUID, group: TimelineGroup) -> object:
 
 
 def audit_count(db: Session, campaign: Campaign, group: TimelineGroup) -> int:
-    """How many recorded audit events the tab has."""
+    """How many recorded audit rows the tab shows (a whole-campaign action counts once)."""
     return (
         db.scalar(
-            select(func.count()).select_from(AuditLog).where(_audit_filter(campaign.id, group))
+            select(func.count(func.distinct(_group_key()))).where(
+                _audit_filter(campaign.id, group)
+            )
         )
         or 0
     )
@@ -329,14 +421,36 @@ def _keep(summary: Mapping[str, object] | None, keys: tuple[str, ...]) -> dict[s
 
 
 def audit_events(db: Session, campaign: Campaign, group: TimelineGroup, limit: int) -> list[Event]:
-    """The newest `limit` recorded events of the tab, with the actor's name."""
+    """The newest `limit` recorded events of the tab, with the actor's name.
+
+    The rows of one whole-campaign action are one event, at the time of its newest row (T-669).
+    """
+    ranked = (
+        select(
+            AuditLog.id,
+            func.row_number()
+            .over(partition_by=_group_key(), order_by=(AuditLog.occurred_at.desc(), AuditLog.id))
+            .label("position"),
+        )
+        .where(_audit_filter(campaign.id, group))
+        .subquery()
+    )
     rows = db.execute(
         select(AuditLog, User.name, User.email)
+        .join(ranked, and_(ranked.c.id == AuditLog.id, ranked.c.position == 1))
         .outerjoin(User, User.id == AuditLog.actor_user_id)
-        .where(_audit_filter(campaign.id, group))
         .order_by(AuditLog.occurred_at.desc(), AuditLog.id)
         .limit(limit)
     ).all()
+    counts = _lead_counts(db, [value for entry, _, _ in rows if (value := _action_id(entry))])
+    names = _lead_names(
+        db,
+        [
+            entry.object_id
+            for entry, _, _ in rows
+            if entry.action in _LEAD_TITLES and entry.object_id and not _action_id(entry)
+        ],
+    )
     open_notes = _open_request_notes(db, campaign)
     noted: set[str] = set()
     events = []
@@ -351,14 +465,35 @@ def audit_events(db: Session, campaign: Campaign, group: TimelineGroup, limit: i
             if note and entry.object_id not in noted:
                 details["note"] = note
                 noted.add(entry.object_id or "")
+        title = rule.title(summary)
+        actor_name = name or email
+        action_id = _action_id(entry)
+        # An old whole-campaign request has no action id: it keeps its earlier wording.
+        old_campaign_row = action_id is None and summary.get("scope") == "campaign"
+        if entry.action in _LEAD_TITLES and not old_campaign_row:
+            actor = _shown_name(name, UNKNOWN_ACTOR)
+            if action_id:
+                leads = counts[action_id]
+                title = _CAMPAIGN_TITLES[entry.action].format(
+                    actor=actor, leads=_plural(leads, "lead")
+                )
+                details["leads"] = leads
+            else:
+                lead = names.get(entry.object_id or "", UNKNOWN_LEAD)
+                requested = entry.action == AuditAction.SEQUENCE_APPROVAL_REQUESTED
+                if lead == UNKNOWN_LEAD and requested:
+                    lead = "a lead"  # mid-sentence
+                title = _LEAD_TITLES[entry.action].format(lead=lead, actor=actor)
+            details["names_actor"] = True  # the screen must not append "by ..." again
+            actor_name = name
         events.append(
             Event(
                 id=f"audit:{entry.id}",
                 at=entry.occurred_at,
                 group=rule.group,
                 kind=rule.kind,
-                title=rule.title(summary),
-                actor_name=name or email,
+                title=title,
+                actor_name=actor_name,
                 actor_email=email,
                 details=details,
             )

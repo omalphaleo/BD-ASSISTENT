@@ -22,6 +22,13 @@
   /* T-230: the app opens like a 60% browser zoom. `html { zoom }` below applies it; viewport-height
      rules divide by it, and lib/app-zoom.ts reads it for pointer and window measurements. */
   --app-zoom: 0.6;
+  /* T-673: the one number that resizes the whole app. 0.67 makes 100% browser zoom look like 67%
+     did. `--u` and the `N / var(--app-zoom)` lengths stay tied to --app-zoom, so the root zoom below
+     scales them too; shares of the window are divided by --page-zoom (or --ui-scale). Media queries
+     cannot read variables: their widths are the old breakpoints times 0.67, checked by
+     tests/unit/ui-scale.test.ts. */
+  --ui-scale: 0.67;
+  --page-zoom: calc(var(--app-zoom) * var(--ui-scale));
   color-scheme: light;
 
   /* Shared light palette (T-231): every page uses the same surfaces, text and accents. */
@@ -36,6 +43,7 @@
   --text-secondary: #4a5b73;
   --text-disabled: #6b6b6b;
   --text-link: #0f234b;
+  --reply-text: #b93c0a; /* T-672: a lead's new reply text; 4.7:1 on --accent-soft */
 
   /* Lines */
   --border-subtle: #d9e3ef;
@@ -219,7 +227,7 @@
 }
 
 html {
-  zoom: var(--app-zoom);
+  zoom: var(--page-zoom);
 }
 
 body {
@@ -327,7 +335,7 @@ code {
   position: relative;
   overflow: hidden;
   isolation: isolate;
-  min-height: calc(100vh / var(--app-zoom));
+  min-height: calc(100vh / var(--page-zoom));
   display: grid;
   place-items: center;
   padding: var(--space-4);
@@ -656,7 +664,7 @@ input[type="radio"]:focus-visible {
 .app-shell {
   display: grid;
   grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
-  min-height: calc(100dvh / var(--app-zoom));
+  min-height: calc(100dvh / var(--page-zoom));
 }
 
 .app-sidebar {
@@ -666,7 +674,7 @@ input[type="radio"]:focus-visible {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  height: calc(100dvh / var(--app-zoom));
+  height: calc(100dvh / var(--page-zoom));
   padding: var(--space-4) var(--space-2);
   overflow-y: auto;
   color: var(--navbar-fg);
@@ -733,7 +741,7 @@ input[type="radio"]:focus-visible {
   margin-right: auto;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 686px) {
   .sidebar-toggle {
     display: inline-grid;
   }
@@ -1011,7 +1019,7 @@ input[type="radio"]:focus-visible {
 
 /* Below 1024px the sidebar is gone: the top strip keeps the brand, alerts, theme and the menu
    button, and everything else is in the drawer. */
-@media (max-width: 1023px) {
+@media (max-width: 685.98px) {
   .app-shell {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1088,11 +1096,10 @@ input[type="radio"]:focus-visible {
   color: var(--text-secondary);
 }
 
-/* T-233: every page fills the content area (everything right of the sidebar), left-aligned. The only
-   cap is a safety one for ultra-wide monitors; it is in page pixels (divided by the app zoom, T-230)
-   so it stays about 1920 screen pixels. Forms and long text keep their own narrower inner width. */
+/* T-233, T-674: every page fills the content area (everything right of the sidebar) at any window
+   size and browser zoom: no width cap here. Forms and long text keep their own narrower inner
+   width. */
 .app-main {
-  max-width: calc(1920px / var(--app-zoom));
   margin: 0;
   padding: var(--space-5);
 }
@@ -1126,14 +1133,14 @@ input[type="radio"]:focus-visible {
  * class: they scroll inside the content area and their h1 stays visible. Below those sizes
  * nothing here applies and the page scrolls normally.
  */
-@media (min-width: 1000px) and (min-height: 560px) {
+@media (min-width: 670px) and (min-height: 375px) {
   .app-shell {
-    height: calc(100dvh / var(--app-zoom));
+    height: calc(100dvh / var(--page-zoom));
     overflow: hidden;
   }
 
   .app-content {
-    height: calc(100dvh / var(--app-zoom));
+    height: calc(100dvh / var(--page-zoom));
     min-height: 0;
   }
 
@@ -1147,7 +1154,6 @@ input[type="radio"]:focus-visible {
     flex: 1 1 0;
     flex-direction: column;
     min-height: 0;
-    max-width: calc(1920px / var(--app-zoom));
     margin: 0;
     padding: 12px var(--space-5);
     overflow-y: auto;
@@ -1570,7 +1576,7 @@ input[type="radio"]:focus-visible {
 
 .thread-reply > .thread-new-text {
   margin-bottom: var(--space-2);
-  color: var(--text-primary);
+  color: var(--reply-text);
   font-size: var(--text-body);
   font-weight: 700;
 }
@@ -2229,7 +2235,7 @@ input[type="radio"]:focus-visible {
   color: var(--text-secondary);
 }
 
-@media (max-width: 720px) {
+@media (max-width: 482px) {
   .read-only {
     grid-template-columns: 1fr;
   }
@@ -2279,7 +2285,7 @@ input[type="radio"]:focus-visible {
   resize: vertical;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 482px) {
   .settings-grid {
     grid-template-columns: 1fr;
   }
@@ -2383,7 +2389,7 @@ input[type="radio"]:focus-visible {
   resize: vertical;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 482px) {
   .profile-fields-grid {
     grid-template-columns: 1fr;
   }
@@ -2524,7 +2530,7 @@ form.profile-dialog-form .editable-field textarea[readonly] {
   grid-column: 1 / -1;
 }
 
-@media (max-width: 800px) {
+@media (max-width: 536px) {
   .admin-form-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -3789,13 +3795,13 @@ form.profile-dialog-form .editable-field textarea[readonly] {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-@media (min-width: 768px) {
+@media (min-width: 515px) {
   .dash-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
-@media (min-width: 1200px) {
+@media (min-width: 804px) {
   .dash-grid {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
@@ -3919,8 +3925,8 @@ form.profile-dialog-form .editable-field textarea[readonly] {
   top: calc(100% + var(--space-2));
   right: 0;
   z-index: 30;
-  width: min(360px, 90vw);
-  max-height: 70vh;
+  width: min(360px, calc(90vw / var(--ui-scale)));
+  max-height: calc(70vh / var(--ui-scale));
   padding: var(--space-3);
   overflow-y: auto;
   color: var(--text-primary);
@@ -3977,7 +3983,7 @@ form.profile-dialog-form .editable-field textarea[readonly] {
   color: var(--text-secondary);
 }
 
-@media (max-width: 720px) {
+@media (max-width: 482px) {
   .app-topbar {
     gap: var(--space-3);
     padding: 0 var(--space-3);
@@ -5028,14 +5034,14 @@ form.profile-dialog-form .editable-field textarea[readonly] {
   margin-top: 32px;
 }
 
-@media (max-width: 960px) {
+@media (max-width: 643px) {
   .review-row-top,
   .review-row-bottom {
     grid-template-columns: 1fr;
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 482px) {
   .review-accordion-trigger {
     flex-direction: column;
     align-items: flex-start;
@@ -5463,13 +5469,13 @@ form.profile-dialog-form .editable-field textarea[readonly] {
   background: transparent;
 }
 
-@media (max-width: 960px) {
+@media (max-width: 643px) {
   .campaign-overview-grid {
     grid-template-columns: 1fr;
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 482px) {
   .campaign-header-actions {
     justify-content: flex-start;
   }
@@ -5768,7 +5774,7 @@ form.profile-dialog-form .editable-field textarea[readonly] {
   border-radius: var(--radius-control);
 }
 
-@media (max-width: 900px) {
+@media (max-width: 603px) {
   .admin-clock-grid,
   .admin-clock-inputs,
   .admin-mailbox-grid {
@@ -5776,7 +5782,7 @@ form.profile-dialog-form .editable-field textarea[readonly] {
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 482px) {
   .outbox-filter-field,
   .outbox-filter-date {
     flex: 1 1 100%;
@@ -6179,7 +6185,7 @@ form.profile-dialog-form .editable-field textarea[readonly] {
   color: var(--ok);
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 737px) {
   .review-status-cards {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -6333,8 +6339,8 @@ form.profile-dialog-form .editable-field textarea[readonly] {
   flex-direction: column;
   gap: var(--space-1);
   min-width: 240px;
-  max-width: min(360px, calc(100vw - 32px));
-  max-height: min(320px, 60vh);
+  max-width: min(360px, calc(calc(100vw / var(--ui-scale)) - 32px));
+  max-height: min(320px, calc(60vh / var(--ui-scale)));
   overflow-y: auto;
   padding: var(--space-2);
   background: var(--bg-surface);
@@ -6618,7 +6624,7 @@ form.profile-dialog-form .editable-field textarea[readonly] {
   white-space: nowrap;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 603px) {
   .launch-grid {
     grid-template-columns: 1fr;
   }
@@ -6807,7 +6813,7 @@ form.profile-dialog-form .editable-field textarea[readonly] {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  max-width: min(420px, calc(100vw - 2 * var(--space-5)));
+  max-width: min(420px, calc(calc(100vw / var(--ui-scale)) - 2 * var(--space-5)));
   padding: var(--space-3) var(--space-4);
   color: var(--ok);
   font-weight: 600;
@@ -7078,7 +7084,7 @@ form.profile-dialog-form .editable-field textarea[readonly] {
 
 /* The "..." menu opens over the table, so on wide screens the container must not clip it; narrow
    screens keep the sideways scroll. */
-@media (min-width: 1100px) {
+@media (min-width: 737px) {
   .camp-page .campaign-table-scroll {
     overflow: visible;
   }
@@ -7147,7 +7153,7 @@ form.profile-dialog-form .editable-field textarea[readonly] {
   flex-wrap: nowrap;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 603px) {
   .settings-page .settings-grid.settings-grid-single {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -7206,7 +7212,7 @@ form.profile-dialog-form .editable-field textarea[readonly] {
   align-items: start;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 603px) {
   .profile-groups {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -7401,7 +7407,7 @@ form.profile-dialog-form .editable-field textarea[readonly] {
   margin-top: 26px; /* lines the picture up with the box below its label */
 }
 
-@media (max-width: 720px) {
+@media (max-width: 482px) {
   .company-fields {
     grid-template-columns: minmax(0, 1fr);
   }

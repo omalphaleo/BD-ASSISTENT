@@ -26,9 +26,12 @@ export default function ActivityLog({
               <span className="monitor-log-action">
                 {entry.title}
               </span>
-              <span className="monitor-muted">
-                {entry.actor_name ? `by ${entry.actor_name}` : "System"}
-              </span>
+              {/* Approval rows already name the actor in the title (T-669). */}
+              {!entry.details?.names_actor && (
+                <span className="monitor-muted">
+                  {entry.actor_name ? `by ${entry.actor_name}` : "System"}
+                </span>
+              )}
             </li>
           ))}
         </ol>

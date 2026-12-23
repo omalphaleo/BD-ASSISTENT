@@ -15,13 +15,13 @@
   --login-slate: var(--brand-slate, #3d4a66);
   --login-blue: var(--brand-blue, #0a4fd6);
   --login-border: var(--brand-border, #d5dbe6);
-  --vw: calc(1vw / var(--app-zoom, 1));
+  --vw: calc(1vw / var(--page-zoom, 1));
   --u: calc(1px / var(--app-zoom, 1)); /* one pixel at 100% browser zoom (T-632) */
   position: relative;
   display: flex;
   flex-direction: column;
-  min-height: calc(100vh / var(--app-zoom, 1));
-  min-height: calc(100dvh / var(--app-zoom, 1));
+  min-height: calc(100vh / var(--page-zoom, 1));
+  min-height: calc(100dvh / var(--page-zoom, 1));
   overflow: hidden;
   color-scheme: light;
   color: var(--login-navy);
@@ -347,7 +347,7 @@
 }
 
 /* ---- responsive ---- */
-@media (max-width: 900px) {
+@media (max-width: 603px) {
   .layout {
     grid-template-columns: minmax(0, 1fr);
     row-gap: 36px;
@@ -371,7 +371,7 @@
     margin: 0 auto;
   }
 }
-@media (max-width: 600px) {
+@media (max-width: 402px) {
   .features,
   .plane {
     display: none;

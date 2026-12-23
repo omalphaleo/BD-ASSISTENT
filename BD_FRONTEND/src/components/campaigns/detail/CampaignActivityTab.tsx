@@ -33,9 +33,12 @@ function eventIcon(kind: string): string {
   return "•";
 }
 
-/** One event as a sentence: the label, then who did it and the detail when the server sent them. */
+/**
+ * One event as a sentence: the server's title, then who did it. Approval rows already name the
+ * actor in the title (`details.names_actor`, T-669).
+ */
 function sentence(entry: CampaignTimelineEntry): string {
-  const who = entry.actor_name ? ` by ${entry.actor_name}` : "";
+  const who = entry.actor_name && !entry.details?.names_actor ? ` by ${entry.actor_name}` : "";
   return `${entry.title}${who}`;
 }
 

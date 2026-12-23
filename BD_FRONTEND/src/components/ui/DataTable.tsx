@@ -41,6 +41,8 @@ export type Column<Row> = Readonly<{
   truncateText?: (row: Row) => string;
   /** CSS width of the column, for example "12rem". A pinned column needs a pixel width ("44px"). */
   width?: string;
+  /** Takes a share of the spare width of a pixel-width table, in proportion to `width` (T-674). */
+  grow?: boolean;
   /** Pins the column to the left edge while the table scrolls sideways (pixel `width` required). */
   stickyLeft?: boolean;
   /** Pins the column to the right edge while the table scrolls sideways (optional; T-625). */
@@ -93,6 +95,29 @@ type Props<Row> = Readonly<{
   fill?: boolean;
   groupBy?: Readonly<{ key: (row: Row) => string; label: (key: string, count: number) => ReactNode }>;
 }>;
+
+/**
+ * The pixel widths to draw for a table whose columns all have pixel widths (T-674). When the box is
+ * wider than their sum, the `grow` columns share the spare room in proportion to their own width and
+ * the others keep theirs (so the checkbox and action columns stay narrow and pinned offsets hold).
+ * Otherwise, or with no `grow` column, the given widths are returned and the table scrolls sideways.
+ */
+export function growWidths(
+  widths: readonly number[],
+  grow: readonly boolean[],
+  boxWidth: number,
+): number[] {
+  const spare = Math.floor(boxWidth - widths.reduce((sum, value) => sum + value, 0));
+  const growing = widths.reduce((sum, value, index) => (grow[index] ? sum + value : sum), 0);
+  if (spare <= 0 || growing === 0) return [...widths];
+  const result = widths.map((value, index) =>
+    grow[index] ? value + Math.floor((spare * value) / growing) : value,
+  );
+  // Whole pixels only: the few left over from rounding go to the last growing column.
+  const given = result.reduce((sum, value, index) => sum + value - widths[index], 0);
+  result[grow.lastIndexOf(true)] += spare - given;
+  return result;
+}
 
 /** Left offsets of the pinned columns: each one sits after the widths of the pinned ones before it. */
 function stickyOffsets<Row>(columns: readonly Column<Row>[]): Map<string, number> {
@@ -170,6 +195,16 @@ export default function DataTable<Row>({
       box.scrollLeft = 0;
     }
   }, [rows]);
+  // T-674: the width of the scrolling box, followed as the window, zoom or side panels change.
+  const [boxWidth, setBoxWidth] = useState(0);
+  const hasRows = !loading && rows.length > 0;
+  useEffect(() => {
+    const box = scrollRef.current;
+    if (!box || typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(() => setBoxWidth(box.clientWidth));
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [hasRows]);
   if (loading) return <Skeleton label="Loading…" lines={8} />;
   const total = pagination?.total ?? rows.length;
   const pageCount = pagination ? Math.max(1, Math.ceil(pagination.total / pagination.pageSize)) : 1;
@@ -180,6 +215,8 @@ export default function DataTable<Row>({
   const fixedWidth = pixelWidths.every((value, index) => Number.isFinite(value) && columns[index].width?.endsWith("px"))
     ? pixelWidths.reduce((sum, value) => sum + value, 0)
     : null;
+  const drawnWidths =
+    fixedWidth === null ? null : growWidths(pixelWidths, columns.map((column) => Boolean(column.grow)), boxWidth);
   const stickyStyle = (column: Column<Row>): CSSProperties | undefined =>
     column.stickyLeft
       ? { left: offsets.get(column.key) }
@@ -201,13 +238,17 @@ export default function DataTable<Row>({
         <div className={styles.tableScroll} ref={scrollRef}>
           <table
             className={styles.table}
-            style={fixedWidth ? { tableLayout: "fixed", width: fixedWidth, minWidth: "100%" } : undefined}
+            style={
+              drawnWidths
+                ? { tableLayout: "fixed", width: drawnWidths.reduce((sum, value) => sum + value, 0), minWidth: "100%" }
+                : undefined
+            }
           >
             <caption className="visually-hidden">{caption}</caption>
-            {fixedWidth && (
+            {drawnWidths && (
               <colgroup>
-                {columns.map((column) => (
-                  <col key={column.key} style={{ width: column.width }} />
+                {columns.map((column, index) => (
+                  <col key={column.key} style={{ width: `${drawnWidths[index]}px` }} />
                 ))}
               </colgroup>
             )}

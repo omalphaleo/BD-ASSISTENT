@@ -23,7 +23,7 @@ import { createPortal } from "react-dom";
 import type { ConfigVersionListResponse } from "@/lib/content/api";
 import { buildVersionRows, formatDateTime, PROFILE_FIELDS } from "@/lib/content/config";
 import { useLoad, type LoadResult } from "@/lib/content/useLoad";
-import { appZoom } from "@/lib/app-zoom";
+import { appZoom, designZoom, scaledBreakpoint } from "@/lib/app-zoom";
 
 /** Restore cell of one row: a button, then "Confirm restore" / "Cancel" on the second step. T-595: also used by the profile editor's history column. */
 export function RestoreCell({
@@ -204,19 +204,19 @@ function dialogOf(anchor: HTMLElement | null): HTMLElement | null {
  */
 function measureFlyouts(anchor: HTMLElement | null, shift: number): FlyoutLayout {
   const dialog = dialogOf(anchor);
-  if (!dialog || window.innerWidth < FLYOUT_MIN_WINDOW) return INLINE_LAYOUT;
+  if (!dialog || window.innerWidth < scaledBreakpoint(FLYOUT_MIN_WINDOW)) return INLINE_LAYOUT;
   const zoom = appZoom();
   const box = dialog.getBoundingClientRect();
   const dialogWidth = box.width / zoom;
-  const list = LIST_SCREEN_PX / zoom;
-  const gap = GAP_SCREEN_PX / zoom;
+  const list = LIST_SCREEN_PX / designZoom();
+  const gap = GAP_SCREEN_PX / designZoom();
   const sidebar = document.querySelector<HTMLElement>(".app-sidebar");
   const sidebarRight =
-    sidebar && window.innerWidth >= DRAWER_BREAKPOINT ? sidebar.getBoundingClientRect().right / zoom : 0;
+    sidebar && window.innerWidth >= scaledBreakpoint(DRAWER_BREAKPOINT) ? sidebar.getBoundingClientRect().right / zoom : 0;
   const groupLeft = sidebarRight + gap;
   const groupRight = window.innerWidth / zoom - gap;
   const detailWidth = groupRight - groupLeft - dialogWidth - list - 2 * gap;
-  if (detailWidth < DETAIL_MIN_SCREEN_PX / zoom) return INLINE_LAYOUT;
+  if (detailWidth < DETAIL_MIN_SCREEN_PX / designZoom()) return INLINE_LAYOUT;
   // The dialog's natural (centred) left is its current left minus the slide already applied.
   const naturalLeft = box.left / zoom - shift;
   const listLeft = groupLeft + dialogWidth + gap;
@@ -471,7 +471,7 @@ export default function VersionHistory({
     let shift = 0;
     function place() {
       if (!dialog) return;
-      if (window.innerWidth >= FLYOUT_MIN_WINDOW) {
+      if (window.innerWidth >= scaledBreakpoint(FLYOUT_MIN_WINDOW)) {
         dialog.style.height = `${(window.innerHeight * HEIGHT_WINDOW_SHARE) / zoom}px`;
       }
       const next = measureFlyouts(toggleRef.current, shift);

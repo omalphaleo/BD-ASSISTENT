@@ -47,6 +47,7 @@ import {
   searchLeadsSearchLeadsPost,
   type AssignableUserResponse,
 } from "@/lib/api-client";
+import { scaledBreakpoint } from "@/lib/app-zoom";
 import { listImportsImportsGet } from "@/lib/api/sdk.gen";
 import type { SortDirection, SortField } from "@/lib/api/types.gen";
 import { useCurrentUser } from "@/lib/auth-context";
@@ -116,18 +117,18 @@ type ConflictDialogState =
       conflicts: readonly ConflictingLead[];
     }>;
 
-const WIDE_SCREEN_QUERY = "(min-width: 1000px)";
+const wideScreenQuery = () => `(min-width: ${scaledBreakpoint(1000)}px)`;
 
 /** True on screens wide enough for the filter panel beside the table; true where media queries are missing. */
 function useIsWideScreen(): boolean {
   return useSyncExternalStore(
     (notify) => {
       if (typeof window.matchMedia !== "function") return () => {};
-      const query = window.matchMedia(WIDE_SCREEN_QUERY);
+      const query = window.matchMedia(wideScreenQuery());
       query.addEventListener("change", notify);
       return () => query.removeEventListener("change", notify);
     },
-    () => (typeof window.matchMedia === "function" ? window.matchMedia(WIDE_SCREEN_QUERY).matches : true),
+    () => (typeof window.matchMedia === "function" ? window.matchMedia(wideScreenQuery()).matches : true),
     () => true,
   );
 }

@@ -14,8 +14,8 @@
 .modal {
   display: flex;
   flex-direction: column;
-  width: min(calc(1150px / var(--app-zoom, 1)), calc(95vw / var(--app-zoom, 1)));
-  max-height: calc(90vh / var(--app-zoom, 1));
+  width: min(calc(1150px / var(--app-zoom, 1)), calc(95vw / var(--page-zoom, 1)));
+  max-height: calc(90vh / var(--page-zoom, 1));
   overflow: hidden;
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
@@ -147,7 +147,7 @@
 }
 
 /* Narrow windows: columns stack (form, preview, history) and the whole modal scrolls. */
-@media (max-width: 900px) {
+@media (max-width: 603px) {
   .modal {
     width: 100%;
     overflow-y: auto;
