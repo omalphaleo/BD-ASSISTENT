@@ -11763,3 +11763,15 @@ Prompt:
 Summary: Failure 1 was the test (no one to alert: shared mailbox, no admin); fixed, app unchanged; 3 ruff errors fixed. Failure 2 comes from main (a764ae0 hides unsubmitted rep drafts from admins; the 2026-12-14 test was not updated), so it is unchanged. Nothing run.
 
 Status update: Needs input (2026-12-23): whether to update the finalize test.
+
+## T-683: Update the feature branch from origin/main (2026-12-23)
+
+Status: In progress
+
+Prompt:
+
+> cd C:\Users\srustib\BD-ASSISTENT
+> git switch feature/inbox-unsubscribe-kb-fixes
+> git status --short
+> git fetch origin
+> git merge origin/main
