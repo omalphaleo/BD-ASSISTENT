@@ -20,7 +20,7 @@
  */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
-import { appZoom } from "@/lib/app-zoom";
+import { appZoom, designZoom } from "@/lib/app-zoom";
 
 /** Widest the recipient view gets; the frame is left-aligned under the heading. */
 const MAX_FRAME_WIDTH_PX = 900;
@@ -60,7 +60,7 @@ export default function SandboxedEmail({
   // The app zoom never changes while the page is open, so there is nothing to subscribe to; the
   // server snapshot is 1, which keeps hydration matching (the frame then re-renders once with the
   // real zoom). No effect sets state for it.
-  const zoom = useSyncExternalStore(subscribeToNothing, appZoom, serverZoom);
+  const zoom = useSyncExternalStore(subscribeToNothing, designZoom, serverZoom);
   const [height, setHeight] = useState(fullPage ? MIN_FULL_PAGE_HEIGHT_PX : MIN_FRAME_HEIGHT_PX);
 
   /** Sets the frame height to the email's own height (frame pixels), within the minimum and cap. */
@@ -114,7 +114,7 @@ export default function SandboxedEmail({
     return () => window.removeEventListener("resize", fit);
   }, [fit]);
 
-  // Zoom cancelled inside the frame, so the email's own sizes read as they were written.
+  // The design zoom is cancelled inside the frame; --ui-scale still applies, as to the whole app.
   // Full page: the document itself never shows a scrollbar either (the frame grows instead).
   const fullPageRule = fullPage
     ? `html,body{height:auto;min-height:0;margin:0;overflow:hidden}#${EMAIL_ROOT_ID}{display:flow-root;box-sizing:border-box;padding:${EMAIL_PADDING_CSS}}`

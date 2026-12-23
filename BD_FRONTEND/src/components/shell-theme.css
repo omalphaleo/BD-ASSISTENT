@@ -385,7 +385,7 @@
   mix-blend-mode: multiply;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 686px) {
   .app-shell[data-sidebar="closed"] {
     grid-template-columns: 104px minmax(0, 1fr);
   }
@@ -760,7 +760,7 @@
    left of centre; its flex-start alignment also came from `.app-sidebar .side-link`. The rules
    below are more specific and restate the whole collapsed layout for plain links, the Leads head
    link and the Settings group button alike. The expanded sidebar is not touched. */
-@media (min-width: 1024px) {
+@media (min-width: 686px) {
   .app-shell[data-sidebar="closed"] .app-sidebar .side-link,
   .app-shell[data-sidebar="closed"] .app-sidebar .side-group-head .side-link,
   .app-shell[data-sidebar="closed"] .app-sidebar .side-link-button {

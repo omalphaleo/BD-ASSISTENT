@@ -158,6 +158,7 @@ BD_FRONTEND/
 │   (also T-173: components/import/ImportTabs.tsx, tests/unit/nav-active.test.ts)
 │   (T-206, Phase 4 navigation: lib/nav-menu.ts, components/NavDropdown.tsx, UserMenu.tsx, MobileNav.tsx, tests/unit/nav-menu.test.ts, tests/unit/NavMenus.test.tsx; NavBar.tsx rewritten)
 │   (T-230, app opens at 60% zoom: lib/app-zoom.ts; --app-zoom in globals.css)
+│   (T-673: --ui-scale in globals.css resizes the whole app; tests BD_FRONTEND/tests/unit/ui-scale.test.ts, table-grow-widths.test.ts (T-674))
 │   (T-213, Admin tabs: lib/admin/tabs.ts, components/admin/AdminTabs.tsx, app/(app)/admin/layout.tsx, tests/unit/admin-tabs.test.tsx; nav-active.ts also hides the six admin entries; app/(app)/users/page.tsx shows the tabs)
 │   (T-261, Dev testing: app/(app)/dev-testing/{layout,page}.tsx, dev-testing/test-recipients/page.tsx and dev-testing/test-clock/page.tsx (moved from app/(app)/admin/), dev-testing/simulate-reply/page.tsx (M6-B7), lib/admin/dev-testing-tabs.ts, components/admin/DevTestingTabs.tsx; Admin tabs now list four screens)
 └── tests/

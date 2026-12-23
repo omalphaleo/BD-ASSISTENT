@@ -635,8 +635,13 @@ def _mark_requested(
     scope: ApprovalRequestScope,
     ip_address: str | None,
     note: str | None = None,
+    *,
+    action_id: uuid.UUID,
 ) -> None:
     """Open one lead's approval request with the given scope and write its audit event.
+
+    `action_id` is shared by every row one click writes, so the activity log can show a
+    whole-campaign request once (T-669).
 
     `note` is the rep's optional message to the admin (T-247); it is stored on the sequence but
     deliberately not put in the audit event (only whether there is one, T-537).
@@ -657,7 +662,7 @@ def _mark_requested(
         object_type="email_sequence",
         object_id=str(ctx.sequence.id),
         # T-537: the activity timeline shows how the request was made, never the note's text.
-        summary={"scope": scope.value, "has_note": bool(note)},
+        summary={"scope": scope.value, "has_note": bool(note), "action_id": str(action_id)},
         ip_address=ip_address,
     )
 
@@ -720,11 +725,14 @@ def request_approval_all(
         raise SignOffNotPossibleError
     sequence_ids = _campaign_sequence_ids(db, campaign.id)
     changed = 0
+    action_id = uuid.uuid4()
     for sequence_id in sequence_ids:
         ctx = _load(db, actor, sequence_id, lock=True)
         if ctx.sequence.status is not SequenceStatus.READY:
             continue  # same rule as the per-lead request: only a Ready lead can be asked about
-        _mark_requested(db, ctx, actor, ApprovalRequestScope.CAMPAIGN, ip_address)
+        _mark_requested(
+            db, ctx, actor, ApprovalRequestScope.CAMPAIGN, ip_address, action_id=action_id
+        )
         changed += 1
     if changed == 0:
         raise ApprovalNotRequestableError
@@ -771,7 +779,9 @@ def request_approval(
         return ctx.campaign
     if ctx.sequence.status is not SequenceStatus.READY:
         raise ApprovalNotRequestableError
-    _mark_requested(db, ctx, actor, ApprovalRequestScope.LEAD, ip_address, note)
+    _mark_requested(
+        db, ctx, actor, ApprovalRequestScope.LEAD, ip_address, note, action_id=uuid.uuid4()
+    )
     refresh_campaign_status(db, ctx.campaign)
     if commit:
         db.commit()
@@ -814,7 +824,15 @@ def approve_sequence(
     direct_ok = not rep_owned and status is SequenceStatus.READY
     if status is not SequenceStatus.WAITING_FOR_APPROVAL and not direct_ok:
         raise ApprovalNotRequestedError
-    approved = _approve_loaded(db, actor, ctx, engine, ip_address)
+    approved = _approve_loaded(
+        db,
+        actor,
+        ctx,
+        engine,
+        ip_address,
+        scope=ApprovalRequestScope.LEAD,
+        action_id=uuid.uuid4(),
+    )
     db.commit()  # also keeps the fresh check results when the approval is refused
     if not approved:
         raise ApprovalBlockedError
@@ -822,7 +840,14 @@ def approve_sequence(
 
 
 def _approve_loaded(
-    db: Session, actor: User, ctx: _Context, engine: DraftingEngine, ip_address: str | None
+    db: Session,
+    actor: User,
+    ctx: _Context,
+    engine: DraftingEngine,
+    ip_address: str | None,
+    *,
+    scope: ApprovalRequestScope,
+    action_id: uuid.UUID,
 ) -> bool:
     """Re-check one lead's drafts and approve it, or send it to Needs attention (no commit).
 
@@ -858,6 +883,9 @@ def _approve_loaded(
         object_id=str(ctx.sequence.id),
         # The approved file list (name and hash), so the audit log shows exactly what was approved.
         summary={
+            # T-669: how it was approved, and one id per click, for the activity log.
+            "scope": scope.value,
+            "action_id": str(action_id),
             "self_approved": actor.id == ctx.campaign.owner_id,
             "attachments": [
                 {"filename": item.filename, "sha256": item.sha256}
@@ -900,9 +928,18 @@ def approve_all(
     if not waiting_ids:
         raise ApprovalNotRequestedError
     approved = 0
+    action_id = uuid.uuid4()
     for sequence_id in waiting_ids:
         ctx = _load(db, actor, sequence_id, lock=True)
-        if _approve_loaded(db, actor, ctx, engine, ip_address):
+        if _approve_loaded(
+            db,
+            actor,
+            ctx,
+            engine,
+            ip_address,
+            scope=ApprovalRequestScope.CAMPAIGN,
+            action_id=action_id,
+        ):
             approved += 1
     refresh_campaign_status(db, campaign)
     db.commit()

@@ -8,7 +8,7 @@
  * (`--app-zoom`, T-230) like on the login page, because the zoom does not scale vw.
  */
 .backdrop {
-  --vw: calc(1vw / var(--app-zoom, 1));
+  --vw: calc(1vw / var(--page-zoom, 1));
   position: fixed;
   inset: 0;
   z-index: -1;

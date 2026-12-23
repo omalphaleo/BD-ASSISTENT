@@ -1,1 +1,2 @@
+
 {"token_type": "Bearer", "scope": "https://graph.microsoft.com/Mail.ReadWrite https://graph.microsoft.com/Mail.Send https://graph.microsoft.com/User.Read", "expires_in": 3599, "access_token": "synthetic-access-token-2", "refresh_token": "synthetic-refresh-token-rotated"}

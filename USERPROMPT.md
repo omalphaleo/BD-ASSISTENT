@@ -10668,3 +10668,310 @@ Status: Completed
 Summary: Most likely cause (not proven, old worker logs not available): the pacer slept for whatever Groq asked, up to 5 times, with no note and no slice check; "500ms" was also parsed as 500 minutes. Added a 60 s request limit, no sleep over 60 s, a daily-limit pause, slice-aware waits, per-chunk progress and logging, plus tests (not run). Website crawl time (up to 20 min) is outside the slice and unchanged.
 
 Status update: Completed (2026-12-22).
+
+## T-669: Campaign Activity log: whole-campaign actions once, lead names for single actions (2026-12-22)
+
+Prompt (verbatim):
+
+> TASK: In the campaign Activity log, show a whole-campaign action once, and
+> show the lead's name for a single-lead action.
+>
+> CLEARANCE (this task only): I authorise you to edit the campaign activity
+> code under BD_BACKEND/app/campaigns/, the Activity log screen under
+> BD_FRONTEND/src, and tests for them, even though these are Developer B paths
+> in CLAUDE.local.md. Only the files needed.
+>
+> RULES
+> - No git write commands (read-only git is fine). Do not run tests, lint,
+>   build, docker, alembic or npm. I will run them.
+> - Do not edit *.gen.ts or openapi.json. No migration.
+> - Do not delete, change or stop writing audit_log rows. This changes only how
+>   they are shown. Do not change approval rules.
+> - Use existing styles and tokens.
+>
+> PROBLEM
+> In a campaign with 6 leads, one whole-campaign request shows "Approval
+> requested for the whole campaign by Rep" 6 times, and the approval shows "A
+> lead's emails were approved by Admin" 6 times, all at the same time.
+>
+> FIRST, CHECK AND REPORT
+> - What is stored for each row: scope, campaign, lead, person, time, and
+>   anything that links rows from one action.
+> - Can a whole-campaign approval be told apart from an admin approving 6 leads
+>   one by one within the same minute? Do not guess from the displayed minute.
+>   If the stored data cannot tell them apart, stop and give me the options.
+>
+> REQUIRED RESULT
+> 1. One whole-campaign request shows once: "Approval requested for the whole
+>    campaign by <name> (<n> leads)".
+> 2. One whole-campaign approval shows once: "Whole campaign approved by <name>
+>    (<n> leads)".
+> 3. A single-lead action shows the lead's name: "Approval requested for <lead
+>    name> by <name>" and "<lead name>'s emails were approved by <name>".
+> 4. Apply the same rule to every other approval action in this log, such as
+>    rejected, changes requested or approval removed.
+> 5. If the lead no longer exists, show "A lead" as now. Never show an ID or an
+>    email address.
+> 6. Two separate whole-campaign requests stay two lines, even if they are
+>    close in time.
+> 7. Use "(1 lead)" for one lead.
+> 8. Group on the server before paging, so a group is not split across pages
+>    and page counts are right.
+> 9. Keep the order, icons, date format and permissions as they are. A rep sees
+>    only names they are already allowed to see.
+> 10. Old rows are shown the new way too, where the stored data allows it.
+> 11. Load the names in one query, not one query per row.
+> 12. Add tests for points 1 to 6 and 8.
+>
+> AFTER THE CHANGES
+> - Update USERPROMPT.md (and filedescription.md if needed).
+> - Report: answers to the checks, files changed, and whether the API client
+>   must be regenerated. Do not paste the code.
+
+Status: Needs input
+
+Summary: Checked only, no code changed. Request rows store a scope (lead/campaign), approval rows do not, and no row carries an id linking one action's rows, so a whole-campaign approval cannot be told apart from single approvals by the application data. Options given to the user.
+
+Status update: Needs input (2026-12-22).
+
+## T-670: Build option A for the campaign Activity log (2026-12-22)
+
+Prompt (verbatim):
+
+> Build option A.
+>
+> The CLEARANCE and RULES from the task above still apply, with one change: you
+> may add an action ID and the scope to the details of NEW audit rows for
+> approval request and approval. Do not change or delete existing rows, and do
+> not use xmin or time windows.
+>
+> DETAILS
+> 1. One click creates one random action ID, shared by all rows it writes. It
+>    is saved in the same transaction as the rows.
+> 2. Scope is "campaign" for whole-campaign request and approve-all, and "lead"
+>    for a single lead. An approve-all with one approved lead still shows
+>    "Whole campaign approved by <name> (1 lead)".
+> 3. The count includes only leads actually requested or approved. If some
+>    leads failed the final check, do not count them.
+> 4. Old rows without an action ID are not grouped. Old approvals show the
+>    lead's name, one line per lead. Old whole-campaign requests keep their
+>    current text.
+> 5. Reject, send back and remove approval are per lead, so they show the
+>    lead's name.
+> 6. If the app sends a copy of these events to notifications or the Dashboard,
+>    leave those as they are and tell me.
+> 7. Group on the server before paging. Load names in one query.
+> 8. Points 1 to 9, 11 and 12 of the original REQUIRED RESULT still apply,
+>    except where this message says otherwise.
+>
+> AFTER THE CHANGES
+> - Update USERPROMPT.md, and database.md for the new audit details.
+> - Report: files changed, and whether the API client must be regenerated. Do
+>   not paste the code.
+
+Status: Completed
+
+Summary: New approval audit rows carry `scope` and `action_id`; the timeline groups whole-campaign actions before paging and names the lead on single-lead actions. The activity code is in `app/mail/timeline_sources.py` (not under `app/campaigns/`), which was edited. Tests added, not run.
+
+Status update: Completed (2026-12-22).
+
+## T-671: Fix test_single_lead_actions_name_the_lead (2026-12-22)
+
+Prompt (verbatim):
+
+> TASK: Fix the failing test test_single_lead_actions_name_the_lead in
+> BD_BACKEND/tests/test_campaign_activity_grouping.py.
+>
+> CLEARANCE (this task only): I authorise you to edit that test file. Do not
+> edit app code. If app code is the cause, stop and tell me.
+>
+> RULES
+> - No git write commands (read-only git is fine). Do not run tests, lint,
+>   build, docker, alembic or npm. I will run them.
+>
+> PROBLEM
+> Line 132 posts to /sequences/<id>/request-approval and gets
+> 404 {"detail":"Not Found"}, which means that route does not exist. The other
+> 263 selected tests passed.
+>
+> REQUIRED RESULT
+> 1. Find the real routes and request bodies the screens use for a single-lead
+>    approval request, send back, reject, approve and remove approval. Use
+>    those in the test.
+> 2. Check every other route, status code and body in this test file against
+>    the real API, because the test stopped at its first call.
+> 3. Keep all the checks: one line per action, each with the lead's name.
+> 4. Confirm that the real single-lead request route writes scope "lead" and
+>    an action ID, as built in T-670.
+>
+> AFTER THE CHANGES
+> - Update USERPROMPT.md.
+> - Report: the cause, and the answer to point 4. Do not paste the code.
+
+Status: Completed
+
+Summary: The test posted to `/sequences/{id}/request-approval`; the real route is `/campaigns/sequences/{id}/request-approval`. Fixed, and added reject, undo and approval removal (by editing an approved email; there is no remove route). The real route writes scope "lead" and an action ID. No app code changed; tests not run.
+
+Status update: Completed (2026-12-22).
+
+## T-672: Lead reply text in orange on the reply detail page (2026-12-22)
+
+Prompt (verbatim):
+
+> TASK: Show the lead's reply text in orange on the reply detail page.
+>
+> CLEARANCE (this task only): I authorise you to edit
+> BD_FRONTEND/src/components/replies/ReplyThread.tsx,
+> BD_FRONTEND/src/app/globals.css and existing tests for them, even though
+> BD_FRONTEND/** is listed as Developer B territory in CLAUDE.local.md. Only
+> the files needed.
+>
+> RULES
+> - No git write commands (read-only git is fine). Do not run tests, lint,
+>   build, docker, alembic or npm. I will run them.
+> - Do not touch the backend or other pages.
+>
+> PROBLEM
+> In the highlighted "Their reply" card, the reply text is dark navy on light
+> blue, so it does not stand out.
+>
+> REQUIRED RESULT
+> 1. The lead's new reply text (for example "I'm not interested") is orange:
+>    #B93C0A, 16px, weight 700.
+> 2. Add it as one token in globals.css named --reply-text and use the token.
+>    If an existing orange token has a contrast of at least 4.5:1 on the card's
+>    light blue background, use that one instead and tell me.
+> 3. Only the reply text changes. "Their reply", the "This reply" badge, the
+>    date and the subject line keep their current colours.
+> 4. The card keeps its light blue background and navy left border.
+> 5. The "Original email" card, our sent emails and "Show quoted text" stay as
+>    they are.
+> 6. Applies to every lead reply in the conversation.
+>
+> AFTER THE CHANGES
+> - Update USERPROMPT.md.
+> - Report: files changed and the token used. Do not paste the code.
+
+Status: Completed
+
+Summary: Added the `--reply-text` token (#b93c0a, 4.7:1 on the card's light blue) and used it for the lead's reply text; size 16px and weight 700 were already set. No existing orange token. Not tested or built.
+
+Status update: Completed (2026-12-22).
+
+## T-673: Scale the whole app: 100% browser zoom looks like today's 67% (2026-12-22)
+
+Prompt (verbatim):
+
+> TASK: Make the whole app look at 100% browser zoom exactly as it looks now at
+> 67% browser zoom.
+>
+> CLEARANCE (this task only): I authorise you to edit the shared styles and
+> layout under BD_FRONTEND/src and existing tests for them, even though
+> BD_FRONTEND/** is listed as Developer B territory in CLAUDE.local.md. Only
+> the files needed.
+>
+> RULES
+> - No git write commands (read-only git is fine). Do not run tests, lint,
+>   build, docker, alembic or npm. I will run them.
+> - Do not change individual font sizes, colours, text or behaviour. Change the
+>   scale in one place, not page by page.
+> - Do not block browser zoom, Ctrl +/-, Ctrl+wheel or pinch zoom.
+>
+> BACKGROUND
+> globals.css has "html { zoom: var(--app-zoom) }" with --app-zoom 0.6, and
+> --u = 1px divided by that zoom, so N x --u is N screen pixels. Because --u
+> cancels the zoom, changing --app-zoom alone will NOT make --u sizes smaller.
+>
+> FIRST, CHECK AND REPORT
+> - How --app-zoom and --u are defined, and every place that uses them.
+> - Every size that does not follow them: raw px, rem, vh/vw heights, media
+>   queries, and JavaScript that measures positions (menus, tooltips, dialogs,
+>   sticky columns).
+>
+> REQUIRED RESULT
+> 1. Add one variable, --ui-scale: 0.67. Every size, including spacing, icons,
+>    controls, tables, sidebar and dialogs, is 0.67 of today's size at 100%
+>    browser zoom. Changing this one number rescales the whole app.
+> 2. Full-height areas still fill the window exactly, with no gap at the bottom
+>    and no extra page scrollbar.
+> 3. Media query breakpoints are adjusted so the layout at 100% is the one
+>    shown today at 67%: on Leads, the full table with Location, Email, Owner
+>    and Action, and the toolbar on one line.
+> 4. Dropdowns, tooltips, dialogs, toasts and sticky columns still open and
+>    stay in the right place.
+> 5. Borders stay visible at 1px.
+> 6. When the window is narrow or the user zooms in, the Leads toolbar (Add to
+>    campaign or Assign to, Select all, Export CSV) wraps to a second line
+>    instead of being cut off, and the page itself has no horizontal scrollbar.
+>    Only the table scrolls sideways.
+> 7. The login page follows the same scale.
+> 8. Works for rep and admin, in Chrome, Edge and Safari.
+>
+> AFTER THE CHANGES
+> - Update USERPROMPT.md (and filedescription.md if needed).
+> - Report: answers to the checks, files changed, and any size that could not
+>   follow the scale. Do not paste the code.
+
+Status: Completed
+
+Summary: Added `--ui-scale: 0.67`; the root zoom is now `--app-zoom` x `--ui-scale`, window shares and media widths were adjusted, scripts updated and the Leads toolbar wraps. Media widths are literal numbers, guarded by a new test. Not run or viewed in a browser.
+
+Status update: Completed (2026-12-22).
+
+## T-674: Page content fills the window width at every zoom and size (2026-12-22)
+
+Prompt (verbatim):
+
+> TASK: Make the page content always fill the window width, at every browser
+> zoom level and screen size.
+>
+> CLEARANCE (this task only): I authorise you to edit the shared layout and
+> styles under BD_FRONTEND/src, the Leads screen styles, and existing tests for
+> them, even though BD_FRONTEND/** is listed as Developer B territory in
+> CLAUDE.local.md. Only the files needed.
+>
+> RULES
+> - No git write commands (read-only git is fine). Do not run tests, lint,
+>   build, docker, alembic or npm. I will run them.
+> - Do not change font sizes, colours, text or behaviour. Keep the --ui-scale
+>   value if it exists.
+>
+> PROBLEM
+> On Leads, zooming out with Ctrl and - leaves an empty strip of about 320px on
+> the right of a 1918px wide screenshot. The toolbar and table stop at a fixed
+> width while the window is wider.
+>
+> FIRST, CHECK AND REPORT
+> Which rule limits the width (max-width, fixed width, or a vw value that
+> ignores the app zoom), and which pages it affects.
+>
+> REQUIRED RESULT
+> 1. The side menu keeps its width. The content fills all remaining width, with
+>    the same left and right page padding on every page.
+> 2. Leads: the filter panel keeps its width and the table takes the rest. The
+>    toolbar buttons line up with the right edge of the table.
+> 3. When there is spare width, the table columns share it: Title, Company,
+>    Location and Email grow first, so less text is cut with "...". Checkbox
+>    and Action stay narrow. The table never ends before its card does.
+> 4. When there is not enough width, only the table scrolls sideways, never the
+>    page.
+> 5. The table also fills the available height, with paging at the bottom and
+>    no empty area below it.
+> 6. Other table pages (Campaigns, Outbox, Inbox, Import, Knowledge base,
+>    Settings tables) and the Dashboard also fill the width.
+> 7. Forms, dialogs and long reading text keep a readable maximum width and
+>    stay aligned to the left, as now.
+> 8. Works at 50%, 67%, 80%, 100%, 125% and 150% browser zoom, on windows from
+>    1280px to 2560px wide, with filters shown and hidden, and with the side
+>    menu open and collapsed.
+>
+> AFTER THE CHANGES
+> - Update USERPROMPT.md (and filedescription.md if needed).
+> - Report: the cause, files changed, and pages that still have a maximum
+>   width, and why. Do not paste the code.
+
+Status: Completed
+
+Summary: Removed the 1920px/--app-zoom cap on .app-main (shrunk to about 1286 screen px by T-673), so all pages fill the window; the Leads text columns now share spare table width. Not run or viewed in a browser.
+
+Status update: Completed (2026-12-22).

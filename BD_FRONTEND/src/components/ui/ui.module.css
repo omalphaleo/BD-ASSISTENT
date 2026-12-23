@@ -752,7 +752,7 @@ table.bandTable thead th {
   left: 0;
   z-index: 40;
   width: max-content;
-  max-width: min(24rem, 80vw);
+  max-width: min(24rem, calc(80vw / var(--ui-scale)));
   padding: var(--space-1) var(--space-2);
   font-size: var(--text-xs);
   font-weight: 500;
@@ -876,7 +876,7 @@ table.bandTable thead th {
   display: flex;
   flex-direction: column;
   width: min(32rem, 100%);
-  max-height: calc(100vh / var(--app-zoom) - 2 * var(--space-4));
+  max-height: calc(100vh / var(--page-zoom) - 2 * var(--space-4));
   background: var(--bg-surface);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
@@ -898,12 +898,12 @@ table.bandTable thead th {
 /* T-467: a dialog for a lead table, 720px on screen (720 / zoom page pixels), never wider than 90vw;
    its content scrolls inside it. */
 .dialogList {
-  width: min(calc(720px / var(--app-zoom)), 90vw);
+  width: min(calc(720px / var(--app-zoom)), calc(90vw / var(--ui-scale)));
 }
 
 /* T-455: a drawer 20% wider than the default one (28rem x 1.2), never wider than 90vw. */
 .drawer.drawerWide {
-  width: min(33.6rem, 90vw);
+  width: min(33.6rem, calc(90vw / var(--ui-scale)));
 }
 
 .backdrop:has(.drawer) {
@@ -918,16 +918,16 @@ table.bandTable thead th {
 
 /* T-234: the wider edit-form panel and its close (X) button. */
 .dialogForm {
-  width: min(35rem, 90vw);
+  width: min(35rem, calc(90vw / var(--ui-scale)));
 }
 
 /* T-239: the segment profile dialog: 40% wider than "form" (35rem x 1.4), at most 85% of the window
    high with a tighter 16px padding; the body scrolls while the header and footer stay in view. */
 .dialogWide {
-  width: min(58.8rem, 90vw); /* T-243: 49rem x 1.2 */
+  width: min(58.8rem, calc(90vw / var(--ui-scale))); /* T-243: 49rem x 1.2 */
   /* T-243: base height about 660 screen px (575 x 1.15), never more than 90% of the window. */
-  min-height: min(calc(660px / var(--app-zoom)), calc(90vh / var(--app-zoom)));
-  max-height: calc(90vh / var(--app-zoom));
+  min-height: min(calc(660px / var(--app-zoom)), calc(90vh / var(--page-zoom)));
+  max-height: calc(90vh / var(--page-zoom));
 }
 
 .dialogWide .dialogHeader {
@@ -962,7 +962,7 @@ table.bandTable thead th {
   background: var(--bg-hover);
 }
 
-@media (max-width: 720px) {
+@media (max-width: 482px) {
   .dialogForm,
   .dialogWide {
     width: 100%;
@@ -1000,7 +1000,7 @@ table.bandTable thead th {
 /* A small, near-square form pop-up (about 34rem wide), only as tall as its content, with roomier
    padding than the default dialog. Used by short forms such as Add user. */
 .dialogCompact {
-  width: min(34rem, 90vw);
+  width: min(34rem, calc(90vw / var(--ui-scale)));
 }
 
 .dialogCompact .dialogHeader {
@@ -1177,7 +1177,7 @@ table.bandTable thead th {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  max-width: min(26rem, calc(100vw - 2 * var(--space-4)));
+  max-width: min(26rem, calc(calc(100vw / var(--ui-scale)) - 2 * var(--space-4)));
 }
 
 .toast {
@@ -1265,7 +1265,7 @@ table.bandTable thead th {
 
 /* The scroll box fits the rows and only scrolls past 70% of the window; the header sticks inside it. */
 .tableScroll {
-  max-height: calc(70vh / var(--app-zoom)); /* viewport height in page pixels (T-230) */
+  max-height: calc(70vh / var(--page-zoom)); /* viewport height in page pixels (T-230) */
   overflow: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--border-strong) transparent;
@@ -1273,7 +1273,7 @@ table.bandTable thead th {
 
 /* T-232: with `fill` (the Leads table) the block takes the height its card has, the rows scroll in
    it and the pager stays at the bottom; below the window-fit size it flows normally. */
-@media (min-width: 1000px) and (min-height: 560px) {
+@media (min-width: 670px) and (min-height: 375px) {
   .tableBlockFill {
     flex: 1 1 0;
     min-height: 0;

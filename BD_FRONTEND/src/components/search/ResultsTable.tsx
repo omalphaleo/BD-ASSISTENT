@@ -149,8 +149,8 @@ function ActiveCampaignCell({
  * each number is the width wanted at 100% zoom (checkbox 40, Name 150, Title 180, Company 180,
  * Location 130, Email 200, Owner 130, Last contacted 120, Status and Active campaign a little
  * more for their badges, Action 90) plus about 10% spare for fonts that run wider on Windows,
- * divided by the 0.6 zoom. The table is a fixed layout: its minimum width is the sum, it fills
- * the card when there is room, and it scrolls sideways inside the card when there is not. Text
+ * divided by the 0.6 zoom. The table is a fixed layout: its minimum width is the sum, the Title,
+ * Company, Location and Email columns share any spare width (T-674), and it scrolls sideways inside the card when there is not. Text
  * that does not fit ends in an ellipsis with the full value in a tooltip.
  */
 const WIDTHS = {
@@ -208,7 +208,15 @@ export default function ResultsTable({
     width: string,
     text: (row: Row) => string,
     sortable = false,
-  ): Column<Row> => ({ key, header, width, sortable, truncateText: text, cell: (row) => text(row) });
+  ): Column<Row> => ({
+    key,
+    header,
+    width,
+    sortable,
+    grow: true,
+    truncateText: text,
+    cell: (row) => text(row),
+  });
 
   const columns: Column<Row>[] = [
     {

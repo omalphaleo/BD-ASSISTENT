@@ -87,7 +87,7 @@
 }
 
 /* Side by side only when the panel is shown and the screen is wide enough for both. */
-@media (min-width: 1000px) {
+@media (min-width: 670px) {
   .layout[data-sidebar="open"] {
     grid-template-columns: calc(276px / var(--app-zoom)) minmax(0, 1fr);
   }
@@ -113,7 +113,7 @@
    row, its bottom the results card footer). Its content scrolls inside an absolutely placed box,
    so a tall panel stack never makes the row taller than the results; the minimum height keeps the
    card usable while the results are short. Stacked (below 1000px) it is plain flow. */
-@media (min-width: 1000px) {
+@media (min-width: 670px) {
   .layout[data-sidebar="open"] {
     align-items: stretch;
   }
@@ -140,7 +140,7 @@
 /* T-232: the Leads page is a window-fit page (`fit-page`): the control row keeps its height and the
    layout takes the rest of the window, so the filter card and the table card end at the bottom of
    the window and only the rows scroll (no empty band under the table, at any browser zoom). */
-@media (min-width: 1000px) and (min-height: 560px) {
+@media (min-width: 670px) and (min-height: 375px) {
   .page > .layout {
     flex: 1 1 0;
     grid-template-rows: minmax(0, 1fr);
@@ -854,7 +854,7 @@
   display: contents;
 }
 
-@media (min-width: 1000px) {
+@media (min-width: 670px) {
   .controlRow {
     display: grid;
     grid-template-columns: calc(276px / var(--app-zoom)) minmax(0, 1fr);
@@ -984,7 +984,7 @@
   right: 24px;
   bottom: 24px;
   width: max-content;
-  max-width: min(420px, calc(100vw - 48px));
+  max-width: min(420px, calc(calc(100vw / var(--ui-scale)) - 48px));
   box-shadow: var(--card-shadow);
 }
 
@@ -1500,7 +1500,7 @@ tr.rowSelected {
 }
 
 .controlMain {
-  flex-wrap: nowrap;
+  flex-wrap: wrap; /* T-673: a narrow or zoomed window gets a second line */
   gap: calc(8 * var(--u)) calc(16 * var(--u));
   justify-content: flex-start;
 }
@@ -1550,7 +1550,7 @@ tr.rowSelected {
 }
 
 .listBarActions {
-  flex-wrap: nowrap;
+  flex-wrap: wrap; /* T-673: a narrow or zoomed window gets a second line */
   min-height: var(--leads-h); /* T-650: the row keeps its height when the buttons are all disabled */
   gap: calc(8 * var(--u));
   justify-content: flex-end;

@@ -18,7 +18,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Keyboar
 import { createPortal } from "react-dom";
 
 import styles from "@/components/search/search.module.css";
-import { appZoom } from "@/lib/app-zoom";
+import { appZoom, designZoom, scaledBreakpoint } from "@/lib/app-zoom";
 
 /** One category of the menu; `content` is its option list (a CheckboxList). */
 export type CascadeCategory = Readonly<{
@@ -85,11 +85,11 @@ export default function FilterCascade({
     const panel = trigger.closest("section") ?? trigger;
     const zoom = appZoom();
     const panelRect = panel.getBoundingClientRect();
-    const flyoutWidth = FLYOUT_WIDTH_100 / zoom;
+    const flyoutWidth = FLYOUT_WIDTH_100 / designZoom();
     const roomForTwo =
       (window.innerWidth - panelRect.right) / zoom >=
       2 * flyoutWidth + 3 * FLYOUT_GAP;
-    const flyouts = window.innerWidth >= FLYOUT_MIN_WINDOW && roomForTwo;
+    const flyouts = window.innerWidth >= scaledBreakpoint(FLYOUT_MIN_WINDOW) && roomForTwo;
     setInline(!flyouts);
     if (!flyouts) return;
     setMenuPos(place(panelRect.right + FLYOUT_GAP * zoom, trigger.getBoundingClientRect().top, zoom));
@@ -260,7 +260,7 @@ export default function FilterCascade({
               role="menu"
               aria-label={label}
               className={styles.cascadeFlyout}
-              style={{ left: menuPos.left, top: menuPos.top, maxHeight: menuPos.maxHeight, width: FLYOUT_WIDTH_100 / appZoom() }}
+              style={{ left: menuPos.left, top: menuPos.top, maxHeight: menuPos.maxHeight, width: FLYOUT_WIDTH_100 / designZoom() }}
               onKeyDown={onMenuKeyDown}
             >
               {items}

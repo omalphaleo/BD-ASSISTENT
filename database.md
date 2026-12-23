@@ -238,6 +238,8 @@ The compliance tables stand apart on purpose: `opt_outs` is matched to people by
 | `summary` | JSONB, optional | Before/after summary. Never holds passwords or tokens (enforced in `record()`). |
 | `ip_address` | String(45), optional | Client IP; 45 characters fit the longest IPv6 text. |
 
+**Approval details in `summary` (T-669).** `sequence.approval_requested` and `sequence.approved` rows carry `scope` (`lead`, or `campaign` for whole-campaign request and approve-all) and `action_id` (a random id made once per click and shared by every row that click writes, saved in the same transaction). The campaign activity timeline shows the rows of one `campaign` action as one line with the number of leads. Rows written before T-669 have no `action_id` (old approvals have no `scope` either) and are never grouped. Example: approving 6 leads with one click writes 6 rows with the same `action_id`.
+
 ---
 
 # Leads module (`app/leads/models.py`)

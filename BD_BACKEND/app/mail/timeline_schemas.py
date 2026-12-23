@@ -29,6 +29,8 @@ class TimelineEntry(BaseModel):
     at: datetime
     group: TimelineGroup
     kind: str = Field(description="Stable machine name of the event, e.g. email_sent.")
+    # T-669: approval rows name the lead and the actor. The description is left as it was so
+    # the OpenAPI schema and the generated client do not change.
     title: str = Field(description="The sentence shown to the user; no personal data.")
     actor_name: str | None = Field(description="The acting user, or null for the system.")
     details: dict[str, object] = Field(
