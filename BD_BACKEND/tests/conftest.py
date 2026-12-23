@@ -21,6 +21,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
+from app.core import ai_email_logger
 from app.core.clock import real_now, set_admin_offset
 from app.core.models import User, UserRole
 from app.leads.models import Company, Person
@@ -31,6 +32,12 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent
 # not in a fixture, because some test modules build Settings when they are imported. Tests of the
 # Ollama path pass ai_provider explicitly.
 os.environ["AI_PROVIDER"] = "groq"
+
+
+@pytest.fixture(autouse=True)
+def _email_log_in_tmp_dir(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Keep drafting tests from writing to the developer's real AI email generation log."""
+    monkeypatch.setattr(ai_email_logger, "LOG_DIR", tmp_path / "logs")
 
 
 @pytest.fixture(autouse=True)

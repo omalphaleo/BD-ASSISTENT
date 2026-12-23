@@ -7,6 +7,8 @@ not configured) and AiInvalidOutputError (the answer was not valid JSON for the 
 a failure and never text to use). The adapter retries only transient failures, a bounded number
 of times with exponential backoff and jitter (plan section 9), and logs prompt ID, version, model,
 latency and token counts, never the prompt or the answer, because those can hold lead data.
+The one exception is the Markdown request log (core/ai_request_logger.py, T-686), which keeps
+each generate_structured() answer and error in a local file.
 embed_text() (M4-A1) is the same contract for embedding vectors: bounded retries, a size check
 and a log line without the text.
 """
@@ -24,6 +26,7 @@ from typing import Any, Protocol
 from pydantic import BaseModel, ValidationError
 
 from app.config import AiProviderName, Settings
+from app.core.ai_request_logger import log_ai_request
 
 logger = logging.getLogger("app.ai")
 
@@ -300,10 +303,12 @@ def generate_structured[OutputT: BaseModel](
         except TransientProviderError as error:
             if attempts > max_retries:
                 _log(task, prompt, model, started, attempts, error_class=type(error).__name__)
+                _record(task, model, started, attempts, error=error)
                 raise AiUnavailableError("the AI provider did not answer in time") from error
             sleep(_backoff_seconds(attempts - 1))
         except PermanentProviderError as error:
             _log(task, prompt, model, started, attempts, error_class=type(error).__name__)
+            _record(task, model, started, attempts, error=error)
             raise AiUnavailableError("the AI provider rejected the request") from error
 
     try:
@@ -311,6 +316,7 @@ def generate_structured[OutputT: BaseModel](
     except (json.JSONDecodeError, ValidationError) as error:
         # Only the error class is logged: the text of the answer may echo the sentence typed.
         _log(task, prompt, model, started, attempts, error_class=type(error).__name__)
+        _record(task, model, started, attempts, response=result.text, error=error)
         raise AiInvalidOutputError("the AI answer did not match the expected format") from error
 
     _log(
@@ -322,7 +328,28 @@ def generate_structured[OutputT: BaseModel](
         input_tokens=result.input_tokens,
         output_tokens=result.output_tokens,
     )
+    _record(task, model, started, attempts, response=result.text)
     return StructuredResult(output=output, model=model, prompt=prompt)
+
+
+def _record(
+    task: str,
+    model: str,
+    started: float,
+    attempts: int,
+    *,
+    response: str | None = None,
+    error: BaseException | None = None,
+) -> None:
+    """Add this request to the Markdown request log."""
+    log_ai_request(
+        task=task,
+        model=model,
+        attempts=attempts,
+        seconds=time.perf_counter() - started,
+        response=response,
+        error=error,
+    )
 
 
 def embed_text(

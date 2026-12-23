@@ -18,6 +18,7 @@ from app.ai.adapter import (
     ProviderResult,
     TransientProviderError,
 )
+from app.ai.call_logging import logged_llm_call
 
 # Ollama ignores the key, but OpenAI-compatible endpoints expect a bearer token to be present.
 OLLAMA_API_KEY = "ollama"
@@ -81,6 +82,7 @@ class OllamaProvider:
         self._timeout_seconds = timeout_seconds
         self._transport = transport
 
+    @logged_llm_call("ollama")
     def generate(
         self,
         *,

@@ -8,6 +8,7 @@ service skips a finished sequence, and a provider outage is retried with growing
 
 import asyncio
 import logging
+import time
 import uuid
 from collections.abc import Iterable
 
@@ -22,6 +23,7 @@ import app.models  # noqa: F401
 from app.ai.adapter import AiUnavailableError
 from app.campaigns.drafting import run_draft
 from app.campaigns.wiring import get_drafting_engine
+from app.core.ai_email_logger import log_draft_job
 from app.db import get_engine
 from app.worker import app
 
@@ -45,12 +47,21 @@ def queueing_lock_for(sequence_id: uuid.UUID) -> str:
 
 @app.task(name=DRAFT_SEQUENCE_TASK_NAME, retry=DRAFT_RETRY)
 def draft_sequence(sequence_id: str, feedback: str | None = None) -> None:
-    """Thin wrapper: open a session and draft one sequence (no lead data is logged)."""
+    """Thin wrapper: open a session, draft one sequence and record how long the job took."""
     # expire_on_commit=False: run_draft commits once and still reads the sequence afterwards.
     factory = sessionmaker(bind=get_engine(), expire_on_commit=False)
     logger.info("draft_job_started sequence_id=%s has_feedback=%s", sequence_id, bool(feedback))
-    with factory() as session:
-        status = run_draft(session, uuid.UUID(sequence_id), get_drafting_engine(), feedback)
+    started = time.perf_counter()
+    outcome = "failed"
+    try:
+        with factory() as session:
+            status = run_draft(session, uuid.UUID(sequence_id), get_drafting_engine(), feedback)
+        outcome = status.value if status else "skipped"
+    finally:
+        # In `finally` so a job that raises (provider down, rate limit) is timed too.
+        log_draft_job(
+            sequence_id=sequence_id, seconds=time.perf_counter() - started, outcome=outcome
+        )
     # None means run_draft found nothing to do (already drafted, or no longer generating).
     logger.info(
         "draft_job_finished sequence_id=%s status=%s", sequence_id, status.value if status else None

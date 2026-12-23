@@ -2724,3 +2724,37 @@ T-592 follow-up 2: the left block of the login page (`login.module.css`, `LoginS
 | `BD_BACKEND/app/ai/ollama.py` (edited) | Native `/api/chat` with `num_ctx` 8192, `num_predict` 2048, thinking off; writing calls capped at temperature 0.4 with repeat penalty 1.05. | `OllamaProvider.generate`, `_post`, `_ChatResponse`. |
 | `BD_BACKEND/app/ai/drafting.py` (edited) | Local prompt EMAIL_DRAFT_SEQUENCE_LOCAL@1; tidies "Subject:" labels and rejects an answer that copied the example. | `system_prompt_for` (prompt per provider), `_tidy_subject` (clean subject), `parse_sections`. |
 | `BD_BACKEND/tests/test_ai_ollama.py` (edited) | Request options, `<think>` plus subject-label parsing, example copying, prompt selection. | none |
+
+### T-680 AI email generation log
+
+| File | Purpose | Functions and classes (what and why) |
+|---|---|---|
+| `BD_BACKEND/app/core/ai_email_logger.py` (new) | Appends each AI drafting call (metadata, exact prompt, parsed sections or raw answer) to `BD_BACKEND/logs/email_generation_log.md`, so a person can read what was sent and received. The file holds lead data in plain text; erase-person does not clean it. | `log_email_generation` (the one entry point; a write failure only warns), `_ensure_header` (directory and title, shared by any later Markdown log), `_cell` (escapes pipes and newlines), `_fenced` (code block that backticks cannot close), `_section_title` (readable key names). |
+| `BD_BACKEND/app/ai/drafting.py` (edited) | `draft_ai_output` takes an optional `log_context` and logs the answer, also when it cannot be parsed. | `DraftLogContext` (first name, company size, industry, tone), `_RecordingProvider` (keeps the raw answer the adapter drops), `_log_draft` (names sections per email). |
+| `BD_BACKEND/app/ai/engine.py` (edited) | `draft_sequence` passes the `DraftLogContext`. | none new |
+| `BD_BACKEND/app/campaigns/tasks.py` (edited) | `draft_sequence` times each job, also a failing one. | `log_draft_job` in the logger writes the sequence id, outcome and seconds. |
+| `BD_BACKEND/tests/test_ai_email_logger.py` (new) | Layout, escaping, appending, write failure, and logging from the drafting call. | none |
+| `BD_BACKEND/tests/conftest.py` (edited) | Autouse fixture `_email_log_in_tmp_dir` points the log at a temporary directory. | none |
+| `BD_BACKEND/Dockerfile`, `.dockerignore`, `.gitignore` (edited) | The image gets a writable `/srv/logs`; `logs/` stays out of git and the image. | none |
+
+### T-686 AI request log
+
+| File | Purpose | Functions and classes (what and why) |
+|---|---|---|
+| `BD_BACKEND/app/core/ai_request_logger.py` (new) | Appends every `generate_structured` call (type, model, result, attempts, duration, status code, error type and message, response) to `BD_BACKEND/logs/ai_request_log.md`. Can hold lead data. | `log_ai_request` (entry point), `_status_code` (reads the HTTP status from the chained SDK error). |
+| `BD_BACKEND/app/core/ai_email_logger.py` (edited) | The shared writer is now `append_entry`, used by both logs; the header is written in append mode. | `append_entry` |
+| `BD_BACKEND/app/ai/adapter.py` (edited) | Records each request on success and failure. Embeddings are not logged. | `_record` |
+| `BD_BACKEND/tests/test_ai_request_logger.py` (new) | Success, provider error and unusable answer. | none |
+
+### T-687 Daily call log
+
+| File | Purpose | Functions and classes (what and why) |
+|---|---|---|
+| `BD_BACKEND/app/core/daily_call_logger.py` (new) | One Markdown table per day (IST), `BD_BACKEND/logs/api_calls/api_calls_YYYY-MM-DD.md`, of API, LLM and Graph calls. | `log_call` (entry point), `new_request_id`, `current_request_id` (ties rows of one request), `_redact`, `_redact_text` (hide secrets). |
+| `BD_BACKEND/app/core/request_log_middleware.py` (new) | Logs each API request with its route template. | `log_requests`, `_log_request` |
+| `BD_BACKEND/app/ai/call_logging.py` (new) | Logs each Groq or Ollama call. | `logged_llm_call` |
+| `BD_BACKEND/app/ai/groq.py`, `ollama.py` (edited) | `generate` is wrapped by `logged_llm_call`. | none new |
+| `BD_BACKEND/app/mail/graph_client.py`, `oauth.py` (edited) | Each Microsoft call is logged. | `log_graph_call` |
+| `BD_BACKEND/app/main.py`, `app/core/dependencies.py` (edited) | Install the middleware; keep the user ID for it. | none new |
+| `BD_BACKEND/app/core/ai_email_logger.py`, `ai_request_logger.py` (edited) | `append_entry` takes the gap after the title; `status_code_of` is public. | none new |
+| `BD_BACKEND/tests/test_daily_call_logger.py` (new) | Table layout, redaction, middleware, LLM and Graph rows. | none |

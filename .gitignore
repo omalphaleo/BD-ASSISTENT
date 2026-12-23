@@ -36,3 +36,6 @@ book.md
 
 # local dev helper script
 BD_BACKEND/create_dummy_user.py
+
+# AI email generation log (holds lead data)
+logs/

@@ -5,13 +5,16 @@ recovery (A5) and the inbound source (A6) call GraphClient methods and catch Gra
 see a URL, header or status code. Together with `oauth.py` this is one of only two files allowed to
 import an HTTP client (network guard in test_m5_imports.py). The token-refresh call lives here, not
 in `graph_tokens.py`, so that guard stays at two files (T-497 decision 1).
-Nothing here sleeps, logs, or puts a token, URL, response body or mail text into an error.
+Nothing here sleeps or puts a token, URL, response body or mail text into an error. Each call adds
+one row to the daily call log (T-687): method, path without query or IDs, status and duration.
 The Microsoft addresses come from `graph_base_url()` and `authority_url()`: the real ones, unless
 the test-only MS_GRAPH_BASE_URL / MS_AUTHORITY_URL settings point them at a local fake (M7-B9
 browser journey; the settings are refused when APP_ENV=production).
 """
 
 import base64
+import re
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -22,6 +25,7 @@ import httpx
 
 from app.config import get_settings
 from app.core.clock import now
+from app.core.daily_call_logger import log_call
 from app.mail.connection_contracts import (
     GRAPH_SCOPES,
     GraphPermanentError,
@@ -48,6 +52,7 @@ __all__ = [
     "HttpClient",
     "TokenGrant",
     "TokenProvider",
+    "log_graph_call",
     "request_access_token",
 ]
 
@@ -84,6 +89,8 @@ MAX_INLINE_ATTACHMENT_BYTES: Final = 3_000_000
 DELTA_PAGE_SIZE: Final = 50
 SENT_LOOKUP_LIMIT: Final = 5
 DEFAULT_ACCESS_TOKEN_SECONDS: Final = 3600
+# A long path segment holding a digit is a message, attachment or tenant ID.
+_ID_SEGMENT: Final = re.compile(r"/(?=[^/]*\d)[^/]{25,}")
 
 # Immutable ids keep their value when a draft moves to Sent Items (spike 03), which is what lets
 # a crashed send be found again.
@@ -192,17 +199,50 @@ def _http(client: httpx.Client | None) -> Iterator[httpx.Client]:
         yield own_client
 
 
+def log_graph_call(
+    request: httpx.Request, started: float, response: httpx.Response | None
+) -> None:
+    """Add one Microsoft call to the daily log: never its query, headers or body.
+
+    Args:
+        request: What was sent; only the method and path are used.
+        started: time.perf_counter() from just before sending.
+        response: The answer, or None for a network failure.
+    """
+    ok = response is not None and response.is_success
+    notes = None
+    if response is None:
+        notes = "network_error"
+    elif not ok:
+        body = _json_body(response)
+        error = body.get("error") if body else None
+        # Graph nests the code under error.code; the token endpoint sends error as a string.
+        notes = safe_error_code(error.get("code") if isinstance(error, dict) else error)
+    log_call(
+        call_type="MS_GRAPH",
+        action=f"{request.method} {_ID_SEGMENT.sub('/{id}', request.url.path)}",
+        status="SUCCESS" if ok else "ERROR",
+        status_code=None if response is None else response.status_code,
+        latency_ms=(time.perf_counter() - started) * 1000,
+        notes=notes,
+    )
+
+
 def _send_once(http: httpx.Client, request: httpx.Request) -> httpx.Response:
     """Send one request, turning every network fault into a transient error.
 
     Raises:
         GraphTransientError: On a timeout or any transport failure.
     """
+    started = time.perf_counter()
     try:
-        return http.send(request)
+        response = http.send(request)
     except httpx.HTTPError:
+        log_graph_call(request, started, None)
         # `from None`: the original error can carry the request URL and adds nothing useful.
         raise GraphTransientError("network_error") from None
+    log_graph_call(request, started, response)
+    return response
 
 
 def _json_body(response: httpx.Response) -> dict[str, object] | None:

@@ -40,6 +40,7 @@ from app.ai.contracts import (
     ValidationRequest,
 )
 from app.ai.drafting import (
+    DraftLogContext,
     draft_ai_output,
     read_draft_max_concurrency,
     read_draft_model,
@@ -154,6 +155,15 @@ class AiDraftingEngine:
             payload_text=payload.text,
             structures=structures,
             sleep=self._sleep,
+            # The engine sees only the first name (LeadFacts), so the log has no surname.
+            log_context=DraftLogContext(
+                lead_name=lead.first_name or "unknown",
+                company_size=(
+                    "unknown" if lead.employee_count is None else str(lead.employee_count)
+                ),
+                industry=lead.industry or "unknown",
+                tone=guidance.tone or "not set",
+            ),
         )
         used_ids = validate_used_knowledge(
             drafted_output,
