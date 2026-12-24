@@ -7,21 +7,29 @@ input. Users are synthetic and sign in through a real session cookie.
 """
 
 from collections.abc import Iterator
+from datetime import UTC, datetime
 
 import pytest
 from csrf_client import CsrfTestClient
 from factories.core import make_user
-from factories.outreach import make_mailbox, make_startable_campaign
+from factories.outreach import freeze_clock_at, make_mailbox, make_startable_campaign
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.campaigns.models import Campaign
 from app.config import get_settings
-from app.core import services
+from app.core import clock, services
 from app.core.models import User, UserRole
 from app.db import get_session
 from app.main import app as real_app
+
+
+@pytest.fixture(autouse=True)
+def _real_clock() -> Iterator[None]:
+    """Give every test the real clock back (freeze_clock_at shifts it)."""
+    yield
+    clock.reset_offset()
 
 
 @pytest.fixture
@@ -52,6 +60,7 @@ def _owner(db: Session, campaign: Campaign) -> User:
 
 def test_start_pause_resume_round_trip(db_session: Session, app: FastAPI) -> None:
     """The owner starts (3 messages), pauses (3 held) and resumes (3 planned) over HTTP."""
+    freeze_clock_at(datetime(2026, 12, 9, 4, 31, tzinfo=UTC))  # Wednesday 10:01 in Kolkata
     campaign = make_startable_campaign(db_session)
     client = _client(db_session, app, _owner(db_session, campaign))
     started = client.post(f"/campaigns/{campaign.id}/start")
@@ -67,7 +76,13 @@ def test_start_pause_resume_round_trip(db_session: Session, app: FastAPI) -> Non
     resumed = client.post(f"/campaigns/{campaign.id}/resume")
     assert (resumed.status_code, resumed.json()) == (
         200,
-        {"status": "running", "resumed_messages": 3},
+        {
+            "status": "running",
+            "resumed_messages": 3,
+            "scheduled_start_at": "2026-12-09T04:45:00Z",  # the next quarter hour, 10:15
+            "reason": None,
+            "notified": False,
+        },
     )
 
 

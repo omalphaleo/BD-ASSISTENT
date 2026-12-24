@@ -187,6 +187,7 @@ def test_an_admin_cannot_start_a_campaign(db_session: Session) -> None:
         control.start_campaign(db_session, admin, campaign.id)
 
 
+@pytest.mark.usefixtures("just_before_a_slot")
 def test_an_admin_can_pause_and_resume_another_reps_campaign(db_session: Session) -> None:
     """An admin pauses and resumes a rep's campaign; both audit rows name the admin (T-337)."""
     campaign, _ = _started(db_session)
@@ -263,6 +264,7 @@ def test_pause_needs_a_running_campaign(db_session: Session) -> None:
 # --- resume ---
 
 
+@pytest.mark.usefixtures("just_before_a_slot")
 def test_resume_plans_held_messages_again_from_now(db_session: Session) -> None:
     """Step 1 returns at the current time; follow-ups are never planned earlier than now."""
     campaign, owner = _started(db_session)
@@ -281,6 +283,7 @@ def test_resume_plans_held_messages_again_from_now(db_session: Session) -> None:
     assert len(_audit(db_session, "campaign.resumed")) == 1
 
 
+@pytest.mark.usefixtures("just_before_a_slot")
 def test_resume_counts_follow_ups_from_the_real_send_of_step_one(db_session: Session) -> None:
     """After step 1 was sent long ago, an overdue follow-up resumes at now, not in the past."""
     campaign, owner = _started(db_session)

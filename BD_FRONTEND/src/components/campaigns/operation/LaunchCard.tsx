@@ -190,7 +190,7 @@ export default function LaunchCard({
                     className="slot-chip slot-chip-now"
                     onClick={() => setPicked(NOW)}
                   >
-                    {isStart ? "Start now" : "Resume now"}
+                    {isStart ? "Start now" : "Next free slot"}
                   </button>
                 )}
                 {answer.slots.map((slot) => (

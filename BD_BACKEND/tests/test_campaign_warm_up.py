@@ -94,7 +94,10 @@ def test_monitor_shows_the_warm_up_countdown_right_after_start(
 def test_resume_waits_25_to_30_seconds_before_the_first_email(
     db_session: Session, app: FastAPI
 ) -> None:
-    """Resume: every held email is planned at least 25 s ahead, and the monitor shows warm-up."""
+    """Resume just before a slot: every held email is planned at least 25 s ahead, and the
+    monitor shows warm-up."""
+    # 10 s before the 10:15 slot, so the slot is nearer than the warm-up.
+    freeze_clock_at(datetime(2026, 12, 14, 10, 14, 50, tzinfo=ZoneInfo("Asia/Kolkata")))
     campaign, client = _owner_client(db_session, app)
     client.post(f"/campaigns/{campaign.id}/start")
     client.post(f"/campaigns/{campaign.id}/pause", json={"pause_reason": "Test pause"})

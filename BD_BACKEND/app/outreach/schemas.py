@@ -332,10 +332,13 @@ class PauseResponse(BaseModel):
 
 
 class ResumeResponse(BaseModel):
-    """Result of resuming: the new status and how many held messages were planned again."""
+    """Result of resuming: running from `scheduled_start_at`, or still paused with the reason."""
 
     status: str
     resumed_messages: int
+    scheduled_start_at: datetime | None = None
+    reason: str | None = None
+    notified: bool = False
 
 
 class CampaignEstimateResponse(BaseModel):

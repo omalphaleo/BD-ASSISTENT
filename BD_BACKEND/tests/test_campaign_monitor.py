@@ -35,6 +35,9 @@ from app.outreach.throttle import (
     next_gap_slot,
 )
 
+# Resume picks a slot inside the sending window, so the clock must not be the real one.
+pytestmark = pytest.mark.usefixtures("just_before_a_slot")
+
 SUBJECT = "Corrected subject"
 BODY = "Corrected body text."
 
