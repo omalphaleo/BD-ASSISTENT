@@ -14,7 +14,7 @@ import { useState } from "react";
 
 import Dialog from "@/components/ui/Dialog";
 import type { UserResponse } from "@/lib/api-client";
-import { activeNavPath } from "@/lib/nav-active";
+import { activeNavPath, isGroupActive } from "@/lib/nav-active";
 import { buildNavModel, type NavLinkItem } from "@/lib/nav-menu";
 
 import LogoutButton from "./LogoutButton";
@@ -27,12 +27,13 @@ export default function MobileNav({ user }: Readonly<{ user: UserResponse }>) {
   const activePath = activeNavPath(model.allItems, pathname);
   const close = () => setOpen(false);
 
-  function link(item: NavLinkItem, nested = false) {
+  function link(item: NavLinkItem, { nested = false, highlight = false } = {}) {
     return (
       <li key={item.path} className={nested ? "drawer-nested" : undefined}>
         <Link
           href={item.path}
           aria-current={item.path === activePath ? "page" : undefined}
+          data-active={highlight ? "true" : undefined}
           onClick={close}
         >
           {item.label}
@@ -64,8 +65,11 @@ export default function MobileNav({ user }: Readonly<{ user: UserResponse }>) {
                 ) : (
                   <li key={entry.path}>
                     <ul>
-                      {link({ label: entry.label, path: entry.path })}
-                      {entry.children.map((child) => link(child, true))}
+                      {link(
+                        { label: entry.label, path: entry.path },
+                        { highlight: isGroupActive(activePath, entry.children, entry.path) },
+                      )}
+                      {entry.children.map((child) => link(child, { nested: true }))}
                     </ul>
                   </li>
                 ),

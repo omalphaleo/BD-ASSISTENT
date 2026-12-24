@@ -39,6 +39,18 @@ export const SETTINGS_PAGE_PATHS: readonly string[] = [
   "/content/structures",
 ];
 
+/**
+ * True when a menu item with sub-items is to be highlighted: its own page or one of its
+ * sub-pages is the current one. Every such item uses this, whether or not it is a link itself.
+ */
+export function isGroupActive(
+  activePath: string | null,
+  items: readonly Pick<NavItem, "path">[],
+  href?: string,
+): boolean {
+  return (href !== undefined && activePath === href) || items.some((item) => item.path === activePath);
+}
+
 /** True when the URL path equals `base` or is below it. */
 function isUnder(pathname: string, base: string): boolean {
   return pathname === base || pathname.startsWith(`${base}/`);

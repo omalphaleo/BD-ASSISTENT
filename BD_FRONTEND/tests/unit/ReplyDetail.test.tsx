@@ -5,7 +5,7 @@
  * server's failure codes, the read-only note and the disabled "Open in Outlook" cannot regress
  * unnoticed. The generated API client is faked, so no request is sent; all data is synthetic.
  */
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -35,6 +35,13 @@ function detail(overrides: Record<string, unknown> = {}) {
     needs_attention: false,
     is_simulated: false,
     can_act: true,
+    ai_result: "interested",
+    ai_unavailable_reason: null,
+    lead_opted_out: false,
+    auto_opted_out: false,
+    handled_via: null,
+    handled_by_name: null,
+    handled_note: null,
     thread: [
       {
         direction: "outbound",
@@ -76,19 +83,141 @@ describe("ReplyDetail", () => {
     expect(screen.getByRole("button", { name: "Open in Outlook" })).toBeDisabled();
   });
 
-  it("marks handled only after the confirmation and shows the updated state", async () => {
-    mocks.get.mockResolvedValue({ data: detail() });
-    mocks.handled.mockResolvedValue({ data: detail({ handled_at: "2031-03-10T05:00:00Z" }) });
+  /** Opens the "Mark handled" dialog of the reply given and returns it. */
+  async function openHandling(reply = detail()) {
+    mocks.get.mockResolvedValue({ data: reply });
+    render(<ReplyDetail replyId="r1" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Mark handled" }));
+    return screen.findByRole("dialog");
+  }
+
+  it("confirms the AI's result only after a choice and shows who handled it", async () => {
+    // Scenario: nothing is sent until "Handle by AI" is picked and confirmed.
+    mocks.handled.mockResolvedValue({
+      data: detail({
+        handled_at: "2031-03-10T05:00:00Z",
+        handled_via: "ai",
+        handled_by_name: "Asha",
+      }),
+    });
+    const dialog = await openHandling();
+    const confirm = within(dialog).getByRole("button", { name: "Mark handled" });
+    expect(confirm).toBeDisabled();
+    expect(dialog).toHaveTextContent("The AI's result: Interested");
+
+    await userEvent.click(within(dialog).getByRole("radio", { name: "Handle by AI" }));
+    expect(mocks.handled).not.toHaveBeenCalled();
+    await userEvent.click(confirm);
+
+    expect(await screen.findByText(/Handled by AI result, confirmed by Asha/)).toBeInTheDocument();
+    expect(mocks.handled).toHaveBeenCalledWith({ path: { reply_id: "r1" }, body: { via: "ai" } });
+    expect(screen.getByRole("button", { name: "Mark handled" })).toBeDisabled();
+  });
+
+  it("shows an automatic opt-out with its text and nothing to do", async () => {
+    // Scenario: the app handled an unsubscribe email itself.
+    mocks.get.mockResolvedValue({
+      data: detail({
+        category: "unsubscribe",
+        method: "rule",
+        handled_at: "2031-03-10T05:00:00Z",
+        auto_opted_out: true,
+      }),
+    });
     render(<ReplyDetail replyId="r1" />);
 
-    await userEvent.click(await screen.findByRole("button", { name: "Mark handled" }));
-    expect(mocks.handled).not.toHaveBeenCalled();
-    const dialog = await screen.findByRole("alertdialog");
-    await userEvent.click(dialog.querySelector("footer button:last-child") as HTMLElement);
+    expect(await screen.findByText("Opted out automatically")).toBeInTheDocument();
+    expect(screen.getByText(/No action is needed/)).toBeInTheDocument();
+    expect(screen.getByText(/Sure, call me\./)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Mark handled" })).toBeNull();
+  });
 
-    expect(await screen.findByText(/^Handled /)).toBeInTheDocument();
-    expect(mocks.handled).toHaveBeenCalledWith({ path: { reply_id: "r1" } });
-    expect(screen.getByRole("button", { name: "Mark handled" })).toBeDisabled();
+  it("disables the AI choice with the server's reason", async () => {
+    // Scenario: no AI result yet, so only manual handling is possible.
+    const dialog = await openHandling(
+      detail({ ai_result: null, ai_unavailable_reason: "The AI was not sure about this reply." }),
+    );
+    expect(within(dialog).getByRole("radio", { name: "Handle by AI" })).toBeDisabled();
+    expect(dialog).toHaveTextContent("The AI was not sure");
+  });
+
+  it("offers the manual results without unclear or unclassified, and requires text for Other", async () => {
+    // Scenario: the seven results only; "Other" cannot be confirmed empty; the note shows as text.
+    mocks.handled.mockResolvedValue({
+      data: detail({
+        category: "other",
+        handled_at: "2031-03-10T05:00:00Z",
+        handled_via: "manual",
+        handled_by_name: "Asha",
+        handled_note: "<b>Partner</b>",
+      }),
+    });
+    const dialog = await openHandling();
+    await userEvent.click(within(dialog).getByRole("radio", { name: "Handle manually" }));
+    const result = within(dialog).getByLabelText("Result");
+    expect(within(result).getAllByRole("option").map((option) => option.textContent)).toEqual([
+      "Choose a result…",
+      "Interested",
+      "Not now",
+      "Not interested",
+      "Out of office",
+      "Wrong person",
+      "Unsubscribe",
+      "Other",
+    ]);
+    await userEvent.selectOptions(result, "other");
+    const confirm = within(dialog).getByRole("button", { name: "Mark handled" });
+    expect(confirm).toBeDisabled();
+    const text = within(dialog).getByLabelText("What happened? (required)");
+    expect(text).toHaveAttribute("maxlength", "200");
+    await userEvent.type(text, "<b>Partner</b>");
+    await userEvent.click(confirm);
+
+    expect(await screen.findByText(/Handled manually by Asha: Other/)).toBeInTheDocument();
+    expect(screen.getByText("Note: <b>Partner</b>")).toBeInTheDocument();
+    expect(mocks.handled).toHaveBeenCalledWith({
+      path: { reply_id: "r1" },
+      body: { via: "manual", category: "other", note: "<b>Partner</b>" },
+    });
+  });
+
+  it("warns that an opted-out lead stays opted out when the result changes", async () => {
+    // Scenario: the warning appears only for a result different from the current one.
+    const dialog = await openHandling(detail({ category: "unsubscribe", lead_opted_out: true }));
+    await userEvent.click(within(dialog).getByRole("radio", { name: "Handle manually" }));
+    await userEvent.selectOptions(within(dialog).getByLabelText("Result"), "unsubscribe");
+    expect(within(dialog).queryByText("This lead stays opted out.")).toBeNull();
+    await userEvent.selectOptions(within(dialog).getByLabelText("Result"), "interested");
+    expect(within(dialog).getByText("This lead stays opted out.")).toBeInTheDocument();
+  });
+
+  it("closes with Escape without saving", async () => {
+    // Scenario: keyboard cancel.
+    await openHandling();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(mocks.handled).not.toHaveBeenCalled();
+  });
+
+  it("says a reply is already handled and shows the other person's result", async () => {
+    // Scenario: someone else handled it first; the page re-reads the reply.
+    mocks.handled.mockResolvedValue({
+      error: { detail: "x", code: "already_handled" },
+      response: { status: 409 },
+    });
+    const dialog = await openHandling();
+    mocks.get.mockResolvedValue({
+      data: detail({
+        handled_at: "2031-03-10T05:00:00Z",
+        handled_via: "manual",
+        handled_by_name: "Ravi",
+      }),
+    });
+    await userEvent.click(within(dialog).getByRole("radio", { name: "Handle by AI" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Mark handled" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("already handled");
+    expect(await screen.findByText(/Handled manually by Ravi: Interested/)).toBeInTheDocument();
   });
 
   it("labels an unclear reply after the confirmation", async () => {

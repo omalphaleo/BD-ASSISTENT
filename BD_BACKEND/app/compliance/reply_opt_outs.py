@@ -8,6 +8,7 @@ address or any reply text.
 """
 
 import uuid
+from datetime import datetime
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -25,6 +26,34 @@ def _active_opt_out(db: Session, address: str) -> OptOut | None:
     return db.scalars(
         select(OptOut).where(OptOut.email_normalized == address, OptOut.removed_at.is_(None))
     ).first()
+
+
+def has_active_opt_out(db: Session, addresses: set[str]) -> bool:
+    """True when any of the normalized addresses is currently opted out (D-066)."""
+    return (
+        db.scalars(
+            select(OptOut.id)
+            .where(OptOut.email_normalized.in_(addresses), OptOut.removed_at.is_(None))
+            .limit(1)
+        ).first()
+        is not None
+    )
+
+
+def opt_out_recorded_since(db: Session, address: str, moment: datetime) -> bool:
+    """True when an opt-out for the normalized address, active or removed, dates from `moment` on.
+
+    For an email that arrived at `moment` this means it was already acted on, for example when a
+    mailbox resync reads it again (T-676).
+    """
+    return (
+        db.scalars(
+            select(OptOut.id)
+            .where(OptOut.email_normalized == address, OptOut.created_at >= moment)
+            .limit(1)
+        ).first()
+        is not None
+    )
 
 
 def record_reply_opt_out(

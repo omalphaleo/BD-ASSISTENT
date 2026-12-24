@@ -252,4 +252,9 @@ Names inside `BD_BACKEND/app/` and `BD_FRONTEND/src/` are proposals from the pla
 - `BD_FRONTEND/src/components/search/SegmentEditorModal.tsx` (exists, T-595): the segment rename editor in the same modal (two columns, no history).
 
 - `BD_BACKEND/app/mail/assets/alphaleo-logo.png` (exists, T-628): backend copy of the frontend brand logo, served by the tracked-logo route.
+- `BD_BACKEND/app/mail/unsubscribe_inbox.py` (exists, T-676): shows a D-080 unsubscribe email in the Inbox.
+- `BD_BACKEND/tests/test_mail_unsubscribe_inbox.py` (exists, T-676): its tests.
+- `BD_BACKEND/migrations/versions/0052_reply_handling_choice.py` (exists, T-675): how a reply was handled, the AI's original result and the `other` result.
+- `BD_BACKEND/tests/test_mail_reply_handling.py` (exists, T-675): tests of "Handle by AI" and "Handle manually".
+- `BD_FRONTEND/src/components/replies/HandleReplyDialog.tsx` (exists, T-675): the "Mark handled" dialog.
 - `BD_BACKEND/app/mail/open_tracking.py`, `open_tracking_api.py` (exist, T-629): open tracking option A: `classify_client`, `record_open`, and the public `GET /t/o/{token}.png` route; `rendering.py` gains the HMAC token helpers; `migrations/versions/0050_outreach_message_opens.py` creates `outreach_message_opens`; `tests/test_open_tracking.py`, `tests/matrix_routes_open_tracking.py` (the public route in the permission matrix).

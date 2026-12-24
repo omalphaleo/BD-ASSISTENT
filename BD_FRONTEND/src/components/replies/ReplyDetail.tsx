@@ -1,17 +1,20 @@
 "use client";
 
 /**
- * One reply with its whole conversation and the rep's two actions (task M6-B6).
+ * One reply with its whole conversation and the rep's two actions (task M6-B6, T-675).
  *
  * Needed so a rep reads what the prospect wrote, sees how it was classified, labels an unclear
  * reply, and returns after answering in Outlook to mark it handled so the reminders stop (D-105).
+ * "Mark handled" opens a dialog to accept the AI's result or choose one.
  * Every email is plain text shown escaped (never injected as HTML). Whether the viewer may act is
  * the server's `can_act`; this screen only hides the controls and explains why. Relabel and
- * "Mark handled" ask for confirmation, and the server's updated reply replaces what is shown.
+ * "Mark handled" save only after confirmation, and the server's updated reply replaces what is
+ * shown.
  */
 import Link from "next/link";
 import { useState } from "react";
 
+import HandleReplyDialog from "@/components/replies/HandleReplyDialog";
 import ReplyThread from "@/components/replies/ReplyThread";
 import Button from "@/components/ui/Button";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
@@ -25,14 +28,19 @@ import {
   categoryLabel,
   confidenceLabel,
   formatWhen,
+  handledSummary,
   LABEL_OPTIONS,
   methodLabel,
   replyState,
 } from "@/lib/replies/replies";
-import { markReplyHandled, relabelReply, useReplyDetail, type ActionResult } from "@/lib/replies/use-replies";
-
-/** The action waiting for the rep's confirmation. */
-type Pending = Readonly<{ kind: "handled" } | { kind: "label"; category: ReplyCategory }>;
+import {
+  markReplyHandled,
+  relabelReply,
+  loadReply,
+  useReplyDetail,
+  type ActionResult,
+} from "@/lib/replies/use-replies";
+import type { HandleRequest } from "@/lib/replies/api";
 
 /** Renders the reply with the id given. */
 export default function ReplyDetail({ replyId }: Readonly<{ replyId: string }>) {
@@ -40,7 +48,8 @@ export default function ReplyDetail({ replyId }: Readonly<{ replyId: string }>) 
   // The server returns the updated reply after each action; it replaces the loaded copy.
   const [updated, setUpdated] = useState<ReplyDetailData | null>(null);
   const [choice, setChoice] = useState<ReplyCategory | "">("");
-  const [pending, setPending] = useState<Pending | null>(null);
+  const [pendingLabel, setPendingLabel] = useState<ReplyCategory | null>(null);
+  const [handling, setHandling] = useState(false);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const notify = useToast();
@@ -60,23 +69,32 @@ export default function ReplyDetail({ replyId }: Readonly<{ replyId: string }>) 
     );
   }
 
-  async function confirm() {
-    if (!pending) return;
-    setBusy(true);
-    setActionError(null);
-    const result: ActionResult =
-      pending.kind === "handled"
-        ? await markReplyHandled(replyId)
-        : await relabelReply(replyId, pending.category);
+  /** Shows the outcome of an action; after a refusal it re-reads the reply, which may be newer. */
+  async function finish(result: ActionResult, success: string) {
     setBusy(false);
-    setPending(null);
+    setPendingLabel(null);
+    setHandling(false);
     if (result.reply) {
       setUpdated(result.reply);
       setChoice("");
-      notify(pending.kind === "handled" ? "Marked as handled" : "Reply labeled");
-    } else {
-      setActionError(result.error);
+      notify(success);
+      return;
     }
+    setActionError(result.error);
+    const latest = await loadReply(replyId);
+    if (latest) setUpdated(latest);
+  }
+
+  async function applyLabel(category: ReplyCategory) {
+    setBusy(true);
+    setActionError(null);
+    await finish(await relabelReply(replyId, category), "Reply labeled");
+  }
+
+  async function markHandled(request: HandleRequest) {
+    setBusy(true);
+    setActionError(null);
+    await finish(await markReplyHandled(replyId, request), "Marked as handled");
   }
 
   const state = replyState(reply);
@@ -111,6 +129,19 @@ export default function ReplyDetail({ replyId }: Readonly<{ replyId: string }>) 
           Classified by: {methodLabel(reply.method)}
           {reply.confidence !== null && ` · Confidence ${confidenceLabel(reply.confidence)}`}
         </p>
+        {reply.auto_opted_out && (
+          <p>
+            The app opted this sender out on {formatWhen(reply.handled_at)}. No action is needed.
+          </p>
+        )}
+        {reply.handled_at && !reply.auto_opted_out && (
+          <>
+            <p>
+              {handledSummary(reply)} · {formatWhen(reply.handled_at)}
+            </p>
+            {reply.handled_note && <p className="ui-cell-muted">Note: {reply.handled_note}</p>}
+          </>
+        )}
       </div>
 
       <ReplyThread thread={reply.thread} />
@@ -123,7 +154,7 @@ export default function ReplyDetail({ replyId }: Readonly<{ replyId: string }>) 
 
       {reply.can_act ? (
         <div className="card">
-          {reply.needs_attention && (
+          {reply.needs_attention && !reply.handled_at && reply.method !== "none" && (
             <div className="outbox-filter-row">
               <Select
                 label="Label this reply as"
@@ -141,21 +172,23 @@ export default function ReplyDetail({ replyId }: Readonly<{ replyId: string }>) 
               <Button
                 disabled={choice === ""}
                 disabledReason="Choose a category first"
-                onClick={() => choice && setPending({ kind: "label", category: choice })}
+                onClick={() => choice && setPendingLabel(choice)}
               >
                 Apply label
               </Button>
             </div>
           )}
           <div className="row-actions">
-            <Button
-              variant="primary"
-              disabled={Boolean(reply.handled_at)}
-              disabledReason="Already marked as handled"
-              onClick={() => setPending({ kind: "handled" })}
-            >
-              Mark handled
-            </Button>
+            {!reply.auto_opted_out && (
+              <Button
+                variant="primary"
+                disabled={Boolean(reply.handled_at)}
+                disabledReason="Already marked as handled"
+                onClick={() => setHandling(true)}
+              >
+                Mark handled
+              </Button>
+            )}
             <Button disabled disabledReason="Available with the Microsoft 365 connection (M7)">
               Open in Outlook
             </Button>
@@ -174,27 +207,22 @@ export default function ReplyDetail({ replyId }: Readonly<{ replyId: string }>) 
         </>
       )}
 
-      {pending?.kind === "handled" && (
-        <ConfirmDialog
-          title="Mark this reply as handled?"
-          tone="warning"
-          confirmLabel="Mark handled"
+      {handling && (
+        <HandleReplyDialog
+          reply={reply}
           busy={busy}
-          onConfirm={() => void confirm()}
-          onCancel={() => setPending(null)}
-        >
-          Mark the reply from {reply.lead_name} as handled once you have answered in Outlook. Its
-          reminders will stop.
-        </ConfirmDialog>
+          onConfirm={(request) => void markHandled(request)}
+          onCancel={() => setHandling(false)}
+        />
       )}
-      {pending?.kind === "label" && (
+      {pendingLabel && (
         <ConfirmDialog
-          title={`Label this reply as ${categoryLabel(pending.category)}?`}
+          title={`Label this reply as ${categoryLabel(pendingLabel)}?`}
           tone="warning"
           confirmLabel="Apply label"
           busy={busy}
-          onConfirm={() => void confirm()}
-          onCancel={() => setPending(null)}
+          onConfirm={() => void applyLabel(pendingLabel)}
+          onCancel={() => setPendingLabel(null)}
         >
           This may stop the sequence and add an opt-out. It can&apos;t be undone here.
         </ConfirmDialog>

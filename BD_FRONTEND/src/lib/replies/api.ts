@@ -18,6 +18,7 @@ export {
 } from "@/lib/api/sdk.gen";
 export type {
   CampaignListResponse,
+  HandleRequest,
   OutboxItem,
   OutboxListResponse,
   SimulateAccepted,

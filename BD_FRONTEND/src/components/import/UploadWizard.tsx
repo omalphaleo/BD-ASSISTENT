@@ -9,8 +9,9 @@
  * server's, and the component shows the server's fixed messages. The later steps (profile,
  * mapping, preview) live in their own components, hosted by ImportWizard (M2-A2 UI).
  *
- * T-636: the form step shows five clear states (idle, file selected with a chip, uploading with a
- * progress bar, a success banner, an error banner). The upload call is a plain request without
+ * T-636: the form step shows five clear states (idle, file selected, uploading with a
+ * progress bar, a success banner, an error banner). T-679: the box is blue with no file, green
+ * once one is chosen and red when the server refused it. The upload call is a plain request without
  * progress events, so the bar is indeterminate. When the host gives `onUploaded` the form stays on
  * the page after a successful upload (banner + reset) instead of leaving it; the file is processed
  * exactly as before.
@@ -21,9 +22,17 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 // header and the 401 redirect. The generated functions are then called directly.
 import "@/lib/api-client";
 import {
+  CheckCircleIcon,
+  CheckIcon,
+  CloudUploadIcon,
+  TrashIcon,
+  XIcon,
+} from "@/components/import/ImportProgressIcons";
+import {
   chooseWorksheetImportsImportIdWorksheetPost,
   uploadImportFileImportsUploadPost,
 } from "@/lib/api/sdk.gen";
+import TruncatedText from "@/components/ui/TruncatedText";
 import type { DuplicateFileResponse, UploadResponse } from "@/lib/api/types.gen";
 import { formatDateTimeIST } from "@/lib/datetime";
 import { errorMessage } from "@/lib/import/errors";
@@ -32,7 +41,7 @@ const ACCEPTED_FILE_TYPES = ".csv,.xlsx";
 const DUPLICATE_CODE = "duplicate_file";
 const MESSAGE_UPLOAD_FAILED = "Upload failed.";
 
-/** "12 KB" / "1.4 MB" for the file chip. */
+/** "12 KB" / "1.4 MB" for the chosen file. */
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
@@ -82,6 +91,13 @@ export default function UploadWizard({
   const [uploadedNote, setUploadedNote] = useState<UploadedNote | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const uploadButtonRef = useRef<HTMLButtonElement>(null);
+  const chooseButtonRef = useRef<HTMLButtonElement>(null);
+  // Bumped by "Remove" so keyboard focus moves to "Choose file" instead of being lost.
+  const [removeTick, setRemoveTick] = useState(0);
+  useEffect(() => {
+    if (removeTick > 0) chooseButtonRef.current?.focus();
+  }, [removeTick]);
+  const openPicker = () => fileInputRef.current?.click();
   // Bumped after a finished upload so focus returns to the Upload button once the form is back.
   const [focusTick, setFocusTick] = useState(0);
   useEffect(() => {
@@ -275,7 +291,7 @@ export default function UploadWizard({
   }
 
   return (
-    <form onSubmit={handleSubmit}>
+    <form className="card upload-card" onSubmit={handleSubmit}>
       {/* T-650: the messages sit ABOVE the drop box, so when one appears it moves the drop box and
           the Upload button down together; the button stays 16px below the box. */}
       {error && (
@@ -307,28 +323,26 @@ export default function UploadWizard({
         </div>
       )}
       {file ? (
-        /* File selected / uploading: a solid accent box with the file chip and its actions. The
-           real file input stays inside (invisible, keyboard-focusable) so "Choose another file"
-           can open the picker. */
-        <div className="dropzone dropzone-selected" aria-busy={busy}>
-          <div className="file-chip">
-            <svg
-              className="file-chip-icon"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7l-4-4Z" />
-              <path d="M14 3v4h4" />
-            </svg>
-            <span className="file-chip-text">
-              <span className="dropzone-file">{file.name}</span>
-              <span className="muted">
-                {formatSize(file.size)} · {busy ? "Uploading…" : "ready to upload"}
+        /* File chosen, uploading or refused (T-679). Only the buttons react to a click. A refused
+           file is drawn red, never green, and the words say which state it is. */
+        <div
+          className={uploadFailure ? "upload-box upload-box-error" : "upload-box upload-box-ready"}
+          aria-busy={busy}
+        >
+          {!uploadFailure && (
+            <span className="upload-watermark" aria-hidden="true">
+              <CheckCircleIcon size={96} />
+            </span>
+          )}
+          <div className="upload-file">
+            <span className="upload-file-mark">
+              {uploadFailure ? <XIcon size={22} /> : <CheckIcon size={22} />}
+            </span>
+            <span className="upload-file-text">
+              <TruncatedText className="upload-file-name" text={file.name} />
+              <span className="upload-hint">
+                {formatSize(file.size)} ·{" "}
+                {busy ? "Uploading…" : uploadFailure ? "Not uploaded" : "Ready to upload"}
               </span>
             </span>
           </div>
@@ -336,73 +350,72 @@ export default function UploadWizard({
             // The upload call reports no progress, so the bar is indeterminate (no value).
             <div className="upload-progress" role="progressbar" aria-label="Uploading the file" />
           )}
-          <div className="file-chip-actions">
+          <div className="upload-box-actions">
             <button
-              className="button button-secondary button-small"
+              className="button button-secondary upload-remove"
               type="button"
               disabled={busy}
-              onClick={() => chooseFile(null)}
+              onClick={() => {
+                chooseFile(null);
+                setRemoveTick((tick) => tick + 1);
+              }}
             >
+              <TrashIcon size={16} />
               Remove
             </button>
-            <button
-              className="button button-secondary button-small"
-              type="button"
-              disabled={busy}
-              onClick={() => fileInputRef.current?.click()}
-            >
+            <button className="button upload-again" type="button" disabled={busy} onClick={openPicker}>
               Choose another file
             </button>
           </div>
-          <input
-            ref={fileInputRef}
-            type="file"
-            name="file"
-            aria-label="CSV or XLSX file"
-            accept={ACCEPTED_FILE_TYPES}
-            onChange={(event) => chooseFile(event.target.files?.[0] ?? file)}
-          />
         </div>
       ) : (
-        /* Idle: the drag-and-drop zone as before; the server still validates type and size. */
-        <label
-          className="dropzone"
+        /* No file: the whole box opens the picker, also through its button (whose click bubbles
+           here, so the picker opens once). The server still validates type and size. */
+        <div
+          className="upload-box upload-box-empty"
           data-dragging={dragging}
+          onClick={openPicker}
           onDragOver={(event) => {
             event.preventDefault();
             setDragging(true);
           }}
-          onDragLeave={() => setDragging(false)}
+          onDragLeave={(event) => {
+            // Moving onto the icon or text inside the box is not leaving it.
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
+          }}
           onDrop={(event) => {
             event.preventDefault();
             setDragging(false);
             chooseFile(event.dataTransfer.files?.[0] ?? null);
           }}
         >
-          <svg
-            className="dropzone-icon"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
-          </svg>
-          <span className="dropzone-title">Drag a file here or click to browse</span>
-          <span className="muted">CSV or XLSX</span>
-          <input
-            ref={fileInputRef}
-            type="file"
-            name="file"
-            aria-label="CSV or XLSX file"
-            accept={ACCEPTED_FILE_TYPES}
-            onChange={(event) => chooseFile(event.target.files?.[0] ?? null)}
-          />
-        </label>
+          <span className="upload-box-icon">
+            <CloudUploadIcon size={48} />
+          </span>
+          <strong className="upload-box-title">Upload your file</strong>
+          <span className="upload-hint">Drag and drop your file here, or click to browse</span>
+          <span className="upload-hint">CSV or XLSX</span>
+          <button ref={chooseButtonRef} className="button" type="button">
+            Choose file
+          </button>
+        </div>
       )}
+      {/* Outside the boxes, so its own click never bubbles back into them. The buttons are the
+          keyboard controls. The value is cleared so the same file can be chosen again. */}
+      <input
+        ref={fileInputRef}
+        className="upload-input"
+        type="file"
+        name="file"
+        aria-label="CSV or XLSX file"
+        tabIndex={-1}
+        accept={ACCEPTED_FILE_TYPES}
+        onChange={(event) => {
+          const picked = event.target.files?.[0];
+          event.target.value = "";
+          if (picked) chooseFile(picked);
+        }}
+      />
       <p className="upload-actions">
         <button ref={uploadButtonRef} className="button" type="submit" disabled={busy || !file}>
           {busy ? (

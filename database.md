@@ -1099,6 +1099,8 @@ Added by migration 0008 (task A5). Tables only: the eligibility service, opt-out
 | `created_at` | DateTime (timezone), required | From `TimestampMixin`. |
 | `updated_at` | DateTime (timezone), required | From `TimestampMixin`. |
 
+A row is deleted, not just reset, when its owner disconnects it and no campaign, outreach message, mail thread or inbound message refers to it (T-685); otherwise it stays as `not_connected`.
+
 ## 48. OutreachMessage
 
 **Model Overview:** One email in the send queue, waiting, being sent, or already sent.
@@ -1195,9 +1197,11 @@ Added by migration 0008 (task A5). Tables only: the eligibility service, opt-out
 
 **Model Overview:** A received email that matched a thread.
 
+**Unsubscribe emails (T-676):** a new "Unsubscribe" email that matches no thread is stored here too, under the thread of the latest email the mailbox sent to that address, when all such emails belong to one lead.
+
 **File Location:** `BD_BACKEND/app/mail/models.py` (class `InboundMessage`, table `inbound_messages`; migration 0012).
 
-**Purpose:** Stores matched replies only; unmatched mail is dropped without storing its body. An unsubscribe email outside any thread (D-080) opts the sender out directly and stores no row. Replies are answered in Outlook (D-105). Example: Jane's "Sounds interesting".
+**Purpose:** Stores matched replies only; unmatched mail is dropped without storing its body. An unsubscribe email outside any thread (D-080) opts the sender out directly, and since T-676 gets a row only when a sent email matches it. Replies are answered in Outlook (D-105). Example: Jane's "Sounds interesting".
 
 | Field Name | Type | Description |
 |---|---|---|
@@ -1234,18 +1238,23 @@ Added by migration 0008 (task A5). Tables only: the eligibility service, opt-out
 
 **Model Overview:** The category of one reply and whether a rep has handled it.
 
-**File Location:** `BD_BACKEND/app/mail/models.py` (class `ReplyClassification`, table `reply_classifications`; migration 0012).
+**File Location:** `BD_BACKEND/app/mail/models.py` (class `ReplyClassification`, table `reply_classifications`; migrations 0012 and 0052).
 
-**Purpose:** Records the six agreed categories (D-030) plus `unclear` (confidence below the threshold) and `unclassified` (AI unavailable), both handled safely (D-094). Keyword rules run before the AI; a rep can relabel. Example: `interested`, method `ai`, confidence 0.91.
+**Automatic opt-outs (T-676):** an unsubscribe found by the fixed rule is stored already handled, with `handled_at` set and `handled_by` empty, so it starts no SLA reminder. No column was added.
+
+**Purpose:** Records the six agreed categories (D-030) plus `unclear` (confidence below the threshold) and `unclassified` (AI unavailable), both handled safely (D-094). Keyword rules run before the AI; a rep can relabel, or choose a result when marking the reply handled. Example: the AI said `interested`, the rep chose `not_now` with the note "asked for April": `category` is `not_now`, `ai_category` is `interested`, `handled_via` is `manual`. Erase-person removes the row, note included, through the cascade from the reply.
 
 | Field Name | Type | Description |
 |---|---|---|
 | `id` | UUID (primary key) | Unique id. |
 | `inbound_message_id` | UUID, required, unique, foreign key to `inbound_messages.id` (CASCADE) | The reply. |
-| `category` | Text, required, one of `interested`, `not_now`, `not_interested`, `out_of_office`, `wrong_person`, `unsubscribe`, `unclear`, `unclassified` | The category (CHECK, `ReplyCategory`). Out-of-office does not stop the sequence (D-093). |
+| `category` | Text, required, one of `interested`, `not_now`, `not_interested`, `out_of_office`, `wrong_person`, `unsubscribe`, `unclear`, `unclassified`, `other` | The current result (CHECK, `ReplyCategory`). Out-of-office does not stop the sequence (D-093). `other` is set only by a person and runs no action. |
 | `method` | Text, required, one of `rule`, `ai`, `manual` | How it was decided (CHECK, `ClassificationMethod`). |
 | `confidence` | Number (3, 2), optional, between 0 and 1 | Empty for rule and manual results. |
 | `model_name` | Text (100), optional | The AI model used. |
+| `ai_category` | Text, optional, same values as `category` (CHECK) | The AI or fixed-rule result, kept when a person first changes or confirms it. Empty otherwise. |
+| `handled_via` | Text, optional, `ai` or `manual` (CHECK); only with `handled_at` (CHECK) | Whether the rep accepted the AI's result or chose one. Empty for replies handled before migration 0052. |
+| `handled_note` | Text (200), optional | The rep's note, or the text for `other`. Plain text; never written to the audit log. |
 | `handled_at` | DateTime (timezone), optional | When a rep marked it handled (D-105). |
 | `handled_by` | UUID, optional, foreign key to `users.id` (SET NULL) | Who handled it; only with `handled_at` (CHECK). Indexed. |
 | `created_at` | DateTime (timezone), required | From `TimestampMixin`. |

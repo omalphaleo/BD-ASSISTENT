@@ -2988,6 +2988,32 @@ export type GuidanceResponse = {
 };
 
 /**
+ * HandleRequest
+ *
+ * The rep's choice when marking a reply handled.
+ */
+export type HandleRequest = {
+    /**
+     * Manual only: the chosen result (not unclear or unclassified).
+     */
+    category?: ReplyCategory | null;
+    /**
+     * Note
+     *
+     * Manual only: optional note, required text for 'other'.
+     */
+    note?: string | null;
+    via: HandledVia;
+};
+
+/**
+ * HandledVia
+ *
+ * Whether the rep accepted the AI's result or chose one when marking a reply handled.
+ */
+export type HandledVia = 'ai' | 'manual';
+
+/**
  * IgnoreCheckRequest
  *
  * Ignore (true) or restore (false) one failed check of one email (T-347).
@@ -3619,7 +3645,7 @@ export type KnowledgeSourceType = 'document' | 'text' | 'website';
  */
 export type LabelRequest = {
     /**
-     * One of the six real categories; unclear and unclassified are refused (422).
+     * One of the six real categories; the other three are refused (422).
      */
     category: ReplyCategory;
 };
@@ -5624,7 +5650,7 @@ export type RemoveProfileColumnsRequest = {
  *
  * What a reply is. The six agreed categories (D-030) plus the two safe fallbacks (D-094).
  */
-export type ReplyCategory = 'interested' | 'not_now' | 'not_interested' | 'out_of_office' | 'wrong_person' | 'unsubscribe' | 'unclear' | 'unclassified';
+export type ReplyCategory = 'interested' | 'not_now' | 'not_interested' | 'out_of_office' | 'wrong_person' | 'unsubscribe' | 'unclear' | 'unclassified' | 'other';
 
 /**
  * ReplyCount
@@ -5645,6 +5671,22 @@ export type ReplyCount = {
  * A reply with the whole conversation, oldest first.
  */
 export type ReplyDetail = {
+    /**
+     * What 'Handle by AI' would accept; empty when that choice is not possible.
+     */
+    ai_result: ReplyCategory | null;
+    /**
+     * Ai Unavailable Reason
+     *
+     * Why 'Handle by AI' is not possible.
+     */
+    ai_unavailable_reason: string | null;
+    /**
+     * Auto Opted Out
+     *
+     * Unsubscribe found by the fixed rule and handled by the app: no action needed.
+     */
+    auto_opted_out: boolean;
     /**
      * Campaign Id
      */
@@ -5675,6 +5717,20 @@ export type ReplyDetail = {
      */
     handled_at: string | null;
     /**
+     * Handled By Name
+     */
+    handled_by_name: string | null;
+    /**
+     * Handled Note
+     *
+     * Plain text: show it escaped, never as HTML.
+     */
+    handled_note: string | null;
+    /**
+     * Empty if not handled, or handled earlier.
+     */
+    handled_via: HandledVia | null;
+    /**
      * Is Simulated
      */
     is_simulated: boolean;
@@ -5683,9 +5739,15 @@ export type ReplyDetail = {
      */
     lead_name: string;
     /**
+     * Lead Opted Out
+     *
+     * The lead or the sender has an active opt-out.
+     */
+    lead_opted_out: boolean;
+    /**
      * Method
      *
-     * rule, ai or manual.
+     * rule, ai or manual; none when not classified yet.
      */
     method: string;
     /**
@@ -5721,6 +5783,12 @@ export type ReplyDetail = {
  */
 export type ReplyListItem = {
     /**
+     * Auto Opted Out
+     *
+     * Unsubscribe found by the fixed rule and handled by the app: no action needed.
+     */
+    auto_opted_out: boolean;
+    /**
      * Campaign Id
      */
     campaign_id: string;
@@ -5754,7 +5822,7 @@ export type ReplyListItem = {
     /**
      * Method
      *
-     * rule, ai or manual.
+     * rule, ai or manual; none when not classified yet.
      */
     method: string;
     /**
@@ -15970,7 +16038,7 @@ export type GetReplyRepliesReplyIdGetResponses = {
 export type GetReplyRepliesReplyIdGetResponse = GetReplyRepliesReplyIdGetResponses[keyof GetReplyRepliesReplyIdGetResponses];
 
 export type MarkReplyHandledRepliesReplyIdHandledPostData = {
-    body?: never;
+    body: HandleRequest;
     path: {
         /**
          * Reply Id
@@ -15994,6 +16062,10 @@ export type MarkReplyHandledRepliesReplyIdHandledPostErrors = {
      * No such reply, or the caller may not see or act on it.
      */
     404: ReplyProblemResponse;
+    /**
+     * Already handled, or there is no AI result to accept.
+     */
+    409: ReplyProblemResponse;
     /**
      * Validation error
      */
@@ -16037,7 +16109,7 @@ export type LabelReplyRepliesReplyIdLabelPostErrors = {
      */
     404: ReplyProblemResponse;
     /**
-     * Only an unclear or unclassified reply can be relabeled.
+     * Not unclear or unclassified, or already handled.
      */
     409: ReplyProblemResponse;
     /**

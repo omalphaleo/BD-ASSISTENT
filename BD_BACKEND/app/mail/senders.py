@@ -114,6 +114,22 @@ def _first_email_subject(db: Session, draft: EmailDraft) -> str:
     return subject
 
 
+def sent_email_text(db: Session, message: OutreachMessage) -> tuple[str, str] | None:
+    """Subject and body of a sent queue row, rebuilt from its draft (without the signature).
+
+    Needed where no copy was kept: real sends store none. None when the draft has no subject.
+    """
+    draft = db.get(EmailDraft, message.draft_id)
+    assert draft is not None  # CASCADE parent of the queue row
+    try:
+        subject = _first_email_subject(db, draft)
+    except EmailNotReadyError:
+        return None
+    if draft.step != EmailStructureStep.FIRST_EMAIL:
+        subject = reply_subject(subject)
+    return subject, draft.body or ""
+
+
 def signature_data_for_owner(db: Session, owner: User) -> SignatureData:
     """The plain values of the company signature for a campaign owner (T-523, T-527).
 

@@ -1,9 +1,9 @@
 /**
- * Inline SVG icons for the import progress page and the import report page.
+ * Inline SVG icons for the import upload box, progress page and report page.
  *
  * Needed so both pages can show their icons without a new icon library; each icon is decorative
- * (aria-hidden), the text next to it carries the meaning. Used by ImportProgress.tsx, StatGrid.tsx
- * and ImportReport.tsx.
+ * (aria-hidden), the text next to it carries the meaning. Used by UploadWizard.tsx, ImportProgress.tsx,
+ * StatGrid.tsx and ImportReport.tsx.
  */
 import type { ReactElement } from "react";
 
@@ -202,5 +202,12 @@ export const ArrowRightIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M5 12h14" />
     <path d="m12 5 7 7-7 7" />
+  </Svg>
+);
+
+export const TrashIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 7h16M9 7V4h6v3" />
+    <path d="M6 7l1 13h10l1-13M10 11v5M14 11v5" />
   </Svg>
 );

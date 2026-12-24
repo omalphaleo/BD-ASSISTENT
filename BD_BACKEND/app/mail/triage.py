@@ -115,6 +115,13 @@ def _store_classification(
     return row
 
 
+def classify_by_unsubscribe_rule(db: Session, inbound: InboundMessage) -> ReplyClassification:
+    """Store "unsubscribe" decided by the fixed rule; no AI is involved (D-080)."""
+    return _store_classification(
+        db, inbound, ReplyCategory.UNSUBSCRIBE, ClassificationMethod.RULE
+    )
+
+
 def _classify_with_ai(
     db: Session,
     inbound: InboundMessage,
@@ -178,9 +185,5 @@ def triage_inbound(
     if bounce_signal is not None:
         return TriageResult(bounce=record_bounce(db, inbound, bounce_signal))
     if detect_unsubscribe(candidate) is not None:
-        return TriageResult(
-            classification=_store_classification(
-                db, inbound, ReplyCategory.UNSUBSCRIBE, ClassificationMethod.RULE
-            )
-        )
+        return TriageResult(classification=classify_by_unsubscribe_rule(db, inbound))
     return TriageResult(classification=_classify_with_ai(db, inbound, provider, settings))

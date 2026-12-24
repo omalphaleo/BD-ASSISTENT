@@ -124,6 +124,35 @@ def queue_triage(inbound_message_id: uuid.UUID) -> bool:
     return asyncio.run(_defer())
 
 
+async def _queue_notify(inbound_message_id: uuid.UUID) -> bool:
+    """Queue the alert job of one reply; False when one is already waiting.
+
+    By name: mail must not import notifications.
+    """
+    try:
+        await app.configure_task(
+            name=NOTIFY_REPLY_TASK_NAME,
+            queueing_lock=notify_queueing_lock(inbound_message_id),
+        ).defer_async(inbound_message_id=str(inbound_message_id))
+    except AlreadyEnqueued:
+        return False
+    return True
+
+
+def queue_notify(inbound_message_id: uuid.UUID) -> bool:
+    """Queue the alert job from synchronous code (a manual result on the handled route).
+
+    Returns:
+        True if queued, False when a job for this reply is already waiting.
+    """
+
+    async def _defer() -> bool:
+        async with app.open_async():
+            return await _queue_notify(inbound_message_id)
+
+    return asyncio.run(_defer())
+
+
 @app.periodic(cron=POLL_MAILBOXES_CRON)
 @app.task(name=POLL_MAILBOXES_TASK_NAME, queueing_lock=POLL_MAILBOXES_TASK_NAME)
 async def poll_mailboxes_task(timestamp: int) -> None:
@@ -142,6 +171,11 @@ async def poll_mailboxes_task(timestamp: int) -> None:
         if result is None:
             continue
         queued = sum([await _queue_triage(reply_id) for reply_id in result.pending_triage])
+        for reply_id in result.new_unsubscribes:
+            try:
+                await _queue_notify(reply_id)
+            except Exception as error:  # noqa: BLE001 - the entry and opt-out are committed
+                logger.error("alert not queued for reply %s: %s", reply_id, type(error).__name__)
         logger.info(
             "poll mailbox %s: %d stored, %d duplicate, %d unmatched, %d unsubscribe, "
             "%d triage jobs queued",
@@ -187,11 +221,5 @@ async def triage_inbound_task(inbound_message_id: str) -> None:
     # Bounces and the D-080 exception have no category, so they never alert (D-096).
     if outcome is None or outcome.inbound_message_id is None or outcome.category is None:
         return
-    try:
-        # By name: mail must not import notifications. If this fails the job retries safely.
-        await app.configure_task(
-            name=NOTIFY_REPLY_TASK_NAME,
-            queueing_lock=notify_queueing_lock(outcome.inbound_message_id),
-        ).defer_async(inbound_message_id=str(outcome.inbound_message_id))
-    except AlreadyEnqueued:
-        pass
+    # If this fails the job retries safely.
+    await _queue_notify(outcome.inbound_message_id)

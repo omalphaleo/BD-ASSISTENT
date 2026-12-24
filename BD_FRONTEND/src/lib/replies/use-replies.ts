@@ -18,6 +18,7 @@ import {
   markReplyHandledRepliesReplyIdHandledPost,
   simulateReplyRepliesSimulatePost,
   type CampaignListResponse,
+  type HandleRequest,
   type OutboxListResponse,
   type ReplyCategory,
   type ReplyDetail,
@@ -53,6 +54,17 @@ export function useReplyDetail(replyId: string): OutboxView<ReplyDetail> {
   return useLoaded(replyId, () => getReplyRepliesReplyIdGet({ path: { reply_id: replyId } }));
 }
 
+/** Reads one reply again (after a refused action); null when it cannot be read. */
+export async function loadReply(replyId: string): Promise<ReplyDetail | null> {
+  try {
+    const result = await getReplyRepliesReplyIdGet({ path: { reply_id: replyId } });
+    return result.data ?? null;
+  } catch {
+    // The refusal message is already shown; keeping the old copy is enough.
+    return null;
+  }
+}
+
 /** The campaigns the user may see, for the filter dropdown. */
 export function useReplyCampaignOptions(): OutboxView<CampaignListResponse> {
   return useCampaignOptions();
@@ -69,11 +81,17 @@ function toActionResult(result: {
   return { reply: null, error: describeActionFailure(result.response?.status, code) };
 }
 
-/** Marks the reply handled (safe to repeat; the server treats a second call as a no-op). */
-export async function markReplyHandled(replyId: string): Promise<ActionResult> {
+/** Marks the reply handled with the rep's choice; the server refuses a second handling. */
+export async function markReplyHandled(
+  replyId: string,
+  choice: HandleRequest,
+): Promise<ActionResult> {
   try {
     return toActionResult(
-      await markReplyHandledRepliesReplyIdHandledPost({ path: { reply_id: replyId } }),
+      await markReplyHandledRepliesReplyIdHandledPost({
+        path: { reply_id: replyId },
+        body: choice,
+      }),
     );
   } catch {
     // No answer at all: a fixed message, no details.

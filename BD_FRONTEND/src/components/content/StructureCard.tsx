@@ -288,7 +288,7 @@ export default function StructureCard({
 
       {open && (
         <div className="accordion-body" id={bodyId}>
-          <form onSubmit={handleSave} aria-label={`Edit ${saved.name}`}>
+          <form className="structure-form" onSubmit={handleSave} aria-label={`Edit ${saved.name}`}>
             {isAdmin ? (
               <div className="word-limits">
                 <label className="field">

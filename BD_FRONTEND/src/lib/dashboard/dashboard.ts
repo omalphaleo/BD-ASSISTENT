@@ -18,6 +18,7 @@ export const REPLY_LABELS: Record<ReplyCategory, string> = {
   unsubscribe: "Unsubscribe",
   unclear: "Unclear",
   unclassified: "Unclassified",
+  other: "Other",
 };
 
 /** One figure of the dashboard: its label, the number, an explanation and where it leads. */

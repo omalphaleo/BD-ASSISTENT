@@ -12,10 +12,11 @@ No code, state, token or address is ever logged, audited or put in an error mess
 import uuid
 from dataclasses import dataclass
 
-from sqlalchemy import select
+from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
 from app.audit.services import AuditAction, record
+from app.campaigns.models import Campaign
 from app.core.clock import now
 from app.core.models import User, UserRole
 from app.core.permissions import Permission, PermissionDeniedError, has_permission
@@ -27,11 +28,11 @@ from app.mail.connection_contracts import (
     graph_enabled,
 )
 from app.mail.mailbox_approval import queue_mailbox_event, reset_on_reconnect
-from app.mail.models import MailboxToken
+from app.mail.models import InboundMessage, MailboxToken, MailThread
 from app.mail.oauth_state import OAuthFlowError
 from app.mail.token_crypto import TokenCryptoError
 from app.outreach.mailboxes import MailboxNotFoundError
-from app.outreach.models import Mailbox, MailboxConnectionStatus
+from app.outreach.models import Mailbox, MailboxConnectionStatus, OutreachMessage
 
 __all__ = [
     "AccountInUseError",
@@ -270,15 +271,38 @@ def complete_connect(
     return mailbox
 
 
+def _has_history(db: Session, mailbox_id: uuid.UUID) -> bool:
+    """Whether a campaign, a queued or sent message, or received mail refers to the mailbox.
+
+    Such a row must survive a disconnect: the database refuses to delete it under messages and
+    threads, and deleting it would silently detach a campaign from its sender.
+    """
+    references = (
+        Campaign.mailbox_id,
+        OutreachMessage.mailbox_id,
+        MailThread.mailbox_id,
+        InboundMessage.mailbox_id,
+    )
+    return any(
+        db.scalar(select(exists().where(column == mailbox_id))) for column in references
+    )
+
+
 def disconnect(
     db: Session, user: User, mailbox_id: uuid.UUID, *, ip_address: str | None = None
 ) -> Mailbox:
     """Remove the Microsoft connection of one of the user's own mailboxes (M7-D9).
 
-    Deletes the stored token and returns the row to `not_connected`, clearing the connection and
-    approval fields and the Microsoft account link. A live campaign is not blocked: queued mail
-    is held by the send-path gate (M7-B2) until the mailbox is connected and approved again. A
-    repeat on an unconnected mailbox changes nothing and writes no audit row.
+    Deletes the stored token and clears the connection and approval fields and the Microsoft
+    account link. A mailbox that nothing refers to is then removed, so any account can connect
+    that address afresh. A mailbox with history stays as a `not_connected` row with its owner:
+    a live campaign is not blocked, its queued mail is held by the send-path gate (M7-B2) until
+    the mailbox is connected and approved again. A repeat on such a row changes nothing and
+    writes no audit row.
+
+    Returns:
+        The mailbox as it was left; if it was removed, a detached object that is only good
+        for reading.
 
     Raises:
         PermissionDeniedError: the user may not connect a mailbox.
@@ -302,15 +326,18 @@ def disconnect(
     # A mailbox that is no longer connected cannot be the main one; the owner picks again.
     mailbox.is_primary = False
     db.flush()
+    removed = not _has_history(db, mailbox.id)
     record(
         db,
         action=AuditAction.MAILBOX_DISCONNECTED,
         actor_user_id=user.id,
         object_type="mailbox",
         object_id=str(mailbox.id),
-        summary={"from": str(previous), "to": str(Status.NOT_CONNECTED)},
+        summary={"from": str(previous), "to": str(Status.NOT_CONNECTED), "removed": removed},
         ip_address=ip_address,
     )
+    if removed:
+        db.delete(mailbox)
     db.commit()
     return mailbox
 

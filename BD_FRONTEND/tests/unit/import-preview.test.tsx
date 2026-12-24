@@ -55,6 +55,45 @@ describe("PreviewStep", () => {
     expect(screen.getByText(/Not mapped \(kept in the raw rows\): Notes/)).toBeInTheDocument();
   });
 
+  it("gives email and company name a wider column than the names", async () => {
+    const values = { first_name: "Ann", last_name: "Lee", company_name: "Example Ltd", email: "a@example.test" };
+    mocks.preview.mockResolvedValue({
+      data: { rows: [{ row_number: 2, values, warnings: [] }] },
+      response: { status: 200 },
+    });
+    const { container } = render(<PreviewStep importId="i" onBack={vi.fn()} onStarted={vi.fn()} />);
+    await screen.findByText("a@example.test");
+
+    // One <col> per column after the row number, in the core order.
+    const widths = [...container.querySelectorAll("col")].slice(1).map((col) => parseFloat(col.style.width));
+    const [first, last, company, email] = widths;
+    expect(first).toBe(last);
+    expect(company).toBeGreaterThan(first);
+    expect(email).toBeGreaterThan(first);
+    expect(widths.reduce((sum, width) => sum + width, 0)).toBeCloseTo(100);
+  });
+
+  it("cut text gets a tooltip and a tab stop; text that fits gets neither", async () => {
+    // jsdom does no layout: pretend only the email is wider than its column.
+    const scroll = vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.textContent === "a@example.test" ? 200 : 0;
+    });
+    mocks.preview.mockResolvedValue({
+      data: { rows: [{ row_number: 2, values: { email: "a@example.test", city: "Pune" }, warnings: [] }] },
+      response: { status: 200 },
+    });
+    render(<PreviewStep importId="i" onBack={vi.fn()} onStarted={vi.fn()} />);
+
+    const email = await screen.findByText("a@example.test");
+    expect(email).toHaveAttribute("title", "a@example.test");
+    expect(email).toHaveAttribute("tabindex", "0");
+    expect(screen.getByText("Pune")).not.toHaveAttribute("title");
+    expect(screen.getByText("Pune")).not.toHaveAttribute("tabindex");
+    scroll.mockRestore();
+  });
+
   it("start import: calls the server and tells the host once it started", async () => {
     mocks.start.mockResolvedValue({ data: { status: "processing" }, response: { status: 202 } });
     const onStarted = vi.fn();

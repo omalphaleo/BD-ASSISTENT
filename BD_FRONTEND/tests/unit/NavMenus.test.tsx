@@ -123,6 +123,75 @@ describe("active state", () => {
   });
 });
 
+describe("parent highlight", () => {
+  // `data-active` on the parent row is what the highlight style keys on (colours are CSS only).
+  const leads = () => within(main()).getByRole("link", { name: "Leads" });
+  const arrow = () => within(main()).getByRole("button", { name: "Leads menu" });
+
+  it.each([
+    ["/leads/import", "Import"],
+    ["/leads/import/123", "Import"],
+    ["/opt-outs", "Opt-outs"],
+  ])("on %s Leads is highlighted and only %s is the current page", (path, child) => {
+    nav.pathname = path;
+    renderShell(REP);
+
+    expect(leads()).toHaveAttribute("data-active", "true");
+    expect(leads()).not.toHaveAttribute("aria-current");
+    expect(within(main()).getByRole("link", { name: child })).toHaveAttribute("aria-current", "page");
+    expect(main().querySelectorAll('[aria-current="page"]')).toHaveLength(1);
+  });
+
+  it("marks the Settings button the same way as the Leads link", () => {
+    nav.pathname = "/users";
+    renderShell(ADMIN);
+
+    const settings = within(main()).getByRole("button", { name: "Settings" });
+    expect(settings).toHaveAttribute("data-active", "true");
+    expect(settings).not.toHaveAttribute("aria-current");
+    expect(leads()).not.toHaveAttribute("data-active");
+  });
+
+  it.each(["/leads", "/leads/abc"])("on %s Leads is highlighted and no sub-item is", (path) => {
+    nav.pathname = path;
+    renderShell(REP);
+
+    expect(leads()).toHaveAttribute("data-active", "true");
+    for (const name of ["Import", "Opt-outs"]) {
+      expect(within(main()).getByRole("link", { name })).not.toHaveAttribute("aria-current");
+    }
+  });
+
+  it("keeps the highlight when the arrow closes and reopens the menu", async () => {
+    nav.pathname = "/opt-outs";
+    renderShell(REP);
+
+    await userEvent.click(arrow());
+    expect(leads()).toHaveAttribute("data-active", "true");
+    await userEvent.click(arrow());
+    expect(leads()).toHaveAttribute("data-active", "true");
+  });
+
+  it("does not highlight a menu opened from another page", async () => {
+    nav.pathname = "/dashboard";
+    renderShell(REP);
+
+    await userEvent.click(arrow());
+    expect(leads()).not.toHaveAttribute("data-active");
+  });
+
+  it("highlights Leads in the small-screen menu on a sub-page", async () => {
+    nav.pathname = "/opt-outs";
+    renderShell(REP);
+
+    await userEvent.click(screen.getByRole("button", { name: "Open menu" }));
+    const drawer = screen.getByRole("dialog", { name: "Menu" });
+    expect(within(drawer).getByRole("link", { name: "Leads" })).toHaveAttribute("data-active", "true");
+    expect(within(drawer).getByRole("link", { name: "Leads" })).not.toHaveAttribute("aria-current");
+    expect(within(drawer).getByRole("link", { name: "Opt-outs" })).toHaveAttribute("aria-current", "page");
+  });
+});
+
 describe("role visibility", () => {
   it("rep: the Settings menu holds Settings and Setup (T-547); there is no Dev testing", async () => {
     renderShell(REP);
