@@ -11727,3 +11727,208 @@ Status: Completed
 
 Summary: Added `outreach/run_guard.py`, slot-aware resume, migration 0051 and the still-paused UI message; regenerated the API client. Backend: ruff clean, 4836 passed, 1 failed (also fails on HEAD), 4 skipped, 1 xfail; Vitest 1279 passed.
 Status update: Completed (2026-12-23); api, worker and frontend need a rebuild.
+
+## T-690: Why is the database not running in Docker (2026-12-24)
+Prompt:
+> WHY DB IS NOT RUNNING IN DOCKER
+
+Status: Needs input
+
+Summary: The `db` container (and api, worker, frontend) is only "Created"; `docker start` on db hangs in the Docker engine, whose VM log shows session healthchecks failing ("only one connection allowed"). No compose, port or disk problem found. Proposed fix: restart Docker Desktop, then `docker compose up -d db api worker` (not run).
+Status update: Needs input (2026-12-24)
+
+## T-691: Fix containers stuck in Created after quitting Docker (2026-12-24)
+Prompt:
+> FIX THIS ISSUE I QUIT AND RE REUN COMMAND STILL SHOW SAME I QUIT FROM WINDOW TASKBAR
+
+Status: Needs input
+
+Summary: Docker had restarted properly, but even a plain network-less test container hangs on start, so the engine (Docker VMM backend) is at fault, not the project. WSL 2 needs "Virtual Machine Platform" enabled (admin + reboot), which the user must do; test containers removed.
+Status update: Needs input (2026-12-24)
+
+## T-692: Docker says Virtual Machine Platform is not enabled (2026-12-24)
+Prompt (pasted Docker Desktop message):
+> Virtual Machine Platform is not enabled
+> WSL requires the Virtual Machine Platform Windows feature. Enable it in administrator PowerShell.
+>
+> Enable-WindowsOptionalFeature -Online -FeatureName VirtualMachinePlatform
+> This changes a Windows feature. On a managed computer, check with your IT administrator before making changes. Save your work and restart Windows after the change. Restarting only Docker Desktop is not enough. Docker Desktop will not run these commands or restart Windows for you.
+
+Status: Needs input
+
+Summary: Explained that the user needs to run the command in an administrator PowerShell and restart Windows; nothing was changed on the machine.
+Status update: Needs input (2026-12-24)
+
+## T-693: Task-specific LLM inference profiles for qwen3.5:9b on Ollama (2026-12-24)
+
+Prompt (pasted, verbatim):
+> Implement task-specific LLM inference profiles for `qwen3.5:9b` (Ollama CPU-only setup on Intel i5-13420H, 24 GB RAM) in our email backend so that email classification and email composition use separate, configurable parameter profiles.
+>
+> Requirements:
+> 1. Create a centralized inference config/profiles module (e.g., `llmProfiles.ts` / `llm_profiles.py` matching the repo's stack) defining two profiles:
+>    - `EMAIL_CLASSIFICATION`:
+>      - `model`: `"qwen3.5:9b"`
+>      - `think`: `false` (and support appending `/no_think` if the client/runtime requires prompt-level toggle)
+>      - `temperature`: `0.05` (configurable within `0.0`–`0.1`)
+>      - `top_p`: `0.9`
+>      - `repeat_penalty`: `1.0`
+>      - `num_predict`: `120` (configurable within `100`–`150`)
+>      - `format`: `"json"` (or JSON Schema)
+>      - `num_ctx`: `4096`
+>      - `num_thread`: `8`
+>    - `EMAIL_COMPOSITION`:
+>      - `model`: `"qwen3.5:9b"`
+>      - `think`: `false` (allow explicit per-request override to `true` only for complex replies)
+>      - `temperature`: `0.65` (configurable within `0.6`–`0.7`)
+>      - `top_p`: `0.88` (configurable within `0.85`–`0.9`)
+>      - `repeat_penalty`: `1.08` (configurable within `1.05`–`1.1`)
+>      - `num_predict`: `500` (configurable within `400`–`600`)
+>      - `format`: `null` (omit/unset for plain text or Markdown)
+>      - `num_ctx`: `4096`
+>      - `num_thread`: `8`
+> 2. Wire the email classification service/endpoint to always use `EMAIL_CLASSIFICATION` and validate/parse the JSON response (with safe fallback/error handling if parsing fails).
+> 3. Wire the email drafting/composition service/endpoint to use `EMAIL_COMPOSITION`, allowing an optional `complexReply?: boolean` flag to enable `think: true` when explicitly requested.
+> 4. Ensure Ollama request payloads map `think` and `format` at the top level (when set) and `num_ctx`, `num_thread`, `temperature`, `top_p`, `repeat_penalty`, and `num_predict` inside `options`.
+> 5. Keep env-var overrides optional with the exact defaults above, and add unit tests verifying both profiles and payload construction.
+
+Status: Completed
+
+Follow-up (2026-12-24), verbatim (the first part is pasted):
+> OLLAMA_CLASSIFY_MODEL=qwen3.5:9b
+> # OLLAMA_CLASSIFY_TEMPERATURE=0.05
+> # OLLAMA_CLASSIFY_TOP_P=0.9
+> # OLLAMA_CLASSIFY_REPEAT_PENALTY=1.0
+> # OLLAMA_CLASSIFY_NUM_PREDICT=120
+> # OLLAMA_COMPOSE_MODEL=qwen3.5:9b
+> # OLLAMA_COMPOSE_TEMPERATURE=0.65
+> # OLLAMA_COMPOSE_TOP_P=0.88
+> # OLLAMA_COMPOSE_REPEAT_PENALTY=1.08
+> # OLLAMA_COMPOSE_NUM_PREDICT=500
+> # OLLAMA_NUM_CTX=4096
+> # OLLAMA_NUM_THREAD=8
+> # OLLAMA_APPEND_NO_THINK=false
+> " instead of putting in env file put this into ollama connector file because in future there might be chancce we can change our model to different provider or use different model. and also if i use hosted-model so it will work normally without any major changes on give name in env file
+
+Summary: Added task profiles for reply classification and email composition, held in `app/ai/ollama.py` (follow-up: no per-parameter env variables; default `OLLAMA_MODEL` is now `qwen3.5:9b`; Groq unaffected), plus `complex_reply` on the assist endpoints.
+Full backend run: 4847 passed, 1 failure that also happens on the last commit (`test_finalize_refuses_changes_a_rep_made`); not checked against a live `qwen3.5:9b` (no model installed).
+Status update: Completed (2026-12-24)
+
+## T-694: Verify Ollama setup after model pull (2026-12-24)
+
+Prompt (pasted, verbatim):
+> success
+> PS C:\Users\OmSaraswat> ollama serve
+> Error: listen tcp 127.0.0.1:11434: bind: Only one usage of each socket address (protocol/network address/port) is normally permitted.
+> PS C:\Users\OmSaraswat>
+
+Status: Completed
+
+Summary: The port error means Ollama is already running and `qwen3.5:9b` is installed; a live synthetic check returned valid JSON for classification (22 s) and a three-email draft (89 s). The running API still needs `OLLAMA_MODEL=qwen3.5:9b` and a rebuild.
+Status update: Completed (2026-12-24)
+
+## T-695: AI is not working in the app (2026-12-24)
+
+Prompt (verbatim):
+> ai is not working in my app
+
+Status: Needs input
+
+Summary: Cause found: api and worker run with `OLLAMA_MODEL=qwen3:8b`, which is not installed (only `qwen3.5:9b`), so every AI call returns HTTP 404. The user needs to change the root `.env` and recreate both containers.
+Status update: Needs input (2026-12-24)
+
+## T-696: Raise quality of Qwen-generated outreach emails (2026-12-24)
+
+Prompt (pasted, verbatim):
+> Task: raise the quality of Qwen-generated outreach emails
+> Goal
+> Our local Ollama Qwen model writes a three-email cold outreach sequence (subject, opening, relevance, optional proof point, follow-up 1, follow-up 2) from Alphaleo, a Salesforce services company. Current average rating is about 3.75 / 5. Target: average 4.5 or higher, no lead below 4.0, and zero unsupported claims.Get there mainly through code (input cleaning, validation, targeted retry), not only by changing sampling settings.
+> First, read the code and report before editing
+> Find the Ollama client, TASK_PROFILES, the email drafting prompt, and where greeting, call to action and signature are added.
+> Confirm which GenerationTask profile the three-email drafting call really uses, and the real value of OLLAMA_MODEL. Comments mention 8B and 9B models; we believe it may be a 32B model.
+> Check the effective num_ctx. CONTEXT_TOKENS = 8192, but TaskProfile.num_ctx defaults to 4096.
+> Check whether the drafting call passes a JSON schema, since EMAIL_COMPOSITION has response_format=None.
+> Known problems (from 28 generated leads)
+> 26 of 28 first emails were under the minimum AI word count (ai_min, about 72).
+> About 16 leads had statements not in the lead data (regional team, similar clients, "small IT budget").
+> Some emails copied sentences from the example inside the system prompt.
+> Follow-ups often did not name the company, and added their own call to action although the app adds one.
+> Subjects were mostly "<Company> sales visibility".
+> Openings used "you likely" or stated a problem as fact.
+> Raw CRM values leaked: first names "Crm", "A", "Md", "Rs"; titles like "Sales_Manager_AP"; companies in all capitals.
+> A lead was written about in third person ("John leads...").
+> Finance and service delivery leads got a sales pipeline pitch.
+> Changes
+> 1. Clean the lead data before the model sees it
+> Title: replace underscores and drop the trailing region code ("Sales_Manager_AP" -> "Sales Manager"; "CxO_General_Manager_AP" -> "General Manager"). Never expand "AP" into a region.
+> First name: if it is missing, one or two letters, or a placeholder such as "Crm", use a neutral greeting and do not send the value to the model.
+> Company: fix all-capitals names for display, keeping real acronyms (for example DSV).
+> Add a role family (sales, marketing, business development, operations, service delivery, customer success, finance, IT, general management) with one allowed angle for each, and pass only that angle to the model.
+> Pass industry, technologies, location and employee count when the CRM has them. Never guess them.
+> 2. Fix the prompt
+> Resolve the conflict: the step instruction says relevance is "2 to 3 sentences" while the writing rules say "exactly 3 sentences of 18 to 25 words".
+> Remove the full worked example, or replace its sentences with a structural outline the model cannot copy.
+> State: address the lead as "you"; open with a fact or a question; never "likely"; never imply past clients or results; follow-ups name the company, add one new point and contain no request or question.
+> Give the word target per field (opening 25-35 words, relevance 55-70), which a small model follows better than a combined total.
+> 3. Validate every draft in code
+> Write validate_draft(draft, lead) -> list[Violation], a pure function with unit tests:
+> subject is 60 characters or fewer and is not only "<Company> sales visibility" or "Sales visibility for <Company>"
+> opening has at most 2 sentences and names the company
+> opening plus relevance is between ai_min and ai_max
+> relevance has 3 sentences, each 25 words or fewer
+> follow-ups are within their limits, name the company, and have no question or "happy to / glad to / let me know / open to"
+> none of: likely, streamline, seamless, boost, operational efficiency
+> none of: similar firms, similar teams, others in, our recent, we've seen, I've seen
+> no number, client, tool, region, location or system (such as ERP) that is not in the input
+> no sentence that matches text from the system prompt
+> follow-ups do not repeat sentences from the first email
+> 4. Retry with exact feedback
+> If there are violations, call the model again with a short list of them in the existing feedback field (for example "relevance sentence 2 is 31 words, maximum 25").
+> At most 2 retries. Keep the draft with the fewest violations.
+> If an unsupported claim is still there, mark the draft needs_review. Never auto-approve it.
+> Log attempts, violations and seconds per lead.
+> 5. Model settings (test these; do not assume they are better)
+> Starting values for the drafting call:
+> temperature 0.35 (now 0.65 for composition)
+> top_p 0.9
+> repeat_penalty 1.0 (penalties can distort JSON and copied names)
+> num_ctx 8192
+> num_predict 900
+> think false, keep removing <think> blocks
+> send a JSON schema in the format field of /api/chat, with the required keys
+> Compare these with the current values on the same leads. Also try think=true once and report quality against time; it needs a larger num_predict.
+> Do not change the settings used by email classification.
+> Scoring (build this as score_drafts.py)
+> Rate each point from 0 to 5, then take the weighted total.
+> Point    Weight    Full marks when    Deductions
+> Subject    10%    specific, 60 characters or fewer    -1 too long; -1.5 generic
+> Personalisation    20%    uses a real detail: industry, tool, location, size or role-specific angle    only name, title and company: maximum 3.5; -1 raw code or third person; -0.5 presumes a problem; -0.3 name in capitals
+> Relevance    20%    concrete outcomes that fit the role    -1 wrong for the role; -0.4 per sentence over 25 words
+> Accuracy    30%    every statement is supported by the input    -1.5 unsupported; -1.5 more if it claims results or clients
+> Follow-ups    10%    names the company, adds a new point    -1 company not named; -0.5 extra call to action
+> Length and tone    10%    within limits, no filler    -1 under or over; -1 opening over 2 sentences; -0.5 filler; -0.5 follow-up too long
+> Code can check length, banned phrases and naming. Accuracy and role fit also need a human check: export 10 random leads per run for review.
+>
+> Rules
+> Keep existing public interfaces and tests working.
+> Do not send any email or write to the live CRM.
+> No new paid services.
+
+Status: Needs input
+
+Summary: Read-only report before editing: drafting runs `qwen3.5:9b` with the composition profile (num_ctx 4096) and sends a JSON schema; likely causes are the prompt's worked example, the guidance profile text and a sentence-count conflict. No code changed; waiting for approval of the plan and answers.
+Status update: Needs input (2026-12-24)
+
+## T-697: Implement the approved email quality plan, without drafting any job (2026-12-24)
+
+Prompt (verbatim):
+> approved task but dont drraft any job
+
+Status: Completed
+
+Follow-ups (2026-12-24, logged late), verbatim:
+> so can i test ?
+> did you change the system prompt ?
+> continue
+
+Summary: Added lead cleaning, draft checks with up to 3 attempts, the drafting profile, local prompt v2 and the export and scoring scripts; no drafting job or model draft was run. 208 affected tests pass; the full suite was not completed after the last fixes (stopped for low memory).
+Status update: Completed (2026-12-24)

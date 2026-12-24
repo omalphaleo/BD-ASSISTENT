@@ -13,7 +13,14 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 
-from app.ai.adapter import AiInvalidOutputError, AiProvider, PromptRef, generate_structured
+from app.ai.adapter import (
+    AiInvalidOutputError,
+    AiProvider,
+    GenerationOptions,
+    GenerationTask,
+    PromptRef,
+    generate_structured,
+)
 from app.ai.contracts import EmailAssistRequest, EmailAssistResult
 from app.ai.drafting import read_draft_max_concurrency, read_draft_model
 from app.ai.payloads import (
@@ -199,6 +206,9 @@ def assist_single_email(
             timeout_seconds=settings.ai_timeout_seconds,
             max_retries=settings.ai_max_retries,
             temperature=ASSIST_TEMPERATURE,
+            options=GenerationOptions(
+                GenerationTask.EMAIL_COMPOSITION, complex_reply=request.complex_reply
+            ),
         )
     )
 

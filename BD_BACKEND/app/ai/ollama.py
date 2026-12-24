@@ -3,17 +3,21 @@
 Needed so developers can run AI features against a model on their own machine (AI_PROVIDER=ollama);
 adapter.build_provider() returns it, and it speaks Ollama's native /api/chat over httpx (the
 only API that accepts context size and sampling options), mapping failures onto the adapter's
-retryable and permanent error kinds like groq.py does.
+retryable and permanent error kinds like groq.py does. The per-task tuning (TASK_PROFILES)
+lives here because these values only mean something to Ollama.
 """
 
 import re
-from typing import Any
+from dataclasses import dataclass
+from typing import Any, Final
 
 import httpx
 from pydantic import BaseModel, ValidationError
 
 from app.ai.adapter import (
     EmbeddingTask,
+    GenerationOptions,
+    GenerationTask,
     PermanentProviderError,
     ProviderResult,
     TransientProviderError,
@@ -44,6 +48,64 @@ MAX_OUTPUT_TOKENS = 2048
 THINK_BLOCK = re.compile(r"<think>.*?</think>", re.DOTALL)
 
 
+# Qwen's prompt-level switch, for builds that ignore the `think` request field.
+NO_THINK_SUFFIX: Final = "/no_think"
+APPEND_NO_THINK: Final = False
+
+
+@dataclass(frozen=True, slots=True)
+class TaskProfile:
+    """How the local model is run for one kind of task. The model is OLLAMA_MODEL.
+
+    Attributes:
+        temperature: sampling temperature.
+        top_p: nucleus sampling limit.
+        repeat_penalty: 1.0 means no penalty.
+        num_predict: most tokens the model may generate, reasoning included.
+        response_format: "json", or None for plain text. A caller's JSON schema replaces it.
+        think: whether the model reasons before answering.
+        num_ctx: context window; Ollama reloads the model when it changes.
+        num_thread: CPU threads.
+    """
+
+    temperature: float
+    top_p: float
+    repeat_penalty: float
+    num_predict: int
+    response_format: str | None
+    think: bool = False
+    num_ctx: int = 4096
+    num_thread: int = 8
+
+
+# Tuned for a 9B model on a CPU-only machine (i5-13420H, 24 GB RAM).
+TASK_PROFILES: Final = {
+    GenerationTask.EMAIL_CLASSIFICATION: TaskProfile(
+        temperature=0.05,  # agreed range 0.0-0.1
+        top_p=0.9,
+        repeat_penalty=1.0,
+        num_predict=120,  # agreed range 100-150
+        response_format="json",
+    ),
+    GenerationTask.EMAIL_COMPOSITION: TaskProfile(
+        temperature=0.65,  # agreed range 0.6-0.7
+        top_p=0.88,  # agreed range 0.85-0.9
+        repeat_penalty=1.08,  # agreed range 1.05-1.1
+        num_predict=500,  # agreed range 400-600
+        response_format=None,
+    ),
+    # The three-email draft (T-697): steadier than single-email writing and with room for JSON.
+    GenerationTask.EMAIL_SEQUENCE_DRAFT: TaskProfile(
+        temperature=0.35,
+        top_p=0.9,
+        repeat_penalty=1.0,  # penalties distort JSON and copied names
+        num_predict=900,
+        response_format=None,  # the caller always sends a JSON schema
+        num_ctx=8192,
+    ),
+}
+
+
 class _Message(BaseModel):
     content: str | None = None
 
@@ -54,6 +116,63 @@ class _ChatResponse(BaseModel):
     message: _Message
     prompt_eval_count: int | None = None
     eval_count: int | None = None
+
+
+def _messages(system_prompt: str, user_content: str) -> list[dict[str, str]]:
+    """The two-message chat every call sends."""
+    return [
+        {"role": "system", "content": system_prompt},
+        {"role": "user", "content": user_content},
+    ]
+
+
+def build_profile_body(
+    model: str,
+    options: GenerationOptions,
+    system_prompt: str,
+    user_content: str,
+    response_schema: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """The /api/chat request for a task that has a profile.
+
+    `think` and `format` go at the top level, the sampling and size settings in `options`.
+
+    Args:
+        model: the local model.
+        options: the task, and whether this request may think.
+        system_prompt: fixed instructions.
+        user_content: the allow-listed payload.
+        response_schema: JSON schema the answer must follow. It replaces the profile's format,
+            because drafting reads JSON sections even though composition has no format of its own.
+
+    Returns:
+        The request body; `format` is left out when neither the caller nor the profile sets one.
+    """
+    profile = TASK_PROFILES[options.task]
+    # Only composition may be asked to think; classification is always a direct answer.
+    think = profile.think or (
+        options.complex_reply and options.task == GenerationTask.EMAIL_COMPOSITION
+    )
+    if APPEND_NO_THINK and not think:
+        user_content = f"{user_content}\n{NO_THINK_SUFFIX}"
+    body: dict[str, Any] = {
+        "model": model,
+        "messages": _messages(system_prompt, user_content),
+        "options": {
+            "num_ctx": profile.num_ctx,
+            "num_thread": profile.num_thread,
+            "temperature": profile.temperature,
+            "top_p": profile.top_p,
+            "repeat_penalty": profile.repeat_penalty,
+            "num_predict": profile.num_predict,
+        },
+        "stream": False,
+        "think": think,
+    }
+    response_format = response_schema or profile.response_format
+    if response_format:
+        body["format"] = response_format
+    return body
 
 
 class OllamaProvider:
@@ -92,16 +211,40 @@ class OllamaProvider:
         response_schema: dict[str, Any],
         timeout_seconds: float,
         temperature: float | None = None,
+        options: GenerationOptions | None = None,
     ) -> ProviderResult:
         """Ask the local model for JSON matching `response_schema` and return the answer text.
 
         `model` is replaced by the configured local model, and <think> blocks are removed.
+        With `options`, the task's profile decides every parameter and `temperature` is not
+        used.
 
         Raises:
             TransientProviderError: timeout, connection error, HTTP 408, 429 or 5xx.
             PermanentProviderError: any other HTTP error (for example a model that was never
                 pulled), an unusable address or a response of an unexpected shape.
         """
+        if options is None:
+            body = self._default_body(system_prompt, user_content, response_schema, temperature)
+        else:
+            body = build_profile_body(
+                self.model_override, options, system_prompt, user_content, response_schema
+            )
+        response = self._post(body, max(timeout_seconds, self._timeout_seconds))
+        return ProviderResult(
+            text=THINK_BLOCK.sub("", response.message.content or "").strip(),
+            input_tokens=response.prompt_eval_count,
+            output_tokens=response.eval_count,
+        )
+
+    def _default_body(
+        self,
+        system_prompt: str,
+        user_content: str,
+        response_schema: dict[str, Any],
+        temperature: float | None,
+    ) -> dict[str, Any]:
+        """The request for every task without a profile (search, knowledge, field help)."""
         options: dict[str, float] = {
             "num_ctx": CONTEXT_TOKENS,
             "num_predict": MAX_OUTPUT_TOKENS,
@@ -111,12 +254,9 @@ class OllamaProvider:
         if temperature is not None:
             options["temperature"] = min(temperature, MAX_WRITING_TEMPERATURE)
             options["repeat_penalty"] = WRITING_REPEAT_PENALTY
-        body = {
+        return {
             "model": self.model_override,
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_content},
-            ],
+            "messages": _messages(system_prompt, user_content),
             "format": response_schema,
             "options": options,
             "stream": False,
@@ -124,12 +264,6 @@ class OllamaProvider:
             # few seconds into minutes, and every task here only needs the JSON answer.
             "think": False,
         }
-        response = self._post(body, max(timeout_seconds, self._timeout_seconds))
-        return ProviderResult(
-            text=THINK_BLOCK.sub("", response.message.content or "").strip(),
-            input_tokens=response.prompt_eval_count,
-            output_tokens=response.eval_count,
-        )
 
     def _post(self, body: dict[str, Any], timeout_seconds: float) -> _ChatResponse:
         """Send one request and map every failure onto the adapter's two error kinds.

@@ -117,30 +117,28 @@ All entries below are `draft`: the schemas come from the requirements, and the p
   - 2026-11-12 v1: Placeholder entry created from requirements; text pending.
   - 2026-11-29 v1: Superseded by v2 before any text was written: its input schema lacked the four offerings, the regenerate feedback and the per-email word budget, and typed `first_email_words` as a string (M4-A4 decision 2, approved by the user).
 
-### EMAIL_DRAFT_SEQUENCE_LOCAL v1
-- Status: draft (checked by hand on `qwen3:8b` with one synthetic lead; no golden-set run).
-- Purpose: the EMAIL_DRAFT_SEQUENCE@5 call when a local model answers (`AI_PROVIDER=ollama`): more depth, lead-specific detail and concrete Salesforce outcomes.
+### EMAIL_DRAFT_SEQUENCE_LOCAL v2
+- Status: draft (not yet run on a model).
+- Purpose: the three-email draft when a local model answers (`AI_PROVIDER=ollama`).
 - Used by: `app.ai.drafting.draft_ai_output()` through `system_prompt_for()`. Hosted providers keep EMAIL_DRAFT_SEQUENCE@5.
-- Model compatibility: Ollama `/api/chat` with a JSON schema (`qwen3:8b`), thinking off, context 8192, output limit 2048, temperature 0.4, repeat penalty 1.05.
-- Input and output schema, user prompt: as EMAIL_DRAFT_SEQUENCE@5.
+- Model compatibility: Ollama `/api/chat` with a JSON schema and the `EMAIL_SEQUENCE_DRAFT` profile (temperature 0.35, top_p 0.9, repeat penalty 1.0, context 8192, output limit 900, thinking off).
+- Input: as EMAIL_DRAFT_SEQUENCE@5, except that `guidance` holds only `angle` and `avoid`, `lead` adds `role_family`, values are cleaned and `first_name` is null when unusable. `feedback` carries the broken rules on a retry.
+- Output: as EMAIL_DRAFT_SEQUENCE@5, with `used_knowledge_item_ids` required.
 - System prompt: the @5 `SYSTEM_PROMPT` followed by `LOCAL_RULES`:
   ```
-  Writing depth (these rules matter as much as the ones above):
-  - "subject" holds the subject text only, with no "Subject:" label, and names the company or one of its tools.
-  - "opening": exactly 2 sentences. Name the company and at least one concrete detail from "lead" or "company" (a tool in "technologies", the employee count, the location or the job title). Write tool names with normal capitals. If "technologies" is not empty, name at least one of them in the first email.
-  - "relevance": exactly 3 sentences of 18 to 25 words each. Each sentence gives one different, concrete Salesforce outcome (for example automated follow-up tasks, a dashboard of named numbers, one customer record shared by named teams) and ties it to a detail of this company. One general summary sentence is not enough.
-  - Length: the first email's sections together must be close to its "ai_max" words and never under "ai_min". Count the subject separately.
-  - Never write the words "streamline" or "streamlining", or these phrases or close variants: "improving team efficiency", "operational efficiency", "likely focused on", "you're likely".
-  - "example_phrases" show tone only. Never copy one.
-  - Never assume the company has stores, branches, several locations or particular teams unless "lead" or "company" says so, and never promise anything about cost.
-  - Do not state a problem the lead has as fact; ask it or say "if".
-  - Each follow-up adds one new, specific point about this company.
-  
-  Example of the expected depth for "first_email". It is about an unrelated, invented company: never reuse its names, facts or sentences.
-  {"subject": "Zyxorin's QuillRoute bookings and customer follow-ups", "opening": "I saw that Zyxorin runs bookings in QuillRoute with a team of about 40. Is it easy to see which enquiries are still waiting for a reply?", "relevance": "Salesforce can create a follow-up task the moment an enquiry arrives, so none sits unanswered over a weekend. A dashboard can show open quotes, bookings and repeat customers without exporting from QuillRoute. Sales and dispatch can also work from one customer record, set up in stages so a small IT budget is not stretched.", "proof_point": null}
+  More rules (where they differ from the rules above or a section instruction, these win):
+  - Address the reader as "you". Never write their name inside a section.
+  - "subject": the subject text only, 60 characters or fewer, naming the company and the topic in "guidance" "angle". Never "sales visibility".
+  - "opening": 25 to 35 words in at most 2 sentences. Name the company. Start with a fact from "lead" or "company", or with a question. Never state a problem as fact.
+  - "relevance": 55 to 70 words in exactly 3 sentences, each 25 words or fewer. Write only about the "angle".
+  - Never use the word "likely". Never imply past clients, similar companies or results.
+  - Mention no number, tool, system, place, team or budget that is not in the message.
+  - "follow_up_1" and "follow_up_2": name the company, add one new point, and contain no question, request or offer to talk.
+  - Never use: streamline, seamless, boost, operational efficiency.
   ```
 - Change history:
-  - 2026-12-22 v1: Created because `qwen3:8b` compressed the pitch into one vague sentence (T-676, requested by the user).
+  - v1: added rules and a worked example to the @5 prompt.
+  - 2026-12-24 v2: example removed (drafts copied its sentences and claims); per-field word targets; role angle only (T-697).
 
 ### EMAIL_DRAFT_SEQUENCE v5
 - Status: draft (same golden-set caveat as v2: needs a live key, gate G4).

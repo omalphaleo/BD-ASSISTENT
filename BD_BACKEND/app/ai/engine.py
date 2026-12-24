@@ -14,6 +14,7 @@ M4-B6).
 
 import logging
 import time
+import uuid
 from collections.abc import Callable, Mapping
 
 from sqlalchemy.orm import Session
@@ -22,6 +23,7 @@ from app.ai.adapter import (
     AiError,
     AiProvider,
     EmbeddingProvider,
+    GenerationTask,
     build_embedding_provider,
     build_provider,
 )
@@ -39,14 +41,19 @@ from app.ai.contracts import (
     RepSignature,
     ValidationRequest,
 )
+from app.ai.draft_retry import MAX_FEEDBACK_VIOLATIONS, best_of_attempts, draft_limits
+from app.ai.draft_rules import Violation, validate_draft
 from app.ai.drafting import (
+    DraftedSections,
     DraftLogContext,
     draft_ai_output,
     read_draft_max_concurrency,
     read_draft_model,
+    system_prompt_for,
     validate_used_knowledge,
 )
 from app.ai.email_assist import assist_single_email
+from app.ai.lead_cleaning import clean_lead
 from app.ai.payloads import build_draft_payload, redact_contact_details
 from app.ai.resilience import DraftCallGuard, get_process_guard
 from app.ai.retrieval import (
@@ -135,40 +142,71 @@ class AiDraftingEngine:
                 "knowledge_reason": retrieved.reason,
             },
         )
-        payload = build_draft_payload(
-            lead=lead,
-            rep=rep,
-            guidance=guidance,
-            knowledge_items=knowledge_items,
-            structures=structures,
-            feedback=request.feedback,
-        )
-        # The count says how often redaction was needed, never what was removed.
-        logger.info("ai_payload_built", extra={"redaction_count": payload.redaction_count})
-
+        # Only a local provider sets model_override; it gets checked, retried drafts.
+        local = bool(getattr(provider, "model_override", None))
+        supplied = {str(entry.item.id): entry.role.value for entry in retrieved.items}
         guard = self._guard or get_process_guard(read_draft_max_concurrency(session))
-        drafted_output = draft_ai_output(
-            provider=provider,
-            settings=settings,
-            guard=guard,
-            model=read_draft_model(session),
-            payload_text=payload.text,
-            structures=structures,
-            sleep=self._sleep,
-            # The engine sees only the first name (LeadFacts), so the log has no surname.
-            log_context=DraftLogContext(
-                lead_name=lead.first_name or "unknown",
-                company_size=(
-                    "unknown" if lead.employee_count is None else str(lead.employee_count)
+        model = read_draft_model(session)
+        # The engine sees only the first name (LeadFacts), so the log has no surname.
+        log_context = DraftLogContext(
+            lead_name=lead.first_name or "unknown",
+            company_size="unknown" if lead.employee_count is None else str(lead.employee_count),
+            industry=lead.industry or "unknown",
+            tone=guidance.tone or "not set",
+        )
+
+        def draft_once(
+            violations: list[Violation],
+        ) -> tuple[DraftedSections, tuple[uuid.UUID, ...]]:
+            # Violations go first: feedback is capped, and they matter most on a retry.
+            notes = [v.message for v in violations[:MAX_FEEDBACK_VIOLATIONS]]
+            if request.feedback:
+                notes.append(request.feedback)
+            payload = build_draft_payload(
+                lead=lead,
+                rep=rep,
+                guidance=guidance,
+                knowledge_items=knowledge_items,
+                structures=structures,
+                feedback="; ".join(notes) or None,
+                local_model=local,
+            )
+            # The count says how often redaction was needed, never what was removed.
+            logger.info("ai_payload_built", extra={"redaction_count": payload.redaction_count})
+            output = draft_ai_output(
+                provider=provider,
+                settings=settings,
+                guard=guard,
+                model=model,
+                payload_text=payload.text,
+                structures=structures,
+                sleep=self._sleep,
+                log_context=log_context,
+                task=(
+                    GenerationTask.EMAIL_SEQUENCE_DRAFT
+                    if local
+                    else GenerationTask.EMAIL_COMPOSITION
                 ),
-                industry=lead.industry or "unknown",
-                tone=guidance.tone or "not set",
-            ),
-        )
-        used_ids = validate_used_knowledge(
-            drafted_output,
-            {str(entry.item.id): entry.role.value for entry in retrieved.items},
-        )
+            )
+            return output, validate_used_knowledge(output, supplied)
+
+        if local:
+            sources = [f"{item.title} {item.body}" for item in knowledge_items]
+            sources.append(guidance.company_description)
+            checked = best_of_attempts(
+                draft_once,
+                lambda drafted: validate_draft(
+                    drafted[0].sections,
+                    clean_lead(lead),
+                    limits=draft_limits(structures, lead, rep),
+                    system_prompt=system_prompt_for(provider)[0],
+                    sources=sources,
+                ),
+            )
+            drafted_output, used_ids = checked.result
+        else:
+            drafted_output, used_ids = draft_once([])
+            checked = None
         emails = tuple(
             compose_email(structure, step, sections, lead, rep)
             for step, (structure, sections) in enumerate(
@@ -184,6 +222,12 @@ class AiDraftingEngine:
                 industry_profile=guidance.industry_profile,
             ),
             used_knowledge_item_ids=used_ids,
+            draft_attempts=checked.attempts if checked else 0,
+            draft_seconds=checked.seconds if checked else 0.0,
+            violation_codes=tuple(v.code for v in checked.violations) if checked else (),
+            review_flags=tuple((v.step, v.message) for v in checked.violations if v.unsupported)
+            if checked
+            else (),
         )
 
     def _retrieve(

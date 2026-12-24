@@ -16,6 +16,7 @@ from typing import Any
 
 from app.ai.adapter import (
     EmbeddingTask,
+    GenerationOptions,
     PermanentProviderError,
     ProviderResult,
     TransientProviderError,
@@ -36,6 +37,7 @@ class FakeCall:
     response_schema: dict[str, Any]
     timeout_seconds: float
     temperature: float | None = None
+    options: GenerationOptions | None = None
 
 
 @dataclass
@@ -54,11 +56,18 @@ class FakeProvider:
         response_schema: dict[str, Any],
         timeout_seconds: float,
         temperature: float | None = None,
+        options: GenerationOptions | None = None,
     ) -> ProviderResult:
         """Record the call, then return or raise the next scripted outcome."""
         self.calls.append(
             FakeCall(
-                model, system_prompt, user_content, response_schema, timeout_seconds, temperature
+                model,
+                system_prompt,
+                user_content,
+                response_schema,
+                timeout_seconds,
+                temperature,
+                options,
             )
         )
         index = min(len(self.calls), len(self.outcomes)) - 1
@@ -129,6 +138,7 @@ class FakeEmbeddingProvider:
         response_schema: dict[str, Any],
         timeout_seconds: float,
         temperature: float | None = None,
+        options: GenerationOptions | None = None,
     ) -> ProviderResult:
         """Not used by embedding tests; present so the class satisfies AiProvider."""
         raise NotImplementedError("FakeEmbeddingProvider only embeds")

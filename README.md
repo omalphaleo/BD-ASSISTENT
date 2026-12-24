@@ -43,12 +43,12 @@ Later: a Gemini API key (free tier for development on test data; paid before any
 
 `AI_PROVIDER=groq` (the default) needs `GROQ_API_KEY`. `AI_PROVIDER=ollama` uses a model on your own machine and no key:
 
-1. Install [Ollama](https://ollama.com), start it and run `ollama pull qwen3:8b`.
+1. Install [Ollama](https://ollama.com), start it and run `ollama pull qwen3.5:9b` (the default `OLLAMA_MODEL`; to use another model, pull it and name it there).
 2. In the root `.env` set `AI_PROVIDER=ollama` and, recommended, `AI_MAX_RETRIES=0`. Leave `OLLAMA_BASE_URL` unset: Compose uses `http://host.docker.internal:11434/v1` (a native backend defaults to `http://localhost:11434/v1`).
 3. `docker compose up -d --build api worker`.
-4. Check the container reaches Ollama (the image has no `curl`): `docker compose exec api python -c "import urllib.request; print(urllib.request.urlopen('http://host.docker.internal:11434/api/tags').read().decode())"`. The list must include `qwen3:8b`.
+4. Check the container reaches Ollama (the image has no `curl`): `docker compose exec api python -c "import urllib.request; print(urllib.request.urlopen('http://host.docker.internal:11434/api/tags').read().decode())"`. The list must include the model in `OLLAMA_MODEL`.
 
-Ollama provides no embeddings here, so knowledge retrieval uses approval order, as with Groq. The worker runs one job at a time, so a slow local draft delays queued sends and mail polling. The app asks Ollama for an 8192-token context on every request, so no server setting is needed.
+Ollama provides no embeddings here, so knowledge retrieval uses approval order, as with Groq. The worker runs one job at a time, so a slow local draft delays queued sends and mail polling. The app sets the context size on every request (4096 tokens for the two email profiles, 8192 otherwise), so no server setting is needed. Ollama reloads a model when the size changes. The per-task parameters are in `TASK_PROFILES` in `app/ai/ollama.py`. To score stored drafts and export 10 for review (read only; the files hold lead data): `docker compose exec worker python -m app.campaigns.export_drafts logs/scores/drafts.json`, then `docker compose exec worker python -m app.ai.score_drafts logs/scores/drafts.json --out logs/scores`.
 
 ## Setup and running: Mac-native path (documented, not yet verified)
 

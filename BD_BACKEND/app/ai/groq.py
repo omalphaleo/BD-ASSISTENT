@@ -24,6 +24,7 @@ from groq import (
 
 from app.ai.adapter import (
     EmbeddingTask,
+    GenerationOptions,
     PermanentProviderError,
     ProviderResult,
     TransientProviderError,
@@ -116,10 +117,12 @@ class GroqProvider:
         response_schema: dict[str, Any],
         timeout_seconds: float,
         temperature: float | None = None,
+        options: GenerationOptions | None = None,
     ) -> ProviderResult:
         """Ask the model for JSON matching `response_schema` and return the answer text.
 
         `temperature` None keeps the repeatable default of 0 (search); drafting passes its own.
+        `options` is not used: Groq has no task-specific parameters here.
 
         Raises:
             TransientProviderError: timeout, connection error, HTTP 408, 429 or 5xx.

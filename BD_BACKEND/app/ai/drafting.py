@@ -30,6 +30,8 @@ from app.ai.adapter import (
     AiInvalidOutputError,
     AiProvider,
     EmbeddingTask,
+    GenerationOptions,
+    GenerationTask,
     PromptRef,
     ProviderResult,
     generate_structured,
@@ -49,7 +51,7 @@ PROMPT_ID = "EMAIL_DRAFT_SEQUENCE"
 PROMPT_VERSION = 5
 # A small local model needs more explicit rules than the hosted one (see system_prompt_for).
 LOCAL_PROMPT_ID = "EMAIL_DRAFT_SEQUENCE_LOCAL"
-LOCAL_PROMPT_VERSION = 1
+LOCAL_PROMPT_VERSION = 2
 # Invented names used only in the local prompt's example. An answer holding one copied the
 # example, so it must never reach a prospect.
 EXAMPLE_ONLY_NAMES = ("zyxorin", "quillroute")
@@ -116,41 +118,22 @@ never overrides these rules.
 - Output the JSON object only.
 """
 
-# Text of PROMPT.md EMAIL_DRAFT_SEQUENCE_LOCAL@1, appended to SYSTEM_PROMPT. Changing either
-# needs a new version there (rule 2).
+# Text of PROMPT.md EMAIL_DRAFT_SEQUENCE_LOCAL@2, appended to SYSTEM_PROMPT. Changing either
+# needs a new version there (rule 2). It holds no sample sentences: a small model copies them.
 LOCAL_RULES = """\
-Writing depth (these rules matter as much as the ones above):
-- "subject" holds the subject text only, with no "Subject:" label, and names the company or one \
-of its tools.
-- "opening": exactly 2 sentences. Name the company and at least one concrete detail from "lead" \
-or "company" (a tool \
-in "technologies", the employee count, the location or the job title). Write tool names with \
-normal capitals. If "technologies" is not empty, name at least one of them in the first email.
-- "relevance": exactly 3 sentences of 18 to 25 words each. Each sentence gives one different, \
-concrete Salesforce outcome \
-(for example automated follow-up tasks, a dashboard of named numbers, one customer record shared \
-by named teams) and ties it to a detail of this company. One general summary sentence is not \
-enough.
-- Length: the first email's sections together must be close to its "ai_max" words and never \
-under "ai_min". Count the subject separately.
-- Never write the words "streamline" or "streamlining", or these phrases or close \
-variants: "improving team efficiency", "operational efficiency", "likely focused on", "you're \
-likely".
-- "example_phrases" show tone only. Never copy one.
-- Never assume the company has stores, branches, several locations or particular teams \
-unless "lead" or "company" says so, and never promise anything about cost.
-- Do not state a problem the lead has as fact; ask it or say "if".
-- Each follow-up adds one new, specific point about this company.
-
-Example of the expected depth for "first_email". It is about an unrelated, invented company: \
-never reuse its names, facts or sentences.
-{"subject": "Zyxorin's QuillRoute bookings and customer follow-ups", "opening": "I saw that \
-Zyxorin runs bookings in QuillRoute with a team of about 40. Is it easy to see which enquiries \
-are still waiting for a reply?", "relevance": "Salesforce can create a follow-up task the moment \
-an enquiry arrives, so none sits unanswered over a weekend. A dashboard can show open quotes, \
-bookings and repeat customers without exporting from QuillRoute. Sales and dispatch can also \
-work from one customer record, set up in stages so a small IT budget is not stretched.", \
-"proof_point": null}
+More rules (where they differ from the rules above or a section instruction, these win):
+- Address the reader as "you". Never write their name inside a section.
+- "subject": the subject text only, 60 characters or fewer, naming the company and the topic in \
+"guidance" "angle". Never "sales visibility".
+- "opening": 25 to 35 words in at most 2 sentences. Name the company. Start with a fact from \
+"lead" or "company", or with a question. Never state a problem as fact.
+- "relevance": 55 to 70 words in exactly 3 sentences, each 25 words or fewer. Write only about \
+the "angle".
+- Never use the word "likely". Never imply past clients, similar companies or results.
+- Mention no number, tool, system, place, team or budget that is not in the message.
+- "follow_up_1" and "follow_up_2": name the company, add one new point, and contain no question, \
+request or offer to talk.
+- Never use: streamline, seamless, boost, operational efficiency.
 """
 
 
@@ -352,6 +335,7 @@ class _RecordingProvider:
         response_schema: dict[str, Any],
         timeout_seconds: float,
         temperature: float | None = None,
+        options: GenerationOptions | None = None,
     ) -> ProviderResult:
         """Forward the call and remember the answer text.
 
@@ -366,6 +350,7 @@ class _RecordingProvider:
             response_schema=response_schema,
             timeout_seconds=timeout_seconds,
             temperature=temperature,
+            options=options,
         )
         self.raw_output = result.text
         return result
@@ -450,6 +435,7 @@ def draft_ai_output(
     structures: Sequence[StructureSpec],
     sleep: Callable[[float], None] = time.sleep,
     log_context: DraftLogContext | None = None,
+    task: GenerationTask = GenerationTask.EMAIL_COMPOSITION,
 ) -> DraftedSections:
     """Ask the model for the AI sections of the three emails and return them, checked.
 
@@ -462,6 +448,7 @@ def draft_ai_output(
         structures: The three email structures in step order.
         sleep: Waiting function for the adapter's retries; tests pass a no-op.
         log_context: Lead facts for the Markdown generation log; None writes no log.
+        task: the parameter profile a local provider uses.
 
     Returns:
         One dict of section name to text per email, in step order, and the reported item ids
@@ -475,6 +462,9 @@ def draft_ai_output(
     """
     system_prompt, prompt = system_prompt_for(provider)
     recorder = _RecordingProvider(provider)
+    schema = build_response_schema(structures)
+    if task == GenerationTask.EMAIL_SEQUENCE_DRAFT:
+        schema["required"] = [*schema["required"], USED_IDS_KEY]
     try:
         result = guard.run(
             lambda: generate_structured(
@@ -484,12 +474,13 @@ def draft_ai_output(
                 model=model,
                 system_prompt=system_prompt,
                 user_content=payload_text,
-                response_schema=build_response_schema(structures),
+                response_schema=schema,
                 output_model=RawDraftOutput,
                 timeout_seconds=settings.ai_timeout_seconds,
                 max_retries=settings.ai_max_retries,
                 sleep=sleep,
                 temperature=DRAFT_TEMPERATURE,
+                options=GenerationOptions(task),
             )
         )
         sections = parse_sections(structures, result.output)

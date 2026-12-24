@@ -37,7 +37,7 @@ services:
       # "localhost" is the container itself, so the host is reached as host.docker.internal.
       AI_PROVIDER: ${AI_PROVIDER:-groq}
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434/v1}
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:8b}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3.5:9b}
       OLLAMA_TIMEOUT_SECONDS: ${OLLAMA_TIMEOUT_SECONDS:-120}
       AI_MAX_RETRIES: ${AI_MAX_RETRIES:-2}
       # Staff-invite sender address used when the inviting admin has no linked mailbox (A7);
@@ -92,7 +92,7 @@ services:
       # Same AI provider settings as the api: the worker drafts, embeds and classifies.
       AI_PROVIDER: ${AI_PROVIDER:-groq}
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434/v1}
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:8b}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3.5:9b}
       OLLAMA_TIMEOUT_SECONDS: ${OLLAMA_TIMEOUT_SECONDS:-120}
       AI_MAX_RETRIES: ${AI_MAX_RETRIES:-2}
     volumes:

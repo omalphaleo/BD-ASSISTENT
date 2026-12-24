@@ -2773,3 +2773,29 @@ T-592 follow-up 2: the left block of the login page (`login.module.css`, `LoginS
 | `BD_BACKEND/tests/conftest.py` (edited) | Pins the clock for tests that resume. | `just_before_a_slot` |
 | `BD_FRONTEND/src/lib/campaigns/operation/use-operation.ts`, `components/campaigns/operation/LaunchCard.tsx` (edited) | Show a still-paused reason; the no-slot choice reads "Next free slot". | `useCampaignOperation.resume` |
 | `BD_FRONTEND/tests/unit/LaunchCard.test.tsx`, `tests/e2e/m5-journey.spec.ts` (edited) | Still-paused message; new resume wording. | none |
+
+## Email inference profiles for the local model (T-693)
+
+| File | Purpose | Functions and classes |
+|---|---|---|
+| `BD_BACKEND/app/ai/ollama.py` (edited) | Holds the parameters of the two email tasks on Ollama and builds their requests; tasks without options are unchanged. | `TaskProfile`, `TASK_PROFILES`; `build_profile_body` (`think` and `format` top level, the rest in `options`, optional `/no_think`); `_default_body`; `_messages`. |
+| `BD_BACKEND/app/ai/adapter.py` (edited) | Provider-neutral way to say which task is running. | `GenerationTask`, `GenerationOptions`; `generate` and `generate_structured` take optional `options`. |
+| `BD_BACKEND/app/ai/classify.py`, `drafting.py`, `email_assist.py`, `groq.py`, `fake.py` (edited) | Callers name their task; Groq ignores it. | none new |
+| `BD_BACKEND/app/config.py`, `docker-compose.yml`, `.env.example` files (edited) | Default `OLLAMA_MODEL` is `qwen3.5:9b`. | none |
+| `BD_BACKEND/app/campaigns/review_schemas.py`, `review.py`, `app/ai/contracts.py`, `openapi.json`, `BD_FRONTEND/src/lib/api/types.gen.ts` (edited) | The assist request body accepts `complex_reply` (default false). | `EmailAiAssistRequest`, `EmailAssistRequest`. |
+| `BD_BACKEND/tests/test_ai_llm_profiles.py` (new), `tests/test_kb_pipeline.py` (edited) | Profile values, request payloads, the configured model and classification fallback; a test fake accepts `options`. | none |
+
+## Draft quality for local models (T-697)
+
+| File | Purpose | Functions and classes |
+|---|---|---|
+| `BD_BACKEND/app/ai/lead_cleaning.py` (new) | Cleans CRM values before prompts and greetings. | `clean_title`, `clean_first_name`, `greeting_name`, `display_company`, `role_family`, `clean_lead`; `RoleFamily`, `ROLE_ANGLES`. |
+| `BD_BACKEND/app/ai/draft_rules.py` (new) | Pure code checks of a draft. | `validate_draft`, `Violation`, `DraftLimits`, `word_count`, `sentences`. |
+| `BD_BACKEND/app/ai/draft_retry.py` (new) | Keeps the best of at most three drafts. | `best_of_attempts`, `draft_limits`, `CheckedDraft`. |
+| `BD_BACKEND/app/ai/score_drafts.py` (new) | Scores a file of drafts and exports a review sample. | `score_draft`, `Score`, `write_report`, `safe_cell`, `main`. |
+| `BD_BACKEND/app/campaigns/export_drafts.py` (new) | Writes stored drafts and lead facts to a JSON file; read only. | `drafts_from_db`, `main`. |
+| `BD_BACKEND/app/ai/engine.py`, `drafting.py`, `payloads.py` (edited) | Local models get cleaned facts, one angle, the new prompt, checks and retries. | `_narrow_for_local_model`. |
+| `BD_BACKEND/app/ai/adapter.py`, `contracts.py`, `ollama.py` (edited) | New draft task, profile and error; `DraftedSequence` reports attempts and review flags. | `AiDraftAttemptsExhaustedError`. |
+| `BD_BACKEND/app/ai/fixed_text.py`, `validators.py` (edited) | Greeting and lead-identity check use the same cleaned name. | none new |
+| `BD_BACKEND/app/campaigns/drafting.py` (edited) | No second redraft after engine retries; flagged drafts need attention. | `_with_review_flags`. |
+| `BD_BACKEND/tests/test_ai_draft_quality.py` (new), `test_ai_engine_sequence.py`, `test_ai_llm_profiles.py` (edited) | Cleaning, rules, retry, scoring and the local engine path. | none |

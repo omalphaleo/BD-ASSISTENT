@@ -21,6 +21,8 @@ from app.ai.adapter import (
     AiInvalidOutputError,
     AiProvider,
     AiUnavailableError,
+    GenerationOptions,
+    GenerationTask,
     PromptRef,
     generate_structured,
 )
@@ -137,6 +139,7 @@ def classify_reply(
                 output_model=ClassifierOutput,
                 timeout_seconds=settings.ai_timeout_seconds,
                 max_retries=settings.ai_max_retries,
+                options=GenerationOptions(GenerationTask.EMAIL_CLASSIFICATION),
             )
         )
     except (AiUnavailableError, AiInvalidOutputError):

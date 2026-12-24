@@ -20,6 +20,7 @@ from typing import Any
 
 from app.ai.composer import STEP_KEYS, fixed_word_count
 from app.ai.contracts import LeadFacts, RepSignature
+from app.ai.lead_cleaning import ROLE_ANGLES, clean_lead, role_family
 from app.ai.retrieval import knowledge_role
 from app.ai.validators import ALPHALEO_OFFERINGS, StructureSpec
 from app.content.guidance import ResolvedGuidance
@@ -34,6 +35,11 @@ FEEDBACK_MAX_CHARS = 500
 # years, counts and the like. Years such as "2020-2024" reach 8 digits and are removed too:
 # removing a harmless number costs the AI nothing, missing a phone number would be a leak.
 MIN_PHONE_DIGITS = 7
+# Replaces the seeded "2 to 3 sentences" so the local model gets one rule, not two (T-697).
+LOCAL_RELEVANCE_INSTRUCTION = (
+    "Write exactly 3 sentences, 55 to 70 words together, linking one Alphaleo offering to the "
+    "angle in guidance."
+)
 
 _EMAIL = re.compile(r"[^\s@<>()\[\]\",;]+@[^\s@<>()\[\]\",;]+")
 _LINKEDIN = re.compile(r"(?:https?://)?(?:[\w-]+\.)*linkedin\.com\S*", re.IGNORECASE)
@@ -172,6 +178,16 @@ def _step_block(structure: StructureSpec, lead: LeadFacts, rep: RepSignature) ->
     }
 
 
+def _narrow_for_local_model(payload: dict[str, Any], lead: LeadFacts) -> None:
+    """Replace the profile selling points with the single angle of the lead's role."""
+    family = role_family(lead.job_title, lead.department)
+    payload["lead"]["role_family"] = family.value
+    payload["guidance"] = {"angle": ROLE_ANGLES[family], "avoid": payload["guidance"]["avoid"]}
+    for section in payload["steps"][STEP_KEYS[0]]["sections"]:
+        if section["name"] == "relevance":
+            section["instruction"] = LOCAL_RELEVANCE_INSTRUCTION
+
+
 def build_draft_payload(
     *,
     lead: LeadFacts,
@@ -180,6 +196,7 @@ def build_draft_payload(
     knowledge_items: Sequence[KnowledgeItem],
     structures: Sequence[StructureSpec],
     feedback: str | None,
+    local_model: bool = False,
 ) -> BuiltPayload:
     """Build the allow-listed user message for one lead's sequence.
 
@@ -191,6 +208,8 @@ def build_draft_payload(
             Each carries its role; the similarity score is never sent.
         structures: The three email structures in step order.
         feedback: Optional rep or retry guidance for a regeneration; capped and redacted.
+        local_model: send a local model only the role's one angle instead of the profile pain
+            points, offerings and example phrases, which it repeats as facts (T-697).
 
     Returns:
         The JSON text and the number of contact details removed.
@@ -202,9 +221,11 @@ def build_draft_payload(
         key: _step_block(structure, lead, rep)
         for key, structure in zip(STEP_KEYS, structures, strict=True)
     }
+    # The word budget above counts the real greeting; the model sees only cleaned values.
+    lead = clean_lead(lead)
     payload: dict[str, Any] = {
         "lead": {
-            "first_name": lead.first_name,
+            "first_name": lead.first_name or None,
             "job_title": lead.job_title,
             "seniority": lead.seniority,
             "department": lead.department,
@@ -246,6 +267,8 @@ def build_draft_payload(
         "steps": steps,
         "feedback": feedback.strip() if feedback and feedback.strip() else None,
     }
+    if local_model:
+        _narrow_for_local_model(payload, lead)
     removed = [0]
     cleaned = _clean_tree(payload, removed)
     # Cap after redaction: cutting first could leave half a phone number that no longer matches.
