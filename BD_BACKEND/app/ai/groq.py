@@ -28,6 +28,7 @@ from app.ai.adapter import (
     ProviderResult,
     TransientProviderError,
 )
+from app.ai.call_logging import logged_llm_call
 
 HTTP_TOO_MANY_REQUESTS = 429
 HTTP_SERVER_ERROR_FLOOR = 500
@@ -105,6 +106,7 @@ class GroqProvider:
         """Keep the key for the client built per call (the timeout differs per call)."""
         self._api_key = api_key
 
+    @logged_llm_call("groq")
     def generate(
         self,
         *,

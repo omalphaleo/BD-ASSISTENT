@@ -14,8 +14,10 @@ Rules (M5-A4 plan, decisions 1 to 8):
 - Pause: running -> paused. Needs a reason (stored in a pause session, T-253). Planned, scheduled
   and deferred messages become held and lose their slot and defer reason; a message already
   being sent finishes (A7 must not send held rows).
-- Resume: paused -> running. Held messages become planned again, never earlier than now. Refused
-  while edits or removals of this pause are not yet approved by an admin (T-253).
+- Resume: paused -> running. Held messages become planned again from the next free 15-minute
+  slot of the mailbox (or the chosen one), never at once. With no slot left in today's window the
+  campaign stays paused and the rep is alerted. Refused while edits or removals of this pause are
+  not yet approved by an admin (T-253).
 - Estimate: a pure approximation that ignores other campaigns' load (decision 8).
 """
 
@@ -23,11 +25,11 @@ import uuid
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, time, timedelta
 from typing import Final
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.audit.services import AuditAction, record
@@ -59,11 +61,13 @@ from app.outreach.calendar import (
     add_calendar_days_skip_weekend,
     follow_up_due,
     load_zone,
+    local_to_utc,
     next_send_slot,
     parse_window_time,
     resolve_zone,
 )
 from app.outreach.campaign_settings import assert_launchable, get_effective_campaign_settings
+from app.outreach.mailbox_busy import load_mailbox_day
 from app.outreach.mailbox_gate import require_sendable
 from app.outreach.models import OutreachMessage, OutreachMessageStatus
 from app.outreach.planning import (
@@ -74,16 +78,11 @@ from app.outreach.planning import (
     resolve_campaign_mailbox,
     staggered_slot,
 )
+from app.outreach.run_guard import hold_waiting_messages, notify_rep
 from app.outreach.settings import SendingLimits, read_default_timezone
-from app.outreach.start_slots import validate_start_slot
+from app.outreach.start_slots import get_available_start_slots, validate_start_slot
 from app.outreach.throttle import pick_gap
 
-# Messages that pause holds: waiting for a slot or a retry. A message in `sending` finishes.
-HOLDABLE_STATUSES: Final = (
-    OutreachMessageStatus.PLANNED,
-    OutreachMessageStatus.SCHEDULED,
-    OutreachMessageStatus.DEFERRED,
-)
 # First emails in these states still have to go out (the others are done or will never go).
 FIRST_EMAIL_PENDING_STATUSES: Final = (
     OutreachMessageStatus.PLANNED,
@@ -99,6 +98,7 @@ ESTIMATE_STATUSES: Final = (
     CampaignStatus.PENDING_ADMIN_APPROVAL,
 )
 MINUTES_PER_HOUR: Final = 60
+STILL_PAUSED_STATUS: Final = "Still paused"
 ONE_WEEK_DAYS: Final = 7  # BD's "full campaign within one week" target (D-029)
 
 # Estimate warning and assumption codes (machine-readable; the screen words them).
@@ -156,10 +156,21 @@ class PauseResult:
 
 @dataclass(frozen=True, slots=True)
 class ResumeResult:
-    """What resume did: the new status and how many held messages were planned again."""
+    """What resume did: the new status and how many held messages were planned again.
+
+    Attributes:
+        status: RUNNING, or PAUSED when no slot was free.
+        resumed_messages: Held messages planned again (0 when still paused).
+        scheduled_start_at: The slot sending restarts from; None when nothing was due today.
+        reason: Why the campaign stayed paused.
+        notified: True when the rep was alerted about that reason.
+    """
 
     status: CampaignStatus
     resumed_messages: int
+    scheduled_start_at: datetime | None = None
+    reason: str | None = None
+    notified: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -419,14 +430,7 @@ def pause_campaign(
     if campaign.status is not CampaignStatus.RUNNING:
         raise CampaignStateError
     session = pause_governance.open_session(db, campaign, actor, pause_reason)
-    held = db.execute(
-        update(OutreachMessage)
-        .where(
-            OutreachMessage.campaign_id == campaign.id,
-            OutreachMessage.status.in_(HOLDABLE_STATUSES),
-        )
-        .values(status=OutreachMessageStatus.HELD, scheduled_for=None, defer_reason=None)
-    ).rowcount
+    held = hold_waiting_messages(db, campaign.id)
     campaign.status = CampaignStatus.PAUSED
     _record(
         db,
@@ -492,6 +496,58 @@ def _chain_due_date(start: date, gaps: Sequence[int]) -> date:
     return due
 
 
+def _next_free_slot(
+    db: Session,
+    campaign: Campaign,
+    ready_emails: int,
+    limits: SendingLimits,
+    zone: ZoneInfo,
+    current: datetime,
+) -> tuple[datetime | None, str | None]:
+    """The first free start slot left today on the campaign's mailbox, or why there is none.
+
+    Reuses the Start slot list, so the window, the caps and every queued follow-up and campaign on
+    the mailbox are honoured the same way. A batch over today's remaining daily cap is sized to
+    what today can still take; the scheduler spreads the rest over later days (D-083).
+
+    Args:
+        ready_emails: Held messages that would be due today.
+
+    Returns:
+        (slot, None), or (None, reason).
+
+    Raises:
+        NoMailboxError / AmbiguousMailboxError: no single usable mailbox.
+    """
+    mailbox = resolve_campaign_mailbox(db, campaign)
+    today = current.astimezone(zone).date()
+    used, _ = load_mailbox_day(
+        db,
+        mailbox.id,
+        local_to_utc(today, time(0, 0), zone),
+        local_to_utc(today + timedelta(days=1), time(0, 0), zone),
+    )
+    # At least 1, so a used-up daily cap is reported as such and not as "no leads".
+    batch = max(1, min(ready_emails, limits.mailbox_daily_cap - used))
+    offered = get_available_start_slots(
+        db,
+        mailbox_id=mailbox.id,
+        eligible_lead_count=batch,
+        target_date=today,
+        zone=zone,
+        limits=limits,
+    )
+    if offered.slots:
+        return offered.slots[0].start_at, None
+    reason = offered.unavailable_reason
+    if offered.start_now_available:  # time is left, but no quarter-hour mark to start on
+        reason = (
+            "No 15-minute start slot is left in today's sending window "
+            f"({limits.window_start}-{limits.window_end})."
+        )
+    return None, f"{reason} Next sending day: {offered.next_available_date}."
+
+
 def resume_campaign(
     db: Session,
     actor: User,
@@ -500,15 +556,16 @@ def resume_campaign(
     ip_address: str | None = None,
     scheduled_start_at: datetime | None = None,
 ) -> ResumeResult:
-    """Resume a paused campaign explicitly (D-015): held messages are planned again from now.
+    """Resume a paused campaign explicitly (D-015): held messages are planned again.
 
-    Step 1 returns at the current time. A follow-up returns at its business-day due time counted
+    Step 1 returns at the start slot. A follow-up returns at its business-day due time counted
     from step 1's actual send (or from now when step 1 never went out), but never earlier than
-    now, so a long pause cannot release a burst of overdue emails. A chosen start slot (this
-    call's, else one stored earlier that is still ahead) is a floor for every held message.
+    the slot, so a long pause cannot release a burst of overdue emails. The slot is this call's,
+    else one stored earlier that is still ahead, else the next free one today. With none, the
+    campaign stays paused, the rep is alerted and the result carries the reason.
 
     Args:
-        scheduled_start_at: A currently available 15-minute slot, or None to resume right away.
+        scheduled_start_at: A currently available 15-minute slot, or None to find the next one.
 
     Raises:
         InvalidStartSlotError: `scheduled_start_at` is not a currently available slot.
@@ -517,6 +574,7 @@ def resume_campaign(
         CampaignStateError: the campaign is not paused.
         ChangesNotApprovedError: edits or removals made while paused are not approved yet.
         DraftsNotApprovedError: no lead is approved by the admin (T-218, T-224).
+        NoMailboxError / AmbiguousMailboxError: a slot is needed and no single mailbox is usable.
     """
     campaign = _load_for_run_control(db, actor, campaign_id)
     if campaign.status is CampaignStatus.PENDING_ADMIN_APPROVAL:
@@ -529,9 +587,6 @@ def resume_campaign(
         if pause_governance.count_changes(db, pause) > 0:
             # Recorded edits or removals that no admin approved (never submitted, or sent back).
             raise ChangesNotApprovedError
-        # Nothing changed during this pause: the plain resume flow applies (T-253).
-        pause.status = PauseSessionStatus.NO_CHANGES
-        pause.closed_at = now()
     if not has_approved_lead(db, campaign.id):  # files changed while paused: approve again
         raise DraftsNotApprovedError
     current = now()
@@ -554,6 +609,16 @@ def resume_campaign(
             .order_by(OutreachMessage.planned_for, OutreachMessage.created_at, OutreachMessage.id)
         )
     )
+    # Follow-ups counted from a real send can already be due today; the others are days away.
+    day_end = local_to_utc(
+        current.astimezone(default_zone).date() + timedelta(days=1), time(0, 0), default_zone
+    )
+    ready_today = sum(
+        1
+        for _, step, sequence_id in held
+        if step is EmailStructureStep.FIRST_EMAIL
+        or _resume_due(step, sequence_id, sent_at, current, default_zone, limits) < day_end
+    )
     if scheduled_start_at is not None:
         held_first_emails = sum(1 for _, step, _ in held if step is EmailStructureStep.FIRST_EMAIL)
         validate_start_slot(
@@ -564,6 +629,22 @@ def resume_campaign(
             limits=limits,
         )
         campaign.scheduled_start_at = scheduled_start_at
+    elif ready_today and (
+        campaign.scheduled_start_at is None or campaign.scheduled_start_at <= current
+    ):
+        slot, reason = _next_free_slot(db, campaign, ready_today, limits, default_zone, current)
+        if slot is None:
+            assert reason is not None
+            notified = notify_rep(db, campaign, STILL_PAUSED_STATUS, reason, once=True)
+            db.commit()
+            return ResumeResult(
+                status=campaign.status, resumed_messages=0, reason=reason, notified=notified
+            )
+        campaign.scheduled_start_at = slot
+    if pause is not None:
+        # Nothing changed during this pause: the plain resume flow applies (T-253).
+        pause.status = PauseSessionStatus.NO_CHANGES
+        pause.closed_at = now()
     if campaign.scheduled_start_at is not None:
         earliest = max(earliest, campaign.scheduled_start_at)  # a past slot changes nothing
     people = {
@@ -600,7 +681,12 @@ def resume_campaign(
         ip_address,
     )
     db.commit()
-    return ResumeResult(status=campaign.status, resumed_messages=len(held))
+    start_at = campaign.scheduled_start_at
+    return ResumeResult(
+        status=campaign.status,
+        resumed_messages=len(held),
+        scheduled_start_at=start_at if start_at is not None and start_at > current else None,
+    )
 
 
 def daily_send_capacity(limits: SendingLimits) -> int:

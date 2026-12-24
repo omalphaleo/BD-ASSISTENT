@@ -40,6 +40,8 @@ def get_current_session(
     authenticated = get_active_session(db, token)
     if authenticated is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, NOT_AUTHENTICATED_DETAIL)
+    # For the daily call log (core.request_log_middleware); the ID only, never the email.
+    request.state.user_id = str(authenticated.user.id)
     return authenticated
 
 

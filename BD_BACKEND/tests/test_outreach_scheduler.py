@@ -143,6 +143,7 @@ def test_resume_makes_held_messages_schedulable_again(db_session: Session) -> No
     owner = db_session.get(User, campaign.owner_id)
     control.pause_campaign(db_session, owner, campaign.id, pause_reason="Test pause")
     assert scheduler_tick(db_session).considered == 0
+    freeze_clock_at(WEDNESDAY_10 + timedelta(minutes=14, seconds=50))  # 10 s before a slot
     control.resume_campaign(db_session, owner, campaign.id)
     # Right after Resume nothing is due yet: the warm-up gives a safety window to pause again.
     assert scheduler_tick(db_session).scheduled == 0
@@ -246,8 +247,10 @@ def test_follow_ups_go_before_first_emails_when_capacity_is_short(db_session: Se
 def test_outside_the_window_the_message_is_deferred_with_a_wake_up_time(
     db_session: Session,
 ) -> None:
-    """At 20:00 local the first email is deferred outside_window until 09:00 next day."""
+    """A first email planned for 20:00 local (never inside the window) is deferred
+    outside_window until 09:00 next day; one that missed its window pauses instead."""
     campaign = _running(db_session)
+    _by_step(db_session, campaign)[FIRST].planned_for = WEDNESDAY_10 + timedelta(hours=10)
     freeze_clock_at(WEDNESDAY_10 + timedelta(hours=10))
     scheduler_tick(db_session)
     message = _by_step(db_session, campaign)[FIRST]
@@ -258,6 +261,7 @@ def test_outside_the_window_the_message_is_deferred_with_a_wake_up_time(
 def test_a_deferred_message_is_left_alone_until_its_wake_up_time(db_session: Session) -> None:
     """A deferred row is skipped before next_retry_at and scheduled once the window opens."""
     campaign = _running(db_session)
+    _by_step(db_session, campaign)[FIRST].planned_for = WEDNESDAY_10 + timedelta(hours=10)
     freeze_clock_at(WEDNESDAY_10 + timedelta(hours=10))
     scheduler_tick(db_session)
     freeze_clock_at(WEDNESDAY_10 + timedelta(hours=12))

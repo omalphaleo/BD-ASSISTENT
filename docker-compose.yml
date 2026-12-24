@@ -59,6 +59,7 @@ services:
       UPLOAD_DIR: /srv/uploads # import files (M2-A1); the same volume is mounted in the worker
     volumes:
       - uploads:/srv/uploads # persistent import files, shared with the worker
+      - ./BD_BACKEND/logs:/srv/logs # AI request log (T-686); holds lead data, git-ignored
     command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000" # start the API server
     ports:
       - "0.0.0.0:8000:8000"
@@ -96,6 +97,8 @@ services:
       AI_MAX_RETRIES: ${AI_MAX_RETRIES:-2}
     volumes:
       - uploads:/srv/uploads # shared with the api
+      # AI email generation log (T-680), visible on this machine; holds lead data, git-ignored
+      - ./BD_BACKEND/logs:/srv/logs
     command: >
       sh -c "procrastinate --app=app.worker.app schema --apply || echo 'Procrastinate schema already applied, continuing';
              procrastinate --app=app.worker.app worker"

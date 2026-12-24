@@ -4372,7 +4372,7 @@ export type NotificationProblemResponse = {
  *
  * The alert kinds named in the plan (section R); the list is an [ASSUMPTION] to confirm.
  */
-export type NotificationType = 'failed_send' | 'new_reply' | 'draft_needs_attention' | 'sla_reminder' | 'approval_requested' | 'override_requested' | 'override_decided' | 'changes_submitted' | 'changes_decided' | 'mailbox_pending_approval' | 'mailbox_decided' | 'mailbox_needs_reconnect' | 'unmatched_unsubscribe';
+export type NotificationType = 'failed_send' | 'new_reply' | 'draft_needs_attention' | 'sla_reminder' | 'approval_requested' | 'override_requested' | 'override_decided' | 'changes_submitted' | 'changes_decided' | 'mailbox_pending_approval' | 'mailbox_decided' | 'mailbox_needs_reconnect' | 'unmatched_unsubscribe' | 'campaign_auto_paused';
 
 /**
  * OptOutListResponse
@@ -5968,13 +5968,25 @@ export type ReplySettingsVersions = {
 /**
  * ResumeResponse
  *
- * Result of resuming: the new status and how many held messages were planned again.
+ * Result of resuming: running from `scheduled_start_at`, or still paused with the reason.
  */
 export type ResumeResponse = {
+    /**
+     * Notified
+     */
+    notified?: boolean;
+    /**
+     * Reason
+     */
+    reason?: string | null;
     /**
      * Resumed Messages
      */
     resumed_messages: number;
+    /**
+     * Scheduled Start At
+     */
+    scheduled_start_at?: string | null;
     /**
      * Status
      */

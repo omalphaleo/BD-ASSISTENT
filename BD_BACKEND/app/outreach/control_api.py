@@ -721,7 +721,8 @@ def resume_campaign(
 ) -> Any:
     """Resume a paused campaign (owner or admin); held messages are re-planned (D-015).
 
-    An optional `scheduled_start_at` resumes at one of the available 15-minute slots.
+    Sending restarts at the given `scheduled_start_at` or the next free 15-minute slot. With no
+    slot left today the status stays `paused`, with `reason` and `notified`.
     """
     result = campaign_control.resume_campaign(
         db,
@@ -730,7 +731,13 @@ def resume_campaign(
         ip_address=_client_ip(request),
         scheduled_start_at=body.scheduled_start_at if body else None,
     )
-    return ResumeResponse(status=result.status.value, resumed_messages=result.resumed_messages)
+    return ResumeResponse(
+        status=result.status.value,
+        resumed_messages=result.resumed_messages,
+        scheduled_start_at=result.scheduled_start_at,
+        reason=result.reason,
+        notified=result.notified,
+    )
 
 
 @router.get("/{campaign_id}/estimate", response_model=CampaignEstimateResponse, responses=RESPONSES)

@@ -218,7 +218,7 @@ test.describe("M5 demo journey", () => {
       await repPage.getByRole("button", { name: "Pause" }).click();
       await expect(repPage.getByText(/^Paused: \d+ emails are on hold\./)).toBeVisible();
       await repPage.getByRole("button", { name: "Resume" }).click();
-      await expect(repPage.getByText(/^Resumed: \d+ emails are planned again from now\./)).toBeVisible();
+      await expect(repPage.getByText(/^Resumed: \d+ emails are planned again from /)).toBeVisible();
 
       // 7. The rep opts one of the two contacted leads out; the other keeps its sequence.
       await repPage.goto("/opt-outs");

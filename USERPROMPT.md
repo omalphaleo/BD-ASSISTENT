@@ -11295,8 +11295,435 @@ Status update: Completed (2026-12-22).
 
 ## T-641: Sentence search is slow with the local model (2026-12-22)
 
-Status: In progress
+Status: Needs input
 
 Prompt:
 
 > it take too  much time for search by sentence feature
+
+## T-670: Check an account password (2026-12-22)
+
+Prompt:
+> i want to check password of this account
+
+Status: Needs input
+
+Summary: Explained that stored passwords are Argon2id hashes and cannot be read back; offered verify or reset and asked which account.
+
+Status update: Needs input (2026-12-22)
+
+Summary: The PC runs qwen3:8b on CPU (about 35 tok/s reading, 6 tok/s writing). Turned thinking off and fixed the audit model name; the real search prompt still exceeds 120 s and the 4096 context, so advised Groq or a GPU.
+
+Status update: Needs input (2026-12-22).
+
+Status: see update above.
+
+Note: the last "Summary" and "Status update" lines before this note belong to T-641 (sentence search speed), not to the entry that was appended in between.
+
+## T-671: Command to list all users (2026-12-22)
+
+Prompt:
+> give command to see all user?
+
+Status: Completed
+
+Summary: Gave a Docker Compose psql command that lists users without password hashes; not run.
+
+Status update: Completed (2026-12-22)
+
+## T-672: srushti.b cannot log in, even after password reset (2026-12-22)
+
+Prompt:
+> i am not able to login with srushti.b@alphaleo.tech it show wrong password and when i send reset password it also show incorrect password with it to
+
+Status: Completed
+
+Summary: Cause found in audit_log: 5 bad passwords locked the account for up to 15 minutes; a password reset does not lift the block, so the new temporary password was rejected too. No code or data changed.
+
+Status update: Completed (2026-12-22)
+
+## T-673: Remove the login lock from the database (2026-12-22)
+
+Prompt:
+> okay so remove this from database so that i can login with this account remove lock
+
+Status: Needs input
+
+Summary: The lock is counted from audit_log rows, which triggers protect from deletion; it expires by itself at about 4:04 PM IST. Nothing deleted; asked the user to confirm if they still want it.
+
+Status update: Needs input (2026-12-22)
+
+## T-674: How to see whether Ollama is working on a request (2026-12-22)
+
+Status: Completed
+
+Prompt:
+
+> how can i know ollama is working on my request ?
+
+Summary: Explained checking CPU use, the Ollama server log and ollama ps on the Windows PC. No code change.
+
+Status update: Completed (2026-12-22).
+
+Follow-up (under T-674, 2026-12-22): the user pasted `ollama ps` output from the Windows PC.
+
+Summary: Model is loaded, 100% CPU, 4096 context; asked for the graphics card name. Status update: Needs input (2026-12-22).
+
+## T-675: Run the model on the Mac instead of the Windows PC (2026-12-22)
+
+Status: Completed
+
+Prompt:
+
+> if i want to run model in my own laptop or mac so what changes should i do to see changes in my app
+
+Summary: Explained installing Ollama on the Mac, stopping the relay and pointing OLLAMA_BASE_URL at host.docker.internal; no code change.
+
+Status update: Completed (2026-12-22).
+
+Follow-up (under T-675, 2026-12-22): the user ran the container check and got 200.
+
+Summary: Checked which Ollama answers on port 11434. Status update: Completed (2026-12-22).
+
+## T-676: Improve local Ollama (qwen3:8b) email generation quality (2026-12-22)
+
+Status: Needs input
+
+Prompt:
+
+> Improve the email generation output quality for our local Ollama (`qwen3:8b`) adapter so it matches the depth, specificity, and structure of the Groq adapter.
+>
+> ### Context & Observed Gap
+> - **Current `qwen3:8b` output:** compresses the pitch into one vague sentence.
+> - **Target output (Groq baseline):** Includes a tailored `Subject:` line, references specific lead/company tech stack or pain points from the context, explains 2–3 concrete Salesforce outcomes (e.g., automated follow-ups, custom dashboards, scalable setup without stretching IT budget), and preserves the exact signature block.
+>
+> ### Tasks
+> 1. **Audit the prompt builder & Ollama adapter** (check `OllamaAdapter` and wherever the outreach email system/user prompts are constructed). Confirm that all lead enrichment fields (company description, role, tech stack/tools, pain points) are actually being passed cleanly to the Ollama request payload and not truncated by a small `num_ctx`.
+> 2. **Tighten the prompt for an 8B model:**
+>    - Enforce an explicit output format starting with `Subject: <tailored subject>` followed by a blank line and the email body.
+>    - Add explicit negative constraints: forbid generic filler phrases ("streamlining processes", "improving team efficiency", "likely focused on").
+>    - Require the model to reference **at least 1–2 specific details** from the provided lead/company context (tools, website, products, or team size) and tie them to **2–3 concrete Salesforce benefits** (not a single summary sentence).
+>    - Add a length target (e.g., 85–130 words excluding the signature) and **one concise few-shot example** showing the expected depth and formatting (without leaking the example company name into real outputs).
+> 3. **Tune Ollama generation parameters** in `OllamaAdapter`:
+>    - Set `options.num_ctx` to at least `4096` (or higher if the enriched prompt requires it) so lead context isn't silently dropped.
+>    - Set `options.num_predict` to at least `512` (more if thinking tokens are enabled before stripping `<think>` tags) so the response isn't cut short.
+>    - Adjust `options.temperature` (around `0.3`–`0.5`) and `options.repeat_penalty` (around `1.05`–`1.1`) for more specific, less generic phrasing.
+>    - Ensure `<think>...</think>` stripping still runs cleanly and never leaves leading blank lines before `Subject:`.
+> 4. **Verify & Safeguard:**
+>    - Add a lightweight post-processing check (or fallback parser) to ensure `Subject:` is present and parsed cleanly.
+>    - Keep the changes scoped to the Ollama adapter / prompt builder without breaking the Groq adapter or existing signature rendering.
+>    - Run the relevant unit tests (or add one testing `qwen3:8b` response parsing with `<think>` tags + `Subject:` extraction). Show me a quick before/after diff of the prompt and adapter options before finalizing.
+
+Summary: Moved Ollama to native /api/chat (context 8192, output 2048, capped temperature, repeat penalty), added local prompt EMAIL_DRAFT_SEQUENCE_LOCAL@1 and "Subject:" clean-up; checked on qwen3:8b with a synthetic lead. ruff clean; 4801 tests pass, 1 fails the same way on the last commit (test_admin_finalize).
+
+Status update: Needs input (2026-12-22): the user to review the before/after diff.
+
+## T-677: Run the model on my own MacBook (2026-12-22)
+
+Prompt: "now i want to run this into my own macbook"
+
+Status: Needs input
+
+Summary: Checked the Mac: Apple Silicon, Ollama not installed, port 11434 free, only 1.6 GB disk free; Docker build cache holds 10.52 GB reclaimable. Gave setup steps and asked before clearing the cache.
+
+Status update: Needs input (2026-12-22).
+
+## T-670: Are email compose jobs batched, async or sync (2026-12-23)
+
+Prompt: when i submit email compose job so it go in batch or goes in ansync or sync way ?
+
+Status: Completed
+
+Summary: Drafting is asynchronous: one background job per lead, one at a time by default, no provider batch API. No code change.
+
+Status update: Completed (2026-12-23).
+
+## T-671: Verify concurrency of email composition jobs and Ollama load (2026-12-23)
+
+Prompt:
+<pasted_content>
+Analyze the current codebase and verify how email composition jobs handle concurrency.
+
+1. If I submit 5 or 500 jobs, do they execute sequentially or concurrently?
+2. What is the actual Procrastinate worker concurrency configured in Docker and application code?
+3. Does `ai.draft_max_concurrency` control actual job execution concurrency?
+4. Can multiple workers or API requests trigger simultaneous Ollama requests?
+5. Is there a global concurrency limit protecting my local Ollama server?
+
+Trace the flow from job submission to worker execution and AI invocation.
+
+**Do not modify any code.**
+
+Give me a concise answer with relevant file paths and code references. Clearly state the maximum possible simultaneous Ollama requests and whether submitting 500 jobs could overload my local server.
+</pasted_content>
+
+Status: Completed
+
+Summary: Jobs run one at a time (worker concurrency 1); API AI calls can add parallel Ollama requests and there is no global limit. A long draft queue also delays sends and mailbox polling. No code change.
+
+Status update: Completed (2026-12-23).
+
+## T-674: Check for a reply from om.s@alphaleo.tech and its classification (2026-12-23)
+
+Prompt:
+> is there any reply comes from om.s@alphaleo.tech can you check it actually my model is running i thought that mail goes for classification i want to check is there any reply comes or not ?
+
+Status: Completed
+
+Summary: om.s email arrived as an "Unsubscribe" message; handled by the fixed rule (opted out, 2 messages cancelled), not stored or AI-classified. Polling was delayed by a 12.5-minute knowledge job.
+
+Status update: Completed (2026-12-23)
+
+## T-675: List users table fields (2026-12-23)
+
+Prompt:
+> users table field
+
+Status: Completed
+
+Summary: Listed the columns of the users table from the local database.
+
+Status update: Completed (2026-12-23)
+
+## T-672: Why are the worker and api containers not running (2026-12-23)
+
+Prompt: whhy worker and api is not running in docker
+
+Status: Needs input
+
+Summary: api and worker exit at startup because AI_PROVIDER is `grok`; it must be `groq` or `ollama`. The user needs to correct it and restart.
+
+Status update: Needs input (2026-12-23).
+
+## T-678: Team member mailbox shows "already linked to another user" (2026-12-23)
+Prompt: "in my application i connected my team member mail in my local app and when she also want to login with her mail in their local application it says the mailbox is alerady linked to another user. and when i disconnect it from my side it still show same error"
+Status: Needs input
+
+Summary: The error comes from the mailbox row in the database of the app she signs into (`mail/connections.py` `_find_target`); disconnect keeps `owner_id`. Gave SQL to check and fix it; no code or data changed.
+Status update: Needs input (2026-12-23): the query result from her database.
+
+## T-679: PowerShell output of the mailbox owner query (2026-12-23)
+Prompt: "PS C:\Users\srustib\BD-ASSISTENT> docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "select m.address, u.email as owner, m.connection_status, m.microsoft_account_id is not null as ms_linked from mailboxes m left join users u on u.id = m.owner_id;"' -- (1 row)"
+Status: Needs input
+
+Summary: PowerShell dropped the inner double quotes, so only `select` ran; gave a version that pipes the SQL to psql.
+Status update: Needs input (2026-12-23): the output of the corrected query.
+
+## T-680: Markdown logger for AI email generation (2026-12-23)
+Prompt (verbatim):
+
+~~~~text
+Create a structured Markdown (`.md`) logger for AI email generation in the backend and wire it into the email generation flow. Store both the prompt metadata and the **parsed/structured AI output** (e.g., Subject, Opening, Relevance, Proof Point, etc.) cleanly in Markdown. Keep all existing API contracts, LLM adapter behavior (Groq / Ollama), and email-sending logic unchanged.
+
+### 1. Create the Logger Module
+Add a new utility module (e.g., `app/utils/ai_email_logger.py`, matching the repo's existing utilities directory) with a brief 2–3 line file header and docstrings matching the repo's conventions.
+
+Requirements:
+- Writes to `logs/email_generation_log.md` (auto-creating the `logs/` directory and a top-level Markdown header if the file doesn't exist or is empty).
+- Uses a `threading.Lock` and a shared `_ensure_header` helper so concurrent requests don't interleave entries and a second `.md` logger function can be added easily later.
+- Exposes `log_email_generation(...)` accepting:
+  - `prompt: str`
+  - `lead_name: str`
+  - `company_size: str`
+  - `industry: str`
+  - `tone: str`
+  - `structured_output: dict[str, str]` (parsed email sections such as `subject`, `opening`, `relevance`, `proof_point`, `cta` / `close`, or whatever exact sections our email generator/structure produces)
+  - `raw_output: str | None = None` (optional fallback if parsing fails or for debugging)
+- Appends each entry in this exact structured Markdown format:
+
+```markdown
+## Entry — YYYY-MM-DD HH:MM:SS | <lead_name>
+
+### Metadata
+| Field | Value |
+| :--- | :--- |
+| **Timestamp** | `YYYY-MM-DD HH:MM:SS` |
+| **Lead Name** | <lead_name> |
+| **Company Size** | <company_size> |
+| **Industry** | <industry> |
+| **Tone** | <tone> |
+
+### Prompt
+```text
+<prompt>
+
+AI Output (Structured)SectionContentSubjectOpeningRelevanceProof Point<proof_point>Call to Action*(Render any additional keys returned by the generator dynamically, e.g., Close / Follow-up, escaping `characters and replacing newlines with` so the Markdown table never breaks.)*
+- Catch and log any filesystem/logging errors as warnings so a logging failure never breaks the email generation API response.
+
+### 2. Wire It into Email Generation
+- Inspect the existing email generation flow where the final prompt is sent to the LLM adapter (Groq / Ollama) and the structured response is parsed into email parts.
+- Call `log_email_generation(...)` right after receiving and parsing the AI output, passing:
+  - The exact final `prompt`
+  - The lead's `name`, `company_size`, and `industry`
+  - The active voice `tone`
+  - The parsed `structured_output` dict mapped to readable section names (`Subject`, `Opening`, `Relevance`, `Proof Point`, etc.)
+  - `raw_output` only if the output could not be parsed into structured fields
+- Add `logs/` to `.gitignore` if it isn't already ignored.
+
+### 3. Verification
+- Add a unit test (or quick test function) confirming:
+  - Calling `log_email_generation(...)` creates `logs/email_generation_log.md` with the top-level header, Metadata table, Prompt block, and Structured AI Output table (`Subject`, `Opening`, `Relevance`, `Proof Point`, etc.).
+  - Multi-line content and pipe (`|`) characters inside AI output fields are escaped safely so the Markdown table stays valid.
+  - Calling it twice appends a second entry cleanly without overwriting the first.
+- Run the relevant linter and tests (`ruff` / `pytest`) on the touched files.
+~~~~
+
+Status: Completed
+
+Summary: Added `app/core/ai_email_logger.py`, wired it into the drafting call (raw answer logged when unparsable), ignored `logs/` in git and Docker and made `/srv/logs` writable in the image. `ruff check` clean; 4813 tests passed, 1 failed (`test_finalize_refuses_changes_a_rep_made`, also fails on HEAD), 4 skipped, 1 xfail.
+Status update: Completed (2026-12-23); the api/worker image still needs a rebuild.
+
+## T-680: How long does sending 96 emails take (2026-12-23)
+Prompt: "in my application if i send 96 email so how many time it take to send"
+Status: Completed
+
+Summary: With default limits (30/day, 8/hour, 09:00-17:00) 96 first emails take 4 business days; no code changed.
+Status update: Completed (2026-12-23).
+
+## T-681: Time for 96 emails at the 30-second gap only (2026-12-23)
+Prompt: "no like there is 30 second window one after another i asking for that context level"
+Status: Completed
+
+Summary: At one email per 30 seconds, 96 take about 48 minutes (about 64 with the 10s send allowance), if the daily and hourly limits allow 96.
+Status update: Completed (2026-12-23).
+
+## T-682: Where can I see all the logs (2026-12-23)
+Prompt: "where i can see all the logs"
+Status: Completed
+
+Summary: Explained where the AI email log and the service logs are; `/srv/logs` in the worker is still empty, so no draft has run since the rebuild.
+Status update: Completed (2026-12-23).
+
+## T-683: See the AI email log in the project folder (2026-12-23)
+Prompt: "what if i want to see in my app folder then ?❯ what if i want to see in my app folder then ?"
+Status: Completed
+
+Summary: Mounted `BD_BACKEND/logs` to the worker's `/srv/logs` in `docker-compose.yml` and updated `ARCHITECTURE.md`; compose config is valid. The worker must be recreated to pick it up.
+Status update: Completed (2026-12-23).
+
+## T-684: Why is mail not generating (2026-12-23)
+Prompt: "why mail is not generateing"
+Status: Needs input
+
+Summary: Drafting fails because Groq returns 429: the 100 requests per day limit for `openai/gpt-oss-120b` is used up; Ollama is not responding on this machine. No code or settings changed.
+Status update: Needs input (2026-12-23): wait, upgrade Groq, or switch to Ollama.
+
+## T-685: Log the processing time of each draft job (2026-12-23)
+Prompt: "also log time how much time it take to process the job"
+Status: Completed
+
+Summary: Each draft job now adds its sequence id, outcome and duration to the AI email log. `ruff` clean; 4815 tests passed, 1 failed (also fails on HEAD), 4 skipped, 1 xfail; one privacy test failed once in three full runs and passed otherwise.
+Status update: Completed (2026-12-23); the api/worker image needs a rebuild.
+
+## T-686: Markdown log of every AI request (2026-12-23)
+Prompt: "also create one more log file and make a script for it too in that log file we storing timestap , ai request type : filter, generation classification or fixing voice profile like that and response we got from ai and error and error type and status code and error message"
+Status: Completed
+
+Summary: Added `app/core/ai_request_logger.py`, called by the adapter for every text AI request, writing `logs/ai_request_log.md`; mounted `logs/` for the api too. `ruff` clean; 4818 tests passed, 1 failed (also fails on HEAD), 4 skipped, 1 xfail.
+Status update: Completed (2026-12-23); the api/worker image needs a rebuild.
+
+## T-687: Daily rotating Markdown call logger (2026-12-23)
+Prompt (verbatim):
+
+~~~~text
+Add a daily rotating Markdown call logger to the BD Assistant backend (`logs/api_calls_YYYY-MM-DD.md`) so every API, LLM, and external service call is logged in a clean, future-proof structure—creating a new file automatically each day. Keep all existing API contracts, LLM adapter behavior (Groq / Ollama), and Microsoft Graph logic unchanged.
+
+### 1. Create the Daily Call Logger Module
+Add `app/utils/daily_call_logger.py` (matching the repo's existing utilities directory) with a brief 2–3 line file header and docstrings following repo conventions.
+
+Requirements:
+- Auto-creates `logs/` and writes to `logs/api_calls_YYYY-MM-DD.md` using the current date (IST).
+- Initializes a Markdown header and table schema whenever a new day's file is created:
+  `| Time | Req ID | Type | Action / Endpoint | User | Status | Latency | Provider / Model | Notes / Error |`
+- Uses a `threading.Lock` so concurrent requests never interleave rows.
+- Masks sensitive keys (`password`, `token`, `access_token`, `refresh_token`, `authorization`, `api_key`) as `***REDACTED***` before writing.
+- Escapes pipe (`|`) characters and replaces newlines so the Markdown table never breaks.
+- Exposes `log_call(...)` accepting:
+  - `call_type: str` (`HTTP_API` | `LLM_CALL` | `MS_GRAPH` | `DB_JOB`)
+  - `action: str`
+  - `status: str = "SUCCESS"` (`SUCCESS` | `ERROR`)
+  - `status_code: int | None = None`
+  - `latency_ms: float | None = None`
+  - `user: str = "system"`
+  - `provider: str | None = None`
+  - `tokens: str | None = None`
+  - `notes: str | None = None`
+  - `metadata: dict[str, Any] | None = None`
+  - `request_id: str | None = None` (auto-generates a short 8-char ID if omitted)
+- Catches and logs filesystem errors as warnings so logging failures never break any API request.
+
+### 2. Wire It Across the Backend
+- **FastAPI Middleware (`HTTP_API`):** Add a lightweight middleware that generates/attaches a `request_id`, measures `latency_ms`, captures the authenticated user (if available), HTTP method + path, and response status code (or exception), and calls `log_call(...)`. Skip noisy healthcheck/static paths if any.
+- **LLM Adapters (`LLM_CALL`):** Inside the Groq and Ollama adapters, log each model call with `provider` (e.g., `groq/...`, `ollama/qwen3:8b`), `latency_ms`, token usage (`tokens`), `status`, and error summary if it fails.
+- **Microsoft Graph Calls (`MS_GRAPH`):** Log outbound Graph API actions (e.g., send mail, mailbox connect/refresh) with `latency_ms`, `status`, `status_code`, and concise error notes (never logging raw tokens or full email bodies).
+- Ensure `logs/` is in `.gitignore` if not already ignored.
+
+### 3. Verification
+- Add a unit test confirming:
+  - `log_call(...)` creates `logs/api_calls_YYYY-MM-DD.md` with the Markdown table header and properly formatted row.
+  - Sensitive keys in `metadata` are redacted.
+  - Pipes and newlines in `notes` are escaped cleanly.
+  - Multiple calls append rows cleanly without overwriting.
+- Run the relevant linter and tests (`ruff` / `pytest`) on the touched files.
+~~~~
+
+Status: Completed
+
+Summary: Added `app/core/daily_call_logger.py`, a request middleware, an LLM-call decorator on Groq and Ollama, and Graph/sign-in call rows. `ruff` clean; 4823 tests passed, 1 failed (also fails on HEAD), 4 skipped, 1 xfail.
+Status update: Completed (2026-12-23); the api/worker image needs a rebuild.
+
+## T-688: Separate folder for the API call logs (2026-12-23)
+Prompt: "Move the API call Markdown files into a separate folder so I can view only the API calls there, since I have multiple log files."
+Status: Completed
+
+Summary: Daily call logs now go to `logs/api_calls/`; moved the existing file there. `ruff` clean, 16 logger tests passed. The api and worker need a rebuild.
+Status update: Completed (2026-12-23).
+
+## T-689: Slot-aware campaign resume and runtime send-window/clash guard (2026-12-23)
+Prompt: "Update the **campaign resume** and **outbound email sending worker** in the BD Assistant backend (FastAPI + PostgreSQL + Procrastinate) so campaigns never run blindly on resume and never fail when runtime delays cause a sending-window overrun or schedule clash.
+
+Keep existing pause governance, approval flows, and sending limits intact.
+
+### 1. Slot-Aware Resume Check (Before Starting)
+When resuming a paused campaign:
+- Check the assigned **rep mailbox** across all active/scheduled work:
+  - Already scheduled **Follow-up 1 / Follow-up 2** jobs for that mailbox
+  - Any other active/running **campaigns** using the same mailbox
+- Read the **admin-configured sending window** (e.g., `09:00–17:00`, Mon–Fri, default time zone) and hourly/daily mailbox limits.
+- Calculate the **next available free slot** (respecting existing 15-minute slot/buffer/overlap helpers if already present in the repo).
+- **If a valid slot exists:** schedule the campaign to start at that slot (do not fire immediately) and return the scheduled time in the API response.
+- **If no slot exists inside the sending window:** keep the campaign in **`paused`** status (do not fail), notify the rep by email with the exact reason and a CTA to select the next slot, and return `{ status: "paused", reason: "...", notified: true }`.
+
+### 2. Runtime Safety Guard (While Sending — Procrastinate Worker)
+Before sending each queued email in a running campaign, re-check the live clock and mailbox schedule for two runtime conditions:
+1. **Sending Window Overrun:** Sending took longer than expected and the current time has passed the admin-configured sending window (or outside working days).
+2. **Schedule / Follow-up Clash:** Due to the delay, the current time now clashes with a **Follow-up (1/2/etc.) or another campaign** scheduled on the **same rep mailbox**.
+
+When **either** condition is hit during execution:
+- Do **not** fail or mark the campaign/job as errored.
+- Stop sending remaining queued emails for this run cleanly.
+- Transition the campaign back to **`paused`** status (recording the exact pause reason on the campaign/audit log if a field exists).
+- Send an **email notification** to the assigned rep (using the existing email / Microsoft Graph adapter or notification helper) containing:
+  - Campaign name and clear status: **Paused automatically**
+  - Exact reason: either *"Sending window (e.g., 09:00–17:00) ended before remaining emails could be sent"* **or** *"Time clash with another scheduled follow-up/campaign on your mailbox"*
+  - Action required: ask the rep to **book/select a new time slot** to resume the remaining emails
+
+### 3. Safety & Edge Cases
+- Reuse existing scheduling, overlap, and notification helpers in the codebase before writing new ones.
+- Wrap email notifications in `try/except` so a notification failure is logged as a warning and never crashes the worker or leaves the campaign in an inconsistent state.
+- Avoid sending duplicate "campaign paused" emails if multiple queued jobs for the same campaign hit the guard at the same time (only transition & notify once on the state change from active → paused).
+
+### 4. Verification
+Add/update unit tests covering:
+1. Resume with a free slot inside the window → schedules at that slot (not immediately).
+2. Resume when Follow-up 1/2 or another campaign occupies the current slot → pushes to the next free slot.
+3. Resume when no slot fits inside the window → stays `paused`, returns reason, notifies rep.
+4. Runtime overrun (past admin sending window) → does **not** fail, auto-pauses campaign, notifies rep with sending-window reason.
+5. Runtime clash (another campaign's follow-up scheduled on the same mailbox at the delayed send time) → does **not** fail, auto-pauses campaign, notifies rep with time-clash reason.
+6. Duplicate-notification guard when multiple jobs hit the runtime check together.
+
+Run `ruff` and `pytest` on all touched files."
+Status: Completed
+
+Summary: Added `outreach/run_guard.py`, slot-aware resume, migration 0051 and the still-paused UI message; regenerated the API client. Backend: ruff clean, 4836 passed, 1 failed (also fails on HEAD), 4 skipped, 1 xfail; Vitest 1279 passed.
+Status update: Completed (2026-12-23); api, worker and frontend need a rebuild.

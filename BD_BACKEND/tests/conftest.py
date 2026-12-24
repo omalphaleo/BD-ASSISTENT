@@ -15,14 +15,15 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from procrastinate.periodic import PeriodicDeferrer
-from sqlalchemy import Engine, create_engine, text
+from sqlalchemy import Engine, create_engine, delete, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.core.clock import real_now, set_admin_offset
-from app.core.models import User, UserRole
+from app.core import ai_email_logger
+from app.core.clock import real_now, reset_offset, set_admin_offset, set_offset
+from app.core.models import ClockOffset, User, UserRole
 from app.leads.models import Company, Person
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -31,6 +32,12 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent
 # not in a fixture, because some test modules build Settings when they are imported. Tests of the
 # Ollama path pass ai_provider explicitly.
 os.environ["AI_PROVIDER"] = "groq"
+
+
+@pytest.fixture(autouse=True)
+def _email_log_in_tmp_dir(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Keep drafting tests from writing to the developer's real AI email generation log."""
+    monkeypatch.setattr(ai_email_logger, "LOG_DIR", tmp_path / "logs")
 
 
 @pytest.fixture(autouse=True)
@@ -190,3 +197,19 @@ def person(db_session: Session, company: Company) -> Person:
     db_session.add(person)
     db_session.flush()
     return person
+
+
+@pytest.fixture
+def just_before_a_slot(db_session: Session) -> Iterator[None]:
+    """Make now() Wednesday 9 December 2026, 10:14:50 in Kolkata, for tests that resume.
+
+    Resume waits for a 15-minute slot inside the sending window, so without this a test would
+    depend on the time of day. Ten seconds before the 10:15 slot, the 30 s warm-up is still what
+    decides the first send. A saved test-clock offset left behind by another test is removed (the
+    API would reload it); the delete is rolled back with the test.
+    """
+    db_session.execute(delete(ClockOffset))
+    set_admin_offset(timedelta(0))
+    set_offset(datetime(2026, 12, 9, 4, 44, 50, tzinfo=UTC) - real_now())
+    yield
+    reset_offset()

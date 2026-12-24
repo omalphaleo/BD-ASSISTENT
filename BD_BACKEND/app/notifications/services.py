@@ -74,6 +74,36 @@ def notify(
     return notification
 
 
+def notify_campaign_paused(db: Session, campaign: Campaign, title: str, *, once: bool) -> None:
+    """Alert the campaign owner that the campaign is paused and needs a new time slot.
+
+    Args:
+        db: Open session; the caller owns the transaction and commits.
+        campaign: The paused campaign.
+        title: Full alert text (campaign name, status, reason and the action needed).
+        once: Add nothing while an unread alert with the same text exists for this campaign.
+    """
+    if once and db.scalar(
+        select(Notification.id)
+        .where(
+            Notification.type == NotificationType.CAMPAIGN_AUTO_PAUSED,
+            Notification.campaign_id == campaign.id,
+            Notification.title == title[:TITLE_LIMIT],
+            Notification.read_at.is_(None),
+        )
+        .limit(1)
+    ):
+        return
+    notify(
+        db,
+        user_id=campaign.owner_id,
+        type=NotificationType.CAMPAIGN_AUTO_PAUSED,
+        title=title,
+        link=f"/campaigns/{campaign.id}",
+        campaign_id=campaign.id,
+    )
+
+
 def notify_failed_send(db: Session, message: OutreachMessage) -> Notification | None:
     """Alert the owner of the message's campaign that this email could not be sent.
 

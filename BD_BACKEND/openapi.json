@@ -7208,7 +7208,8 @@
           "mailbox_pending_approval",
           "mailbox_decided",
           "mailbox_needs_reconnect",
-          "unmatched_unsubscribe"
+          "unmatched_unsubscribe",
+          "campaign_auto_paused"
         ],
         "title": "NotificationType",
         "type": "string"
@@ -9922,11 +9923,39 @@
         "type": "object"
       },
       "ResumeResponse": {
-        "description": "Result of resuming: the new status and how many held messages were planned again.",
+        "description": "Result of resuming: running from `scheduled_start_at`, or still paused with the reason.",
         "properties": {
+          "notified": {
+            "default": false,
+            "title": "Notified",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
           "resumed_messages": {
             "title": "Resumed Messages",
             "type": "integer"
+          },
+          "scheduled_start_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled Start At"
           },
           "status": {
             "title": "Status",
@@ -17542,7 +17571,7 @@
     },
     "/campaigns/{campaign_id}/resume": {
       "post": {
-        "description": "Resume a paused campaign (owner or admin); held messages are re-planned (D-015).\n\nAn optional `scheduled_start_at` resumes at one of the available 15-minute slots.",
+        "description": "Resume a paused campaign (owner or admin); held messages are re-planned (D-015).\n\nSending restarts at the given `scheduled_start_at` or the next free 15-minute slot. With no\nslot left today the status stays `paused`, with `reason` and `notified`.",
         "operationId": "resume_campaign_campaigns__campaign_id__resume_post",
         "parameters": [
           {

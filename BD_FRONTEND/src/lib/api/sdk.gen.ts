@@ -486,7 +486,8 @@ export const downloadResultsCampaignsCampaignIdResultsCsvGet = <ThrowOnError ext
  *
  * Resume a paused campaign (owner or admin); held messages are re-planned (D-015).
  *
- * An optional `scheduled_start_at` resumes at one of the available 15-minute slots.
+ * Sending restarts at the given `scheduled_start_at` or the next free 15-minute slot. With no
+ * slot left today the status stays `paused`, with `reason` and `notified`.
  */
 export const resumeCampaignCampaignsCampaignIdResumePost = <ThrowOnError extends boolean = false>(options: Options<ResumeCampaignCampaignsCampaignIdResumePostData, ThrowOnError>): RequestResult<ResumeCampaignCampaignsCampaignIdResumePostResponses, ResumeCampaignCampaignsCampaignIdResumePostErrors, ThrowOnError> => (options.client ?? client).post<ResumeCampaignCampaignsCampaignIdResumePostResponses, ResumeCampaignCampaignsCampaignIdResumePostErrors, ThrowOnError>({
     url: '/campaigns/{campaign_id}/resume',

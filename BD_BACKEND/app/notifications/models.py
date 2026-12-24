@@ -49,6 +49,8 @@ class NotificationType(enum.StrEnum):
     MAILBOX_NEEDS_RECONNECT = "mailbox_needs_reconnect"
     # An "Unsubscribe" email from a sender matching no lead: handled by a person (D-080, T-661).
     UNMATCHED_UNSUBSCRIBE = "unmatched_unsubscribe"
+    # A campaign was paused by the runtime guard, or could not resume: the rep picks a new slot.
+    CAMPAIGN_AUTO_PAUSED = "campaign_auto_paused"
 
 
 class Notification(Base):

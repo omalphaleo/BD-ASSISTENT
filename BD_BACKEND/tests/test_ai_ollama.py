@@ -22,10 +22,13 @@ from app.ai.adapter import (
     build_provider,
     generate_structured,
 )
+from app.ai.drafting import SYSTEM_PROMPT, RawDraftOutput, parse_sections, system_prompt_for
 from app.ai.groq import GroqProvider
 from app.ai.ollama import OllamaProvider
+from app.ai.validators import SectionSpec, StructureSpec
 from app.campaigns import wiring
 from app.config import AiProviderName, Settings
+from app.content.models import SectionKind
 
 BASE_URL = "http://ollama.test:11434/v1"
 Handler = Callable[[httpx.Request], httpx.Response]
@@ -54,8 +57,9 @@ def _replying(content: str) -> Handler:
         return httpx.Response(
             200,
             json={
-                "choices": [{"message": {"role": "assistant", "content": content}}],
-                "usage": {"prompt_tokens": 11, "completion_tokens": 4},
+                "message": {"role": "assistant", "content": content},
+                "prompt_eval_count": 11,
+                "eval_count": 4,
             },
         )
 
@@ -108,11 +112,12 @@ def test_normal_response_and_request_shape() -> None:
     assert (result.text, result.input_tokens, result.output_tokens) == ('{"value": 7}', 11, 4)
     request = seen[0]
     body: dict[str, Any] = json.loads(request.content)
-    assert str(request.url) == f"{BASE_URL}/chat/completions"
+    assert str(request.url) == "http://ollama.test:11434/api/chat"
     assert request.headers["Authorization"] == "Bearer ollama"
     assert body["model"] == "qwen3:8b"
-    assert body["temperature"] == 0
-    assert body["response_format"]["json_schema"]["schema"] == {"type": "object"}
+    assert body["options"] == {"num_ctx": 8192, "num_predict": 2048, "temperature": 0}
+    assert body["think"] is False  # thinking is too slow without a GPU
+    assert body["format"] == {"type": "object"}
     assert request.extensions["timeout"]["read"] == 120
 
 
@@ -135,6 +140,84 @@ def test_unclosed_think_block_is_invalid_output() -> None:
     """A cut-off reply with no closing tag is a failure, never text to use."""
     with pytest.raises(AiInvalidOutputError):
         _structured(_provider(_replying('<think>still thinking {"value": 3}')))
+
+
+def test_writing_calls_cap_temperature_and_penalise_repeats() -> None:
+    """A caller asking for 0.7 gets 0.4 with a repeat penalty."""
+    seen: list[dict[str, Any]] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        seen.append(json.loads(request.content))
+        return _replying("{}")(request)
+
+    _provider(handle).generate(
+        model="any",
+        system_prompt="system",
+        user_content="data",
+        response_schema={"type": "object"},
+        timeout_seconds=10,
+        temperature=0.7,
+    )
+
+    assert seen[0]["options"]["temperature"] == 0.4
+    assert seen[0]["options"]["repeat_penalty"] == 1.05
+
+
+def _structure(*names: str) -> StructureSpec:
+    """A structure holding only the given AI sections."""
+    return StructureSpec(
+        None, 120, tuple(SectionSpec(n, SectionKind.AI, "", None, False) for n in names)
+    )
+
+
+SEQUENCE = (_structure("subject", "opening"), _structure("body"), _structure("close"))
+
+
+@pytest.mark.parametrize(
+    "first_email",
+    [
+        {"subject": "Subject: Shopify orders", "opening": "Hello there."},
+        {"subject": "", "opening": "Subject: Shopify orders\n\nHello there."},
+        {"opening": "Subject: Shopify orders\n\nHello there."},
+    ],
+)
+def test_qwen_reply_with_think_and_subject_label_parses_cleanly(
+    first_email: dict[str, str],
+) -> None:
+    """<think> text and a "Subject:" label are removed, wherever the model put the subject."""
+    answer = {
+        "first_email": first_email,
+        "follow_up_1": {"body": "One."},
+        "follow_up_2": {"close": "Two."},
+    }
+    provider = _provider(_replying(f"<think>\nplan\n</think>\n\n{json.dumps(answer)}"))
+
+    output = RawDraftOutput.model_validate_json(_generate(provider))
+
+    first = parse_sections(SEQUENCE, output)[0]
+    assert first == {"subject": "Shopify orders", "opening": "Hello there."}
+
+
+def test_answer_that_copies_the_example_is_rejected() -> None:
+    """An invented name from the local prompt's example never becomes email text."""
+    output = RawDraftOutput(
+        first_email={"subject": "Zyxorin bookings", "opening": "Hello."},
+        follow_up_1={"body": "One."},
+        follow_up_2={"close": "Two."},
+    )
+
+    with pytest.raises(AiInvalidOutputError):
+        parse_sections(SEQUENCE, output)
+
+
+def test_only_the_local_provider_gets_the_local_prompt() -> None:
+    """Ollama is sent the extended prompt under its own ID; Groq's prompt is unchanged."""
+    local_text, local_ref = system_prompt_for(_provider(_replying("")))
+    hosted_text, hosted_ref = system_prompt_for(GroqProvider(api_key="synthetic-key"))
+
+    assert (hosted_text, hosted_ref.id) == (SYSTEM_PROMPT, "EMAIL_DRAFT_SEQUENCE")
+    assert local_text.startswith(SYSTEM_PROMPT)
+    assert local_ref.id == "EMAIL_DRAFT_SEQUENCE_LOCAL"
 
 
 @pytest.mark.parametrize(

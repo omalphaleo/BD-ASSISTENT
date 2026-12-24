@@ -22,6 +22,8 @@ Rules (M5-A5 plan, decisions 1 to 8):
 - Mailbox Approval Gate (M7-B2, D8): in graph mode a message whose mailbox is not `approved` is
   left out of the candidates and not written to; it is judged again on the first tick after the
   mailbox is approved. The send-time recheck in sending.py is the second line of defence.
+- Runtime guard (run_guard.py): a due message whose sending window has ended, or that fell behind
+  into another campaign's booking on the mailbox, pauses its campaign instead of being deferred.
 - Opt-outs, replies and other eligibility reasons are not decided here: the send-time recheck in
   A7 cancels such messages (D-011). The tick is idempotent: running it twice changes nothing.
 """
@@ -58,6 +60,7 @@ from app.outreach.planning import (
     follow_up_gap_days,
     sequential_follow_up_slot,
 )
+from app.outreach.run_guard import auto_pause, delay_cause
 from app.outreach.settings import SendingLimits, read_default_timezone
 from app.outreach.throttle import next_gap_slot
 
@@ -82,6 +85,7 @@ class TickResult:
         scheduled: Messages given a send slot for now.
         deferred: Messages held back, per defer reason.
         corrected_follow_ups: Follow-ups whose `planned_for` was recomputed from step 1's send.
+        auto_paused: Campaigns the runtime guard paused.
     """
 
     ran: bool
@@ -89,6 +93,7 @@ class TickResult:
     scheduled: int = 0
     deferred: dict[str, int] = field(default_factory=dict)
     corrected_follow_ups: int = 0
+    auto_paused: int = 0
 
 
 def _sent_sibling(step: EmailStructureStep) -> ColumnElement[bool]:
@@ -280,8 +285,20 @@ def scheduler_tick(db: Session) -> TickResult:
 
     deferred: Counter[str] = Counter()
     scheduled = 0
+    paused: set[uuid.UUID] = set()
     for message in messages:
+        if message.campaign_id in paused:
+            continue  # its rows were just put on hold
         person = people[message.person_id]
+        limits = limits_by_campaign[message.campaign_id]
+        zone = _zone_of(person, default_zone)
+        cause = delay_cause(db, message, message.planned_for, zone, limits, current)
+        if cause is not None:
+            # A campaign locked by someone else is left alone and judged again next tick.
+            if auto_pause(db, message.campaign_id, cause, limits, skip_locked=True):
+                paused.add(message.campaign_id)
+                db.flush()
+            continue
         verdict = enforce_limits(
             db,
             message,
@@ -311,11 +328,13 @@ def scheduler_tick(db: Session) -> TickResult:
         db.flush()
     db.commit()
     logger.info(
-        "scheduler tick: considered=%d scheduled=%d deferred=%s corrected_follow_ups=%d",
+        "scheduler tick: considered=%d scheduled=%d deferred=%s corrected_follow_ups=%d "
+        "auto_paused=%d",
         len(messages),
         scheduled,
         dict(deferred),
         corrected,
+        len(paused),
     )
     return TickResult(
         ran=True,
@@ -323,4 +342,5 @@ def scheduler_tick(db: Session) -> TickResult:
         scheduled=scheduled,
         deferred=dict(deferred),
         corrected_follow_ups=corrected,
+        auto_paused=len(paused),
     )

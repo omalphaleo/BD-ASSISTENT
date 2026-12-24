@@ -24,6 +24,7 @@ from app.core.clock_api import router as test_clock_router
 from app.core.csrf import CSRF_HEADER_NAME, install_csrf_openapi, verify_csrf
 from app.core.errors import install_validation_error_openapi, register_error_handlers
 from app.core.permissions import install_permission_openapi
+from app.core.request_log_middleware import log_requests
 from app.imports.api import router as imports_router
 from app.imports.profiles_api import router as source_profiles_router
 from app.leads.companies_api import router as companies_router
@@ -65,6 +66,8 @@ app.add_middleware(
     allow_methods=CORS_ALLOWED_METHODS,
     allow_headers=CORS_ALLOWED_HEADERS,
 )
+# Added last, so it is outermost and times the whole request (T-687).
+app.middleware("http")(log_requests)
 # Error bodies must never echo submitted values such as passwords (FastAPI's default 422
 # does), so validation errors go through our own handler.
 register_error_handlers(app)

@@ -12,3 +12,4 @@ __pycache__/
 Dockerfile
 .dockerignore
 temp.md
+logs/

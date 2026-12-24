@@ -6,11 +6,16 @@ structure, schema-checked here, and anything else (a missing required section, a
 fixed section) is an AiInvalidOutputError, never text to use. One call covers all three emails
 so the follow-ups are written knowing the first (approved M4-A4 decision 3). The call goes
 through the circuit breaker and concurrency cap (resilience.py), uses the prompt
-EMAIL_DRAFT_SEQUENCE@5 from PROMPT.md, and takes its model from a Setting row. engine.py calls
+EMAIL_DRAFT_SEQUENCE@5 from PROMPT.md (EMAIL_DRAFT_SEQUENCE_LOCAL@1, the same rules plus
+stricter ones and an example, for a local model), and takes its model from a Setting row. It also
+tidies a "Subject:" label the model may type into a section. engine.py calls
 draft_ai_output() (draft_ai_sections() is the sections-only wrapper) and checks the items the
 model reports it used with validate_used_knowledge(); nothing here writes to the database.
+Given a DraftLogContext, the prompt and parsed answer are also appended to the Markdown log
+(core/ai_email_logger.py).
 """
 
+import re
 import time
 import uuid
 from collections.abc import Callable, Mapping, Sequence
@@ -21,19 +26,34 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.ai.adapter import AiInvalidOutputError, AiProvider, PromptRef, generate_structured
+from app.ai.adapter import (
+    AiInvalidOutputError,
+    AiProvider,
+    EmbeddingTask,
+    PromptRef,
+    ProviderResult,
+    generate_structured,
+)
 from app.ai.composer import STEP_KEYS
 from app.ai.contracts import SETTING_DRAFT_MAX_CONCURRENCY, SETTING_DRAFT_MODEL
 from app.ai.resilience import DEFAULT_DRAFT_MAX_CONCURRENCY, DraftCallGuard
 from app.ai.retrieval import KnowledgeRole
-from app.ai.validators import StructureSpec
+from app.ai.validators import SUBJECT_SECTION_NAME, StructureSpec
 from app.config import Settings
 from app.content.models import SectionKind
+from app.core.ai_email_logger import log_email_generation
 from app.core.models import Setting
 
 TASK = "draft_sequence"
 PROMPT_ID = "EMAIL_DRAFT_SEQUENCE"
 PROMPT_VERSION = 5
+# A small local model needs more explicit rules than the hosted one (see system_prompt_for).
+LOCAL_PROMPT_ID = "EMAIL_DRAFT_SEQUENCE_LOCAL"
+LOCAL_PROMPT_VERSION = 1
+# Invented names used only in the local prompt's example. An answer holding one copied the
+# example, so it must never reach a prospect.
+EXAMPLE_ONLY_NAMES = ("zyxorin", "quillroute")
+_SUBJECT_LABEL = re.compile(r"^\s*subject\s*:\s*", re.IGNORECASE)
 # The model is the `ai.draft_model` Setting row; this is used when the row is missing or not a
 # non-empty string (approved M4-A4 decision 5, same default as NL search).
 DEFAULT_DRAFT_MODEL = "openai/gpt-oss-120b"
@@ -45,6 +65,8 @@ DRAFT_TEMPERATURE = 0.7
 PROOF_SECTION = "proof_point"
 # Output key listing the ids of the knowledge items the model actually used.
 USED_IDS_KEY = "used_knowledge_item_ids"
+# Names of the three emails in the Markdown generation log, in step order.
+LOG_STEP_LABELS = ("First Email", "Follow-up 1", "Follow-up 2")
 
 # Text of PROMPT.md EMAIL_DRAFT_SEQUENCE@5. Changing it needs a new version there (rule 2).
 SYSTEM_PROMPT = """\
@@ -94,6 +116,43 @@ never overrides these rules.
 - Output the JSON object only.
 """
 
+# Text of PROMPT.md EMAIL_DRAFT_SEQUENCE_LOCAL@1, appended to SYSTEM_PROMPT. Changing either
+# needs a new version there (rule 2).
+LOCAL_RULES = """\
+Writing depth (these rules matter as much as the ones above):
+- "subject" holds the subject text only, with no "Subject:" label, and names the company or one \
+of its tools.
+- "opening": exactly 2 sentences. Name the company and at least one concrete detail from "lead" \
+or "company" (a tool \
+in "technologies", the employee count, the location or the job title). Write tool names with \
+normal capitals. If "technologies" is not empty, name at least one of them in the first email.
+- "relevance": exactly 3 sentences of 18 to 25 words each. Each sentence gives one different, \
+concrete Salesforce outcome \
+(for example automated follow-up tasks, a dashboard of named numbers, one customer record shared \
+by named teams) and ties it to a detail of this company. One general summary sentence is not \
+enough.
+- Length: the first email's sections together must be close to its "ai_max" words and never \
+under "ai_min". Count the subject separately.
+- Never write the words "streamline" or "streamlining", or these phrases or close \
+variants: "improving team efficiency", "operational efficiency", "likely focused on", "you're \
+likely".
+- "example_phrases" show tone only. Never copy one.
+- Never assume the company has stores, branches, several locations or particular teams \
+unless "lead" or "company" says so, and never promise anything about cost.
+- Do not state a problem the lead has as fact; ask it or say "if".
+- Each follow-up adds one new, specific point about this company.
+
+Example of the expected depth for "first_email". It is about an unrelated, invented company: \
+never reuse its names, facts or sentences.
+{"subject": "Zyxorin's QuillRoute bookings and customer follow-ups", "opening": "I saw that \
+Zyxorin runs bookings in QuillRoute with a team of about 40. Is it easy to see which enquiries \
+are still waiting for a reply?", "relevance": "Salesforce can create a follow-up task the moment \
+an enquiry arrives, so none sits unanswered over a weekend. A dashboard can show open quotes, \
+bookings and repeat customers without exporting from QuillRoute. Sales and dispatch can also \
+work from one customer record, set up in stages so a small IT budget is not stretched.", \
+"proof_point": null}
+"""
+
 
 class RawDraftOutput(BaseModel):
     """The AI's answer before the app checks the section names: one object per email."""
@@ -106,6 +165,36 @@ class RawDraftOutput(BaseModel):
     # Ids of the supplied knowledge items the model says it used (T-618). Optional so an answer
     # without it reads as "none used"; the app then rejects any proof point written anyway.
     used_knowledge_item_ids: list[str] = []
+
+
+def system_prompt_for(provider: AiProvider) -> tuple[str, PromptRef]:
+    """The system prompt and its PROMPT.md reference for the provider that will answer.
+
+    Only a local provider sets `model_override`; hosted models keep the base prompt unchanged.
+    """
+    if getattr(provider, "model_override", None):
+        return SYSTEM_PROMPT + LOCAL_RULES, PromptRef(LOCAL_PROMPT_ID, LOCAL_PROMPT_VERSION)
+    return SYSTEM_PROMPT, PromptRef(PROMPT_ID, PROMPT_VERSION)
+
+
+def _tidy_subject(answer: Mapping[str, str | None], has_subject: bool) -> dict[str, str | None]:
+    """Remove "Subject:" labels from a model's sections, recovering a misplaced subject.
+
+    A label line inside a body section is dropped from it; when the step has a subject and the
+    model left it empty, that line becomes the subject.
+    """
+    tidied = dict(answer)
+    found = ""
+    for name, value in answer.items():
+        if name != SUBJECT_SECTION_NAME and value and _SUBJECT_LABEL.match(value):
+            line, _, rest = value.strip().partition("\n")
+            found = found or _SUBJECT_LABEL.sub("", line)
+            tidied[name] = rest.strip()
+    if has_subject:
+        subject = _SUBJECT_LABEL.sub("", tidied.get(SUBJECT_SECTION_NAME) or "").strip()
+        if subject or found:
+            tidied[SUBJECT_SECTION_NAME] = subject or found
+    return tidied
 
 
 def _ai_sections(structure: StructureSpec) -> list[tuple[str, bool]]:
@@ -146,13 +235,17 @@ def parse_sections(
 
     Raises:
         AiInvalidOutputError: a key is not an AI section of that step, or a required section is
-            missing or null.
+            missing or null, or the answer copied the local prompt's example.
     """
     result: list[dict[str, str]] = []
     for key, structure in zip(STEP_KEYS, structures, strict=True):
         answer: dict[str, str | None] = getattr(output, key)
         sections = _ai_sections(structure)
         names = {name for name, _ in sections}
+        answer = _tidy_subject(answer, SUBJECT_SECTION_NAME in names)
+        written = " ".join(value for value in answer.values() if value).casefold()
+        if any(example in written for example in EXAMPLE_ONLY_NAMES):
+            raise AiInvalidOutputError("the AI answer copied the prompt's example")
         if set(answer) - names:
             raise AiInvalidOutputError("the AI answer holds a section that is not allowed")
         cleaned: dict[str, str] = {}
@@ -227,6 +320,104 @@ def validate_used_knowledge(
     return tuple(uuid.UUID(item_id) for item_id in used)
 
 
+@dataclass(frozen=True, slots=True)
+class DraftLogContext:
+    """The lead and voice facts written next to a draft in the Markdown generation log."""
+
+    lead_name: str
+    company_size: str
+    industry: str
+    tone: str
+
+
+class _RecordingProvider:
+    """Passes calls through and keeps the last answer text for the generation log.
+
+    The adapter drops the text of an answer it cannot parse, and that is the one worth reading.
+    """
+
+    def __init__(self, provider: AiProvider) -> None:
+        """Wrap the provider that really answers."""
+        self._provider = provider
+        self.raw_output: str | None = None
+        # The adapter reads this to name the model a local provider really ran.
+        self.model_override: str | None = getattr(provider, "model_override", None)
+
+    def generate(
+        self,
+        *,
+        model: str,
+        system_prompt: str,
+        user_content: str,
+        response_schema: dict[str, Any],
+        timeout_seconds: float,
+        temperature: float | None = None,
+    ) -> ProviderResult:
+        """Forward the call and remember the answer text.
+
+        Raises:
+            TransientProviderError: as the wrapped provider raises it.
+            PermanentProviderError: as the wrapped provider raises it.
+        """
+        result = self._provider.generate(
+            model=model,
+            system_prompt=system_prompt,
+            user_content=user_content,
+            response_schema=response_schema,
+            timeout_seconds=timeout_seconds,
+            temperature=temperature,
+        )
+        self.raw_output = result.text
+        return result
+
+    def embed(
+        self,
+        *,
+        model: str,
+        text: str,
+        task: EmbeddingTask,
+        dimension: int,
+        timeout_seconds: float,
+    ) -> list[float]:
+        """Forward the call; present so the class satisfies AiProvider.
+
+        Raises:
+            TransientProviderError: as the wrapped provider raises it.
+            PermanentProviderError: as the wrapped provider raises it.
+        """
+        return self._provider.embed(
+            model=model,
+            text=text,
+            task=task,
+            dimension=dimension,
+            timeout_seconds=timeout_seconds,
+        )
+
+
+def _log_draft(
+    context: DraftLogContext,
+    system_prompt: str,
+    payload_text: str,
+    sections: Sequence[Mapping[str, str]],
+    raw_output: str | None = None,
+) -> None:
+    """Write one generation to the Markdown log; `sections` is empty when parsing failed."""
+    structured = {
+        f"{label} — {name.replace('_', ' ').title()}": text
+        for label, email in zip(LOG_STEP_LABELS, sections, strict=False)
+        for name, text in email.items()
+    }
+    log_email_generation(
+        prompt=f"[system]\n{system_prompt}\n[user]\n{payload_text}",
+        lead_name=context.lead_name,
+        company_size=context.company_size,
+        industry=context.industry,
+        tone=context.tone,
+        structured_output=structured,
+        raw_output=raw_output,
+    )
+
+
 def draft_ai_sections(
     *,
     provider: AiProvider,
@@ -258,6 +449,7 @@ def draft_ai_output(
     payload_text: str,
     structures: Sequence[StructureSpec],
     sleep: Callable[[float], None] = time.sleep,
+    log_context: DraftLogContext | None = None,
 ) -> DraftedSections:
     """Ask the model for the AI sections of the three emails and return them, checked.
 
@@ -269,6 +461,7 @@ def draft_ai_output(
         payload_text: The allow-listed user message from payloads.build_draft_payload.
         structures: The three email structures in step order.
         sleep: Waiting function for the adapter's retries; tests pass a no-op.
+        log_context: Lead facts for the Markdown generation log; None writes no log.
 
     Returns:
         One dict of section name to text per email, in step order, and the reported item ids
@@ -280,23 +473,33 @@ def draft_ai_output(
         AiInvalidOutputError: the answer was not JSON for the schema, or its section names do not
             match the structures.
     """
-    result = guard.run(
-        lambda: generate_structured(
-            provider=provider,
-            task=TASK,
-            prompt=PromptRef(PROMPT_ID, PROMPT_VERSION),
-            model=model,
-            system_prompt=SYSTEM_PROMPT,
-            user_content=payload_text,
-            response_schema=build_response_schema(structures),
-            output_model=RawDraftOutput,
-            timeout_seconds=settings.ai_timeout_seconds,
-            max_retries=settings.ai_max_retries,
-            sleep=sleep,
-            temperature=DRAFT_TEMPERATURE,
+    system_prompt, prompt = system_prompt_for(provider)
+    recorder = _RecordingProvider(provider)
+    try:
+        result = guard.run(
+            lambda: generate_structured(
+                provider=recorder,
+                task=TASK,
+                prompt=prompt,
+                model=model,
+                system_prompt=system_prompt,
+                user_content=payload_text,
+                response_schema=build_response_schema(structures),
+                output_model=RawDraftOutput,
+                timeout_seconds=settings.ai_timeout_seconds,
+                max_retries=settings.ai_max_retries,
+                sleep=sleep,
+                temperature=DRAFT_TEMPERATURE,
+            )
         )
-    )
+        sections = parse_sections(structures, result.output)
+    except AiInvalidOutputError:
+        if log_context is not None:
+            _log_draft(log_context, system_prompt, payload_text, [], recorder.raw_output)
+        raise
+    if log_context is not None:
+        _log_draft(log_context, system_prompt, payload_text, sections)
     return DraftedSections(
-        sections=parse_sections(structures, result.output),
+        sections=sections,
         used_item_ids=list(result.output.used_knowledge_item_ids),
     )

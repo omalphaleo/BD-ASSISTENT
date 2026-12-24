@@ -7,9 +7,11 @@ through `token_store`. This is one of only two files allowed to import an HTTP c
 is the Graph client); the only calls are Microsoft's token endpoint and Graph `/me`. Their
 addresses come from `graph_client.authority_url()` and `graph_base_url()` (the real Microsoft
 unless the test-only overrides of the M7-B9 browser journey are set).
-No code, token, secret or response body is ever logged or put in an error message.
+No code, token, secret or response body is ever logged or put in an error message; the daily
+call log gets only method, path, status and duration.
 """
 
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -19,7 +21,7 @@ import httpx
 
 from app.config import Settings, get_settings
 from app.mail.connection_contracts import GRAPH_SCOPES
-from app.mail.graph_client import authority_url, graph_base_url
+from app.mail.graph_client import authority_url, graph_base_url, log_graph_call
 from app.mail.oauth_state import OAuthFlowError
 
 __all__ = [
@@ -136,11 +138,14 @@ def _send(request: httpx.Request, http: httpx.Client) -> httpx.Response:
         OAuthFlowError: `microsoft_unavailable` (retryable) for a timeout, network fault, 429 or
             5xx; `code_rejected` for any other non-200 answer.
     """
+    started = time.perf_counter()
     try:
         response = http.send(request)
     except httpx.HTTPError:
+        log_graph_call(request, started, None)
         # `from None`: the original error can carry the request URL and adds nothing useful.
         raise OAuthFlowError("microsoft_unavailable", retryable=True) from None
+    log_graph_call(request, started, response)
     if response.status_code == 429 or response.status_code >= 500:
         raise OAuthFlowError("microsoft_unavailable", retryable=True)
     if response.status_code != 200:
