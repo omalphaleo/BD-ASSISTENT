@@ -1238,7 +1238,7 @@ A row is deleted, not just reset, when its owner disconnects it and no campaign,
 
 **Model Overview:** The category of one reply and whether a rep has handled it.
 
-**File Location:** `BD_BACKEND/app/mail/models.py` (class `ReplyClassification`, table `reply_classifications`; migrations 0012 and 0051).
+**File Location:** `BD_BACKEND/app/mail/models.py` (class `ReplyClassification`, table `reply_classifications`; migrations 0012 and 0052).
 
 **Automatic opt-outs (T-676):** an unsubscribe found by the fixed rule is stored already handled, with `handled_at` set and `handled_by` empty, so it starts no SLA reminder. No column was added.
 
@@ -1253,7 +1253,7 @@ A row is deleted, not just reset, when its owner disconnects it and no campaign,
 | `confidence` | Number (3, 2), optional, between 0 and 1 | Empty for rule and manual results. |
 | `model_name` | Text (100), optional | The AI model used. |
 | `ai_category` | Text, optional, same values as `category` (CHECK) | The AI or fixed-rule result, kept when a person first changes or confirms it. Empty otherwise. |
-| `handled_via` | Text, optional, `ai` or `manual` (CHECK); only with `handled_at` (CHECK) | Whether the rep accepted the AI's result or chose one. Empty for replies handled before migration 0051. |
+| `handled_via` | Text, optional, `ai` or `manual` (CHECK); only with `handled_at` (CHECK) | Whether the rep accepted the AI's result or chose one. Empty for replies handled before migration 0052. |
 | `handled_note` | Text (200), optional | The rep's note, or the text for `other`. Plain text; never written to the audit log. |
 | `handled_at` | DateTime (timezone), optional | When a rep marked it handled (D-105). |
 | `handled_by` | UUID, optional, foreign key to `users.id` (SET NULL) | Who handled it; only with `handled_at` (CHECK). Indexed. |

@@ -35,6 +35,7 @@ from app.mail.models import (
 )
 from app.mail.reply_contracts import InboundCandidate
 from app.main import app as real_app
+
 # unsubscribe_alerts is imported so its alert handler is registered when this file runs alone.
 from app.notifications import dashboard, reply_alerts, sla, unsubscribe_alerts  # noqa: F401
 from app.notifications.models import Notification, NotificationType, SlaReminder
