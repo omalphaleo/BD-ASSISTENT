@@ -190,6 +190,17 @@ describe("Start and Resume requests", () => {
     expect(mocks.start).toHaveBeenLastCalledWith({ path: { campaign_id: "c1" } });
   });
 
+  it("shows the reason when the campaign stays paused", async () => {
+    mocks.resume.mockResolvedValue({
+      data: { status: "paused", resumed_messages: 0, reason: "No slot left." },
+    });
+    const { result } = renderHook(() =>
+      useCampaignOperation({ campaignId: "c1", onChanged: vi.fn() }),
+    );
+    await act(async () => result.current.resume(null));
+    expect(result.current.notice).toEqual({ kind: "error", text: "Still paused: No slot left." });
+  });
+
   it("resume sends scheduled_start_at for a chosen slot", async () => {
     mocks.resume.mockResolvedValue({ data: { status: "running", resumed_messages: 3 } });
     const { result } = renderHook(() =>

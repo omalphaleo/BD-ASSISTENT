@@ -41,13 +41,18 @@ export function useCampaignOperation({
   const [pausing, setPausing] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
-  async function run(call: () => Promise<Result>, success: (data: unknown) => string) {
+  // `success` may return a whole notice when a 2xx answer still needs the error style.
+  async function run(
+    call: () => Promise<Result>,
+    success: (data: unknown) => string | OperationNotice,
+  ) {
     setBusy(true);
     setNotice(null);
     try {
       const result = await call();
       if (result.data) {
-        setNotice({ kind: "success", text: success(result.data) });
+        const outcome = success(result.data);
+        setNotice(typeof outcome === "string" ? { kind: "success", text: outcome } : outcome);
         setRefreshKey((key) => key + 1);
         onChanged();
       } else {
@@ -108,8 +113,21 @@ export function useCampaignOperation({
           path: { campaign_id: campaignId },
           ...(scheduledStartAt ? { body: { scheduled_start_at: scheduledStartAt } } : {}),
         }),
-      (data) =>
-        `Resumed: ${(data as { resumed_messages: number }).resumed_messages} emails are planned again from now.`,
+      (data) => {
+        const result = data as {
+          status: string;
+          resumed_messages: number;
+          reason?: string | null;
+          scheduled_start_at?: string | null;
+        };
+        if (result.status === "paused") {
+          return { kind: "error", text: `Still paused: ${result.reason}` };
+        }
+        const from = result.scheduled_start_at
+          ? new Date(result.scheduled_start_at).toLocaleString()
+          : "now";
+        return `Resumed: ${result.resumed_messages} emails are planned again from ${from}.`;
+      },
     );
   }
 

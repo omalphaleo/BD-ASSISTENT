@@ -32,6 +32,9 @@ from app.campaigns.pause_models import (
 )
 from app.outreach import campaign_changes
 
+# Resume picks a slot inside the sending window, so the clock must not be the real one.
+pytestmark = pytest.mark.usefixtures("just_before_a_slot")
+
 # The shared fixture (rolled-back session, fake drafting engine) under the name pytest looks up.
 app = _app_fixture
 

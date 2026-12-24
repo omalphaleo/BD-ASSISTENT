@@ -16,6 +16,8 @@ Recheck, in this order, immediately before sending (D-011, D-082, D-083):
   the sequence. The 90-day cooling-off applies to entering a campaign, not to its own follow-ups,
   so steps 2 and 3 ignore it (D-082, M5-A7 decision 1). The contact limit is not decided here but
   by `enforce_limits`, which defers (decision 5).
+- Delay guard (run_guard.py): a slot that slipped past the sending window, or into another
+  campaign's booking on the mailbox, pauses the campaign and holds its rows.
 - Limits and the sending window: `enforce_limits` with this row excluded from the caps; a failure
   defers the row with its reason and wake-up time.
 
@@ -90,6 +92,7 @@ from app.outreach.retries import (
     record_failure,
     record_success,
 )
+from app.outreach.run_guard import auto_pause, delay_cause
 from app.outreach.settings import read_default_timezone
 
 logger = logging.getLogger(__name__)
@@ -422,8 +425,15 @@ def _process_claimed(db: Session, message: OutreachMessage, started_at: datetime
 
     default_zone = load_zone(read_default_timezone(db))
     zone = resolve_zone(person.timezone, person.country, default_zone).zone
+    current = now()
+    due_at = message.scheduled_for or message.planned_for
+    cause = delay_cause(db, message, due_at, zone, limits, current)
+    if cause is not None:
+        auto_pause(db, campaign.id, cause, limits)
+        _hold(message)
+        return SendRunResult(claimed=True)
     verdict = enforce_limits(
-        db, message, person, limits, default_zone, zone, now(), exclude_message_id=message.id
+        db, message, person, limits, default_zone, zone, current, exclude_message_id=message.id
     )
     if not verdict.allowed:
         message.status = OutreachMessageStatus.DEFERRED

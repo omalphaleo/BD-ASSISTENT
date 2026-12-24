@@ -31,6 +31,9 @@ from app.outreach import campaign_changes
 from app.outreach.control_api import get_monitor_engine
 from app.outreach.models import OutreachMessage
 
+# Resume picks a slot inside the sending window, so the clock must not be the real one.
+pytestmark = pytest.mark.usefixtures("just_before_a_slot")
+
 NEW_OPENING = "A sharper opening line."
 
 

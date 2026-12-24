@@ -218,6 +218,9 @@ Names inside `BD_BACKEND/app/` and `BD_FRONTEND/src/` are proposals from the pla
 - `BD_BACKEND/app/notifications/unsubscribe_alerts.py` (exists, T-661): bell alert for an unsubscribe email from an unknown sender.
 - `BD_BACKEND/migrations/versions/0049_unmatched_unsubscribe_alert.py` (exists, T-661): allows the `unmatched_unsubscribe` alert type.
 - `BD_BACKEND/tests/test_unmatched_unsubscribe_alerts.py` (exists, T-661): tests for that alert.
+- `BD_BACKEND/app/outreach/run_guard.py` (exists, T-689): runtime guard that auto-pauses a campaign that fell behind.
+- `BD_BACKEND/migrations/versions/0051_campaign_auto_paused_alert.py` (exists, T-689): allows the `campaign_auto_paused` alert type.
+- `BD_BACKEND/tests/test_campaign_run_guard.py` (exists, T-689): slot-aware resume and runtime guard tests.
 - `BD_FRONTEND/src/lib/admin/mailboxes-api.ts` and `mailboxes.ts` (exists, M7-B6): the approvals client door and the pure helpers (labels, filters, note limit, error text).
 - `BD_FRONTEND/src/components/admin/mailboxes/DecisionDialog.tsx` (exists, M7-B6; ApprovalsCard.tsx was removed in T-612, approvals are the Pending tab of AllMailboxesCard): the "Connection requests" card on `/admin/mailboxes` and its reason dialog; `components/admin/sending/MailboxesPanel.tsx` edited to host it.
 - `BD_FRONTEND/tests/unit/admin-mailboxes-helpers.test.ts` (exists, M7-B6) and `AdminMailboxes.test.tsx` (edited): helper and component tests.

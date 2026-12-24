@@ -11678,3 +11678,52 @@ Status: Completed
 
 Summary: Daily call logs now go to `logs/api_calls/`; moved the existing file there. `ruff` clean, 16 logger tests passed. The api and worker need a rebuild.
 Status update: Completed (2026-12-23).
+
+## T-689: Slot-aware campaign resume and runtime send-window/clash guard (2026-12-23)
+Prompt: "Update the **campaign resume** and **outbound email sending worker** in the BD Assistant backend (FastAPI + PostgreSQL + Procrastinate) so campaigns never run blindly on resume and never fail when runtime delays cause a sending-window overrun or schedule clash.
+
+Keep existing pause governance, approval flows, and sending limits intact.
+
+### 1. Slot-Aware Resume Check (Before Starting)
+When resuming a paused campaign:
+- Check the assigned **rep mailbox** across all active/scheduled work:
+  - Already scheduled **Follow-up 1 / Follow-up 2** jobs for that mailbox
+  - Any other active/running **campaigns** using the same mailbox
+- Read the **admin-configured sending window** (e.g., `09:00–17:00`, Mon–Fri, default time zone) and hourly/daily mailbox limits.
+- Calculate the **next available free slot** (respecting existing 15-minute slot/buffer/overlap helpers if already present in the repo).
+- **If a valid slot exists:** schedule the campaign to start at that slot (do not fire immediately) and return the scheduled time in the API response.
+- **If no slot exists inside the sending window:** keep the campaign in **`paused`** status (do not fail), notify the rep by email with the exact reason and a CTA to select the next slot, and return `{ status: "paused", reason: "...", notified: true }`.
+
+### 2. Runtime Safety Guard (While Sending — Procrastinate Worker)
+Before sending each queued email in a running campaign, re-check the live clock and mailbox schedule for two runtime conditions:
+1. **Sending Window Overrun:** Sending took longer than expected and the current time has passed the admin-configured sending window (or outside working days).
+2. **Schedule / Follow-up Clash:** Due to the delay, the current time now clashes with a **Follow-up (1/2/etc.) or another campaign** scheduled on the **same rep mailbox**.
+
+When **either** condition is hit during execution:
+- Do **not** fail or mark the campaign/job as errored.
+- Stop sending remaining queued emails for this run cleanly.
+- Transition the campaign back to **`paused`** status (recording the exact pause reason on the campaign/audit log if a field exists).
+- Send an **email notification** to the assigned rep (using the existing email / Microsoft Graph adapter or notification helper) containing:
+  - Campaign name and clear status: **Paused automatically**
+  - Exact reason: either *"Sending window (e.g., 09:00–17:00) ended before remaining emails could be sent"* **or** *"Time clash with another scheduled follow-up/campaign on your mailbox"*
+  - Action required: ask the rep to **book/select a new time slot** to resume the remaining emails
+
+### 3. Safety & Edge Cases
+- Reuse existing scheduling, overlap, and notification helpers in the codebase before writing new ones.
+- Wrap email notifications in `try/except` so a notification failure is logged as a warning and never crashes the worker or leaves the campaign in an inconsistent state.
+- Avoid sending duplicate "campaign paused" emails if multiple queued jobs for the same campaign hit the guard at the same time (only transition & notify once on the state change from active → paused).
+
+### 4. Verification
+Add/update unit tests covering:
+1. Resume with a free slot inside the window → schedules at that slot (not immediately).
+2. Resume when Follow-up 1/2 or another campaign occupies the current slot → pushes to the next free slot.
+3. Resume when no slot fits inside the window → stays `paused`, returns reason, notifies rep.
+4. Runtime overrun (past admin sending window) → does **not** fail, auto-pauses campaign, notifies rep with sending-window reason.
+5. Runtime clash (another campaign's follow-up scheduled on the same mailbox at the delayed send time) → does **not** fail, auto-pauses campaign, notifies rep with time-clash reason.
+6. Duplicate-notification guard when multiple jobs hit the runtime check together.
+
+Run `ruff` and `pytest` on all touched files."
+Status: Completed
+
+Summary: Added `outreach/run_guard.py`, slot-aware resume, migration 0051 and the still-paused UI message; regenerated the API client. Backend: ruff clean, 4836 passed, 1 failed (also fails on HEAD), 4 skipped, 1 xfail; Vitest 1279 passed.
+Status update: Completed (2026-12-23); api, worker and frontend need a rebuild.
