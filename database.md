@@ -1099,6 +1099,8 @@ Added by migration 0008 (task A5). Tables only: the eligibility service, opt-out
 | `created_at` | DateTime (timezone), required | From `TimestampMixin`. |
 | `updated_at` | DateTime (timezone), required | From `TimestampMixin`. |
 
+A row is deleted, not just reset, when its owner disconnects it and no campaign, outreach message, mail thread or inbound message refers to it (T-685); otherwise it stays as `not_connected`.
+
 ## 48. OutreachMessage
 
 **Model Overview:** One email in the send queue, waiting, being sent, or already sent.

@@ -2321,7 +2321,7 @@ Files edited while resolving the merge; no file was added, moved or deleted by t
 
 | File | Purpose |
 |---|---|
-| `BD_BACKEND/app/mail/connections.py` | The connect, disconnect and list service for a user's own Microsoft mailboxes; joins `oauth_state`, `oauth`, `token_store` and `reset_on_reconnect`. Needed so the routes stay thin. |
+| `BD_BACKEND/app/mail/connections.py` | The connect, disconnect and list service for a user's own Microsoft mailboxes; joins `oauth_state`, `oauth`, `token_store` and `reset_on_reconnect`. Needed so the routes stay thin. `disconnect()` removes the mailbox row when no campaign, outreach message, mail thread or inbound message refers to it (`_has_history()`), so any account can connect the address again; otherwise the row stays `not_connected` with its owner. |
 | `BD_BACKEND/app/mail/connections_api.py` (filled) | `/mailbox-connections`: `GET /` (own list), `POST /connect` (returns the Microsoft URL), `GET /api/mail/oauth/callback` on a second router, `callback_router` (Azure redirect URI, always redirects to the frontend `/mailboxes`), `POST /{mailbox_id}/disconnect`. |
 | `BD_BACKEND/tests/test_mail_connections.py` | Service: status by role, address rules, state failures, mock mode, permissions, disconnect, derived reconnect flag, no secrets in logs or audit. |
 | `BD_BACKEND/tests/test_mail_connections_api.py` | Routes: sign-in, rep refused, CSRF on connect, the full flow, fixed callback reasons, own-mailbox only, response fields. |

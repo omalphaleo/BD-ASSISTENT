@@ -12,6 +12,7 @@ import uuid
 
 import pytest
 from cryptography.fernet import Fernet
+from factories.campaigns import make_campaign
 from factories.core import make_user, make_user_session
 from factories.outreach import make_mailbox
 from pydantic import SecretStr
@@ -378,10 +379,11 @@ def test_begin_connect_returns_the_microsoft_url_with_a_fresh_state(db_session: 
 def test_disconnect_deletes_the_token_and_clears_everything(
     db_session: Session, queued: list[MailboxEventPayload], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Disconnect: token gone, not_connected, connection and approval fields cleared, audited."""
+    """Disconnect with history: row kept, token gone, fields cleared, audited."""
     sign_in_as(monkeypatch)
     admin = make_user(db_session, role=UserRole.ADMIN)
     mailbox = connect(db_session, admin)
+    make_campaign(db_session, owner=admin, mailbox_id=mailbox.id)
     assert stored_token(db_session, mailbox) is not None
 
     disconnect(db_session, admin, mailbox.id)
@@ -392,7 +394,7 @@ def test_disconnect_deletes_the_token_and_clears_everything(
     assert mailbox.approved_by_id is None and mailbox.approved_at is None
     assert mailbox.status_note is None and mailbox.owner_id == admin.id
     (row,) = audit_rows(db_session, "mailbox.disconnected")
-    assert row.summary == {"from": "approved", "to": "not_connected"}
+    assert row.summary == {"from": "approved", "to": "not_connected", "removed": False}
     assert queued == []  # decision 2: audit only, no alert
 
 
@@ -406,6 +408,7 @@ def test_reconnecting_a_disconnected_mailbox_reuses_the_row_and_needs_approval_a
     rep = make_user(db_session)
     admin = make_user(db_session, role=UserRole.ADMIN)
     first = connect(db_session, rep)
+    make_campaign(db_session, owner=rep, mailbox_id=first.id)
     approve_mailbox(db_session, admin, first.id)
     disconnect(db_session, rep, first.id)
     assert disconnected_ids(db_session, [first]) == {first.id}
@@ -422,13 +425,35 @@ def test_reconnecting_a_disconnected_mailbox_reuses_the_row_and_needs_approval_a
     assert len(db_session.scalars(select(Mailbox).where(Mailbox.address == ADDRESS)).all()) == 1
 
 
+def test_disconnecting_an_unused_mailbox_removes_it_for_anyone_to_connect(
+    db_session: Session, queued: list[MailboxEventPayload], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No history: the row and token are deleted and another user can connect the address."""
+    sign_in_as(monkeypatch)
+    rep = make_user(db_session)
+    admin = make_user(db_session, role=UserRole.ADMIN)
+    first = connect(db_session, rep)
+
+    disconnect(db_session, rep, first.id)
+
+    assert db_session.get(Mailbox, first.id) is None
+    assert stored_token(db_session, first) is None
+    (row,) = audit_rows(db_session, "mailbox.disconnected")
+    assert row.summary["removed"] is True
+
+    again = connect(db_session, admin)
+
+    assert again.id != first.id and again.owner_id == admin.id
+
+
 def test_disconnect_repeat_is_a_silent_no_op(
     db_session: Session, queued: list[MailboxEventPayload], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Disconnecting an unconnected mailbox changes nothing and writes no second audit row."""
+    """Disconnecting a kept, unconnected mailbox changes nothing and writes no second audit."""
     sign_in_as(monkeypatch)
     rep = make_user(db_session)
     mailbox = connect(db_session, rep)
+    make_campaign(db_session, owner=rep, mailbox_id=mailbox.id)
 
     disconnect(db_session, rep, mailbox.id)
     disconnect(db_session, rep, mailbox.id)
