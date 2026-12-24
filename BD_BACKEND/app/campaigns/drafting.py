@@ -13,12 +13,16 @@ page, location, tagline, default title), read when a sequence is drafted or an e
 import logging
 import uuid
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app.ai.adapter import AiInvalidOutputError, AiUnavailableError
+from app.ai.adapter import (
+    AiDraftAttemptsExhaustedError,
+    AiInvalidOutputError,
+    AiUnavailableError,
+)
 from app.ai.contracts import (
     CheckOutcome,
     DraftedSequence,
@@ -76,6 +80,7 @@ class _Attempt:
     sequence: DraftedSequence | None
     outcomes: tuple[list[CheckOutcome], ...]
     failed: bool
+    retried: bool = False
 
 
 def build_lead_facts(person: Person, company: Company | None) -> LeadFacts:
@@ -171,6 +176,9 @@ def _attempt(
     """
     try:
         drafted = engine.draft_sequence(session, request)
+    except AiDraftAttemptsExhaustedError:
+        logger.warning("draft_invalid_output")
+        return _Attempt(sequence=None, outcomes=(), failed=True, retried=True)
     except AiInvalidOutputError:
         # Logged by class only: never the output, which may echo lead data.
         logger.warning("draft_invalid_output")
@@ -188,7 +196,38 @@ def _attempt(
         for email in drafted.emails
     )
     failed = any(worst_status(per_email) is DraftValidationStatus.FAILED for per_email in outcomes)
-    return _Attempt(sequence=drafted, outcomes=outcomes, failed=failed)
+    return _Attempt(
+        sequence=drafted,
+        outcomes=_with_review_flags(outcomes, drafted.review_flags),
+        failed=failed,
+        retried=drafted.draft_attempts > 0,
+    )
+
+
+def _with_review_flags(
+    outcomes: tuple[Sequence[CheckOutcome], ...], flags: Sequence[tuple[int, str]]
+) -> tuple[Sequence[CheckOutcome], ...]:
+    """Show each still-unsupported statement as a warning on the sourced-claims check (T-697)."""
+    if not flags:
+        return outcomes
+    result = []
+    for step, per_email in enumerate(outcomes, start=1):
+        messages = "; ".join(message for flag_step, message in flags if flag_step == step)
+        result.append(
+            [
+                replace(
+                    outcome,
+                    status=EngineCheckStatus.WARNING,
+                    message=f"Needs review: {messages}",
+                )
+                if messages
+                and outcome.check == ValidatorCheck.SUPPORTED_CLAIMS
+                and outcome.status != EngineCheckStatus.FAILED
+                else outcome
+                for outcome in per_email
+            ]
+        )
+    return tuple(result)
 
 
 def _store(session: Session, sequence: EmailSequence, attempt: _Attempt) -> None:
@@ -347,7 +386,8 @@ def run_draft(
 
     try:
         attempt = _attempt(session, engine, request, person.id)
-        if attempt.failed:
+        # An engine that already retried its own drafts is not asked again (T-697).
+        if attempt.failed and not attempt.retried:
             # One automatic regeneration, with the rep's feedback if there was any.
             retry = _attempt(session, engine, request, person.id)
             # Keep the first drafts only if the retry produced nothing usable while the first did;
@@ -360,7 +400,20 @@ def run_draft(
         raise
 
     _store(session, sequence, attempt)
-    sequence.status = SequenceStatus.NEEDS_ATTENTION if attempt.failed else SequenceStatus.READY
+    # A statement the input does not support always needs a person (never auto-approved).
+    flagged = attempt.sequence is not None and bool(attempt.sequence.review_flags)
+    sequence.status = (
+        SequenceStatus.NEEDS_ATTENTION if attempt.failed or flagged else SequenceStatus.READY
+    )
+    if attempt.sequence is not None and attempt.sequence.draft_attempts:
+        # Rule codes and numbers only, never draft or lead text.
+        logger.info(
+            "draft_quality sequence_id=%s attempts=%d seconds=%.0f violations=%s",
+            sequence.id,
+            attempt.sequence.draft_attempts,
+            attempt.sequence.draft_seconds,
+            ",".join(attempt.sequence.violation_codes) or "none",
+        )
     sequence.approval_requested_at = None  # new text: any earlier request no longer applies
     sequence.approval_request_scope = None
     sequence.approval_request_note = None

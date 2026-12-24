@@ -225,6 +225,8 @@ class EmailAiAssistRequest(BaseModel):
         Field(default_factory=dict, max_length=MAX_SECTIONS_PER_EDIT),
     ]
     history: Annotated[list[EmailChatTurn], Field(default_factory=list, max_length=12)]
+    # Lets a local model (Ollama) think before answering; much slower. Hosted models ignore it.
+    complex_reply: bool = False
 
 
 class EmailAiAssistResponse(BaseModel):

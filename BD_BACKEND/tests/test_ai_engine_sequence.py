@@ -29,7 +29,7 @@ from factories.search import make_eligible_person
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.ai.adapter import AiInvalidOutputError, AiUnavailableError
+from app.ai.adapter import AiInvalidOutputError, AiUnavailableError, GenerationTask
 from app.ai.contracts import CheckStatus, DraftRequest, ValidatorCheck
 from app.ai.drafting import (
     DEFAULT_DRAFT_MODEL,
@@ -469,3 +469,38 @@ def test_a_proof_point_backed_only_by_an_offering_item_is_an_invalid_output(
         _engine(FakeProvider([_answer_with_proof([str(offering.id)])])).draft_sequence(
             db_session, REQUEST
         )
+
+
+class _LocalProvider(FakeProvider):
+    """The fake with `model_override`, which is how the engine recognises a local model."""
+
+    model_override = "local-model"
+
+
+def test_local_model_is_retried_with_feedback_and_flagged(db_session: Session) -> None:
+    """An unsupported statement: three drafts, feedback from the second on, flagged for review."""
+    seed_defaults(db_session)
+    answer = _model_answer()
+    answer["follow_up_2"] = {"close": "We've seen similar teams do this."}
+    provider = _LocalProvider([answer])
+
+    sequence = _engine(provider).draft_sequence(db_session, REQUEST)
+
+    assert sequence.draft_attempts == 3
+    assert any(step == 3 for step, _ in sequence.review_flags)
+    first, second = (json.loads(call.user_content) for call in provider.calls[:2])
+    assert first["feedback"] is None
+    assert "similar teams" in second["feedback"]
+    assert first["guidance"].keys() == {"angle", "avoid"}
+    assert provider.calls[0].options.task == GenerationTask.EMAIL_SEQUENCE_DRAFT
+
+
+def test_hosted_model_is_drafted_once_without_local_checks(db_session: Session) -> None:
+    """A hosted provider keeps the single draft and the full guidance."""
+    seed_defaults(db_session)
+    provider = FakeProvider([_model_answer()])
+
+    sequence = _engine(provider).draft_sequence(db_session, REQUEST)
+
+    assert (sequence.draft_attempts, len(provider.calls)) == (0, 1)
+    assert "pain_points" in json.loads(provider.calls[0].user_content)["guidance"]

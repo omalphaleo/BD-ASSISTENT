@@ -99,6 +99,7 @@ class RuleProvider:
         response_schema: dict[str, Any],
         timeout_seconds: float,
         temperature: float | None = None,
+        options: object = None,
     ) -> ProviderResult:
         """Record the call; answer the extract or judge prompt by the rules above."""
         self.calls.append({"system": system_prompt, "user": user_content})

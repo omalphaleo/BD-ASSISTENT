@@ -1438,6 +1438,7 @@ def _assist(
                 instruction=body.instruction,
                 target_fields=tuple(body.target_fields),
                 current_sections=merged_sections,
+                complex_reply=body.complex_reply,
                 history=tuple(
                     EmailAssistTurn(role=turn.role, content=turn.content) for turn in body.history
                 ),

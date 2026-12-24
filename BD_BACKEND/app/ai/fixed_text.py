@@ -12,6 +12,7 @@ rule (`fill_tokens`) and the set of placeholders whose line may be absent
 from collections.abc import Mapping
 
 from app.ai.contracts import LeadFacts, RepSignature
+from app.ai.lead_cleaning import greeting_name
 from app.content.company_rules import signature_title_line
 from app.content.defaults import ALLOWED_FIXED_TOKENS, FIRST_NAME_TOKEN, TOKEN_PATTERN
 
@@ -25,7 +26,8 @@ OPTIONAL_LINE_TOKENS: frozenset[str] = ALLOWED_FIXED_TOKENS - {FIRST_NAME_TOKEN}
 def token_values(lead: LeadFacts, rep: RepSignature) -> dict[str, str | None]:
     """The text each fixed-section placeholder stands for (None or empty when unknown)."""
     return {
-        FIRST_NAME_TOKEN: lead.first_name,
+        # Codes, initials and placeholders become a neutral greeting (T-697).
+        FIRST_NAME_TOKEN: greeting_name(lead.first_name),
         "{rep_name}": rep.name,
         "{rep_title}": rep.title,
         # "<title> - <company>", or just the company: an empty title leaves no dangling " - ".

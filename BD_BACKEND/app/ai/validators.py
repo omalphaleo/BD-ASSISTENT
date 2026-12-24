@@ -29,6 +29,7 @@ from app.ai.contracts import (
     ValidatorCheck,
 )
 from app.ai.fixed_text import line_may_be_dropped
+from app.ai.lead_cleaning import greeting_name
 from app.compliance.contracts import EligibilityReason
 from app.compliance.eligibility import build_context, check_eligibility
 from app.content.defaults import (
@@ -544,7 +545,8 @@ def check_lead_identity(email: DraftedEmail, lead: LeadFacts) -> CheckOutcome:
     failures: list[str] = []
     warnings: list[str] = []
     spans: list[CheckSpan] = []
-    first_name = lead.first_name.strip()
+    # The same value the composer greets with, which may be the neutral one (T-697).
+    first_name = greeting_name(lead.first_name)
     # Honorifics and trailing hyphens in the stored name ("Mr. Nagaraj -") must not break matching.
     name_core = _clean_name(first_name)
     first_line = next((line for line in email.body.splitlines() if line.strip()), "")

@@ -50,7 +50,7 @@ DEFAULT_AI_MAX_RETRIES = 2
 # overrides it with host.docker.internal. Local inference is far slower than a hosted model, so it
 # gets its own, much longer limit per attempt.
 DEFAULT_OLLAMA_BASE_URL = "http://localhost:11434/v1"
-DEFAULT_OLLAMA_MODEL = "qwen3:8b"
+DEFAULT_OLLAMA_MODEL = "qwen3.5:9b"
 DEFAULT_OLLAMA_TIMEOUT_SECONDS = 120
 
 

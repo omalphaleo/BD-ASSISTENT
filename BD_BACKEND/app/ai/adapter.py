@@ -50,6 +50,10 @@ class AiInvalidOutputError(AiError):
     """The provider answered, but not with JSON that matches the expected schema."""
 
 
+class AiDraftAttemptsExhaustedError(AiInvalidOutputError):
+    """Every allowed draft was unusable, so the caller must not redraft again (T-697)."""
+
+
 class TransientProviderError(Exception):
     """Raised by a provider for a failure worth retrying (timeout, 429, 5xx).
 
@@ -100,6 +104,27 @@ class StructuredResult[OutputT: BaseModel]:
     prompt: PromptRef
 
 
+class GenerationTask(StrEnum):
+    """The kinds of call a provider may tune its own parameters for."""
+
+    EMAIL_CLASSIFICATION = "email_classification"
+    EMAIL_COMPOSITION = "email_composition"
+    EMAIL_SEQUENCE_DRAFT = "email_sequence_draft"
+
+
+@dataclass(frozen=True)
+class GenerationOptions:
+    """What a caller says about a call, in terms that hold for any provider and model.
+
+    Attributes:
+        task: the kind of call.
+        complex_reply: the user asked for more careful reasoning on this one request.
+    """
+
+    task: GenerationTask
+    complex_reply: bool = False
+
+
 class AiProvider(Protocol):
     """What a model provider must offer. Groq, Ollama and the test fake implement it."""
 
@@ -112,11 +137,14 @@ class AiProvider(Protocol):
         response_schema: dict[str, Any],
         timeout_seconds: float,
         temperature: float | None = None,
+        options: GenerationOptions | None = None,
     ) -> ProviderResult:
         """Return the model's JSON answer text.
 
         `temperature` None means the provider's repeatable default (0), used by search; drafting
         passes a higher value so emails to similar leads do not read the same (M4-A4).
+        `options` names the task, so a provider can apply its own parameters for it; a
+        provider without any ignores it.
 
         Raises:
             TransientProviderError: timeout, rate limit or server error (the adapter retries).
@@ -261,6 +289,7 @@ def generate_structured[OutputT: BaseModel](
     max_retries: int,
     sleep: Callable[[float], None] = time.sleep,
     temperature: float | None = None,
+    options: GenerationOptions | None = None,
 ) -> StructuredResult[OutputT]:
     """Call the provider and return its answer validated against `output_model`.
 
@@ -277,6 +306,7 @@ def generate_structured[OutputT: BaseModel](
         max_retries: extra attempts after the first for transient failures only.
         sleep: waiting function; tests pass a no-op so they do not wait.
         temperature: sampling temperature, or None for the provider's repeatable default.
+        options: the task kind a provider may tune for, or None.
 
     Raises:
         AiUnavailableError: every attempt failed with a transient or permanent provider error.
@@ -298,6 +328,7 @@ def generate_structured[OutputT: BaseModel](
                 response_schema=response_schema,
                 timeout_seconds=timeout_seconds,
                 temperature=temperature,
+                options=options,
             )
             break
         except TransientProviderError as error:

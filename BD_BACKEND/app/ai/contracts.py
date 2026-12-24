@@ -163,6 +163,12 @@ class DraftedSequence:
     knowledge_item_ids: tuple[uuid.UUID, ...]
     guidance: GuidanceSummary
     used_knowledge_item_ids: tuple[uuid.UUID, ...] = ()
+    # Set only when the engine checks and retries its own drafts (local model, T-697).
+    draft_attempts: int = 0
+    draft_seconds: float = 0.0
+    violation_codes: tuple[str, ...] = ()
+    # (step, message) of each statement still unsupported; the lead then needs a person's review.
+    review_flags: tuple[tuple[int, str], ...] = ()
 
 
 class SpanField(StrEnum):
@@ -248,6 +254,8 @@ class EmailAssistRequest:
     target_fields: tuple[str, ...]
     current_sections: Mapping[str, str]
     history: tuple[EmailAssistTurn, ...] = ()
+    # Lets a local model think before answering: slower, asked for per request only.
+    complex_reply: bool = False
 
 
 @dataclass(frozen=True, slots=True)
